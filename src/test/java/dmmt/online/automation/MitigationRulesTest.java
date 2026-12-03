@@ -350,6 +350,26 @@ class MitigationRulesTest {
         }
     }
 
+    /**
+     * Task Z4: Valorstone's v2 attachment carries its damage.before rule into the armor it is attached to (attachments.ts merges it
+     * into the armor's automation, which the host reads as the stored armor copy). Read as that armor's v2 automation, the host's
+     * option is the one it read from v1's merged attachment mitigation.
+     */
+    @Test
+    void readsValorstonesAttachedMitigationOnTheArmorLikeV1() throws Exception {
+        JsonNode original = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files").path("items.json").path("valorstone").path("/automation").path("attach").path("automation");
+        JsonNode live = null;
+        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile()).path("entries"))
+            if ("valorstone".equals(entry.path("id").asText())) live = entry.path("automation").path("rules").path(0).path("steps").path(0);
+        assertNotNull(live);
+        assertEquals("attach", live.path("type").asText());
+        SourceAutomation.V2 armor = SourceAutomation.of(live.path("automation")).v2("armor", "Leather Armor");
+        JsonNode option = original.path("mitigation").path(0);
+        assertEquals("resilient", option.path("id").asText());
+        assertEquals(hostRead(option), MitigationRules.legacyOption(armor, "mitigation-resilient"));
+    }
+
     /** The v1 option as the host's incoming-damage path reads it, in the shape legacyOption returns. */
     private static ObjectNode hostRead(JsonNode option) {
         ObjectNode out = MAPPER.createObjectNode().put("id", "mitigation-" + option.path("id").asText()).put("label", option.path("label").asText());

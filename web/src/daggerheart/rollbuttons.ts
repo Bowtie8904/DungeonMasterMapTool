@@ -527,6 +527,16 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
         });
         buttons.push(actionPreview(button, rollSourceFor(sheet.character, t.key)));
       }
+      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`), after the v1 reactions.
+      for (const reaction of await sheet.bus.v2AllyDamageReactions?.() ?? []) {
+        const button = el('button', { type: 'button', class: 'small' }, reaction.text);
+        button.disabled = !!reaction.blocker;
+        button.title = reaction.blocker ?? 'Use when this ally is within Close range and you can see the attacker.';
+        button.addEventListener('click', () => {
+          void reaction.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
+        });
+        buttons.push(actionPreview(button, reaction.rollSource));
+      }
     }
     box.replaceChildren(...buttons);
     box.hidden = !buttons.length;

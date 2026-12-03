@@ -61,7 +61,7 @@ export interface Texts {
 export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
   'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
   'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed',
-  'entities.summoned', 'rest.ended'] as const;
+  'entities.summoned', 'rest.ended', 'armor.cleared'] as const;
 /** Task RD1: the rest events, in the order the rest resolution produces them; each may carry an optional rest choice. */
 export const REST_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'rest.ended'] as const;
 export const END_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started',
@@ -73,7 +73,12 @@ export type Activation = 'automatic' | 'optional' | 'required';
 
 export type Trigger =
   | { type: 'passive' }
-  | { type: 'action'; timing?: 'action' | 'downtime' | 'rest'; visibility?: 'sheet' | 'chat' | 'both' }
+  | { type: 'action'; timing?: 'action' | 'downtime' | 'rest'; visibility?: 'sheet' | 'chat' | 'both';
+      /**
+       * Task Z4: also offer the action on another character's incoming-damage chat report (`allyDamage`, v1 roll triggers on the
+       * `incomingDamage` selector), where it runs as from its row.
+       */
+      offer?: 'allyDamage' }
   | { type: 'roll'; phase: 'before' | 'after'; on: RollTarget;
       /**
        * Whose roll the rule reacts to: the holder's own (`self`), another character's (`ally`), either (`any`), or a roll that
@@ -498,7 +503,12 @@ export type Step =
        * With `weapon`: the key of the effect a top-level `applyEffect` step of the same rule applies, whose own automation holds the
        * `weapon` rule (task G2e, v1's pending-effect attack damage). The chat Damage button runs that rule of the applied effect.
        */
-      weaponEffect?: string; as: string }
+      weaponEffect?: string;
+      /**
+       * Task Z4: whole numbers (0-1000000) the posted roll carries by name (`v2record:<name>:<n>` source tags), which after-roll rules
+       * read for exactly that roll with `rollRecord(event.roll, "<name>")` (v1 `castTokens`: the spent tokens of one cast).
+       */
+      record?: Readonly<Record<string, NumberValue>>; as: string }
   | { type: 'requestAmount'; prompt: string; min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: boolean; unavailable?: string; costSuffix?: string; bonusSuffix?: string;
       default?: number; initialFrom?: 'attackFear'; submit?: string }

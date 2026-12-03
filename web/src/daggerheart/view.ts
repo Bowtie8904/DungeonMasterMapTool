@@ -71,7 +71,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -157,6 +157,8 @@ export class SheetBus {
   v2RollActions?: (m: RollMessage, viewerPlayer?: string) => Promise<V2ChatAction[]>;
   /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
   v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
+  /** Task Z4: v2 actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
+  v2AllyDamageReactions?: () => Promise<import('./v2-sheet').V2FollowUp[]>;
   /** Automation v2 roll reward bonuses of this sheet for its own roll in chat (task F4); set by the rendered sheet. */
   v2RollReward?: (m: RollMessage) => RollRewardBonus;
   /** A v2 claim of a chat report's benefit for this sheet's character (task G3b2); set by the rendered sheet. */
@@ -1012,6 +1014,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     });
   });
   if (opts.bus) opts.bus.v2FollowUp = (source, rule) => v2FollowUp(c, v2Options, source, rule);
+  if (opts.bus) opts.bus.v2AllyDamageReactions = () => v2AllyDamageReactions(c, v2Options);
   if (opts.bus) opts.bus.v2Claim = (message, option) => v2Claim(c, v2Options, message, option);
   if (opts.bus) opts.bus.featureAction = (name, id) => {
     const card = activeCardSources(c).find(source => source.name === name);

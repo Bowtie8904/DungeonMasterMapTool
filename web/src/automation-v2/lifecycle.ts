@@ -5,8 +5,9 @@
 import type { CharacterSheet } from '../daggerheart/data';
 import { isObject } from './diagnostics';
 import { sheetContext, sheetSources, type SourceProblem } from './dispatch';
-import { poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
+import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
 import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from './schema';
+import { isLiteralTrackChange } from './validate';
 
 /** One lifecycle event of the holder, with the data of its documented event scope (`eventScope` in validate.ts). */
 export interface LifecycleEvent {
@@ -252,19 +253,52 @@ export function isHostWatch(rule: Rule): boolean {
     : step?.type === 'removeEffect' ? step.target === undefined : isLiteralTrackChange(step));
 }
 
+export { isLiteralTrackChange };
+
 /**
- * Task K9: a `change` a host-applied watch rule may make: a core track of the holder (`hp`, `stress` or `armor` marks: `mark`,
- * `clear`, `set`; Hope: `gain`, `clear`, `set`) by a literal whole amount, without `target` or `as`. The host applies it as the
- * effect lifecycle applies an expiry consequence (capped by the track's slots, never below 0), so a reaction to a state the host
- * changes too (Hope spent on the host) is never missed.
+ * Task Z4: applies a literal track change (`isLiteralTrackChange`) to the holder's sheet in place, as the host's watch and
+ * armor-cleared consequences do: marks of HP, Stress or Armor (`mark`, `clear`, `set`) and Hope (`gain`, `clear`, `set`), capped by
+ * the track's slots and never below 0. Returns the amount changed and its report line ("<label>: gained 1 Hope.").
  */
-export function isLiteralTrackChange(step: Step | undefined): boolean {
-  if (step?.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
-  if (typeof step.amount !== 'number' || !Number.isInteger(step.amount) || step.amount < 0 || step.amount > 2147483647) return false;
-  const track = isObject(step.resource) ? (step.resource as { track?: unknown }).track : undefined;
-  if (track === 'hope') return ['gain', 'clear', 'set'].includes(step.operation);
-  return (track === 'hp' || track === 'stress' || track === 'armor') && ['mark', 'clear', 'set'].includes(step.operation);
+export function applyLiteralTrackChange(c: CharacterSheet, step: Extract<Step, { type: 'change' }>, label: string): { amount: number; line: string } {
+  const name = (step.resource as { track: keyof typeof TRACK_FIELDS }).track;
+  const track = c[TRACK_FIELDS[name]] as { on: number; slots: number };
+  const before = track.on;
+  const amount = step.amount as number;
+  const raise = name === 'hope' ? step.operation === 'gain' : step.operation === 'mark';
+  track.on = step.operation === 'set' ? Math.max(0, Math.min(track.slots, amount))
+    : raise ? Math.min(track.slots, track.on + amount) : Math.max(0, track.on - amount);
+  return { amount: Math.abs(track.on - before), line: literalTrackLine(label, step, Math.abs(track.on - before)) };
 }
+
+/**
+ * Task Z4: the equipped armor's `armor.cleared` rules for one Armor clear of the holder (v1 `overflowHope`, which every v1 Armor clear
+ * applied: damage rewards, rest repair, actions). `requested` is the number of slots the clear asked for and `cleared` the number it
+ * cleared. Each rule whose condition holds (read with `event.armor {requested, cleared}`) applies its literal track changes to the
+ * sheet in place; the report line names the armor's feature, else the armor, as v1 named it. A rule whose condition cannot be
+ * evaluated changes nothing and adds a line naming the problem. The v2 runtime (`Execution.change`) and the host
+ * (`OnlineSessionServer.armorOverflowHope`) apply the same rules on their own Armor clears.
+ */
+export function armorCleared(c: CharacterSheet, requested: number, cleared: number): string[] {
+  const armor = c.activeArmor as { name?: string; feature?: { name?: string }; automation?: unknown; instanceId?: unknown } | undefined;
+  if (!armor || !isObject(armor.automation) || !JSON.stringify(armor.automation.rules ?? []).includes('"armor.cleared"')) return [];
+  const { sources } = sheetSources(c);
+  const source = sources.find(item => item.kind === 'armor' && !item.inactive && item.key === armor.instanceId);
+  if (!source) return [];
+  const label = armor.feature?.name ?? armor.name ?? source.name;
+  const ctx = sheetContext(c, { sources });
+  const lines: string[] = [];
+  for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'event' || rule.trigger.event !== 'armor.cleared') continue;
+    const holds = condition(ctx, source, rule.trigger, rule.condition, { armor: { requested, cleared } });
+    if (!holds.ok) { lines.push(`${label}: ${holds.message}`); continue; }
+    if (!holds.value) continue;
+    for (const step of rule.steps)
+      if (step.type === 'change' && isLiteralTrackChange(step)) lines.push(applyLiteralTrackChange(c, step, label).line);
+  }
+  return lines;
+}
+
 
 const pendingReports = new WeakMap<CharacterSheet, string[]>();
 

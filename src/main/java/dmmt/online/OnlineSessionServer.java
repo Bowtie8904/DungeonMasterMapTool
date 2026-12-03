@@ -4040,7 +4040,7 @@ public final class OnlineSessionServer {
                     if (reward[1] > 0) {
                         int cleared = Math.min(armorBeforeRewards, reward[1]);
                         armorBeforeRewards -= cleared;
-                        if (reward[1] > cleared) gainHope += Math.max(0, storedV1(before.path("activeArmor").path("automation")).path("overflowHope").asInt());
+                        gainHope += overflowGain(before, next, reward[1], cleared);
                     }
                 }
                 continue;
@@ -4058,7 +4058,7 @@ public final class OnlineSessionServer {
                 if (clear > 0) {
                     int cleared = Math.min(armorBeforeRewards, clear);
                     armorBeforeRewards -= cleared;
-                    if (clear > cleared) gainHope += Math.max(0, storedV1(before.path("activeArmor").path("automation")).path("overflowHope").asInt());
+                    gainHope += overflowGain(before, next, clear, cleared);
                 }
             }
         }
@@ -6404,8 +6404,37 @@ public final class OnlineSessionServer {
         return null;
     }
 
-    /** Overflowing: an Armor clear that requests more slots than are marked gains Hope instead. */
-    private static void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
+    /**
+     * The Overflowing Hope of a damage reward's Armor clear (pooled with the damage's other Hope gains, as v1's host did): v1
+     * {@code overflowHope} when the clear asked for more than it cleared; task Z4: the Hope gains of a v2 armor's armor.cleared
+     * rules (read on {@code before}); their other literal track changes apply to {@code next}.
+     */
+    private int overflowGain(JsonNode before, ObjectNode next, int requested, int cleared) {
+        JsonNode automation = before.path("activeArmor").path("automation");
+        if (!SourceAutomation.of(automation).isV2())
+            return requested > cleared ? Math.max(0, storedV1(automation).path("overflowHope").asInt()) : 0;
+        int gain = 0;
+        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(before, requested, cleared, campaign.getFear(),
+                CharacterSheetRules.disabledActors(campaign))) {
+            if ("hope".equals(step.path("resource").path("track").asText()) && "gain".equals(step.path("operation").asText()))
+                gain += step.path("amount").asInt();
+            else ArmorFeatureRules.applyLiteralTrackChange(next, step, "");
+        }
+        return gain;
+    }
+
+    /**
+     * Overflowing: an Armor clear that requests more slots than are marked gains Hope instead. Task Z4: a v2 armor's
+     * armor.cleared rules (the converted overflowHope) apply their literal track changes on the same clears.
+     */
+    private void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
+        if (SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) {
+            String label = ArmorFeatureRules.reportLabel(sheet);
+            for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, campaign.getFear(),
+                    CharacterSheetRules.disabledActors(campaign)))
+                report.add(prefix + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
+            return;
+        }
         int gain = storedV1(sheet.path("activeArmor").path("automation")).path("overflowHope").asInt();
         if (gain <= 0 || requested <= cleared) return;
         ObjectNode hope = requireTrack(sheet, "hope");

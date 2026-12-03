@@ -264,14 +264,15 @@ describe('G3d layerRoll (Confusing Aura)', () => {
   });
 });
 
-describe('G3d castTokens and spentTokenDamage stay blocked', () => {
-  it('names the unsupported v1 fields: the amount spent is stored on the roll, which a v2 rule cannot read back', () => {
+describe('G3d castTokens and spentTokenDamage (converted since task Z4: requestRoll.record, z4-remaining.test.ts)', () => {
+  it('converts Unleash Chaos, and rejects the forms v1 never records or reads', () => {
     const unleash = entry('domain-cards', 'unleash-chaos');
-    expect(reason(() => convert(unleash.automation, 'domain-cards'))).toContain('Unsupported v1 field');
+    expect(JSON.stringify(convert(unleash.automation, 'domain-cards'))).toContain('"record":{"tokens"');
+    // v1's host records the tokens only on a hostRollAction's action roll, and rolls them only for a host-owned trigger.
     expect(reason(() => convert({ actions: [{ id: 'cast', label: 'Cast', castTokens: { resource: 'chaos', sides: 10 } }] }, 'domain-cards')))
-      .toContain('Unsupported v1 field "castTokens"');
+      .toContain('only on a hostRollAction');
     expect(reason(() => convert({ conditionalRollTriggers: [{ id: 'damage', label: 'D', on: 'card:Unleash Chaos', spentTokenDamage: { sides: 10 } }] }, 'domain-cards')))
-      .toContain('Unsupported v1 field "spentTokenDamage"');
+      .toContain('only for a host-owned trigger');
   });
 });
 

@@ -37,9 +37,10 @@ public final class HostSubset {
             "companionAvailable", "companionTraining", "effectState", "effectParam");
     /**
      * Functions of evaluate.ts outside the subset: task I6's ancestry catalog collections, which only the sheet's choices read (the
-     * host holds no served-catalog query in its evaluator).
+     * host holds no served-catalog query in its evaluator), and task Z4's {@code rollRecord}, which only the roll owner's after-roll
+     * runs read (the host evaluates no posted roll's records).
      */
-    public static final List<String> EXCLUDED_FUNCTIONS = List.of("ancestries", "ancestryFeatures");
+    public static final List<String> EXCLUDED_FUNCTIONS = List.of("ancestries", "ancestryFeatures", "rollRecord");
     /** Operators of evaluate.ts; all are in the subset. */
     public static final List<String> OPERATORS = List.of("!", "unary -", "unary +", "&&", "||", "==", "!=", "+", "-", "*",
             "/", "%", "<", "<=", ">", ">=", "?:");

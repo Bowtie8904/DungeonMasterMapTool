@@ -4481,8 +4481,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **977/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **981/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 981 after Z4). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
@@ -4538,7 +4538,82 @@ entry is also held by `ResourceDef.session` (rest files, RD1/RD5), so no catalog
 no host change), read by after-roll rules of the same source as the typed `event.roll.recorded.<name>` (names typed from the source's own
 `requestRoll` records in both validators). `unloadedWeapon`: no catalog user, needs a generic weapon block read by both attack
 blockers (unchanged). `RollOption.chatBenefits`/`allowSourceOwner`: v1 never reads them; no catalog user, still rejected. Rows owned
-by G3/D2 that remain `no` are exactly these.
+by G3/D2 that remain `no` are exactly these. (Task Z4 built the record primitive, as `rollRecord`; see the next section.)
+
+### Z4: remaining entries
+
+Task Z4 converts four of the last six blocked entries with three reusable extensions and no registered handler. Floor
+**981/994** (977 before Z4, after RD3): Reservoir Plate, Valorstone, Hideous Retribution and Unleash Chaos convert and are rewritten
+in the maintained catalogs.
+
+**Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
+- *Event `armor.cleared`* (`event.armor {requested, cleared}`): every Armor clear of a character runs its equipped armor's
+  `armor.cleared` rules. Only armor may hold one, never an effect (code `context`, "An armor.cleared rule runs only from armor, not from
+  an effect"), and its steps are literal track changes only (`isLiteralTrackChange`, K9's watch-rule changes; code `context`). The
+  producers: the code-owned clears through `armorOverflowHope` (engine.ts: damage rewards, rest repair, v1 actions; `armorCleared` in
+  lifecycle.ts applies the rules), the v2 runtime's `change clear` of the acting character's Armor track (`Execution.armorCleared`,
+  staging the changes as ordinary operations of the run, without a second pass for the rules' own clears), and the host's clears
+  (`OnlineSessionServer.armorOverflowHope` and `overflowGain`, through `ArmorFeatureRules.armorClearedSteps`, which evaluates the
+  condition with `PassiveStatFold.eventCondition`). The report line names the armor's feature, else the armor ("Overflowing: gained 1
+  Hope.", v1's line); `RuntimeSource.label` carries the feature name of an armor or weapon row for it.
+- *Action trigger `offer: "allyDamage"`*: the action is also offered on another character's incoming-damage chat report (the chat
+  card's `incomingReactionButtons`, after v1's reactions), titled by its chat button text, disabled by its blocker, and run as from its
+  row (`v2AllyDamageReactions`, `bus.v2AllyDamageReactions`). This is the explicit identity mapping of v1's `incomingDamage` roll-trigger
+  selector, which is not a roll tag.
+- *`requestRoll.record {name: NumberValue}`* (1-8 names, local identifiers): the run evaluates each to a whole number from 0 to
+  1000000 and the roll owner tags the posted roll `v2record:<name>:<n>` (the `v2weapon:` transport; the host stores tags as they
+  are). After-roll rules read it with the expression function `rollRecord(roll, "<name>")` (a literal name; 0 when the roll carries
+  none), which is outside the host evaluation subset (the host evaluates no posted roll's records). The function form replaces the
+  G3x proposal's `event.roll.recorded.<name>`, which would need open-keyed record types.
+
+The attachment code reads a v2 item's `attach` step (`attachmentDef`) and merges a v2 attachment's rules into its gear's v2 automation
+as v1 merges list fields; mixing a v1 and a v2 block, or two rules of one ID, is refused by the attach blocker. Before Z4 an
+attachable item holding its v2 (rewritten) automation offered no Attach control, since only v1's `automation.attach` was read.
+
+**v1 conversion.**
+- `overflowHope: n` (armor only; 0 converts to nothing; a negative or fractional amount is rejected, since the browser gained it as a
+  loss and the host ignored it): rule `overflow-hope`, `armor.cleared`, condition `event.armor.requested > event.armor.cleared`, a
+  literal `change gain` of n Hope.
+- An attachment's `mitigation`/`conditionalMitigation` (Valorstone) converts like any source's (`v1-attached-mitigation` is gone); its
+  `damage.before` rules reach the armor's damage dialog through the merge, and the host reads them from the stored armor copy as v1 read
+  the merged v1 options.
+- A roll trigger `on: "incomingDamage"` (only with `audience: "ally"`, an `actionRoll`, the fields `id`, `label`, `texts` and the button
+  text of the `actions` entry of the same ID, which v1's button runs) becomes `offer: "allyDamage"` on that action rule.
+- `castTokens {resource, sides}` (only on a `hostRollAction` with `actionRoll`; `sides` is never read by v1; no `cost`,
+  `costConditions` or `selectedAmount` beside it): a leading `require` ("Not enough <resource>"), `requestAmount` "Chaos tokens to
+  spend" (1 to the pool), `spend` of the amount, and the action roll with `record {tokens: results.amount}`. `spentTokenDamage
+  {sides}` (only on a host-owned trigger without `damage`): v1's fixed magic damage roll of `rollRecord(event.roll, "tokens")` dice
+  after a `require` of at least one token ("This cast has no spent Chaos tokens.").
+
+**Differences from v1.** Unleash Chaos's damage button is disabled with v1's refusal text for a cast without recorded tokens (v1 showed
+it and refused on click). The cast roll is posted by the sheet and its token spend commits after it (F1b), where v1's host posted and
+paid in one request. A v2 attachment cannot join a v1 gear block (refused visibly; v1 merged them).
+
+**Not converted (named blockers, Z4 re-checked).**
+- Invigoration (`splendorAction: "invigoration"`): a cross-actor use restore. Proposal: a `restoreUse {prompt, target?}` step offering
+  the spent limited uses (v1 `usage` and v2 counters) of the acting character and of each host-linked actor (the `linkedActors`
+  projection then carries each actor's spent uses with the source name and text, as `SplendorActions` lists them), emitting a
+  `restoreUse {actor, key, used}` batch operation that the host applies to that character's live sheet only from a rule that declares
+  the step (409 when the use is no longer spent). The Hope dice then convert as data: the host-owned action's `resourceRoll` becomes a
+  plain `requestChatRoll {spent: "Hope"}` tagged with the action, because the source's restore trigger reads its faces (`containsDie`),
+  not a card-name check.
+- Zone of Protection (`splendorAction: "zone"`, `protectionZone` mitigation, `resetValue`): the allies' mitigation reads and advances a
+  value the caster's sheet holds (the shared Protection die, 1 to 6, the zone ending above 6). Proposal: a `bindPool` of another
+  character's pool (`access: "write"`, bound through the claimed effect's `sourceEffectId`, K9), read in the claimed effect's
+  `damage.before` rule as `adjustDamage reduce` by that pool and advanced by a host-applied `change gain` on the caster's live sheet in the
+  damage commit (409 on a stale value), with the effect's `while` ending it above 6. This is the same recipient pool binding the Witch
+  talisman and Invisibility rows need (K9), so one extension serves all three.
+
+**Parity.** `z4-remaining.test.ts` compares each entry with its archived v1 original: Overflowing over every code-owned clear (400
+random clears, rest repair, v1 actions, Valor-Touched damage rewards) and the runtime's clear (staged Hope and line), Valorstone's
+attach blocker and its Resilient option over 200 random damages, Hideous Retribution's conversion rules, and Unleash Chaos's cast
+(amount, spend, tags, blocker) and damage (count per recorded tokens, refusal, failed cast). `domain-card-view.test.ts` and
+`rollbuttons.test.ts` run Hideous Retribution's ally reaction from the chat card to the posted reaction roll. The runtime's batches are
+pinned in `z4-batches.json` and replayed by `AutomationBatchZ4Test`, which also checks the host's `armor.cleared` read against v1's
+`overflowHope`; `MitigationRulesTest` reads Valorstone's attached option on the armor like v1's; `OnlineSessionServerTest` runs the live
+Reservoir Plate through the incoming-damage rewards and refills the live Unleash Chaos on a new session. The v1 host tests of Hideous
+Retribution and Unleash Chaos drive v1-only endpoints and are pinned to the v1 catalog (`V1_ENGINE_TESTS`). Additive wire changes
+only (roll tags); `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

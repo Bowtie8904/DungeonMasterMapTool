@@ -12,7 +12,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 
@@ -50,6 +50,8 @@ export interface RuntimeSource {
   poolOrder?: number;
   /** The source's legacy usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names (task G3h). */
   legacyKey?: string;
+  /** Task Z4: the name of the feature the source's row shows (armor and weapons), which code-owned report lines use. */
+  label?: string;
 }
 
 /**
@@ -231,7 +233,9 @@ export interface RollRequest { trait?: string; attack: boolean; reaction: boolea
   /** The ID of the source's action rule whose `requestDamage` is the roll's weapon (task G2c). */
   weapon?: string;
   /** With `weapon`: the key of the effect the requesting rule applies, whose own rule `weapon` is (task G2e). */
-  weaponEffect?: string }
+  weaponEffect?: string;
+  /** Task Z4: numbers the posted roll carries by name (`requestRoll.record`), as `v2record:<name>:<n>` source tags. */
+  record?: Readonly<Record<string, number>> }
 
 /**
  * Runs made inside a roll that a workflow requests (the roll options selected in its roll or damage dialog). They start from
@@ -363,6 +367,20 @@ export interface RuntimeContext {
   rollDie?(sides: number): number;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
   createId?(): string;
+}
+
+const TRACK_NAMES = { hp: 'HP', stress: 'Stress', armor: 'Armor Slot', hope: 'Hope' } as const;
+
+/**
+ * Task Z4: the report line of a literal track change of an `armor.cleared` rule (`isLiteralTrackChange`), naming the source's
+ * label: v1's Overflowing line "<feature>: gained <n> Hope.".
+ */
+export function literalTrackLine(label: string, step: Extract<Step, { type: 'change' }>, amount: number): string {
+  const name = (step.resource as { track: keyof typeof TRACK_NAMES }).track;
+  const noun = name === 'armor' && (step.operation === 'set' ? step.amount : amount) !== 1 ? 'Armor Slots' : TRACK_NAMES[name];
+  if (step.operation === 'set') return `${label}: set ${noun} to ${step.amount as number}.`;
+  const verb = step.operation === 'gain' ? 'gained' : step.operation === 'mark' ? 'marked' : 'cleared';
+  return `${label}: ${verb} ${amount} ${noun}.`;
 }
 
 /** Task I6: the character's ancestry text (`character.ancestry`). */
@@ -1302,7 +1320,41 @@ class Execution {
     this.write(frame, handle, path, next, pool.source);
     const actual = Math.abs(next - pool.current);
     this.emit({ type: 'change', resource: toJson(handle), operation, requested: amount, amount: actual, before: pool.current, after: next });
+    if (track === 'armor' && operation === 'clear' && handle.actor === this.ctx.actor) await this.armorCleared(amount, actual);
     return actual;
+  }
+
+  /** Set while the equipped armor's `armor.cleared` rules run, so their own Armor clears do not run them again. */
+  private clearingArmor = false;
+
+  /**
+   * Task Z4: an Armor clear of the acting character runs its equipped armor's `armor.cleared` rules (v1 `overflowHope`, which v1's
+   * action steps applied on every Armor clear), as `armorCleared` in lifecycle.ts does for the code-owned clears: each rule whose
+   * condition holds (`event.armor {requested, cleared}`, read as the armor) stages its literal track changes for the actor, and its
+   * report line names the armor's feature, else the armor.
+   */
+  private async armorCleared(requested: number, cleared: number): Promise<void> {
+    if (this.clearingArmor) return;
+    const armor = Object.values(this.ctx.sources ?? {}).find(source => source.kind === 'armor' && !source.inactive);
+    if (!armor) return;
+    this.clearingArmor = true;
+    try {
+      for (const [index, rule] of armor.automation.rules.entries()) {
+        if (rule.trigger.type !== 'event' || rule.trigger.event !== 'armor.cleared') continue;
+        const at = `/rules/${index}`;
+        const base = this.frame(armor, rule.trigger);
+        const scope = this.at(base, `${at}/trigger`, () => eventValue(rule.trigger, { armor: { requested, cleared } }));
+        const reacting = { ...this.frame(armor, rule.trigger, scope), rule: rule.id };
+        if (rule.condition !== undefined && !this.boolean(reacting, rule.condition, `${at}/condition`)) continue;
+        for (const [stepIndex, step] of rule.steps.entries()) {
+          if (step.type !== 'change' || !isLiteralTrackChange(step)) continue;
+          const amount = await this.change(reacting, step, `${at}/steps/${stepIndex}`);
+          const text = literalTrackLine(armor.label ?? armor.name, step, amount);
+          this.reports.push(text);
+          this.emit({ type: 'report', source: armor.key, text });
+        }
+      }
+    } finally { this.clearingArmor = false; }
   }
 
   private async changeFear(frame: Frame, step: Extract<Step, { type: 'changeFear' }>, path: string): Promise<undefined> {
@@ -1725,7 +1777,14 @@ class Execution {
     const trait = step.trait === undefined ? undefined
       : typeof step.trait === 'string' ? step.trait : this.value(frame, step.trait, `${path}/trait`, 'string') as string;
     const difficulty = step.difficulty === undefined ? undefined : this.number(frame, step.difficulty, `${path}/difficulty`);
-    const request: RollRequest = { ...trait !== undefined && { trait },
+    // Task Z4: the numbers the posted roll carries by name (`v2record:` tags), read by after-roll rules with `rollRecord`.
+    let record: Record<string, number> | undefined;
+    for (const [name, value] of Object.entries(step.record ?? {})) {
+      const n = this.number(frame, value, `${path}/record/${name}`);
+      if (!Number.isInteger(n) || n < 0 || n > 1000000) this.fail(frame, `${path}/record/${name}`, 'value', `A roll record is a whole number from 0 to 1000000, not ${n}`);
+      (record ??= {})[name] = n;
+    }
+    const request: RollRequest = { ...trait !== undefined && { trait }, ...record && { record },
       origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule }, ...step.action && { action: step.action } },
       attack: step.attack === true, reaction: step.reaction === true, ...difficulty !== undefined && { difficulty },
       ...step.weapon !== undefined && { weapon: step.weapon }, ...step.weaponEffect !== undefined && { weaponEffect: step.weaponEffect } };

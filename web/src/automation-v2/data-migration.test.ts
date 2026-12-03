@@ -30,9 +30,12 @@ const rewritten = (category: string, skip: string[] = []) => v1Entries(category)
 /** A card whose v1 automation does not convert and is not held back (its live copy stayed v1). */
 const unconvertibleCard = v1Entries('domain-cards').find(entry => entry.automation && !entry.spells?.length
   && !isV2(live('domain-cards', entry.id).automation) && !holdBackRuleReason({ automation: entry.automation }))!;
-/** An item whose v1 automation does not convert (for a Customize copy that stays v1). */
-const unconvertibleItem = v1Entries('items').find(entry => entry.automation && !isV2(live('items', entry.id).automation)
-  && !holdBackRuleReason({ automation: entry.automation }))!;
+/**
+ * An item whose v1 automation does not convert (for a Customize copy that stays v1). Task Z4 converted the last maintained one
+ * (Valorstone), so the copy's automation is a Zone of Protection mitigation option (`protectionZone`, still open, owner L).
+ */
+const unconvertibleItem = { ...structuredClone(v1Entries('items').find(entry => entry.automation)!),
+  automation: { mitigation: [{ id: 'zone', label: 'Zone', protectionZone: true }] } } as unknown as Entry;
 
 const link = <T extends Record<string, any>>(row: T, category: string, id: string): T =>
   ({ ...row, catalog: { category, id, values: structuredClone(row) } });

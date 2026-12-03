@@ -47,6 +47,9 @@ final class AutomationValidator {
     private static final Set<String> CREATION_CATEGORIES = Set.of("classes", "ancestries", "communities", "transformations");
     /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
     static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card, not from an effect";
+    /** Task Z4: the Armor clears of the equipped armor's character run its armor.cleared rules (literal track changes only). */
+    static final String ARMOR_CLEARED_CONTEXT = "An armor.cleared rule runs only from armor, not from an effect";
+    static final String ARMOR_CLEARED_STEPS = "An armor.cleared rule makes only literal changes of the holder's HP, Stress, Armor or Hope";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
     static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
@@ -261,6 +264,8 @@ final class AutomationValidator {
             case "effect.expired" -> object("effect", object("key", STRING, "kind", STRING, "cause", STRING));
             // Task J0: entities a summonEntities step added to one of the source's entity pools.
             case "entities.summoned" -> object("entities", object("resource", STRING, "count", NUMBER));
+            // Task Z4: the Armor Slots an Armor clear asked for and the ones it cleared.
+            case "armor.cleared" -> object("armor", object("requested", NUMBER, "cleared", NUMBER));
             default -> null;
         };
     }
@@ -720,6 +725,13 @@ final class AutomationValidator {
             List<JsonNode> steps = list(rule, "steps");
             for (int j = 0; j < steps.size(); j++)
                 if (!isExpiryConsequence(steps.get(j))) throw reject(path + "/steps/" + j, "context", EXPIRY_CONTEXT);
+        }
+        // Task Z4: every Armor clear applies the equipped armor's armor.cleared rules itself (browser, runtime and host alike).
+        if ("event".equals(triggerType) && "armor.cleared".equals(text(trigger, "event"))) {
+            if (!"armor".equals(category) || effectDepth > 0) throw reject(path + "/trigger/event", "context", ARMOR_CLEARED_CONTEXT);
+            List<JsonNode> steps = list(rule, "steps");
+            for (int j = 0; j < steps.size(); j++)
+                if (!SourceAutomation.isLiteralTrackChange(steps.get(j))) throw reject(path + "/steps/" + j, "context", ARMOR_CLEARED_STEPS);
         }
         // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
         if (present(presentation, "noReport")
@@ -1436,6 +1448,12 @@ final class AutomationValidator {
                         throw reject(at, "context", "requestRoll can only run in an action rule");
                     if (step.has("trait") && step.get("trait").isObject()) value(step.get("trait"), at + "/trait", context, STRING);
                     if (present(step, "difficulty")) value(step.get("difficulty"), at + "/difficulty", context, NUMBER);
+                    // Task Z4: the numbers the posted roll carries for after-roll rules (rollRecord).
+                    if (step.path("record").isObject())
+                        for (var fields = step.get("record").fields(); fields.hasNext();) {
+                            var field = fields.next();
+                            value(field.getValue(), Js.pointer(at + "/record", field.getKey()), context, NUMBER);
+                        }
                     if (present(step, "weaponEffect") && !present(step, "weapon"))
                         throw reject(at + "/weaponEffect", "value", "weaponEffect requires weapon");
                     if (present(step, "weapon")) {

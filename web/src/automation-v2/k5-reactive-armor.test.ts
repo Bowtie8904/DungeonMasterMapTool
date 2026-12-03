@@ -1,5 +1,5 @@
 // Task K5: v1 `armorHalfEffect`, `armorFullHeldEffect` and `armorFullEffect` -> host-applied watch rules (the G3h producer).
-// `overflowHope` stays v1 (blocker in the inventory); `zeroHopeClearArmor` converts since task K9 (k9-witch-linked.test.ts).
+// `overflowHope` converts since task Z4 (z4-remaining.test.ts); `zeroHopeClearArmor` since task K9 (k9-witch-linked.test.ts).
 // The host half is K5HostTest.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -104,8 +104,9 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     expect(converted).toContain('"damage.before"');
   });
 
-  it('keeps overflowHope on v1 (blocker: no armor-clear event; zeroHopeClearArmor converts since task K9)', () => {
-    expect(() => v2({ overflowHope: 1 })).toThrow(CatalogValidationError);
+  it('converts overflowHope since task Z4 (an armor.cleared rule; z4-remaining.test.ts) and only on armor', () => {
+    expect(v2({ overflowHope: 1 }).rules.map(rule => rule.trigger)).toEqual([{ type: 'event', event: 'armor.cleared' }]);
+    expect(() => v2({ overflowHope: 1 }, 'domain-cards')).toThrow(CatalogValidationError);
   });
 
   it('pins the converted entries the host tests read (k5-conversions.json)', () => {

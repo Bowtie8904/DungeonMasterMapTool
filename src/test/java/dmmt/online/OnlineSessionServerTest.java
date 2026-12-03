@@ -2922,7 +2922,11 @@ class OnlineSessionServerTest {
             "cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait", "beastformMeleeTriggersUseTheFormWeaponInsteadOfEquippedWeapons",
             // Task RD4 rewrote Life Ward as v2 (a targeted action whose ward effect declares deathMove lifeWard); v1's feature endpoint
             // (its Life Ward branch) stays for v1 sources. The live v2 behaviour: liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp.
-            "deathExtensionsLifeWardSupportsOfflineAlliesRecastLongRestAndLastHpSaves");
+            "deathExtensionsLifeWardSupportsOfflineAlliesRecastLongRestAndLastHpSaves",
+            // Task Z4 rewrote Unleash Chaos as v2 (castTokens, spentTokenDamage); this tests v1's host transactional roll and feature
+            // damage. The live v2 behaviour: liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1, AutomationBatchZ4Test and
+            // z4-remaining.test.ts (Hideous Retribution's v1 test is listed above; its v2 counterparts are there too).
+            "chaosSessionRefillsAndCastDamageUsesTheSavedSpendNotTheCurrentPool");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -3792,6 +3796,32 @@ class OnlineSessionServerTest {
         assertEquals(400, featureHttp(cookie, damage).statusCode());
     }
 
+    /**
+     * Task Z4: the live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
+     * session refill runs on the host as v1's did; the cast's token spend and the recorded roll commit through the batch
+     * (AutomationBatchZ4Test, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
+     * v1 host path above is pinned to the v1 catalog.
+     */
+    @Test
+    void liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1() throws Exception {
+        ObjectNode sheet = sageArcanaSheet("Unleash Chaos");
+        JsonNode card = null;
+        for (JsonNode row : sheet.path("loadout")) if ("Unleash Chaos".equals(row.path("name").asText())) card = row;
+        assertNotNull(card);
+        assertTrue(card.path("automation").has("rules"), card.toString());
+        assertTrue(card.path("automation").toString().contains("\"record\""));
+        // A v2 row carries its instance ID (the browser's syncAutomationState assigns it before the first save).
+        rd3SetInstance(sheet, "loadout", "Unleash Chaos", "chaos-card");
+        sheet.put("name", "Caster");
+        sheet.putObject("proficiency").put("on", 1).put("total", 1).put("slots", 6);
+        sheet.remove("resources");
+        campaign.getActors().add(Campaign.Actor.builder().id("chaos-v2").name("Caster").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "chaos-v2", sheet.toString());
+        assertNull(server.newSession());
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources").path("chaos").asInt(),
+                dmMessages.toString() + MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources"));
+    }
+
     @Test
     void flightActivatesOnlyAfterSuccessAndItsLastTransactionalActionRemovesTheBuff() throws Exception {
         ObjectNode sheet = sageArcanaSheet("Flight");
@@ -4624,7 +4654,9 @@ class OnlineSessionServerTest {
         JsonNode two = rewardDamage("rewards-v2", LIVE, "mitigation-rise", "mitigation-incorporeal");
         for (String track : List.of("hp", "stress", "hope", "armorTrack"))
             assertEquals(one.path(track).path("on").asInt(), two.path(track).path("on").asInt(), track);
-        // Hope 2: +1 Blood-Touched (2 HP marked), +1 Overflowing (Valor-Touched clears 1 Armor Slot with none marked).
+        // Hope 2: +1 Blood-Touched (2 HP marked), +1 Overflowing (Valor-Touched clears 1 Armor Slot with none marked); task Z4: the
+        // live Reservoir Plate's Overflowing is its v2 armor.cleared rule.
+        assertTrue(two.path("activeArmor").path("automation").has("rules"));
         assertEquals(4, two.path("hope").path("on").asInt());
         // The v2 cards' conditions are read, not skipped: below the Valor gate (Valor-Touched, Rise Up and one more Valor card), only
         // Blood-Touched's Hope is added.
@@ -4646,7 +4678,14 @@ class OnlineSessionServerTest {
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
         for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
         for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
-        before.putObject("activeArmor").put("name", "Reservoir").put("score", 3).putObject("automation").put("overflowHope", 1);
+        // Task Z4: Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
+        ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
+        for (JsonNode entry : MAPPER.readTree(folder.resolve("armor.json").toFile()).path("entries"))
+            if ("reservoir-plate".equals(entry.path("id").asText())) {
+                armor.set("feature", entry.path("feature").deepCopy());
+                armor.set("automation", entry.path("automation").deepCopy());
+            }
+        assertTrue(armor.has("automation"));
         before.putObject("armorTrack").put("on", 0).put("slots", 3);
         before.withObject("/stress").put("on", 3);
         before.withObject("/hope").put("on", 2).put("slots", 6);
