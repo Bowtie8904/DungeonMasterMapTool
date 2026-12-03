@@ -42,7 +42,10 @@
    "effectState",
    "effectParam"
   ],
-  "excludedFunctions": [],
+  "excludedFunctions": [
+   "ancestries",
+   "ancestryFeatures"
+  ],
   "operators": [
    "!",
    "unary -",
@@ -1183,6 +1186,7 @@
    "className": "Ranger",
    "subclass": "Beastbound",
    "ancestry": "Human",
+   "ancestryFeature": "High Stamina",
    "community": "Wildborne",
    "proficiency": {
     "slots": 6,
@@ -3067,6 +3071,69 @@
    "verified": "spec",
    "expect": {
     "value": "Wildborne"
+   }
+  },
+  {
+   "name": "reference character.ancestry",
+   "expr": "character.ancestry",
+   "verified": "spec",
+   "expect": {
+    "value": "Elf / Human"
+   }
+  },
+  {
+   "name": "character.ancestryFeature while every ancestry feature is kept",
+   "expr": "character.ancestryFeature",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "character.ancestryFeature of a character keeping one ancestry feature",
+   "expr": "character.ancestryFeature",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "High Stamina"
+    }
+   }
+  },
+  {
+   "name": "ancestries outside the sheet's ancestry choices",
+   "expr": "count(ancestries())",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The ancestry catalog is not available here (column 7)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"ancestries\" is outside the host evaluation subset (column 7)"
+    }
+   }
+  },
+  {
+   "name": "ancestryFeatures outside the sheet's ancestry choices",
+   "expr": "ancestryFeatures(\"Elf\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The ancestry catalog is not available here (column 1)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"ancestryFeatures\" is outside the host evaluation subset (column 1)"
+    }
    }
   },
   {

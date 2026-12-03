@@ -302,7 +302,11 @@ export interface RegisteredHandler {
 export interface RuntimeContext {
   /** The acting actor; must be present in `state.actors`. */
   actor: string;
-  character: { class: string; subclass: string; ancestries: string[]; community: string };
+  /**
+   * Task I6: `ancestry` is the sheet's ancestry text (a mixed "A / B"; default: the ancestries joined so) and `ancestryFeature` the
+   * one ancestry feature the character keeps (absent while it keeps all of them).
+   */
+  character: { class: string; subclass: string; ancestries: string[]; community: string; ancestry?: string; ancestryFeature?: string };
   /** Sheet queries of the acting actor; `hasEffect` is answered from the staged actor effects. */
   queries: Omit<CharacterQueries, 'hasEffect'>;
   state: WorkflowState;
@@ -360,6 +364,9 @@ export interface RuntimeContext {
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
   createId?(): string;
 }
+
+/** Task I6: the character's ancestry text (`character.ancestry`). */
+export const characterAncestry = (c: RuntimeContext['character']): string => c.ancestry ?? c.ancestries.join(' / ');
 
 /** A v1-defined custom resource (see `RuntimeContext.legacyResources`). */
 export interface LegacyResource { key: string; group?: string; groupMax?: number; max?: number; rank: number }
@@ -674,7 +681,8 @@ class Execution {
       case 'gm': return record({ fear: state.fear.value });
       case 'character': {
         const c = this.ctx.character;
-        return record({ class: c.class, subclass: c.subclass, ancestries: Object.freeze([...c.ancestries]), community: c.community });
+        return record({ class: c.class, subclass: c.subclass, ancestries: Object.freeze([...c.ancestries]), community: c.community,
+          ancestry: characterAncestry(c), ancestryFeature: c.ancestryFeature === undefined ? ABSENT : new Optional(true, c.ancestryFeature) });
       }
       case 'params': return record({ ...frame.params });
       case 'results': return mapRecord(frame.results);
@@ -1041,6 +1049,7 @@ class Execution {
       case 'startCountdown': return this.startCountdown(frame, step, path);
       case 'borrowCard': return this.borrowCard(frame, step, path);
       case 'moveCard': return this.moveCard(frame, step, path);
+      case 'replaceAncestry': return this.replaceAncestry(frame, step, path);
       // Task K1: the help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
       case 'helpAlly':
         if (frame.depth !== 1) this.fail(frame, path, 'context', 'helpAlly must be directly in an action rule');
@@ -1569,6 +1578,18 @@ class Execution {
   }
 
   private async choose(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string): Promise<RuntimeValue> {
+    const { options, min, max: limit } = this.choiceOptions(frame, step, path);
+    if (limit === 0) return Object.freeze([]);
+    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min, max: limit,
+      ...(step.inline && { binding: step.as }) }));
+    return Object.freeze(this.selection(frame, answer, options.map(option => option.id), min, limit, path));
+  }
+
+  /**
+   * The options a `choose` step offers now and its bounds (`max` limited to the options), or a failure; task I6: also read by the
+   * rest dialog for a downtime move's choices (`ruleChoice`).
+   */
+  choiceOptions(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string, checkAvailable = true): { options: { id: string; label: string }[]; min: number; max: number } {
     if (step.inline && (!step.options || step.optionsFrom || step.min !== 1 || step.max !== 1
         || step.options.some(option => option.condition !== undefined)))
       this.fail(frame, `${path}/inline`, 'presentation', 'An inline choice needs unconditional explicit options and exactly one selection');
@@ -1594,12 +1615,13 @@ class Execution {
       }
     } else this.fail(frame, path, 'choice', 'A choice requires options or optionsFrom');
     const { min, max } = this.bounds(frame, step, path);
-    this.available(frame, options.length, min, 'options are', path);
-    const limit = Math.min(max, options.length);
-    if (limit === 0) return Object.freeze([]);
-    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min, max: limit,
-      ...(step.inline && { binding: step.as }) }));
-    return Object.freeze(this.selection(frame, answer, options.map(option => option.id), min, limit, path));
+    if (checkAvailable) this.available(frame, options.length, min, 'options are', path);
+    return { options, min, max: Math.min(max, options.length) };
+  }
+
+  /** Task I6: checks a selection answer of a `choose` step read through `ruleChoice` (distinct known IDs within its bounds). */
+  checkSelection(frame: Frame, answer: unknown, known: readonly string[], min: number, max: number, path: string): string[] {
+    return this.selection(frame, answer, known, min, max, path);
   }
 
   private async selectTargets(frame: Frame, step: Extract<Step, { type: 'selectTargets' }>, path: string): Promise<RuntimeValue> {
@@ -2428,6 +2450,24 @@ class Execution {
     return summary(card);
   }
 
+  /**
+   * Task I6: the core-owned ancestry replacement (v1 `replaceAncestry`). The served catalog must offer the feature for the ancestry
+   * (`ancestryFeatures`, v1's "Choose a valid ancestry and feature."); the operation also names the ancestry and the kept feature the
+   * character had (`from`), which the host checks against the saved sheet before it replaces the heritage rows. Once per run.
+   */
+  private async replaceAncestry(frame: Frame, step: Extract<Step, { type: 'replaceAncestry' }>, path: string): Promise<undefined> {
+    const ancestry = this.value(frame, step.ancestry, `${path}/ancestry`, 'string') as string;
+    const feature = this.value(frame, step.feature, `${path}/feature`, 'string') as string;
+    const features = this.ctx.queries.ancestryFeatures?.(ancestry);
+    if (!features) this.fail(frame, path, 'unavailable', 'The ancestry catalog is not available to this workflow');
+    if (!features.includes(feature)) this.fail(frame, path, 'value', 'Choose a valid ancestry and feature.');
+    if (this.operations.some(op => op.type === 'replaceAncestry')) this.fail(frame, path, 'context', 'A workflow replaces the ancestry once');
+    const c = this.ctx.character;
+    this.emit({ type: 'replaceAncestry', source: frame.source.key, ancestry, feature,
+      from: { ancestry: characterAncestry(c), ...c.ancestryFeature !== undefined && { feature: c.ancestryFeature } } });
+    return undefined;
+  }
+
   /** Task I5: a GM countdown of the session, started by the host when the run commits. */
   private async startCountdown(frame: Frame, step: Extract<Step, { type: 'startCountdown' }>, path: string): Promise<undefined> {
     const start = this.integer(frame, step.start, `${path}/start`, 1, 100);
@@ -2623,6 +2663,23 @@ export function ruleBindings(ctx: RuntimeContext, source: RuntimeSource, rule: R
   { ok: true; value: Record<string, JsonValue> } | { ok: false; diagnostic: RuntimeDiagnostic } {
   return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => Object.fromEntries(Object.entries(bindings)
     .map(([key, value]) => [key, toJson(exec.value(frame, value, `${path}/${key}`))])));
+}
+
+/**
+ * Task I6: for the rest dialog's downtime moves, the options and bounds of a rule's `choose` step as it would ask them now (with the
+ * results of the earlier steps), and, given an `answer`, the checked selection it binds (`selection`). `checkAvailable: false`
+ * lists fewer options than the step's minimum instead of failing (the rest reports the unanswerable question).
+ */
+export function ruleChoice(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'choose' }>, path: string,
+  event?: RuntimeEvent, results?: Readonly<Record<string, RuntimeValue>>, answer?: unknown, checkAvailable = true):
+  { ok: true; value: { options: { id: string; label: string }[]; min: number; max: number; selection?: readonly string[] } }
+  | { ok: false; diagnostic: RuntimeDiagnostic } {
+  return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) => {
+    const choice = exec.choiceOptions(frame, step, path, checkAvailable);
+    if (answer === undefined) return choice;
+    return { ...choice, selection: Object.freeze(choice.max === 0 ? [] : exec.checkSelection(frame, answer, choice.options.map(option => option.id),
+      choice.min, choice.max, path)) };
+  });
 }
 
 /** Task L2b: the values a collect-only `forEach` produces (see `Execution.collectItems`), for the damage resolution. */

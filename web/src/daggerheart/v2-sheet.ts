@@ -6,6 +6,7 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
 import { keptRolls } from '../chat';
+import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
 import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollMessage, RollSource } from '../protocol';
@@ -154,7 +155,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
   // Task K7: the linked party members, beside any actor the caller stages (a claim's inviting character, as its report posted it).
   const linked = opts.actors?.();
   const all = linked || actors ? { ...linked, ...actors } : undefined;
-  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...all && { actors: all } }),
+  const ancestries = loadedAncestryCatalog();
+  return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...all && { actors: all },
+    ...ancestries && { ancestries } }),
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
@@ -643,6 +646,10 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     if (helpStep(latest)) return 'Use Help an Ally to choose the ally to help.';
     // Task RD4: a death-move action is resolved by the core death-move dialog.
     if (deathMoveStep(latest)) return 'Use the Death move dialog to resolve this feature and its costs.';
+    // Task I6: a rule that reads the ancestry catalog (`replaceAncestry`, `ancestries()`) runs with the served catalog loaded.
+    if (readsAncestryCatalog(latest)) {
+      try { await loadAncestryCatalog(); } catch (error) { return `Could not load the ancestry catalog: ${(error as Error).message}`; }
+    }
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
     // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.

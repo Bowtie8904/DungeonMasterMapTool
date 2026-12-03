@@ -2474,6 +2474,22 @@ public final class OnlineSessionServer {
         installBorrowedCard(sheet, copycat, source, catalog);
     }
 
+    /**
+     * Task I6: a v2 batch's {@code replaceAncestry} operation, applied with the served ancestry catalog as the browser's
+     * {@code replaceAncestry} applies it (v1 Shapeshifter); rows it adds get instance IDs as a hydration assigns them.
+     */
+    private void applyAncestryChange(String actorId, ObjectNode sheet, AutomationBatch.AncestryChange change) throws IOException {
+        JsonNode document = host.compendiumDirectory() == null ? null : catalogs().document("ancestries");
+        if (document == null || !document.path("entries").isArray())
+            throw new AutomationBatch.Rejection(409, "The ancestry catalog is not available on the host.", actorId);
+        try {
+            AncestryReplacement.apply(sheet, document.path("entries"), change.ancestry(), change.feature());
+        } catch (IllegalArgumentException e) {
+            throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
+        }
+        assignMissingInstanceIds(sheet);
+    }
+
     private void copycatAction(JsonNode request, Campaign.Actor borrower, ObjectNode sheet, String key,
                                JsonNode automation, JsonNode definition) throws IOException {
         if (!"card:Copycat".equals(key) || request.has("roll"))
@@ -2888,6 +2904,8 @@ public final class OnlineSessionServer {
                     claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
             // Task J3: the cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
             for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
+            // Task I6: the ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
+            for (AutomationBatch.AncestryChange change : batch.ancestries()) applyAncestryChange(actorId, acting, change);
             // v1 refuses a claim that changes nothing on the claimant's sheet.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);

@@ -49,7 +49,8 @@ function env(item: EvaluationCase): EvalEnv {
   const snapshot: ActorSnapshot = { ...ctx.state.actors[actor], stats };
   const roots: Record<string, unknown> = { ...defaults.roots, ...item.roots };
   const character = record({ class: ctx.character.class, subclass: ctx.character.subclass,
-    ancestries: Object.freeze([...ctx.character.ancestries]), community: ctx.character.community });
+    ancestries: Object.freeze([...ctx.character.ancestries]), community: ctx.character.community, ancestry: ctx.character.ancestry ?? '',
+    ancestryFeature: ctx.character.ancestryFeature === undefined ? ABSENT : new Optional(true, ctx.character.ancestryFeature) });
   return {
     root: name => name === 'actor' ? new ActorRef(actor) : Object.hasOwn(roots, name) ? decode(roots[name])
       : name === 'character' ? character : undefined,

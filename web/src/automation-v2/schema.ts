@@ -706,7 +706,14 @@ export type Step =
    * `locked` (task K8, only with `permanent`; v1 Resurrection's `resurrectionVaulted`): the host also keeps the card in the vault
    * against any later save of the sheet (`vaultLocked` on the card, `SplendorActions.preserveSave`).
    */
-  | { type: 'moveCard'; operation: 'vault' | 'swap'; prompt?: string; permanent?: true; locked?: true; as?: string };
+  | { type: 'moveCard'; operation: 'vault' | 'swap'; prompt?: string; permanent?: true; locked?: true; as?: string }
+  /**
+   * Task I6: replaces the acting character's ancestry with `ancestry` (a served ancestry name, or the character's own
+   * `character.ancestry`, which may be a mixed "A / B") keeping only its feature `feature` (one of `ancestryFeatures(ancestry)`).
+   * Core-owned: the heritage rows, the HP, Stress and Evasion creation grants and the effects of features the character loses
+   * change as v1's `replaceAncestry` (rules.ts) changes them; the host applies it with the run's commit. Action rules only.
+   */
+  | { type: 'replaceAncestry'; ancestry: string | Expression; feature: string | Expression };
 
 /** The card a `moveCard` step binds. */
 export const MOVED_CARD: ValueType = { object: { name: 'string', level: 'number', domain: 'string' } };

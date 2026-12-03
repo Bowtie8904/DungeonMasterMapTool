@@ -6,10 +6,11 @@ import type { Actor } from '../protocol';
 import type { FeatureRequest } from '../api';
 import { chooseAncestryFeature } from './ancestry-choice';
 import {
-  RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restPassives, restSlots, restSummary,
+  RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restChangesAncestry, restPassives, restSlots, restSummary,
   shortRestBlocker, mutagenChoices,
 } from './rest';
-import { v2RestQuestions, v2RestRule, type RestQuestion } from './rest-v2';
+import { runV2RestRule, v2RestQuestions, v2RestRule, type RestQuestion } from './rest-v2';
+import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
 export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestKind, onDone: (summary: string, result: RestResult) => void,
@@ -32,6 +33,26 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     input.addEventListener('change', () => { set(input.checked); draw(); });
     return el('label', { class: 'dh-roll-option' }, input, el('span', {}, label,
       ...(description ? [el('small', { class: 'muted' }, description)] : [])));
+  };
+
+  /** Whether the v2 downtime move `id` reads the ancestry catalog (task I6). */
+  const readsCatalog = (id: string): boolean => {
+    const rule = id.startsWith('act:') ? v2RestRule(c, id.slice(4)) : undefined;
+    return !!rule && readsAncestryCatalog(rule.rule);
+  };
+  /**
+   * Task I6: the sheet the questions of slot `i` are read on: the earlier v2 moves of this rest with their answers applied, so a
+   * later move asks what an earlier one changed (Only Skin Deep after Change Shape offers the new ancestry's features).
+   */
+  const questionSheet = (i: number): CharacterSheet => {
+    const sheet = structuredClone(c);
+    for (const earlier of picks.slice(0, i)) {
+      const rule = earlier.choices && earlier.move.startsWith('act:') ? v2RestRule(sheet, earlier.move.slice(4)) : undefined;
+      try {
+        if (rule) runV2RestRule(sheet, rule, undefined, () => 1, { skipCondition: false, answers: earlier.choices, ancestries: o.ancestries });
+      } catch { /* the rest reports an earlier move that fails */ }
+    }
+    return sheet;
   };
 
   function draw(): void {
@@ -62,6 +83,11 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
             else pick.move = '';
             draw();
           }).catch((e: Error) => { pick.move = ''; draw(); error.textContent = e.message; });
+        } else if (move && !o.ancestries && readsCatalog(move.id)) {
+          // Task I6: a v2 move that reads the ancestry catalog (`ancestries()`, `replaceAncestry`) asks its questions once it is loaded.
+          go.disabled = true;
+          void loadAncestryCatalog().then((entries) => { o.ancestries = entries; draw(); })
+            .catch((e: Error) => { pick.move = ''; draw(); error.textContent = e.message; });
         } else draw();
       });
       const move = slot.moves.find((m) => m.id === pick.move);
@@ -86,8 +112,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         }
       }
       // Task J5: the choices of a v2 downtime action (its `choose` steps), asked before the rest and answered by option ID.
-      const v2Rule = move?.id.startsWith('act:') ? v2RestRule(preview, move.id.slice(4)) : undefined;
-      const questions = v2Rule ? v2RestQuestions(preview, v2Rule, pick.choices) : [];
+      const asked = questionSheet(i);
+      const v2Rule = move?.id.startsWith('act:') ? v2RestRule(asked, move.id.slice(4)) : undefined;
+      const questions = v2Rule && (o.ancestries || !readsAncestryCatalog(v2Rule.rule)) ? v2RestQuestions(asked, v2Rule, pick.choices, o.ancestries) : [];
       if (questions.length) pick.choices = prunedAnswers(questions, pick.choices);
       for (const question of questions) {
         const answer = pick.choices?.[question.as] ?? [];
@@ -120,7 +147,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     const invalid = picks.some((p, i) => p.move && (moveBlocker(kind, picks, i, p.move)
       || slots[i].moves.find(m => m.id === p.move)?.mutagens
         && (!p.mutagens?.benefits.length || p.mutagens.increase === p.mutagens.decrease)
-      || unanswered(preview, p)));
+      || unanswered(questionSheet(i), p, o.ancestries)));
     body.replaceChildren(
       el('div', { class: 'muted' }, kind === 'long'
         ? 'Each character gets 2 downtime moves; the same move cannot be chosen twice. Long rest: all rest abilities refresh.'
@@ -193,11 +220,13 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         // Task RD1: a v2 downtime move whose consumable the host crafts or forages (restConfig craft, forage).
         || chosen.some(p => { const move = p.move.startsWith('act:') ? v2RestRule(c, p.move.slice(4)) : undefined;
           return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); });
-      if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
+      // Task I6: a changed ancestry is committed through the host's rest request, which refuses it visibly here.
+      if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
+      else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
       else if (!commit && hostRest) throw new Error('Update the host to resolve this rest benefit.');
       else Object.assign(c, rest.sheet);
       close();
-      if (!commit || !hostRest) onDone(summary, result);
+      if (!commit || !hostRest && !restChangesAncestry(c, rest.sheet)) onDone(summary, result);
     } catch (e) {
       error.textContent = e instanceof Error ? e.message : 'Resting failed.';
     } finally {
@@ -221,9 +250,10 @@ function prunedAnswers(questions: RestQuestion[], answers: Record<string, string
 }
 
 /** Task J5: whether the pick is a v2 downtime move with a question that has not got an answer the rest would accept. */
-function unanswered(c: CharacterSheet, pick: RestPick): boolean {
+function unanswered(c: CharacterSheet, pick: RestPick, ancestries?: RestOptions['ancestries']): boolean {
   const rule = pick.move.startsWith('act:') ? v2RestRule(c, pick.move.slice(4)) : undefined;
-  return !!rule && v2RestQuestions(c, rule, pick.choices).some(question => {
+  if (rule && !ancestries && readsAncestryCatalog(rule.rule)) return true;
+  return !!rule && v2RestQuestions(c, rule, pick.choices, ancestries).some(question => {
     const count = (pick.choices?.[question.as] ?? []).length;
     return count < question.min || count > question.max;
   });

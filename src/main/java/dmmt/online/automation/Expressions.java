@@ -26,6 +26,9 @@ public final class Expressions {
             Map.entry("==", 3), Map.entry("!=", 3), Map.entry("<", 4), Map.entry("<=", 4), Map.entry(">", 4),
             Map.entry(">=", 4), Map.entry("+", 5), Map.entry("-", 5), Map.entry("*", 6), Map.entry("/", 6), Map.entry("%", 6));
     private static final Set<String> RESERVED = Set.of("__proto__", "prototype", "constructor");
+    /** Task I6: bounds of the ancestry catalog collections ({@code ancestries()}, {@code ancestryFeatures(name)}). */
+    static final int MAX_ANCESTRIES = 1000;
+    static final int MAX_ANCESTRY_FEATURES = 64;
 
     private Expressions() { }
 
@@ -337,6 +340,17 @@ public final class Expressions {
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return STRING;
+                }
+                case "ancestries" -> {
+                    // Task I6: the names of the served ancestry catalog's entries, in catalog order.
+                    arity(node, 0, 0);
+                    return new ArrayType(STRING, MAX_ANCESTRIES);
+                }
+                case "ancestryFeatures" -> {
+                    // Task I6: the features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
+                    arity(node, 1, 1);
+                    check(node.args().get(0), STRING);
+                    return new ArrayType(STRING, MAX_ANCESTRY_FEATURES);
                 }
                 case "optionTag" -> {
                     // The option: roll tag of one of the source's own before-roll options, by its option ID (task G2e).

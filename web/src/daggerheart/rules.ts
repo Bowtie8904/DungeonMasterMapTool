@@ -42,7 +42,7 @@ const TRANSFORMATION_SOURCE = 'Transformation - ';
 /** Gives the character one transformation (or none for ''); a character can only have one, so any previous one is replaced. Its features are always active and are not domain cards. */
 export function setTransformation(d: RulesData, c: CharacterSheet, name: string, ancestryFeature = c.ancestryFeature): void {
   const entry = name ? d.transformations.find((e) => e.name === name) : undefined;
-  const single = entry?.features?.some((f) => f.automation?.actions?.some((a) => a.ancestryChoice));
+  const single = entry?.features?.some((f) => replacesAncestry(f.automation));
   if (single && !ancestryFeatureChoices(d.ancestries, c.ancestry).some((f) => f.name === ancestryFeature)) throw new Error('Choose the ancestry feature to retain.');
   if (single || c.ancestryFeature) replaceAncestry(d.ancestries, c, c.ancestry, single ? ancestryFeature : undefined);
   if (c.transformation !== entry?.name) {
@@ -58,6 +58,16 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
   carryInstanceIds(retained, added);
   c.heritage.push(...added);
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
+}
+
+/**
+ * Whether a source's automation replaces the character's ancestry keeping one feature: v1 `ancestryChoice` or (task I6) a v2
+ * `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
+ */
+export function replacesAncestry(automation: Automation | undefined): boolean {
+  const v2 = (automation as { rules?: unknown } | undefined)?.rules;
+  if (Array.isArray(v2)) return JSON.stringify(v2).includes('"type":"replaceAncestry"');
+  return !!automation?.actions?.some((a) => a.ancestryChoice);
 }
 
 export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: string): Feature[] {

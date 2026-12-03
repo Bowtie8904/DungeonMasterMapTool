@@ -176,6 +176,13 @@ export interface CharacterQueries {
    * scalar value of that name. Optional like `hasPool`.
    */
   effectParam?(key: string, name: string): number | string | boolean | undefined;
+  /** Task I6: the names of the served ancestry catalog's entries, in catalog order. Optional like `hasPool`. */
+  ancestries?(): readonly string[];
+  /**
+   * Task I6: the names of the features of `ancestry` a character may keep, as v1's `ancestryFeatureChoices` lists them (a mixed
+   * "A / B": A's first and B's second feature); empty for an ancestry the catalog does not serve. Optional like `hasPool`.
+   */
+  ancestryFeatures?(ancestry: string): readonly string[];
 }
 
 /**
@@ -497,6 +504,15 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           if (!env.queries.effectState) return fail('reference', 'effectState is not available here');
           const found = env.queries.effectState(key, state);
           return found === undefined ? ABSENT : new Optional(true, found);
+        }
+        case 'ancestries':
+          arity(0);
+          return env.queries.ancestries ? Object.freeze([...env.queries.ancestries()]) : fail('reference', 'The ancestry catalog is not available here');
+        case 'ancestryFeatures': {
+          arity(1);
+          const ancestry = string(args[0]);
+          return env.queries.ancestryFeatures ? Object.freeze([...env.queries.ancestryFeatures(ancestry)])
+            : fail('reference', 'The ancestry catalog is not available here');
         }
         case 'companionAvailable':
           arity(0);

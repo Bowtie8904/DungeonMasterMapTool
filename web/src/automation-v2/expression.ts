@@ -208,6 +208,10 @@ export function typeName(type: ValueType): string {
   return 'object';
 }
 
+/** Task I6: bounds of the ancestry catalog collections (`ancestries()`, `ancestryFeatures(name)`). */
+export const MAX_ANCESTRIES = 1000;
+export const MAX_ANCESTRY_FEATURES = 64;
+
 export interface ExpressionEnv {
   /** Stat names declared by createEntity steps of the source; omitted for templates, which cannot know them. */
   stats?: ReadonlySet<string>;
@@ -289,6 +293,16 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
       if (node.name === 'lower') {
         arity(1); check(node.args[0], 'string');
         return 'string';
+      }
+      if (node.name === 'ancestries') {
+        // Task I6: the names of the served ancestry catalog's entries, in catalog order.
+        arity(0);
+        return { array: 'string', maxItems: MAX_ANCESTRIES };
+      }
+      if (node.name === 'ancestryFeatures') {
+        // Task I6: the features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
+        arity(1); check(node.args[0], 'string');
+        return { array: 'string', maxItems: MAX_ANCESTRY_FEATURES };
       }
       if (node.name === 'optionTag') {
         // The `option:` roll tag of one of the source's own before-roll options, by its option ID (task G2e).
