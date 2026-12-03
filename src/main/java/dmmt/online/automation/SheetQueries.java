@@ -104,27 +104,13 @@ public interface SheetQueries {
     Object effectParam(String key, String name);
 
     /**
-     * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them); a v1 effect (no
-     * {@code key}) of group {@code channel}
-     * carries {@code channel} and {@code channel:<element>}, the element read from its name as v1's druid.ts reads it
-     * ({@code name.replace('Channeling: ', '')}, first occurrence); any other effect carries none.
+     * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them). Task M2: a v1 effect's
+     * name-derived channel tags are retired.
      */
     static List<String> effectTags(JsonNode effect) {
         List<String> tags = new ArrayList<>();
         JsonNode own = effect.get("tags");
-        if (own != null && own.isArray()) {
-            for (JsonNode tag : own) if (tag.isTextual()) tags.add(tag.textValue());
-            return tags;
-        }
-        JsonNode name = effect.get("name");
-        JsonNode key = effect.get("key");
-        boolean v1 = key == null || !key.isTextual() || key.textValue().isEmpty();
-        if (v1 && "channel".equals(effect.path("group").asText(null)) && name != null && name.isTextual()) {
-            String text = name.textValue();
-            int at = text.indexOf("Channeling: ");
-            tags.add("channel");
-            tags.add("channel:" + (at < 0 ? text : text.substring(0, at) + text.substring(at + "Channeling: ".length())));
-        }
+        if (own != null && own.isArray()) for (JsonNode tag : own) if (tag.isTextual()) tags.add(tag.textValue());
         return tags;
     }
 

@@ -57,6 +57,18 @@ class I7HostTest {
         return features;
     }
 
+    /**
+     * Task M2: the fixture's saved channel effect as a v2 instance carrying its channel tags (v1's name-derived tags are retired;
+     * the converted Channel action stores them on the effect it applies).
+     */
+    private static JsonNode channel(JsonNode v1) {
+        ObjectNode effect = (ObjectNode) v1.deepCopy();
+        String name = effect.path("name").asText();
+        effect.put("key", name);
+        effect.putArray("tags").add("channel").add("channel:" + name.replace("Channeling: ", ""));
+        return effect;
+    }
+
     private static List<String> names(JsonNode sheet) {
         List<String> out = new ArrayList<>();
         for (JsonNode effect : sheet.path("effects")) out.add(effect.path("name").asText());
@@ -78,7 +90,7 @@ class I7HostTest {
         JsonNode dominion = FIXTURE.path("dominion");
         ArrayNode features = feature("Elemental Dominion: Fire", dominion.path("v2Fire"));
         ObjectNode previous = sheet(features);
-        ObjectNode current = sheet(features, dominion.path("v1Channel"));
+        ObjectNode current = sheet(features, channel(dominion.path("v1Channel")));
         assertEquals(List.of(), HostEffectLifecycle.afterChange(current, previous, "a1", campaign()));
         assertEquals(texts(dominion.path("v1Names")), names(current));
         JsonNode benefit = current.path("effects").get(1);
@@ -100,15 +112,15 @@ class I7HostTest {
         JsonNode dominion = FIXTURE.path("dominion");
         JsonNode aura = FIXTURE.path("aura");
         ArrayNode features = feature("Elemental Aura: Fire", aura.path("v2Fire"));
-        ObjectNode previous = sheet(features, dominion.path("v1Channel"));
-        ObjectNode current = sheet(features, dominion.path("v1Channel"), aura.path("request"));
+        ObjectNode previous = sheet(features, channel(dominion.path("v1Channel")));
+        ObjectNode current = sheet(features, channel(dominion.path("v1Channel")), aura.path("request"));
         assertEquals(List.of(), HostEffectLifecycle.afterChange(current, previous, "a1", campaign()));
         assertEquals(texts(aura.path("v1Names")), names(current));
         assertEquals(aura.path("v1Group").asText(), current.path("effects").get(1).path("group").asText());
         // Channeling Earth replaces the Fire channel (its group); the Fire aura ends with it, as in v1.
         ObjectNode switched = current.deepCopy();
         switched.withArray("effects").remove(0);
-        switched.withArray("effects").add(aura.path("earthChannel").deepCopy());
+        switched.withArray("effects").add(channel(aura.path("earthChannel")).deepCopy());
         HostEffectLifecycle.afterChange(switched, current, "a1", campaign());
         assertEquals(texts(aura.path("v1NamesAfterSwitchToEarth")), names(switched));
     }
@@ -118,8 +130,8 @@ class I7HostTest {
         JsonNode dominion = FIXTURE.path("dominion");
         JsonNode aura = FIXTURE.path("aura");
         ArrayNode features = feature("Elemental Aura: Fire", aura.path("v2Fire"));
-        ObjectNode previous = sheet(features, aura.path("earthChannel"));
-        ObjectNode current = sheet(features, aura.path("earthChannel"), aura.path("request"));
+        ObjectNode previous = sheet(features, channel(aura.path("earthChannel")));
+        ObjectNode current = sheet(features, channel(aura.path("earthChannel")), aura.path("request"));
         HostEffectLifecycle.afterChange(current, previous, "a1", campaign());
         assertEquals(List.of("Channeling: Earth", "Elemental Aura"), names(current));
         ObjectNode ended = current.deepCopy();
@@ -167,8 +179,8 @@ class I7HostTest {
     @Test
     void aDominionFeatureGainedWhileChannelingAppliesItsBenefit() {
         JsonNode dominion = FIXTURE.path("dominion");
-        ObjectNode current = sheet(feature("Elemental Dominion: Fire", dominion.path("v2Fire")), dominion.path("v1Channel"));
-        EffectLifecycle.Result result = EffectLifecycle.watch(current, sheet(MAPPER.createArrayNode(), dominion.path("v1Channel")), "a1", FOLDS);
+        ObjectNode current = sheet(feature("Elemental Dominion: Fire", dominion.path("v2Fire")), channel(dominion.path("v1Channel")));
+        EffectLifecycle.Result result = EffectLifecycle.watch(current, sheet(MAPPER.createArrayNode(), channel(dominion.path("v1Channel"))), "a1", FOLDS);
         assertEquals(List.of(), result.problems());
         assertEquals(texts(dominion.path("v1Names")), names(current));
     }

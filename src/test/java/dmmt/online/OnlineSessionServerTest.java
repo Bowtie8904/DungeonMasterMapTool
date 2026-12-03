@@ -6991,9 +6991,9 @@ class OnlineSessionServerTest {
     }
 
     /**
-     * period-resets.json (written by web/src/daggerheart/rest-resets.test.ts): a sheet of v1 originals with every limit spent, the
-     * same sheet with the live (partly v2) catalog copies, and what a scene end and a new session must leave on them. The browser
-     * test checks those results against v1 parity; this checks the host's real resetPeriod produces them.
+     * period-resets.json (written by web/src/daggerheart/rest-resets.test.ts): a sheet of live v2 catalog sources with every limit
+     * spent, and what a scene end and a new session must leave on it. The browser test checks those results against its own counter
+     * rule; this checks the host's real resetPeriod produces them.
      */
     @Test
     void sceneEndAndNewSessionMatchTheSharedPeriodResetFixture() throws Exception {
@@ -7002,7 +7002,6 @@ class OnlineSessionServerTest {
             assertNotNull(in, "period-resets.json is missing");
             fixture = MAPPER.readTree(in);
         }
-        // Task M3: the host resets only the v2 sheet of the shared fixture (its v1 sheet is the TypeScript side's reference).
         campaign.getActors().add(Campaign.Actor.builder().id("v2").name("New").ownerId(playerId()).build());
         for (String event : List.of("scene", "session")) {
             store.saveSheet(campaign.getId(), "v2", fixture.path("v2").toString());
@@ -7013,7 +7012,7 @@ class OnlineSessionServerTest {
                 assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
                 assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
                 // Task RD3: session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
-                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule), on both sheets alike.
+                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule).
                 expected.path("pools").fields().forEachRemaining(pool ->
                         assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
                 assertEquals(expected.path("hope").asInt(), saved.path("hope").path("on").asInt(), event + " Hope of " + actor);

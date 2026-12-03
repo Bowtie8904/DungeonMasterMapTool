@@ -3,21 +3,20 @@
 // stat operations fold into the v1 engine's derived values through `passiveStatValues` (task O1).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
-import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_ITEMS, MAX_STATE_STRING, readAutomationState, sourceInstances,
+import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
-import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
+import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { automationKind } from './catalog';
 import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
-  type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
+  type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
-import { V1_FORM_GROUP } from './transform';
 import type { LinkedActor } from '../protocol';
 
 export interface DispatchOptions {
@@ -163,41 +162,6 @@ function activeAutomations(c: CharacterSheet): Map<unknown, number> {
   const effects = c.effects.map(effect => (effect as { automation?: unknown }).automation);
   [...automationSources(c), ...copied, ...effects].forEach((automation, i) => { if (automation !== undefined) order.set(automation, i); });
   return order;
-}
-
-/**
- * The v1-defined custom resources (v1 `resourceDefinitions`: active sources, the borrowed card again, then effects), each
- * key once at the rank where it was first declared, with its last definition's group, maximum and `groupMax` evaluated as
- * v1 evaluates them (task N2). They share the resources map with v2 pools, so group rooms and re-clamping count them.
- */
-function legacyResources(c: CharacterSheet): LegacyResource[] {
-  const copied = activeCardSources(c).filter(source => source.key.startsWith('card:Copycat/')).map(source => source.auto);
-  const out = new Map<string, LegacyResource>();
-  [...automationSources(c), ...copied, ...c.effects].forEach((automation, i) => {
-    if (!automation || typeof automation !== 'object' || Object.hasOwn(automation, 'rules')) return;
-    ((automation as { resources?: ResourceDef[] }).resources ?? []).forEach((resource, j) => {
-      if (!resource || typeof resource.id !== 'string') return;
-      const rank = out.get(resource.id)?.rank ?? i * MAX_STATE_ITEMS + j;
-      out.set(resource.id, { key: resource.id, rank, ...resource.group !== undefined && { group: resource.group },
-        ...resource.groupMax !== undefined && { groupMax: evalValue(resource.groupMax, c) },
-        ...resource.max !== undefined && { max: Math.max(0, evalValue(resource.max, c)) } });
-    });
-  });
-  return [...out.values()];
-}
-
-/**
- * Task G3h: the v1 `usesOverrides` of the sheet's active v1 sources (v1 `automationSources`, the sources `usesMax` reads), the
- * highest per usage key, for a v2 source's `source` counter (`counterOverride`).
- */
-function legacyUsesOverrides(c: CharacterSheet): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const automation of automationSources(c)) {
-    if (!automation || typeof automation !== 'object' || Object.hasOwn(automation, 'rules')) continue;
-    for (const [key, value] of Object.entries(automation.usesOverrides ?? {}))
-      if (typeof value === 'number' && Number.isFinite(value)) out[key] = Math.max(out[key] ?? 0, value);
-  }
-  return out;
 }
 
 /** The sheet's shared pool values (its character-level `resources` map) that the runtime can read: finite numbers only. */
@@ -458,7 +422,6 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     pools: poolValues(c),
   };
   const cards = () => [...c.loadout, ...c.vault];
-  let legacy: LegacyResource[] | undefined;
   return {
     actor,
     character: { class: c.className, subclass: c.subclass, ancestries: c.ancestry.split(' / ').filter(Boolean),
@@ -503,19 +466,11 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       companionTraining: id => companionRules(c) && c.companion ? c.companion.training.filter(training => training.id === id).length : 0,
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,
-      // Task G3h: a v1 resource definition or an active v2 shared pool (the keys group rooms count, `groupMembers`).
-      hasPool: id => groupMembers(options.sources ?? sheetSources(c).sources, legacy ??= legacyResources(c)).has(id),
+      // Task G3h: an active v2 shared pool (the keys group rooms count, `groupMembers`). Task M2: v1 resource definitions are no pools.
+      hasPool: id => groupMembers(options.sources ?? sheetSources(c).sources).has(id),
     },
     state,
     sources: Object.fromEntries((options.sources ?? []).map(source => [source.key, source])),
-    // Read only by group rooms and re-clamping (task N2), so it is built on first read.
-    get legacyResources() { return legacy ??= legacyResources(c); },
-    get legacyUsesOverrides() { return legacyUsesOverrides(c); },
-    // Task J1: v1 beastformFree of inventory items with quantity, which a v2 transform reads after the v2 waivers (a mixed sheet).
-    get legacyFormWaivers() {
-      return c.inventory.filter(item => item.qty > 0 && automationKind(item.automation) === 'v1' && Array.isArray(item.automation?.beastformFree))
-        .map(item => ({ name: item.name, group: V1_FORM_GROUP, forms: [...item.automation!.beastformFree!] }));
-    },
     templates: options.templates,
     handlers: options.handlers,
     interactions: options.interactions,

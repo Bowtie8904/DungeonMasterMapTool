@@ -191,17 +191,13 @@ export interface CharacterQueries {
 }
 
 /**
- * Task I7: the tags a held effect carries (`hasEffectTag`). A v2 instance (it has a `key`) carries its stored `tags` only. A v1
- * instance has none except a channel effect: v1 (druid.ts) finds the live channel as the effect of group `channel` and reads its
- * element from the name (`name.replace('Channeling: ', '')`, activateAura), so it carries `channel` and `channel:<element>`, as the
- * converted channel effect does. This is a v1-compatibility path only; SheetQueries.effectTags on the host reads them the same way.
- * The sheet queries, the actor snapshot (dispatch.ts) and the runtime all read tags through this function.
+ * Task I7: the tags a held effect carries (`hasEffectTag`): a v2 instance's stored `tags` only. Task M2: a v1 instance carries none
+ * (its name-derived channel tags are retired); SheetQueries.effectTags on the host reads them the same way. The sheet queries, the
+ * actor snapshot (dispatch.ts) and the runtime all read tags through this function.
  */
-export function effectTags(effect: { name?: unknown; key?: unknown; group?: unknown; tags?: unknown }): string[] {
-  if (Array.isArray(effect.tags)) return effect.tags.filter((tag): tag is string => typeof tag === 'string');
-  const v1 = typeof effect.key !== 'string' || !effect.key;
-  if (v1 && effect.group === 'channel' && typeof effect.name === 'string') return ['channel', `channel:${effect.name.replace('Channeling: ', '')}`];
-  return [];
+export function effectTags(effect: object): string[] {
+  const tags = (effect as { tags?: unknown }).tags;
+  return Array.isArray(tags) ? tags.filter((tag): tag is string => typeof tag === 'string') : [];
 }
 
 export interface EvalEnv {

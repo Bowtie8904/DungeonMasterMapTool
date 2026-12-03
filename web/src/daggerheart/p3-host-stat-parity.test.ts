@@ -1,10 +1,11 @@
 // P3: browser/host parity of the stat totals the Online Play host computes (CharacterSheetRules: trait totals,
-// Spellcast, Proficiency and loadout capacity) for v1-only, all-v2 and mixed sheets converted with convert-v1.ts.
+// Spellcast, Proficiency and loadout capacity) for v2 sheets (authored in v1 form and converted with convert-v1.ts).
 // The shared fixture src/test/resources/daggerheart/automation-v2/host-stat-parity.json holds each case's saved sheet
-// and the browser's totals and problem rows; CharacterSheetRulesParityTest asserts the same file on the host.
+// and the browser's totals and problem rows; CharacterSheetRulesParityTest asserts the host gives the same on that file.
+// Task M2: the browser's v1 engine is retired, so the v1-only and mixed v1/v2 cases (and the host's v1 divergence notes)
+// are gone; the all-v2 scenarios still give the totals the v1-only sheets gave (asserted as literals below).
 //
 // Regenerate after a deliberate change: P3_FIXTURE_OUT=<file> npx vitest run src/daggerheart/p3-host-stat-parity.test.ts
-// The generator keeps each case's reviewed `host` block (host-only outcomes) from the checked-in file by case name.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
@@ -12,7 +13,7 @@ import type { Category, Rule } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { setDisabledCopycatSources } from './copycat';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard } from './data';
-import { deathrunProficiency, derivedStat, setGmFear, statProblems, traitTotal, type ActiveEffect, type Automation } from './engine';
+import { derivedStat, setGmFear, statProblems, traitTotal, unflooredProficiency, type ActiveEffect, type Automation } from './engine';
 
 const FIXTURE = new URL('../../../src/test/resources/daggerheart/automation-v2/host-stat-parity.json', import.meta.url);
 
@@ -20,34 +21,29 @@ afterEach(() => { setGmFear(0); setDisabledCopycatSources([]); });
 
 type Row = { name: string; automation?: unknown; modifiers?: unknown };
 
-/**
- * A v1 source of the fixture sheet. `hostV1` names why the host's v1 rules (unchanged by P3) differ from the browser's
- * for this source while it stays v1; converted to v2 it matches. See the P3 report for the full list.
- */
-interface SourceRef { id: string; category: Category; row: (c: CharacterSheet) => Row | undefined; effect?: boolean; hostV1?: string }
+/** A source of the fixture sheet, authored in v1 form and converted to v2. */
+interface SourceRef { id: string; category: Category; row: (c: CharacterSheet) => Row | undefined; effect?: boolean }
 
 const SOURCES: SourceRef[] = [
   { id: 'feature', category: 'classes', row: c => c.features[0] },
-  { id: 'hope', category: 'classes', row: c => c.features[1], hostV1: 'hopeMin and requiresArmor gates' },
-  { id: 'formula', category: 'classes', row: c => c.features[2], hostV1: '@total_* values and min/max' },
+  { id: 'hope', category: 'classes', row: c => c.features[1] },
+  { id: 'formula', category: 'classes', row: c => c.features[2] },
   { id: 'heritage', category: 'ancestries', row: c => c.heritage[0] },
-  { id: 'card', category: 'domain-cards', row: c => c.loadout[0], hostV1: 'conditional loadoutMax in the capacity check' },
+  { id: 'card', category: 'domain-cards', row: c => c.loadout[0] },
   { id: 'armor', category: 'armor', row: c => c.activeArmor ?? undefined },
-  { id: 'weapon', category: 'weapons', row: c => c.activeWeapons[0], hostV1: 'traitValue min/max' },
-  { id: 'item', category: 'items', row: c => c.inventory[0], hostV1: 'marked HP/Stress values' },
+  { id: 'weapon', category: 'weapons', row: c => c.activeWeapons[0] },
+  { id: 'item', category: 'items', row: c => c.inventory[0] },
   { id: 'empty-item', category: 'items', row: c => c.inventory[1] },
   { id: 'vault', category: 'domain-cards', row: c => c.vault[0] },
   { id: 'carried', category: 'weapons', row: c => c.carriedWeapons[0] },
-  { id: 'training', category: 'classes', row: c => companionOptions(c)[0], hostV1: 'companion training features' },
-  { id: 'rage', category: 'classes', row: c => c.effects.find(e => e.name === 'Rage'), effect: true, hostV1: 'armorFull gate' },
+  // The companion declaration, with its training options (Keen Senses is trained).
+  { id: 'companion', category: 'classes', row: c => c.features[3] },
+  { id: 'bare-guard', category: 'domain-cards', row: c => c.loadout.find(item => item.name === 'Bare Guard') },
+  { id: 'rage', category: 'classes', row: c => c.effects.find(e => e.name === 'Rage'), effect: true },
   { id: 'ward', category: 'classes', row: c => c.effects.find(e => e.name === 'Ward'), effect: true },
   { id: 'blessed', category: 'classes', row: c => c.effects.find(e => e.name === 'Blessing')?.features?.[0] },
   { id: 'borrowed', category: 'domain-cards', row: c => c.loadout.find(card => card.name === 'Copycat')?.borrowedCard?.card },
 ];
-
-function companionOptions(c: CharacterSheet): Row[] {
-  return ((c.features[3]?.automation as { companion?: { options: Row[] } } | undefined)?.companion?.options) ?? [];
-}
 
 function card(name: string, domain: string, automation?: Automation): DomainCard {
   return { level: 1, domain, type: 'Ability', name, text: '', recall: 0, ...(automation ? { automation } : {}) };
@@ -56,10 +52,8 @@ function card(name: string, domain: string, automation?: Automation): DomainCard
 interface Scenario { hope: number; hpMarked: number; stressMarked: number; armorMarked: number; rage: boolean; blades: number;
   armor: boolean; level: number; fear: number; allyDisabled: boolean }
 
-/** Sources whose v1 host reading is unchanged by P3 but which only count in the browser when their actor is enabled. */
-const DISABLED_DIVERGENT = ['blessed', 'borrowed'];
-
-function v1Sheet(s: Scenario): CharacterSheet {
+/** The scenario sheet as authored, in v1 form; withV2 converts its sources. */
+function authoredSheet(s: Scenario): CharacterSheet {
   const c = emptyCharacter('Parity');
   c.className = 'Ranger';
   c.subclass = 'Beastbound';
@@ -107,7 +101,7 @@ function v1Sheet(s: Scenario): CharacterSheet {
       { stat: 'trait.Strength', value: 1, loadoutDomain: { domain: 'blade', min: 2 } },
       { stat: 'loadoutMax', value: 1, loadoutDomain: { domain: 'blade', min: 2 } }] }),
     ...Array.from({ length: s.blades }, (_, i) => card(`Blade ${i + 1}`, 'Blade')),
-    // An unconverted (task L) unarmored base: the host's Armor Score and thresholds read it without armor, as the browser does.
+    // An unarmored base: the host's Armor Score and thresholds read it without armor, as the browser does.
     card('Bare Guard', 'Valor', { unarmoredBase: { score: 2, trait: 'Strength',
       thresholdsByTier: { 1: [5, 10], 2: [6, 12], 3: [7, 14], 4: [8, 16] } } } as unknown as Automation),
     { ...card('Copycat', 'Midnight'), borrowedCard: { sourceActorId: 'ally', level: 1,
@@ -181,14 +175,8 @@ interface Case {
   disabledActors: string[];
   /** Converted sources (scenario cases). */
   v2?: string[];
-  /** Why the host's unchanged v1 rules differ from the browser for this case's v1 sources; such cases carry `host`. */
-  hostV1Divergence?: string[];
-  /** Why the host differs by design (expressions outside the host subset); such cases carry `host`. */
-  hostOnly?: string;
   sheet: CharacterSheet;
   expect: Outcome;
-  /** Reviewed host outcome where it differs from the browser (see the two fields above). */
-  host?: Outcome;
 }
 
 /** The browser's totals for the values the host computes, each in its own derived-value scope as the sheet reads them. */
@@ -202,7 +190,7 @@ function browserOutcome(c: CharacterSheet): Outcome {
   return {
     traits: Object.fromEntries(TRAIT_ORDER.map(name => [name, traitTotal(c, name)])),
     spellcast: spellcast ? traitTotal(c, spellcast) : 0,
-    proficiency: deathrunProficiency(c, 1),
+    proficiency: unflooredProficiency(c),
     loadoutMax: derivedStat(c, 'loadoutMax'),
     problems,
     derived: { evasion: derivedStat(c, 'evasion'), armorScore: derivedStat(c, 'armorSlots'),
@@ -212,9 +200,7 @@ function browserOutcome(c: CharacterSheet): Outcome {
 
 function scenarioCase(name: string, s: Scenario, convert: readonly string[]): Omit<Case, 'expect'> {
   const set = new Set(convert);
-  const sheet = withV2(v1Sheet(s), set);
-  // Task R2's v1 fold fix: the host reads v1 modifiers with the browser's rules, so no case has a host v1 divergence any
-  // more (the `hostV1` notes above name what the fix changed, for the record).
+  const sheet = withV2(authoredSheet(s), set);
   return { name, fear: s.fear, disabledActors: s.allyDisabled ? ['ally'] : [], v2: [...convert], sheet };
 }
 
@@ -226,15 +212,9 @@ const SCENARIOS: Array<[string, Scenario]> = [
 ];
 
 const ALL = SOURCES.map(ref => ref.id);
-const SUBSETS: Array<[string, readonly string[]]> = [
-  ['v1-only', []],
-  ['all-v2', ALL],
-  ['host-divergent sources as v2', [...SOURCES.filter(ref => ref.hostV1).map(ref => ref.id), ...DISABLED_DIVERGENT]],
-  ['host-safe sources as v2', SOURCES.filter(ref => !ref.hostV1 && !DISABLED_DIVERGENT.includes(ref.id)).map(ref => ref.id)],
-  ['even sources as v2', ALL.filter((_, i) => i % 2 === 0)],
-];
+const SUBSETS: Array<[string, readonly string[]]> = [['all-v2', ALL]];
 
-/** A minimal v1 sheet plus authored v2 sources, for the problem cases. */
+/** A minimal sheet with authored v2 sources, for the problem cases. */
 function problemSheet(rules: Record<string, Rule[]>, edit?: (c: CharacterSheet) => void): CharacterSheet {
   const c = emptyCharacter('Problems');
   c.className = 'Wizard';
@@ -243,7 +223,7 @@ function problemSheet(rules: Record<string, Rule[]>, edit?: (c: CharacterSheet) 
   c.traits.find(t => t.name === 'Agility')!.mod = 1;
   c.traits.find(t => t.name === 'Knowledge')!.mod = 2;
   c.traits.find(t => t.name === 'Knowledge')!.spellcast = true;
-  c.features = [{ source: 'Class', name: 'Plain', text: '', automation: { modifiers: [{ stat: 'trait.Agility', value: 1 }] } }];
+  c.features = [{ source: 'Class', name: 'Plain', text: '', automation: { rules: [modify('trait.Agility', '1')] } as unknown as Automation }];
   for (const [name, list] of Object.entries(rules))
     c.features.push({ source: 'Class', name, text: '', automation: { rules: list } as unknown as Automation });
   edit?.(c);
@@ -395,44 +375,40 @@ describe('P3 host stat parity fixture', () => {
     const built = buildCases();
     const out = process.env.P3_FIXTURE_OUT;
     if (out) {
-      let previous: Case[] = [];
-      try { previous = readFixture().cases; } catch { /* first generation */ }
-      const host = new Map(previous.filter(item => item.host).map(item => [item.name, item.host]));
       const fixture: Fixture = {
-        description: 'P3 browser/host stat parity. expect: browser totals (engine.ts traitTotal, deathrunProficiency(c, 1), '
+        description: 'P3 browser/host stat parity. expect: browser totals (engine.ts traitTotal, unflooredProficiency, '
           + "derivedStat(c, 'loadoutMax')) and statProblems rows per stat group, plus derived: Evasion, Armor Score and thresholds "
-          + '(task R2; the host always matches these). host: reviewed host outcome of the other values where it differs, '
-          + 'only for cases with hostV1Divergence (host v1 rules unchanged by P3) or hostOnly (outside the host subset).',
-        cases: built.map(item => ({ ...item, ...host.has(item.name) && (item.hostV1Divergence || item.hostOnly) && { host: host.get(item.name) } })),
+          + '(task R2). The host gives the same outcome on every case (CharacterSheetRulesParityTest).',
+        cases: built,
       };
       writeFileSync(out, `${JSON.stringify(fixture, null, 2)}\n`);
     }
     const fixture = readFixture();
-    expect(fixture.cases.map(({ host: _host, ...item }) => item)).toEqual(JSON.parse(JSON.stringify(built)));
+    expect(fixture.cases).toEqual(JSON.parse(JSON.stringify(built)));
   });
 
   it('gives the expected totals and problem rows for every saved fixture sheet', () => {
     const { cases } = readFixture();
-    expect(cases.length).toBeGreaterThanOrEqual(30);
+    expect(cases.length).toBeGreaterThanOrEqual(25);
     for (const item of cases) {
       setGmFear(item.fear);
       setDisabledCopycatSources(item.disabledActors);
       expect(browserOutcome(item.sheet), item.name).toEqual(item.expect);
-      if (item.host) expect(item.hostV1Divergence ?? item.hostOnly, `${item.name} has a host block without a reason`).toBeTruthy();
     }
   });
 
   it('covers the gates and problem kinds it claims to', () => {
     const { cases } = readFixture();
     const byName = new Map(cases.map(item => [item.name, item]));
-    const v1 = byName.get('raging / v1-only')!.expect;
     const v2 = byName.get('raging / all-v2')!.expect;
-    expect(v2).toEqual(v1);
+    // The totals the v1-only sheet gave before the v1 engine was retired (task M2).
+    expect(v2).toEqual({ traits: { Agility: 4, Strength: 10, Finesse: 4, Instinct: 6, Presence: 6, Knowledge: 2 }, spellcast: 2,
+      proficiency: 7, loadoutMax: 10, problems: {}, derived: { evasion: 17, armorScore: 5, majorThreshold: 17, severeThreshold: 23 } });
     // Rage gates proficiency (requiresEffect); Hope 3 (hopeMin) and full armor (armorFull) add to every trait.
     const quiet = byName.get('quiet / all-v2')!.expect;
     expect(v2.proficiency).toBeGreaterThan(quiet.proficiency);
-    expect(byName.get('ally-disabled / all-v2')!.expect.traits.Knowledge)
-      .toBe(byName.get('ally-disabled / v1-only')!.expect.traits.Knowledge);
+    // The disabled ally's borrowed Mirror Image does not count (the v1-only sheet's Knowledge was 0 too).
+    expect(byName.get('ally-disabled / all-v2')!.expect.traits.Knowledge).toBe(0);
     const problems = (name: string) => [...new Set(Object.values(byName.get(name)!.expect.problems).flat().map(row => row.problem))];
     expect(problems('problem: non-integer value')).toEqual([expect.stringContaining('must be a whole number, got 1.5')]);
     expect(problems('problem: modifier reads its own total')).toEqual([expect.stringContaining('depends on its own total')]);
@@ -441,12 +417,9 @@ describe('P3 host stat parity fixture', () => {
     expect(problems('problem: saved automation state is invalid')).toEqual([expect.stringContaining('Saved automation state is invalid')]);
     expect(problems('problem: v2 source without an instance ID')).toEqual([expect.stringContaining('no instance ID')]);
     expect(problems('problem: v2 replacement weapon carried on an effect')).toEqual([expect.stringContaining('replacement weapon')]);
-    // Task R2: the former host-only cases match the browser, and the derived values exercise their gates and the unarmored base.
-    expect(byName.get('host subset: track() handles')!.host).toBeUndefined();
-    expect(byName.get('host subset: actor.stats.evasion')!.host).toBeUndefined();
+    // The derived values exercise their gates and the unarmored base (the v1-only sheet's values).
     expect(v2.derived.evasion).toBeGreaterThan(quiet.derived.evasion);
-    expect(byName.get('unarmored / v1-only')!.expect.derived.armorScore).toBeGreaterThan(0);
-    expect(byName.get('unarmored / v1-only')!.expect.derived).toEqual(byName.get('unarmored / all-v2')!.expect.derived);
+    expect(byName.get('unarmored / all-v2')!.expect.derived).toEqual({ evasion: 18, armorScore: 13, majorThreshold: 25, severeThreshold: 28 });
     const disabled = byName.get('disabled actor: v2 effect feature and borrowed card do not count')!.expect;
     expect(disabled.proficiency).toBe(1 + 1);
     expect(disabled.traits.Knowledge).toBe(2);
