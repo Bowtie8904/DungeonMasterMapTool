@@ -95,7 +95,7 @@ describe('I6 conversion', () => {
     const shapeshifter = live.transformations.find(item => item.name === 'Shapeshifter')!;
     for (const feature of shapeshifter.features!) {
       const rules = (feature.automation as unknown as Automation).rules;
-      expect(rules.map(rule => [rule.id, rule.trigger.type === 'action' && rule.trigger.timing])).toEqual([
+      expect(rules.map(rule => [rule.id, rule.trigger.type === 'action' && (rule.trigger.timing ?? 'action')])).toEqual([
         [rules[0].id, 'action'], [`${rules[0].id}-downtime`, 'downtime']]);
       expect(rules[0].steps).toEqual(rules[1].steps);
       expect(rules.every(rule => readsAncestryCatalog(rule) && rule.presentation?.explicitReport)).toBe(true);
@@ -207,7 +207,7 @@ describe('I6 sheet action parity', () => {
     const v1Buttons = one.heritage.filter(row => row.source.startsWith('Transformation - ')).flatMap(row => sheetActions(row.automation!).map(action => action.label));
     const two = shifter(live, 'Human', 'High Stamina');
     const v2Buttons = sheetSources(two).sources.filter(source => source.name === 'Change Shape' || source.name === 'Only Skin Deep')
-      .flatMap(source => source.automation.rules.filter(rule => rule.trigger.type === 'action' && rule.trigger.timing === 'action').map(rule => rule.label));
+      .flatMap(source => source.automation.rules.filter(rule => rule.trigger.type === 'action' && (rule.trigger.timing ?? 'action') === 'action').map(rule => rule.label));
     expect(v2Buttons).toEqual(v1Buttons);
   });
 });

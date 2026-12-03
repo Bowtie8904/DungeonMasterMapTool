@@ -19,7 +19,9 @@ import java.util.Set;
 final class AutomationBatch {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     /** A shared pool key: a pool ID, optionally after a Copycat borrowed card's {@code Copycat/<card>/} prefix. */
-    private static final java.util.regex.Pattern POOL_KEY = java.util.regex.Pattern.compile("(?:Copycat/[^/]{1,240}/)?[A-Za-z0-9_-]{1,128}");
+    /** A pool ID, a Copycat borrowed card's prefixed pool ID, or (task Z1) a mirror {@code source:<actor>:<pool>} of another character's pool. */
+    private static final java.util.regex.Pattern POOL_KEY = java.util.regex.Pattern.compile(
+            "(?:Copycat/[^/]{1,240}/)?[A-Za-z0-9_-]{1,128}|source:[A-Za-z0-9_-]{1,200}:[A-Za-z0-9_-]{1,128}");
     static final int MAX_OPERATIONS = 1000;
     static final int MAX_BATCH_BYTES = 512 * 1024;
     private static final Set<String> SOURCE_KINDS = Set.of("feature", "heritage", "card", "spell", "borrowed",
@@ -462,6 +464,15 @@ final class AutomationBatch {
                         String id = text(op.path("id"), "effect id", 1, 300);
                         JsonNode definition = op.path("effect");
                         validateEffect(definition, actorId);
+                        // Task Z1: the host creates an itemHolder grant's item, so only an action rule of the run's own source that
+                        // applies that grant may give it (as a help or ancestry step).
+                        if ("itemHolder".equals(definition.path("linked").path("to").asText())) {
+                            dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                                    : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+                            if (claim != null || !key.equals(run.source())
+                                    || !declaresLinkedItem(runRules, run.rule(), definition.path("key").asText()))
+                                reject(403, "This rule cannot create a linked item.", actorId);
+                        }
                         ArrayNode effects = array(target, "effects");
                         if (effects.size() >= 1000) reject(400, "A character can hold at most 1000 effects.", actorId);
                         if (findEffect(effects, id) >= 0) reject(409, "That effect already exists; reopen the action and try again.", actorId);
@@ -1861,8 +1872,19 @@ final class AutomationBatch {
         if (effect.has("linked")) {
             if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
             ObjectNode linked = object(effect.path("linked"), "linked grant");
-            closed(linked, Set.of("to", "effect"), Set.of("to", "effect"));
-            oneOf(linked.path("to"), "linked grant recipients", Set.of("party"), actorId);
+            closed(linked, Set.of("to", "effect", "item"), Set.of("to", "effect"));
+            String to = oneOf(linked.path("to"), "linked grant recipients", Set.of("party", "itemHolder"), actorId);
+            // Task Z1: the item an itemHolder link's effect follows (a gear row the host creates), and only there.
+            if (linked.has("item") != "itemHolder".equals(to))
+                reject(400, "A link to the item holder names its item, and only such a link does.", actorId);
+            if (linked.has("item")) {
+                ObjectNode item = object(linked.path("item"), "linked item");
+                closed(item, Set.of("name", "note", "image"), Set.of("name"));
+                if (text(item.path("name"), "linked item name", 1, 240).isBlank()) reject(400, "The linked item's name cannot be blank.", actorId);
+                if (item.has("note")) text(item.path("note"), "linked item note", 1, 2000);
+                if (item.has("image") && !text(item.path("image"), "linked item image", 2, 300).matches("/[A-Za-z0-9_./-]{1,299}"))
+                    reject(400, "The linked item's image must be a served image path.", actorId);
+            }
             validateEffect(object(linked.path("effect"), "linked effect"), actorId, false);
         }
         // Task I7: the effect's tags (hasEffectTag), as in the catalog schema.
@@ -2046,6 +2068,24 @@ final class AutomationBatch {
         if (rules == null) return false;
         for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
             if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
+        return false;
+    }
+
+    /** Task Z1: whether the action rule applies an effect of {@code key} whose link gives it to the holder of an item. */
+    private static boolean declaresLinkedItem(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String key) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+            if (rule.id().equals(ruleId) && appliesLinkedItem(rule.steps(), key)) return true;
+        return false;
+    }
+
+    private static boolean appliesLinkedItem(JsonNode steps, String key) {
+        for (JsonNode step : steps) {
+            if ("applyEffect".equals(step.path("type").asText()) && key.equals(step.path("effect").path("key").asText())
+                    && "itemHolder".equals(step.path("effect").path("linked").path("to").asText())) return true;
+            for (String nested : List.of("then", "else", "steps"))
+                if (step.path(nested).isArray() && appliesLinkedItem(step.path(nested), key)) return true;
+        }
         return false;
     }
 

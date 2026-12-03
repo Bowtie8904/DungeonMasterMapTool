@@ -52,6 +52,29 @@ export interface RuntimeSource {
   legacyKey?: string;
   /** Task Z4: the name of the feature the source's row shows (armor and weapons), which code-owned report lines use. */
   label?: string;
+  /**
+   * Task Z1: the character that applied an effect instance (its `sourceActorId`). Its `bindPool {actor: "source"}` bindings
+   * resolve to the host-kept mirror of that character's pool (`sourcePoolKey`); without it they bind the holder's own pool.
+   */
+  applier?: string;
+}
+
+/**
+ * Task Z1: the key of the holder's mirror of pool `pool` of the character `actor` (a `bindPool {actor: "source"}` binding) in the
+ * character-level resources map. The host keeps it equal to that character's pool and applies the holder's spends of it there.
+ */
+export const sourcePoolKey = (actor: string, pool: string): string => `source:${actor}:${pool}`;
+/** Task Z1: whether a resources-map key is a mirror of another character's pool (see `sourcePoolKey`). */
+export const isSourcePoolKey = (key: string): boolean => key.startsWith('source:');
+
+/** Task Z1: the label of a mirrored pool: the `label` of a binding of the sources that resolves to `key`, else its pool ID. */
+export function sourcePoolLabel(sources: Iterable<RuntimeSource>, key: string): string {
+  for (const source of sources) {
+    if (source.applier === undefined) continue;
+    for (const binding of poolDeclarations(source.automation).bound)
+      if (binding.actor === 'source' && sourcePoolKey(source.applier, binding.pool) === key) return binding.label ?? binding.pool;
+  }
+  return key.slice(key.lastIndexOf(':') + 1);
 }
 
 /**
@@ -114,12 +137,14 @@ export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction'
 }
 
 /** The pools a source shares (its `resource {pool}` declarations) and binds (`bindPool`), in declaration order. */
-export function poolDeclarations(automation: Automation): { shared: { id: string; pool: string }[]; bound: { id: string; pool: string; access: 'read' | 'write' }[] } {
+export function poolDeclarations(automation: Automation): { shared: { id: string; pool: string }[];
+  bound: { id: string; pool: string; access: 'read' | 'write'; actor?: 'source'; label?: string }[] } {
   const declared = declarationsOf(automation);
   return {
     shared: [...declared.resources.entries()].flatMap(([id, declaration]) => declaration.step.pool === undefined ? []
       : [{ id, pool: declaration.step.pool }]),
-    bound: [...declared.bindings.entries()].map(([id, declaration]) => ({ id, pool: declaration.step.pool, access: declaration.step.access })),
+    bound: [...declared.bindings.entries()].map(([id, { step }]) => ({ id, pool: step.pool, access: step.access,
+      ...step.actor && { actor: step.actor }, ...step.label !== undefined && { label: step.label } })),
   };
 }
 
@@ -134,6 +159,9 @@ export interface PoolDefinition { source: RuntimeSource; resource: string }
  * `resourceDefinitions` keeps the last definition of an ID.
  */
 export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
+  // Task Z1: an effect's binding of its applier's pool reads the host-kept mirror, which no source of the holder defines.
+  if (from.applier !== undefined && poolDeclarations(from.automation).bound.some(item => item.pool === pool && item.actor === 'source'))
+    return { key: sourcePoolKey(from.applier, pool) };
   const list = [...sources];
   const scope = from.poolScope ?? '';
   const sharedInScope = (source: RuntimeSource) => (source.poolScope ?? '') === scope
@@ -787,6 +815,8 @@ class Execution {
     const { key, definition } = this.resolve(from, pool);
     const stored = (this.evaluationState ?? this.staged).pools?.[key];
     if (stored !== undefined) return stored;
+    // Task Z1: a mirror the host has not written (yet) holds nothing.
+    if (isSourcePoolKey(key)) return 0;
     if (!definition) throw poolUnavailable(pool);
     return this.initialValue(definition.source, definition.resource);
   }
@@ -796,6 +826,11 @@ class Execution {
    * capacity is its maximum, lowered by the room its `group` has left (task N2, see `groupRoom`).
    */
   private poolByKey(key: string, from?: RuntimeSource): { current: number; max?: number } {
+    // Task Z1: the holder spends another character's pool through its mirror, which can only fall (its maximum is its value).
+    if (isSourcePoolKey(key)) {
+      const current = (this.evaluationState ?? this.staged).pools?.[key] ?? 0;
+      return { current, max: current };
+    }
     const definition = poolDefinitionByKey(this.poolSources(from), key);
     if (!definition) throw poolUnavailable(key.slice(key.lastIndexOf('/') + 1));
     const stored = (this.evaluationState ?? this.staged).pools?.[key];

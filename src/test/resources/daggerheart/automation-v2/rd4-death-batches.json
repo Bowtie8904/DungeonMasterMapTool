@@ -42,9 +42,7 @@
                   "id": "action-drink",
                   "label": "Drink",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -656,9 +654,7 @@
                   "id": "action-drink",
                   "label": "Drink",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -1192,9 +1188,7 @@
                   "id": "action-drink",
                   "label": "Drink",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -1802,9 +1796,7 @@
                   "id": "action-use",
                   "label": "Life Ward",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {

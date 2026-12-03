@@ -89,9 +89,7 @@
         "id": "action-pass-through",
         "label": "Pass through a solid object",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -208,9 +206,7 @@
         "id": "action-change-ancestry",
         "label": "Change ancestry and choose a feature",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -287,8 +283,7 @@
         "label": "Change ancestry and choose a feature",
         "trigger": {
          "type": "action",
-         "timing": "downtime",
-         "visibility": "sheet"
+         "timing": "downtime"
         },
         "steps": [
          {
@@ -372,9 +367,7 @@
         "id": "action-change-feature",
         "label": "Choose a different ancestry feature",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -435,8 +428,7 @@
         "label": "Choose a different ancestry feature",
         "trigger": {
          "type": "action",
-         "timing": "downtime",
-         "visibility": "sheet"
+         "timing": "downtime"
         },
         "steps": [
          {
@@ -511,9 +503,7 @@
         "id": "action-attack",
         "label": "Attack",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -535,9 +525,7 @@
         "id": "action-damage",
         "label": "Damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -773,9 +761,7 @@
         "id": "action-use",
         "label": "Wolf Form",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -972,9 +958,7 @@
         "id": "action-rampage",
         "label": "Howling Rampage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {

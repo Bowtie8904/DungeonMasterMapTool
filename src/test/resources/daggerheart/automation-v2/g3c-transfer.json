@@ -22,9 +22,7 @@
      "id": "action-use",
      "label": "Share the Burden",
      "trigger": {
-      "type": "action",
-      "timing": "action",
-      "visibility": "sheet"
+      "type": "action"
      },
      "steps": [
       {

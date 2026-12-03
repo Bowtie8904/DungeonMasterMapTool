@@ -16,9 +16,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -121,9 +119,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -226,9 +222,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -331,9 +325,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -436,9 +428,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -541,9 +531,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -646,9 +634,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -696,9 +682,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -790,9 +774,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -830,9 +812,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -873,9 +853,7 @@
       "id": "action-throw",
       "label": "Throw (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -902,9 +880,7 @@
             "id": "action-damage",
             "label": "Roll 1d20 magic damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -1036,9 +1012,7 @@
       "id": "action-use",
       "label": "Alter your face",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1086,9 +1060,7 @@
       "id": "action-use",
       "label": "Add to Evasion against this attack",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1133,9 +1105,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1179,9 +1149,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1226,9 +1194,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1277,9 +1243,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1328,9 +1292,7 @@
       "id": "action-use",
       "label": "Stitch armor",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1390,9 +1352,7 @@
       "id": "action-use",
       "label": "Apply",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1433,9 +1393,7 @@
       "id": "action-use",
       "label": "Copy a parchment",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1479,9 +1437,7 @@
       "id": "action-throw",
       "label": "Throw (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1508,9 +1464,7 @@
             "id": "action-damage",
             "label": "Roll 2d20 magic damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -1568,9 +1522,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1628,9 +1580,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1688,9 +1638,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1748,9 +1696,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1808,9 +1754,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1868,9 +1812,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1928,9 +1870,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1974,9 +1914,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2064,9 +2002,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2154,9 +2090,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2200,9 +2134,7 @@
       "id": "action-use",
       "label": "Light the flare",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2245,9 +2177,7 @@
             "id": "action-roll",
             "label": "Spent a Hope: roll d6",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -2285,9 +2215,7 @@
       "id": "action-throw",
       "label": "Throw (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2314,9 +2242,7 @@
             "id": "action-damage",
             "label": "Roll 4d20 magic damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -2374,9 +2300,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2417,9 +2341,7 @@
       "id": "action-use",
       "label": "Create the void",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2498,9 +2420,7 @@
       "id": "action-use",
       "label": "Consume",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2584,9 +2504,7 @@
       "id": "action-use",
       "label": "Poison: 8d10 direct magic damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2628,9 +2546,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2679,9 +2595,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2730,9 +2644,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2773,9 +2685,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2816,9 +2726,7 @@
       "id": "action-use",
       "label": "Open the jar: 6d8 magic damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2860,9 +2768,7 @@
       "id": "action-throw",
       "label": "Breathe fire (Instinct)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2889,9 +2795,7 @@
             "id": "action-damage",
             "label": "Roll d20 physical damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -2948,9 +2852,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3029,9 +2931,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3095,9 +2995,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3141,9 +3039,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3214,9 +3110,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3287,9 +3181,7 @@
       "id": "action-use",
       "label": "Pass on knowledge",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3410,9 +3302,7 @@
       "id": "action-use",
       "label": "Activate",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3456,9 +3346,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3539,9 +3427,7 @@
       "id": "action-use",
       "label": "Summon comets: 8d20 physical damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3583,9 +3469,7 @@
       "id": "action-throw",
       "label": "Throw (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3612,9 +3496,7 @@
             "id": "action-damage",
             "label": "Roll 1d8+1 physical damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -3673,9 +3555,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3716,9 +3596,7 @@
       "id": "action-sense",
       "label": "Sense magic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3759,8 +3637,7 @@
       "label": "Narrative downtime move",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -3790,9 +3667,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3868,9 +3743,7 @@
       "id": "action-use",
       "label": "Chew a portal",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3914,9 +3787,7 @@
       "id": "action-use",
       "label": "Swallow: unsay your last sentence",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3962,9 +3833,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3982,9 +3851,7 @@
             "id": "action-end",
             "label": "Scene ends: mark all Stress",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -4071,9 +3938,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4152,9 +4017,7 @@
       "id": "action-use",
       "label": "Remove a page",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4214,9 +4077,7 @@
       "id": "action-eat",
       "label": "Eat a portion",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4258,9 +4119,7 @@
       "id": "action-throw",
       "label": "Throw the jar",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4313,9 +4172,7 @@
       "id": "action-eat",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4383,9 +4240,7 @@
       "id": "action-use",
       "label": "Activate (Countdown 4)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4410,9 +4265,7 @@
             "id": "action-damage",
             "label": "Countdown triggers: 3d6 physical damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -4470,9 +4323,7 @@
       "id": "action-use",
       "label": "Open the bottle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4545,9 +4396,7 @@
       "id": "action-use",
       "label": "Break Cathartoid Egg (death move)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4574,9 +4423,7 @@
       "id": "action-use",
       "label": "Break with magic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4620,9 +4467,7 @@
       "id": "action-use",
       "label": "Exposed to magical light: 2d6 magic damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4664,9 +4509,7 @@
       "id": "action-use",
       "label": "Expose to air (Countdown 4)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4684,9 +4527,7 @@
             "id": "action-damage",
             "label": "Countdown triggers: 2d6 physical damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -4744,9 +4585,7 @@
       "id": "action-drink",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5017,9 +4856,7 @@
       "id": "action-use",
       "label": "Scatter",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5060,9 +4897,7 @@
       "id": "action-use",
       "label": "Unspool",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5106,9 +4941,7 @@
       "id": "action-use",
       "label": "Consume",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5184,9 +5017,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5227,9 +5058,7 @@
       "id": "action-use",
       "label": "Inhale",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5294,9 +5123,7 @@
             "id": "action-resist",
             "label": "Resist the grief (Presence 14)",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -5346,8 +5173,7 @@
       "label": "Brew Gyre Cap tea",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -5457,9 +5283,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5477,9 +5301,7 @@
             "id": "action-see",
             "label": "See through an object",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -5528,9 +5350,7 @@
       "id": "action-use",
       "label": "Inhale",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5727,9 +5547,7 @@
       "id": "action-use",
       "label": "Inscribe a spell",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5747,9 +5565,7 @@
             "id": "action-cast",
             "label": "Cast from the mark",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -5802,9 +5618,7 @@
       "id": "action-use",
       "label": "Chew",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5822,9 +5636,7 @@
             "id": "action-deceive",
             "label": "Deceive someone",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -5904,8 +5716,7 @@
       "label": "Plant the sprig",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -5958,8 +5769,7 @@
       "label": "Use",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -6035,9 +5845,7 @@
       "id": "action-embed",
       "label": "Embed the needle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6068,9 +5876,7 @@
             "id": "action-morph",
             "label": "Morph a lock into a key",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -6119,9 +5925,7 @@
       "id": "action-hp",
       "label": "Rub on: clear 1d4 HP",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6180,9 +5984,7 @@
       "id": "action-stress",
       "label": "Rub on: clear 1d4 Stress",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6241,9 +6043,7 @@
       "id": "action-other",
       "label": "Rub on: clear one condition",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6289,9 +6089,7 @@
       "id": "action-eat",
       "label": "Eat a pastry",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6378,9 +6176,7 @@
       "id": "action-use",
       "label": "Eat raw",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6441,9 +6237,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6487,9 +6281,7 @@
       "id": "action-craft",
       "label": "Craft a magic weapon (Finesse 15)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6526,9 +6318,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6569,9 +6359,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6603,9 +6391,7 @@
             "id": "action-postpone",
             "label": "Postpone a Duality result",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -6658,9 +6444,7 @@
       "id": "action-drink",
       "label": "Drink: roll Duality Dice",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6695,9 +6479,7 @@
       "id": "action-use",
       "label": "Shatter",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6738,9 +6520,7 @@
       "id": "action-use",
       "label": "Press onto a boat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6781,9 +6561,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6859,9 +6637,7 @@
       "id": "action-use",
       "label": "Open or break: 3d10+3 physical damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6904,9 +6680,7 @@
       "id": "action-drink",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6942,9 +6716,7 @@
             "id": "action-succeed",
             "label": "Failed: mark 2 Stress to succeed",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -7120,9 +6892,7 @@
       "id": "action-use",
       "label": "Brew and drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7163,9 +6933,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7241,9 +7009,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7261,9 +7027,7 @@
             "id": "action-lie",
             "label": "Attempt to lie",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -7375,9 +7139,7 @@
       "id": "action-use",
       "label": "Eat a petal",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7395,9 +7157,7 @@
             "id": "action-snuff",
             "label": "Snuff out a light",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -7446,9 +7206,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7466,9 +7224,7 @@
             "id": "action-snuff",
             "label": "Snuff out a light",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -7517,9 +7273,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7563,9 +7317,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7601,9 +7353,7 @@
             "id": "action-roll",
             "label": "Marked Stress: Instinct Reaction (15)",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -7657,9 +7407,7 @@
       "id": "action-succeed",
       "label": "Automatically succeed vs a fear effect",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7692,9 +7440,7 @@
       "id": "action-crush",
       "label": "Crush: region of calm",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7770,9 +7516,7 @@
       "id": "action-use",
       "label": "Share the bottle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7871,9 +7615,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7940,9 +7682,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7960,9 +7700,7 @@
             "id": "action-roll",
             "label": "Damaging spell: roll 1d4 extra HP",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -8014,9 +7752,7 @@
       "id": "action-use",
       "label": "Ignite: 3d10 magic damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8058,9 +7794,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8078,9 +7812,7 @@
             "id": "action-spotlight",
             "label": "Spotlight at 0 Hope: gain a Hope",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -8110,9 +7842,7 @@
             "id": "action-end",
             "label": "End early: gain 2 Hope",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -8166,9 +7896,7 @@
       "id": "action-use",
       "label": "Activate the orb",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8216,9 +7944,7 @@
       "id": "action-use",
       "label": "Prevent the collapse (Agility Reaction 14)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8256,9 +7982,7 @@
       "id": "action-use",
       "label": "Light the candle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8299,9 +8023,7 @@
       "id": "action-use",
       "label": "Throw",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8345,9 +8067,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8391,9 +8111,7 @@
       "id": "action-use",
       "label": "Swallow",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8434,9 +8152,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8477,9 +8193,7 @@
       "id": "action-use",
       "label": "Dissolve",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8520,9 +8234,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8586,9 +8298,7 @@
       "id": "action-use",
       "label": "Apply to a weapon",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8629,9 +8339,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8707,9 +8415,7 @@
       "id": "action-use",
       "label": "Sprinkle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8753,9 +8459,7 @@
       "id": "action-use",
       "label": "Spread",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8799,9 +8503,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8819,9 +8521,7 @@
             "id": "action-heal",
             "label": "Cleared HP: clear 1 more",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -8875,9 +8575,7 @@
       "id": "action-use",
       "label": "Break apart",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -8962,9 +8660,7 @@
       "id": "action-use",
       "label": "Unfold",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9005,9 +8701,7 @@
       "id": "action-use",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9048,9 +8742,7 @@
       "id": "action-use",
       "label": "Break the bottle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9125,9 +8817,7 @@
       "id": "action-use",
       "label": "Throw",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9171,9 +8861,7 @@
       "id": "action-shatter",
       "label": "Last HP marked: release the Sprite",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9211,9 +8899,7 @@
       "id": "action-use",
       "label": "Throw",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9257,9 +8943,7 @@
       "id": "action-use",
       "label": "Plant",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9303,9 +8987,7 @@
       "id": "action-use",
       "label": "Swallow",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9346,9 +9028,7 @@
       "id": "action-use",
       "label": "Blow in a face",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9392,9 +9072,7 @@
       "id": "action-hp",
       "label": "Clear HP",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9421,9 +9099,7 @@
       "id": "action-armor",
       "label": "Clear Armor Slots",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9461,9 +9137,7 @@
       "id": "action-use",
       "label": "Throw",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9507,9 +9181,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9550,9 +9222,7 @@
       "id": "action-use",
       "label": "Apply",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9637,9 +9307,7 @@
       "id": "action-use",
       "label": "Shatter",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9683,9 +9351,7 @@
       "id": "action-use",
       "label": "Shatter",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9729,9 +9395,7 @@
       "id": "action-use",
       "label": "Pour",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9775,9 +9439,7 @@
       "id": "action-use",
       "label": "Break",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9821,9 +9483,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9913,9 +9573,7 @@
       "id": "action-use",
       "label": "Throw: 3d6 magic damage (Ablaze)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -9957,9 +9615,7 @@
       "id": "action-use",
       "label": "Throw: 3d6 magic damage (Restrained)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10001,9 +9657,7 @@
       "id": "action-use",
       "label": "Throw: 3d6 magic damage (1d4 Stress)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10045,9 +9699,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10149,9 +9801,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10217,9 +9867,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10260,9 +9908,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10306,9 +9952,7 @@
       "id": "action-use",
       "label": "Hammer in and proclaim",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10349,9 +9993,7 @@
       "id": "action-use",
       "label": "Place over a corpse",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10392,9 +10034,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10435,9 +10075,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10478,9 +10116,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10526,9 +10162,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10569,9 +10203,7 @@
       "id": "action-use",
       "label": "Steelskin Salve",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10630,9 +10262,7 @@
       "id": "action-eat",
       "label": "Eat",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10678,9 +10308,7 @@
       "id": "action-drink",
       "label": "Drink: heal a scar",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10718,9 +10346,7 @@
       "id": "action-use",
       "label": "Release the soul",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10764,9 +10390,7 @@
       "id": "action-use",
       "label": "Cut a bond",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10810,9 +10434,7 @@
       "id": "action-use",
       "label": "Wear at level up",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10856,9 +10478,7 @@
       "id": "action-use",
       "label": "Break",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10902,9 +10522,7 @@
       "id": "action-use",
       "label": "Drakemantle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -10974,9 +10592,7 @@
       "id": "action-throw",
       "label": "Throw the jar",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11040,9 +10656,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11100,9 +10714,7 @@
       "id": "action-use",
       "label": "Drink",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11143,9 +10755,7 @@
       "id": "action-use",
       "label": "Featherstep Potion",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11204,9 +10814,7 @@
       "id": "action-burn",
       "label": "Burn out instead of paying for fire magic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11239,9 +10847,7 @@
       "id": "action-light",
       "label": "Light the candle",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11317,9 +10923,7 @@
       "id": "action-use",
       "label": "Consume food",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11358,9 +10962,7 @@
       "id": "action-use",
       "label": "Use relic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11399,9 +11001,7 @@
       "id": "action-use",
       "label": "Use rune",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11505,9 +11105,7 @@
       "id": "action-use",
       "label": "Drink vial",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -11546,9 +11144,7 @@
       "id": "action-use",
       "label": "Prepare luck charm",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {

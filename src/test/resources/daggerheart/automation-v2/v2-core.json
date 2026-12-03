@@ -41,7 +41,7 @@
         }, {
           "id": "action-mend",
           "label": "Mend",
-          "trigger": { "type": "action", "timing": "action", "visibility": "sheet" },
+          "trigger": { "type": "action" },
           "steps": [
             { "type": "spend", "resource": { "track": "hope" }, "amount": 1 },
             { "type": "roll", "dice": { "count": 1, "sides": 4, "bonus": 1 }, "as": "stepRoll0" },
@@ -51,7 +51,7 @@
         }, {
           "id": "action-release",
           "label": "Release resolve",
-          "trigger": { "type": "action", "timing": "action", "visibility": "sheet" },
+          "trigger": { "type": "action" },
           "steps": [
             { "type": "let", "as": "reportAmount", "value": { "expr": "max(0, resources[\"resolve\"]) * 2" } },
             { "type": "spend", "resource": { "resource": "resolve" }, "amount": 1 },

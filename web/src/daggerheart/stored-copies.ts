@@ -98,7 +98,7 @@ function eligible(row: Row, names: ReadonlySet<string>): boolean {
   if (typeof row.name !== 'string' || !/\S/.test(row.name) || names.has(row.name)) return false;
   // Linked rows follow their catalog entry (CatalogSheets); custom rows are player-authored; generated weapons are rebuilt
   // by code; attached gear and paired rows are kept in step with another row; Copycat's borrowed card is host-owned.
-  for (const key of ['catalog', 'custom', 'generated', 'attachments', 'attachmentBase', 'pairedItem', 'pairedWeapon', 'witchTalisman', 'borrowedCard'])
+  for (const key of ['catalog', 'custom', 'generated', 'attachments', 'attachmentBase', 'pairedItem', 'pairedWeapon', 'witchTalisman', 'linkedItem', 'borrowedCard'])
     if (row[key] !== undefined && row[key] !== false) return false;
   const spells = Array.isArray(row.spells) ? row.spells : [];
   if (spells.some(spell => !isObject(spell) || typeof spell.name !== 'string' || names.has(spell.name))) return false;

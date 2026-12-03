@@ -50,9 +50,7 @@
         "id": "action-use",
         "label": "Unbound",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -163,9 +161,7 @@
         "id": "action-use",
         "label": "Close-Knit",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -364,9 +360,7 @@
         "id": "action-use",
         "label": "Dedicated",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -781,9 +775,7 @@
         "id": "action-use",
         "label": "Nomadic Pack",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -837,9 +829,7 @@
         "id": "action-use",
         "label": "Brave Face",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {

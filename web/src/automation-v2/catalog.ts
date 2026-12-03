@@ -1,5 +1,5 @@
 import { assertJson, CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { convertV1Automation } from './convert-v1';
+import { compactAutomation, convertV1Automation } from './convert-v1';
 import { inspectAutomation, owningTasks } from './inventory';
 import { validateCatalog, validateTemplateLibrary } from './validate';
 import type { Catalog, CatalogSource, Category, TemplateLibrary, ValidationOptions } from './schema';
@@ -132,8 +132,9 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         reject(`${path}/automation`, 'v1-source', 'Version-2 catalogs cannot contain a version-1 automation source; migrate this source or keep the catalog envelope at version 1');
       }
       try {
-        source.automation = convertV1Automation(automation, value.category as Category, identity.path, resourceOwners,
-          entry ? identity.name : undefined, identity.name);
+        // Task Z1: a catalog's converted source leaves out the action triggers' default timing and visibility (`compactAutomation`).
+        source.automation = compactAutomation(convertV1Automation(automation, value.category as Category, identity.path, resourceOwners,
+          entry ? identity.name : undefined, identity.name));
         sources.push({ ...identity, status: 'converted' });
       } catch (error) {
         if (!(error instanceof CatalogValidationError)) throw error;

@@ -82,7 +82,7 @@ describe('J5: the converted Mutagens entry', () => {
     const feature = liveCatalog.entries.find(e => e.id === 'blood-hunter-order-of-the-mutant-foundation')!.features!.find(f => f.name === 'Mutagens')!;
     expect(isV2(feature.automation)).toBe(true);
     const rule = (feature.automation as unknown as Automation).rules.find(item => item.id === 'action-use') as Rule;
-    expect(rule.trigger).toEqual({ type: 'action', timing: 'downtime', visibility: 'sheet' });
+    expect(rule.trigger).toEqual({ type: 'action', timing: 'downtime' });
     expect(rule.steps[0]).toEqual({ type: 'restConfig', additional: true, afterRefresh: true });
     expect(rule.steps.filter(step => step.type === 'choose').map(step => (step as Extract<Step, { type: 'choose' }>).as)).toEqual(['increase', 'decrease', 'benefits']);
     const toxins: unknown[] = [];

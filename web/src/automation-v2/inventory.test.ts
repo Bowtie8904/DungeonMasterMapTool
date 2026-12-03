@@ -295,7 +295,9 @@ describe('v1 inventory vocabulary', () => {
         // Task K9 (Witch and linked leftovers).
         'ActionDef.benefitsPerAmount', 'Automation.lunarPhases', 'Automation.zeroHopeClearArmor', 'EffectDef.requiresSourceEffect',
         // Task Z4 (the armor.cleared event).
-        'Automation.overflowHope'].sort());
+        'Automation.overflowHope',
+        // Task Z1 (Witch items and linked pools).
+        'ActionDef.witchAction', 'EffectDef.linkedTokenResource', 'EffectDef.witchGrant'].sort());
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'N').map(([key]) => key).sort())
       .toEqual(['Automation.banishDifficulty', 'RollTrigger.banishDifficulty']);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([

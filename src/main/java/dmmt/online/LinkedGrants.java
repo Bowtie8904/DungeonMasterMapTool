@@ -4,8 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dmmt.online.automation.PassiveStatFold;
+
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,23 +28,63 @@ import java.util.Set;
 final class LinkedGrants {
     static final String FROM = "linkedFrom";
     static final String RECIPIENTS = "linkedRecipients";
+    /** Task Z1: the marker of an itemHolder grant's inventory row, {@code {sourceActorId, grantId}}. */
+    static final String ITEM = "linkedItem";
+    /** Task Z1: set on an itemHolder grant once the host created its item (host-owned, like {@link #RECIPIENTS}). */
+    static final String ITEM_CREATED = "linkedItemCreated";
 
     private LinkedGrants() { }
 
     private record Grant(String holder, ObjectNode effect) {
         String key() { return holder + ":" + effect.path("id").asText(); }
+        boolean item() { return "itemHolder".equals(effect.path("linked").path("to").asText()); }
     }
 
-    /** True when the sheet holds a linked grant or a linked copy (a cheap check before {@link #synchronize}). */
+    /** True when the sheet holds a linked grant, a linked copy or a grant's item (a cheap check before {@link #synchronize}). */
     static boolean involved(JsonNode sheet) {
         for (JsonNode effect : sheet.path("effects"))
             if (grant(effect) || effect.path(FROM).isTextual()) return true;
+        for (JsonNode item : sheet.path("inventory")) if (item.has(ITEM)) return true;
         return false;
     }
 
     private static boolean grant(JsonNode effect) {
         return effect.isObject() && effect.path("key").isTextual() && !effect.path("id").asText("").isBlank()
-                && "party".equals(effect.path("linked").path("to").asText(null)) && effect.path("linked").path("effect").isObject();
+                && List.of("party", "itemHolder").contains(effect.path("linked").path("to").asText(""))
+                && effect.path("linked").path("effect").isObject();
+    }
+
+    /** Task Z1: the key of the grant an item row belongs to ({@code <holder>:<grant id>}), or null for another row. */
+    private static String itemKey(JsonNode item) {
+        JsonNode marker = item.path(ITEM);
+        if (!marker.path("sourceActorId").isTextual() || !marker.path("grantId").isTextual()) return null;
+        return marker.path("sourceActorId").asText() + ":" + marker.path("grantId").asText();
+    }
+
+    /**
+     * Task Z1: a grant's item rows as the host owns them: the marker, name and quantity (fields the browser's normalizer adds or
+     * rewrites on load, such as {@code instanceId}, are no change of the item).
+     */
+    private static List<JsonNode> items(JsonNode sheet) {
+        List<JsonNode> out = new ArrayList<>();
+        for (JsonNode item : sheet.path("inventory")) {
+            if (!item.has(ITEM)) continue;
+            ObjectNode owned = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            owned.set(ITEM, item.get(ITEM).deepCopy());
+            owned.set("name", item.path("name").deepCopy());
+            owned.set("qty", item.path("qty").deepCopy());
+            out.add(owned);
+        }
+        return out;
+    }
+
+    /**
+     * Task Z1 (v1 {@code WitchEffects.validateSave}): a sheet save cannot add, remove or change the item of an itemHolder grant; it
+     * moves only through an inventory transfer, and the host creates and removes it.
+     */
+    static void validateSave(JsonNode saved, JsonNode previous) {
+        if (!items(saved).equals(items(previous)))
+            throw new IllegalArgumentException("A linked item can only be moved through an inventory transfer. Refresh the sheet.");
     }
 
     /**
@@ -61,21 +105,169 @@ final class LinkedGrants {
                 grants.putIfAbsent(grant.key(), grant);
             }
         });
+        Map<String, String> holders = synchronizeItems(party, previous, grants);
         party.forEach((id, sheet) -> {
             Set<String> held = new HashSet<>();
             if (sheet.path("effects") instanceof ArrayNode effects)
                 for (int i = effects.size() - 1; i >= 0; i--) {
                     JsonNode effect = effects.get(i);
                     if (!effect.path(FROM).isTextual()) continue;
-                    if (grants.containsKey(effect.path(FROM).asText())) held.add(effect.path(FROM).asText());
+                    Grant grant = grants.get(effect.path(FROM).asText());
+                    // Task Z1: an item's effect stays only with the item's current holder.
+                    if (grant != null && (!grant.item() || id.equals(holders.get(grant.key())))) held.add(grant.key());
                     else effects.remove(i);
                 }
             for (Grant grant : grants.values()) {
+                // Task Z1: whoever holds the item has its effect (v1 reissued it to the holder on every change).
+                if (grant.item()) {
+                    if (id.equals(holders.get(grant.key())) && !held.contains(grant.key())) sheet.withArray("effects").add(copy(grant));
+                    continue;
+                }
                 ArrayNode recipients = grant.effect().withArray(RECIPIENTS);
                 if (contains(recipients, id)) continue;
                 recipients.add(id);
                 if (!held.contains(grant.key())) sheet.withArray("effects").add(copy(grant));
             }
+        });
+    }
+
+    /**
+     * Task Z1 (v1 {@code WitchEffects.synchronize}'s talisman inventory): each itemHolder grant has one item row in the party,
+     * created once on the grant's holder ({@link #ITEM_CREATED}, kept from the stored grant so a stale save cannot recreate it); a
+     * row whose grant is no longer held, a second row of a grant and a row whose quantity is not 1 are removed. Returns each
+     * grant's item holder by grant key.
+     */
+    private static Map<String, String> synchronizeItems(Map<String, ObjectNode> party, Map<String, ObjectNode> previous,
+                                                        Map<String, Grant> grants) {
+        for (Grant grant : grants.values()) {
+            if (!grant.item()) continue;
+            grant.effect().remove(ITEM_CREATED);
+            ObjectNode stored = previous.get(grant.holder());
+            if (stored != null) for (JsonNode old : stored.path("effects"))
+                if (old.path("id").equals(grant.effect().path("id")) && old.path(ITEM_CREATED).asBoolean())
+                    grant.effect().put(ITEM_CREATED, true);
+            if (grant.effect().path(ITEM_CREATED).asBoolean()) continue;
+            JsonNode definition = grant.effect().path("linked").path("item");
+            ObjectNode item = party.get(grant.holder()).withArray("inventory").addObject();
+            item.put("name", definition.path("name").asText()).put("qty", 1).put("type", "gear");
+            if (definition.path("image").isTextual()) item.put("image", definition.path("image").asText());
+            if (definition.path("note").isTextual()) item.put("note", definition.path("note").asText());
+            item.putObject(ITEM).put("sourceActorId", grant.holder()).put("grantId", grant.effect().path("id").asText());
+            grant.effect().put(ITEM_CREATED, true);
+            inventoryChanged(party.get(grant.holder()));
+        }
+        Map<String, String> holders = new LinkedHashMap<>();
+        party.forEach((id, sheet) -> {
+            if (!(sheet.path("inventory") instanceof ArrayNode items)) return;
+            for (int i = items.size() - 1; i >= 0; i--) {
+                JsonNode item = items.get(i);
+                if (!item.has(ITEM)) continue;
+                String key = itemKey(item);
+                Grant grant = key == null ? null : grants.get(key);
+                if (grant == null || !grant.item() || item.path("qty").asInt() != 1 || holders.putIfAbsent(key, id) != null) {
+                    items.remove(i);
+                    inventoryChanged(sheet);
+                }
+            }
+        });
+        return holders;
+    }
+
+    private static void inventoryChanged(ObjectNode sheet) {
+        sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
+    }
+
+    /**
+     * Task Z1: where a character's pool is stored for the source that applied an effect ({@code PassiveStatFold.sourcePool}): its key
+     * whether the character still holds that source, and the pool's value (its declared initial value when nothing is stored).
+     */
+    interface SourcePools {
+        PassiveStatFold.SourcePool locate(ObjectNode sheet, String sourceKey, String pool);
+    }
+
+    /** A {@code bindPool {actor: "source"}} binding of an effect instance a character applied. */
+    private record SourceBinding(String applier, String sourceKey, String pool) {
+        String key() { return PassiveStatFold.sourcePoolKey(applier, pool); }
+    }
+
+    /** The source bindings of a v2 effect instance with an applier (its automation's unconditional passive {@code bindPool}s). */
+    private static List<SourceBinding> sourceBindings(JsonNode effect) {
+        List<SourceBinding> out = new ArrayList<>();
+        if (!effect.path("key").isTextual() || !effect.path("sourceActorId").isTextual() || effect.path("sourceActorId").asText().isEmpty())
+            return out;
+        for (JsonNode rule : effect.path("automation").path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("bindPool".equals(step.path("type").asText()) && "source".equals(step.path("actor").asText()) && step.path("pool").isTextual())
+                    out.add(new SourceBinding(effect.path("sourceActorId").asText(), effect.path("sourceKey").asText(""), step.path("pool").asText()));
+        }
+        return out;
+    }
+
+    /**
+     * Task Z1 (v1 {@code WitchEffects.synchronize}'s talisman-token spends and {@code InvisibilityEffects.spendSelected}): every drop of
+     * a holder's mirror of another character's pool since the stored sheet ({@code previous}) is a spend, applied to that character's
+     * pool in {@code party} (changed in place) under the key its applying source keeps it at. A mirror that rose is not a spend (the
+     * next {@link #mirrorSourcePools} writes it back). Throws {@link IllegalArgumentException} when the spend no longer fits: the
+     * character's pool holds less, or the character is not in the party.
+     */
+    static void settleSourcePools(Map<String, ObjectNode> party, Map<String, ObjectNode> previous, SourcePools pools) {
+        party.forEach((id, sheet) -> {
+            ObjectNode stored = previous.get(id);
+            if (stored == null || !sheet.path("resources").isObject()) return;
+            List<SourceBinding> bindings = new ArrayList<>();
+            for (JsonNode effect : sheet.path("effects")) bindings.addAll(sourceBindings(effect));
+            for (JsonNode effect : stored.path("effects")) bindings.addAll(sourceBindings(effect));
+            sheet.path("resources").fieldNames().forEachRemaining(key -> {
+                if (!PassiveStatFold.isSourcePoolKey(key)) return;
+                JsonNode before = stored.path("resources").get(key);
+                if (before == null || !before.isNumber()) return;
+                JsonNode now = sheet.path("resources").get(key);
+                // The batch writes pool values as numbers (1.0); a whole, nonnegative value is required.
+                if (!now.isNumber() || now.asDouble() < 0 || now.asDouble() != Math.rint(now.asDouble()))
+                    throw new IllegalArgumentException("Another character's pool must be a nonnegative whole number.");
+                long spend = before.asLong() - now.asLong();
+                if (spend <= 0) return;
+                SourceBinding binding = bindings.stream().filter(item -> item.key().equals(key)).findFirst().orElse(null);
+                ObjectNode caster = binding == null ? null : party.get(binding.applier());
+                if (caster == null) throw new IllegalArgumentException("The character whose pool this spends is unavailable. Refresh the sheet.");
+                PassiveStatFold.SourcePool pool = pools.locate(caster, binding.sourceKey(), binding.pool());
+                int held = (int) Math.floor(Math.max(0, pool.value()));
+                if (!pool.held() || spend > held)
+                    throw new IllegalArgumentException("That pool changed on the host. Refresh before spending.");
+                caster.withObject("/resources").put(pool.key(), (int) (held - spend));
+            });
+        });
+    }
+
+    /**
+     * Task Z1: writes every party sheet's mirrors of other characters' pools: for each v2 effect instance whose automation binds
+     * its applier's pool ({@code bindPool {actor: "source"}}), the applier's pool (its declared initial value when nothing is
+     * stored) while the applier still holds the source that applied the effect, vaulted or not (v1's linked pools ignored a vaulted
+     * card), else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
+     * kept as it is.
+     */
+    static void mirrorSourcePools(Map<String, ObjectNode> party, SourcePools pools) {
+        party.forEach((id, sheet) -> {
+            Map<String, Integer> needed = new LinkedHashMap<>();
+            Set<String> kept = new HashSet<>();
+            for (JsonNode effect : sheet.path("effects"))
+                for (SourceBinding binding : sourceBindings(effect)) {
+                    ObjectNode caster = party.get(binding.applier());
+                    if (caster == null) { kept.add(binding.key()); continue; }
+                    PassiveStatFold.SourcePool pool = pools.locate(caster, binding.sourceKey(), binding.pool());
+                    needed.put(binding.key(), pool.held() ? (int) Math.floor(Math.max(0, pool.value())) : 0);
+                }
+            List<String> stale = new ArrayList<>();
+            sheet.path("resources").fieldNames().forEachRemaining(key -> {
+                if (PassiveStatFold.isSourcePoolKey(key) && !needed.containsKey(key) && !kept.contains(key)) stale.add(key);
+            });
+            if (needed.isEmpty() && stale.isEmpty()) return;
+            ObjectNode resources = sheet.withObject("/resources");
+            stale.forEach(resources::remove);
+            needed.forEach((key, value) -> {
+                if (!resources.path(key).isIntegralNumber() || resources.path(key).asInt() != value) resources.put(key, (int) value);
+            });
         });
     }
 

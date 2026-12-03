@@ -1376,9 +1376,7 @@
        "id": "action-use",
        "label": "Perform battle ritual",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -1440,9 +1438,7 @@
        "id": "action-brew",
        "label": "Brew toxic concoctions",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -1482,9 +1478,7 @@
        "id": "action-poison",
        "label": "Afflict with poison",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2001,9 +1995,7 @@
        "id": "action-use",
        "label": "Hallowed Aura",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2129,9 +2121,7 @@
        "id": "action-use",
        "label": "Luckbender: roll Duality Dice",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2226,9 +2216,7 @@
        "id": "action-use",
        "label": "Danger Sense",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2413,9 +2401,7 @@
        "id": "action-use",
        "label": "Drink",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2447,9 +2433,7 @@
              "id": "action-postpone",
              "label": "Postpone a Duality result",
              "trigger": {
-              "type": "action",
-              "timing": "action",
-              "visibility": "sheet"
+              "type": "action"
              },
              "steps": [
               {
@@ -2627,9 +2611,7 @@
          "id": "action-damage",
          "label": "Creature passes through wall: damage",
          "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
+          "type": "action"
          },
          "steps": [
           {
@@ -2753,9 +2735,7 @@
        "id": "action-gain",
        "label": "Successful non-damaging action against chosen target: gain token",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2778,9 +2758,7 @@
        "id": "action-clear",
        "label": "New target or rest: clear tokens",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -2891,9 +2869,7 @@
        "id": "action-spend",
        "label": "First Close attack: clear eligible ally Stress",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -3052,9 +3028,7 @@
        "id": "action-give",
        "label": "Give ally a benefit",
        "trigger": {
-        "type": "action",
-        "timing": "action",
-        "visibility": "sheet"
+        "type": "action"
        },
        "steps": [
         {
@@ -3198,9 +3172,7 @@
       "id": "action-use",
       "label": "Tempered Spirit: began the scene with more Hope than Fear",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {

@@ -127,6 +127,8 @@ export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditio
 export const DEATH_MOVE_CONTEXT = 'A death-move declaration (kind) must be directly in an unconditional passive rule';
 export const DEATH_MOVE_ACTION_CONTEXT = 'A death-move action (move) must be directly in an action rule';
 export const LIFE_WARD_CONTEXT = 'A lifeWard death move is declared by an effect, every other death-move kind by a source';
+/** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
+export const LINKED_ITEM_CONTEXT = 'A link to the item holder names its item (item), and only such a link does';
 export const DEATH_MOVE_SHAPE = 'deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
 export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus or counter';
 export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, '
@@ -847,6 +849,9 @@ class Validator {
     }
     // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
     if (effect.linked) {
+      // Task Z1: the item an itemHolder link gives its effect through, and only there.
+      if ((effect.linked.to === 'itemHolder') !== (effect.linked.item !== undefined))
+        reject(`${path}/linked/${effect.linked.item === undefined ? 'to' : 'item'}`, 'context', LINKED_ITEM_CONTEXT);
       const linked = effect.linked.effect;
       if (linked.linked) reject(`${path}/linked/effect/linked`, 'context', 'A linked effect cannot grant another');
       if (linked.bindings !== undefined) reject(`${path}/linked/effect/bindings`, 'context', 'The host gives a linked effect without evaluating bindings');

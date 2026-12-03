@@ -312,10 +312,23 @@ export interface FormFeature extends EffectFeature {
   ends?: EffectEnd[];
 }
 
-/** Task K2: the recipients and the effect of a linked grant (`Effect.linked`). */
+/**
+ * Task K2: the recipients and the effect of a linked grant (`Effect.linked`). Task Z1: `to: "itemHolder"` gives the effect to
+ * whoever holds the grant's `item`, a unique inventory row the host creates on the grant's holder once per grant (marked
+ * `linkedItem {sourceActorId, grantId}`); it moves only by an inventory transfer, carries the effect with it and is removed with
+ * the grant. Only an itemHolder link names an `item`.
+ */
 export interface EffectLink {
-  to: 'party';
+  to: 'party' | 'itemHolder';
   effect: Effect;
+  item?: LinkedItem;
+}
+
+/** Task Z1: the inventory row of an itemHolder link (a gear item of quantity 1). `image` is a served image path. */
+export interface LinkedItem {
+  name: string;
+  note?: string;
+  image?: string;
 }
 
 /**
@@ -371,8 +384,15 @@ export type Step =
       pool?: string;
       /** The resource holds 0 while this is false (task G3a, v1 `whileEffect`); the lifecycle stores the 0 when it settles. */
       while?: BooleanValue }
-  /** Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. */
-  | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write' }
+  /**
+   * Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. Task Z1:
+   * `actor: "source"` binds, in a held effect instance that names its applier (`sourceActorId`), the pool of that character:
+   * the holder reads and spends a host-kept mirror of it (`sourcePoolKey`), which the host keeps equal to that character's pool
+   * while that character still holds the source that applied the effect (else 0) and whose spends it applies to that pool. Such a pool can only
+   * fall. Without an applier (any other source, an effect applied locally) it binds the holder's own pool. `label` names the
+   * pool in costs (the holder has no definition of it).
+   */
+  | { type: 'bindPool'; id: string; pool: string; access: 'read' | 'write'; actor?: 'source'; label?: string }
   | { type: 'counter'; id: string; max: NumberValue; per: Reset }
   /**
    * Task G3h: while this source is active, the counter `counter` of the source whose usage key is `source` (`feat:<name>`,

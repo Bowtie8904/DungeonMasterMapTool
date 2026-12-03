@@ -64,6 +64,8 @@ final class AutomationValidator {
     static final String DEATH_MOVE_CONTEXT = "A death-move declaration (kind) must be directly in an unconditional passive rule";
     static final String DEATH_MOVE_ACTION_CONTEXT = "A death-move action (move) must be directly in an action rule";
     static final String LIFE_WARD_CONTEXT = "A lifeWard death move is declared by an effect, every other death-move kind by a source";
+    /** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
+    static final String LINKED_ITEM_CONTEXT = "A link to the item holder names its item (item), and only such a link does";
     static final String DEATH_MOVE_SHAPE = "deathMove needs a kind (a death-move declaration) or a move (a death-move action)";
     static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus or counter";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
@@ -1038,6 +1040,10 @@ final class AutomationValidator {
         }
         // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
         if (Js.truthy(effect.get("linked"))) {
+            // Task Z1: the item an itemHolder link gives its effect through, and only there.
+            boolean item = present(effect.get("linked"), "item");
+            if ("itemHolder".equals(text(effect.get("linked"), "to")) != item)
+                throw reject(path + "/linked/" + (item ? "item" : "to"), "context", LINKED_ITEM_CONTEXT);
             JsonNode linked = effect.get("linked").get("effect");
             if (present(linked, "linked"))
                 throw reject(path + "/linked/effect/linked", "context", "A linked effect cannot grant another");

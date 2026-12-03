@@ -32,9 +32,7 @@
         "id": "action-use",
         "label": "Hallowed Aura",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -196,9 +194,7 @@
         "id": "action-use",
         "label": "Scales",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -261,9 +257,7 @@
         "id": "action-use",
         "label": "Attack",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -285,9 +279,7 @@
         "id": "action-damage",
         "label": "Damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -368,9 +360,7 @@
         "id": "action-use",
         "label": "Increased Fortitude",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -559,9 +549,7 @@
         "id": "action-use",
         "label": "Ignition",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -707,9 +695,7 @@
         "id": "action-use",
         "label": "Luckbender: roll Duality Dice",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -788,9 +774,7 @@
         "id": "action-use",
         "label": "Wings",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -881,9 +865,7 @@
         "id": "action-use",
         "label": "Charge damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -961,9 +943,7 @@
         "id": "action-use",
         "label": "Unshakable",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1028,9 +1008,7 @@
         "id": "action-use",
         "label": "Fungril Network",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1059,9 +1037,7 @@
         "id": "action-use",
         "label": "Death Connection",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1120,9 +1096,7 @@
         "id": "action-use",
         "label": "Retract",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1394,9 +1368,7 @@
         "id": "action-use",
         "label": "Danger Sense",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1443,9 +1415,7 @@
         "id": "action-use",
         "label": "Luckbringer",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1752,9 +1722,7 @@
         "id": "action-use",
         "label": "Retracting Claws",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1849,9 +1817,7 @@
         "id": "action-use",
         "label": "Attack",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1880,9 +1846,7 @@
         "id": "action-damage",
         "label": "Damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1987,9 +1951,7 @@
         "id": "action-use",
         "label": "Gale Force",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2018,9 +1980,7 @@
         "id": "action-use",
         "label": "Eye of the Storm",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2133,9 +2093,7 @@
         "id": "action-use",
         "label": "Lifespring",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2205,9 +2163,7 @@
         "id": "action-use",
         "label": "Iron Skin",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2314,9 +2270,7 @@
         "id": "action-use",
         "label": "Charge damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2490,9 +2444,7 @@
         "id": "action-use",
         "label": "Sprint Flight",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {

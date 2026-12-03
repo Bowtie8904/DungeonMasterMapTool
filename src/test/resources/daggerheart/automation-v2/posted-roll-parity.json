@@ -8,9 +8,7 @@
           "id": "action-use",
           "label": "Nemesis",
           "trigger": {
-            "type": "action",
-            "timing": "action",
-            "visibility": "sheet"
+            "type": "action"
           },
           "steps": [
             {

@@ -119,9 +119,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -198,8 +196,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -285,9 +282,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -348,8 +343,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -486,9 +480,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -565,8 +557,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -652,9 +643,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -715,8 +704,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -932,9 +920,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1011,8 +997,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -1098,9 +1083,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1161,8 +1144,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -1303,9 +1285,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1382,8 +1362,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -1469,9 +1448,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1532,8 +1509,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -1737,9 +1713,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1816,8 +1790,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -1903,9 +1876,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -1966,8 +1937,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -2104,9 +2074,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2183,8 +2151,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -2270,9 +2237,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2333,8 +2298,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -2404,9 +2368,7 @@
                 "id": "action-use",
                 "label": "Retract",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2637,9 +2599,7 @@
                 "id": "action-use",
                 "label": "Retract",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2768,9 +2728,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2847,8 +2805,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -2934,9 +2891,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -2997,8 +2952,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -3135,9 +3089,7 @@
                 "id": "action-change-ancestry",
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -3214,8 +3166,7 @@
                 "label": "Change ancestry and choose a feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {
@@ -3301,9 +3252,7 @@
                 "id": "action-change-feature",
                 "label": "Choose a different ancestry feature",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -3364,8 +3313,7 @@
                 "label": "Choose a different ancestry feature",
                 "trigger": {
                   "type": "action",
-                  "timing": "downtime",
-                  "visibility": "sheet"
+                  "timing": "downtime"
                 },
                 "steps": [
                   {

@@ -62,7 +62,7 @@ describe('G2e Thought Delver: followUpAction', () => {
   it('converts the host-owned payment with a follow-up naming the chat-only Spellcast roll', () => {
     const card = convertEntry('domain-cards.json', 'thought-delver', 'domain-cards');
     expect(rule(card.automation, 'action-use').followUp).toBe('action-delve');
-    expect(rule(card.automation, 'action-delve').trigger).toEqual({ type: 'action', timing: 'action', visibility: 'chat' });
+    expect(rule(card.automation, 'action-delve').trigger).toEqual({ type: 'action', visibility: 'chat' });
     expect(rule(card.automation, 'action-delve').steps).toContainEqual(expect.objectContaining({ type: 'requestRoll', trait: 'spellcast' }));
     // v1's host refuses a follow-up that is not a chatOnly action roll; so does the converter.
     expect(() => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',

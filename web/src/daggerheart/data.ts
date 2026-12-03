@@ -80,6 +80,8 @@ export interface InventoryItem {
   pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
+  /** Task Z1: the host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
+  linkedItem?: { sourceActorId: string; grantId: string };
   catalog?: CatalogLink;
   name: string;
   note?: string;

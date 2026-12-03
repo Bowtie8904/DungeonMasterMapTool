@@ -315,7 +315,16 @@
         "automation": { "$ref": "#/$defs/automation" },
         "linked": {
           "type": "object", "required": ["to", "effect"], "additionalProperties": false,
-          "properties": { "to": { "enum": ["party"] }, "effect": { "$ref": "#/$defs/effect" } }
+          "properties": {
+            "to": { "enum": ["party", "itemHolder"] }, "effect": { "$ref": "#/$defs/effect" },
+            "item": {
+              "type": "object", "required": ["name"], "additionalProperties": false,
+              "properties": {
+                "name": { "$ref": "#/$defs/label" }, "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+                "image": { "type": "string", "pattern": "^/[A-Za-z0-9_./-]{1,299}$" }
+              }
+            }
+          }
         },
         "lockedHp": { "$ref": "#/$defs/positiveInteger" },
         "weapon": { "$ref": "#/$defs/effectWeapon" },
@@ -459,7 +468,7 @@
       "type": "object", "required": ["type", "id", "pool", "access"], "additionalProperties": false,
       "properties": {
         "type": { "const": "bindPool" }, "id": { "$ref": "#/$defs/id" }, "pool": { "$ref": "#/$defs/id" },
-        "access": { "enum": ["read", "write"] }
+        "access": { "enum": ["read", "write"] }, "actor": { "const": "source" }, "label": { "$ref": "#/$defs/label" }
       }
     },
     "trait": { "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"] },

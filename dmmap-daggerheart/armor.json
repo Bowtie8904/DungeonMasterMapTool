@@ -485,9 +485,7 @@
       "id": "action-use",
       "label": "Shifting",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1117,9 +1115,7 @@
       "id": "action-use",
       "label": "Timeslowing",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1679,9 +1675,7 @@
       "id": "action-use",
       "label": "Gravitic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1829,9 +1823,7 @@
       "id": "action-use",
       "label": "Anchored",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1872,9 +1864,7 @@
       "id": "action-reflect",
       "label": "Mirrorwoven: Spellcast roll to reflect",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2383,9 +2373,7 @@
       "id": "action-break",
       "label": "Break vow",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2816,9 +2804,7 @@
       "id": "action-use",
       "label": "Juggernaut",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3033,9 +3019,7 @@
       "id": "action-use",
       "label": "Helper: spent Hope to help an ally",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3151,9 +3135,7 @@
       "id": "action-use",
       "label": "Steady the Line",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3217,9 +3199,7 @@
       "id": "action-use",
       "label": "Tempered Spirit: began the scene with more Hope than Fear",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3545,9 +3525,7 @@
       "id": "action-reflect",
       "label": "Steelwoven: Spellcast roll to reflect",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3991,9 +3969,7 @@
       "id": "action-use",
       "label": "Mnemonic",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4092,9 +4068,7 @@
       "id": "action-use",
       "label": "Absorbing",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4209,9 +4183,7 @@
       "id": "action-use",
       "label": "Resplendent",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4916,9 +4888,7 @@
       "id": "action-use",
       "label": "Ghostwalker",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5153,9 +5123,7 @@
       "id": "action-use",
       "label": "Blessed",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5193,8 +5161,7 @@
       "label": "Repair Vitreous armor",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {

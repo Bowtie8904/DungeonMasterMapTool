@@ -902,9 +902,7 @@
          "id": "action-use",
          "label": "Drink",
          "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
+          "type": "action"
          },
          "steps": [
           {
@@ -1008,9 +1006,7 @@
            "id": "action-use",
            "label": "Drink",
            "trigger": {
-            "type": "action",
-            "timing": "action",
-            "visibility": "sheet"
+            "type": "action"
            },
            "steps": [
             {
@@ -1133,9 +1129,7 @@
          "id": "action-use",
          "label": "Full Surge",
          "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
+          "type": "action"
          },
          "steps": [
           {
@@ -1215,9 +1209,7 @@
          "id": "action-use",
          "label": "Full Surge",
          "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
+          "type": "action"
          },
          "steps": [
           {
@@ -1298,9 +1290,7 @@
            "id": "action-use",
            "label": "Full Surge",
            "trigger": {
-            "type": "action",
-            "timing": "action",
-            "visibility": "sheet"
+            "type": "action"
            },
            "steps": [
             {
@@ -3012,9 +3002,7 @@
         "id": "action-use",
         "label": "Life Support",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3095,9 +3083,7 @@
         "id": "action-roll",
         "label": "Roll Prayer Dice",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {

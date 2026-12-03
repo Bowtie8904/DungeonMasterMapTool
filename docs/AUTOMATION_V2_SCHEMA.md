@@ -2304,13 +2304,13 @@ it locally too).
 
 **Not converted (named blockers, K9 re-checked).**
 - `witchGrant` `talisman`/`lifeblood`/`runeWard`/`sprites`, `witchLinked` and `witchAction` `talisman`/`lifeblood` (Enchanted Talisman, the
-  Witch: Hedge foundation; Lifeblood Talisman; Rune Ward; Forest Sprites): two host mechanisms beyond these extensions. (1) An item-held
+  Witch: Hedge foundation; Lifeblood Talisman; Rune Ward; Forest Sprites; converted by Z1, see [Z1: Witch items and linked pools](#z1-witch-items-and-linked-pools)): two host mechanisms beyond these extensions. (1) An item-held
   linked grant: the host creates a unique inventory row (`witchTalisman`) that moves only by an inventory transfer, and whoever holds it
   receives the linked effect (proposed `linked.to: "itemHolder"` with a host-created item row). (2) A recipient pool binding: every
   recipient spends the caster's token pool (v1's `talisman-tokens:<caster>:<activation>` mirrors), which needs a resource of another
   character's source whose spends the host applies to the caster's live sheet in the spending batch or damage commit (409 on a stale count).
 - `EffectDef.linkedTokenResource` (Invisibility): the same recipient pool binding, spent by the recipient's action roll option in its roll
-  commit, with a `while` on that pool.
+  commit, with a `while` on that pool (converted by Z1).
 - `splendorAction: "invigoration"` (Invigoration): a cross-actor use restore (proposed: a `restoreUse` step and batch operation lowering a
   spent use of another character, offered from that character's spent limited uses, which the host would add to the `linkedActors` copies,
   since the sheet holds no other character's usage; host stale-check 409) and its Hope dice, which v1's host rolls as a plain roll by the
@@ -2329,6 +2329,77 @@ endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 cou
 `liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast` and `liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval`.
 Additive wire changes only (`actionBenefits.sourceEffects`, the report's `invite.maxClaims`); `OnlineProtocol.VERSION` and
 `RemoteCompatibility.VERSION` are unchanged.
+
+### Z1: Witch items and linked pools
+
+Task Z1 converts the K rows K9 left with the item-held and recipient-pool blockers, with **primitives, not a registered handler**:
+`witchGrant` `talisman`/`lifeblood`/`runeWard`/`sprites`, `witchAction` `talisman`/`lifeblood` and `EffectDef.linkedTokenResource`. Floor
+**987/994** (982 before Z1, after Z4): the Witch: Hedge foundation (Enchanted Talisman), Lifeblood Talisman, Rune Ward, Forest Sprites and
+Invisibility convert and are rewritten in the maintained catalogs.
+
+**Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
+- *Item-held linked grant* `Effect.linked {to: "itemHolder", item: {name, note?, image?}, effect}` (an `item` only with `itemHolder`, code
+  `context`): the host (`LinkedGrants.synchronize`) creates the item, a gear row of quantity 1 marked `linkedItem {sourceActorId, grantId}`,
+  once per grant on the grant's holder (`linkedItemCreated` on the stored grant, so a stale save cannot create a second one); whoever holds the
+  row has the copy of `effect` (stored as K2's copies, `linkedFrom`, reissued while it holds the item, as v1 did); the row is removed when the
+  grant is no longer held, when its quantity is not 1 and when a second row of the same grant appears. It moves only by an inventory transfer:
+  a sheet save that adds, removes or changes such a row's marker, name or quantity is refused (`LinkedGrants.validateSave`; fields the
+  browser's normalizer adds on load are no change), a transfer to a disabled or non-player character is refused (the host reconciles the
+  party only; a holder disabled later keeps the row until re-enabled), and the
+  host's catalog hydration never takes it for a catalog item of its name. A disabled caster's row stays where it is. The batch accepts an
+  `applyEffect` of an itemHolder grant only from an action rule of the run's own source that applies such a grant of that key (403 otherwise).
+- *Binding of the applying character's pool* `bindPool {actor: "source", label?}`: in a held effect instance that names its applier
+  (`sourceActorId`), the binding reaches that character's pool through the holder's host-kept mirror under the resources key
+  `source:<applier>:<pool>` (`sourcePoolKey`; without an applier it binds the holder's own pool). Reads see the mirror (absent: 0); a change can
+  only lower it (its capacity is its value). The host writes the mirror on every saved change and batch of the party
+  (`LinkedGrants.mirrorSourcePools`, before the effect lifecycle and again after the linked grants): the applier's pool under the key its
+  applying source keeps it at (`PassiveStatFold.sourcePool`, so a Copycat namespace applies; nothing stored reads the pool's declared
+  initial value) while the applier still holds that source, a vaulted card included (v1's linked pools ignored a vaulted card; a vaulted
+  Invisibility still ends, as v1's `InvisibilityEffects` zeroes its pool), else 0; a mirror no
+  effect binds is removed, a disabled applier's mirror kept. Every drop of a mirror since the stored sheet is a spend the host applies to the
+  applier's pool first (`settleSourcePools`; a rise is no spend and is written back; a spend the pool no longer holds is refused), whatever
+  path saved it: a roll option's batch (whose `before` must equal the stored mirror: 409 when stale) or a sheet save after the damage dialog
+  applied an option's cost. The batch accepts the key (`AutomationBatch.POOL_KEY`) when the run's source binds it with
+  write access (`PassiveStatFold.poolWrite`). `label` names the pool in cost lines and blockers (`sourcePoolLabel`). A damage the host
+  resolves (`MitigationRules.legacyOption`) spends it from the committed sheet's mirror, and the same commit's normalization takes it off
+  the applier's pool.
+- *Catalog conversion leaves out an action trigger's defaults*: `loadCatalogSources` (the rewrite, the on-load conversion, stored copies, the
+  one-time migration) and `convertV1Catalog` write `compactAutomation` of the converter's output, an action trigger without `timing: "action"`
+  and `visibility: "sheet"`, which every reader reads for an absent field. It keeps a DM testing character that holds every class and domain
+  card within the host's sheet size limit (`OnlineSessionServer.MAX_SHEET_BYTES`, `testing.test.ts`); `convertV1Automation` is unchanged.
+
+**v1 conversion.**
+- `witchAction: "talisman"`: the action's cost and uses, then `requestAmount` of Hope from 1 to the Hope held ("Not enough Hope" below 1,
+  v1's dialog and blocker), `spend` of it, `change set` of the source's pool `enchanted-talisman` (required) to it, the grant (a
+  `witchGrant: "talisman"` effect, `replaceKey` as v1 removed the earlier grant by name) and v1's line "Spent N Hope to create an Enchanted
+  Talisman with N tokens." (`explicitReport`). `witchAction: "lifeblood"`: the cost (an HP), the grant and "Created a Lifeblood Talisman. Give it
+  from Loot to transfer its protection.". `bloodAutomation` is a no-op (G3e); other fields reject.
+- `witchGrant` (in `LINKED_GRANTS`, v1's code-defined effects of `WitchEffects.linked`): `talisman`, `lifeblood` and `runeWard` link to the item
+  holder with v1's item name, image and note; `sprites` to the party. The effects that spend v1's `talisman-tokens` mirror bind the kind's pool
+  with `actor: "source"` (`enchanted-talisman`, `rune-ward`, `sprites`). A token-bound grant lasts while its kind's pool holds tokens, also when
+  the definition names no `tokenResource` (Rune Ward's); `lifeblood` lasts while its holder has marked HP (`while: actor.tracks.hp.marked > 0`).
+  Rune Ward's `destroyResourceOnMax` clears the bound pool (the damage resolution clears a source binding; any other change of one rejects).
+- `linkedTokenResource: R` (only on an effect v1's host feature action applies): the effect binds R with `actor: "source"`, lasts while it holds a
+  token, and its one roll option `spend-token` (roll `action`, no cost or uses of its own: v1 `spendSelected` reads that ID) spends one. The cast
+  trigger (id `cast`, with a target, as v1 `isCast`) reports "Prepared N <label> on the caster's card." and sets R to the Spellcast total (v1
+  `prepareCast`) after the target is chosen.
+
+**Differences from v1.** The talisman effect's text no longer names the creator's actor ID, and the holder's effect lists no token count of its own
+(v1 declared the mirror as a resource of the copy); the damage dialog and roll options name and check the mirrored tokens. A mirror that rose in a save is written back instead of
+refusing the save. The Invisibility token is spent by the batch the recipient's roll commits after it is posted (no host round trip before the
+roll, user decision); v1 spent it in the roll's transaction. v1's roll transaction leaves a v2 option's `spend-token` tag alone
+(`InvisibilityEffects.spendSelected`). A self-cast Invisibility in Online Play reads the caster's own mirror like any recipient.
+
+**Parity.** `z1-witch-linked.test.ts` runs each converted entry against v1: the talisman action (amounts, pool, grant, report, blocker), the
+Lifeblood cast and recast, the holder's mitigations on v2 copies with mirrors beside v1's linked effects with `talisman-tokens` mirrors
+(`computeDamage`/`applyDamage`: HP marked, costs, the pool after, Rune Ward's 8), the sprites' attack option and the Invisibility cast and token
+spend, and pins the batches in `z1-witch-linked.json`. `Z1HostTest` replays them on the host with `normalizeDeathChanges`' passes: the item
+against v1's `WitchEffects` item, its transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, the
+Invisibility pool against v1's `prepareCast`, and the save check. The v1 host tests of Lifeblood Talisman and Invisibility drive v1's feature
+endpoint and roll transaction and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts are
+`liveV2LifebloodTalismanPaysHpAndARecastReplacesItsItem` and `liveV2InvisibilityTokensAreSpentByTheRecipientsBatch` (both also save the hydrated
+sheet back). Additive wire changes only (the mirror pool key, the item marker); `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are
+unchanged.
 
 ### Incoming damage and mitigation (L1)
 
@@ -4560,8 +4631,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **982/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **987/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4, 987 after Z1). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

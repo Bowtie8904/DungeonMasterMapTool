@@ -210,8 +210,7 @@
       "label": "Downtime: clear Stress",
       "trigger": {
        "type": "action",
-       "timing": "rest",
-       "visibility": "sheet"
+       "timing": "rest"
       },
       "steps": [
        {
@@ -339,9 +338,7 @@
       "id": "action-use",
       "label": "Trap a creature",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -387,9 +384,7 @@
       "id": "action-use",
       "label": "Recreate a guise",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -615,9 +610,7 @@
       "id": "action-activate",
       "label": "Activate prism",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -705,8 +698,7 @@
       "label": "Craft a Minor Stamina Potion",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -737,8 +729,7 @@
       "label": "Craft a Minor Health Potion",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -880,8 +871,7 @@
       "label": "Craft a Vial of Darksmoke",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -1014,9 +1004,7 @@
       "id": "action-use",
       "label": "Deploy glider",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1049,9 +1037,7 @@
       "id": "action-use",
       "label": "Silence footsteps",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1095,9 +1081,7 @@
       "id": "action-roll",
       "label": "Last Stress: roll d6",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1136,9 +1120,7 @@
       "id": "action-weight",
       "label": "Change weight (Presence 10)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1160,9 +1142,7 @@
       "id": "action-sand",
       "label": "Blow sand: Vulnerable (Finesse 10)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1284,9 +1264,7 @@
       "id": "action-use",
       "label": "Open the box",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1440,8 +1418,7 @@
       "label": "Meditate on your principle",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [],
       "texts": {
@@ -1524,9 +1501,7 @@
       "id": "action-use",
       "label": "Become Hidden",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1583,9 +1558,7 @@
       "id": "action-use",
       "label": "At 0 Hope: gain a Hope",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -1887,8 +1860,7 @@
       "label": "Craft Mythic Dust",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -1932,9 +1904,7 @@
       "id": "action-use",
       "label": "Recall a vault card",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2129,9 +2099,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2182,9 +2150,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2238,8 +2204,7 @@
       "label": "Downtime in salt water: recharge",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -2370,9 +2335,7 @@
       "id": "action-use",
       "label": "Trace the rune",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2523,9 +2486,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2569,9 +2530,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2615,9 +2574,7 @@
       "id": "action-use",
       "label": "Activate (Finesse 10)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2646,9 +2603,7 @@
             "id": "action-miss",
             "label": "Attack missed: gain a Hope",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -2706,8 +2661,7 @@
       "label": "Meditate: ask the GM a question",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -2725,9 +2679,7 @@
             "id": "action-damage",
             "label": "Insight roll with Fear: 1d6 magic damage",
             "trigger": {
-             "type": "action",
-             "timing": "action",
-             "visibility": "sheet"
+             "type": "action"
             },
             "steps": [
              {
@@ -2785,9 +2737,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2860,9 +2810,7 @@
       "id": "action-dream",
       "label": "Prophetic dream (Instinct Reaction 14)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -2896,9 +2844,7 @@
       "id": "action-use",
       "label": "Succeed vs spatial distortion",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3019,9 +2965,7 @@
       "id": "action-attack",
       "label": "Throw a snowball",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3044,9 +2988,7 @@
       "id": "action-damage",
       "label": "Snowball damage",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3084,9 +3026,7 @@
       "id": "action-jam",
       "label": "Jam or remove (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3132,9 +3072,7 @@
       "id": "action-light",
       "label": "Light the lantern",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3193,9 +3131,7 @@
       "id": "action-explode",
       "label": "Brooch explodes",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3325,9 +3261,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3413,9 +3347,7 @@
       "id": "action-land",
       "label": "Move beyond Very Close on land",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3462,9 +3394,7 @@
       "id": "action-use",
       "label": "Restore 1 additional HP",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3525,8 +3455,7 @@
       "label": "Narrative downtime move",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [],
       "texts": {
@@ -3726,9 +3655,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3772,9 +3699,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3818,9 +3743,7 @@
       "id": "action-use",
       "label": "Become Incorporeal",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3892,9 +3815,7 @@
       "id": "action-sense",
       "label": "Sense the nearest dead",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -3916,9 +3837,7 @@
       "id": "action-exclude",
       "label": "Exclude a creature",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4017,8 +3936,7 @@
       "label": "Downtime in salt water: recharge",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -4264,9 +4182,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4297,8 +4213,7 @@
       "label": "Narrative downtime move",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [],
       "texts": {
@@ -4396,9 +4311,7 @@
       "id": "action-look",
       "label": "Look through (Presence Reaction 14)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4446,9 +4359,7 @@
       "id": "action-use",
       "label": "Shine dim light",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4669,9 +4580,7 @@
       "id": "action-use",
       "label": "Evasion +1 until damaged",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4762,8 +4671,7 @@
       "label": "Purge the charm",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -4921,9 +4829,7 @@
       "id": "action-trap",
       "label": "Trap an undead (Finesse)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4944,9 +4850,7 @@
       "id": "action-store",
       "label": "Spirit trapped",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -4969,9 +4873,7 @@
       "id": "action-release",
       "label": "Release all spirits",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5075,9 +4977,7 @@
       "id": "action-use",
       "label": "Transform into a Yeti",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5140,8 +5040,7 @@
       "label": "Forage for ingredients",
       "trigger": {
        "type": "action",
-       "timing": "downtime",
-       "visibility": "sheet"
+       "timing": "downtime"
       },
       "steps": [
        {
@@ -5205,9 +5104,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5237,9 +5134,7 @@
       "id": "action-use",
       "label": "Project displacement",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5312,9 +5207,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5412,9 +5305,7 @@
       "id": "action-use",
       "label": "Activate gemstone",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5500,9 +5391,7 @@
       "id": "action-roll",
       "label": "Choose the result (Finesse 14)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5570,9 +5459,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5644,9 +5531,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5757,9 +5642,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5817,9 +5700,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5849,9 +5730,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5946,9 +5825,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -5999,9 +5876,7 @@
       "id": "action-use",
       "label": "Flip the coin",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6127,9 +6002,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6253,9 +6126,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6302,9 +6173,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6348,9 +6217,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6401,9 +6268,7 @@
       "id": "action-use",
       "label": "Flip the coin",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6560,9 +6425,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6632,9 +6495,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6785,9 +6646,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6831,9 +6690,7 @@
       "id": "action-roll",
       "label": "GM spent Fear: roll d4",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6854,9 +6711,7 @@
       "id": "action-clear",
       "label": "Rolled a 4: clear a Stress",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6915,9 +6770,7 @@
       "id": "action-use",
       "label": "Teleport",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -6975,9 +6828,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7028,9 +6879,7 @@
       "id": "action-use",
       "label": "Use",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7106,9 +6955,7 @@
       "id": "action-agility",
       "label": "Throw (Agility 10)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7130,9 +6977,7 @@
       "id": "action-presence",
       "label": "Throw (Presence 10)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7154,9 +6999,7 @@
       "id": "action-hinder",
       "label": "Force disadvantage on a nearby roll",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7189,9 +7032,7 @@
       "id": "action-resist",
       "label": "Hide your true nature (Presence Reaction)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {
@@ -7257,9 +7098,7 @@
       "id": "action-gain-token",
       "label": "Gain Mask token (confirm nearby death)",
       "trigger": {
-       "type": "action",
-       "timing": "action",
-       "visibility": "sheet"
+       "type": "action"
       },
       "steps": [
        {

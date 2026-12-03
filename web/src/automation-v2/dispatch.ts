@@ -142,6 +142,9 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
       ...(instance.kind === 'armor' || instance.kind === 'weapon') && typeof feature === 'string' && feature && { label: feature },
       automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables', legacyKey: instance.legacyKey,
       ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
+      // Task Z1: an effect instance's applier, whose pool its `bindPool {actor: "source"}` bindings mirror.
+      ...instance.kind === 'effect' && typeof instance.effect?.sourceActorId === 'string' && instance.effect.sourceActorId
+        && { applier: instance.effect.sourceActorId },
       ...active.has(instance.automation) ? { poolOrder: active.get(instance.automation) } : { inactive: true } });
   }
   return { sources, problems };

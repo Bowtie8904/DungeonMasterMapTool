@@ -152,8 +152,12 @@ public final class MitigationRules {
         if (ref.path("track").isTextual()) return ref.path("track").textValue();
         String id = ref.path("resource").asText(null);
         if (id == null) throw new IllegalArgumentException("This mitigation uses a cost the host cannot apply.");
-        for (SourceAutomation.Declaration declaration : automation.declarations().bindings())
-            if (id.equals(declaration.id())) return declaration.pool();
+        for (SourceAutomation.Declaration declaration : automation.declarations().bindings()) {
+            if (!id.equals(declaration.id())) continue;
+            // Task Z1: a binding of the applying character's pool (actor "source") is spent from the holder's mirror, which the committed
+            // sheet lowers; the host's normalization of the same commit applies that drop to the applier's pool (LinkedGrants).
+            return declaration.pool();
+        }
         for (SourceAutomation.Declaration declaration : automation.declarations().resources())
             if (id.equals(declaration.id()) && declaration.pool() != null) return declaration.pool();
         return id;

@@ -126,14 +126,11 @@ describe('K2 linked grants (witchGrant -> Effect.linked)', () => {
     expect(effect.duration).toBe('scene');
   });
 
-  it('rejects the item-held and token-mirror kinds, and a circle bound to another pool', () => {
-    for (const kind of ['talisman', 'lifeblood', 'runeWard', 'sprites'])
-      expect(problem(() => convertV1Effect({ name: 'X', kind: 'buff', witchGrant: kind }, false)))
-        .toMatchObject({ path: '/effect/witchGrant', code: 'v1-unsupported' });
+  it('rejects a circle bound to another pool and a moonbeam with tokens (task Z1 converts the item-held and token-mirror kinds)', () => {
     expect(problem(() => convertV1Effect({ name: 'X', kind: 'buff', witchGrant: 'circle', tokenResource: 'other' }, false)))
       .toMatchObject({ path: '/effect/witchGrant', code: 'v1-ambiguous' });
-    expect(problem(() => convertV1Effect({ name: 'X', kind: 'buff', witchGrant: 'circle' }, false)))
-      .toMatchObject({ path: '/effect/witchGrant', code: 'v1-ambiguous' });
+    // v1 ends a circle grant when its kind's pool is empty, also when the definition names no tokenResource (task Z1).
+    expect(convertV1Effect({ name: 'X', kind: 'buff', witchGrant: 'circle' }, false).while).toEqual({ expr: 'resources["circle-of-power"] > 0' });
     expect(problem(() => convertV1Effect({ name: 'X', kind: 'buff', witchGrant: 'moonbeam', tokenResource: 'moon' }, false)))
       .toMatchObject({ path: '/effect/tokenResource', code: 'v1-ambiguous' });
     expect(problem(() => convertV1Effect({ name: 'X', kind: 'buff', witchGrant: 'storm' }, false))).toMatchObject({ path: '/effect/witchGrant' });

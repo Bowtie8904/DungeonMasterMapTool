@@ -23,9 +23,7 @@
         "id": "action-use",
         "label": "Aid of the Spirits",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -201,9 +199,7 @@
         "id": "action-summon",
         "label": "Summon Entities",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -225,9 +221,7 @@
         "id": "action-command",
         "label": "Command entity",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -282,9 +276,7 @@
         "id": "action-reroll",
         "label": "Expend Fate Spirit",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -385,9 +377,7 @@
         "id": "action-roll",
         "label": "Spellcast roll",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -470,9 +460,7 @@
         "id": "action-harvest",
         "label": "Grim Harvest",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -598,9 +586,7 @@
         "id": "action-roll",
         "label": "Spellcast roll",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1201,9 +1187,7 @@
         "id": "action-fly",
         "label": "Fly with Archangel",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1233,9 +1217,7 @@
         "id": "action-help",
         "label": "Help an Ally",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1504,9 +1486,7 @@
         "id": "action-use",
         "label": "Loyal Friend",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -1756,9 +1736,7 @@
                "id": "action-hope",
                "label": "Gain Hope",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -1794,9 +1772,7 @@
                "id": "action-stress",
                "label": "Both clear Stress",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -2127,9 +2103,7 @@
         "id": "action-use",
         "label": "Perform battle ritual",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2234,8 +2208,7 @@
                 "label": "Train together: gain a d6 Slayer Die",
                 "trigger": {
                  "type": "action",
-                 "timing": "downtime",
-                 "visibility": "sheet"
+                 "timing": "downtime"
                 },
                 "steps": [
                  {
@@ -2884,9 +2857,7 @@
         "id": "action-hp",
         "label": "Clear 2 HP",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -2934,9 +2905,7 @@
         "id": "action-stress",
         "label": "Clear 2 Stress",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3022,9 +2991,7 @@
         "id": "action-use",
         "label": "Transcendence",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3486,9 +3453,7 @@
         "id": "action-use",
         "label": "Natural Evasion",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3672,9 +3637,7 @@
         "id": "action-use",
         "label": "True Strike",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3760,9 +3723,7 @@
         "id": "action-use",
         "label": "Death Strike",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -3932,9 +3893,7 @@
         "id": "action-use",
         "label": "Circle of Power",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4066,9 +4025,7 @@
         "id": "action-spend",
         "label": "Spend a circle token",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4156,9 +4113,7 @@
         "id": "action-use",
         "label": "Walk Between Worlds (13)",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4179,9 +4134,7 @@
         "id": "action-spend",
         "label": "Spirit answers: spend a token",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4356,30 +4309,207 @@
      "text": "Once per rest, you can imbue a small item with your protective essence. ** Spend any number of Hope **to place an equal number of tokens on this card. When the person holding the talisman takes damage, spend a token to reduce the number of Hit Points they mark by one. Clear all tokens from this card when you take a rest.",
      "type": "subclass",
      "automation": {
-      "resources": [
+      "rules": [
        {
-        "id": "enchanted-talisman",
-        "label": "Tokens",
-        "initial": 0,
-        "resetOn": "rest",
-        "whileEffect": "Enchanted Talisman source",
-        "cardOnly": true
-       }
-      ],
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      },
-      "actions": [
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
        {
-        "id": "use",
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "enchanted-talisman",
+          "label": "Tokens",
+          "initial": 0,
+          "pool": "enchanted-talisman",
+          "reset": {
+           "per": "rest"
+          },
+          "cardOnly": true,
+          "while": {
+           "expr": "hasEffect(\"Enchanted Talisman source\")"
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Imbue talisman",
+        "trigger": {
+         "type": "action"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "requestAmount",
+          "prompt": "Hope to spend",
+          "min": 1,
+          "max": {
+           "expr": "actor.tracks.hope.current"
+          },
+          "maxLimit": 1000,
+          "as": "amount",
+          "unavailable": "Not enough Hope",
+          "submit": "Imbue talisman"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": {
+           "expr": "results.amount"
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "resource": "enchanted-talisman"
+          },
+          "operation": "set",
+          "amount": {
+           "expr": "results.amount"
+          }
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Enchanted Talisman source",
+           "name": "Enchanted Talisman source",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "linked": {
+            "to": "itemHolder",
+            "item": {
+             "name": "Enchanted Talisman",
+             "image": "/item-icons/lorc/gem-pendant.svg",
+             "note": "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted."
+            },
+            "effect": {
+             "key": "Enchanted Talisman benefits",
+             "name": "Enchanted Talisman benefits",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Protective essence from the talisman's creator. Spend tokens from the creator's Enchanted Talisman pool to reduce HP marked by one per token. Expires when the creator rests or this pool is depleted.",
+             "automation": {
+              "rules": [
+               {
+                "id": "pool-bindings",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "bindPool",
+                  "id": "enchanted-talisman",
+                  "pool": "enchanted-talisman",
+                  "access": "write",
+                  "actor": "source",
+                  "label": "Talisman tokens"
+                 }
+                ]
+               },
+               {
+                "id": "mitigation-protect",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "optional"
+                },
+                "label": "Enchanted Talisman",
+                "steps": [
+                 {
+                  "type": "requestAmount",
+                  "prompt": "How many to spend",
+                  "min": 1,
+                  "max": 20,
+                  "as": "quantity",
+                  "inline": true,
+                  "costSuffix": " each"
+                 },
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "resource": "enchanted-talisman"
+                  },
+                  "amount": 1
+                 },
+                 {
+                  "type": "damageGate",
+                  "gate": "markingHp"
+                 },
+                 {
+                  "type": "adjustDamage",
+                  "operation": "markedHp",
+                  "amount": -1
+                 }
+                ],
+                "description": "Spend this talisman's tokens to reduce HP marked by one per token."
+               }
+              ]
+             }
+            }
+           },
+           "while": {
+            "expr": "resources[\"enchanted-talisman\"] > 0"
+           },
+           "automation": {
+            "rules": [
+             {
+              "id": "pool-bindings",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "bindPool",
+                "id": "enchanted-talisman",
+                "pool": "enchanted-talisman",
+                "access": "read"
+               }
+              ]
+             }
+            ]
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} tokens.",
+          "values": {
+           "amount": {
+            "expr": "results.amount"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Imbue talisman",
          "chatButton": "Imbue talisman",
          "roll": "Imbue talisman"
         },
-        "witchAction": "talisman"
+        "presentation": {
+         "explicitReport": true
+        }
        }
       ]
      }
@@ -4651,9 +4781,7 @@
         "id": "action-use",
         "label": "Eye for an Eye",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4762,9 +4890,7 @@
         "id": "action-use",
         "label": "Overwhelm",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4847,9 +4973,7 @@
         "id": "action-use",
         "label": "Perform athletic feat",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4925,9 +5049,7 @@
         "id": "action-defend",
         "label": "Keen Defenses",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -4984,9 +5106,7 @@
         "id": "action-attack",
         "label": "Focus Cannon: Instinct roll",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -5013,9 +5133,7 @@
         "id": "action-damage",
         "label": "Focus Cannon: damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -5128,9 +5246,7 @@
         "id": "action-shift",
         "label": "Shift stance",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -6303,9 +6419,7 @@
                 "id": "action-vigilant",
                 "label": "Vigilant: defend",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -6636,9 +6750,7 @@
         "id": "action-flow-shift",
         "label": "Flow State: shift stance",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -7811,9 +7923,7 @@
                 "id": "action-vigilant",
                 "label": "Vigilant: defend",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -8342,9 +8452,7 @@
         "id": "action-refocus",
         "label": "Refocus (moment of calm)",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -8469,9 +8577,7 @@
         "id": "action-roll",
         "label": "Roll Lunar Phases d6",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -8862,9 +8968,7 @@
         "id": "action-advance",
         "label": "Increase lunar die",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9314,9 +9418,7 @@
         "id": "action-use",
         "label": "Moonbeam",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9412,9 +9514,7 @@
         "id": "action-roll",
         "label": "Night's Glamour (13)",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9626,9 +9726,7 @@
         "id": "action-use",
         "label": "Vanishing Act",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9673,9 +9771,7 @@
         "id": "action-cast",
         "label": "Dark Cloud",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9760,9 +9856,7 @@
         "id": "action-use",
         "label": "Shadow Stepper",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9872,9 +9966,7 @@
         "id": "action-use",
         "label": "Veilwalker",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -9981,9 +10073,7 @@
         "id": "action-use",
         "label": "Spectral Form death move",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -10106,9 +10196,7 @@
         "id": "action-use",
         "label": "Lycan Regeneration",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -10306,8 +10394,7 @@
         "label": "Mutagens",
         "trigger": {
          "type": "action",
-         "timing": "downtime",
-         "visibility": "sheet"
+         "timing": "downtime"
         },
         "steps": [
          {
@@ -10566,9 +10653,7 @@
                 "id": "action-restrained",
                 "label": "End Restrained",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -10600,9 +10685,7 @@
                 "id": "action-vulnerable",
                 "label": "End Vulnerable",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -10745,9 +10828,7 @@
                 "id": "action-hope",
                 "label": "Spend Hope instead of Stress",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -11061,9 +11142,7 @@
         "id": "action-use",
         "label": "Prevent damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11141,9 +11220,7 @@
         "id": "action-drain",
         "label": "Drain attacker; clear own Stress",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11210,9 +11287,7 @@
         "id": "action-use",
         "label": "Harrowing Invocation",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11270,9 +11345,7 @@
         "id": "action-use",
         "label": "Halve incoming damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11365,9 +11438,7 @@
         "id": "action-use",
         "label": "Patron’s Mantle",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11497,9 +11568,7 @@
         "id": "action-use",
         "label": "Deathless Embrace",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11670,9 +11739,7 @@
         "id": "action-use",
         "label": "Reroll damage dice",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11785,9 +11852,7 @@
         "id": "action-use",
         "label": "Otherworldly Ire",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -11924,9 +11989,7 @@
         "id": "action-use",
         "label": "Increase weapon range",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12055,9 +12118,7 @@
         "id": "action-use",
         "label": "Diminish My Foes",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12193,9 +12254,7 @@
         "id": "action-activate",
         "label": "Patron’s Fury",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12343,9 +12402,7 @@
         "id": "action-use",
         "label": "Deadly Vengeance",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12710,9 +12767,7 @@
         "id": "action-brew",
         "label": "Brew toxic concoctions",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12752,9 +12807,7 @@
         "id": "action-poison",
         "label": "Afflict with poison",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12863,9 +12916,7 @@
         "id": "action-use",
         "label": "Arcane Charge",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -12897,9 +12948,7 @@
         "id": "action-magic-damage",
         "label": "Charged by magic damage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13037,9 +13086,7 @@
         "id": "action-use",
         "label": "Help an Ally: d8",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13066,9 +13113,7 @@
         "id": "action-manual-swap",
         "label": "Swap Duality dice",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13139,9 +13184,7 @@
         "id": "action-use",
         "label": "Manipulate Magic",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13382,9 +13425,7 @@
         "id": "action-use",
         "label": "Perfect Recall",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13625,9 +13666,7 @@
         "id": "action-use",
         "label": "Thrive in Chaos",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13723,9 +13762,7 @@
         "id": "action-use",
         "label": "Loyal Protector",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -13791,9 +13828,7 @@
         "id": "action-use",
         "label": "Partners-in-Arms",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14042,9 +14077,7 @@
         "id": "action-use",
         "label": "Contacts Everywhere",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14373,9 +14406,7 @@
         "id": "action-use",
         "label": "Relaxing Song",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14446,9 +14477,7 @@
         "id": "action-use",
         "label": "Epic Song",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14492,9 +14521,7 @@
         "id": "action-use",
         "label": "Heartbreaking Song",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14565,9 +14592,7 @@
         "id": "action-use",
         "label": "Nemesis",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14722,9 +14747,7 @@
         "id": "action-use",
         "label": "Revenge",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14769,9 +14792,7 @@
         "id": "action-use",
         "label": "Defender",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14835,9 +14856,7 @@
         "id": "action-use",
         "label": "Warden’s Protection",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14924,9 +14943,7 @@
         "id": "action-use",
         "label": "Clarity of Nature",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -14969,9 +14986,7 @@
         "id": "action-use",
         "label": "Regeneration",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15225,9 +15240,7 @@
         "id": "action-vulnerable",
         "label": "Make attacker Vulnerable",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15359,9 +15372,7 @@
         "id": "action-use",
         "label": "Elemental Aura",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15520,9 +15531,7 @@
         "id": "action-move",
         "label": "Move attacker",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15600,9 +15609,7 @@
         "id": "action-reduce",
         "label": "Roll damage reduction",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15670,9 +15677,7 @@
         "id": "action-channel",
         "label": "Channel Fire",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15717,9 +15722,7 @@
         "id": "action-retaliate",
         "label": "Fire retaliation",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15755,9 +15758,7 @@
         "id": "action-channel",
         "label": "Channel Earth",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15829,9 +15830,7 @@
         "id": "action-channel",
         "label": "Channel Water",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15885,9 +15884,7 @@
         "id": "action-channel",
         "label": "Channel Air",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -15991,9 +15988,7 @@
         "id": "action-use",
         "label": "Apex Predator",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16058,9 +16053,7 @@
         "id": "action-use",
         "label": "Ruthless Predator",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16248,9 +16241,7 @@
         "id": "action-carry",
         "label": "Carry willing creature while flying",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16345,9 +16336,7 @@
         "id": "action-help",
         "label": "Help an Ally: roll d10 advantage",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16411,9 +16400,7 @@
         "id": "action-use",
         "label": "Eloquent",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16431,9 +16418,7 @@
         "id": "action-help",
         "label": "Help an Ally without spending Hope",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16489,9 +16474,7 @@
         "id": "action-use",
         "label": "Rousing Speech",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16596,9 +16579,7 @@
         "id": "action-use",
         "label": "Hold Them Off",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16661,9 +16642,7 @@
         "id": "action-activate",
         "label": "Ranger’s Focus",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -16835,9 +16814,7 @@
         "id": "action-activate",
         "label": "No Mercy",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17025,9 +17002,7 @@
         "id": "action-use",
         "label": "Life Support",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17101,9 +17076,7 @@
         "id": "action-roll",
         "label": "Roll Prayer Dice",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17406,9 +17379,7 @@
         "id": "action-use",
         "label": "Volatile Magic",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17500,9 +17471,7 @@
         "id": "action-spellcast",
         "label": "Spellcast (10)",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17549,9 +17518,7 @@
         "id": "action-use",
         "label": "Channel Raw Power",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17697,9 +17664,7 @@
         "id": "action-use",
         "label": "Clear 2 Stress",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17737,9 +17702,7 @@
         "id": "action-use",
         "label": "Marked For Death",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17855,9 +17818,7 @@
         "id": "action-use",
         "label": "Get In & Get Out",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17902,9 +17863,7 @@
         "id": "action-use",
         "label": "Witch’s Charm",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17934,9 +17893,7 @@
         "id": "action-use",
         "label": "Hex",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -17980,9 +17937,7 @@
         "id": "action-use",
         "label": "Commune",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18034,9 +17989,7 @@
         "id": "action-use",
         "label": "Square Up",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18229,9 +18182,7 @@
         "id": "action-use",
         "label": "Make a Scene",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18275,9 +18226,7 @@
         "id": "action-use",
         "label": "Rally",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18324,9 +18273,7 @@
                 "id": "action-stress",
                 "label": "Spend Rally Die: clear Stress",
                 "trigger": {
-                 "type": "action",
-                 "timing": "action",
-                 "visibility": "sheet"
+                 "type": "action"
                 },
                 "steps": [
                  {
@@ -18538,9 +18485,7 @@
         "id": "action-use",
         "label": "Blood Maledict",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18624,9 +18569,7 @@
         "id": "action-use",
         "label": "Crimson Rite",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18713,9 +18656,7 @@
         "id": "action-spellcast",
         "label": "Spellcast (12)",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18835,9 +18776,7 @@
         "id": "action-use",
         "label": "Evolution",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -18903,9 +18842,7 @@
                "id": "action-move",
                "label": "Move to Far range",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -18990,9 +18927,7 @@
                "id": "action-help",
                "label": "Help an Ally",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19056,9 +18991,7 @@
                "id": "action-evade",
                "label": "Elusive Prey",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19267,9 +19200,7 @@
                "id": "action-poison",
                "label": "Poison damage (direct)",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19331,9 +19262,7 @@
                "id": "action-web",
                "label": "Webslinger",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19379,9 +19308,7 @@
                "id": "action-retract",
                "label": "Retract into shell",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19446,9 +19373,7 @@
                "id": "action-leave",
                "label": "Leave shell",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19507,9 +19432,7 @@
                "id": "action-launch",
                "label": "Cannonball (invite ally to throw)",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19537,9 +19460,7 @@
                "id": "action-second",
                "label": "Cannonball: second target",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19601,9 +19522,7 @@
                        "id": "action-attack",
                        "label": "Cannonball throw (Agility)",
                        "trigger": {
-                        "type": "action",
-                        "timing": "action",
-                        "visibility": "sheet"
+                        "type": "action"
                        },
                        "steps": [
                         {
@@ -19625,9 +19544,7 @@
                        "id": "action-damage",
                        "label": "Cannonball damage",
                        "trigger": {
-                        "type": "action",
-                        "timing": "action",
-                        "visibility": "sheet"
+                        "type": "action"
                        },
                        "steps": [
                         {
@@ -19692,9 +19609,7 @@
                        "id": "action-attack",
                        "label": "Cannonball throw (Strength)",
                        "trigger": {
-                        "type": "action",
-                        "timing": "action",
-                        "visibility": "sheet"
+                        "type": "action"
                        },
                        "steps": [
                         {
@@ -19716,9 +19631,7 @@
                        "id": "action-damage",
                        "label": "Cannonball damage",
                        "trigger": {
-                        "type": "action",
-                        "timing": "action",
-                        "visibility": "sheet"
+                        "type": "action"
                        },
                        "steps": [
                         {
@@ -19885,9 +19798,7 @@
                "id": "action-attack",
                "label": "Trample attack",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -19916,9 +19827,7 @@
                "id": "action-damage",
                "label": "Trample damage",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20005,9 +19914,7 @@
                "id": "action-attack",
                "label": "Venomous Strike",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20028,9 +19935,7 @@
                "id": "action-poison",
                "label": "Poison damage (direct)",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20092,9 +19997,7 @@
                "id": "action-hiss",
                "label": "Warning Hiss",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20155,9 +20058,7 @@
                "id": "action-move",
                "label": "Fleet",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20277,9 +20178,7 @@
                "id": "action-question",
                "label": "Bird's-Eye View: ask the GM",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20527,9 +20426,7 @@
                "id": "action-question",
                "label": "Bird's-Eye View: ask the GM",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20693,9 +20590,7 @@
                "id": "action-attack",
                "label": "Demolish attack",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -20724,9 +20619,7 @@
                "id": "action-damage",
                "label": "Demolish damage",
                "trigger": {
-                "type": "action",
-                "timing": "action",
-                "visibility": "sheet"
+                "type": "action"
                },
                "steps": [
                 {
@@ -21081,9 +20974,7 @@
         "id": "action-use",
         "label": "Beastform",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -21135,9 +21026,7 @@
         "id": "action-use",
         "label": "Rogue’s Dodge",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -21255,9 +21144,7 @@
         "id": "action-use",
         "label": "Clear 2 Armor Slots",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -21309,9 +21196,7 @@
         "id": "action-use",
         "label": "Unstoppable",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -21522,9 +21407,7 @@
         "id": "action-use",
         "label": "Patron’s Boon",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
@@ -21709,8 +21592,7 @@
         "label": "Downtime tribute",
         "trigger": {
          "type": "action",
-         "timing": "downtime",
-         "visibility": "sheet"
+         "timing": "downtime"
         },
         "steps": [
          {
@@ -21761,9 +21643,7 @@
         "id": "action-use",
         "label": "Not This Time",
         "trigger": {
-         "type": "action",
-         "timing": "action",
-         "visibility": "sheet"
+         "type": "action"
         },
         "steps": [
          {
