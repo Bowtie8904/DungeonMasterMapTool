@@ -275,7 +275,7 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
           // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
-          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims }, benefit.id) : undefined;
+          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id) : undefined;
           if (v2 && !claim) continue;
           if (!v2 && (benefit.sourceOnly || benefit.cost || benefit.steps.some(step => step.effect?.requiresSourceEffect))
               && !host.supportsBloodAutomation?.()) continue;

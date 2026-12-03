@@ -13,6 +13,7 @@ import { FOLDED_OPERATIONS, type V2CommitRequest } from '../automation-v2/surfac
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import { RESOURCE_READ_ONLY } from '../automation-v2/widgets';
 import type { RollMessage, RollSource } from '../protocol';
+import { renderLogEntry } from '../chat';
 
 // One configured feature from the reviewed conversion fixture, rendered by the generic v2 surfaces and by the
 // v1 sheet code, must look and behave the same. The v2 path has no feature-specific view code.
@@ -1628,6 +1629,29 @@ describe('v2 chat action buttons show their source on hover, like v1', () => {
     const preview = anchor.querySelectorAll('div').find(node => node.className.includes('roll-source-preview'))!;
     expect(anchor.buttons()[0].text()).toContain('Second Wind');
     expect(preview.text()).toContain('Drills');
+    expect(preview.text()).toContain('catch your breath');
+  });
+});
+
+describe('v2 posted action reports carry their source for the chat hover', () => {
+  it('posts a v2 action report with the source text and shows it on hover in chat', async () => {
+    installFakeDom();
+    const wind: Rule = { id: 'wind', label: 'Second Wind', trigger: { type: 'action' }, steps: [{ type: 'report', text: 'Caught a breath.' }] };
+    const c = customSheet([wind]);
+    c.features[0].name = 'Second Wind';
+    c.features[0].text = 'Once per rest, catch your breath.';
+    expect(syncAutomationState(c)).toBeUndefined();
+    const commit = applyingCommit(c);
+    const { root } = render(c, { onV2Commit: commit });
+    await settle();
+    await root.querySelectorAll('button').find(button => button.text().includes('Second Wind'))!.click();
+    await settle();
+    const report = commit.mock.calls[0][0].reports![0];
+    expect(report.rollSource).toMatchObject({ name: 'Second Wind', text: 'Once per rest, catch your breath.' });
+    const message = { id: 1, ts: 1, fromId: 'me', from: 'Hero', type: 'chat' as const,
+      text: ['ACTION USED', report.title, 'Hero', '- Caught a breath.'].join('\n'), rollSource: report.rollSource };
+    const card = renderLogEntry({ kind: 'chat', m: message } as never, 'me') as unknown as FakeElement;
+    const preview = card.querySelectorAll('div').find(node => node.className.includes('roll-source-preview'))!;
     expect(preview.text()).toContain('catch your breath');
   });
 });

@@ -317,6 +317,8 @@ export interface SourceInstance {
   resourceDefs: unknown;
   banishDifficulty?: unknown;
   effect?: Json;
+  /** The row's own description, for the chat source of a source `rollSourceFor` cannot resolve (an effect's feature). */
+  text?: string;
 }
 
 /** Enumerates source instances. Rows without a valid `instanceId` are skipped; call `assignInstanceIds` first. */
@@ -370,7 +372,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     trained.add(training.id);
     const option = list(rules.options).find((o): o is Json => isRecord(o) && o.id === training.id);
     if (option) push({ key: `${owner!.instanceId as string}/training:${training.id}`, kind: 'training', name: nameOf(option),
-      legacyKey: `feat:${nameOf(option)}`, automation: option.automation });
+      legacyKey: `feat:${nameOf(option)}`, automation: option.automation, ...typeof option.text === 'string' && { text: option.text } });
   }
 
   for (const effect of list(sheet.effects)) {
@@ -381,7 +383,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
       resourceDefs: effect.resources, effect });
     list(effect.features).forEach((feature, i) => {
       if (isRecord(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
-        legacyKey: `feat:${nameOf(feature)}`, automation: feature.automation });
+        legacyKey: `feat:${nameOf(feature)}`, automation: feature.automation, ...typeof feature.text === 'string' && { text: feature.text } });
     });
   }
   return out;
