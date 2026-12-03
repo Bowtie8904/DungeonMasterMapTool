@@ -4333,7 +4333,10 @@ Task D1's shared sheet surfaces are data-driven: they do not branch on feature, 
 `widgets.ts` renders the rows, option controls, reports, inline status and themed choice/amount dialogs.
 `view.ts` delegates v2 sources to `v2SourceRow`, adds v2 options to the roll dialog and displays v2
 resources in the header (adjustable by hand once a commit callback exists, see below). `ResourceView.group` is respected and `cardOnly` resources are
-omitted from the header. Read-only sheets disable v2 controls.
+omitted from the header. The header follows v1's placement (`headerResources`): resources of active class, subclass, heritage,
+equipment and effect sources show there; those of a domain card (loadout or borrowed card, or a spell) or an inventory item or
+consumable, any resource sharing such a source's pool, and a binding of another character's pool (`bindPool {actor: "source"}`,
+v1's witch-linked resources) show only on their own card or effect row. Read-only sheets disable v2 controls.
 
 **Interactions and display hints.** `choose`, `selectTargets`, `selectEntities`, ordinary `requestAmount`
 and `requestRoll` use themed dialogs; cancellation cancels the workflow. A before-roll rule can start

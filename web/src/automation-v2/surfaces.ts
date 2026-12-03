@@ -288,6 +288,34 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
   }
   return views;
 }
+
+/** Source kinds whose resources v1 showed on their own card, never in the sheet header (v1 `cardResourceIds`: active cards and items). */
+const CARD_PLACED = new Set<RuntimeSource['kind']>(['card', 'spell', 'borrowed']);
+const cardPlaced = (source: RuntimeSource) => CARD_PLACED.has(source.kind) || source.inventory;
+
+/**
+ * The resources of the sheet header, in source order: v1's header placement (its `resourceDefinitions` minus `cardResourceIds`
+ * and witch-linked effects). A resource shows there unless it is `cardOnly`, its source is inactive, its source is a domain card
+ * (a loadout or borrowed card or a spell) or an inventory item, or it shares a pool such a source declares (v1 hid a card's
+ * resource ID everywhere): those show on their card. A binding of another character's pool (`bindPool {actor: "source"}`, v1's
+ * witch-linked resources) shows on its effect. Class, subclass, heritage, equipment and effect resources keep the header.
+ */
+export function headerResources<T extends { source: RuntimeSource; resources: readonly ResourceView[] }>(rows: readonly T[]):
+  Array<{ source: RuntimeSource; resource: ResourceView }> {
+  const cardPools = new Set(rows.filter(row => !row.source.inactive && cardPlaced(row.source))
+    .flatMap(row => poolDeclarations(row.source.automation).shared.map(item => item.pool)));
+  return rows.flatMap(row => {
+    if (row.source.inactive || cardPlaced(row.source)) return [];
+    const pools = poolDeclarations(row.source.automation);
+    return row.resources.filter(resource => {
+      if (resource.cardOnly) return false;
+      const bound = pools.bound.find(item => item.id === resource.id);
+      if (bound) return bound.actor !== 'source' && !cardPools.has(bound.pool);
+      const pool = pools.shared.find(item => item.id === resource.id)?.pool;
+      return pool === undefined || !cardPools.has(pool);
+    }).map(resource => ({ source: row.source, resource }));
+  });
+}
 /** Rule ID of a manual resource adjustment; the host batch records it as the workflow rule. */
 export const ADJUST_RULE = 'manual-resource-adjust';
 
