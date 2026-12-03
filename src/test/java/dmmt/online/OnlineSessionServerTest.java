@@ -3997,6 +3997,103 @@ class OnlineSessionServerTest {
         assertTrue(response.body().contains("already carry 5"), response.body());
     }
 
+    private JsonNode rd2Automation(boolean v1, String file, String id) throws Exception {
+        JsonNode catalog = v1 ? V1Catalogs.catalog(file) : MAPPER.readTree(catalogs.resolve(file).toFile());
+        for (JsonNode entry : catalog.path("entries"))
+            if (id.equals(entry.path("id").asText())) return entry.path("automation").deepCopy();
+        throw new AssertionError("Missing catalog entry " + id);
+    }
+
+    /**
+     * Task RD2: the host takes the rest a sheet commits with each newly live rest benefit (an item the rest uses up, the Hope a
+     * benefit needs as the rest starts, a move modifier) as it takes its v1 original's. The benefit runs on the rest's sheet, which the
+     * host validates (identity, tracks, Hope gained only by Prepare, one commit per rest); nothing of the v2 form reaches the host's
+     * own rest steps (its ally and craft/forage steps read other fields), so the same committed sheet is accepted for both forms
+     * and a Hope gain no move grants is refused for both.
+     */
+    @Test
+    void restsOfTheRd2EntriesAreCommittedLikeTheirV1Originals() throws Exception {
+        // file, id, row kind (loadout card, consumable, item), rest kind, picks
+        String[][] cases = {
+                {"consumables.json", "potion-of-stability", "consumable", "short", "tend,stress,prepare"},
+                {"consumables.json", "sleeping-sap", "consumable", "long", ""},
+                {"consumables.json", "sweet-moss", "consumable", "short", ""},
+                {"consumables.json", "pipeweed", "consumable", "short", "stress"},
+                {"items.json", "hopekeeper-locket", "gear", "long", ""},
+                {"domain-cards.json", "soothing-speech", "card", "short", "tend"},
+        };
+        String cookie = cookie();
+        for (String[] item : cases) {
+            String file = item[0], id = item[1], row = item[2], kind = item[3];
+            JsonNode[] saved = new JsonNode[2];
+            int[] status = new int[2];
+            for (int form = 0; form < 2; form++) {
+                boolean v1 = form == 0;
+                String actorId = "rd2-" + (v1 ? "v1-" : "v2-") + id;
+                campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Rester " + actorId).ownerId(playerId()).build());
+                ObjectNode sheet = bloodSheet();
+                sheet.putObject("hope").put("on", 5).put("slots", 6);
+                sheet.putObject("hp").put("on", 4).put("slots", 6);
+                sheet.putObject("stress").put("on", 3).put("slots", 6);
+                sheet.putObject("armorTrack").put("on", 0).put("slots", 4);
+                sheet.putArray("effects");
+                sheet.put("shortRestsInRow", 0);
+                JsonNode automation = rd2Automation(v1, file, id);
+                assertEquals(v1, !automation.has("rules"), id + (v1 ? " v1 original" : " live entry is v2"));
+                if (row.equals("card")) {
+                    for (JsonNode card : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+                        if (id.equals(card.path("id").asText())) sheet.withArray("loadout").add(((ObjectNode) card.deepCopy()).set("automation", automation));
+                } else {
+                    String name = null;
+                    for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+                        if (id.equals(entry.path("id").asText())) name = entry.path("name").asText();
+                    sheet.putArray("inventory").addObject().put("name", name).put("type", row).put("qty", 2).set("automation", automation);
+                }
+                store.saveSheet(campaign.getId(), actorId, sheet.toString());
+                ObjectNode next = sheet.deepCopy().put("shortRestsInRow", kind.equals("short") ? 1 : 0);
+                switch (id) {
+                    case "potion-of-stability" -> { next.withObject("/hope").put("on", 6); next.withObject("/stress").put("on", 1); next.withObject("/hp").put("on", 2); }
+                    case "sleeping-sap" -> next.withObject("/stress").put("on", 0);
+                    case "sweet-moss" -> next.withObject("/hp").put("on", 1);
+                    case "pipeweed" -> next.withObject("/stress").put("on", 0);
+                    case "hopekeeper-locket" -> next.withObject("/hope").put("on", 4);
+                    default -> next.withObject("/hp").put("on", 2);
+                }
+                if (row.equals("consumable") || row.equals("gear")) ((ObjectNode) next.path("inventory").get(0)).put("qty", 1);
+                ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+                ObjectNode rest = body.putObject("rest").put("kind", kind).put("report", "Rested with " + id + ".");
+                rest.set("sheet", next);
+                var picks = rest.putArray("picks");
+                if (!item[4].isEmpty()) for (String move : item[4].split(",")) {
+                    var pick = picks.addObject().put("move", move);
+                    if (move.equals("tend") && id.equals("soothing-speech")) pick.put("ally", true);
+                }
+                var response = featureHttp(cookie, body);
+                status[form] = response.statusCode();
+                assertEquals(200, response.statusCode(), id + ": " + response.body());
+                saved[form] = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+                // A Hope gain no picked move grants is refused for either form (the rest was committed, so reset the actor first).
+                store.saveSheet(campaign.getId(), actorId, sheet.toString());
+                ObjectNode greedy = next.deepCopy();
+                greedy.withObject("/hope").put("on", 6);
+                greedy.withObject("/stress").put("on", 3);
+                if (!id.equals("potion-of-stability")) {
+                    ObjectNode forged = MAPPER.createObjectNode().put("actorId", actorId);
+                    forged.putObject("rest").put("kind", kind).put("report", "Forged.").set("sheet", greedy);
+                    forged.path("rest").withArray("picks");
+                    assertEquals(400, featureHttp(cookie, forged).statusCode(), id + " forged Hope");
+                }
+            }
+            // The same rest leaves the same tracks and inventory counts whichever form the source has.
+            for (String track : List.of("hope", "hp", "stress"))
+                assertEquals(saved[0].path(track).path("on").asInt(), saved[1].path(track).path("on").asInt(), id + " " + track);
+            assertEquals(saved[0].path("shortRestsInRow").asInt(), saved[1].path("shortRestsInRow").asInt(), id);
+            for (int i = 0; i < saved[0].path("inventory").size(); i++)
+                assertEquals(saved[0].path("inventory").get(i).path("qty").asInt(), saved[1].path("inventory").get(i).path("qty").asInt(), id);
+            assertEquals(status[0], status[1], id);
+        }
+    }
+
     @Test
     void conjuredSteedsPaysSelectedHopeAndRestrictsClaimsToThePurchasedMounts() throws Exception {
         String first = allyCookie("first-rider"), second = allyCookie("second-rider");

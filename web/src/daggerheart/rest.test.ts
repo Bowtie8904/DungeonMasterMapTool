@@ -6,11 +6,19 @@ import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,
 } from './rest';
 import { parseRestReport } from './rest-summary';
+import { v1CatalogText } from '../catalog-fixtures';
 
 const fixed = (n: number) => () => n;
 function rules(category: string, name: string): Automation {
   const file: { entries: Array<{ name: string; automation?: Automation; features?: Array<{ name: string; automation?: Automation }> }> } =
     JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8'));
+  const source = file.entries.flatMap((e) => [e, ...(e.features ?? [])]).find((e) => e.name === name);
+  if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
+  return structuredClone(source.automation);
+}
+/** The pre-R3 v1 original of a catalog source, for the v1 engine (an entry task RD2 or another released is v2 in the live files). */
+function v1Rules(category: string, name: string): Automation {
+  const file: { entries: Array<{ name: string; automation?: Automation; features?: Array<{ name: string; automation?: Automation }> }> } = JSON.parse(v1CatalogText(category));
   const source = file.entries.flatMap((e) => [e, ...(e.features ?? [])]).find((e) => e.name === name);
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
   return structuredClone(source.automation);
@@ -76,12 +84,14 @@ describe('daggerheart rests', () => {
     expect(c.hp.on).toBe(3);
   });
 
-  it('applies configured move modifiers and only consumes a benefit when its move is chosen', () => {
+  // The v1 engine (the pre-R3 originals) and the live v2 entries (task RD2) rest the same way; each names its switch its own way.
+  for (const [form, source, smoke] of [['v1', v1Rules, 'smoke'], ['v2', rules, 'rest-smoke']] as const)
+  it(`applies configured move modifiers and only consumes a benefit when its move is chosen (${form})`, () => {
     const c = mockCharacter();
     c.hp.on = 4; c.stress.on = 4;
-    c.loadout.push({ name: 'Soothing Speech', automation: rules('domain-cards', 'Soothing Speech') } as never);
-    c.inventory.push({ name: 'Pipeweed', type: 'consumable', qty: 2, automation: rules('consumables', 'Pipeweed') });
-    const o = { passives: { 'item:Pipeweed|smoke': true } };
+    c.loadout.push({ name: 'Soothing Speech', automation: source('domain-cards', 'Soothing Speech') } as never);
+    c.inventory.push({ name: 'Pipeweed', type: 'consumable', qty: 2, automation: source('consumables', 'Pipeweed') });
+    const o = { passives: { [`item:Pipeweed|${smoke}`]: true } };
     const result = resolveRest(c, 'short', [{ move: 'tend', ally: true }], o, () => 2);
     expect(c.hp.on).toBe(2);
     expect(result.lines[0]).toContain('+1 Soothing Speech');
@@ -91,13 +101,14 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Pipeweed')!.qty).toBe(1);
   });
 
-  it('keeps an existing Safe Haven extra move free and expires it after rest', () => {
+  for (const [form, source, drink] of [['v1', v1Rules, 'drink'], ['v2', rules, 'rest-drink']] as const)
+  it(`keeps an existing Safe Haven extra move free and expires it after rest (${form} potion)`, () => {
     const c = mockCharacter();
     c.hope.on = 2;
     c.loadout.push({ name: 'Safe Haven', automation: rules('domain-cards', 'Safe Haven') } as never);
     c.effects.push({ id: 'haven', name: 'Safe Haven', kind: 'buff', until: 'rest', rest: { extraMoves: 1 } });
-    c.inventory.push({ name: 'Potion of Stability', type: 'consumable', qty: 1, automation: rules('consumables', 'Potion of Stability') });
-    const o = { passives: { 'card:Safe Haven|shelter': true, 'item:Potion of Stability|drink': true } };
+    c.inventory.push({ name: 'Potion of Stability', type: 'consumable', qty: 1, automation: source('consumables', 'Potion of Stability') });
+    const o = { passives: { 'card:Safe Haven|shelter': true, [`item:Potion of Stability|${drink}`]: true } };
     expect(restSlots(c, 'short', o)).toHaveLength(4);
     const before = structuredClone(c);
     expect(() => resolveRest(c, 'short', [{ move: 'tend' }, { move: 'tend' }], o)).toThrow();

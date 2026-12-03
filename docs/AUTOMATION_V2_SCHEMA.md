@@ -2926,11 +2926,73 @@ Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entr
 (the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
 Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Still v1, with their owners: Mutagens (J5, `mutagens`), Martial
 Preparation (K4, `partyDowntime`), Shapeshifter (I6, `ancestryChoice`), Clank (RD5, `creation`), Duneborne (RD3, `restReroll`), and the
-benefits that need RD2's fields (`consumeItem`, `minHope`, `chooseAlly`, `castBeforeRest`, `excludesEffect`, `RestMoveModifier`: the
-Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket, Recovery, Safe Haven, Armorer, Soothing Speech). Browser
+benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket and Soothing Speech
+converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven and Armorer keep named blockers there. Browser
 parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
 `OnlineSessionServerTest.v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap`, the live Forager test and
 `BoneValorRulesTest.v2LongMovesInShortAllowsOneLongRestMoveLikeV1`. Coverage floor 928/994 (912 before RD1, after K8).
+
+### Rest gating and targets (RD2)
+
+Task RD2 converts the rest benefit gates and the move modifiers on RD1's rest events, with **primitives, not a handler**. Floor **944/994**
+(938 before RD2, after L3). Six entries are released: the Potion of Stability, Sleeping Sap, Sweet Moss and Pipeweed (`consumeItem`), the
+Hopekeeper Locket (`minHope`) and Soothing Speech (a `RestMoveModifier`). Armorer, Recovery and Safe Haven keep named blockers (below).
+
+**Gates.** A rest benefit's `requiresEffect`, `excludesEffect`, `requiresFeature`, `excludesFeature`, `requiresResource`, `resourceEmpty`,
+`minimumHope`, `requiresZeroHope` and `loadoutDomain` are leading `require` steps in v1's `actionBlocker` order, ahead of the benefit's uses,
+costs and steps. The rest dialog hides a choice whose `require` fails (`v2RestBlocker`), as v1 hides a benefit its blocker blocks. Unlike a
+sheet action, `requiresFeature` reads `hasFeature` (v1's blocker), not the sheet button's own feature list, and nothing is a rule
+condition (a rest choice's condition skips silently; it never hides). `usesSource: false` drops the source's use, as v1's blocker and
+`runAction` do. `keepItem` is a documented no-op (only the sheet button reads it; a benefit on a consumable converts with no automatic
+consumption, v1's rest consumes only through `consumeItem`). `weaponRange` and `weaponRanges` reject as inert, as on any plain action.
+
+**`consumeItem`** is a trailing `consumeItem {amount: 1}` step after the benefit's own steps (v1 consumes after `execute`), on `rest.started`
+(extra-move), `rest.move` and `rest.completed` benefits; v1 never consumes for a `noRecovery` or `reroll` benefit, which reject. Only an item
+or consumable source converts it. A move benefit that reports nothing (a `bonus` or an item alone: v1 runs `execute` only for a benefit with
+steps or a cost) adds no line (`runV2RestRule` `quiet`, used for `rest.move` choices).
+
+**`minHope`** (v1: a benefit applied after the moves is skipped with "<source>: requires N Hope; skipped." while the Hope as the rest started
+is lower) is a `branch` on `event.rest.start.hope >= N` around the benefit's steps (its costs and item included) whose else reports
+"requires N Hope; skipped."; the blockers stay outside the branch. It rejects on `extraMoves`, `move`, `reroll` and `noRecovery` benefits,
+where v1 ignores it.
+
+**Move modifiers** (`Automation.rest.modifiers`, always on) are automatic rules `rest-modifier-<n>` on `rest.move`, labelled "Rest move
+benefit" (v1's line is "<source>: Rest move benefit: ..."), whose `restConfig` carries `move`, `rest` and `bonus`. `target: "ally"` is the
+rule condition `event.rest.ally`; the rest reads a rule's condition for its `bonus` as the move starts (a bonus under a false condition is
+not added) and again as the rule fires. The automatic rules of a move run before its switched benefits, as v1 runs its modifiers first.
+`note` rejects (v1 prints it as a line of its own beside the steps' line; a v2 rest rule reports one line) and a modifier with neither
+steps nor a bonus rejects (v1 applies nothing).
+
+**A dice amount** (`clear 1d10 HP`, Sweet Moss) is a `roll` step and a `change clear` of `results.<as>.total`; when the roll is one die with
+no bonus the rest records the die with the track it clears, as v1 does, so the rest card shows the recovery.
+
+**Named blockers** (code, field, owner of the extension):
+- `RestBenefit.chooseAlly` (`v1-rest-ally`, Recovery) and `RestMoveModifier.repairAllies` (`v1-rest-ally`, Armorer): v1's host pays the
+  benefit and changes the *other* characters' sheets (an effect, Armor Slots with Overflowing's Hope) inside the rest request. A v2 rest runs
+  on the resting character's sheet only. **Proposed reusable extension:** the rest request carries cross-actor operations (the rest run's
+  `selectTargets`/`forEach`/`change {target}` and `applyEffect {target}`, recorded as the batch records them, with the linked-actor
+  snapshots K7 sends), which `resolveBoneValorRest` applies to the allies' stored sheets in the rest's transaction and refuses when an
+  ally's sheet changed (409). Recovery also needs `EffectDef.consumeLongRestMove` and `EffectDef.rest` (RD3), whose effect the ally's rest
+  reads.
+- `RestBenefit.castBeforeRest` (`v1-rest-cast`, Safe Haven): v1's dialog casts the card's host action before the rest and hides the benefit
+  once its effect exists; that effect carries `EffectDef.rest.extraMoves` (RD3). **Proposed extension:** a rest-started host action
+  request (the dialog runs the source's action through the automation batch, then resolves the rest on the refreshed sheet).
+
+**Accepted differences.** (1) v1 adds the rolled dice to a dice amount's line ("cleared 4 HP (1d10) (1d10 = 4)"); v2's line names what
+changed and the die is in the rest's dice records. (2) The Locket's skip line is "<source>: <label>: requires 6 Hope; skipped." where
+v1 prints "<source>: requires 6 Hope; skipped.", and at 0 Hope v1 hides the switch (its Hope cost cannot be paid) where v2 offers it and
+reports the skip (the cost is not checked while the minimum is unmet). (3) A second `consumeItem` of one stack (both Sweet Moss switches on
+a single moss) fails the rest with "None left" where v1 said "no item left to consume"; nothing changes in either. (4) The report of a
+choice that mixes with v1 sources follows v1's source order, as RD1.
+
+**Parity.** `rd2-rest.test.ts` compares each live entry with its v1 original (the dialog's moves, switches and slots, the report lines and
+the sheet after the same picks and dice, switches on and off, short and long), each gate in the state that meets it and the state that
+does not on hand-built sources, and the placement of `consumeItem`, `minHope` and the modifiers; the shared helpers moved to
+`rest-parity-support.ts` (also used by `rd1-rest.test.ts`). `rest.test.ts` keeps its v1 rest tests on the pre-R3 originals
+(`v1CatalogText`) beside their live v2 form. Host: `OnlineSessionServerTest.restsOfTheRd2EntriesAreCommittedLikeTheirV1Originals` sends the
+same committed rest for the v1 original and the live entry and expects the same status and stored tracks and inventory counts, and a
+refusal of a Hope gain no picked move grants for both. No v1 test is pinned: no v1 endpoint is driven by these entries, whose rest runs in the
+browser.
 
 ### Persisted automation state
 
@@ -4075,8 +4137,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **938/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **944/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

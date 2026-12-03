@@ -13052,6 +13052,23 @@
      ]
     }
    },
+   "pipeweed": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "smoke",
+        "label": "Clear Stress clears 1 more Stress (uses 1)",
+        "defaultOn": false,
+        "rest": "short",
+        "move": "stress",
+        "bonus": 1,
+        "consumeItem": true
+       }
+      ]
+     }
+    }
+   },
    "planar-wood": {
     "/automation": {
      "actions": [
@@ -13143,6 +13160,21 @@
        ]
       }
      ]
+    }
+   },
+   "potion-of-stability": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "drink",
+        "label": "drink for +1 downtime move (uses 1)",
+        "defaultOn": false,
+        "extraMoves": 1,
+        "consumeItem": true
+       }
+      ]
+     }
     }
    },
    "potion-of-vigilance": {
@@ -13491,6 +13523,28 @@
        }
       }
      ]
+    }
+   },
+   "sleeping-sap": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "sleep",
+        "label": "drink: clear all Stress on waking (uses 1)",
+        "defaultOn": false,
+        "rest": "long",
+        "consumeItem": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "stress",
+          "amount": "all"
+         }
+        ]
+       }
+      ]
+     }
     }
    },
    "snakeskin-spirit": {
@@ -13906,6 +13960,40 @@
        }
       }
      ]
+    }
+   },
+   "sweet-moss": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "hp",
+        "label": "consume: clear 1d10 HP (uses 1)",
+        "defaultOn": false,
+        "consumeItem": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "hp",
+          "amount": "1d10"
+         }
+        ]
+       },
+       {
+        "id": "stress",
+        "label": "consume: clear 1d10 Stress (uses 1)",
+        "defaultOn": false,
+        "consumeItem": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "stress",
+          "amount": "1d10"
+         }
+        ]
+       }
+      ]
+     }
     }
    },
    "tears-of-the-undying-hero": {
@@ -20534,6 +20622,27 @@
      ]
     }
    },
+   "soothing-speech": {
+    "/automation": {
+     "rest": {
+      "modifiers": [
+       {
+        "move": "tend",
+        "rest": "short",
+        "target": "ally",
+        "bonus": 1,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "hp",
+          "amount": 2
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "specter-of-the-dark": {
     "/automation": {
      "actions": [
@@ -23618,6 +23727,62 @@
        "texts": {
         "option": "+1 to a chosen Experience"
        }
+      }
+     ]
+    }
+   },
+   "hopekeeper-locket": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "hopekeeper_locket",
+       "label": "Imbued",
+       "initial": 0,
+       "max": 1
+      }
+     ],
+     "rest": {
+      "passives": [
+       {
+        "id": "imbue",
+        "label": "imbue the locket (1 Hope, requires 6 Hope)",
+        "defaultOn": false,
+        "rest": "long",
+        "minHope": 6,
+        "cost": {
+         "hope": 1
+        },
+        "steps": [
+         {
+          "op": "gain",
+          "resource": "hopekeeper_locket",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "At 0 Hope: gain a Hope",
+       "texts": {
+        "button": "At 0 Hope: gain a Hope",
+        "chatButton": "At 0 Hope: gain a Hope",
+        "roll": "At 0 Hope: gain a Hope",
+        "reportTitle": "{source} - At 0 Hope: gain a Hope"
+       },
+       "requiresZeroHope": true,
+       "cost": {
+        "hopekeeper_locket": 1
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 1
+        }
+       ]
       }
      ]
     }

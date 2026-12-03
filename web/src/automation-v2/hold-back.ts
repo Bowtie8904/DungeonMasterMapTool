@@ -13,7 +13,9 @@ const REST_ACTION_FIELDS = new Set(['id', 'label', 'texts', 'timing', 'downtime'
   'deferSourceUse', 'requiresEffect', 'excludesEffect', 'requiresFeature', 'excludesFeature', 'requiresResource', 'resourceEmpty',
   'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'endEffect', 'toggleEffect', 'report', 'table', 'keepItem', 'confirm', 'chatOnly',
   // Rest benefit fields (RestBenefit) the converter reads as declarations or conditions.
-  'rest', 'move', 'bonus', 'condition', 'defaultOn', 'extraMoves', 'reroll']);
+  'rest', 'move', 'bonus', 'condition', 'defaultOn', 'extraMoves', 'reroll',
+  // Task RD2: the item a benefit uses up and the Hope it needs as the rest starts (run by the rest dialog).
+  'consumeItem', 'minHope']);
 /** v1 step operations and resources the rest dialog applies (`change`, `applyEffect` of the resting character). */
 const REST_STEP_OPS = new Set(['gain', 'clear', 'mark', 'effect']);
 const REST_STEP_RESOURCES = new Set(['scars', 'permanentHp', 'gold']);

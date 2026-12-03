@@ -95,7 +95,11 @@ describe('v1 inventory completeness', () => {
     expect(resolveField('RollTrigger', 'table')?.mapping.converts).toBe(true);
     // Task RD1 converts a rest benefit's table (as an action's); its other inherited fields wait for RD2.
     expect(resolveField('RestBenefit', 'table')?.mapping.converts).toBe(true);
-    expect(resolveField('RestBenefit', 'requiresEffect')?.mapping.converts).toBe(false);
+    expect(resolveField('RestBenefit', 'requiresEffect')?.mapping.converts).toBe(true);
+    // Task RD2: the benefit and modifier fields that need a rest request with cross-actor operations or a pre-rest host call stay.
+    for (const key of ['chooseAlly', 'castBeforeRest']) expect(resolveField('RestBenefit', key)?.mapping.converts, key).toBe(false);
+    expect(resolveField('RestMoveModifier', 'repairAllies')?.mapping.converts).toBe(false);
+    expect(resolveField('RestMoveModifier', 'bonus')?.mapping.converts).toBe(true);
   });
 });
 
@@ -300,7 +304,7 @@ describe('v1 inventory vocabulary', () => {
       // Task J1 converted the Beastform categories.
       && !key.startsWith('BeastformDef.')
       // Task RD1 converted the rest benefits (RestBenefit, inherited fields included).
-      && !key.startsWith('RestBenefit.'))).toEqual([]);
+      && !key.startsWith('RestBenefit.') && !key.startsWith('RestMoveModifier.'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     // Task RD1 delivered the rest benefit's inherited costConditions (D2 delivered the action's).
