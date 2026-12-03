@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { v1Catalog, v1CatalogText } from '../catalog-fixtures';
+import { v1Catalog, v1CatalogText, liveCatalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage, type DamageInput } from '../daggerheart/damage';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
@@ -135,7 +135,7 @@ const SCENARIOS: Record<string, unknown>[] = [];
 
 describe('Z1 conversion', () => {
   it('converts the five entries, and the live catalog holds them as v2', () => {
-    const live = (file: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url)), 'utf8'));
+    const live = (file: string) => liveCatalog(file);
     for (const [file, id] of [['classes', 'witch-hedge-foundation'], ['domain-cards', 'lifeblood-talisman'], ['domain-cards', 'forest-sprites'],
       ['domain-cards', 'rune-ward'], ['domain-cards', 'invisibility']] as const) {
       const raw = JSON.parse(v1CatalogText(file));
@@ -237,7 +237,7 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
 
 describe('Z1 the linked item on load', () => {
   it('loading, normalizing and refreshing a sheet leaves the host-owned item row (marker, name, quantity) as stored', () => {
-    const live = (file: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url)), 'utf8'));
+    const live = (file: string) => liveCatalog(file);
     const files = ['classes', 'domain-cards', 'items', 'consumables', 'weapons', 'armor', 'ancestries', 'communities', 'transformations'].map(live);
     for (const name of ['Enchanted Talisman', 'Lifeblood Talisman', 'Rune Ward']) {
       // The row LinkedGrants.synchronizeItems writes.

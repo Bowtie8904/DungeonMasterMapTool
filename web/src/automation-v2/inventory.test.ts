@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
-import { v1CatalogText } from '../catalog-fixtures';
+import { v1CatalogText, catalogFiles } from '../catalog-fixtures';
 import { INVENTORY_DOC, renderInventory } from './inventory-doc';
 import { INVENTORY, OVERRIDES, PARENTS, ROOT, UNDECLARED, inspectAutomation, owningTasks, resolveField, unconverted, type FieldMapping } from './inventory';
 import { convertV1Automation } from './convert-v1';
@@ -12,7 +12,6 @@ const here = (relative: string): string => fileURLToPath(new URL(relative, impor
 // Task M5: the v1 automation shapes moved from engine.ts to v1-types.ts; engine.ts keeps SheetCondition.
 const SOURCES = [here('./v1-types.ts'), ...['engine.ts', 'damage.ts', 'companion.ts'].map(file => here(`../daggerheart/${file}`))];
 const SCHEMA = JSON.parse(readFileSync(here('../../../src/main/resources/daggerheart/automation-v2.schema.json'), 'utf8')) as Record<string, any>;
-const CATALOG_DIR = here('../../../dmmap-daggerheart/');
 const INVENTORIED = [
   'Modifier', 'EffectDef', 'ChatBenefit', 'Step', 'ActionDef', 'ResourceDef', 'RollOption', 'RollTrigger', 'Automation', 'AttachmentDef',
   'WeaponProfile', 'BeastformDef', 'RestBenefit', 'RestMoveModifier', 'SheetCondition', 'MitigationWhen', 'MitigationRoll', 'MitigationOption',
@@ -355,7 +354,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function catalogAutomations(): Array<{ file: string; entry: string; automation: unknown }> {
   const found: Array<{ file: string; entry: string; automation: unknown }> = [];
-  for (const file of readdirSync(CATALOG_DIR).filter(name => name.endsWith('.json')).sort()) {
+  for (const file of catalogFiles()) {
     // The v1 fields the catalogs use, including the v1 originals of the sources R3 rewrote as v2.
     const catalog = JSON.parse(v1CatalogText(file)) as { entries?: unknown[] };
     const visit = (node: unknown, entry: string): void => {

@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createVariant, variantNameProblem, type CatalogObject } from './catalog-fields';
+import { liveCatalog } from './catalog-fixtures';
 
 describe('compendium copies', () => {
   it('creates renamed variants whose buffs stack with the base item', () => {
-    const potion = (JSON.parse(readFileSync(new URL('../../dmmap-daggerheart/consumables.json', import.meta.url), 'utf8')) as { entries: CatalogObject[] })
+    const potion = liveCatalog<{ entries: CatalogObject[] }>('consumables')
       .entries;
     const base = potion.find(entry => entry.name === 'Bolster Potion')!;
     const variant = createVariant(base, ' Red Lemonade ', potion);

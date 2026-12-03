@@ -1,7 +1,6 @@
 // Shared fixture builders of G3c (cross-actor transfers): the claim batches the claimant's sheet sends for the converted Share the
 // Burden claim rule. g3c-transfer.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
 // which OnlineSessionServerTest replays through the real host beside v1's claim path.
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../automation-v2/batch';
@@ -13,8 +12,8 @@ import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { v2Claim } from './v2-sheet';
+import { liveCatalog } from '../catalog-fixtures';
 
-export const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));
 
 type Track = { marked: number; max: number };
@@ -31,7 +30,7 @@ export const CASES: TransferCase[] = [
 ];
 
 export function shareTheBurden(): { name: string; automation: V2Automation } {
-  const catalog = JSON.parse(readFileSync(`${catalogDirectory}domain-cards.json`, 'utf8')) as { entries: { id: string }[] };
+  const catalog = liveCatalog<{ entries: { id: string }[] }>('domain-cards');
   const entry = catalog.entries.find(item => item.id === 'share-the-burden')!;
   const converted = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [entry] }).entries[0] as unknown as
     { name: string; automation: V2Automation };

@@ -31,13 +31,13 @@ type Row = Record<string, unknown>;
 const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * The file name stem (without `.json`) of a new entry file: the id with every character outside `A-Z a-z 0-9 _ -` replaced by
- * `_` (per UTF-16 unit), `entry` when empty, at most 100 characters; a Windows device name (CON, NUL, COM1, ...) or `_category`
+ * The file name stem (without `.json`) of a new entry file: the id with every character (Unicode code point) outside
+ * `A-Z a-z 0-9 _ -` replaced by `_`, `entry` when empty, at most 100 characters; a Windows device name (CON, NUL, COM1, ...) or `_category`
  * gets a trailing `_`; a stem already taken case-insensitively gets `-2`, `-3`, ... `taken` holds the lower-case stems in use
  * and receives the new one. Deterministic: the same ids in the same order give the same stems.
  */
 export function entryStem(id: unknown, taken: Set<string>): string {
-  let base = (typeof id === 'string' ? id : '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, MAX_STEM);
+  let base = (typeof id === 'string' ? id : '').replace(/[^A-Za-z0-9_-]/gu, '_').slice(0, MAX_STEM);
   if (!base) base = 'entry';
   if (RESERVED.test(base) || base.toLowerCase() === '_category') base += '_';
   let stem = base;
@@ -123,6 +123,47 @@ export function readCategoryFolder(folder: string, category = basename(folder)):
 
 /** The combined envelope the host serves for a folder: the envelope fields, then `entries`. */
 export const combine = (folder: CategoryFolder): Row => ({ ...folder.header, entries: folder.entries.map(entry => entry.value) });
+
+/**
+ * The combined envelope as text built from the entry files' own texts (each at column 0, joined by `,` and a line break), as
+ * the host serves it. `entryTexts(combinedText(folder), eol)` gives each entry's text back, so a tool can edit entries inside
+ * the combined text (rewrite-catalogs, migrate-data) and write back only the entry files whose text changed.
+ */
+export function combinedText(folder: CategoryFolder, eol = '\n'): string {
+  const head = JSON.stringify(folder.header);
+  const entries = folder.entries.map(entry => entry.text.replace(/^﻿/, '').trimEnd());
+  return `${head.slice(0, -1)}${Object.keys(folder.header).length ? ',' : ''}"entries":[${entries.length ? `${eol}${entries.join(`,${eol}`)}${eol}` : ''}]}${eol}`;
+}
+
+/**
+ * The file changes that write an edited combined text (`combinedText` of `folder`, edited in place) back to the folder: each
+ * entry file whose text changed (ignoring a trailing line break) and `_category.json` when the envelope fields changed. The
+ * entries must be the same ones in the same order.
+ */
+export function changesFromCombinedText(folder: CategoryFolder, text: string): FileChange[] {
+  const eol = folder.entries.find(entry => entry.text.includes('\r\n')) || folder.headerText?.includes('\r\n') ? '\r\n' : '\n';
+  const parsed = JSON.parse(text) as Row;
+  const after = entryTexts(text, '\n');
+  if (!Array.isArray(parsed.entries) || after.length !== folder.entries.length || parsed.entries.length !== after.length)
+    throw new Error(`${folder.folder}: the edited catalog no longer has the folder's ${folder.entries.length} entries`);
+  const changes: FileChange[] = [];
+  folder.entries.forEach((entry, index) => {
+    const before = entry.text.replace(/^﻿/, '');
+    const own = before.includes('\r\n') ? '\r\n' : before.includes('\n') ? '\n' : eol;
+    const next = after[index].trimEnd().split('\n').join(own);
+    if (next !== before.trimEnd()) changes.push({ path: entry.path, before: entry.text, after: `${next}${own}` });
+  });
+  const { entries: _entries, ...header } = parsed;
+  if (!sameJson(header, folder.header)) {
+    const headerPath = join(folder.folder, CATEGORY_FILE);
+    const current = folder.headerText !== undefined ? parse(headerPath, folder.headerText) as Row : {};
+    const own = folder.headerText?.includes('\r\n') ? '\r\n' : folder.headerText !== undefined ? '\n' : eol;
+    const order = current[ORDER_FIELD] ?? folder.entries.map(entry => entry.stem);
+    changes.push({ path: headerPath, ...folder.headerText !== undefined && { before: folder.headerText },
+      after: jsonFileText({ ...header, [ORDER_FIELD]: order }, own) });
+  }
+  return changes;
+}
 
 /** Whether `folder` is a category folder: a known category name, or any folder holding `_category.json`. */
 export function isCategoryFolder(root: string, name: string): boolean {

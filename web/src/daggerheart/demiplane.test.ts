@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { recreateDemiplane, DemiplaneAncestryChoiceRequired, DemiplaneCharacter, DemiplaneSelection } from './demiplane';
 import { derivedStats } from './engine';
@@ -7,8 +5,9 @@ import { stanceCatalog } from './creation-declarations';
 import { RulesData, subclassStageOf } from './rules';
 import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet } from './data';
+import { liveCatalog } from '../catalog-fixtures';
 
-const load = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', `${name}.json`), 'utf8')).entries;
+const load = (name: string) => liveCatalog(name).entries;
 const data: RulesData = {
   classes: load('classes'), ancestries: load('ancestries'), communities: load('communities'), weapons: load('weapons'),
   armor: load('armor'), consumables: load('consumables'), cards: load('domain-cards'), transformations: load('transformations'),

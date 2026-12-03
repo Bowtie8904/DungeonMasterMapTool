@@ -1,4 +1,4 @@
-import { v1Catalog } from '../catalog-fixtures';
+import { v1Catalog, liveCatalog } from '../catalog-fixtures';
 // G3c: cross-actor transfers. Share the Burden (`ChatBenefit.transferStress`) converts to a claim rule whose steps also change the
 // inviting character (`event.claim.source`); `transferHope` and `distributeHope` stay unconverted until K supplies the party's
 // data. OnlineSessionServerTest replays the fixture's claim batches through the real host beside v1's claimActionBenefit.
@@ -12,7 +12,7 @@ import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import { installFakeDom } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
-import { catalogDirectory, CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from './g3c-fixture';
+import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from './g3c-fixture';
 import { v2Claim } from './v2-sheet';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }
@@ -32,7 +32,7 @@ function convert(automation: Record<string, unknown>, category = 'domain-cards')
 
 describe('G3c Share the Burden conversion', () => {
   it('converts the catalog card, and the shared fixture is what the converter produces', async () => {
-    const raw = JSON.parse(readFileSync(`${catalogDirectory}domain-cards.json`, 'utf8')) as { entries: { id: string }[] } & Record<string, unknown>;
+    const raw = liveCatalog<{ entries: { id: string }[] } & Record<string, unknown>>('domain-cards');
     const { legacy } = loadCatalogSources({ ...raw, entries: raw.entries.filter(item => item.id === 'share-the-burden') });
     expect(legacy).toEqual([]);
     const { automation } = shareTheBurden();

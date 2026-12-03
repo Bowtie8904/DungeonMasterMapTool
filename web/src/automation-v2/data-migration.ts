@@ -18,7 +18,9 @@
 //     every other instance (Q3 `convertV1EffectInstance`: `manualChanges`, `sourceActorId`, `sourceKey`). An instance applied by
 //     a source that is still v1, or named by a v1 source of its holder, stays v1 (v1 reads it by its v1 fields) and is reported;
 //   - every other v1 automation left on the sheet is reported with its location;
-// - the DM's Customize copies (`variantOf` entries) in the catalog folder, exactly as task Q2's `customizedCopyConversions`;
+// - the DM's Customize copies (`variantOf` entries) in the catalog folder, exactly as task Q2's `customizedCopyConversions`
+//   (task C1: a category folder is read as the host serves it and only the changed entry files are backed up and written; an old
+//   single-file category the host has not converted yet is handled as one file);
 // - every other v1 entry of the catalog folder (homebrew, external, outdated maintained entries) as a whole entry (task M5,
 //   `catalogEntryConversions`); one the converter cannot convert stays v1 and is reported with its diagnostics.
 // Each source converts whole or stays v1 byte for byte; saved state (`usage`, `resources`, `automationState`, tracks, effect
@@ -42,6 +44,7 @@ import { holdBackRuleReason } from './hold-back';
 import { inspectAutomation, owningTasks } from './inventory';
 import { randomId } from '../random-id';
 import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
+import { catalogSources, changesFromCombinedText, combinedText, readCategoryFolder, type CategoryFolder, type FileChange } from './catalog-folders';
 import { sheetSources } from './dispatch';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { carriesOnlyCatalogLight, type CompendiumFile } from '../daggerheart/compendium';
@@ -95,7 +98,11 @@ export interface CharacterPlan {
   verified: boolean;
 }
 
-export interface CatalogPlan { file: string; before: string; after?: string; findings: Finding[] }
+/**
+ * One category of the DM's catalog folder. `file` is the category folder (task C1) or an old single file; `before`/`after` are its
+ * combined text, and for a folder `changes` are the entry files the migration writes (each backed up on its own).
+ */
+export interface CatalogPlan { file: string; before: string; after?: string; changes?: FileChange[]; findings: Finding[] }
 
 export interface MigrationPlan {
   characters: CharacterPlan[];
@@ -179,20 +186,30 @@ function convertRow(category: string, nested: boolean, row: Row): { automation?:
 
 // --------------------------------------------------------------------------------------------------------------- catalogs
 
-interface CatalogFile { name: string; path: string; text: string; json: Row; category: string }
+/** A category of a catalog folder: `name` is its logical file name (`items.json`), `path` its folder or old single file. */
+interface CatalogFile { name: string; path: string; text: string; json: Row; category: string; folder?: CategoryFolder }
 
 const SERVED = /^[a-z0-9-]{1,64}\.json$/;
 
+/**
+ * The categories of a catalog folder as the host serves them (task C1): each category folder as its combined text (the entry files'
+ * own texts, `combinedText`), and each old single file (one the host has not converted yet) as it is. A folder wins over a single
+ * file of the same category, as on the host.
+ */
 function readCatalogs(folder: string): CatalogFile[] {
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder).filter(name => SERVED.test(name)).sort().flatMap(name => {
-    const path = join(folder, name);
-    const text = readFileSync(path, 'utf8');
+  return catalogSources(folder).filter(source => SERVED.test(`${source.category}.json`)).flatMap(source => {
+    const name = `${source.category}.json`;
+    let text: string;
+    let read: CategoryFolder | undefined;
     let json: Row;
-    try { json = JSON.parse(text) as Row; } catch { return []; }
+    try {
+      read = source.kind === 'folder' ? readCategoryFolder(source.path, source.category) : undefined;
+      text = read ? combinedText(read) : readFileSync(source.path, 'utf8');
+      json = JSON.parse(text) as Row;
+    } catch { return []; }
     if (!isObject(json) || !Array.isArray(json.entries)) return [];
-    const category = typeof json.category === 'string' ? json.category : name.slice(0, -5);
-    return [{ name, path, text, json, category }];
+    const category = typeof json.category === 'string' ? json.category : source.category;
+    return [{ name, path: source.path, text, json, category, ...read && { folder: read } }];
   });
 }
 
@@ -840,6 +857,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     const text = replaceAutomationTexts(file.text, replacements);
     const json = JSON.parse(text) as Row;
     plan.after = text;
+    if (file.folder) plan.changes = changesFromCombinedText(file.folder, text);
     return { ...file, text, json };
   });
 
@@ -958,7 +976,10 @@ interface Manifest { created: string; files: Array<{ target: string; backup: str
 /** Plans, then (unless dry run) backs up every file to change, writes the converted files and checks what was written. */
 export function migrate(options: MigrationOptions): MigrationResult {
   const plan = planMigration(options);
-  const changes = [...plan.catalogs, ...plan.characters].filter(item => item.after !== undefined && item.after !== item.before);
+  // A category folder changes entry file by entry file (task C1); everything else is one file.
+  const changes = [...plan.catalogs, ...plan.characters].filter(item => item.after !== undefined && item.after !== item.before)
+    .flatMap((item): Array<{ file: string; before: string; after?: string }> => 'changes' in item && item.changes
+      ? item.changes.map(change => ({ file: change.path, before: change.before!, after: change.after })) : [item]);
   if (options.dryRun || plan.blockers.length || !changes.length) {
     const note = options.dryRun ? ['Dry run: nothing was written.'] : plan.blockers.length ? ['Nothing was written.'] : ['Nothing to change.'];
     return { ...plan, written: [], report: renderReport(plan, options.dryRun ? 'dry run' : 'migration', note) };

@@ -1,9 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
+import { catalogFiles, liveCatalog } from '../catalog-fixtures';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 const baselinePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/coverage-baseline.json', import.meta.url));
 const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as { converted: number; automationEntries: number };
 
@@ -11,8 +11,8 @@ function coverage() {
   let automationEntries = 0;
   let converted = 0;
   const unsupported: Array<{ catalog: string; entryId: string; diagnostic: string; fields: string; owners: string }> = [];
-  for (const file of readdirSync(catalogDirectory).filter(name => name.endsWith('.json')).sort()) {
-    const raw = JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')) as Record<string, unknown>;
+  for (const file of catalogFiles()) {
+    const raw = liveCatalog(file) as Record<string, unknown>;
     for (const entry of (raw.entries as unknown[] ?? [])) {
       if (!JSON.stringify(entry).includes('"automation"')) continue;
       automationEntries++;

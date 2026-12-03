@@ -19,8 +19,8 @@ import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
 import { SheetBus } from './view';
 import type { ChatBenefit } from '../automation-v2/v1-types';
+import { liveCatalog } from '../catalog-fixtures';
 
-const catalogDirectory = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
   { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation>;
     claims: ClaimCase[] };
@@ -35,7 +35,7 @@ interface ClaimCase { name: string; file?: string; id?: string; feature?: string
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
 function entry(file: string, id: string): Entry {
-  const found = (JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')).entries as Entry[]).find(item => item.id === id);
+  const found = (liveCatalog(file).entries as Entry[]).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }
@@ -58,7 +58,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('G3b2 conversion', () => {
   it('converts the chat-benefit entries, and the shared fixture is what the converter produces', () => {
     for (const [file, category, id] of ROWS) {
-      const raw = JSON.parse(readFileSync(`${catalogDirectory}${file}`, 'utf8')) as Record<string, unknown>;
+      const raw = liveCatalog(file) as Record<string, unknown>;
       const { legacy } = loadCatalogSources({ ...raw, entries: [entry(file, id)] });
       expect(legacy.map(item => item.diagnostics[0]?.message), id).toEqual([]);
       void category;

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,8 @@ import { armorFrom, cardFrom, weaponFrom, type CompendiumEntry } from '../dagger
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
 import { derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, type ActiveEffect } from '../daggerheart/engine';
 import { holdBackRuleReason } from './hold-back';
-import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
+import { replaceAutomationTexts } from './rewrite-catalogs';
+import { combine, readCategoryFolder, splitSingleFile } from './catalog-folders';
 import { convertV1EffectInstance, MANUAL_OVERRIDE_SOURCE } from './convert-v1';
 import { differences, featureId, main, migrate, observe, planMigration, restore, type Finding, type MigrationOptions } from './data-migration';
 import type { Automation } from './v1-types';
@@ -153,7 +154,9 @@ function buildDataFolder(): Fixture {
   const root = mkdtempSync(join(tmpdir(), 'dmmt-q3-'));
   const catalogs = join(root, 'dmmap-daggerheart');
   mkdirSync(catalogs, { recursive: true });
-  for (const category of CATEGORIES) cpSync(join(CATALOG_DIRECTORY, `${category}.json`), join(catalogs, `${category}.json`));
+  // A DM folder the host has not converted yet (task C1): the shipped catalogs as old single files. A test below converts it to the
+  // folder layout first.
+  for (const category of CATEGORIES) writeFileSync(join(catalogs, `${category}.json`), liveCatalogText(category));
   const addCopies = (category: string, copies: Entry[]) => {
     const file = join(catalogs, `${category}.json`);
     const text = readFileSync(file, 'utf8');
@@ -347,6 +350,29 @@ describe('the migration', () => {
     expect(dataFiles(f)).toEqual(after);
     expect(findings(again).filter(item => item.status === 'converted' || item.status === 'followed-catalog')).toEqual([]);
     expect(readdirSync(f.options.backups)).toHaveLength(1);
+  });
+
+  it('migrates a DM catalog folder in the folder layout entry file by entry file, to the same content (task C1)', () => {
+    const single = fixture();
+    migrate(single.options);
+    const f = fixture();
+    for (const category of CATEGORIES) splitSingleFile(f.options.catalogs, category, { backup: false });
+    const before = dataFiles(f);
+    const result = migrate(f.options);
+    expect(result.blockers).toEqual([]);
+    const after = dataFiles(f);
+    const changed = Object.keys(before).filter(name => after[name] !== before[name]).sort();
+    // Only the converted entries' files: the DM's Customize copy, the outdated maintained entry and the convertible homebrew entry.
+    expect(changed.filter(name => name.startsWith('catalogs/'))).toEqual(['catalogs/items/homebrew-trinket.json',
+      `catalogs/items/${staleItem.id}.json`, 'catalogs/weapons/dm-copy-blade.json'].sort());
+    expect(result.written.filter(file => file.startsWith(f.options.catalogs))).toHaveLength(3);
+    for (const category of CATEGORIES)
+      expect(combine(readCategoryFolder(join(f.options.catalogs, category))), category)
+        .toEqual(JSON.parse(readFileSync(join(single.options.catalogs, `${category}.json`), 'utf8')));
+    // Each changed entry file is backed up on its own and restores exactly.
+    const restored = restore(result.backup!);
+    expect(restored.skipped).toEqual([]);
+    expect(dataFiles(f)).toEqual(before);
   });
 
   it('verifies every converted character with the browser engine: derived values, uses, pools and state are equal', () => {

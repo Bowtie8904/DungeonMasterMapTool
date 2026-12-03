@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter, multiclassesOf } from './data';
 import { addToSheet } from './compendium';
@@ -7,8 +5,9 @@ import { loadCharacter } from './persist';
 import { classEntries, RulesData, subclassCard, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { removeVitality } from './vitality';
+import { liveCatalog } from '../catalog-fixtures';
 
-const load = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', `${name}.json`), 'utf8'));
+const load = (name: string) => liveCatalog(name);
 const data: RulesData = {
   classes: load('classes').entries, ancestries: load('ancestries').entries, communities: load('communities').entries,
   weapons: load('weapons').entries, armor: load('armor').entries, consumables: load('consumables').entries,
