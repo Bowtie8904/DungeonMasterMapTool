@@ -3160,6 +3160,21 @@ button is disabled there too (the sheet's own gate) and the host does not check.
 Words, Restoration, Fane of the Wilds (`resetValue`, `minimumReset`), Disintegration Wave, Sensory Projection, Teleport, Book of Homet and
 Book of Vagras (`automaticRestUse`).
 
+**The Slayer mastery is live (J5 follow-up).** The foundation's pool is v2 now, so the `HOLD_BACK_RULES` rule that held Martial Preparation
+(`partyDowntime`: a shared move that falls back from a pool another source defines) is removed, and so is the `fallbackEffect` clause of the rest
+hold (the converted fallback is a plain `branch` that the rest dialog runs, as `k4-party-downtime.test.ts` compares with v1). The catalog entry
+`warrior-call-of-the-slayer-mastery` is rewritten as v2. A sheet that already held the feature gets no grant from the host (its watch rule fires
+on the enter edge), so the one-time migration (`data-migration.ts`, `addPartyGrants`) records the grant effect for every held v2 feature with a
+`party-downtime-grant` rule, as the host's watch rule stores it (id `watch-<random>`, `until`, `source`, `sourceActorId`, the feature's instance key
+as `sourceKey`, empty `params`), once, and leaves a dismissed or held grant alone; the verification ignores the effect it adds. Test: the
+`data-migration.test.ts` case "the party downtime grant of a held Martial Preparation".
+
+**Group room.** A period reset clamps each pool to its own maximum and then the group room once over every reset value, in v1's resource order
+(`PassiveStatFold.clampGroupRoom`, as the browser's `sharedPoolInitials` does after `periodResourceResets`): two pools of one group reset to 2
+from 5 and 0 both hold 2 (`HostPeriodResetsTest`, `rd3-resets.test.ts`). The resets are evaluated before the event rules; when one cannot be
+evaluated the event rules are skipped for that character (no Hope gain that the next reset would repeat), a change that moves nothing prints no
+line, and only a local resource whose value changes is saved.
+
 **Named blockers (no conversion in RD3):**
 - `ActionDef.refreshUses` (Cockerel Claw Tea). v1 deletes the `usage` entries of the short/rest (long: and long-rest) periods except the action's
   own, and a v2 source's saved counters of those periods. **Proposed reusable extension:** a step `refreshUses {through: "short" | "long"}` whose
@@ -3179,6 +3194,8 @@ Book of Vagras (`automaticRestUse`).
   `consumeLongRestMove` is `restConfig {longMovesInShort}` on the effect plus that end.
 - Unleash Chaos keeps `castTokens`/`spentTokenDamage` (G3x); its `session`/`sessionReset` convert now. Zone of Protection keeps
   `protectionZone` (K9/L); its `resetValue` converts now.
+
+**Host tests of the live v2 entries** (the counterparts of the six `V1_ENGINE_TESTS` pins): `v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly`, `v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly`, `v2FaneGainsATokenOncePerCriticalSpellcastRoll` and `v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice` (Teleport, Pass Through, Runic Lock), through real batches on v2 sheets.
 
 **Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
 session/sessionHope conversion, the rejection cases), `rd3-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and

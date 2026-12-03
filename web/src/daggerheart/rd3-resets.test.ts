@@ -10,7 +10,8 @@ import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation
 import { runRule, type Interactions } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
-import { applyRest } from './engine';
+import { applyPeriodResourceResets } from '../automation-v2/dispatch';
+import { applyRest, syncDerived, type Automation as V1Automation } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { postedRoll } from './v2-sheet';
@@ -105,5 +106,40 @@ describe('RD3 automaticRestUse (v1 Spellcast rest limits)', () => {
     expect(() => convertAutomation({ automaticRestUse: true, uses: { max: 1, per: 'rest' } })).toThrow(/spellcastDifficulty/);
     expect(() => convertAutomation({ automaticRestUse: true, spellcastDifficulty: 12 })).toThrow(/use limit/);
     expect(() => convertAutomation({ automaticRestUseOnAttempt: true, spellcastDifficulty: 12, uses: { max: 1, per: 'rest' } })).toThrow(/automaticRestUseOnAttempt/);
+  });
+});
+
+describe('RD3 group room at a period reset', () => {
+  it('leaves A and B of one group at 2 each when both reset to 2 from A = 5, B = 0 (the host test has the same input)', () => {
+    const resource = (id: string) => ({ type: 'resource', id, label: id.toUpperCase(), initial: 0, max: 5, pool: `g${id}`, group: 'G', groupMax: 5,
+      reset: { per: 'session', to: 2 } });
+    const c = emptyCharacter('Grouper');
+    c.features.push({ source: 'Test', name: 'Pair', text: '', automation: { rules: [{ id: 'resources', trigger: { type: 'passive' },
+      steps: [resource('a'), resource('b')] }] } as unknown as V1Automation });
+    c.resources = { ga: 5, gb: 0 };
+    expect(syncAutomationState(c)).toBeUndefined();
+    applyPeriodResourceResets(c, new Set(['session']), false);
+    syncDerived(c);
+    expect([c.resources.ga, c.resources.gb]).toEqual([2, 2]);
+  });
+});
+
+describe('RD3 the blocked Spellcast button of a grimoire spell', () => {
+  it('finds the spell\'s own counter in a card of the loadout, and only the spell that spent its use is blocked', () => {
+    const book = convert('book-of-homet');
+    const c = sheetWith(book);
+    const spells = c.loadout[0].spells!;
+    const pass = spells.find(item => item.name === 'Pass Through')!;
+    const gate = spells.find(item => item.name === 'Plane Gate')!;
+    expect(spellcastCounterSpent(c, pass.automation as object)).toBe(false);
+    const source = sheetSources(c).sources.find(item => item.name === 'Pass Through')!;
+    expect(source).toBeDefined();
+    const state = c.automationState ??= { version: AUTOMATION_STATE_VERSION, sources: {} };
+    const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };
+    (record.counters ??= {}).source = { used: 1, per: 'rest' };
+    expect(spellcastCounterSpent(c, pass.automation as object)).toBe(true);
+    expect(spellcastCounterSpent(c, gate.automation as object)).toBe(false);
+    // A source without the field never pays for the lookup and is never blocked.
+    expect(spellcastCounterSpent(c, book.automation as object | undefined)).toBe(false);
   });
 });

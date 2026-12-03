@@ -7125,13 +7125,17 @@ public final class OnlineSessionServer {
                 List<String> v2Parts = new ArrayList<>();
                 {
                     var disabledActors = CharacterSheetRules.disabledActors(c);
-                    for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
-                        var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
-                        v2Parts.addAll(run.lines());
-                        v2Parts.addAll(run.problems());
-                    }
+                    // The resets are evaluated first: when one cannot be evaluated the event rules (a Hope gain from the pool the reset
+                    // clears) are skipped, so the next reset does not gain it again.
                     var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
                     v2Parts.addAll(resets.problems());
+                    if (resets.problems().isEmpty()) {
+                        for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
+                            var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
+                            v2Parts.addAll(run.lines());
+                            v2Parts.addAll(run.problems());
+                        }
+                    } else v2Parts.add("the " + (session ? "session and scene" : "scene") + " event rules were skipped");
                     ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
                     for (var entry : resets.pools().entrySet()) {
                         double value = entry.getValue();

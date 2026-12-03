@@ -554,3 +554,44 @@ describe('the host fixture', () => {
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(fixtureContent())));
   });
 });
+
+describe('the party downtime grant of a held Martial Preparation (task RD3, the J5 follow-up)', () => {
+  /** Eve holds the Slayer mastery's feature as the stored v1 copy; the host applies the grant only when the feature is gained. */
+  function withEve(): Fixture {
+    const f = fixture();
+    const entry = live('classes', 'warrior-call-of-the-slayer-mastery');
+    const c = played('Eve', 'Warrior');
+    c.features.push({ source: 'Warrior subclass feature', name: entry.features![0].name, text: '', catalog: { category: 'classes',
+      id: entry.id, featureId: featureId(entry, entry.features![0], 'features', 0), values: {} } } as never);
+    const sheet = saved(c);
+    const row = (sheet.features as Array<Record<string, any>>).find(item => item.name === 'Martial Preparation')!;
+    row.automation = structuredClone(v1('classes', entry.id).features![0].automation);
+    const path = join(f.options.campaigns, 'westmarch', 'sheets', 'eve.json');
+    writeFileSync(path, `${JSON.stringify(sheet, null, 2)}\n`);
+    const campaign = join(f.options.campaigns, 'westmarch', 'campaign.json');
+    const json = JSON.parse(readFileSync(campaign, 'utf8')) as { actors: Array<{ id: string; name: string }> };
+    json.actors.push({ id: 'eve', name: 'Eve' });
+    writeFileSync(campaign, JSON.stringify(json, null, 2));
+    return f;
+  }
+
+  it('records the grant effect on the sheet that already holds the feature, once', () => {
+    const f = withEve();
+    const plan = planMigration(f.options);
+    expect(plan.blockers).toEqual([]);
+    const eve = plan.characters.find(item => item.name === 'Eve')!;
+    expect(eve.findings.find(item => item.where.includes('party grant'))).toMatchObject({ status: 'converted' });
+    const result = migrate(f.options);
+    expect(result.blockers).toEqual([]);
+    const stored = JSON.parse(readFileSync(join(f.options.campaigns, 'westmarch', 'sheets', 'eve.json'), 'utf8')) as Record<string, any>;
+    const grants = (stored.effects as Array<Record<string, any>>).filter(effect => effect.key === 'Martial Preparation (party)');
+    expect(grants).toHaveLength(1);
+    const feature = (stored.features as Array<Record<string, any>>).find(item => item.name === 'Martial Preparation')!;
+    expect(grants[0]).toMatchObject({ until: 'manual', source: 'Martial Preparation', sourceActorId: 'eve', sourceKey: feature.instanceId, params: {},
+      linked: { to: 'party' } });
+    expect(grants[0].id).toMatch(/^watch-/);
+    // A second run adds nothing.
+    const again = planMigration(f.options);
+    expect(again.characters.find(item => item.name === 'Eve')!.findings.some(item => item.where.includes('party grant'))).toBe(false);
+  });
+});

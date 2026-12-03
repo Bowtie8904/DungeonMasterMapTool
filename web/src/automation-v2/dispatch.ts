@@ -257,7 +257,8 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
  * source without the field or a counter that cannot be read.
  */
 export function spellcastCounterSpent(c: CharacterSheet, automation: object | undefined): boolean {
-  if (!automation) return false;
+  // Only a source that declares the counter pays for the source lookup (the sheet asks this once per Spellcast button it renders).
+  if (!automation || typeof (automation as { presentation?: { spellcastCounter?: unknown } }).presentation?.spellcastCounter !== 'string') return false;
   const all = sheetSources(c);
   const source = all.sources.find(item => item.automation === automation);
   const counter = source?.automation.presentation?.spellcastCounter;

@@ -139,18 +139,16 @@ describe('K4 a party member\'s rest', () => {
 });
 
 describe('K4 the Slayer mastery entry', () => {
-  it('converts, and stays v1 only until the Slayer foundation\'s session pool converts (RD3)', () => {
+  it('converts and is live: no hold-back rule keeps the mastery v1 once the Slayer foundation converts (RD3)', () => {
     const raw = JSON.parse(v1CatalogText('classes')) as Record<string, unknown>;
     expect(loadCatalogSources({ ...raw, entries: [v1Entry] }).legacy).toEqual([]);
-    expect(holdBackRuleReason(v1Entry)).toContain('ResourceDef.session/sessionHope convert (task RD3)');
-    // The live catalog keeps the v1 original for the mastery (and so for a stored copy: the same rule holds it).
+    expect(holdBackRuleReason(v1Entry)).toBeUndefined();
+    expect(holdBackRuleReason({ name: feature.name, automation: feature.automation })).toBeUndefined();
     const live = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === ENTRY)!;
-    expect(Object.hasOwn(live.features![0].automation as object, 'rules')).toBe(false);
-    expect(holdBackRuleReason({ name: feature.name, automation: feature.automation })).toBeDefined();
-    // Only a source that falls back from a pool another source defines is held: the same grant without the fallback is not.
-    const plain = structuredClone(v1Entry);
-    plain.features![0].automation!.actions![0].steps = [{ op: 'gain', resource: 'hope', amount: 1 }];
-    expect(holdBackRuleReason(plain)).toBeUndefined();
+    expect(Object.hasOwn(live.features![0].automation as object, 'rules')).toBe(true);
+    // The foundation it shares the Slayer Dice pool with is v2 too, so the fallback's pool step has a v2 definer on a live sheet.
+    const foundation = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === 'warrior-call-of-the-slayer-foundation')!;
+    expect(Object.hasOwn(foundation.features![0].automation as object, 'rules')).toBe(true);
   });
 
   it('marks the two rows converted by task K', () => {

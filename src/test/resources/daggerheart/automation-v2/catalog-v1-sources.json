@@ -8608,6 +8608,63 @@
      ]
     }
    },
+   "warrior-call-of-the-slayer-mastery": {
+    "/features/name=Martial Preparation/automation": {
+     "partyDowntime": true,
+     "actions": [
+      {
+       "id": "train",
+       "label": "Train together: gain a d6 Slayer Die",
+       "texts": {
+        "button": "Train together: gain a d6 Slayer Die",
+        "chatButton": "Train together: gain a d6 Slayer Die",
+        "roll": "Train together: gain a d6 Slayer Die"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "slayer-dice",
+         "amount": 1,
+         "fallbackEffect": {
+          "name": "Martial Preparation: Slayer Die",
+          "kind": "buff",
+          "until": "manual",
+          "unique": true,
+          "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+          "rollOptions": [
+           {
+            "id": "attack",
+            "label": "Slayer Die",
+            "roll": "attack",
+            "dice": "1d6",
+            "diceResource": "slayer-dice",
+            "endEffect": "Martial Preparation: Slayer Die",
+            "texts": {
+             "name": "Martial Preparation",
+             "option": "Spend the Slayer Die on an attack or damage roll"
+            }
+           },
+           {
+            "id": "damage",
+            "label": "Slayer Die",
+            "roll": "damage",
+            "dice": "1d6",
+            "diceResource": "slayer-dice",
+            "endEffect": "Martial Preparation: Slayer Die",
+            "texts": {
+             "name": "Martial Preparation",
+             "option": "Spend the Slayer Die on an attack or damage roll"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "warrior-call-of-the-slayer-specialization": {
     "/features/name=Weapon Specialist/automation": {
      "uses": {

@@ -491,7 +491,10 @@ public final class PassiveStatFold {
                     Exec exec = new Exec(source);
                     double value = exec.resetTarget(resource.id());
                     Double max = exec.resourceMax(resource.id());
-                    locals.computeIfAbsent(source.key(), k -> new LinkedHashMap<>()).put(resource.id(), max == null ? value : Math.min(value, max));
+                    if (max != null) value = Math.min(value, max);
+                    // Only a value that changes is returned, so an unchanged sheet is not saved and pushed again.
+                    if (value == exec.resourceValue(resource.id())) continue;
+                    locals.computeIfAbsent(source.key(), k -> new LinkedHashMap<>()).put(resource.id(), value);
                     infos.put(source.key(), List.of(source.kind(), source.name().length() > SavedAutomationState.MAX_STATE_STRING
                             ? source.name().substring(0, SavedAutomationState.MAX_STATE_STRING) : source.name()));
                 } catch (Failure | EvaluationException error) {
@@ -503,19 +506,57 @@ public final class PassiveStatFold {
             JsonNode reset = declarationsOf(definition.source()).resources().get(definition.id()).step().get("reset");
             if (reset == null || !periods.contains(reset.path("per").asText())) continue;
             try {
-                double value = new Exec(definition.source()).resetTarget(definition.id());
-                try {
-                    Double capacity = poolWrite(entry.getKey(), definition.source().key()).capacity();
-                    if (capacity != null) value = Math.min(value, capacity);
-                } catch (IllegalArgumentException inactive) {
-                    // An inactive source's pool has no capacity to clamp to (the browser clamps it when a source defines it again).
-                }
-                pools.put(entry.getKey(), value);
+                Exec exec = new Exec(definition.source());
+                double value = exec.resetTarget(definition.id());
+                // Each pool is clamped to its own maximum here; the group room is applied once below, over every reset value, as the
+                // browser's resource sync does after a reset.
+                Double max = exec.resourceMax(definition.id());
+                pools.put(entry.getKey(), max == null ? value : Math.min(value, max));
             } catch (Failure | EvaluationException error) {
                 problems.add(definition.source().name() + ": resource \"" + definition.id() + "\" reset: " + error.getMessage());
             }
         }
+        if (!pools.isEmpty()) clampGroupRoom(pools, problems);
         return new PeriodResets(pools, locals, infos, problems);
+    }
+
+    /**
+     * {@code sharedPoolInitials} (runtime.ts): in v1's resource order, each pool of a group that declares a {@code groupMax} keeps at most
+     * the room the group has left under it, counting the members before it by their value (the new one for a reset pool, else the
+     * stored or initial one). A member whose value changes is added to {@code pools}.
+     */
+    private void clampGroupRoom(Map<String, Double> pools, List<String> problems) {
+        record Member(String key, Definition definition, double value, double groupMax, String group) { }
+        List<Member> members = new ArrayList<>();
+        for (String key : definedKeys()) {
+            Definition definition = definition(key);
+            if (definition == null) continue;
+            JsonNode step = declarationsOf(definition.source()).resources().get(definition.id()).step();
+            JsonNode group = step.get("group");
+            if (group == null || !group.isTextual() || !step.has("groupMax")) continue;
+            try {
+                Exec exec = new Exec(definition.source());
+                double value;
+                if (pools.containsKey(key)) value = pools.get(key);
+                else {
+                    JsonNode stored = sheet.path("resources").get(key);
+                    value = stored != null && stored.isNumber() ? Math.max(0, stored.doubleValue()) : exec.initialValue(definition.id());
+                    Double max = exec.resourceMax(definition.id());
+                    if (max != null) value = Math.min(value, max);
+                }
+                members.add(new Member(key, definition, value, exec.groupMax(definition.id()), group.textValue()));
+            } catch (Failure | EvaluationException error) {
+                problems.add(definition.source().name() + ": resource \"" + definition.id() + "\" group: " + error.getMessage());
+            }
+        }
+        members.sort((a, b) -> Integer.compare(a.definition().source().poolOrder(), b.definition().source().poolOrder()));
+        Map<String, Double> used = new HashMap<>();
+        for (Member member : members) {
+            double before = used.getOrDefault(member.group(), 0.0);
+            double value = Math.max(0, Math.min(member.value(), member.groupMax() - before));
+            used.put(member.group(), before + value);
+            if (value != member.value() || pools.containsKey(member.key())) pools.put(member.key(), value);
+        }
     }
 
     /** Task RD3: the lines a host-produced event rule printed, and why a rule could not run (those it skipped). */
@@ -595,6 +636,7 @@ public final class PassiveStatFold {
             String name = TRACK_NAMES.get(track);
             int delta = Math.abs(next - on);
             if ("set".equals(operation)) lines.add(source.name() + ": set " + name + " to " + next);
+            else if (delta == 0) { /* nothing changed: no line */ }
             else if ("hope".equals(track)) lines.add(source.name() + ": " + (raise ? "gained " : "spent ") + delta + " " + name);
             else lines.add(source.name() + ": " + (raise ? "marked " : "cleared ") + delta + " " + name);
             return;

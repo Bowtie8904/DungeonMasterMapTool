@@ -26,7 +26,7 @@ function restActionHeld(action: Record<string, unknown>): boolean {
   if (Object.keys(action).some(key => !REST_ACTION_FIELDS.has(key))) return true;
   const steps = [...Array.isArray(action.steps) ? action.steps : [],
     ...isObject(action.table) && Array.isArray(action.table.outcomes) ? action.table.outcomes.flatMap(outcome => isObject(outcome) && Array.isArray(outcome.steps) ? outcome.steps : []) : []];
-  return steps.some(step => !isObject(step) || typeof step.op !== 'string' || !REST_STEP_OPS.has(step.op) || step.fallbackEffect !== undefined
+  return steps.some(step => !isObject(step) || typeof step.op !== 'string' || !REST_STEP_OPS.has(step.op)
     || typeof step.resource === 'string' && REST_STEP_RESOURCES.has(step.resource));
 }
 
@@ -35,15 +35,6 @@ function restActionHeld(action: Record<string, unknown>): boolean {
  * is removed by the task that makes the live path read the v2 form; the next run then rewrites the entries it held.
  */
 export const HOLD_BACK_RULES: ReadonlyArray<{ reason: string; holds: (v1Entry: unknown) => boolean }> = [
-  {
-    // Task K4: a shared downtime move that falls back from a pool (v1 `fallbackEffect`) gains dice of a pool another source defines
-    // (Martial Preparation gains Slayer Dice, the Slayer foundation's pool). A v2 step on a pool only a v1 source defines fails, and
-    // that foundation keeps v1 until `ResourceDef.session` and `sessionHope` convert (task RD3, with I8's hopeReward).
-    reason: 'party downtime: the shared move gains a pool the Slayer foundation defines, and that entry stays v1 until ResourceDef.session/sessionHope convert (task RD3); a v2 step on a pool only a v1 source defines fails',
-    holds: entry => someObject(entry, value => value.partyDowntime === true && Array.isArray(value.actions)
-      && value.actions.some(action => isObject(action) && Array.isArray(action.steps)
-        && action.steps.some(step => isObject(step) && step.fallbackEffect !== undefined))),
-  },
   {
     // Task RD1: the rest dialog lists v2 downtime actions and rest choices and runs their steps (rest-v2.ts); a downtime or rest action
     // or rest benefit with a field the rest ignores in v1 but whose v2 form asks for something (a roll, an amount, damage) stays v1.

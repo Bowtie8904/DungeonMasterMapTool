@@ -100,4 +100,23 @@ class HostPeriodResetsTest {
         assertTrue(invalid.problems().get(0).contains("session.started rules cannot run on the host"), invalid.problems().get(0));
         assertEquals(hope, sheet.path("hope").path("on").asInt());
     }
+
+    /** Two pools of one group (groupMax 5) with A = 5 and B = 0, both reset to 2 at a new session: each reaches 2, as the browser's sync leaves them. */
+    @Test
+    void groupRoomIsClampedOnceOverTheResetValuesNotAgainstTheOldOnes() throws Exception {
+        ObjectNode sheet = sheet();
+        ObjectNode feature = (ObjectNode) MAPPER.readTree(("{'name':'Pair','text':'','source':'Test','instanceId':'feat-99','automation':{'rules':[{'id':'resources','trigger':{'type':'passive'},'steps':["
+                + "{'type':'resource','id':'a','label':'A','initial':0,'max':5,'pool':'ga','group':'G','groupMax':5,'reset':{'per':'session','to':2}},"
+                + "{'type':'resource','id':'b','label':'B','initial':0,'max':5,'pool':'gb','group':'G','groupMax':5,'reset':{'per':'session','to':2}}]}]}}").replace('\'', '"'));
+        ((ArrayNode) sheet.get("features")).add(feature);
+        ObjectNode resources = (ObjectNode) sheet.get("resources");
+        resources.put("ga", 5).put("gb", 0);
+        var resets = fold(sheet).periodResets(Set.of("scene", "session"));
+        assertEquals(java.util.List.of(), resets.problems());
+        assertEquals(2.0, resets.pools().get("ga"));
+        assertEquals(2.0, resets.pools().get("gb"));
+        // Nothing changes at a rest, and a second reset of the same values returns no local resource (nothing to save).
+        assertFalse(fold(sheet).periodResets(Set.of("rest", "shortRest", "longRest", "scene")).pools().containsKey("ga"));
+        assertTrue(resets.resources().isEmpty());
+    }
 }

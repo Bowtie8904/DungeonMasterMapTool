@@ -517,8 +517,9 @@ class Validator {
     // choice field); `once` (an optional state only) makes the field read-only once it holds a value.
     const fields = new Set<string>();
     // Task RD3: the counter the card's Spellcast roll spends is declared by the source.
-    if (automation.presentation?.spellcastCounter !== undefined && !declared.counters.has(automation.presentation.spellcastCounter))
-      reject(`${path}/presentation/spellcastCounter`, 'reference', `Undeclared counter "${automation.presentation.spellcastCounter}"`);
+    const spellcastCounter: unknown = automation.presentation?.spellcastCounter;
+    if (typeof spellcastCounter === 'string' && !declared.counters.has(spellcastCounter))
+      reject(`${path}/presentation/spellcastCounter`, 'reference', `Undeclared counter "${spellcastCounter}"`);
     automation.presentation?.stateFields?.forEach((field, i) => {
       const at = `${path}/presentation/stateFields/${i}/state`;
       const type = declared.states.get(field.state);
