@@ -1,0 +1,73 @@
+{
+ "id": "insomniacs-periapt",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Insomniac’s Periapt",
+ "rarity": "Rare",
+ "text": "When you take a rest without clearing Hit Points or Stress, you gain a +2 bonus to attack and damage rolls until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-vigil",
+    "label": "+2 attack/damage if no HP or Stress was cleared",
+    "trigger": {
+     "type": "event",
+     "event": "rest.ended",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Attack and Damage +2",
+       "name": "Attack and Damage +2",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "If you clear no HP or Stress during a rest, gain +2 to attack and damage rolls until the next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "automatic",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           }
+          ]
+         },
+         {
+          "id": "modifiers-1",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "automatic",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "actor.tracks.hp.marked == event.rest.start.hp && actor.tracks.stress.marked == event.rest.start.stress"
+    }
+   }
+  ]
+ }
+}

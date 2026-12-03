@@ -558,9 +558,13 @@ public final class OnlineSessionServer {
                     throw new CatalogFiles.Rejected(400, "Specify the new entry and the catalog file revision.");
                 if (!request.path("existingId").asText("").isEmpty())
                     throw new CatalogFiles.Rejected(400, "Existing catalog entries cannot be edited in the app. Edit "
-                            + category + ".json directly, then reload the compendium.");
-                document = CatalogFiles.appendCopy(host.compendiumDirectory(), category,
-                        request.path("revision").asText(), entry);
+                            + category + " entry files directly, then reload the compendium.");
+                try {
+                    document = CatalogFiles.appendCopy(host.compendiumDirectory(), category,
+                            request.path("revision").asText(), entry);
+                } finally {
+                    hostCatalog.invalidate(host.compendiumDirectory(), category);
+                }
                 broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
             } else document = CatalogFiles.readCopyable(host.compendiumDirectory(), category);
             ObjectNode response = MAPPER.createObjectNode().put("revision", document.revision());
@@ -569,8 +573,8 @@ public final class OnlineSessionServer {
         } catch (CatalogFiles.Rejected e) {
             json(ctx, e.status(), errorBody(e.getMessage()));
         } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not read or atomically update " + category
-                    + ".json. Check that the Daggerheart data folder is writable."));
+            json(ctx, 500, errorBody("Could not read or atomically update the " + category
+                    + " catalog. Check that the Daggerheart data folder is writable."));
         }
     }
 
@@ -595,8 +599,13 @@ public final class OnlineSessionServer {
             }
             if (request == null || !request.path("revision").isTextual() || !request.path("conversions").isArray())
                 throw new CatalogFiles.Rejected(400, "Specify the conversions and the catalog file revision.");
-            CatalogFiles.CopyConversion result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
-                    request.path("revision").asText(), request.path("conversions"));
+            CatalogFiles.CopyConversion result;
+            try {
+                result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
+                        request.path("revision").asText(), request.path("conversions"));
+            } finally {
+                hostCatalog.invalidate(host.compendiumDirectory(), category);
+            }
             broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
             ObjectNode response = MAPPER.createObjectNode().put("revision", result.document().revision());
             result.converted().forEach(response.putArray("converted")::add);
@@ -605,8 +614,8 @@ public final class OnlineSessionServer {
         } catch (CatalogFiles.Rejected e) {
             json(ctx, e.status(), errorBody(e.getMessage()));
         } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not read or atomically update " + category
-                    + ".json. Check that the Daggerheart data folder is writable."));
+            json(ctx, 500, errorBody("Could not read or atomically update the " + category
+                    + " catalog. Check that the Daggerheart data folder is writable."));
         }
     }
 
@@ -697,12 +706,11 @@ public final class OnlineSessionServer {
     }
 
     private JsonNode compendiumDocument(String category) throws IOException {
-        java.nio.file.Path dir = host.compendiumDirectory();
-        java.nio.file.Path file = dir == null || !COMPENDIUM_NAME.matcher(category).matches()
-                ? null : dir.resolve(category + ".json");
-        if (file == null || !java.nio.file.Files.isRegularFile(file))
+        if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(category).matches())
             throw new IllegalArgumentException("Unknown compendium category.");
-        return catalogs().document(category);
+        JsonNode document = catalogs().document(category);
+        if (document == null) throw new IllegalArgumentException("Unknown compendium category.");
+        return document;
     }
 
     private synchronized void handleDmCompendiumAction(Context ctx, boolean link) {
@@ -1775,9 +1783,7 @@ public final class OnlineSessionServer {
             return;
         }
         String name = ctx.pathParam("category");
-        java.nio.file.Path dir = host.compendiumDirectory();
-        java.nio.file.Path file = dir == null || !COMPENDIUM_NAME.matcher(name).matches() ? null : dir.resolve(name + ".json");
-        if (file == null || !java.nio.file.Files.isRegularFile(file)) {
+        if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(name).matches()) {
             json(ctx, 404, errorBody("Unknown compendium category"));
             return;
         }
@@ -3716,9 +3722,9 @@ public final class OnlineSessionServer {
 
     private JsonNode foragedItem(String id) throws IOException {
         if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException("Choose a Forager consumable.");
-        java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory == null) throw new IllegalArgumentException("The consumable compendium is unavailable.");
-        for (JsonNode entry : MAPPER.readTree(directory.resolve("consumables.json").toFile()).path("entries"))
+        JsonNode consumables = host.compendiumDirectory() == null ? null : catalogs().document("consumables");
+        if (consumables == null) throw new IllegalArgumentException("The consumable compendium is unavailable.");
+        for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new IllegalArgumentException("The foraged consumable is missing from the compendium.");
     }
@@ -5383,13 +5389,7 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("Compendium links cannot offer inventory for transfer.");
                 JsonNode reference = request.path("compendium");
                 String name = reference.path("category").asText();
-                java.nio.file.Path dir = host.compendiumDirectory();
-                if (dir == null || !COMPENDIUM_NAME.matcher(name).matches())
-                    throw new IllegalArgumentException("Unknown compendium category.");
-                java.nio.file.Path file = dir.resolve(name + ".json");
-                if (!java.nio.file.Files.isRegularFile(file))
-                    throw new IllegalArgumentException("Unknown compendium category.");
-                item = ChatCards.compendiumItem(MAPPER.readTree(file.toFile()), reference.path("entryId").asText());
+                item = ChatCards.compendiumItem(compendiumDocument(name), reference.path("entryId").asText());
                 actorId = "";
                 actorName = "Compendium - " + item.path("source").asText();
                 category = "feature";
@@ -6868,10 +6868,7 @@ public final class OnlineSessionServer {
     }
 
     private JsonNode catalogDomainCard(String name) throws IOException {
-        java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory == null) return null;
-        java.nio.file.Path file = directory.resolve("domain-cards.json");
-        if (!java.nio.file.Files.isRegularFile(file)) return null;
+        if (host.compendiumDirectory() == null) return null;
         return catalogs().card(name);
     }
 

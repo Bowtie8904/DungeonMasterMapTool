@@ -1,0 +1,41 @@
+{
+ "id": "mnemonic-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Mnemonic Potion",
+ "rarity": "Uncommon",
+ "text": "You can drink this potion to Utilize an Experience without spending a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Mnemonic Potion",
+       "name": "Mnemonic Potion",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Utilize an Experience without spending a Hope. Remove this effect after using it."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

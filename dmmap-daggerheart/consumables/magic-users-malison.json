@@ -1,0 +1,44 @@
+{
+ "id": "magic-users-malison",
+ "image": "/item-icons/lorc/smoking-orb.svg",
+ "name": "Magic-User’s Malison",
+ "rarity": "Legendary",
+ "text": "When you release this spellcaster’s trapped soul, you can cast one spell from a card in your vault as if it were in your loadout. This doesn’t work for permanently vaulted cards.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Release the soul",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Cast one spell from a card in your vault as if it were in your loadout.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Release the soul",
+     "chatButton": "Release the soul",
+     "roll": "Release the soul",
+     "reportTitle": "{source} - Release the soul"
+    }
+   }
+  ]
+ }
+}

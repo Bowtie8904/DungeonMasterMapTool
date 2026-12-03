@@ -1,0 +1,38 @@
+{
+ "id": "severed-dragon-claw",
+ "image": "/item-icons/lorc/flaming-claw.svg",
+ "name": "Severed Dragon Claw",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 11,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Destructive",
+  "text": "−1 to Agility; on a successful attack, all adversaries within Very Close range must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

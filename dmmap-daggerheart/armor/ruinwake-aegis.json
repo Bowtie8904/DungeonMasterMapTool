@@ -1,0 +1,61 @@
+{
+ "id": "ruinwake-aegis",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Ruinwake Aegis",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 13,
+  "severe": 29
+ },
+ "feature": {
+  "name": "Cataclysm Plate",
+  "text": "Once per rest, when you mark an Armor Slot, all targets in Melee Range must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-cataclysm",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Cataclysm Plate",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "report",
+      "text": "Cataclysm Plate: all targets within Melee range mark a Stress."
+     }
+    ],
+    "description": "Once per rest, when you mark an Armor Slot.",
+    "texts": {
+     "name": "Cataclysm Plate",
+     "option": "Targets in Melee range mark a Stress"
+    }
+   }
+  ]
+ }
+}

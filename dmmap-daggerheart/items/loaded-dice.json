@@ -1,0 +1,33 @@
+{
+ "id": "loaded-dice",
+ "image": "/item-icons/delapouite/rolling-dices.svg",
+ "name": "Loaded Dice",
+ "rarity": "Common",
+ "text": "You can choose what result this set of weighted dice rolls with a successful Finesse Roll (14). If you roll with Fear, anyone watching knows the dice are loaded.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-roll",
+    "label": "Choose the result (Finesse 14)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "roll",
+      "trait": "Finesse",
+      "difficulty": 14,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Choose the result (Finesse 14)",
+     "chatButton": "Choose the result (Finesse 14)",
+     "roll": "Choose the result (Finesse 14)",
+     "reportTitle": "{source} - Choose the result (Finesse 14)"
+    }
+   }
+  ]
+ }
+}

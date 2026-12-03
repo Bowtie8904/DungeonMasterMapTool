@@ -4,9 +4,8 @@
 // mitigation, rest choices, claims). The snapshot is generated from the current runtime; a change to it is a visible change of
 // what players see, so review it and update the snapshot (`npx vitest run -u <this file>`) only when the change is intended.
 
-import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText, catalogFiles } from '../catalog-fixtures';
 import { emptyCharacter } from '../daggerheart/data';
 import { sheetContext } from './dispatch';
 import type { RuntimeSource } from './runtime';
@@ -15,8 +14,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { costText, ruleChatButtonText, ruleCost, sourceView } from './surfaces';
 import { installFakeDom } from './test-dom';
 
-const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
-const files = readdirSync(directory).filter(name => name.endsWith('.json')).sort();
+const files = catalogFiles();
 
 const KIND: Record<string, RuntimeSource['kind']> = {
   classes: 'feature', ancestries: 'heritage', communities: 'heritage', transformations: 'feature', 'domain-cards': 'card',

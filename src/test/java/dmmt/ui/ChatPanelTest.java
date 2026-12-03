@@ -123,7 +123,7 @@ class ChatPanelTest {
 
     @Test
     void comboStrikePreviewFitsItsFullDescriptionWithoutScrolling() throws Exception {
-        JsonNode classes = MAPPER.readTree(java.nio.file.Path.of("dmmap-daggerheart", "classes.json").toFile());
+        JsonNode classes = dmmt.online.LiveCatalogs.read("classes");
         List<JsonNode> features = classes.findParents("name").stream()
                 .filter(feature -> "Combo Strike".equals(feature.path("name").asText())
                         && feature.has("text")).toList();

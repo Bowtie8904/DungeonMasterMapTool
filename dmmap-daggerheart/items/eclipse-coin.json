@@ -1,0 +1,126 @@
+{
+ "id": "eclipse-coin",
+ "image": "/item-icons/delapouite/two-coins.svg",
+ "name": "Eclipse Coin",
+ "rarity": "Rare",
+ "text": "Once per rest, flip a coin. On heads, you gain a +1 bonus to attack rolls until your next successful attack. On tails, you gain +1 to your Evasion until an attack fails against you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Flip the coin",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 2
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 1,
+        "text": "Heads: +1 to attack rolls until your next successful attack.",
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Eclipse Coin: Heads",
+           "name": "Eclipse Coin: Heads",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "+1 to attack rolls until your next successful attack. Remove this effect after a successful attack.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "automatic",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "min": 2,
+        "max": 2,
+        "text": "Tails: +1 Evasion until an attack against you fails.",
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Eclipse Coin: Tails",
+           "name": "Eclipse Coin: Tails",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "+1 Evasion until an attack against you fails. Remove this effect then.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Flip the coin",
+     "chatButton": "Flip the coin",
+     "roll": "Flip the coin",
+     "reportTitle": "{source} - Flip the coin"
+    }
+   }
+  ]
+ }
+}

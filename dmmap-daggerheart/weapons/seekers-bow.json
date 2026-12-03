@@ -1,0 +1,21 @@
+{
+ "id": "seekers-bow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Seeker’s Bow",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Echo",
+  "text": "You can fire a spectral arrow that deals no damage, but on a hit moves the target to where it was before it was last spotlighted. The next time it is spotlighted it must repeat its actions from the previous time. If it can’t do this, it marks a Stress."
+ }
+}

@@ -1,0 +1,221 @@
+{
+ "id": "forest-sprites",
+ "name": "Forest Sprites",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 8,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (13)**. On a success, **spend any number of Hope** to create an equal number of small forest sprites who appear at points you choose within Far range, providing the following benefits:\n\n- Your allies gain a +3 bonus to attack rolls against adversaries within Melee range of a sprite.\n- An ally who marks an Armor Slot while within Melee range of a sprite can mark an additional Armor Slot.\nA sprite vanishes after granting a benefit or taking any damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "sprites",
+      "label": "Forest Sprites tokens",
+      "initial": 0,
+      "pool": "sprites"
+     }
+    ]
+   },
+   {
+    "id": "trigger-summon",
+    "label": "Summon Forest Sprites",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Forest Sprites",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough hope"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Selected {amount} hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "sprites"
+      },
+      "operation": "clear",
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "sprites"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Forest Sprites source",
+       "name": "Forest Sprites source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "party",
+        "effect": {
+         "key": "Forest Sprites benefits",
+         "name": "Forest Sprites benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Use within Melee range of a sprite. Each benefit consumes one sprite shared by the party.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "sprites",
+              "pool": "sprites",
+              "access": "write",
+              "actor": "source",
+              "label": "Forest Sprites tokens"
+             }
+            ]
+           },
+           {
+            "id": "option-sprite-attack",
+            "label": "Forest Sprite nearby",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 3
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "sprites"
+              },
+              "amount": 1
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "sprite-attack"
+            }
+           },
+           {
+            "id": "mitigation-sprite-armor",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Forest Sprite: additional Armor Slot",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "sprites"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "armorMarked"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "armorSlots",
+              "amount": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite.",
+       "while": {
+        "expr": "resources[\"sprites\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "sprites",
+            "pool": "sprites",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ }
+}

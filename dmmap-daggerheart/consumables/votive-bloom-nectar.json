@@ -1,0 +1,90 @@
+{
+ "id": "votive-bloom-nectar",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Votive Bloom Nectar",
+ "rarity": "Common",
+ "text": "You clear 1d4 Stress, but the next time you mark a Stress you must succeed on an Insight Reaction Roll (15) or fall down in prayer and become temporarily Vulnerable. Craft into: Tincture of Fortified Thoughts.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Votive Bloom Devotion",
+       "name": "Votive Bloom Devotion",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The next time you mark a Stress, you must succeed on an Insight Reaction Roll (15) or fall down in prayer and become temporarily Vulnerable.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-roll",
+          "label": "Marked Stress: Instinct Reaction (15)",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestRoll",
+            "action": "roll",
+            "trait": "Instinct",
+            "reaction": true,
+            "difficulty": 15,
+            "as": "actionRoll"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Votive Bloom Devotion"
+           }
+          ],
+          "texts": {
+           "button": "Marked Stress: Instinct Reaction (15)",
+           "chatButton": "Marked Stress: Instinct Reaction (15)",
+           "roll": "Marked Stress: Instinct Reaction (15)",
+           "reportTitle": "{source} - Marked Stress: Instinct Reaction (15)"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

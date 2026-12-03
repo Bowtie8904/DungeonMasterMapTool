@@ -1,0 +1,34 @@
+{
+ "id": "improved-longsword",
+ "image": "/item-icons/delapouite/two-handed-sword.svg",
+ "name": "Improved Longsword",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "_editorOriginal": {
+  "id": "improved-longsword",
+  "image": "/item-icons/delapouite/ancient-sword.svg",
+  "name": "Improved Longsword",
+  "tier": 2,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Agility",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 6,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  }
+ }
+}

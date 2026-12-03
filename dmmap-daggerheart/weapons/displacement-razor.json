@@ -1,0 +1,57 @@
+{
+ "id": "displacement-razor",
+ "image": "/item-icons/lorc/razor-blade.svg",
+ "name": "Displacement Razor",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Omnipresent",
+  "text": "You can make attacks against targets within Very Far range, but must do so with disadvantage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-omnipresent",
+    "label": "Omnipresent: target within Very Far range",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "disadvantage"
+     }
+    ],
+    "description": "The attack is made with disadvantage.",
+    "texts": {
+     "name": "Omnipresent",
+     "option": "Attack a target within Very Far range",
+     "applied": "{source} - Omnipresent: target within Very Far range"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "omnipresent"
+    }
+   }
+  ]
+ }
+}

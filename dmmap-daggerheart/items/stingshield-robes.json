@@ -1,0 +1,49 @@
+{
+ "id": "stingshield-robes",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Stingshield Robes",
+ "rarity": "Uncommon",
+ "text": "While wearing these bug-resistant clothes and dont have any marked Armor Slots you are immune to damage by any creature up to the size of a bee, and resistant to damage from all creatures up to the size of a mouse. These robes regain their properties once you cleared your armor slots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-bee",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Stingshield Robes: bee-sized attacker",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "description": "Only with no marked Armor Slots.",
+    "texts": {
+     "option": "Immune to damage from creatures up to the size of a bee"
+    }
+   },
+   {
+    "id": "mitigation-mouse",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Stingshield Robes: mouse-sized attacker",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "description": "Only with no marked Armor Slots.",
+    "texts": {
+     "option": "Resist damage from creatures up to the size of a mouse"
+    }
+   }
+  ]
+ }
+}

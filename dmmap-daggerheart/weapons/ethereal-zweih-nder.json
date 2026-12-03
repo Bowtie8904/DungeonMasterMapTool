@@ -1,0 +1,58 @@
+{
+ "id": "ethereal-zweih-nder",
+ "image": "/item-icons/delapouite/two-handed-sword.svg",
+ "name": "Ethereal Zweihänder",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Ethereal",
+  "text": "You must mark a Stress to conjure this weapon. It lasts until the end of the scene."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-conjure",
+    "label": "Conjure",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Ethereal Zweihänder conjured",
+       "name": "Ethereal Zweihänder conjured",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The Ethereal Zweihänder lasts until the end of the scene."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Conjure",
+     "chatButton": "Conjure",
+     "roll": "Conjure",
+     "reportTitle": "{source} - Conjure"
+    }
+   }
+  ]
+ }
+}

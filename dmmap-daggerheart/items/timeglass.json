@@ -1,0 +1,44 @@
+{
+ "id": "timeglass",
+ "image": "/item-icons/lorc/spyglass.svg",
+ "name": "Timeglass",
+ "rarity": "Legendary",
+ "text": "Once per session, you can look through this spyglass as if looking through it in the same location some time in the past. You can set it to any length of time from 10 minutes to 10 days.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

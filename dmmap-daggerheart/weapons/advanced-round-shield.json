@@ -1,0 +1,38 @@
+{
+ "id": "advanced-round-shield",
+ "image": "/item-icons/willdabeast/round-shield.svg",
+ "name": "Advanced Round Shield",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+3 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 3
+     }
+    ]
+   }
+  ]
+ }
+}

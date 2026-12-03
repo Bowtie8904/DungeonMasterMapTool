@@ -1,0 +1,21 @@
+{
+ "id": "fury-gem",
+ "image": "/item-icons/delapouite/fire-gem.svg",
+ "name": "Fury Gem",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Burning",
+  "text": "When you roll the maximum result on a damage die, the target must mark a Stress."
+ }
+}

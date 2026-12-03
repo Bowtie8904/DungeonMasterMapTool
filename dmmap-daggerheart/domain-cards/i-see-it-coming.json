@@ -1,0 +1,46 @@
+{
+ "id": "i-see-it-coming",
+ "name": "I See It Coming",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 1,
+ "recall": 1,
+ "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Roll d4 against this attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Roll d4 against this attack",
+      "count": 1,
+      "sides": 4,
+      "consequence": "+{result} Evasion against this attack.",
+      "action": "use"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Roll d4 against this attack",
+     "chatButton": "Roll d4 against this attack",
+     "roll": "Roll d4 against this attack",
+     "reportTitle": "{source} - Roll d4 against this attack"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

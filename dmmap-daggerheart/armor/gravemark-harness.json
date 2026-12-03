@@ -1,0 +1,15 @@
+{
+ "id": "gravemark-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Gravemark Harness",
+ "tier": 3,
+ "armor": {
+  "score": 4,
+  "major": 12,
+  "severe": 28
+ },
+ "feature": {
+  "name": "Crushing Weight",
+  "text": "When you move from at least Very Close Range into Melee range and land an attack, then the target of the attack must mark a Stress."
+ }
+}

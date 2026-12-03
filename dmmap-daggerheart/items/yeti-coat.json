@@ -1,0 +1,62 @@
+{
+ "id": "yeti-coat",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Yeti Coat",
+ "rarity": "Uncommon",
+ "text": "While wearing this coat you take half damage from exposure to cold. In freezing temperatures, you can mark 3 Stress to transform into a Yeti for the scene as if using a Druid’s Beastform feature (use the Powerful Beast form).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Transform into a Yeti",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 3
+     },
+     {
+      "type": "transform",
+      "group": "beastform",
+      "label": "Beastform",
+      "form": "Powerful Beast",
+      "catalog": true,
+      "duration": "scene"
+     }
+    ],
+    "texts": {
+     "button": "Transform into a Yeti",
+     "chatButton": "Transform into a Yeti",
+     "roll": "Transform into a Yeti",
+     "reportTitle": "{source} - Transform into a Yeti"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   },
+   {
+    "id": "mitigation-cold",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Yeti Coat: cold exposure",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "texts": {
+     "option": "Take half damage from exposure to cold"
+    }
+   }
+  ]
+ }
+}

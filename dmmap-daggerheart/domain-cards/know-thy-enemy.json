@@ -1,0 +1,100 @@
+{
+ "id": "know-thy-enemy",
+ "name": "Know Thy Enemy",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 5,
+ "recall": 1,
+ "text": "When observing a creature, you can make an **Instinct Roll** against them. On a success, **spend a Hope** and ask the GM for one set of information about the target from the following options:\n\n- Their unmarked Hit Points and Stress.\n- Their Difficulty and damage thresholds.\n- Their tactics and standard attack damage dice.\n- Their features and Experiences.\nAdditionally on a success, you can **mark a Stress** to remove a Fear from the GM’s Fear Pool.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-observe",
+    "label": "Observe creature",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "observe",
+      "trait": "Instinct",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Observe creature",
+     "chatButton": "Observe creature",
+     "roll": "Observe creature",
+     "reportTitle": "{source} - Observe creature"
+    }
+   },
+   {
+    "id": "trigger-information",
+    "label": "Successful Instinct roll: ask for information",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Instinct",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Successful Instinct roll: ask for information"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   },
+   {
+    "id": "trigger-use",
+    "label": "Successful Instinct roll: remove GM Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Instinct",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "gm.fear >= 1"
+      },
+      "unavailable": "There is no GM Fear to remove."
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Successful Instinct roll: remove GM Fear"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

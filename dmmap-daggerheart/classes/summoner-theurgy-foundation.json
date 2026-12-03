@@ -1,0 +1,269 @@
+{
+ "id": "summoner-theurgy-foundation",
+ "name": "Summoner: Theurgy",
+ "kind": "subclass",
+ "parent": "Summoner",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "domains": ["Blood", "Splendor"],
+ "text": "Call on angelic entities.",
+ "features": [
+  {
+   "name": "Second Circle - Angel",
+   "type": "subclass",
+   "text": "You can summon Angels using your Second Circle.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "summoner-circle-2",
+        "name": "Angel"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Angelic Presence",
+   "type": "subclass",
+   "text": "While you have any Angels summoned, you have advantage on Presence rolls to influence others, as the angelic power around you inspires awe and fear.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "read"
+       }
+      ]
+     },
+     {
+      "id": "option-influence",
+      "label": "Angelic Presence: influence others",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Presence",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "influence"
+      },
+      "condition": {
+       "expr": "(resources[\"summoner-circle-2\"] > 0)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hopeful Strike",
+   "type": "subclass",
+   "text": "When you succeed with Hope on an attack roll, you can command one Angel to deal an extra 1d10 magic damage to the target. The Angel then disappears.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-3",
+        "pool": "summoner-circle-3",
+        "access": "read"
+       },
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "trigger-strike",
+      "label": "Hopeful Strike: 1d10 magic",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "summoner-hopeful-strike"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-circle-2"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Hopeful Strike damage",
+         "name": "Hopeful Strike damage",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-damage",
+            "label": "Extra magic damage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "dice": {
+               "count": 1,
+               "sides": 10
+              }
+             },
+             {
+              "type": "removeEffect",
+              "key": "Hopeful Strike damage"
+             }
+            ],
+            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     },
+     {
+      "id": "trigger-divine-strike",
+      "label": "Hopeful Strike: 1d12 magic",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "summoner-hopeful-strike"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-circle-2"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Hopeful Strike damage",
+         "name": "Hopeful Strike damage",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-damage",
+            "label": "Extra magic damage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "dice": {
+               "count": 1,
+               "sides": 12
+              }
+             },
+             {
+              "type": "removeEffect",
+              "key": "Hopeful Strike damage"
+             }
+            ],
+            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

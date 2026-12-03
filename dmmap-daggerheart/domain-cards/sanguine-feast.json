@@ -1,0 +1,220 @@
+{
+ "id": "sanguine-feast",
+ "name": "Sanguine Feast",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 10,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll** against an adversary within Close range. On a success, **spend 2 Hope** to mark 1–3 Hit Points, and the target marks twice the number of the Hit Points you marked. If this causes the target to mark their last Hit Point, you can clear the Hit Points you marked to cast this spell.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-one",
+    "label": "Sanguine Feast: mark 1 HP (target marks 2)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Sanguine Feast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "feast"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target marks 2 HP. If this marks its last HP, recover the 1 HP paid using this message.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-one-claim-refund"
+     ]
+    }
+   },
+   {
+    "id": "trigger-two",
+    "label": "Sanguine Feast: mark 2 HP (target marks 4)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Sanguine Feast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "feast"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target marks 4 HP. If this marks its last HP, recover the 2 HP paid using this message.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-two-claim-refund"
+     ]
+    }
+   },
+   {
+    "id": "trigger-three",
+    "label": "Sanguine Feast: mark 3 HP (target marks 6)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Sanguine Feast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "feast"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 3
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target marks 6 HP. If this marks its last HP, recover the 3 HP paid using this message.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-three-claim-refund"
+     ]
+    }
+   },
+   {
+    "id": "trigger-one-claim-refund",
+    "label": "Target died: recover 1 HP",
+    "trigger": {
+     "type": "claim",
+     "sourceOnly": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ]
+   },
+   {
+    "id": "trigger-two-claim-refund",
+    "label": "Target died: recover 2 HP",
+    "trigger": {
+     "type": "claim",
+     "sourceOnly": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     }
+    ]
+   },
+   {
+    "id": "trigger-three-claim-refund",
+    "label": "Target died: recover 3 HP",
+    "trigger": {
+     "type": "claim",
+     "sourceOnly": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 3
+     }
+    ]
+   }
+  ]
+ }
+}

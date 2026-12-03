@@ -1,0 +1,61 @@
+{
+ "id": "wizard-school-of-knowledge-specialization",
+ "name": "Wizard: School of Knowledge",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "Play the School of Knowledge if you want a keen understanding of the world around you.",
+ "parent": "Wizard",
+ "stage": "specialization",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Accomplished",
+   "text": "Take an additional domain card of your level or lower from a domain you have access to.",
+   "type": "subclass"
+  },
+  {
+   "name": "Perfect Recall",
+   "text": "Once per rest, when you recall a domain card in your vault, you can reduce its Recall Cost by 1.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Perfect Recall",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Perfect Recall",
+       "chatButton": "Perfect Recall",
+       "roll": "Perfect Recall"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

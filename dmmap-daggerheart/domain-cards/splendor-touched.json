@@ -1,0 +1,115 @@
+{
+ "id": "splendor-touched",
+ "name": "Splendor-Touched",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Splendor domain, gain the following benefits:\n\n- +3 bonus to your Severe damage threshold\n- Once per long rest, when incoming damage would require you to mark a number of Hit Points, you can choose to mark that much Stress or spend that much Hope instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Splendor\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "severeThreshold",
+      "value": 3
+     }
+    ]
+   },
+   {
+    "id": "mitigation-stress",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Splendor-Touched: mark Stress instead",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Splendor\") >= 4"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "event.damage.markedHp"
+      }
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "replaceHp"
+     }
+    ],
+    "description": "Mark Stress equal to the Hit Points you would mark instead."
+   },
+   {
+    "id": "mitigation-hope",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Splendor-Touched: spend Hope instead",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Splendor\") >= 4"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "event.damage.markedHp"
+      }
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "replaceHp"
+     }
+    ],
+    "description": "Spend Hope equal to the Hit Points you would mark instead."
+   }
+  ]
+ }
+}

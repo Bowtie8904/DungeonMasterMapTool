@@ -1,0 +1,34 @@
+{
+ "id": "adjust-reality",
+ "name": "Adjust Reality",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 10,
+ "recall": 1,
+ "text": "After you or a willing ally make any roll, you can **spend 5 Hope** to change the numerical result of that roll to a result of your choice instead. The result must be plausible within the range of the dice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Adjust Reality",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 5
+     }
+    ],
+    "texts": {
+     "button": "Adjust Reality",
+     "chatButton": "Adjust Reality",
+     "roll": "Adjust Reality"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "id": "life-force-beacon",
+ "image": "/item-icons/lorc/ball-glow.svg",
+ "name": "Life Force Beacon",
+ "rarity": "Uncommon",
+ "text": "Spend a Hope to activate this orb. For the scene, it radiates life force as if it were a living creature. Any spirits attracted to life force must mark a Stress to attack anything other than the orb within Far range of it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Activate the orb",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Life Force Beacon",
+       "name": "Life Force Beacon",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, the orb radiates life force; spirits attracted to life force must mark a Stress to attack anything other than the orb within Far range of it."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Activate the orb",
+     "chatButton": "Activate the orb",
+     "roll": "Activate the orb",
+     "reportTitle": "{source} - Activate the orb"
+    }
+   }
+  ]
+ }
+}

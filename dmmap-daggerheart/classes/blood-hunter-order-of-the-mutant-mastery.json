@@ -1,0 +1,20 @@
+{
+ "id": "blood-hunter-order-of-the-mutant-mastery",
+ "name": "Blood Hunter: Order of the Mutant",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Mastered Mutagens",
+   "text": "The trait bonus and penalty you get from your Mutagens feature changes to +2 and −2, respectively. When you choose a mutagen benefit, your options also include the following:\n\n- **Aetherblood. **Within your line of sight, you can see creatures and objects that are invisible, and visual illusions appear transparent to you. If a creature or an object within your line of sight has been transformed by magic, you can see its true form.\n\n- **Fury.** When you make an attack roll, you can **mark a Stress** to gain a bonus to the roll equal to your Proficiency.\n\n- **Steelflesh.** Your Major damage threshold increases by a number equal to your Proficiency.",
+   "type": "subclass"
+  }
+ ]
+}

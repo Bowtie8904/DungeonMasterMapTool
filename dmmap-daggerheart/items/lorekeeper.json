@@ -1,0 +1,37 @@
+{
+ "id": "lorekeeper",
+ "image": "/item-icons/lorc/open-book.svg",
+ "name": "Lorekeeper",
+ "rarity": "Uncommon",
+ "text": "You can store the name and details of up to three hostile creatures inside this book. You gain a +1 bonus to action rolls against those creatures.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-lorekeeper",
+    "label": "Lorekeeper",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "description": "Only against one of up to three hostile creatures recorded in the book.",
+    "texts": {
+     "option": "+1 to action rolls against recorded creatures"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "lorekeeper"
+    }
+   }
+  ]
+ }
+}

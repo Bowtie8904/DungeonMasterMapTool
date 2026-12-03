@@ -1,0 +1,67 @@
+{
+ "id": "summon-horror",
+ "name": "Summon Horror",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 4,
+ "recall": 2,
+ "text": "Once per scene, **mark a Stress** to summon an otherworldly creature that deals **d8+1** magic damage using your Spellcast trait to a target within Far range.\n\nIf the target marks any Hit Points from this attack, they must succeed on a **Reaction Roll (12)** to steel themselves against the horror or mark an equal number of Stress.\n\nAfter making the attack, the creature dissipates.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Summon Horror",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Summon Horror",
+      "count": {
+       "expr": "max(0, actor.stats.spellcast)"
+      },
+      "sides": 8,
+      "bonus": 1,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "use"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Summon Horror",
+     "chatButton": "Summon Horror",
+     "roll": "Summon Horror"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

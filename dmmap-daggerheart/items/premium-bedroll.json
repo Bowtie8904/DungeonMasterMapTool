@@ -1,0 +1,55 @@
+{
+ "id": "premium-bedroll",
+ "image": "/item-icons/delapouite/sleeping-bag.svg",
+ "name": "Premium Bedroll",
+ "rarity": "Common",
+ "text": "During downtime, you automatically clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime",
+    "label": "Downtime: clear Stress",
+    "trigger": {
+     "type": "action",
+     "timing": "rest"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Downtime: clear Stress",
+     "chatButton": "Downtime: clear Stress",
+     "roll": "Downtime: clear Stress",
+     "reportTitle": "{source} - Downtime: clear Stress"
+    }
+   },
+   {
+    "id": "rest-recovery",
+    "label": "clear 1 Stress",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

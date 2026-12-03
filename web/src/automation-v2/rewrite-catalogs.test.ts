@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
+import { entryTexts } from './catalog-folders';
 import {
-  ARCHIVE_PATH, CATALOG_DIRECTORY, HELD_BACK, HOLD_BACK_RULES, catalogFiles, planRewrite, readArchive, restoreV1Catalog, rewriteCatalogText, sameText,
+  ARCHIVE_PATH, HELD_BACK, HOLD_BACK_RULES, catalogFiles, catalogText, planRewrite, readArchive, restoreV1Catalog, rewriteCatalogText, sameText,
 } from './rewrite-catalogs';
 
 // Task R3: the maintained catalogs hold every converting entry as v2, written by `npm run automation:rewrite-catalogs`.
@@ -13,7 +13,7 @@ const plan = planRewrite();
 
 describe('maintained catalog rewrite (R3)', () => {
   it('is up to date with the converter (rerun `npm run automation:rewrite-catalogs` in web)', () => {
-    const stale = plan.files.filter(item => item.before !== item.after).map(item => item.file);
+    const stale = plan.files.filter(item => item.before !== item.after || item.changes.length).map(item => item.file);
     expect(stale, 'Catalogs out of date with the converter; run `npm run automation:rewrite-catalogs` in web').toEqual([]);
     expect(sameText(plan.archiveBefore, plan.archiveAfter), `${ARCHIVE_PATH} is out of date; rerun the script`).toBe(true);
   });
@@ -24,7 +24,7 @@ describe('maintained catalog rewrite (R3)', () => {
     let rewritten = 0;
     let held = 0;
     for (const file of catalogFiles()) {
-      const v1 = restoreV1Catalog(JSON.parse(readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8')) as { entries: unknown[] }, archive[file]);
+      const v1 = restoreV1Catalog(JSON.parse(catalogText(file)) as { entries: unknown[] }, archive[file]);
       const item = plan.files.find(entry => entry.file === file)!;
       for (const entry of v1.entries as Array<Record<string, unknown>>) {
         if (!JSON.stringify(entry).includes('"automation"')) continue;
@@ -61,7 +61,7 @@ describe('maintained catalog rewrite (R3)', () => {
 
   it('is idempotent and reverts an entry to its archived v1 form when it is held back', () => {
     const file = 'armor.json';
-    const text = readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8');
+    const text = catalogText(file);
     const archive = readArchive()[file];
     const once = rewriteCatalogText(file, text, archive);
     expect(once.text).toBe(text);
@@ -82,7 +82,7 @@ describe('maintained catalog rewrite (R3)', () => {
   it('keys archived feature sources by identity, so reordering features keeps each one\'s mechanics', () => {
     const file = 'classes.json';
     const archive = readArchive()[file];
-    const live = JSON.parse(readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8')) as { entries: Array<Record<string, any>> };
+    const live = JSON.parse(catalogText(file)) as { entries: Array<Record<string, any>> };
     const index = live.entries.findIndex(entry => Object.keys(archive[entry.id] ?? {}).filter(key => key.startsWith('/features/')).length > 1);
     expect(index).toBeGreaterThanOrEqual(0);
     const v1 = restoreV1Catalog(live, archive);
@@ -102,13 +102,30 @@ describe('maintained catalog rewrite (R3)', () => {
     expect(() => rewriteCatalogText(file, JSON.stringify(renamed, null, 1), archive)).toThrow(/matches no source/);
   });
 
-  it('keeps each file\'s line endings and one-space indentation', () => {
+  it('keeps each entry file\'s line endings and one-space indentation (task C1: one file per entry)', () => {
     for (const item of plan.files) {
-      expect(item.after.includes('\r\n')).toBe(item.before.includes('\r\n'));
-      const normalized = item.after.replace(/\r\n/g, '\n');
-      // The rewritten files are still exactly JSON.stringify(_, null, 1) where the originals were.
-      if (normalized === `${JSON.stringify(JSON.parse(normalized), null, 1)}\n`) continue;
-      expect(['armor.json', 'classes.json', 'domain-cards.json', 'weapons.json'], item.file).toContain(item.file);
+      const before = entryTexts(item.before, '\n');
+      const after = entryTexts(item.after, '\n');
+      expect(after.length, item.file).toBe(before.length);
+      for (const change of item.changes) expect(change.after!.includes('\r\n'), change.path).toBe((change.before ?? '').includes('\r\n'));
+      after.forEach((text, i) => {
+        // The rewritten entries are still exactly JSON.stringify(_, null, 1) where the originals were.
+        if (text === `${JSON.stringify(JSON.parse(text), null, 1)}\n` || text === before[i]) return;
+        expect(['armor.json', 'classes.json', 'domain-cards.json', 'weapons.json'], item.file).toContain(item.file);
+      });
     }
+  });
+
+  it('writes back only the entry files whose text changes', () => {
+    const file = 'armor.json';
+    const text = catalogText(file);
+    const archive = readArchive()[file];
+    const [id] = Object.keys(archive);
+    const broken = { ...archive, [id]: Object.fromEntries(Object.entries(archive[id]).map(([pointer, automation]) =>
+      [pointer, { ...(automation as object), unknownV1Field: true }])) };
+    const reverted = rewriteCatalogText(file, text, broken).text;
+    const changed = entryTexts(reverted, '\n').filter((entry, i) => entry !== entryTexts(text, '\n')[i]);
+    expect(changed).toHaveLength(1);
+    expect(JSON.parse(changed[0]).id).toBe(id);
   });
 });

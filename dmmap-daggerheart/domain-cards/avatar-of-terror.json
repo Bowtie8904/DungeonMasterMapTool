@@ -1,0 +1,124 @@
+{
+ "id": "avatar-of-terror",
+ "name": "Avatar of Terror",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 10,
+ "recall": 2,
+ "text": "**Mark a Stress** to transform into a creature fueled by fear. While in this form, you gain a **1d6** bonus to your damage rolls for each Fear in the GM’s pool. Additionally, you gain a Hope when the GM spends a Fear to spotlight an adversary within Very Close range.\n\nBefore you make an action roll, you must spend a Hope. If you can’t, you revert to your normal form.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Avatar of Terror",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Avatar of Terror",
+       "name": "Avatar of Terror",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Gain Hope manually when the GM spends Fear to spotlight an adversary within Very Close range.",
+       "ends": [
+        {
+         "event": "action.used",
+         "unlessOption": "maintain"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Avatar of Terror damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": {
+              "expr": "max(0, gm.fear)"
+             },
+             "sides": 6
+            }
+           }
+          ],
+          "description": "While transformed.",
+          "texts": {
+           "option": "+1d6 damage per Fear in the GM's pool",
+           "applied": "{source} - Avatar of Terror damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          }
+         },
+         {
+          "id": "option-maintain",
+          "label": "Maintain Avatar of Terror",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           }
+          ],
+          "description": "Required before each action roll; otherwise you revert.",
+          "texts": {
+           "name": "Avatar of Terror",
+           "option": "Spend a Hope to keep your fear-fueled form",
+           "applied": "{source} - Maintain Avatar of Terror"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "maintain"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Avatar of Terror",
+     "chatButton": "Avatar of Terror",
+     "roll": "Avatar of Terror"
+    }
+   }
+  ]
+ }
+}

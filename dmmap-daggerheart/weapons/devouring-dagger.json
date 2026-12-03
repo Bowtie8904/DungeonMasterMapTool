@@ -1,0 +1,21 @@
+{
+ "id": "devouring-dagger",
+ "image": "/item-icons/lorc/sacrificial-dagger.svg",
+ "name": "Devouring Dagger",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Scary",
+  "text": "On a successful attack, the target must mark a Stress."
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "id": "elundrian-chain-armor",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Elundrian Chain Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 21
+ },
+ "feature": {
+  "name": "Warded",
+  "text": "You reduce incoming magic damage by your Armor Score before applying it to your damage thresholds."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-warded",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Warded",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": {
+       "expr": "actor.stats.armorScore"
+      }
+     }
+    ],
+    "texts": {
+     "name": "Warded",
+     "option": "Reduce incoming magic damage by your Armor Score"
+    }
+   }
+  ]
+ }
+}

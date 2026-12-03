@@ -1,0 +1,88 @@
+{
+ "id": "tidekin",
+ "name": "Tidekin",
+ "text": "Tidekin are humanoids whose bodies are made of flesh and water.",
+ "features": [
+  {
+   "name": "Amphibious",
+   "text": "You can breathe and move naturally underwater."
+  },
+  {
+   "name": "Lifespring",
+   "text": "Once per rest when you have access to a small amount of water, you can **mark a Stress** to clear a Hit Point on yourself or an ally within Very Close range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Lifespring",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Lifespring",
+       "chatButton": "Lifespring",
+       "roll": "Lifespring"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

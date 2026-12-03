@@ -1,0 +1,67 @@
+{
+ "id": "demigod",
+ "name": "Demigod",
+ "text": "Demigods are mortal creatures whose veins flow with the blood of the gods.",
+ "features": [
+  {
+   "name": "Gifted",
+   "text": "You gain a +1 bonus to action, reaction, and damage rolls.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "modifiers-2",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Weight of Divinity",
+   "text": "When you fail a roll, you must mark a Stress or the GM gains a Fear."
+  }
+ ]
+}

@@ -1,0 +1,89 @@
+{
+ "id": "endless-charisma",
+ "name": "Endless Charisma",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 7,
+ "recall": 1,
+ "text": "After you make an action roll to persuade, lie, or garner favor, you can **spend a Hope** to reroll the Hope or Fear Die.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-hope",
+    "label": "Endless Charisma: reroll Hope Die",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "charisma-reroll"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "Choose a Hope or Fear die from a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "reroll",
+      "die": "hope"
+     }
+    ],
+    "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+    "condition": {
+     "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+    }
+   },
+   {
+    "id": "trigger-fear",
+    "label": "Endless Charisma: reroll Fear Die",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "charisma-reroll"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "Choose a Hope or Fear die from a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "reroll",
+      "die": "fear"
+     }
+    ],
+    "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+    "condition": {
+     "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+    }
+   }
+  ]
+ }
+}

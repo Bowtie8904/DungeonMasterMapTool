@@ -1,0 +1,7 @@
+{
+ "id": "lovebugs",
+ "image": "/item-icons/lorc/scarab-beetle.svg",
+ "name": "Lovebugs",
+ "rarity": "Common",
+ "text": "A set of two ceramic bugs. When you place one on the floor, it will crawl toward the other by the fastest available route."
+}

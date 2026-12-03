@@ -1,0 +1,192 @@
+{
+ "id": "rune-ward",
+ "name": "Rune Ward",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "You have a deeply personal trinket that can be infused with protective magic and held as a ward by you or an ally. Describe what it is and why it’s important to you. The ward’s holder can spend a Hope to reduce incoming damage by **1d8**.\n\nIf the Ward Die result is 8, the ward’s power ends after it reduces damage this turn. It can be recharged for free on your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "rune-ward",
+      "label": "Rune Ward power",
+      "initial": 0,
+      "pool": "rune-ward",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-infuse",
+    "label": "Infuse Rune Ward trinket",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "rune-ward"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "rune-ward"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Rune Ward source",
+       "name": "Rune Ward source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Rune Ward",
+         "image": "/item-icons/lorc/rune-stone.svg",
+         "note": "Spend 1 Hope to reduce incoming damage by 1d8. On an 8 the ward is destroyed after reducing damage. The caster can infuse it again after resting."
+        },
+        "effect": {
+         "key": "Rune Ward benefits",
+         "name": "Rune Ward benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "rune-ward",
+              "pool": "rune-ward",
+              "access": "write",
+              "actor": "source",
+              "label": "Rune Ward tokens"
+             }
+            ]
+           },
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Rune Ward",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageDice",
+              "dice": {
+               "count": 1,
+               "sides": 8
+              },
+              "post": true,
+              "as": "dice"
+             },
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "contains(results.dice.faces, 8)"
+              },
+              "then": [
+               {
+                "type": "change",
+                "resource": {
+                 "resource": "rune-ward"
+                },
+                "operation": "clear",
+                "amount": "all"
+               },
+               {
+                "type": "report",
+                "text": "Rune Ward: maximum Ward Die result; the trinket is destroyed after reducing this damage."
+               }
+              ]
+             }
+            ],
+            "description": "Spend 1 Hope to reduce damage by 1d8. On an 8 destroy the ward after the reduction."
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "resources[\"rune-ward\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "rune-ward",
+            "pool": "rune-ward",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Infuse trinket",
+     "chatButton": "Infuse Rune Ward trinket",
+     "roll": "Infuse Rune Ward trinket",
+     "reportTitle": "{source} - Infuse Rune Ward trinket"
+    }
+   }
+  ]
+ }
+}

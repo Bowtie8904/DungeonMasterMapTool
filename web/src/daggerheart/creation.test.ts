@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { CompendiumEntry } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
 import { syncDerived } from './engine';
 import { buildCharacter, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, RulesData, startingCards } from './rules';
 import { applyTestingBuild } from './testing';
+import { liveCatalog } from '../catalog-fixtures';
 
 type Creation = { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
 /** A v2 source declaring a creation grant (the `creation` step of an unconditional passive rule). */
 const grant = (creation: Creation) => ({ rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', ...creation }] }] }) as never;
 const feature = (name: string, creation: Creation) => ({ name, text: '', automation: grant(creation) });
 const data = (): RulesData => ({
-  items: JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/items.json', import.meta.url), 'utf8')).entries,
+  items: liveCatalog('items').entries,
   classes: [
     { id: 'class', name: 'Scholar', kind: 'class', domains: ['Arcana'], startingHp: 6, startingEvasion: 10,
       features: [feature('Unfamiliar class name', { hp: 1 })] },
@@ -33,7 +33,7 @@ const data = (): RulesData => ({
   ],
   weapons: [
     { id: 'weapon', name: 'Sword', weapon: { slot: 'primary', trait: 'Agility', range: 'Melee', damage: { dice: 'd6', bonus: 0, type: 'physical' }, burden: 'One-Handed' } },
-    JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8')).entries.find((entry: CompendiumEntry) => entry.id === 'torch'),
+    liveCatalog('weapons').entries.find((entry: CompendiumEntry) => entry.id === 'torch'),
   ],
   armor: [{ id: 'armor', name: 'Leather', armor: { score: 2, major: 6, severe: 12 } }],
   consumables: [],

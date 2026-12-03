@@ -1,0 +1,59 @@
+{
+ "id": "steelskin-salve",
+ "image": "/item-icons/delapouite/cloth-jar.svg",
+ "name": "Steelskin Salve",
+ "rarity": "Legendary",
+ "text": "You can apply this salve to your skin to gain a bonus to your damage thresholds equal to your tier until the end of the scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Steelskin Salve",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Damage Thresholds +Tier",
+       "name": "Damage Thresholds +Tier",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Your damage thresholds increase by your tier.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": {
+             "expr": "actor.tier"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Steelskin Salve",
+     "chatButton": "Steelskin Salve",
+     "roll": "Steelskin Salve"
+    }
+   }
+  ]
+ }
+}

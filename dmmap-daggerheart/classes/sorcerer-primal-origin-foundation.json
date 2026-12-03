@@ -1,0 +1,176 @@
+{
+ "id": "sorcerer-primal-origin-foundation",
+ "name": "Sorcerer: Primal Origin",
+ "kind": "subclass",
+ "domains": [
+  "Arcana",
+  "Midnight"
+ ],
+ "text": "Play the Primal Origin if you want to extend the versatility of your spells in powerful ways.",
+ "parent": "Sorcerer",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Manipulate Magic",
+   "text": "Your primal origin allows you to modify the essence of magic itself. After you cast a spell or make an attack using a weapon that deals magic damage, you can **mark a Stress** to do one of the following:\n\n- Extend the spell or attack’s reach by one range\n\n- Gain a +2 bonus to the action roll’s result\n\n- Double a damage die of your choice\n\n- Hit an additional target within range",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Manipulate Magic",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Manipulate Magic",
+       "chatButton": "Manipulate Magic",
+       "roll": "Manipulate Magic"
+      }
+     },
+     {
+      "id": "trigger-action",
+      "label": "Manipulate Magic",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Manipulate Magic",
+        "options": [
+         {
+          "id": "reach",
+          "label": "Extend reach by one range"
+         },
+         {
+          "id": "bonus",
+          "label": "+2 to this roll"
+         },
+         {
+          "id": "target",
+          "label": "Hit an additional target within range"
+         }
+        ],
+        "min": 1,
+        "max": 1,
+        "as": "choice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.choice, \"reach\")"
+        },
+        "then": []
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.choice, \"bonus\")"
+        },
+        "then": [
+         {
+          "type": "rollModifier",
+          "value": 2
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.choice, \"target\")"
+        },
+        "then": []
+       }
+      ],
+      "texts": {
+       "chatButton": "Manipulate Magic"
+      },
+      "condition": {
+       "expr": "(contains(event.roll.tags, \"spellcast\") || (contains(event.roll.tags, \"attack\") && event.roll.magic))"
+      }
+     },
+     {
+      "id": "trigger-damage",
+      "label": "Manipulate Magic: double a die",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+        },
+        "unavailable": "Select dice from a damage roll."
+       },
+       {
+        "type": "selectDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "prompt": "Select one damage die to double its value.",
+        "where": {
+         "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+        },
+        "min": 1,
+        "max": 1,
+        "as": "dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "editDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "operation": "double",
+        "where": {
+         "expr": "contains(results.dice, die.index)"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Manipulate Magic: double a die"
+      },
+      "condition": {
+       "expr": "(event.roll.magic)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "id": "human",
+ "name": "Human",
+ "text": "Humans are most easily recognized by their dexterous hands, rounded ears, and bodies built for endurance.",
+ "features": [
+  {
+   "name": "High Stamina",
+   "text": "Gain an additional Stress slot at character creation.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "stress": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Adaptability",
+   "text": "When you fail a roll that utilized one of your Experiences, you can **mark a Stress** to reroll.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Adaptability: reroll",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:experience",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "other"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Only when the failed roll used one of your Experiences.",
+      "texts": {
+       "chatButton": "Adaptability: reroll"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

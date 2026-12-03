@@ -1,0 +1,44 @@
+{
+ "id": "grindletooth-venom",
+ "image": "/item-icons/lorc/poison-bottle.svg",
+ "name": "Grindletooth Venom",
+ "rarity": "Common",
+ "text": "You can apply this venom to a weapon that deals physical damage to add a d6 to your next damage roll with that weapon.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-coating",
+    "label": "Grindletooth Venom",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "Physical weapon only; apply the coating before the attack.",
+    "texts": {
+     "option": "Add a d6 to your next damage roll with the coated weapon"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "coating"
+    }
+   }
+  ]
+ }
+}

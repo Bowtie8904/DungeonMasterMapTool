@@ -1,0 +1,41 @@
+{
+ "id": "pathfinders-ledger",
+ "image": "/item-icons/lorc/open-book.svg",
+ "name": "Pathfinder’s Ledger",
+ "rarity": "Rare",
+ "text": "If you scribe your path into this book as you travel, you have advantage on rolls to navigate or avoid being disoriented. If you fail such a roll with Fear, you lose one piece of information you previously knew about your current path.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-navigate",
+    "label": "Pathfinder’s Ledger",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "While scribing your path; failing with Fear loses a piece of information.",
+    "texts": {
+     "option": "Advantage to navigate or avoid being disoriented"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "navigate"
+    }
+   }
+  ]
+ }
+}

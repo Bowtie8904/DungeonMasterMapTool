@@ -1,0 +1,44 @@
+{
+ "id": "knowledge-stone",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Knowledge Stone",
+ "rarity": "Legendary",
+ "text": "If you die while holding this stone, an ally can take a card from your loadout to place in their loadout or vault. After they take this knowledge, the stone crumbles.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Pass on knowledge",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "An ally takes a card from the fallen holder’s loadout into their loadout or vault; the stone crumbles.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Pass on knowledge",
+     "chatButton": "Pass on knowledge",
+     "roll": "Pass on knowledge",
+     "reportTitle": "{source} - Pass on knowledge"
+    }
+   }
+  ]
+ }
+}

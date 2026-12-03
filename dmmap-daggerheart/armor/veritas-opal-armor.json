@@ -1,0 +1,15 @@
+{
+ "id": "veritas-opal-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Veritas Opal Armor",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Truthseeking",
+  "text": "This armor glows when another creature within Close range tells a lie."
+ }
+}

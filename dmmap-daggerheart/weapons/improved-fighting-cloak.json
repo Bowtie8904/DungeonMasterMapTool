@@ -1,0 +1,38 @@
+{
+ "id": "improved-fighting-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Improved Fighting Cloak",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 2,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Padded",
+  "text": "+3 to damage thresholds"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 3
+     }
+    ]
+   }
+  ]
+ }
+}

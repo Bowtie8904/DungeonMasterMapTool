@@ -1,0 +1,7 @@
+{
+ "id": "gravewardens-bell",
+ "image": "/item-icons/lorc/ringing-bell.svg",
+ "name": "Gravewarden’s Bell",
+ "rarity": "Uncommon",
+ "text": "This bell rings when a ghost or undead creature moves within Far range of it."
+}

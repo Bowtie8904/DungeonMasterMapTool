@@ -1,0 +1,47 @@
+{
+ "id": "advanced-whip",
+ "image": "/item-icons/lorc/whip.svg",
+ "name": "Advanced Whip",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Startling",
+  "text": "Mark a Stress to crack the whip and force all adversaries within Melee range back to Close range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Startling",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Startling",
+     "chatButton": "Startling",
+     "roll": "Startling",
+     "reportTitle": "{source} - Startling"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "id": "cupbearers-bezoar",
+ "image": "/item-icons/lorc/stone-sphere.svg",
+ "name": "Cupbearer’s Bezoar",
+ "rarity": "Common",
+ "text": "You can swallow this bezoar to become immune to poisons until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Swallow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Poison Immunity",
+       "name": "Poison Immunity",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Immune to poisons until your next long rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Swallow",
+     "chatButton": "Swallow",
+     "roll": "Swallow",
+     "reportTitle": "{source} - Swallow"
+    }
+   }
+  ]
+ }
+}

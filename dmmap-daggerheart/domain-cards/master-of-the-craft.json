@@ -1,0 +1,9 @@
+{
+ "id": "master-of-the-craft",
+ "name": "Master of the Craft",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 9,
+ "recall": 0,
+ "text": "Gain a permanent +2 bonus to two of your Experiences or a permanent +3 bonus to one of your Experiences. Then place this card in your vault permanently."
+}

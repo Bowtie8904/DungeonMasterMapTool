@@ -1,0 +1,46 @@
+{
+ "id": "spiders-sting",
+ "image": "/item-icons/lorc/spider-web.svg",
+ "name": "Spider’s Sting",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Webslinger",
+  "text": "You can temporarily Restrain a target within Close range by succeeding on a Finesse Roll against them."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Webslinger: Restrain a target",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Finesse",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Webslinger: Restrain a target",
+     "chatButton": "Webslinger: Restrain a target",
+     "roll": "Webslinger: Restrain a target",
+     "reportTitle": "{source} - Webslinger: Restrain a target"
+    }
+   }
+  ]
+ }
+}

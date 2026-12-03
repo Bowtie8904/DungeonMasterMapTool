@@ -1,0 +1,11 @@
+{
+ "id": "advanced-leather-armor",
+ "image": "/item-icons/delapouite/leather-armor.svg",
+ "name": "Advanced Leather Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ }
+}

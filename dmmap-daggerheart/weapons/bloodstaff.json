@@ -1,0 +1,60 @@
+{
+ "id": "bloodstaff",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Bloodstaff",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d20",
+   "bonus": 12,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Painful",
+  "text": "Each time you make a successful attack, you must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-painful",
+    "label": "Painful: mark a Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "required",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Required for every successful attack.",
+    "texts": {
+     "name": "Painful",
+     "option": "Mark a Stress on each successful attack",
+     "applied": "{source} - Painful: mark a Stress"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "painful"
+    }
+   }
+  ]
+ }
+}

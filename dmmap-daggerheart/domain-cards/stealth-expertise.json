@@ -1,0 +1,66 @@
+{
+ "id": "stealth-expertise",
+ "name": "Stealth Expertise",
+ "cardType": "Ability",
+ "domain": "Midnight",
+ "level": 4,
+ "recall": 0,
+ "text": "When you roll with Fear while attempting to move unnoticed through a dangerous area, you can **mark a Stress** to roll with Hope instead.\n\nIf an ally within Close range is also attempting to move unnoticed and rolls with Fear, you can **mark a Stress** to change their result to a roll with Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Stealth Expertise",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Stealth Expertise",
+     "chatButton": "Stealth Expertise",
+     "roll": "Stealth Expertise"
+    }
+   },
+   {
+    "id": "trigger-hope",
+    "label": "Stealth Expertise: change Fear into Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "action",
+     "activation": "optional",
+     "audience": "any",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "rollOutcome",
+      "outcome": "hope"
+     }
+    ],
+    "description": "You or an ally within Close range rolling to move unnoticed through a dangerous area.",
+    "texts": {
+     "chatButton": "Stealth Expertise: change Fear into Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!contains(event.roll.tags, \"attack\")) && (event.roll.hasDuality && !event.roll.critical)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "id": "lantern-of-shadows",
+ "image": "/item-icons/lorc/lantern.svg",
+ "name": "Lantern of Shadows",
+ "rarity": "Rare",
+ "text": "While using this lantern, you can see through any illusions and see secret doors and passageways within Close range. When you roll with Fear or when the scene ends, the lantern extinguishes, and can’t be lit again until you take a long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-light",
+    "label": "Light the lantern",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lantern of Shadows",
+       "name": "Lantern of Shadows",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "See through illusions and see secret doors and passageways within Close range. The lantern goes out when you roll with Fear or the scene ends; remove this effect then."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Light the lantern",
+     "chatButton": "Light the lantern",
+     "roll": "Light the lantern",
+     "reportTitle": "{source} - Light the lantern"
+    }
+   }
+  ]
+ }
+}

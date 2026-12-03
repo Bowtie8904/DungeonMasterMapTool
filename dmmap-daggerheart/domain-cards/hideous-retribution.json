@@ -1,0 +1,77 @@
+{
+ "id": "hideous-retribution",
+ "name": "Hideous Retribution",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reaction",
+    "label": "Hideous Retribution reaction",
+    "trigger": {
+     "type": "action",
+     "offer": "allyDamage"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "reaction",
+      "trait": "spellcast",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Reaction",
+     "chatButton": "Hideous Retribution reaction",
+     "roll": "Hideous Retribution reaction",
+     "reportTitle": "{source} - Hideous Retribution reaction"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Successful reaction: Hideous Retribution damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Hideous Retribution:reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Successful reaction: Hideous Retribution damage",
+      "count": {
+       "expr": "max(0, actor.stats.proficiency)"
+      },
+      "sides": 6,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 2,
+ "recall": 2,
+ "text": "When an ally within Close range takes damage from a target you can see, you can make a reaction roll against the target using your Spellcast trait. On a success, **mark a Stress** to deal **d6** magic damage using your Proficiency."
+}

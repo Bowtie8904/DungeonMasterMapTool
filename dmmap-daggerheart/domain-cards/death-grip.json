@@ -1,0 +1,55 @@
+{
+ "id": "death-grip",
+ "name": "Death Grip",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-vines",
+    "label": "Successful Death Grip: vines damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 3,
+       "sides": 6,
+       "bonus": 2
+      },
+      "fixed": true,
+      "damageType": "physical"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Apply only to intervening adversaries who fail their Reaction Roll (13).",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Successful cast: vines damage",
+     "chatButton": "Successful Death Grip: vines damage",
+     "roll": "Successful Death Grip: vines damage",
+     "reportTitle": "{source} - Successful Death Grip: vines damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 4,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Close range and choose one of the following options:\n\n- You pull the target into Melee range or pull yourself into Melee range of them.\n- You constrict the target and force them to mark 2 Stress.\n- All adversaries between you and the target must succeed on a Reaction Roll (13) or be hit by vines, taking **3d6+2** physical damage.\nOn a success, vines reach out from your hands, causing the chosen effect and temporarily *Restraining* the target."
+}

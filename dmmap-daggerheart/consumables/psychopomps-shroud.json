@@ -1,0 +1,41 @@
+{
+ "id": "psychopomps-shroud",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Psychopomp’s Shroud",
+ "rarity": "Rare",
+ "text": "You can place this shroud over the corpse of a recently deceased creature. The creature’s spirit enters the shroud and becomes your spectral assistant until the next sunrise, when they pass through the veil of death and take the shroud with them.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Place over a corpse",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Spectral Assistant",
+       "name": "Spectral Assistant",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The creature’s spirit is your spectral assistant until the next sunrise, then passes on with the shroud."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Place over a corpse",
+     "chatButton": "Place over a corpse",
+     "roll": "Place over a corpse",
+     "reportTitle": "{source} - Place over a corpse"
+    }
+   }
+  ]
+ }
+}

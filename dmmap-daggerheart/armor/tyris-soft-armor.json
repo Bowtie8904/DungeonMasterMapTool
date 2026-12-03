@@ -1,0 +1,49 @@
+{
+ "id": "tyris-soft-armor",
+ "image": "/item-icons/lorc/armor-vest.svg",
+ "name": "Tyris Soft Armor",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 8,
+  "severe": 18
+ },
+ "feature": {
+  "name": "Quiet",
+  "text": "You gain a +2 bonus to rolls you make to move silently."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-quiet",
+    "label": "Move silently",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "texts": {
+     "name": "Quiet",
+     "option": "+2 to rolls to move silently",
+     "applied": "{source} - Move silently"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "quiet"
+    },
+    "condition": {
+     "expr": "(!contains(event.roll.tags, \"attack\"))"
+    }
+   }
+  ]
+ }
+}

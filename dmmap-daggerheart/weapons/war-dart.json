@@ -1,0 +1,44 @@
+{
+ "id": "war-dart",
+ "image": "/item-icons/delapouite/dart.svg",
+ "name": "War Dart",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Agility",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Versatile",
+  "text": "This weapon can also be used with these statistics—Agility, Melee, d8+5."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "alternate-profile-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponProfile",
+      "label": "Versatile",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": {
+       "count": 1,
+       "sides": 8,
+       "bonus": 5
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

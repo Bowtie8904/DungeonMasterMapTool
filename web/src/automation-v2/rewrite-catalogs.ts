@@ -1,4 +1,4 @@
-// Automation v2 task R3: rewrites every converting maintained-catalog source in `dmmap-daggerheart/*.json` as a v2
+// Automation v2 task R3: rewrites every converting maintained-catalog source in `dmmap-daggerheart/` as a v2
 // `rules` block. Since task M2 a file whose sources are all v2 gets the version-2 envelope (else it stays version 1). Run from `web`:
 //
 //   npm run automation:rewrite-catalogs            rewrite the catalogs and the v1 archive
@@ -16,11 +16,15 @@
 //   at the key's indentation and with the file's line endings), so the diff stays reviewable.
 // - A source that is v2 in the file without an archive record is hand-authored and never touched. To hand-edit a
 //   rewritten entry's v2 block, delete its archive record in the same commit; the script then leaves it alone.
+// - Task C1: each category is a folder with one file per entry. The rewrite works on the category's combined text (the entry
+//   files' own texts, `catalogText`) and writes back only the entry files whose text changed (and `_category.json` when the
+//   envelope version changes); archive and HELD_BACK keys keep the logical file name (`classes.json`).
 // Tests use `restoreV1Catalog` to rebuild the pre-R3 v1 catalogs for v1/v2 parity.
 
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadCatalogSources } from './catalog';
+import { applyChanges, catalogSources, changesFromCombinedText, combinedText, readCategoryFolder, type FileChange } from './catalog-folders';
 import { isObject } from './diagnostics';
 import { HOLD_BACK_RULES, holdBackRuleReason } from './hold-back';
 
@@ -280,8 +284,22 @@ export function replaceAutomationTexts(text: string, replacements: ReadonlyArray
   return result;
 }
 
+/**
+ * The maintained categories by their logical file names (`classes.json`), the keys of the archive and of `HELD_BACK`. Since task
+ * C1 each is a folder with one file per entry (catalog-folders.ts).
+ */
 export function catalogFiles(): string[] {
-  return readdirSync(CATALOG_DIRECTORY).filter(name => name.endsWith('.json')).sort();
+  return catalogSources(CATALOG_DIRECTORY).map(source => `${source.category}.json`);
+}
+
+/**
+ * A maintained category as one text: its folder's combined text (`combinedText`: the entry files' own texts in order), or an old
+ * single file's text. The rewrite edits this text and writes back only the entry files whose text changed.
+ */
+export function catalogText(file: string): string {
+  const source = catalogSources(CATALOG_DIRECTORY).find(item => `${item.category}.json` === file);
+  if (!source) throw new Error(`No maintained catalog ${file}`);
+  return source.kind === 'folder' ? combinedText(readCategoryFolder(source.path, source.category)) : readFileSync(source.path, 'utf8');
 }
 
 export function readArchive(): Archive {
@@ -304,7 +322,8 @@ export function renderArchive(archive: Archive): string {
 }
 
 export interface RewriteResult {
-  files: Array<{ file: string; before: string; after: string; rewritten: string[]; held: string[]; sources: number }>;
+  /** Per category: its text before and after (`catalogText`) and the files to write (entry files, `_category.json`). */
+  files: Array<{ file: string; before: string; after: string; rewritten: string[]; held: string[]; sources: number; changes: FileChange[] }>;
   archiveBefore: string;
   archiveAfter: string;
 }
@@ -312,12 +331,16 @@ export interface RewriteResult {
 export function planRewrite(): RewriteResult {
   const previous = readArchive();
   const archive: Archive = {};
-  const files = catalogFiles().map(file => {
-    const before = readFileSync(`${CATALOG_DIRECTORY}${file}`, 'utf8');
+  const files = catalogSources(CATALOG_DIRECTORY).map(source => {
+    const file = `${source.category}.json`;
+    const folder = source.kind === 'folder' ? readCategoryFolder(source.path, source.category) : undefined;
+    const before = folder ? combinedText(folder) : readFileSync(source.path, 'utf8');
     const result = rewriteCatalogText(file, before, previous[file]);
     archive[file] = result.archive;
     const sources = Object.values(result.archive).reduce((count, entry) => count + Object.keys(entry).length, 0);
-    return { file, before, after: result.text, rewritten: result.rewritten, held: result.held, sources };
+    const changes: FileChange[] = result.text === before ? [] : folder ? changesFromCombinedText(folder, result.text)
+      : [{ path: source.path, before, after: result.text }];
+    return { file, before, after: result.text, rewritten: result.rewritten, held: result.held, sources, changes };
   });
   const archiveBefore = existsSync(ARCHIVE_PATH) ? readFileSync(ARCHIVE_PATH, 'utf8') : '';
   const archiveAfter = renderArchive(archive);
@@ -337,7 +360,8 @@ export function main(argv: string[]): number {
     if (changed) stale++;
     console.log(`${item.file}: ${item.rewritten.length} entries / ${item.sources} sources as v2${changed ? (check ? ' (OUT OF DATE)' : ' (rewritten)') : ''}`);
     for (const held of item.held) console.log(`  held back: ${held}`);
-    if (changed && !check) writeFileSync(`${CATALOG_DIRECTORY}${item.file}`, item.after);
+    for (const change of item.changes) console.log(`  ${check ? 'out of date' : 'writes'}: ${change.path}`);
+    if (changed && !check) applyChanges(item.changes);
   }
   const archiveChanged = !sameText(plan.archiveBefore, plan.archiveAfter);
   if (archiveChanged) {

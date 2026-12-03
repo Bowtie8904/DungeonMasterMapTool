@@ -1,0 +1,53 @@
+{
+ "id": "i-am-your-shield",
+ "name": "I Am Your Shield",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "When an ally within Very Close range would take damage, you can **mark a Stress** to stand in the way and make yourself the target of the attack instead. When you take damage from this attack, you can mark any number of Armor Slots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "I Am Your Shield",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "I Am Your Shield",
+     "chatButton": "I Am Your Shield",
+     "roll": "I Am Your Shield"
+    }
+   },
+   {
+    "id": "mitigation-shield",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "I Am Your Shield",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "description": "Ally within Very Close range; mark a Stress to step in front.",
+    "texts": {
+     "option": "Take an ally's damage and mark any number of Armor Slots"
+    }
+   }
+  ]
+ }
+}

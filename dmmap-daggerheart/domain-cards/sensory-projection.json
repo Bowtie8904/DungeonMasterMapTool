@@ -1,0 +1,55 @@
+{
+ "id": "sensory-projection",
+ "name": "Sensory Projection",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 9,
+ "recall": 0,
+ "text": "Once per rest, make a **Spellcast Roll (15)**. On a success, drop into a vision that lets you clearly see and hear any place you have been before as though you are standing there in this moment. You can move freely in this vision and are not constrained by the physics or impediments of a physical body. This spell cannot be detected by mundane or magical means. You drop out of this vision upon taking damage or casting another spell.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "rest-use",
+    "label": "Sensory Projection",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Sensory Projection",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\")"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 15,
+   "spellcastCounter": "source"
+  }
+ }
+}

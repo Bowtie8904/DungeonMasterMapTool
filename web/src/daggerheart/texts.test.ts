@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
 import { applyReportLines, damageRollLabel, formatText, templatePlaceholders, validateCatalogTexts, validateTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import type { ActionDef } from '../automation-v2/v1-types';
+import { catalogFiles, liveCatalog } from '../catalog-fixtures';
 
 describe('formatText', () => {
   it('matches the shared conformance cases', () => {
@@ -32,7 +32,6 @@ describe('damageRollLabel', () => {
 
 describe('catalog button labels', () => {
   it('does not repeat the enclosing feature name on an action button', () => {
-    const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
     const checked: string[] = [];
     function check(value: unknown, path: string, owner = ''): void {
       if (Array.isArray(value)) { value.forEach((item, i) => check(item, `${path}[${i}]`, owner)); return; }
@@ -54,8 +53,8 @@ describe('catalog button labels', () => {
       }
       for (const [key, child] of Object.entries(record)) check(child, `${path}.${key}`, name);
     }
-    for (const file of readdirSync(directory).filter(name => name.endsWith('.json'))) {
-      check(JSON.parse(readFileSync(new URL(file, directory), 'utf8')), file);
+    for (const file of catalogFiles()) {
+      check(liveCatalog(file), file);
     }
     // The walk reads v1 actions; every v2 rewrite of the maintained catalogs (task K8: 92 left) leaves fewer of them.
     expect(checked.length).toBeGreaterThan(50);

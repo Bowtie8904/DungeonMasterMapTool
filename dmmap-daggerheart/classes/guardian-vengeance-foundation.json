@@ -1,0 +1,65 @@
+{
+ "id": "guardian-vengeance-foundation",
+ "name": "Guardian: Vengeance",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "Play the Vengeance if you want to strike down enemies who harm you or your allies.",
+ "parent": "Guardian",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "At Ease",
+   "text": "Gain an additional Stress slot.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "stress": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Revenge",
+   "text": "When an adversary within Melee range succeeds on an attack against you, you can **mark 2 Stress** to force the attacker to mark a Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Revenge",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       }
+      ],
+      "texts": {
+       "button": "Revenge",
+       "chatButton": "Revenge",
+       "roll": "Revenge"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

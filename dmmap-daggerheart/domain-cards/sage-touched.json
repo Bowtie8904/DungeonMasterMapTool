@@ -1,0 +1,118 @@
+{
+ "id": "sage-touched",
+ "name": "Sage-Touched",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Sage domain, gain the following benefits:\n\n- While you’re in a natural environment, you gain a +2 bonus to your Spellcast Rolls.\n- Once per rest, you can double your Agility or Instinct when making a roll that uses that trait. You must choose to do this before you roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "option-nature",
+    "label": "Sage-Touched: natural environment",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "nature"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Sage\") >= 4)"
+    }
+   },
+   {
+    "id": "option-agility",
+    "label": "Sage-Touched: double Agility",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.stats.traits.Agility"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "agility",
+     "optionValue": 0,
+     "selectionGroup": "sage-touched"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Sage\") >= 4)"
+    }
+   },
+   {
+    "id": "option-instinct",
+    "label": "Sage-Touched: double Instinct",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Instinct",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.stats.traits.Instinct"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "instinct",
+     "optionValue": 0,
+     "selectionGroup": "sage-touched"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Sage\") >= 4)"
+    }
+   }
+  ]
+ }
+}

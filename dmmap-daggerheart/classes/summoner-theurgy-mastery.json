@@ -1,0 +1,189 @@
+{
+ "id": "summoner-theurgy-mastery",
+ "name": "Summoner: Theurgy",
+ "kind": "subclass",
+ "parent": "Summoner",
+ "stage": "mastery",
+ "spellcastTrait": "Knowledge",
+ "domains": ["Blood", "Splendor"],
+ "text": "Call forth one Divine Manifestation.",
+ "features": [
+  {
+   "name": "Fourth Circle - Divine Manifestation",
+   "type": "subclass",
+   "text": "You can summon one Divine Manifestation at a time using your Fourth Circle.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-4",
+        "pool": "summoner-circle-4",
+        "access": "write"
+       },
+       {
+        "type": "bindPool",
+        "id": "summoner-hallowed-hope",
+        "pool": "summoner-hallowed-hope",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "summoner-circle-4",
+        "name": "Divine Manifestation"
+       }
+      ]
+     },
+     {
+      "id": "entity-summoned",
+      "trigger": {
+       "type": "event",
+       "event": "entities.summoned"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "summoner-hallowed-hope"
+        },
+        "amount": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hallowed Hope",
+   "type": "subclass",
+   "text": "When you summon a Divine Manifestation, place three extra Hope dice on this card. When you make an action or a reaction roll, you can roll and expend one Hope die from this card, along with your normal Hope die, and use the Hope die with the highest result. When there are no dice left on this card, the Divine Manifestation disappears.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-4",
+        "pool": "summoner-circle-4",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "summoner-hallowed-hope",
+        "label": "Extra Hope dice",
+        "initial": 0,
+        "pool": "summoner-hallowed-hope",
+        "max": 3,
+        "cardOnly": true
+       }
+      ]
+     },
+     {
+      "id": "option-hallowed-hope",
+      "label": "Hallowed Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-hallowed-hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
+      "texts": {
+       "option": "Roll and expend an extra Hope die; keep the higher Hope die"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "hallowed-hope"
+      },
+      "condition": {
+       "expr": "(resources[\"summoner-hallowed-hope\"] > 0)"
+      }
+     },
+     {
+      "id": "option-hallowed-hope-extra-hope-die",
+      "label": "Hallowed Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "contains(event.roll.tags, optionTag(\"hallowed-hope\")) && !contains(event.roll.tags, \"reroll\")"
+      },
+      "steps": [
+       {
+        "type": "dualityDice",
+        "operation": "extraDie",
+        "die": "hope"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "resources[\"summoner-hallowed-hope\"] <= 0"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "resource": "summoner-circle-4"
+          },
+          "operation": "set",
+          "amount": 0
+         },
+         {
+          "type": "report",
+          "text": "No extra Hope dice remain; the Divine Manifestation disappears."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+ "id": "gravity-arbalest",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Gravity Arbalest",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Magnetic",
+  "text": "When you make an attack with this weapon, you can spend a Hope to force all adversaries within Very Close range of the target to make a Reaction Roll (16). Creatures who fail must mark a Stress and are pulled into Melee range of the target."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-magnetic",
+    "label": "Magnetic: pull adversaries near the target",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Adversaries within Very Close range of the target make a Reaction Roll (16); those who fail mark a Stress and are pulled into Melee range of the target.",
+    "texts": {
+     "chatButton": "Magnetic: pull adversaries near the target"
+    }
+   }
+  ]
+ }
+}

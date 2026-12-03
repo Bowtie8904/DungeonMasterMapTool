@@ -1,0 +1,34 @@
+{
+ "id": "battle-monster",
+ "name": "Battle Monster",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 10,
+ "recall": 0,
+ "text": "When you make a successful attack against an adversary, you can **mark 4 Stress** to force the target to mark a number of Hit Points equal to the number of Hit Points you currently have marked instead of rolling for damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Battle Monster",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 4
+     }
+    ],
+    "texts": {
+     "button": "Battle Monster",
+     "chatButton": "Battle Monster",
+     "roll": "Battle Monster"
+    }
+   }
+  ]
+ }
+}

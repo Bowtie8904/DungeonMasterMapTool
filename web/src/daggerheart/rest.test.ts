@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import type { Automation } from '../automation-v2/v1-types';
 import { mockCharacter } from './data';
 import {
@@ -7,11 +6,12 @@ import {
 } from './rest';
 import { parseRestReport } from './rest-summary';
 import { convertV1Automation } from '../automation-v2/convert-v1';
+import { liveCatalog } from '../catalog-fixtures';
 
 const fixed = (n: number) => () => n;
 function rules(category: string, name: string): Automation {
   const file: { entries: Array<{ name: string; automation?: Automation; features?: Array<{ name: string; automation?: Automation }> }> } =
-    JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8'));
+    liveCatalog(category);
   const source = file.entries.flatMap((e) => [e, ...(e.features ?? [])]).find((e) => e.name === name);
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
   return structuredClone(source.automation);

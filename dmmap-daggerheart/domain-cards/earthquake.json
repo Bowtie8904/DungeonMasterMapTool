@@ -1,0 +1,64 @@
+{
+ "id": "earthquake",
+ "name": "Earthquake",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 9,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (16)**. Once per rest on a success, all targets within Very Far range who aren’t flying must make a Reaction Roll (18). Targets who fail take **3d10+8** physical damage and are temporarily *Vulnerable*. Targets who succeed take half damage.\n\nAdditionally, when you succeed on the Spellcast Roll, all terrain within Very Far range becomes difficult to move through and structures within this range might sustain damage or crumble.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Earthquake damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Earthquake",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Earthquake damage",
+      "count": 3,
+      "sides": 10,
+      "bonus": 8,
+      "damage": "physical",
+      "consequence": "physical damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 16
+  }
+ }
+}

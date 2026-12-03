@@ -1,0 +1,167 @@
+{
+ "id": "invisibility",
+ "name": "Invisibility",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 3,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (10)**. On a success, **mark a Stress** and choose yourself or an ally within Melee range to become *Invisible*. An *Invisible* creature can’t be seen except through magical means and attack rolls against them are made with disadvantage. Place a number of tokens on this card equal to your Spellcast trait. When the *Invisible* creature takes an action, spend a token from this card. After the action that spends the last token is resolved, the effect ends.\n\nYou can only hold Invisibility on one creature at a time.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "invisibility",
+      "label": "Invisibility tokens",
+      "initial": 0,
+      "pool": "invisibility"
+     }
+    ]
+   },
+   {
+    "id": "trigger-cast",
+    "label": "Choose Invisibility recipient",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Invisibility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "report",
+      "text": "Prepared {tokens} Invisibility tokens on the caster's card.",
+      "values": {
+       "tokens": {
+        "expr": "max(0, actor.stats.spellcast)"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "invisibility"
+      },
+      "operation": "set",
+      "amount": {
+       "expr": "max(0, actor.stats.spellcast)"
+      }
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Invisibility",
+         "name": "Invisibility",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+         "while": {
+          "expr": "resources[\"invisibility\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "invisibility",
+              "pool": "invisibility",
+              "access": "write",
+              "actor": "source",
+              "label": "Invisibility tokens"
+             }
+            ]
+           },
+           {
+            "id": "option-spend-token",
+            "label": "Invisibility: spend token",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "invisibility"
+              },
+              "amount": 1
+             }
+            ],
+            "description": "The effect ends after the last token.",
+            "texts": {
+             "option": "Spend an Invisibility token on this action roll"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "spend-token"
+            }
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Choose Invisibility recipient"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 10
+  }
+ }
+}

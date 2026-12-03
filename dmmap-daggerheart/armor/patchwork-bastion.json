@@ -1,0 +1,42 @@
+{
+ "id": "patchwork-bastion",
+ "image": "/item-icons/lorc/layered-armor.svg",
+ "name": "Patchwork Bastion",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 23
+ },
+ "feature": {
+  "name": "Field Repairs",
+  "text": "At the end of a rest, if you have at least 1 marked Armor Slot, clear 1 additional Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-recovery",
+    "label": "clear 1 more Armor Slot if any is marked",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "actor.tracks.armor.marked > 0"
+    }
+   }
+  ]
+ }
+}

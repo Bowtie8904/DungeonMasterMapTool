@@ -1,0 +1,32 @@
+{
+ "id": "mantle-of-the-pathfinder",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Mantle of the Pathfinder",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 10,
+  "severe": 26
+ },
+ "feature": {
+  "name": "Practical",
+  "text": "+1 to Instinct"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Instinct",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

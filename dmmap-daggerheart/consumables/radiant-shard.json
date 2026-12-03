@@ -1,0 +1,41 @@
+{
+ "id": "radiant-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Radiant Shard",
+ "rarity": "Rare",
+ "text": "When you shatter this shard of planar energy, it releases a burst of light that saturates the area within Far range. Until your next long rest, no spirit can enter this area and any environmental curses are suppressed.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shatter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Radiant Ward",
+       "name": "Radiant Ward",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Until your next long rest, no spirit can enter the area within Far range of where the shard burst, and environmental curses there are suppressed."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shatter",
+     "chatButton": "Shatter",
+     "roll": "Shatter",
+     "reportTitle": "{source} - Shatter"
+    }
+   }
+  ]
+ }
+}

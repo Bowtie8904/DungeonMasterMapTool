@@ -1,0 +1,14 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "transformations",
+ "label": "Transformations",
+ "order": [
+  "demigod",
+  "ghost",
+  "reanimated",
+  "shapeshifter",
+  "vampire",
+  "werewolf"
+ ]
+}

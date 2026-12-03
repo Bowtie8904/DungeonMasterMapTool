@@ -1,0 +1,85 @@
+{
+ "id": "book-of-ronin",
+ "name": "Book of Ronin",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 9,
+ "recall": 4,
+ "text": "***Transform:*** Make a **Spellcast Roll (15)**. On a success, transform into an inanimate object no larger than twice your normal size. You can remain in this shape until you take damage.\n\n***Eternal Enervation:*** Once per long rest, make a **Spellcast Roll** against a target within Close range. On a success, they become permanently *Vulnerable*. They can’t clear this condition by any means.",
+ "spells": [
+  {
+   "name": "Transform",
+   "text": "Make a **Spellcast Roll (15)**. On a success, transform into an inanimate object no larger than twice your normal size. You can remain in this shape until you take damage.",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "spellcastDifficulty": 15
+    }
+   }
+  },
+  {
+   "name": "Eternal Enervation",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-cast",
+      "label": "Eternal Enervation: Spellcast",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "requestRoll",
+        "action": "cast",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       },
+       {
+        "type": "report",
+        "text": "On success, the GM makes the chosen adversary permanently Vulnerable.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Spellcast",
+       "chatButton": "Eternal Enervation: Spellcast",
+       "roll": "Eternal Enervation: Spellcast",
+       "reportTitle": "{source} - Eternal Enervation: Spellcast"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   },
+   "text": "Once per long rest, make a **Spellcast Roll** against a target within Close range. On a success, they become permanently *Vulnerable*. They can’t clear this condition by any means."
+  }
+ ]
+}

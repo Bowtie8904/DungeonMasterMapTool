@@ -1,0 +1,15 @@
+{
+ "id": "burdenward-shell",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Burdenward Shell",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 8,
+  "severe": 19
+ },
+ "feature": {
+  "name": "Stress Sink",
+  "text": "When you would mark a Stress, you may mark an Armor Slot instead."
+ }
+}

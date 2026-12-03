@@ -1,0 +1,78 @@
+{
+ "id": "spellglass-mantle",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Spellglass Mantle",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Mirrorwoven",
+  "text": "Requires a Spellcasting trait; When you are hit with a magical attack, you may mark as many Armor Slots as you need to mitigate all damage of the attack. You may then mark an additional Armor Slot to reflect the spell back towards the attacker by making a Spellcast roll against their difficulty."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reflect",
+    "label": "Mirrorwoven: Spellcast roll to reflect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "requestRoll",
+      "action": "reflect",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty.",
+    "texts": {
+     "button": "Mirrorwoven: Spellcast roll to reflect",
+     "chatButton": "Mirrorwoven: Spellcast roll to reflect",
+     "roll": "Mirrorwoven: Spellcast roll to reflect",
+     "reportTitle": "{source} - Mirrorwoven: Spellcast roll to reflect"
+    }
+   },
+   {
+    "id": "mitigation-mirror",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Mirrorwoven",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "description": "Requires a Spellcasting trait; when hit with a magical attack.",
+    "texts": {
+     "name": "Mirrorwoven",
+     "option": "Mitigate all magic damage and reflect it"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

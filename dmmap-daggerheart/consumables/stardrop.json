@@ -1,0 +1,42 @@
+{
+ "id": "stardrop",
+ "image": "/item-icons/lorc/comet-spark.svg",
+ "name": "Stardrop",
+ "rarity": "Legendary",
+ "text": "You can use this stardrop to summon a hailstorm of comets that deals 8d20 physical damage to all targets within Very Far range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Summon comets: 8d20 physical damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 8,
+       "sides": 20
+      },
+      "fixed": true,
+      "damageType": "physical"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Summon comets: 8d20 physical damage",
+     "chatButton": "Summon comets: 8d20 physical damage",
+     "roll": "Summon comets: 8d20 physical damage",
+     "reportTitle": "{source} - Summon comets: 8d20 physical damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "id": "temporal-sanctuary",
+ "image": "/item-icons/delapouite/slumbering-sanctuary.svg",
+ "name": "Temporal Sanctuary",
+ "rarity": "Legendary",
+ "text": "A PC who takes a rest in the temporal sanctuary can choose an additional downtime move.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-sanctuary",
+    "label": "resting in the temporal sanctuary: +1 downtime move",
+    "trigger": {
+     "type": "event",
+     "event": "rest.started",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     }
+    ]
+   }
+  ]
+ }
+}

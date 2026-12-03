@@ -1,0 +1,47 @@
+{
+ "id": "clank",
+ "name": "Clank",
+ "text": "Clanks are sentient mechanical beings built from a variety of materials, including metal, wood, and stone.",
+ "features": [
+  {
+   "name": "Purposeful Design",
+   "text": "Decide who made you and for what purpose. At character creation, choose one of your Experiences that best aligns with this purpose and gain a permanent +1 bonus to it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "experienceBonus": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Efficient",
+   "text": "When you take a short rest, you can choose a long rest move instead of a short rest move.",
+   "automation": {
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "longMovesInShort": true
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

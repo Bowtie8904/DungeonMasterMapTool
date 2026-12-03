@@ -1,0 +1,22 @@
+{
+ "id": "grappler",
+ "image": "/item-icons/lorc/grapple.svg",
+ "name": "Grappler",
+ "tier": 1,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Hooked",
+  "text": "On a successful attack, you can pull the target into Melee range."
+ },
+ "starter": true
+}

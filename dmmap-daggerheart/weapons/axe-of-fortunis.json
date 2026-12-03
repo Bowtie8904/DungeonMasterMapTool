@@ -1,0 +1,65 @@
+{
+ "id": "axe-of-fortunis",
+ "image": "/item-icons/delapouite/magic-axe.svg",
+ "name": "Axe of Fortunis",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 8,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Lucky",
+  "text": "On a failed attack, you can mark a Stress to reroll your attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-lucky",
+    "label": "Lucky: reroll the failed attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality"
+     }
+    ],
+    "description": "Use only after a failed attack with this weapon.",
+    "texts": {
+     "chatButton": "Lucky: reroll the failed attack"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+    }
+   }
+  ]
+ }
+}

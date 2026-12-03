@@ -1,0 +1,85 @@
+{
+ "id": "goblin",
+ "name": "Goblin",
+ "text": "Goblins are small humanoids easily recognizable by their large eyes and massive membranous ears.",
+ "features": [
+  {
+   "name": "Surefooted",
+   "text": "You ignore disadvantage on Agility Rolls.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-surefooted",
+      "label": "Surefooted",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "ignoreDisadvantage"
+       }
+      ],
+      "texts": {
+       "option": "Ignore disadvantage on Agility rolls"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "surefooted"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Danger Sense",
+   "text": "Once per rest, **mark a Stress** to force an adversary to reroll an attack against you or an ally within Very Close range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Danger Sense",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Danger Sense",
+       "chatButton": "Danger Sense",
+       "roll": "Danger Sense"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

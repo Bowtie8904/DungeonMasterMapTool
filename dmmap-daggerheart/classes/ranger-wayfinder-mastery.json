@@ -1,0 +1,45 @@
+{
+ "id": "ranger-wayfinder-mastery",
+ "name": "Ranger: Wayfinder",
+ "kind": "subclass",
+ "domains": [
+  "Bone",
+  "Sage"
+ ],
+ "text": "Play the Wayfinder if you want to hunt your prey and strike with deadly force.",
+ "parent": "Ranger",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Apex Predator",
+   "text": "Before you make an attack roll against your *Focus*, you can **spend a Hope**. On a successful attack, you remove a Fear from the GM’s Fear pool.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Apex Predator",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Apex Predator",
+       "chatButton": "Apex Predator",
+       "roll": "Apex Predator"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

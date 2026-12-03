@@ -1,0 +1,21 @@
+{
+ "id": "platinum-estoc",
+ "image": "/item-icons/lorc/piercing-sword.svg",
+ "name": "Platinum Estoc",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Piercing",
+  "text": "Damage dealt with this weapon treats the target’s Major threshold as having a −2 penalty."
+ }
+}

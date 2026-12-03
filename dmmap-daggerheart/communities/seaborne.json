@@ -1,0 +1,116 @@
+{
+ "id": "seaborne",
+ "name": "Seaborne",
+ "text": "Being part of a seaborne community means you lived on or near a large body of water.",
+ "features": [
+  {
+   "name": "Know the Tide",
+   "text": "You can sense the ebb and flow of life. When you roll with Fear, place a token on this card. You can hold a number of tokens equal to your level. Before you make an action roll, you can spend any number of these tokens to gain a +1 bonus to the roll for each token spent. At the end of each session, clear all unspent tokens.",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "tide",
+        "label": "Tide",
+        "initial": {
+         "expr": "min(0, max(0, actor.level))"
+        },
+        "pool": "tide",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "reset": {
+         "per": "session",
+         "to": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": "option-tide",
+      "label": "Spend Tide token",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Tide tokens",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"tide\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "(1) * results.quantity"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "tide"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Spend Tide tokens for a bonus"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "tide"
+      }
+     },
+     {
+      "id": "trigger-gain",
+      "label": "Gain Tide token",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "tide"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Gain Tide token"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

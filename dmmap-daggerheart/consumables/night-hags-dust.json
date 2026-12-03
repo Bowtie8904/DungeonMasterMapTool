@@ -1,0 +1,44 @@
+{
+ "id": "night-hags-dust",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Night Hag’s Dust",
+ "rarity": "Uncommon",
+ "text": "You can blow this dust in an adversary’s face to prevent them from clearing Stress until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Blow in a face",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The adversary can’t clear Stress until your next long rest.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Blow in a face",
+     "chatButton": "Blow in a face",
+     "roll": "Blow in a face",
+     "reportTitle": "{source} - Blow in a face"
+    }
+   }
+  ]
+ }
+}

@@ -123,7 +123,7 @@ class AutomationBatchZ4Test {
     @Test
     void theHostsArmorClearsReadTheLiveArmorsRuleLikeV1sOverflowHope() throws Exception {
         JsonNode reservoir = null;
-        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "armor.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read("armor").path("entries"))
             if ("reservoir-plate".equals(entry.path("id").asText())) reservoir = entry;
         assertTrue(reservoir != null && reservoir.path("automation").has("rules"));
         for (int hope = 0; hope <= 6; hope++)

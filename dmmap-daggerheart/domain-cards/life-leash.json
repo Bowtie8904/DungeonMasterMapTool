@@ -1,0 +1,34 @@
+{
+ "id": "life-leash",
+ "name": "Life Leash",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 8,
+ "recall": 2,
+ "text": "**Spend a Hope** to allow yourself and a willing ally within Far range to redistribute marked Hit Points between the two of you. You then can’t target that ally again with Life Leash until you finish a rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Life Leash",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Life Leash",
+     "chatButton": "Life Leash",
+     "roll": "Life Leash"
+    }
+   }
+  ]
+ }
+}

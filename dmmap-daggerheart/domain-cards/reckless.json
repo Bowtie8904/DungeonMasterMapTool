@@ -1,0 +1,49 @@
+{
+ "id": "reckless",
+ "name": "Reckless",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 2,
+ "recall": 1,
+ "text": "**Mark a Stress** to gain advantage on an attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-use",
+    "label": "Reckless",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Advantage on an attack"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "use"
+    }
+   }
+  ]
+ }
+}

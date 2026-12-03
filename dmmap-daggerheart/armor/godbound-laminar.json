@@ -1,0 +1,57 @@
+{
+ "id": "godbound-laminar",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Godbound Laminar",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Divine",
+  "text": "When you mark an Armor Slot, gain a Hope."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-divine",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Divine",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1,
+      "as": "hopeGained"
+     },
+     {
+      "type": "report",
+      "text": "Divine: gained {gained} Hope.",
+      "values": {
+       "gained": {
+        "expr": "results.hopeGained"
+       }
+      }
+     }
+    ],
+    "description": "When you mark an Armor Slot.",
+    "texts": {
+     "name": "Divine",
+     "option": "Gain a Hope"
+    }
+   }
+  ]
+ }
+}

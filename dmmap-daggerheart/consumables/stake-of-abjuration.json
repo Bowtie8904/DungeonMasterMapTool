@@ -1,0 +1,41 @@
+{
+ "id": "stake-of-abjuration",
+ "image": "/item-icons/delapouite/heart-stake.svg",
+ "name": "Stake of Abjuration",
+ "rarity": "Rare",
+ "text": "You can hammer this stake into the ground and make a proclamation. Until your next rest, a creature within Far range of the stake who transgresses that proclamation must mark a Stress. The stake lasts until your next rest, then it shatters.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Hammer in and proclaim",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Stake of Abjuration",
+       "name": "Stake of Abjuration",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until your next rest, a creature within Far range of the stake who transgresses your proclamation must mark a Stress."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Hammer in and proclaim",
+     "chatButton": "Hammer in and proclaim",
+     "roll": "Hammer in and proclaim",
+     "reportTitle": "{source} - Hammer in and proclaim"
+    }
+   }
+  ]
+ }
+}

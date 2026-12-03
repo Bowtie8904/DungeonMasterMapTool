@@ -1,0 +1,67 @@
+{
+ "id": "colossus-frame",
+ "image": "/item-icons/delapouite/robot-leg.svg",
+ "name": "Colossus Frame",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 14,
+  "severe": 33
+ },
+ "feature": {
+  "name": "Juggernaut",
+  "text": "-1 Evasion; -1 Agility; If you are restrained, you can mark an Armor Slot to break free."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Juggernaut",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Juggernaut",
+     "chatButton": "Juggernaut",
+     "roll": "Juggernaut",
+     "reportTitle": "{source} - Juggernaut"
+    }
+   }
+  ]
+ }
+}

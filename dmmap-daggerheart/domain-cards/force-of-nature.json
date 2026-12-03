@@ -1,0 +1,144 @@
+{
+ "id": "force-of-nature",
+ "name": "Force of Nature",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 10,
+ "recall": 2,
+ "text": "**Mark a Stress** to transform into a hulking nature spirit, gaining the following benefits:\n\n- When you succeed on an attack or Spellcast Roll, gain a +10 bonus to the damage roll.\n- When you deal enough damage to defeat a creature within Close range, you absorb them and clear an Armor Slot.\n- You can’t be *Restrained*.\nBefore you make an action roll, you must **spend a Hope**. If you can’t, you revert to your normal form.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Force of Nature",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Force of Nature",
+       "name": "Force of Nature",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Cannot be Restrained. Spend Hope before every action or revert. Clear Armor only when defeating a creature within Close range.",
+       "ends": [
+        {
+         "event": "action.used",
+         "unlessOption": "maintain"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Force of Nature damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 10
+           }
+          ],
+          "description": "While transformed.",
+          "texts": {
+           "option": "+10 to damage on a successful attack or Spellcast Roll",
+           "applied": "{source} - Force of Nature damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          }
+         },
+         {
+          "id": "option-maintain",
+          "label": "Maintain Force of Nature",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           }
+          ],
+          "description": "Required before each action roll; otherwise you revert.",
+          "texts": {
+           "name": "Force of Nature",
+           "option": "Spend a Hope to keep your nature-spirit form",
+           "applied": "{source} - Maintain Force of Nature"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "maintain"
+          }
+         },
+         {
+          "id": "trigger-absorb",
+          "label": "Defeated creature within Close: clear Armor",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+             "track": "armor"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "chatButton": "Defeated creature within Close: clear Armor"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Force of Nature",
+     "chatButton": "Force of Nature",
+     "roll": "Force of Nature"
+    }
+   }
+  ]
+ }
+}

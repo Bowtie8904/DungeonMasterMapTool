@@ -1,0 +1,21 @@
+{
+ "id": "rime-scepter",
+ "image": "/item-icons/delapouite/winged-scepter.svg",
+ "name": "Rime Scepter",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Freezing",
+  "text": "When an attack from this weapon causes a target to mark 2 or more HP, they become temporarily Restrained."
+ }
+}

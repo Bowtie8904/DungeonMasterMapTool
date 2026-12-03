@@ -1,0 +1,208 @@
+{
+ "id": "vitality",
+ "name": "Vitality",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 5,
+ "recall": 0,
+ "text": "When you choose this card, permanently gain two of the following benefits:\n\n- One Stress slot\n- One Hit Point slot\n- +2 bonus to your damage thresholds\nThen place this card in your vault permanently.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-choose",
+    "label": "Choose two permanent benefits",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "count(state.vitalityBenefits) == 0 && !hasEffect(\"Vitality\")"
+      },
+      "unavailable": "Vitality has already been used permanently."
+     },
+     {
+      "type": "choose",
+      "prompt": "Choose exactly two distinct benefits.",
+      "options": [
+       {
+        "id": "hp",
+        "label": "One Hit Point slot"
+       },
+       {
+        "id": "stress",
+        "label": "One Stress slot"
+       },
+       {
+        "id": "thresholds",
+        "label": "+2 bonus to your damage thresholds"
+       }
+      ],
+      "min": 2,
+      "max": 2,
+      "as": "benefits"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"thresholds\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vitality",
+         "name": "Vitality",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits."
+        },
+        "as": "vitality"
+       },
+       {
+        "type": "grant",
+        "stat": "hp",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.vitality"
+        }
+       },
+       {
+        "type": "grant",
+        "stat": "stress",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.vitality"
+        }
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"stress\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vitality",
+         "name": "Vitality",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Permanent benefits: +1 HP slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+         "automation": {
+          "rules": [
+           {
+            "id": "thresholds",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "as": "vitality"
+       },
+       {
+        "type": "grant",
+        "stat": "hp",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.vitality"
+        }
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"hp\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vitality",
+         "name": "Vitality",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.",
+         "automation": {
+          "rules": [
+           {
+            "id": "thresholds",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "as": "vitality"
+       },
+       {
+        "type": "grant",
+        "stat": "stress",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.vitality"
+        }
+       }
+      ]
+     },
+     {
+      "type": "moveCard",
+      "operation": "vault",
+      "permanent": true
+     }
+    ],
+    "texts": {
+     "button": "Choose two permanent benefits",
+     "chatButton": "Choose two permanent benefits",
+     "roll": "Choose two permanent benefits",
+     "reportTitle": "{source} - Choose two permanent benefits"
+    }
+   },
+   {
+    "id": "vitality-state",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "state",
+      "id": "vitalityBenefits",
+      "valueType": {
+       "array": "string",
+       "maxItems": 3
+      },
+      "initial": []
+     }
+    ]
+   }
+  ]
+ }
+}

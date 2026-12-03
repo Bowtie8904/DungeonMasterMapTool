@@ -1,0 +1,85 @@
+{
+ "id": "potion-of-spiraling-vision",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Potion of Spiraling Vision",
+ "rarity": "Rare",
+ "text": "Once per scene until your next rest, when you make a roll with your Duality Dice, you can mark a Stress to postpone the result and roll again, using the postponed result for your next roll. If you fail to use the postponed result in the scene, you permanently lose a Stress slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Spiraling Vision",
+       "name": "Spiraling Vision",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Once per scene until your next rest, when you make a roll with your Duality Dice, you can mark a Stress to postpone the result and roll again, using the postponed result for your next roll. If you fail to use the postponed result in the scene, you permanently lose a Stress slot.",
+       "automation": {
+        "rules": [
+         {
+          "id": "limits",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "counter",
+            "id": "action-postpone",
+            "max": 1,
+            "per": "scene"
+           }
+          ]
+         },
+         {
+          "id": "action-postpone",
+          "label": "Postpone a Duality result",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           },
+           {
+            "type": "use",
+            "counter": "action-postpone"
+           }
+          ],
+          "texts": {
+           "button": "Postpone a Duality result",
+           "chatButton": "Postpone a Duality result",
+           "roll": "Postpone a Duality result",
+           "reportTitle": "{source} - Postpone a Duality result"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

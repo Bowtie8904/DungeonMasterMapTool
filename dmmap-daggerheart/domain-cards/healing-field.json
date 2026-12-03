@@ -1,0 +1,130 @@
+{
+ "id": "healing-field",
+ "name": "Healing Field",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 4,
+ "recall": 2,
+ "text": "Once per long rest, you can conjure a field of healing plants around you. Everywhere within Close range of you bursts to life with vibrant nature, allowing you and all allies in the area to clear a Hit Point.\n\n**Spend 2 Hope** to allow you and all allies to clear 2 Hit Points instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-base",
+    "label": "Healing Field: clear 1 HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear 1 HP",
+     "chatButton": "Healing Field: clear 1 HP",
+     "roll": "Healing Field: clear 1 HP"
+    },
+    "invite": {
+     "rules": [
+      "action-base-claim-heal-one"
+     ]
+    }
+   },
+   {
+    "id": "action-upgrade",
+    "label": "Healing Field: clear 2 HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Clear 2 HP",
+     "chatButton": "Healing Field: clear 2 HP",
+     "roll": "Healing Field: clear 2 HP"
+    },
+    "invite": {
+     "rules": [
+      "action-upgrade-claim-heal-two"
+     ]
+    }
+   },
+   {
+    "id": "action-base-claim-heal-one",
+    "label": "Within Close range: clear 1 HP",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ]
+   },
+   {
+    "id": "action-upgrade-claim-heal-two",
+    "label": "Within Close range: clear 2 HP",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     }
+    ]
+   }
+  ]
+ }
+}

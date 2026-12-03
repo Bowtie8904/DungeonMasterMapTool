@@ -1,0 +1,42 @@
+{
+ "id": "jar-of-lost-voices",
+ "image": "/item-icons/lorc/skull-in-jar.svg",
+ "name": "Jar of Lost Voices",
+ "rarity": "Rare",
+ "text": "You can open this jar to release a deafening echo of voices for a number of minutes equal to your Instinct. Creatures within Far range unprepared for the sound take 6d8 magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Open the jar: 6d8 magic damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 6,
+       "sides": 8
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Open the jar: 6d8 magic damage",
+     "chatButton": "Open the jar: 6d8 magic damage",
+     "roll": "Open the jar: 6d8 magic damage",
+     "reportTitle": "{source} - Open the jar: 6d8 magic damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "on-the-brink",
+ "name": "On the Brink",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 9,
+ "recall": 1,
+ "text": "When you have 2 or fewer Hit Points unmarked, you don’t take Minor damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-brink",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "On the Brink",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hp.max - actor.tracks.hp.marked <= 2"
+      },
+      "unavailable": "Only with 2 or fewer HP unmarked"
+     },
+     {
+      "type": "damageGate",
+      "gate": "severity",
+      "severity": [
+       "minor"
+      ]
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "description": "With 2 or fewer Hit Points unmarked.",
+    "texts": {
+     "option": "Don't take Minor damage"
+    }
+   }
+  ]
+ }
+}

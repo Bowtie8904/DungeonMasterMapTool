@@ -1,0 +1,230 @@
+{
+ "id": "witch-hedge-foundation",
+ "name": "Witch: Hedge",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Dread"
+ ],
+ "text": "Play the Hedge if you want to use your craft to empower yourself and your party.",
+ "parent": "Witch",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Herbal Remedies",
+   "text": "When you or an ally in the scene clears 1 or more Hit Points or Stress as the result of using a consumable, increase the number cleared by 1.",
+   "type": "subclass"
+  },
+  {
+   "name": "Enchanted Talisman",
+   "text": "Once per rest, you can imbue a small item with your protective essence. ** Spend any number of Hope **to place an equal number of tokens on this card. When the person holding the talisman takes damage, spend a token to reduce the number of Hit Points they mark by one. Clear all tokens from this card when you take a rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "enchanted-talisman",
+        "label": "Tokens",
+        "initial": 0,
+        "pool": "enchanted-talisman",
+        "reset": {
+         "per": "rest"
+        },
+        "cardOnly": true,
+        "while": {
+         "expr": "hasEffect(\"Enchanted Talisman source\")"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Imbue talisman",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Hope to spend",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough Hope",
+        "submit": "Imbue talisman"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "resource": "enchanted-talisman"
+        },
+        "operation": "set",
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Enchanted Talisman source",
+         "name": "Enchanted Talisman source",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "linked": {
+          "to": "itemHolder",
+          "item": {
+           "name": "Enchanted Talisman",
+           "image": "/item-icons/lorc/gem-pendant.svg",
+           "note": "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted."
+          },
+          "effect": {
+           "key": "Enchanted Talisman benefits",
+           "name": "Enchanted Talisman benefits",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Protective essence from the talisman's creator. Spend tokens from the creator's Enchanted Talisman pool to reduce HP marked by one per token. Expires when the creator rests or this pool is depleted.",
+           "automation": {
+            "rules": [
+             {
+              "id": "pool-bindings",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "bindPool",
+                "id": "enchanted-talisman",
+                "pool": "enchanted-talisman",
+                "access": "write",
+                "actor": "source",
+                "label": "Talisman tokens"
+               }
+              ]
+             },
+             {
+              "id": "mitigation-protect",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional"
+              },
+              "label": "Enchanted Talisman",
+              "steps": [
+               {
+                "type": "requestAmount",
+                "prompt": "How many to spend",
+                "min": 1,
+                "max": 20,
+                "as": "quantity",
+                "inline": true,
+                "costSuffix": " each"
+               },
+               {
+                "type": "spend",
+                "resource": {
+                 "resource": "enchanted-talisman"
+                },
+                "amount": 1
+               },
+               {
+                "type": "damageGate",
+                "gate": "markingHp"
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "markedHp",
+                "amount": -1
+               }
+              ],
+              "description": "Spend this talisman's tokens to reduce HP marked by one per token."
+             }
+            ]
+           }
+          }
+         },
+         "while": {
+          "expr": "resources[\"enchanted-talisman\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "enchanted-talisman",
+              "pool": "enchanted-talisman",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} tokens.",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Imbue talisman",
+       "chatButton": "Imbue talisman",
+       "roll": "Imbue talisman"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

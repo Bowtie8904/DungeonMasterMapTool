@@ -1,0 +1,44 @@
+{
+ "id": "bogglass-reed",
+ "image": "/item-icons/delapouite/plant-roots.svg",
+ "name": "Bogglass Reed",
+ "rarity": "Rare",
+ "text": "Once per rest, while holding this reed, you can take the spotlight when the GM spends a Fear. Craftinto: ChronoQuill.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,130 @@
+{
+ "id": "true-vision-serum",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "True Vision Serum",
+ "rarity": "Legendary",
+ "text": "For the scene, you can’t be fooled by lies, illusions, or deceptions, can see invisible creatures, and have advantage on rolls to notice physical and magical traps. However, you must mark 2 Stress to attempt to lie and have disadvantage on any rolls to succeed with lying.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "True Vision",
+       "name": "True Vision",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, you can’t be fooled by lies, illusions or deceptions, can see invisible creatures and have advantage on rolls to notice physical and magical traps. You must mark 2 Stress to attempt to lie and have disadvantage on rolls to succeed with lying.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-lie",
+          "label": "Attempt to lie",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 2
+           }
+          ],
+          "texts": {
+           "button": "Attempt to lie",
+           "chatButton": "Attempt to lie",
+           "roll": "Attempt to lie",
+           "reportTitle": "{source} - Attempt to lie"
+          }
+         },
+         {
+          "id": "option-notice",
+          "label": "True Vision",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "You must mark 2 Stress to attempt to lie.",
+          "texts": {
+           "option": "Advantage to notice physical and magical traps",
+           "applied": "{source} - True Vision"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "notice"
+          }
+         },
+         {
+          "id": "option-lie",
+          "label": "True Vision: lying",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "disadvantage"
+           }
+          ],
+          "description": "For the scene.",
+          "texts": {
+           "name": "True Vision",
+           "option": "Disadvantage on rolls to succeed with lying",
+           "applied": "{source} - True Vision: lying"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "lie"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

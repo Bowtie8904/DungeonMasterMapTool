@@ -1,0 +1,17 @@
+{
+ "id": "legendary-rope-dart",
+ "image": "/item-icons/delapouite/rope-dart.svg",
+ "name": "Legendary Rope Dart",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "improved-spear",
+ "image": "/item-icons/lorc/spears.svg",
+ "name": "Improved Spear",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

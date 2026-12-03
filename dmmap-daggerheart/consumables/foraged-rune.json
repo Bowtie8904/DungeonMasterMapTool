@@ -1,0 +1,104 @@
+{
+ "id": "foraged-rune",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Foraged Arcane Rune",
+ "rarity": "Foraged",
+ "text": "Add +2 to one Spellcast Roll.",
+ "foraged": true,
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use rune",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Foraged Arcane Rune",
+       "name": "Foraged Arcane Rune",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "spellcast",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready - already used up"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           },
+           {
+            "type": "removeEffect",
+            "key": "Foraged Arcane Rune"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use rune",
+     "chatButton": "Use rune",
+     "roll": "Use rune",
+     "reportTitle": "{source} - Use rune"
+    }
+   },
+   {
+    "id": "option-use",
+    "label": "Use foraged arcane rune",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Foraged Arcane Rune",
+     "option": "+2 to a Spellcast Roll",
+     "applied": "{source} - Use foraged arcane rune"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "use"
+    }
+   }
+  ]
+ }
+}

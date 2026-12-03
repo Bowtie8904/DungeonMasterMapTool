@@ -1,0 +1,193 @@
+{
+ "id": "brawler",
+ "name": "Brawler",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "As a brawler, you’ve honed your body into a lethal weapon, allowing you to deliverpowerful strikes that intimidate your foes.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Square Up",
+   "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Square Up",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Square Up",
+       "chatButton": "Square Up",
+       "roll": "Square Up"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "I Am The Weapon",
+   "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "unarmed-weapon",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "unarmedTrait",
+        "valueType": "string",
+        "initial": {
+         "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+        }
+       },
+       {
+        "type": "generatedWeapon",
+        "name": "Brawler's Strike",
+        "slot": "Primary",
+        "range": "Melee",
+        "damage": "d8+d6",
+        "damageType": "phys",
+        "hands": 2,
+        "tier": 1,
+        "trait": {
+         "state": "unarmedTrait"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "evasion",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Combo Strike",
+   "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "focus",
+        "pool": "focus",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "option-stress",
+      "label": "Combo Strike",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "combo": true
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "After a successful Melee weapon attack.",
+      "texts": {
+       "option": "Start a combo strike after damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "stress"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
+     },
+     {
+      "id": "option-focus",
+      "label": "Flow State: Combo Strike",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "combo": true
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "focus"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "After a successful Melee weapon attack.",
+      "texts": {
+       "option": "Start a combo strike by spending Focus"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "focus"
+      },
+      "condition": {
+       "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

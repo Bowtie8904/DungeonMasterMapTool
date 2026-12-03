@@ -1,0 +1,17 @@
+{
+ "id": "advanced-shortstaff",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Advanced Shortstaff",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

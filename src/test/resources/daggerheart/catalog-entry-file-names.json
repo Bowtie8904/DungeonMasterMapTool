@@ -1,0 +1,175 @@
+{
+ "note": "Task C1: the catalog folder naming and order rules, shared by the host (CatalogFolders.java, CatalogFoldersTest) and the Node tooling (catalog-folders.ts, catalog-folders.test.ts). stems: ids assigned in this order to an empty folder give these entry file stems. order: the combined-list order of a folder's entry files for this _category.json order.",
+ "stems": [
+  {
+   "ids": [
+    "torch",
+    "Torch",
+    "TORCH"
+   ],
+   "stems": [
+    "torch",
+    "Torch-2",
+    "TORCH-3"
+   ]
+  },
+  {
+   "ids": [
+    "con",
+    "CON",
+    "nul",
+    "Com1",
+    "lpt9",
+    "aux",
+    "prn",
+    "com0"
+   ],
+   "stems": [
+    "con_",
+    "CON_-2",
+    "nul_",
+    "Com1_",
+    "lpt9_",
+    "aux_",
+    "prn_",
+    "com0_"
+   ]
+  },
+  {
+   "ids": [
+    "con_",
+    "con"
+   ],
+   "stems": [
+    "con_",
+    "con_-2"
+   ]
+  },
+  {
+   "ids": [
+    "console",
+    "lpt10"
+   ],
+   "stems": [
+    "console",
+    "lpt10"
+   ]
+  },
+  {
+   "ids": [
+    "_category",
+    "_Category"
+   ],
+   "stems": [
+    "_category_",
+    "_Category_-2"
+   ]
+  },
+  {
+   "ids": [
+    "a.b",
+    "a b",
+    "a_b",
+    "a:b",
+    "a/b\\c*?\"<>|"
+   ],
+   "stems": [
+    "a_b",
+    "a_b-2",
+    "a_b-3",
+    "a_b-4",
+    "a_b_c______"
+   ]
+  },
+  {
+   "ids": [
+    "",
+    "é",
+    "😀",
+    "x-2",
+    "x",
+    "x"
+   ],
+   "stems": [
+    "entry",
+    "_",
+    "_-2",
+    "x-2",
+    "x",
+    "x-3"
+   ]
+  },
+  {
+   "ids": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   ],
+   "stems": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-2"
+   ]
+  }
+ ],
+ "order": [
+  {
+   "order": [
+    "b",
+    "a",
+    "missing",
+    "b"
+   ],
+   "files": [
+    "a",
+    "b",
+    "Zed",
+    "apple",
+    "_x"
+   ],
+   "expected": [
+    "b",
+    "a",
+    "_x",
+    "apple",
+    "Zed"
+   ]
+  },
+  {
+   "order": null,
+   "files": [
+    "b",
+    "B2",
+    "a"
+   ],
+   "expected": [
+    "a",
+    "b",
+    "B2"
+   ]
+  },
+  {
+   "order": "not a list",
+   "files": [
+    "b",
+    "a"
+   ],
+   "expected": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "order": [
+    1,
+    "a"
+   ],
+   "files": [
+    "b",
+    "a"
+   ],
+   "expected": [
+    "a",
+    "b"
+   ]
+  }
+ ]
+}

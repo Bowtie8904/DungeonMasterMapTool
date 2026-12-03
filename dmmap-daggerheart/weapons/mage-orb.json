@@ -1,0 +1,38 @@
+{
+ "id": "mage-orb",
+ "image": "/item-icons/lorc/crystal-ball.svg",
+ "name": "Mage Orb",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Powerful",
+  "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 1,
+      "dropLowest": 1
+     }
+    ]
+   }
+  ]
+ }
+}

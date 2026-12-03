@@ -1,0 +1,17 @@
+{
+ "id": "improved-scimitar",
+ "image": "/item-icons/lorc/croc-sword.svg",
+ "name": "Improved Scimitar",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

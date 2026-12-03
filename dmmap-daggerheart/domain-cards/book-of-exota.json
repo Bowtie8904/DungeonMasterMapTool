@@ -1,0 +1,222 @@
+{
+ "id": "book-of-exota",
+ "name": "Book of Exota",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 4,
+ "recall": 3,
+ "text": "***Repudiate:*** You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided.\n\n***Create Construct:*** **Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage.",
+ "spells": [
+  {
+   "name": "Repudiate",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-reaction",
+      "label": "Repudiate: Spellcast Reaction",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "reaction",
+        "trait": "spellcast",
+        "reaction": true,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Spellcast Reaction",
+       "chatButton": "Repudiate: Spellcast Reaction",
+       "roll": "Repudiate: Spellcast Reaction",
+       "reportTitle": "{source} - Repudiate: Spellcast Reaction"
+      }
+     },
+     {
+      "id": "trigger-stop",
+      "label": "Successful Repudiate: stop effect",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:featureAction:card:Book of Exota/Repudiate:reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "Stop the magical effect and avoid its consequences; the GM applies the interruption.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   },
+   "text": "You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided."
+  },
+  {
+   "name": "Create Construct",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-summon",
+      "label": "Create Construct",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Create Construct",
+         "name": "Create Construct",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Shares your current Evasion and traits. Dismiss it when the construct takes any damage."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Create Construct",
+       "chatButton": "Create Construct",
+       "roll": "Create Construct",
+       "reportTitle": "{source} - Create Construct"
+      }
+     },
+     {
+      "id": "action-command",
+      "label": "Construct command: Spellcast",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Create Construct\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "requestRoll",
+        "action": "command",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Construct command: Spellcast",
+       "chatButton": "Construct command: Spellcast",
+       "roll": "Construct command: Spellcast",
+       "reportTitle": "{source} - Construct command: Spellcast"
+      }
+     },
+     {
+      "id": "action-end",
+      "label": "Construct damaged or dismissed",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Create Construct\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "removeEffect",
+        "key": "Create Construct"
+       }
+      ],
+      "texts": {
+       "button": "Construct damaged or dismissed",
+       "chatButton": "Construct damaged or dismissed",
+       "roll": "Construct damaged or dismissed",
+       "reportTitle": "{source} - Construct damaged or dismissed"
+      }
+     },
+     {
+      "id": "trigger-damage",
+      "label": "Construct attack damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:featureAction:card:Book of Exota/Create Construct:command",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Construct attack damage",
+        "count": 2,
+        "sides": 10,
+        "bonus": 3,
+        "damage": "physical",
+        "consequence": "physical damage. Only when this command makes the construct attack.",
+        "action": "damage"
+       }
+      ],
+      "description": "Only when this command makes the construct attack.",
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Create Construct\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   },
+   "text": "**Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage."
+  }
+ ]
+}

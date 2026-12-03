@@ -65,7 +65,8 @@ function migrated(sheet: Row) {
   roots.push(root);
   const catalogs = join(root, 'dmmap-daggerheart');
   mkdirSync(catalogs, { recursive: true });
-  for (const category of CATEGORIES) cpSync(join(CATALOG_DIRECTORY, `${category}.json`), join(catalogs, `${category}.json`));
+  // Task C1: the shipped catalogs as category folders, one file per entry.
+  for (const category of CATEGORIES) cpSync(join(CATALOG_DIRECTORY, category), join(catalogs, category), { recursive: true });
   const campaigns = join(root, 'dmmap-campaigns');
   mkdirSync(join(campaigns, 'camp', 'sheets'), { recursive: true });
   writeFileSync(join(campaigns, 'camp', 'campaign.json'), JSON.stringify({ id: 'camp', name: 'Camp', system: 'Daggerheart',

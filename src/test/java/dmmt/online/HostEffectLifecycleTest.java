@@ -110,7 +110,7 @@ class HostEffectLifecycleTest {
 
     /** The live v2 Night's Glamour effect (witch-moon-foundation, released by task L2c) and its archived v1 definition. */
     private static ObjectNode glamour(java.nio.file.Path folder, String id) throws Exception {
-        JsonNode catalog = MAPPER.readTree(folder.resolve("classes.json").toFile());
+        JsonNode catalog = LiveCatalogs.read(folder, "classes");
         java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(catalog));
         while (!queue.isEmpty()) {
             JsonNode node = queue.poll();

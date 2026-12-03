@@ -1,0 +1,41 @@
+{
+ "id": "aetherflower-tea",
+ "image": "/item-icons/delapouite/teapot-leaves.svg",
+ "name": "Aetherflower Tea",
+ "rarity": "Uncommon",
+ "text": "Until your next rest, you can detect the presence of magic as a faint aura around visible objects within Very Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Magic Sense",
+       "name": "Magic Sense",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until your next rest, you detect the presence of magic as a faint aura around visible objects within Very Close range."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

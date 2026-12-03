@@ -1,0 +1,78 @@
+{
+ "id": "shrug-it-off",
+ "name": "Shrug It Off",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 7,
+ "recall": 1,
+ "text": "When you would take damage, you can **mark a Stress** to reduce the severity of the damage by one threshold. When you do, roll a **d6**. On a result of 3 or lower, place this card in your vault.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shrug It Off",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shrug It Off",
+     "chatButton": "Shrug It Off",
+     "roll": "Shrug It Off"
+    }
+   },
+   {
+    "id": "mitigation-shrug",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Shrug It Off",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "severity",
+      "amount": 1
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "Shrug It Off: rolled {total} (on 3 or lower, place this card in your vault)",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "description": "Roll a d6; on a 3 or lower, place this card in your vault.",
+    "texts": {
+     "option": "Reduce damage severity by one threshold"
+    }
+   }
+  ]
+ }
+}

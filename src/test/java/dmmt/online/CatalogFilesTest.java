@@ -95,7 +95,8 @@ class CatalogFilesTest {
 
         var missing = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items"));
         assertEquals(404, missing.status());
-        assertTrue(missing.getMessage().startsWith("items.json is missing."), missing.getMessage());
+        assertTrue(missing.getMessage().startsWith("The items catalog is missing."), missing.getMessage());
+        // An old single file that is not valid JSON is not converted and is reported as before.
         Files.writeString(temp.resolve("items.json"), "{\n  \"entries\": [\n    {\"id\": \"one\",}\n  ]\n}\n");
         var malformed = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items"));
         assertEquals(400, malformed.status());
@@ -103,6 +104,13 @@ class CatalogFilesTest {
         Files.writeString(temp.resolve("items.json"), "[]");
         assertEquals("items.json must be a JSON object with an \"entries\" list.",
                 assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items")).getMessage());
+        // A malformed entry file names itself.
+        Files.writeString(temp.resolve("items.json"), file("[{\"id\":\"one\",\"name\":\"One\"}]").toString());
+        CatalogFiles.read(temp, "items");
+        Files.writeString(temp.resolve("items").resolve("one.json"), "{\n \"id\": \"one\",\n}\n");
+        var entry = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.read(temp, "items"));
+        assertEquals(400, entry.status());
+        assertTrue(entry.getMessage().startsWith("items/one.json is not valid JSON at line 3, column "), entry.getMessage());
     }
 
     @Test
@@ -110,13 +118,15 @@ class CatalogFilesTest {
         ObjectNode original = file("""
                 [{"id":"one","name":"One","text":"Old","extra":{"keep":42}},{"id":"two","name":"Two","text":"Untouched"}]
                 """);
-        Path path = temp.resolve("items.json");
-        Files.writeString(path, original.toString());
+        Files.writeString(temp.resolve("items.json"), original.toString());
         var loaded = CatalogFiles.readCopyable(temp, "items");
+        Path folder = temp.resolve("items");
+        String one = Files.readString(folder.resolve("one.json"));
+        String two = Files.readString(folder.resolve("two.json"));
         ObjectNode copy = copyOf("one", "one-custom", "One (custom)").put("text", "Copy");
         copy.putObject("_editorOriginal").put("name", "Stale snapshot");
         var saved = CatalogFiles.appendCopy(temp, "items", loaded.revision(), copy);
-        ObjectNode disk = (ObjectNode) MAPPER.readTree(path.toFile());
+        ObjectNode disk = LiveCatalogs.read(temp, "items");
         assertEquals(original.path("entries").get(0), disk.path("entries").get(0));
         assertEquals(original.path("entries").get(1), disk.path("entries").get(1));
         assertEquals(original.path("extension"), disk.path("extension"));
@@ -125,11 +135,14 @@ class CatalogFilesTest {
         assertFalse(disk.path("entries").get(2).has("_editorOriginal"));
         assertNotEquals(loaded.revision(), saved.revision());
         assertEquals(saved.file(), disk);
+        assertEquals(one, Files.readString(folder.resolve("one.json")), "existing entry files are never rewritten");
+        assertEquals(two, Files.readString(folder.resolve("two.json")));
+        assertEquals(MAPPER.readTree(Files.readString(folder.resolve("one-custom.json"))), disk.path("entries").get(2));
 
         var stale = assertThrows(CatalogFiles.Rejected.class,
                 () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), copyOf("one", "other", "Other")));
         assertEquals(409, stale.status());
-        assertTrue(stale.getMessage().startsWith("items.json changed"), stale.getMessage());
+        assertTrue(stale.getMessage().startsWith("The items catalog changed"), stale.getMessage());
         assertEquals(400, assertThrows(CatalogFiles.Rejected.class,
                 () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), copyOf("one", "one-custom", "Another"))).status());
         for (ObjectNode unrelated : List.of(copyOf("missing", "new", "New"),
@@ -137,9 +150,9 @@ class CatalogFilesTest {
             var rejected = assertThrows(CatalogFiles.Rejected.class,
                     () -> CatalogFiles.appendCopy(temp, "items", saved.revision(), unrelated));
             assertEquals(400, rejected.status());
-            assertEquals("A customized copy must name an existing items.json entry ID in variantOf.", rejected.getMessage());
+            assertEquals("A customized copy must name an existing items entry ID in variantOf.", rejected.getMessage());
         }
-        assertEquals(disk, MAPPER.readTree(path.toFile()));
+        assertEquals(disk, LiveCatalogs.read(temp, "items"));
     }
 
     @Test
@@ -152,28 +165,48 @@ class CatalogFilesTest {
         var document = CatalogFiles.read(temp, "classes");
         var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "classes"));
         assertEquals(404, rejected.status());
-        assertTrue(rejected.getMessage().contains("Edit classes.json directly"), rejected.getMessage());
+        assertTrue(rejected.getMessage().contains("Edit the classes entry files directly"), rejected.getMessage());
         assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "classes",
                 document.revision(), copyOf("bard", "bard-copy", "Bard Copy"))).status());
         assertEquals(404, assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.readCopyable(temp, "../items")).status());
-        assertEquals(classes, MAPPER.readTree(temp.resolve("classes.json").toFile()));
+        assertEquals(classes, LiveCatalogs.read(temp, "classes"));
     }
 
+    /**
+     * A copy is one new entry file in the style of the folder (one-space JSON, the folder's line breaks) and one more stem at the
+     * end of {@code _category.json}'s order; nothing else is written. A copy whose id collides case-insensitively with an existing
+     * file, or is a Windows device name, gets a deterministic distinct file name.
+     */
     @Test
-    void addingACopyKeepsTheRestOfTheFileTextIdentical() throws Exception {
+    void addingACopyWritesOneNewEntryFileAndAppendsItsStemToTheOrder() throws Exception {
         String head = "{\r\n \"format\": \"dmmap-daggerheart\",\r\n \"version\": 1,\r\n \"category\": \"items\",\r\n \"entries\": [\r\n";
         String first = "  {\r\n   \"id\": \"one\",\r\n   \"name\": \"One\",\r\n   \"tags\": [\"a\", \"b\"],\r\n   \"empty\": {}\r\n  }";
         String tail = "\r\n ]\r\n}\r\n";
-        Path path = temp.resolve("items.json");
-        Files.writeString(path, head + first + tail);
+        Files.writeString(temp.resolve("items.json"), head + first + tail);
         var loaded = CatalogFiles.read(temp, "items");
+        Path folder = temp.resolve("items");
+        assertEquals("{\r\n \"id\": \"one\",\r\n \"name\": \"One\",\r\n \"tags\": [\"a\", \"b\"],\r\n \"empty\": {}\r\n}\r\n",
+                Files.readString(folder.resolve("one.json")), "the converted entry keeps its own text at column 0");
         ObjectNode added = copyOf("one", "two", "Two");
         added.putObject("extra").putArray("list").add(1);
-        CatalogFiles.appendCopy(temp, "items", loaded.revision(), added);
-        String after = Files.readString(path);
-        assertTrue(after.startsWith(head + first + ","), after);
-        assertTrue(after.endsWith("\r\n  }" + tail), after);
-        assertTrue(after.contains("   \"name\": \"Two\""), after);
+        var saved = CatalogFiles.appendCopy(temp, "items", loaded.revision(), added);
+        String after = Files.readString(folder.resolve("two.json"));
+        assertTrue(after.startsWith("{\r\n \"id\": \"two\",\r\n \"name\": \"Two\",\r\n"), after);
+        assertTrue(after.endsWith("}\r\n"), after);
+        assertEquals(List.of("one", "two"), stems(folder));
+        var upper = CatalogFiles.appendCopy(temp, "items", saved.revision(), copyOf("one", "TWO", "Two upper"));
+        var device = CatalogFiles.appendCopy(temp, "items", upper.revision(), copyOf("one", "con", "Console"));
+        assertEquals(List.of("one", "two", "TWO-2", "con_"), stems(folder));
+        assertEquals(List.of("one", "two", "TWO", "con"), java.util.stream.StreamSupport.stream(device.file().path("entries").spliterator(), false)
+                .map(entry -> entry.path("id").asText()).toList());
+        try (var files = Files.list(folder)) {
+            assertEquals(5, files.count(), "four entry files and _category.json, no staging leftovers");
+        }
+    }
+
+    private static List<String> stems(Path folder) throws Exception {
+        return java.util.stream.StreamSupport.stream(MAPPER.readTree(folder.resolve(CatalogFolders.CATEGORY_FILE).toFile())
+                .path("order").spliterator(), false).map(JsonNode::asText).toList();
     }
 
     @Test
@@ -189,7 +222,8 @@ class CatalogFilesTest {
         invalid.remove("automation");
         invalid.putObject("automation").put("actions", "not a list");
         assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.appendCopy(temp, "items", loaded.revision(), invalid));
-        assertEquals(original, MAPPER.readTree(temp.resolve("items.json").toFile()));
+        assertEquals(original, LiveCatalogs.read(temp, "items"));
+        assertFalse(Files.exists(temp.resolve("items").resolve("new.json")));
     }
 
     @Test

@@ -1,0 +1,52 @@
+{
+ "id": "splintering-strike",
+ "name": "Splintering Strike",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 9,
+ "recall": 3,
+ "text": "**Spend a Hope** and make an attack against all adversaries within your weapon’s range. Once per long rest, on a success against any targets, roll your weapon's damage and distribute that damage however you wish between the targets you succeeded against. Before you deal damage to each target, roll an additional damage die and add its result to the damage you deal to them.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Splintering Strike",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Splintering Strike",
+     "chatButton": "Splintering Strike",
+     "roll": "Splintering Strike"
+    }
+   }
+  ]
+ }
+}

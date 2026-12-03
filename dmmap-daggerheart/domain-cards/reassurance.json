@@ -1,0 +1,60 @@
+{
+ "id": "reassurance",
+ "name": "Reassurance",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 0,
+ "text": "Once per rest, after an ally attempts an action roll but before the consequences take place, you can offer assistance or words of support. When you do, your ally can reroll their dice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Reassurance",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "action",
+     "activation": "optional",
+     "audience": "otherPlayer",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "dualityDice",
+      "operation": "reroll",
+      "die": "duality"
+     }
+    ],
+    "texts": {
+     "chatButton": "Reassurance"
+    }
+   }
+  ]
+ }
+}

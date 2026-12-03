@@ -1,0 +1,32 @@
+{
+ "id": "skywardens-lamellar",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Skywarden’s Lamellar",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Vigilant",
+  "text": "+2 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ }
+}

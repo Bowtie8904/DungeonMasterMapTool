@@ -1,0 +1,21 @@
+{
+ "id": "leviathan-harpoon",
+ "image": "/item-icons/lorc/harpoon-chain.svg",
+ "name": "Leviathan Harpoon",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Tethered",
+  "text": "On a successful attack, the target is temporarily Tethered to you. While Tethered, whenever the target moves away from you, you can remain at the same range from it. If you don’t, or if you move away from the target, it clears the condition."
+ }
+}

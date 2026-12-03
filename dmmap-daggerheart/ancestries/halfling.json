@@ -1,0 +1,118 @@
+{
+ "id": "halfling",
+ "name": "Halfling",
+ "text": "Halflings are small humanoids with large hairy feet and prominent rounded ears.",
+ "features": [
+  {
+   "name": "Luckbringer",
+   "text": "At the start of each session, everyone in your party gains a Hope.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Luckbringer",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "The connected party",
+        "all": true,
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 0,
+        "max": 100,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Luckbringer",
+       "chatButton": "Luckbringer",
+       "roll": "Luckbringer"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Internal Compass",
+   "text": "When you roll a 1 on your Hope Die, you can reroll it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Internal Compass: reroll Hope Die",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "hope"
+       }
+      ],
+      "texts": {
+       "chatButton": "Internal Compass: reroll Hope Die"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (event.roll.hope == 1)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

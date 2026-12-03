@@ -1,0 +1,18 @@
+{
+ "id": "hand-runes",
+ "image": "/item-icons/lorc/magic-palm.svg",
+ "name": "Hand Runes",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

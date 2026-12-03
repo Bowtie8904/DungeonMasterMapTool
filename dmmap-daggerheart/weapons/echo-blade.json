@@ -1,0 +1,21 @@
+{
+ "id": "echo-blade",
+ "image": "/item-icons/lorc/bouncing-sword.svg",
+ "name": "Echo Blade",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Doubled Up",
+  "text": "When you succeed on an attack with your primary weapon, you can deal damage to another target within Melee range."
+ }
+}

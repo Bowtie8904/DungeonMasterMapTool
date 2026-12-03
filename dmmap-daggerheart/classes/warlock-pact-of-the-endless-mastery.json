@@ -1,0 +1,159 @@
+{
+ "id": "warlock-pact-of-the-endless-mastery",
+ "name": "Warlock: Pact Of The Endless",
+ "kind": "subclass",
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "Play the Pact of the Endless if you want to stand strong against enemies and avoid death.",
+ "parent": "Warlock",
+ "stage": "mastery",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Dark Aegis",
+   "text": "Once per long rest when you would take damage, you can **spend a Favor** instead of marking Hit Points.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Prevent damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Prevent damage",
+       "chatButton": "Prevent damage",
+       "roll": "Prevent damage"
+      }
+     },
+     {
+      "id": "mitigation-aegis",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Dark Aegis",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
+      "description": "Once per long rest.",
+      "texts": {
+       "option": "Mark no Hit Points instead of taking damage"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Draining Bane",
+   "text": "When an adversary targets you or an ally within Very Close range with an attack, you can **spend a Favor** to *Drain* them. When you do, they must mark a Stress, and you can clear a Stress. While *Drained*, the target uses a **d12** instead of a d20 for attack rolls (including for advantage or disadvantage) until they fail a roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-drain",
+      "label": "Drain attacker; clear own Stress",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Drain attacker; clear own Stress",
+       "chatButton": "Drain attacker; clear own Stress",
+       "roll": "Drain attacker; clear own Stress"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,116 @@
+{
+ "id": "fane-of-the-wilds",
+ "name": "Fane of the Wilds",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 9,
+ "recall": 2,
+ "text": "After a long rest, place a number of tokens equal to the number of Sage domain cards in your loadout and vault on this card.\n\nWhen you would make a Spellcast Roll, you can spend any number of tokens after the roll to gain a +1 bonus for each token spent.\n\nWhen you critically succeed on a Spellcast Roll for a Sage domain spell, gain a token.\n\nWhen you take a long rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "fane",
+      "label": "Fane of the Wilds tokens",
+      "initial": 0,
+      "pool": "fane",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(0, cardCount(\"sage\"))"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-bonus",
+    "label": "Fane of the Wilds: spend tokens",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(resources[\"fane\"]) >= 1"
+      },
+      "unavailable": "Not enough fane"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Tokens to spend",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"fane\"]"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough fane"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "fane"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Selected {amount} fane.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "results.amount"
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-crit",
+    "label": "Critical Sage spell: gain a token",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "fane"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.spellDomain == \"Sage\")"
+    }
+   }
+  ]
+ }
+}

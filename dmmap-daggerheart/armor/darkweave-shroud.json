@@ -1,0 +1,59 @@
+{
+ "id": "darkweave-shroud",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Darkweave Shroud",
+ "tier": 4,
+ "armor": {
+  "score": 5,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Ghostwalker",
+  "text": "Once per rest, mark a Stress to move up to Close range through solid objects."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Ghostwalker",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Ghostwalker",
+     "chatButton": "Ghostwalker",
+     "roll": "Ghostwalker",
+     "reportTitle": "{source} - Ghostwalker"
+    }
+   }
+  ]
+ }
+}

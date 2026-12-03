@@ -1,0 +1,20 @@
+{
+ "id": "blood-hunter-order-of-the-lycan-mastery",
+ "name": "Blood Hunter: Order of the Lycan",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "mastery",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Master the Beast",
+   "text": "When you are in your Wolf Form and would mark your last Stress, you can instead put one of your Domain cards from your Loadout into your Vault; you can’t Recall that Domain card until you finish a long rest.\n\nWhen you Frenzy from marking your last Stress while in Wolf Form, you gain 2 Hope.",
+   "type": "subclass"
+  }
+ ]
+}

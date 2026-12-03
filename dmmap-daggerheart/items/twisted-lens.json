@@ -1,0 +1,34 @@
+{
+ "id": "twisted-lens",
+ "image": "/item-icons/lorc/microscope-lens.svg",
+ "name": "Twisted Lens",
+ "rarity": "Rare",
+ "text": "When you look through this lens, you can see into far distance through objects and terrain. However, everything you see is distorted and evil-looking. You must succeed on a Presence Reaction Roll (14). If you fail the roll you must mark a Stress and wont be able to make any sense of what you saw.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-look",
+    "label": "Look through (Presence Reaction 14)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "look",
+      "trait": "Presence",
+      "reaction": true,
+      "difficulty": 14,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Look through (Presence Reaction 14)",
+     "chatButton": "Look through (Presence Reaction 14)",
+     "roll": "Look through (Presence Reaction 14)",
+     "reportTitle": "{source} - Look through (Presence Reaction 14)"
+    }
+   }
+  ]
+ }
+}

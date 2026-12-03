@@ -1,0 +1,71 @@
+{
+ "id": "incantors-chalk",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Incantor’s Chalk",
+ "rarity": "Rare",
+ "text": "You can inscribe a spell in your loadout onto a surface. You can then spend a Hope at any time to cast the spell, as if you were at the position of the mark. If the mark has been erased, the spell isn’t cast.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Inscribe a spell",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Incantor’s Chalk Mark",
+       "name": "Incantor’s Chalk Mark",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "A spell from your loadout is inscribed on a surface. Spend a Hope at any time to cast it as if you were at the mark. If the mark has been erased, the spell isn’t cast.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-cast",
+          "label": "Cast from the mark",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Incantor’s Chalk Mark"
+           }
+          ],
+          "texts": {
+           "button": "Cast from the mark",
+           "chatButton": "Cast from the mark",
+           "roll": "Cast from the mark",
+           "reportTitle": "{source} - Cast from the mark"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Inscribe a spell",
+     "chatButton": "Inscribe a spell",
+     "roll": "Inscribe a spell",
+     "reportTitle": "{source} - Inscribe a spell"
+    }
+   }
+  ]
+ }
+}

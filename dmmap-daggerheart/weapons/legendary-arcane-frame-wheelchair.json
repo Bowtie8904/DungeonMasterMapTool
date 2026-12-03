@@ -1,0 +1,41 @@
+{
+ "id": "legendary-arcane-frame-wheelchair",
+ "image": "/item-icons/delapouite/office-chair.svg",
+ "name": "Legendary Arcane-Frame Wheelchair",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Spellcast",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Reliable",
+  "text": "+1 to attack rolls"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

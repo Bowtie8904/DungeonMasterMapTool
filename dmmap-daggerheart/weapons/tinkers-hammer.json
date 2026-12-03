@@ -1,0 +1,41 @@
+{
+ "id": "tinkers-hammer",
+ "image": "/item-icons/lorc/claw-hammer.svg",
+ "name": "Tinker’s Hammer",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Trusty",
+  "text": "+1 to attack rolls made with your primary weapon"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

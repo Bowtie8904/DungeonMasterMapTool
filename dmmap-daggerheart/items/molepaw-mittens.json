@@ -1,0 +1,33 @@
+{
+ "id": "molepaw-mittens",
+ "image": "/item-icons/delapouite/winter-gloves.svg",
+ "name": "Molepaw Mittens",
+ "rarity": "Legendary",
+ "text": "Spend a Hope to swim through earth as if it were water for the next 10 minutes.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

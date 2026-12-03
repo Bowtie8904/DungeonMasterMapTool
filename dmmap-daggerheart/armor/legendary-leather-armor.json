@@ -1,0 +1,11 @@
+{
+ "id": "legendary-leather-armor",
+ "image": "/item-icons/delapouite/leather-armor.svg",
+ "name": "Legendary Leather Armor",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 36
+ }
+}

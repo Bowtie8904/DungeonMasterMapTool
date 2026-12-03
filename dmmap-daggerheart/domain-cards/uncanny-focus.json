@@ -1,0 +1,73 @@
+{
+ "id": "uncanny-focus",
+ "name": "Uncanny Focus",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 4,
+ "recall": 2,
+ "text": "Contaminated Deadly Focus\n\nOnce per rest, you can apply otherworldly focus toward a target of your choice. Until you attack another creature, you defeat your target, or the battle ends, gain a +1 bonus to your Proficiency. When you force the target to mark HP, you may give the GM a Fear to force the target to mark an additional HP.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Uncanny Focus",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Uncanny Focus",
+       "name": "Uncanny Focus",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "End this effect if you attack another creature, defeat the target, or the battle ends. The extra HP and GM Fear are handled at the table.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "proficiency",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Uncanny Focus",
+     "chatButton": "Uncanny Focus",
+     "roll": "Uncanny Focus"
+    }
+   }
+  ]
+ }
+}

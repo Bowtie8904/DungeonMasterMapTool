@@ -1,0 +1,36 @@
+{
+ "id": "dread-weave-boots",
+ "image": "/item-icons/lorc/boots.svg",
+ "name": "Dread-Weave Boots",
+ "rarity": "Rare",
+ "text": "While wearing these boots, you have resistance to any magic damage triggered by contact with the ground.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-ground",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Dread-Weave Boots: ground-triggered magic",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "texts": {
+     "option": "Resist magic damage triggered by contact with the ground"
+    }
+   }
+  ]
+ }
+}

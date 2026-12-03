@@ -1,0 +1,235 @@
+{
+ "id": "ranger",
+ "name": "Ranger",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Bone",
+  "Sage"
+ ],
+ "text": "As a ranger, your keen eyes and graceful haste make you indispensable when tracking down enemies and navigating the wilds.",
+ "startingHp": 6,
+ "startingEvasion": 12,
+ "features": [
+  {
+   "name": "Hold Them Off",
+   "text": "**Spend 3 Hope** when you succeed on an attack with a weapon to use that same roll against two additional adversaries within range of the attack.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Hold Them Off",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Hold Them Off",
+       "chatButton": "Hold Them Off",
+       "roll": "Hold Them Off"
+      }
+     },
+     {
+      "id": "option-use",
+      "label": "Hold Them Off",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "description": "After a successful weapon attack; they must be in range of the attack.",
+      "texts": {
+       "option": "Reuse the attack roll on two more adversaries"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "use"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ranger’s Focus",
+   "text": "**Spend a Hope** and make an attack against a target. On a success, deal your attack’s normal damage and temporarily make the attack’s target your *Focus*. Until this feature ends or you make a different creature your *Focus*, you gain the following benefits against your *Focus*:\n\n- You know precisely what direction they are in.\n\n- When you deal damage to them, they must mark a Stress.\n\n- When you fail an attack against them, you can end your Ranger’s Focus feature to reroll your Duality Dice.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-activate",
+      "label": "Ranger’s Focus",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Ranger’s Focus",
+         "name": "Ranger’s Focus",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Your attacks against your Focus can be rerolled once by ending this feature."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Ranger’s Focus",
+       "chatButton": "Ranger’s Focus",
+       "roll": "Ranger’s Focus"
+      }
+     },
+     {
+      "id": "option-rangers-focus",
+      "label": "Ranger’s Focus",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Ranger’s Focus",
+         "name": "Ranger’s Focus",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Your attacks against your Focus can be rerolled once by ending this feature."
+        }
+       }
+      ],
+      "description": "On a successful attack.",
+      "texts": {
+       "option": "Make the target your Focus",
+       "optionNote": "then stays active for the scene"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "rangers-focus"
+      },
+      "condition": {
+       "expr": "(!hasEffect(\"Ranger’s Focus\"))"
+      }
+     },
+     {
+      "id": "option-rangers-focus-active",
+      "label": "Ranger’s Focus",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       }
+      ],
+      "description": "On a successful attack.",
+      "texts": {
+       "option": "Make the target your Focus",
+       "optionNote": "active - no cost"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "rangers-focus"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Ranger’s Focus\"))"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Ranger’s Focus: reroll (ends the feature)",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "removeEffect",
+        "key": "Ranger’s Focus"
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Reroll a failed attack against your Focus.",
+      "texts": {
+       "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

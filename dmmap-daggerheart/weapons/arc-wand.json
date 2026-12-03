@@ -1,0 +1,75 @@
+{
+ "id": "arc-wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Arc Wand",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Bouncing",
+  "text": "Mark any number of Stress to target that many additional creatures in range of the attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-bouncing",
+    "label": "Bouncing: additional targets",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Stress to mark (one per target)",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.stress.max - actor.tracks.stress.marked"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per use",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "(1) * results.quantity"
+      }
+     }
+    ],
+    "description": "One additional target per Stress marked.",
+    "texts": {
+     "name": "Bouncing",
+     "option": "Target additional creatures in range",
+     "applied": "{source} - Bouncing: additional targets"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "bouncing"
+    }
+   }
+  ]
+ }
+}

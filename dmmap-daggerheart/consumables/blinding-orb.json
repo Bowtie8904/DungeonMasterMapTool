@@ -1,0 +1,44 @@
+{
+ "id": "blinding-orb",
+ "image": "/item-icons/lorc/ball-glow.svg",
+ "name": "Blinding Orb",
+ "rarity": "Legendary",
+ "text": "You can activate this orb to create a flash of bright light. All targets within Close range become Vulnerable until they mark HP.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Activate",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "A flash of bright light: all targets within Close range become Vulnerable until they mark HP.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Activate",
+     "chatButton": "Activate",
+     "roll": "Activate",
+     "reportTitle": "{source} - Activate"
+    }
+   }
+  ]
+ }
+}

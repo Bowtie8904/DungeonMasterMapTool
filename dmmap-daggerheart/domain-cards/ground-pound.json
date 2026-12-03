@@ -1,0 +1,70 @@
+{
+ "id": "ground-pound",
+ "name": "Ground Pound",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 8,
+ "recall": 2,
+ "text": "**Spend 2 Hope** to strike the ground where you stand and make a **Strength Roll** against all targets within Very Close range. Targets you succeed against are thrown back to Far range and must make a Reaction Roll (17). Targets who fail take **4d10+8** damage. Targets who succeed take half damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Ground Pound",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Strength",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Ground Pound",
+     "chatButton": "Ground Pound",
+     "roll": "Ground Pound"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Damage (half if Reaction succeeds)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Ground Pound:use",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Damage (half if Reaction succeeds)",
+      "count": 4,
+      "sides": 10,
+      "bonus": 8,
+      "damage": "physical",
+      "consequence": "physical damage. ",
+      "action": "damage"
+     }
+    ],
+    "texts": {
+     "chatButton": "Damage (half if Reaction succeeds)"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

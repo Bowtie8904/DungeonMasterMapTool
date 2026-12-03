@@ -1,0 +1,45 @@
+{
+ "id": "bladefare-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Bladefare Armor",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 16,
+  "severe": 39
+ },
+ "feature": {
+  "name": "Physical",
+  "text": "You can’t mark an Armor Slot to reduce magic damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-physical",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Physical: no Armor Slots against magic damage",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "blockArmor"
+     }
+    ],
+    "texts": {
+     "name": "Physical",
+     "option": "Can't mark Armor Slots against magic damage"
+    }
+   }
+  ]
+ }
+}

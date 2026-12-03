@@ -1,0 +1,51 @@
+{
+ "id": "detuner",
+ "image": "/item-icons/lorc/music-spell.svg",
+ "name": "Detuner",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can spend a Hope to activate the detuner. Any melody produced within Far range is disrupted. A creature creating a magical tune can mark a Stress to maintain it or it is forced to stop.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,287 @@
+{
+ "id": "druid-warden-of-the-elements-mastery",
+ "name": "Druid: Warden of the Elements",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of the Elements if you want to embody the natural elements of the wild.",
+ "parent": "Druid",
+ "stage": "mastery",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Elemental Dominion",
+   "text": "You further embody your element. While *Channeling*, you gain the following benefit:",
+   "type": "subclass",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Elemental Dominion: Fire",
+      "Elemental Dominion: Earth",
+      "Elemental Dominion: Water",
+      "Elemental Dominion: Air"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Elemental Dominion: Fire",
+   "text": "While Channeling Fire, gain +1 Proficiency for attacks and spells that deal damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "channel-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"channel:Fire\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Dominion: Fire",
+         "name": "Elemental Dominion: Fire",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "+1 Proficiency for attacks and spells that deal damage.",
+         "automation": {
+          "rules": [
+           {
+            "id": "damage-rules",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "damageRules",
+              "extraDice": 1,
+              "dropLowest": 0,
+              "proficiencyOnly": true
+             }
+            ]
+           }
+          ]
+         },
+         "while": {
+          "expr": "hasEffectTag(\"channel:Fire\")"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Dominion: Earth",
+   "text": "While Channeling Earth, when you would mark HP, roll a d6 per HP. Each 6 reduces HP marked by 1.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "channel-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"channel:Earth\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Dominion: Earth",
+         "name": "Elemental Dominion: Earth",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-earth",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Elemental Dominion: Earth",
+            "steps": [
+             {
+              "type": "damageGate",
+              "gate": "markingHp"
+             },
+             {
+              "type": "damageDice",
+              "dice": {
+               "count": {
+                "expr": "event.damage.markedHp"
+               },
+               "sides": 6
+              },
+              "success": 6,
+              "each": true
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "description": "Only while Channeling Earth.",
+            "texts": {
+             "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
+            }
+           }
+          ]
+         },
+         "while": {
+          "expr": "hasEffectTag(\"channel:Earth\")"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Dominion: Water",
+   "text": "While Channeling Water, when an attack against you succeeds, mark a Stress to make the attacker temporarily Vulnerable.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "channel-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"channel:Water\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Dominion: Water",
+         "name": "Elemental Dominion: Water",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Water\")"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-vulnerable",
+      "label": "Make attacker Vulnerable",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Elemental Dominion: Water\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "The attacker is temporarily Vulnerable.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Make attacker Vulnerable",
+       "chatButton": "Make attacker Vulnerable",
+       "roll": "Make attacker Vulnerable"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Dominion: Air",
+   "text": "While Channeling Air, gain +1 Evasion and you can fly.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "channel-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"channel:Air\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Dominion: Air",
+         "name": "Elemental Dominion: Air",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "You can fly.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 1
+             }
+            ]
+           }
+          ]
+         },
+         "while": {
+          "expr": "hasEffectTag(\"channel:Air\")"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

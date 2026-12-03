@@ -1,0 +1,86 @@
+{
+ "id": "soulweave-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Soulweave Cloak",
+ "rarity": "Legendary",
+ "text": "While wearing this cloak, once per long rest you can become Incorporeal, able to move through physical objects and resistant to physical damage, until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you while you are in this form.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Become Incorporeal",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Incorporeal (Soulweave Cloak)",
+       "name": "Incorporeal (Soulweave Cloak)",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Move through physical objects and resist physical damage until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-incorporeal",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Incorporeal: physical resistance",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Until you end the condition or the scene ends.",
+          "texts": {
+           "name": "Soulweave Cloak",
+           "option": "Resist physical damage while incorporeal"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Become Incorporeal",
+     "chatButton": "Become Incorporeal",
+     "roll": "Become Incorporeal",
+     "reportTitle": "{source} - Become Incorporeal"
+    }
+   }
+  ]
+ }
+}

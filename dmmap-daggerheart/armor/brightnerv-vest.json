@@ -1,0 +1,66 @@
+{
+ "id": "brightnerv-vest",
+ "image": "/item-icons/lorc/armor-vest.svg",
+ "name": "Brightnerv Vest",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 7,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Flicker of Courage",
+  "text": "When you mark an Armor Slot to avoid all damage from an attack, you may gain 1 Hope. If you do, the GM gains 1 Fear."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-flicker",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Flicker of Courage",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "damageGate",
+      "gate": "avoidsAll"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1,
+      "as": "hopeGained"
+     },
+     {
+      "type": "report",
+      "text": "Flicker of Courage: gained {gained} Hope.",
+      "values": {
+       "gained": {
+        "expr": "results.hopeGained"
+       }
+      }
+     }
+    ],
+    "description": "When an Armor Slot avoids all damage from an attack.",
+    "texts": {
+     "name": "Flicker of Courage",
+     "option": "Gain 1 Hope; the GM gains 1 Fear"
+    }
+   }
+  ]
+ }
+}

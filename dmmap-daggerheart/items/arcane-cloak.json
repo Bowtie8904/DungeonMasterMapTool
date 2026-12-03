@@ -1,0 +1,7 @@
+{
+ "id": "arcane-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Arcane Cloak",
+ "rarity": "Common",
+ "text": "A creature with a Spellcast trait wearing this cloak can adjust its color, texture, and size at will."
+}

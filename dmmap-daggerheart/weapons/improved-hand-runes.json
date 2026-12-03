@@ -1,0 +1,17 @@
+{
+ "id": "improved-hand-runes",
+ "image": "/item-icons/lorc/magic-palm.svg",
+ "name": "Improved Hand Runes",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

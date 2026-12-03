@@ -1,0 +1,41 @@
+{
+ "id": "runetan-floating-armor",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Runetan Floating Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Shifting",
+  "text": "When you are targeted for an attack, you can mark an Armor Slot to give the attack roll against you disadvantage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shifting",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shifting",
+     "chatButton": "Shifting",
+     "roll": "Shifting",
+     "reportTitle": "{source} - Shifting"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "id": "croakroot-pad",
+ "image": "/item-icons/delapouite/plant-roots.svg",
+ "name": "Croakroot Pad",
+ "rarity": "Rare",
+ "text": "As a downtime move you can meditate on this pad to ask the GM a question about your past or future. Until your next rest you take 1d6 magic damage whenever you make an Insight Roll with Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Meditate: ask the GM a question",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Croakroot Backlash",
+       "name": "Croakroot Backlash",
+       "kind": "debuff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until your next rest, take 1d6 magic damage whenever you make an Insight (Instinct) roll with Fear.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Insight roll with Fear: 1d6 magic damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestChatRoll",
+            "label": "Croakroot Pad: magic damage you take",
+            "count": 1,
+            "sides": 6
+           }
+          ],
+          "texts": {
+           "button": "Insight roll with Fear: 1d6 magic damage",
+           "chatButton": "Insight roll with Fear: 1d6 magic damage",
+           "roll": "Insight roll with Fear: 1d6 magic damage",
+           "reportTitle": "{source} - Insight roll with Fear: 1d6 magic damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Meditate: ask the GM a question",
+     "chatButton": "Meditate: ask the GM a question",
+     "roll": "Meditate: ask the GM a question",
+     "reportTitle": "{source} - Meditate: ask the GM a question"
+    }
+   }
+  ]
+ }
+}

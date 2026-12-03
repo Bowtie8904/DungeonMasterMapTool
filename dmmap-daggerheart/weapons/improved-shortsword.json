@@ -1,0 +1,53 @@
+{
+ "id": "improved-shortsword",
+ "image": "/item-icons/lorc/pointy-sword.svg",
+ "name": "Improved Shortsword",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 2,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Paired",
+  "text": "+3 to primary weapon damage to targets within Melee range"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-primary-damage",
+    "label": "Paired",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 3
+     }
+    ],
+    "description": "Primary weapon only; targets within Melee range.",
+    "texts": {
+     "name": "Paired",
+     "option": "+3 to primary weapon damage",
+     "applied": "{source} - Paired"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "primary-damage"
+    }
+   }
+  ]
+ }
+}

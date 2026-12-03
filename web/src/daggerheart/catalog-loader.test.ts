@@ -1,12 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
-import { v1CatalogText } from '../catalog-fixtures';
+import { v1CatalogText, catalogFiles, liveCatalog } from '../catalog-fixtures';
 import { loadCompendiumFile } from './catalog-loader';
 
-const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
-const files = readdirSync(directory).filter(name => name.endsWith('.json')).sort();
-const raw = (file: string) => JSON.parse(readFileSync(new URL(file, directory), 'utf8')) as { category: string; entries: Array<Record<string, unknown>> };
+const files = catalogFiles();
+const raw = (file: string) => liveCatalog<{ category: string; entries: Array<Record<string, unknown>> }>(file);
 
 const v2 = (value: unknown = 1) => ({ rules: [{ id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value }] }] });
 const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>

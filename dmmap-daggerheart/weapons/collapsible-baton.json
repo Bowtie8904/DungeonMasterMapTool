@@ -1,0 +1,21 @@
+{
+ "id": "collapsible-baton",
+ "image": "/item-icons/delapouite/juggling-clubs.svg",
+ "name": "Collapsible Baton",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Nonlethal",
+  "text": "When a target would mark any number of Hit Points from an attack with this weapon, they mark an equal number of Stress instead."
+ }
+}

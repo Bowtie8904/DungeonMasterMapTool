@@ -1,0 +1,47 @@
+{
+ "id": "prismhide-armor",
+ "image": "/item-icons/delapouite/leather-armor.svg",
+ "name": "Prismhide Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 14,
+  "severe": 29
+ },
+ "feature": {
+  "name": "Glasslight",
+  "text": "When you mark Armor Slots to reduce an attack to no damage, the attacker must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-glasslight",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Glasslight",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "damageGate",
+      "gate": "avoidsAll"
+     },
+     {
+      "type": "report",
+      "text": "Glasslight: the attacker marks a Stress."
+     }
+    ],
+    "description": "When Armor Slots reduce an attack to no damage.",
+    "texts": {
+     "name": "Glasslight",
+     "option": "Attacker marks a Stress when you negate all damage"
+    }
+   }
+  ]
+ }
+}

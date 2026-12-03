@@ -1,0 +1,25 @@
+{
+ "id": "assassin-poisoners-guild-specialization",
+ "name": "Assassin: Poisoners Guild",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Midnight"
+ ],
+ "text": "Play the Poisoners Guild if you want to debilitate your targets with punishing afflictions.",
+ "parent": "Assassin",
+ "stage": "specialization",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Poison Compendium",
+   "text": "You also know these poisons:\n\n- ***Midnight Vine: ***The target has disadvantage on attack rolls until it marks a Stress to clear this condition.\n\n- ***Gorgon Root: ***The target becomes temporarily *Restrained*.",
+   "type": "subclass"
+  },
+  {
+   "name": "Twin Fang",
+   "text": "When you afflict a target *Marked for Death* with a poison you know, you can spend an additional token to also inflict the effect of a second poison you know.",
+   "type": "subclass"
+  }
+ ]
+}

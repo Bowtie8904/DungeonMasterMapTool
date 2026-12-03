@@ -1,0 +1,18 @@
+{
+ "id": "spear",
+ "image": "/item-icons/lorc/spears.svg",
+ "name": "Spear",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

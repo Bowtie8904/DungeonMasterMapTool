@@ -1,0 +1,130 @@
+{
+ "id": "blighting-strike",
+ "name": "Blighting Strike",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success:\n\n- On a roll with Hope, deal **d6+1** magic damage using your Proficiency. On a roll with Fear, deal **d10+1** magic damage using your Proficiency.\n- The target’s next successful attack deals half damage.\nOn a failure, you must spend a Hope or mark a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-hope-damage",
+    "label": "Blighting Strike: roll d6+1 damage (Hope)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blighting Strike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 6,
+       "bonus": 1
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   },
+   {
+    "id": "trigger-fear-damage",
+    "label": "Blighting Strike: roll d10+1 damage (Fear)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blighting Strike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 10,
+       "bonus": 1
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   },
+   {
+    "id": "trigger-fail-hope",
+    "label": "Blighting Strike failed: spend a Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blighting Strike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "failure-payment"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+    }
+   },
+   {
+    "id": "trigger-fail-stress",
+    "label": "Blighting Strike failed: mark a Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blighting Strike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "failure-payment"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "mark",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+    }
+   }
+  ]
+ }
+}

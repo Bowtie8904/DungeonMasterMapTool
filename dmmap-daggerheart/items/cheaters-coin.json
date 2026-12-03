@@ -1,0 +1,33 @@
+{
+ "id": "cheaters-coin",
+ "image": "/item-icons/delapouite/two-coins.svg",
+ "name": "Cheater’s Coin",
+ "rarity": "Uncommon",
+ "text": "When you flip this coin, you can spend a Hope to determine which side it lands on.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

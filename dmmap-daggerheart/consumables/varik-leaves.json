@@ -1,0 +1,38 @@
+{
+ "id": "varik-leaves",
+ "image": "/item-icons/lorc/three-leaves.svg",
+ "name": "Varik Leaves",
+ "rarity": "Common",
+ "text": "You can eat these paired leaves to immediately gain 2 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

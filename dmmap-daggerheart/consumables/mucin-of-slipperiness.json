@@ -1,0 +1,77 @@
+{
+ "id": "mucin-of-slipperiness",
+ "image": "/item-icons/delapouite/slime.svg",
+ "name": "Mucin of Slipperiness",
+ "rarity": "Uncommon",
+ "text": "You can apply this slime to your body as a downtime move. Once coated, until your next rest you have advantage on Reaction Rolls to avoid being Restrained.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Restraint Resistance",
+       "name": "Restraint Resistance",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Advantage on Reaction Rolls to avoid being Restrained until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-restrained",
+          "label": "Mucin of Slipperiness",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Until your next rest.",
+          "texts": {
+           "name": "Mucin of Slipperiness",
+           "option": "Advantage on Reaction Rolls to avoid being Restrained"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "restrained"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

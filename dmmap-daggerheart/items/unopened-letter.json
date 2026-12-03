@@ -1,0 +1,6 @@
+{
+ "id": "unopened-letter",
+ "image": "/item-icons/lorc/envelope.svg",
+ "name": "a letter never opened",
+ "text": "A sealed letter whose contents remain a mystery to its bearer."
+}

@@ -1,0 +1,45 @@
+{
+ "id": "glancing-blow",
+ "name": "Glancing Blow",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 7,
+ "recall": 1,
+ "text": "When you fail an attack, you can **mark a Stress** to deal weapon damage using half your Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Glancing Blow",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "weapon": "event",
+      "halfProficiency": true
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "id": "alconite-crystal",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Alconite Crystal",
+ "rarity": "Common",
+ "text": "You can expend the energy in this crystal to gain a 1d4 bonus to a Spellcast Roll. You can recharge it as a downtime move by immersing it in salt water.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "alconite",
+      "label": "Alconite charge",
+      "initial": 1,
+      "pool": "alconite",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-recharge",
+    "label": "Downtime in salt water: recharge",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "alconite"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Downtime in salt water: recharge",
+     "chatButton": "Downtime in salt water: recharge",
+     "roll": "Downtime in salt water: recharge",
+     "reportTitle": "{source} - Downtime in salt water: recharge"
+    }
+   },
+   {
+    "id": "option-crystal",
+    "label": "Alconite Crystal",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "alconite"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Recharge by immersing it in salt water as a downtime move.",
+    "texts": {
+     "option": "+1d4 to a Spellcast Roll"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "crystal"
+    }
+   }
+  ]
+ }
+}

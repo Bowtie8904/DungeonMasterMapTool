@@ -1,0 +1,60 @@
+{
+ "id": "corrector-sprite",
+ "image": "/item-icons/lorc/fairy.svg",
+ "name": "Corrector Sprite",
+ "rarity": "Common",
+ "text": "This tiny sprite sits in the curve of your ear canal and whispers helpful advice during combat. Once per short rest, you can gain advantage on an attack roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "option-advantage",
+      "max": 1,
+      "per": "shortRest"
+     }
+    ]
+   },
+   {
+    "id": "option-advantage",
+    "label": "Corrector Sprite",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "use",
+      "counter": "option-advantage"
+     }
+    ],
+    "description": "Once per short rest.",
+    "texts": {
+     "option": "Advantage on an attack roll"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage",
+     "optionOwnUses": true
+    }
+   }
+  ]
+ }
+}

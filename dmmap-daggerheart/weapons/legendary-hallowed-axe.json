@@ -1,0 +1,17 @@
+{
+ "id": "legendary-hallowed-axe",
+ "image": "/item-icons/delapouite/magic-axe.svg",
+ "name": "Legendary Hallowed Axe",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

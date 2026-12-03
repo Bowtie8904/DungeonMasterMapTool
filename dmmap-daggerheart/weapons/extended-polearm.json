@@ -1,0 +1,21 @@
+{
+ "id": "extended-polearm",
+ "image": "/item-icons/delapouite/sharp-halberd.svg",
+ "name": "Extended Polearm",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Long",
+  "text": "This weapon’s attack targets all adversaries in a line within range."
+ }
+}

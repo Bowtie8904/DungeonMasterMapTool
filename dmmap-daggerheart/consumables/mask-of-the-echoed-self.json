@@ -1,0 +1,44 @@
+{
+ "id": "mask-of-the-echoed-self",
+ "image": "/item-icons/lorc/drama-masks.svg",
+ "name": "Mask of the Echoed Self",
+ "rarity": "Legendary",
+ "text": "You can wear this mask during your next level up to swap the values of any of your traits. When you do, the mask becomes your permanent face.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Wear at level up",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Swapped the values of your traits during this level up; the mask becomes your permanent face.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Wear at level up",
+     "chatButton": "Wear at level up",
+     "roll": "Wear at level up",
+     "reportTitle": "{source} - Wear at level up"
+    }
+   }
+  ]
+ }
+}

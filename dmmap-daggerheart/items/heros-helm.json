@@ -1,0 +1,53 @@
+{
+ "id": "heros-helm",
+ "image": "/item-icons/lorc/crested-helmet.svg",
+ "name": "Hero’s Helm",
+ "rarity": "Legendary",
+ "text": "When you critically succeed on an attack, all allies within Close range gain a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-helm",
+    "label": "Hero’s Helm: allies gain a Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "texts": {
+     "chatButton": "Hero’s Helm: allies gain a Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-helm-claim-hope"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "trigger-helm-claim-hope",
+    "label": "Within Close range: gain 1 Hope",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "id": "ricochet-axes",
+ "image": "/item-icons/lorc/crossed-axes.svg",
+ "name": "Ricochet Axes",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 11,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Bouncing",
+  "text": "Mark 1 or more Stress to hit that many targets in range of the attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-bouncing",
+    "label": "Bouncing: targets hit",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Stress to mark (one per target)",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.stress.max - actor.tracks.stress.marked"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per use",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "(1) * results.quantity"
+      }
+     }
+    ],
+    "description": "Targets must be in range of the attack.",
+    "texts": {
+     "name": "Bouncing",
+     "option": "Hit one target per Stress marked",
+     "applied": "{source} - Bouncing: targets hit"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "bouncing"
+    }
+   }
+  ]
+ }
+}

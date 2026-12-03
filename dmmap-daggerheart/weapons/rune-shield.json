@@ -1,0 +1,39 @@
+{
+ "id": "rune-shield",
+ "image": "/item-icons/lorc/magic-shield.svg",
+ "name": "Rune Shield",
+ "tier": 1,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+1 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ "starter": true
+}

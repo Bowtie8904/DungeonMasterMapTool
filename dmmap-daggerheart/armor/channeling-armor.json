@@ -1,0 +1,35 @@
+{
+ "id": "channeling-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Channeling Armor",
+ "tier": 4,
+ "armor": {
+  "score": 5,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Channeling",
+  "text": "+1 to Spellcast Rolls"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

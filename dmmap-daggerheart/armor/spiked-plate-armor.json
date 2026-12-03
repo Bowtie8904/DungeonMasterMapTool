@@ -1,0 +1,53 @@
+{
+ "id": "spiked-plate-armor",
+ "image": "/item-icons/lorc/spiked-armor.svg",
+ "name": "Spiked Plate Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 10,
+  "severe": 25
+ },
+ "feature": {
+  "name": "Sharp",
+  "text": "On a successful attack against a target within Melee range, add a d4 to the damage roll."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-sharp",
+    "label": "Sharp",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      }
+     }
+    ],
+    "description": "Successful attack against a target within Melee range.",
+    "texts": {
+     "name": "Sharp",
+     "option": "Add a d4 to damage",
+     "applied": "{source} - Sharp"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "sharp"
+    },
+    "condition": {
+     "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+    }
+   }
+  ]
+ }
+}

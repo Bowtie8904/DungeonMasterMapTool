@@ -1,0 +1,21 @@
+{
+ "id": "retractable-saber",
+ "image": "/item-icons/lorc/saber-slash.svg",
+ "name": "Retractable Saber",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Retractable",
+  "text": "The blade can be hidden in the hilt to avoid detection."
+ }
+}

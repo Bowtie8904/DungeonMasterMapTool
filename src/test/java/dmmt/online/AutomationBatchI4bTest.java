@@ -59,7 +59,7 @@ class AutomationBatchI4bTest {
     /** The automation of a maintained catalog entry (or of one of its features), as the host stores and reads it. */
     private static JsonNode catalogAutomation(String file, String id, String feature) {
         try {
-            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file).toFile());
+            JsonNode catalog = LiveCatalogs.read(file);
             for (JsonNode entry : catalog.path("entries"))
                 if (id.equals(entry.path("id").asText())) {
                     if (feature == null) return entry.path("automation");

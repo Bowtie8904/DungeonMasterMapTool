@@ -1,0 +1,53 @@
+{
+ "id": "martyrs-grass",
+ "image": "/item-icons/delapouite/grass.svg",
+ "name": "Martyr’s Grass",
+ "rarity": "Uncommon",
+ "text": "As a downtime move, you can plant a sprig of this fragrant herb in the barest soil. It gives everyone within Close range a peaceful slumber, clearing all Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Plant the sprig",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "report",
+      "text": "Everyone within Close range falls into a peaceful slumber and clears all Stress.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Plant the sprig",
+     "chatButton": "Plant the sprig",
+     "roll": "Plant the sprig",
+     "reportTitle": "{source} - Plant the sprig"
+    }
+   }
+  ]
+ }
+}

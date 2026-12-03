@@ -19,7 +19,7 @@ class ItemArtworkTest {
     void everyMaintainedItemHasBundledArtworkAndOnlySelectedIconsAreIncluded() throws Exception {
         Set<String> selected = new HashSet<>();
         for (String category : List.of("armor", "weapons", "items", "consumables")) {
-            var file = MAPPER.readTree(Path.of("dmmap-daggerheart", category + ".json").toFile());
+            var file = LiveCatalogs.read(category + ".json");
             for (var entry : file.path("entries")) {
                 String image = entry.path("image").asText();
                 assertTrue(ItemArtwork.validPath(image), category + ": " + entry.path("name"));

@@ -1,0 +1,17 @@
+{
+ "id": "advanced-spear",
+ "image": "/item-icons/lorc/spears.svg",
+ "name": "Advanced Spear",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

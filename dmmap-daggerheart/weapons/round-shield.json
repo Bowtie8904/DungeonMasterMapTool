@@ -1,0 +1,39 @@
+{
+ "id": "round-shield",
+ "image": "/item-icons/willdabeast/round-shield.svg",
+ "name": "Round Shield",
+ "tier": 1,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+1 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ },
+ "starter": true
+}

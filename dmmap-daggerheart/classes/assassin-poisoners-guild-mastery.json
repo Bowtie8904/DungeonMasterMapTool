@@ -1,0 +1,89 @@
+{
+ "id": "assassin-poisoners-guild-mastery",
+ "name": "Assassin: Poisoners Guild",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Midnight"
+ ],
+ "text": "Play the Poisoners Guild if you want to debilitate your targets with punishing afflictions.",
+ "parent": "Assassin",
+ "stage": "mastery",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Venomancer",
+   "text": "You also know these poisons:\n\n- ***Blight Seed:***The target gains a −3 penalty to their damage thresholds until the end of the scene. This effect can’t stack.\n\n- ***Fear Leaf:*** You deal extra damage equal to the result of your Fear Die on this attack.\n\n- ***Corpse Thorn:*** The target gains disadvantage on reaction rolls until the end of the scene.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "poison",
+        "pool": "poison",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "option-fear-leaf",
+      "label": "Fear Leaf",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Fear Die result on the attack",
+        "min": 1,
+        "max": 20,
+        "default": 1,
+        "initialFrom": "attackFear",
+        "as": "quantity",
+        "inline": true
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "results.quantity"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "poison"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful weapon attack; don't spend another token for the same poison.",
+      "texts": {
+       "option": "Afflict with Fear Leaf poison"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "fear-leaf",
+       "optionValue": 0
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Adder’s Blessing",
+   "text": "You are immune to poisons and other toxins.",
+   "type": "subclass"
+  }
+ ]
+}

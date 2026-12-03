@@ -1,0 +1,66 @@
+{
+ "id": "eclipse",
+ "name": "Eclipse",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 10,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (16)**. Once per long rest on a success, plunge the entire area within Far range into complete darkness only you and your allies can see through. Attack rolls have disadvantage when targeting you or an ally within this shadow.\n\nAdditionally, when you or an ally succeeds with Hope against an adversary within this shadow, the target must mark a Stress.\n\nThis spell lasts until the GM spends a **Fear** on their turn to clear this effect or you take Severe damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Eclipse",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Eclipse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The area within Far range is plunged into darkness only you and your allies can see through. Attacks against you and allies in the shadow have disadvantage; when you or an ally succeeds with Hope against an adversary in the shadow, it marks a Stress. Ends when the GM spends a Fear on their turn or you take Severe damage.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "description": "Plunge the area within Far range into darkness only you and your allies can see through. Attacks against you and allies in the shadow have disadvantage; successful attacks with Hope against adversaries there cause them to mark a Stress. Ends when the GM spends a Fear on their turn or you take Severe damage.",
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16))"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 16
+  }
+ }
+}

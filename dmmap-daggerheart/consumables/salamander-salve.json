@@ -1,0 +1,41 @@
+{
+ "id": "salamander-salve",
+ "image": "/item-icons/delapouite/cloth-jar.svg",
+ "name": "Salamander Salve",
+ "rarity": "Uncommon",
+ "text": "You can apply this salve to your skin to make yourself immune to heat until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Apply",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Heat Immunity",
+       "name": "Heat Immunity",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Immune to heat until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Apply",
+     "chatButton": "Apply",
+     "roll": "Apply",
+     "reportTitle": "{source} - Apply"
+    }
+   }
+  ]
+ }
+}

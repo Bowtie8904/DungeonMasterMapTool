@@ -1,0 +1,47 @@
+{
+ "id": "preservation-blast",
+ "name": "Preservation Blast",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 4,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll** against all targets within Melee range. Targets you succeed against are forced back to Far range and take **d8+3** magic damage using your Spellcast trait.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Preservation Blast: roll d8+3 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Preservation Blast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 8,
+       "bonus": 3
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      },
+      "spellcastCount": true
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "id": "orderborne",
+ "name": "Orderborne",
+ "text": "Being part of an orderborne community means you’re from a collective that focuses on discipline or faith, and you uphold a set of principles that reflect your experience there.",
+ "features": [
+  {
+   "name": "Dedicated",
+   "text": "Record three sayings or values your upbringing instilled in you. Once per rest, when you describe how you’re embodying one of these principles through your current action, you can roll a d20 as your Hope Die.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Dedicated",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Dedicated",
+       "chatButton": "Dedicated",
+       "roll": "Dedicated"
+      }
+     },
+     {
+      "id": "option-hope-die",
+      "label": "Dedicated (Hope d20)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "description": "Embody one of your principles with this action.",
+      "texts": {
+       "option": "Hope die becomes a d20"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "hope-die"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

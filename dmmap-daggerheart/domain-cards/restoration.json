@@ -1,0 +1,160 @@
+{
+ "id": "restoration",
+ "name": "Restoration",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 6,
+ "recall": 2,
+ "text": "After a long rest, place a number of tokens equal to your Spellcast trait on this card. Touch a creature and spend any number of tokens to clear 2 Hit Points or 2 Stress for each token spent.\n\nYou can also spend a token from this card when touching a creature to clear the *Vulnerable* condition or heal a physical or magical ailment (the GM might require additional tokens depending on the strength of the ailment).\n\nWhen you take a long rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "restoration",
+      "label": "Restoration tokens",
+      "initial": 0,
+      "pool": "restoration",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(0, actor.stats.spellcast)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-hp",
+    "label": "Clear 2 HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "restoration"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 2,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 2 HP",
+     "chatButton": "Clear 2 HP",
+     "roll": "Clear 2 HP",
+     "reportTitle": "{source} - Clear 2 HP"
+    }
+   },
+   {
+    "id": "action-stress",
+    "label": "Clear 2 Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "restoration"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 2 Stress",
+     "chatButton": "Clear 2 Stress",
+     "roll": "Clear 2 Stress",
+     "reportTitle": "{source} - Clear 2 Stress"
+    }
+   },
+   {
+    "id": "action-other",
+    "label": "Heal or clear condition",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "restoration"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Heal or clear condition",
+     "chatButton": "Heal or clear condition",
+     "roll": "Heal or clear condition",
+     "reportTitle": "{source} - Heal or clear condition"
+    }
+   }
+  ]
+ }
+}

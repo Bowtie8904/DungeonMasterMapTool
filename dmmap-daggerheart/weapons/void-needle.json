@@ -1,0 +1,54 @@
+{
+ "id": "void-needle",
+ "image": "/item-icons/lorc/sewing-needle.svg",
+ "name": "Void Needle",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Inverted",
+  "text": "When you roll a weapon attack with Fear, you gain a Hope."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-inverted",
+    "label": "Inverted: gain a Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "anyWeapon"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "You rolled a weapon attack with Fear.",
+    "texts": {
+     "chatButton": "Inverted: gain a Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+    }
+   }
+  ]
+ }
+}

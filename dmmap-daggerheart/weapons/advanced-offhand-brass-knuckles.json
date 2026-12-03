@@ -1,0 +1,53 @@
+{
+ "id": "advanced-offhand-brass-knuckles",
+ "image": "/item-icons/delapouite/brass-knuckles.svg",
+ "name": "Advanced Offhand Brass Knuckles",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Paired",
+  "text": "+4 to primary weapon damage to targets within Melee range"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-primary-damage",
+    "label": "Paired",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 4
+     }
+    ],
+    "description": "Primary weapon only; targets within Melee range.",
+    "texts": {
+     "name": "Paired",
+     "option": "+4 to primary weapon damage",
+     "applied": "{source} - Paired"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "primary-damage"
+    }
+   }
+  ]
+ }
+}

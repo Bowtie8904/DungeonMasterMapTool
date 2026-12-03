@@ -1,0 +1,41 @@
+{
+ "id": "flare-tuber",
+ "image": "/item-icons/lorc/root-tip.svg",
+ "name": "Flare Tuber",
+ "rarity": "Common",
+ "text": "If you hold one of these roots in your mouth, it provides enough oxygen for you to breathe normally for an hour, but you can’t speak or cast spells.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Flare Tuber",
+       "name": "Flare Tuber",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Breathe normally for an hour while holding the root in your mouth, but you can’t speak or cast spells."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

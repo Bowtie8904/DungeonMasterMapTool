@@ -1,0 +1,52 @@
+{
+ "id": "dunamis-silkchain",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Dunamis Silkchain",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Timeslowing",
+  "text": "Mark an Armor Slot to roll a d4 and add its result as a bonus to your Evasion against an incoming attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Timeslowing",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Timeslowing",
+      "count": 1,
+      "sides": 4,
+      "consequence": "+{result} Evasion against this attack.",
+      "action": "use"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Timeslowing",
+     "chatButton": "Timeslowing",
+     "roll": "Timeslowing",
+     "reportTitle": "{source} - Timeslowing"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

@@ -5,21 +5,41 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-/** Content-revision cache. Snapshots pin one operation's catalog data, never its mutable sheets. */
+/**
+ * Content-revision cache of the catalog folder (task C1: one folder per category, one file per entry, {@link CatalogFolders}).
+ * Each category is read once and kept in memory; a snapshot lists each category folder (names, sizes and modification times,
+ * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next request
+ * as before. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
+ * size and time on a coarse file system) and is re-read and compared byte for byte until it settles. A category is
+ * reassembled, revalidated and reindexed only when a file's bytes changed. The host's own writes {@link #invalidate} it.
+ * An old single {@code <category>.json} is converted to its folder on first read; one that cannot be converted keeps being
+ * served as a single file; one next to a folder of the same category is ignored (the folder wins) and reported once.
+ * Snapshots pin one operation's catalog data, never its mutable sheets.
+ */
 final class HostCatalog {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Logger LOG = Logger.getLogger(HostCatalog.class.getName());
-    private final Map<Path, Document> cached = new LinkedHashMap<>();
+    static final long RACY_MILLIS = 3000;
+    private final Map<Path, Cached> cached = new HashMap<>();
+    /** Old single files reported (ignored beside a folder, or not convertible), by path, with the size and time reported. */
+    private final Map<Path, String> reported = new HashMap<>();
     private final Validation validation;
     private long fileReads;
     private long parses;
@@ -55,34 +75,170 @@ final class HostCatalog {
         return new Diagnostics(fileReads, parses);
     }
 
+    /** Drops the cached category (after the host's own write), so the next snapshot reads it again. */
+    synchronized void invalidate(Path directory, String category) {
+        if (directory == null) return;
+        Path root = directory.toAbsolutePath().normalize();
+        cached.remove(root.resolve(category));
+        cached.remove(root.resolve(category + ".json"));
+    }
+
+    /** One file as last read: its size and time when read, its bytes, and whether it was racy then. */
+    private record FileState(long size, FileTime modified, byte[] bytes, boolean racy) { }
+
+    /** A category's files as last read and the document built from them. */
+    private static final class Cached {
+        Map<String, FileState> files = Map.of();
+        Document document;
+    }
+
     synchronized Snapshot snapshot(Path directory) throws IOException {
-        Map<String, Document> documents = new LinkedHashMap<>();
+        Map<String, Document> documents = new TreeMap<>();
+        Set<Path> seen = new HashSet<>();
         if (directory != null && Files.isDirectory(directory)) {
-            try (var files = Files.list(directory)) {
-                for (Path file : files.filter(p -> p.getFileName().toString().endsWith(".json")).sorted().toList()) {
-                    Path key = file.toAbsolutePath().normalize();
-                    Document document;
-                    try {
-                        byte[] bytes = Files.readAllBytes(file);
-                        fileReads++;
-                        document = cached.get(key);
-                        if (document == null || !Arrays.equals(document.bytes, bytes)) {
-                            document = new Document(file.getFileName().toString(), bytes, validation, directory);
-                            parses++;
-                            cached.put(key, document);
-                        }
-                    } catch (IOException e) {
-                        cached.remove(key);
-                        document = new Document(e);
-                    }
-                    documents.put(file.getFileName().toString(), document);
+            Path root = directory.toAbsolutePath().normalize();
+            List<String> folders = new ArrayList<>();
+            List<String> singles = new ArrayList<>();
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+                for (Path path : stream) {
+                    String name = path.getFileName().toString();
+                    if (CatalogFolders.isCategoryFolder(root, name)) folders.add(name);
+                    else if (name.endsWith(".json") && Files.isRegularFile(path)) singles.add(name);
                 }
             }
+            for (String name : singles) {
+                String category = name.substring(0, name.length() - 5);
+                Path file = root.resolve(name);
+                if (folders.contains(category)) {
+                    report(file, "Catalog " + name + " is ignored: the folder " + category + " is that catalog (the folder wins). Move "
+                            + name + " aside; it may be an old copy.");
+                    continue;
+                }
+                if (CatalogFolders.isCategoryName(category) && (!reported.containsKey(file) || changedSince(file))) {
+                    String reason = CatalogFolders.convertLegacy(root, category);
+                    if (reason == null) {
+                        reported.remove(file);
+                        folders.add(category);
+                        continue;
+                    }
+                    report(file, reason);
+                }
+                seen.add(file);
+                documents.put(name, single(root, file, name));
+            }
+            for (String category : folders) {
+                Path folder = root.resolve(category);
+                seen.add(folder);
+                documents.put(category + ".json", folder(root, folder, category));
+            }
         }
-        cached.keySet().removeIf(path -> directory == null
-                || !path.getParent().equals(directory.toAbsolutePath().normalize())
-                || !documents.containsKey(path.getFileName().toString()));
-        return new Snapshot(documents);
+        cached.keySet().retainAll(seen);
+        return new Snapshot(new LinkedHashMap<>(documents));
+    }
+
+    /** Logs a problem with an old single file once per version of that file. */
+    private void report(Path file, String message) {
+        String key = stamp(file);
+        if (key.equals(reported.get(file))) return;
+        reported.put(file, key);
+        LOG.warning(message);
+    }
+
+    private boolean changedSince(Path file) {
+        String key = reported.get(file);
+        return key != null && !key.equals(stamp(file));
+    }
+
+    private static String stamp(Path file) {
+        try {
+            BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
+            return attributes.size() + "/" + attributes.lastModifiedTime();
+        } catch (IOException e) {
+            return "unreadable";
+        }
+    }
+
+    /**
+     * The current state of {@code files} (name to path): unchanged files keep their cached bytes; new, changed and racy ones
+     * are read. Returns null when no file's bytes changed and the set of files is the same.
+     */
+    private Map<String, FileState> scan(Cached cache, Map<String, Path> files, Map<String, BasicFileAttributes> listed) throws IOException {
+        long now = System.currentTimeMillis();
+        Map<String, FileState> current = new HashMap<>();
+        boolean changed = cache.document == null || !files.keySet().equals(cache.files.keySet());
+        for (var file : files.entrySet()) {
+            BasicFileAttributes attributes = listed.containsKey(file.getKey()) ? listed.get(file.getKey())
+                    : Files.readAttributes(file.getValue(), BasicFileAttributes.class);
+            FileState old = cache.files.get(file.getKey());
+            if (old != null && !old.racy() && old.size() == attributes.size() && old.modified().equals(attributes.lastModifiedTime())) {
+                current.put(file.getKey(), old);
+                continue;
+            }
+            byte[] bytes = Files.readAllBytes(file.getValue());
+            fileReads++;
+            FileState state = new FileState(attributes.size(), attributes.lastModifiedTime(), bytes,
+                    attributes.lastModifiedTime().toMillis() >= now - RACY_MILLIS);
+            current.put(file.getKey(), state);
+            changed |= old == null || !Arrays.equals(old.bytes(), bytes);
+        }
+        cache.files = current;
+        return changed ? current : null;
+    }
+
+    private Document folder(Path root, Path folder, String category) {
+        Cached cache = cached.computeIfAbsent(folder, key -> new Cached());
+        try {
+            // One directory listing; on Windows the listing itself carries each file's size and time (walkFileTree hands them
+            // over without a call per file), which keeps a warm snapshot of a thousand entry files cheap.
+            Map<String, Path> files = new HashMap<>();
+            Map<String, BasicFileAttributes> attributes = new HashMap<>();
+            Files.walkFileTree(folder, java.util.EnumSet.noneOf(java.nio.file.FileVisitOption.class), 1, new java.nio.file.SimpleFileVisitor<>() {
+                @Override
+                public java.nio.file.FileVisitResult visitFile(Path path, BasicFileAttributes attrs) {
+                    String name = path.getFileName().toString();
+                    if (attrs.isRegularFile() && (CatalogFolders.CATEGORY_FILE.equals(name) || CatalogFolders.isEntryFile(name))) {
+                        files.put(name, path);
+                        attributes.put(name, attrs);
+                    }
+                    return java.nio.file.FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public java.nio.file.FileVisitResult visitFileFailed(Path path, IOException e) throws IOException {
+                    throw e;
+                }
+            });
+            Map<String, FileState> changed = scan(cache, files, attributes);
+            if (changed == null) return cache.document;
+            FileState header = changed.get(CatalogFolders.CATEGORY_FILE);
+            Map<String, byte[]> entries = new HashMap<>();
+            changed.forEach((name, state) -> { if (!CatalogFolders.CATEGORY_FILE.equals(name)) entries.put(name, state.bytes()); });
+            parses++;
+            try {
+                CatalogFolders.Assembled assembled = CatalogFolders.assemble(category, header == null ? null : header.bytes(), entries);
+                cache.document = new Document(category + ".json", assembled.bytes(), assembled.file(), validation, root);
+            } catch (IOException e) {
+                cache.document = new Document(e);
+            }
+        } catch (IOException e) {
+            cached.remove(folder);
+            return new Document(e);
+        }
+        return cache.document;
+    }
+
+    private Document single(Path root, Path file, String name) {
+        Cached cache = cached.computeIfAbsent(file, key -> new Cached());
+        try {
+            Map<String, FileState> changed = scan(cache, Map.of(name, file), Map.of());
+            if (changed == null) return cache.document;
+            parses++;
+            cache.document = new Document(name, changed.get(name).bytes(), null, validation, root);
+        } catch (IOException e) {
+            cached.remove(file);
+            return new Document(e);
+        }
+        return cache.document;
     }
 
     private static final class Document {
@@ -101,13 +257,14 @@ final class HostCatalog {
             this.error = error;
         }
 
-        Document(String name, byte[] bytes, Validation validation, Path directory) {
+        /** {@code tree}: the assembled folder category, or null to parse {@code bytes} (an old single file). */
+        Document(String name, byte[] bytes, JsonNode tree, Validation validation, Path directory) {
             this.bytes = bytes;
             this.revision = CampaignStore.sha256(bytes);
             JsonNode parsed = null;
             IOException failure = null;
             try {
-                parsed = MAPPER.readTree(bytes);
+                parsed = tree != null ? tree : MAPPER.readTree(bytes);
                 indexAutomation(parsed);
                 warnLegacy(name, directory);
                 if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))

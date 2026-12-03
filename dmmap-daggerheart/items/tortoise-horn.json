@@ -1,0 +1,73 @@
+{
+ "id": "tortoise-horn",
+ "image": "/item-icons/delapouite/rhinoceros-horn.svg",
+ "name": "Tortoise Horn",
+ "rarity": "Common",
+ "text": "If you use this bony fragment as a pommel for a weapon that doesn’t already have a feature, the weapon gains the following feature. Concussive: When succeeding an attack roll, you can mark a Stress to gain a +1 bonus to your Proficiency for that attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Concussive",
+       "text": "When succeeding an attack roll, you can mark a Stress to gain a +1 bonus to your Proficiency for that attack."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "option-concussive",
+         "label": "Concussive",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "proficiency": 1
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Only after a successful attack roll.",
+         "texts": {
+          "name": "Tortoise Horn",
+          "option": "+1 Proficiency on this attack",
+          "applied": "{source} - Concussive"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "concussive"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

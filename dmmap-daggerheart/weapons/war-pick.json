@@ -1,0 +1,21 @@
+{
+ "id": "war-pick",
+ "image": "/item-icons/delapouite/war-pick.svg",
+ "name": "War Pick",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Deadly",
+  "text": "When you deal Severe damage, the target must mark an additional HP."
+ }
+}

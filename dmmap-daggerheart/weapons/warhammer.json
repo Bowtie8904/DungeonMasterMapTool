@@ -1,0 +1,39 @@
+{
+ "id": "warhammer",
+ "image": "/item-icons/delapouite/warhammer.svg",
+ "name": "Warhammer",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d12",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Heavy",
+  "text": "−1 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ },
+ "starter": true
+}

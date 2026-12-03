@@ -1,0 +1,48 @@
+{
+ "id": "blade-touched",
+ "name": "Blade-Touched",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 7,
+ "recall": 1,
+ "text": "When 4 or more of the domain cards in your loadout are from the Blade domain, gain the following benefits:\n\n- +2 bonus to your attack rolls\n- +4 bonus to your Severe damage threshold",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Blade\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ]
+   },
+   {
+    "id": "conditionalModifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Blade\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "severeThreshold",
+      "value": 4
+     }
+    ]
+   }
+  ]
+ }
+}

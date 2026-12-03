@@ -1,0 +1,72 @@
+{
+ "id": "yakamel-milk",
+ "image": "/item-icons/delapouite/jug.svg",
+ "name": "Yakamel Milk",
+ "rarity": "Common",
+ "text": "After consuming this milk, the next time you clear 1 or more Hit Points, you clear an additional Hit Point.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Yakamel Milk",
+       "name": "Yakamel Milk",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The next time you clear 1 or more Hit Points, you clear an additional Hit Point.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-heal",
+          "label": "Cleared HP: clear 1 more",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+             "track": "hp"
+            },
+            "amount": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Yakamel Milk"
+           }
+          ],
+          "texts": {
+           "button": "Cleared HP: clear 1 more",
+           "chatButton": "Cleared HP: clear 1 more",
+           "roll": "Cleared HP: clear 1 more",
+           "reportTitle": "{source} - Cleared HP: clear 1 more"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

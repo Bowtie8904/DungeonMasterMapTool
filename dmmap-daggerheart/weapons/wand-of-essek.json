@@ -1,0 +1,21 @@
+{
+ "id": "wand-of-essek",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Wand of Essek",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 13,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Timebending",
+  "text": "You can choose the target of your attack after making your attack roll."
+ }
+}

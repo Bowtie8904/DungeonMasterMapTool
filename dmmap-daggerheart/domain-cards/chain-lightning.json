@@ -1,0 +1,75 @@
+{
+ "id": "chain-lightning",
+ "name": "Chain Lightning",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 5,
+ "recall": 1,
+ "text": "**Mark 2 Stress** to make a **Spellcast Roll**, unleashing lightning on all targets within Close range. Targets you succeed against must make a reaction roll with a Difficulty equal to the result of your Spellcast Roll. Targets who fail take **2d8+4** magic damage. Additional adversaries not already targeted by Chain Lightning and within Close range of previous targets who took damage must also make the reaction roll. Targets who fail take **2d8+4** magic damage. This chain continues until there are no more adversaries within range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-cast",
+    "label": "Spellcast Roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     },
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Spellcast Roll",
+     "chatButton": "Spellcast Roll",
+     "roll": "Spellcast Roll",
+     "reportTitle": "{source} - Spellcast Roll"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Chain Lightning damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Chain Lightning",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Chain Lightning damage",
+      "count": 2,
+      "sides": 8,
+      "bonus": 4,
+      "damage": "magic",
+      "consequence": "magic damage. Targets failing the reaction take this damage; continue the chain as described on the card.",
+      "action": "damage"
+     }
+    ],
+    "description": "Targets failing the reaction take this damage; continue the chain as described on the card.",
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

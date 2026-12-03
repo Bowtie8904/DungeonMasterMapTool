@@ -1,0 +1,68 @@
+{
+ "id": "get-back-up",
+ "name": "Get Back Up",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "When you take Severe damage, you can **mark a Stress** to reduce the severity by one threshold.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Get Back Up",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Get Back Up",
+     "chatButton": "Get Back Up",
+     "roll": "Get Back Up"
+    }
+   },
+   {
+    "id": "mitigation-get-back-up",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Get Back Up",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "severity",
+      "severity": [
+       "severe",
+       "massive"
+      ]
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "severity",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Reduce Severe damage by one threshold"
+    }
+   }
+  ]
+ }
+}

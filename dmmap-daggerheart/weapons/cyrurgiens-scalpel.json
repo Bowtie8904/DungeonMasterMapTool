@@ -1,0 +1,21 @@
+{
+ "id": "cyrurgiens-scalpel",
+ "image": "/item-icons/lorc/scalpel.svg",
+ "name": "Cyrurgien’s Scalpel",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Scary",
+  "text": "On a successful attack, the target must mark a Stress."
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "id": "bard-wordsmith-foundation",
+ "name": "Bard: Wordsmith",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "Play the Wordsmith if you want to use clever wordplay and captivate crowds.",
+ "parent": "Bard",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Rousing Speech",
+   "text": "Once per long rest, you can give a heartfelt, inspiring speech. All allies within Far range clear 2 Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Rousing Speech",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Rousing Speech",
+       "chatButton": "Rousing Speech",
+       "roll": "Rousing Speech"
+      },
+      "invite": {
+       "rules": [
+        "action-use-claim-stress"
+       ]
+      }
+     },
+     {
+      "id": "action-use-claim-stress",
+      "label": "Within Far range: clear 2 Stress",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Heart of a Poet",
+   "text": "After you make an action roll to impress, persuade, or offend someone, you can **spend a Hope** to add a **d4** to the roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-poet",
+      "label": "Heart of a Poet",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        }
+       }
+      ],
+      "description": "Only to impress, persuade, or offend someone.",
+      "texts": {
+       "chatButton": "Heart of a Poet"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

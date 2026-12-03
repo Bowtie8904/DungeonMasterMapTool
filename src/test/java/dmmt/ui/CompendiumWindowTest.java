@@ -46,8 +46,7 @@ class CompendiumWindowTest {
                 """);
         Path data = temp.resolve("data");
         Files.createDirectories(data);
-        String image = new com.fasterxml.jackson.databind.ObjectMapper()
-                .readTree(Path.of("dmmap-daggerheart", "items.json").toFile()).path("entries").get(0).path("image").asText();
+        String image = dmmt.online.LiveCatalogs.read("items").path("entries").get(0).path("image").asText();
         Files.writeString(data.resolve("items.json"), """
                 {"format":"dmmap-daggerheart","version":1,"category":"items","label":"Items","entries":[{
                   "id":"torch","name":"Embedded torch","image":"%s","text":"Light.",

@@ -1,0 +1,56 @@
+{
+ "id": "tactician",
+ "name": "Tactician",
+ "automation": {
+  "rules": [
+   {
+    "id": "help-experiences",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpExperiences"
+     }
+    ]
+   },
+   {
+    "id": "option-tag-team",
+    "label": "Tactician: Tag Team Hope d20",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "replaceDie",
+      "die": "hope",
+      "size": 20
+     }
+    ],
+    "description": "Only for a Tag Team Roll; the ally adds your applicable Experience manually.",
+    "texts": {
+     "option": "Roll a d20 as your Hope Die"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "tag-team"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 3,
+ "recall": 1,
+ "text": "When you Help an Ally, they can spend a Hope to add one of your Experiences to their roll alongside your advantage die.\n\nWhen making a Tag Team Roll, you can roll a **d20** as your Hope Die."
+}

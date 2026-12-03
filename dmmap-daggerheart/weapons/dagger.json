@@ -1,0 +1,18 @@
+{
+ "id": "dagger",
+ "image": "/item-icons/lorc/plain-dagger.svg",
+ "name": "Dagger",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 1,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

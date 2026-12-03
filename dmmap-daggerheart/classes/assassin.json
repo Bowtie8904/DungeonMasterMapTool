@@ -1,0 +1,199 @@
+{
+ "id": "assassin",
+ "name": "Assassin",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Blade",
+  "Midnight"
+ ],
+ "text": "As an assassin, you blend expertise in stealth and a mastery over death, dealing fatal blows to the unwary with lethal accuracy.",
+ "startingHp": 5,
+ "startingEvasion": 12,
+ "features": [
+  {
+   "name": "Deadly Determination",
+   "text": "**Spend 3 Hope** to clear 2 Stress.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Clear 2 Stress",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       }
+      ],
+      "texts": {
+       "button": "Clear 2 Stress",
+       "chatButton": "Clear 2 Stress",
+       "roll": "Clear 2 Stress"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Marked For Death",
+   "text": "On a successful weapon attack, you can **mark a Stress** to make the target *Marked for Death*. When you deal damage to a target you’ve *Marked for Death*, add a number of **d4s** equal to your tier to the damage roll.\nYou can have only one adversary *Marked for Death* at a time. This condition lasts until you take a rest, the current adversary *Marked for Death* is defeated, or the GM spends a number of Fear equal to your tier to clear it.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Marked For Death",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Marked for Death",
+         "name": "Marked for Death",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Marked For Death",
+       "chatButton": "Marked For Death",
+       "roll": "Marked For Death"
+      }
+     },
+     {
+      "id": "option-marked-for-death",
+      "label": "Marked for Death",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "max(0, actor.tier)"
+         },
+         "sides": {
+          "expr": "hasFeature(\"Backstab\") ? (8) : (hasFeature(\"Ambush\") ? (6) : (4))"
+         }
+        }
+       }
+      ],
+      "description": "Only when damaging the adversary you have marked.",
+      "texts": {
+       "option": "Add d4s equal to your tier to damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "marked-for-death"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Marked for Death\"))"
+      }
+     },
+     {
+      "id": "trigger-use",
+      "label": "Marked For Death",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Marked for Death",
+         "name": "Marked for Death",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "One adversary is marked. Select the damage bonus only against that adversary. Remove this effect when the adversary is defeated or the GM spends Fear equal to your tier to clear the mark."
+        }
+       }
+      ],
+      "description": "Use after a successful weapon attack to mark that target.",
+      "texts": {
+       "chatButton": "Marked For Death"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Get In & Get Out",
+   "text": "**Spend a Hope** to ask the GM for a quick or inconspicuous way into or out of a place you can see. The next roll you make that acts on this information has advantage.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Get In & Get Out",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Get In & Get Out",
+       "chatButton": "Get In & Get Out",
+       "roll": "Get In & Get Out"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

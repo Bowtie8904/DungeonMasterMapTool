@@ -1,0 +1,77 @@
+{
+ "id": "dancing-remains",
+ "image": "/item-icons/lorc/crossed-bones.svg",
+ "name": "Dancing remains",
+ "rarity": "Rare",
+ "text": "Throw the remains within Very Close range and make an Agility or Presence Roll (10). On a success, you make them dance, giving them a resemblence of life until they take damage or until the end of the scene. When a creature within Very Close range of the remains makes a roll, spend a Hope to force them to make it with disadvantage, and forcing them to mark a Stress on a failure. A creature within Very Close range of the remains with all Stress marked starts Dancing, using their movement to move in a random direction whenever they have the spotlight.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-agility",
+    "label": "Throw (Agility 10)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "agility",
+      "trait": "Agility",
+      "difficulty": 10,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Throw (Agility 10)",
+     "chatButton": "Throw (Agility 10)",
+     "roll": "Throw (Agility 10)",
+     "reportTitle": "{source} - Throw (Agility 10)"
+    }
+   },
+   {
+    "id": "action-presence",
+    "label": "Throw (Presence 10)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "presence",
+      "trait": "Presence",
+      "difficulty": 10,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Throw (Presence 10)",
+     "chatButton": "Throw (Presence 10)",
+     "roll": "Throw (Presence 10)",
+     "reportTitle": "{source} - Throw (Presence 10)"
+    }
+   },
+   {
+    "id": "action-hinder",
+    "label": "Force disadvantage on a nearby roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Force disadvantage on a nearby roll",
+     "chatButton": "Force disadvantage on a nearby roll",
+     "roll": "Force disadvantage on a nearby roll",
+     "reportTitle": "{source} - Force disadvantage on a nearby roll"
+    }
+   }
+  ]
+ }
+}

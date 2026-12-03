@@ -1,0 +1,41 @@
+{
+ "id": "bundle-of-spiderlegs",
+ "image": "/item-icons/lorc/hanging-spider.svg",
+ "name": "Bundle of Spiderlegs",
+ "rarity": "Uncommon",
+ "text": "You can eat these spiderlegs to walk on walls until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Spider Climb",
+       "name": "Spider Climb",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "You can walk on walls until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

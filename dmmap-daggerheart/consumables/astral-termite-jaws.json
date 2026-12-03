@@ -1,0 +1,44 @@
+{
+ "id": "astral-termite-jaws",
+ "image": "/item-icons/lorc/pretty-fangs.svg",
+ "name": "Astral Termite Jaws",
+ "rarity": "Uncommon",
+ "text": "Using these jaws, you can chew into any wall to create a portal to another wall within Far range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Chew a portal",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Chewed into a wall to create a portal to another wall within Far range.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Chew a portal",
+     "chatButton": "Chew a portal",
+     "roll": "Chew a portal",
+     "reportTitle": "{source} - Chew a portal"
+    }
+   }
+  ]
+ }
+}

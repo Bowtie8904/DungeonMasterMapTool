@@ -1,0 +1,31 @@
+{
+ "id": "giant",
+ "name": "Giant",
+ "text": "Giants are towering humanoids with broad shoulders, long arms, and one to three eyes.",
+ "features": [
+  {
+   "name": "Endurance",
+   "text": "Gain an additional Hit Point slot at character creation.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "hp": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Reach",
+   "text": "Treat any weapon, ability, spell, or other feature that has a Melee range as though it has a Very Close range instead."
+  }
+ ]
+}

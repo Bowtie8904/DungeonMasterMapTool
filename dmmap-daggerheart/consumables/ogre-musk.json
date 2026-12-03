@@ -1,0 +1,41 @@
+{
+ "id": "ogre-musk",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Ogre Musk",
+ "rarity": "Rare",
+ "text": "You can use this musk to prevent anyone from tracking you by mundane or magical means until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Untrackable",
+       "name": "Untrackable",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "No one can track you by mundane or magical means until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

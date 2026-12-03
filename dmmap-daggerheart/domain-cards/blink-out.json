@@ -1,0 +1,63 @@
+{
+ "id": "blink-out",
+ "name": "Blink Out",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 4,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (12)**. On a success, **spend a Hope** to teleport to another point you can see within Far range. If any willing creatures are within Very Close range, **spend an additional Hope** for each creature to bring them with you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-teleport",
+    "label": "Blink Out: spend Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blink Out",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "hopeAmount",
+      "unavailable": "Not enough hope",
+      "submit": "Spend Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.hopeAmount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Spent {amount} Hope.",
+      "values": {
+       "amount": {
+        "expr": "results.hopeAmount"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 12
+  }
+ }
+}

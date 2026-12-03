@@ -1,0 +1,180 @@
+{
+ "id": "brawler-martial-artist-specialization",
+ "name": "Brawler: Martial Artist",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "Play the Martial Artist if you want to use a variety of fighting styles to eliminate your foes.",
+ "parent": "Brawler",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Keen Defenses",
+   "text": "When you’re targeted by an attack, you can **spend a Focus** to gain a bonus to your Evasion equal to your tier against the attack.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "focus",
+        "pool": "focus",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-defend",
+      "label": "Keen Defenses",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Keen Defenses: Evasion against this attack",
+        "count": {
+         "expr": "actor.tier"
+        },
+        "base": {
+         "label": "Evasion",
+         "value": {
+          "expr": "actor.stats.evasion"
+         }
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "focus"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Keen Defenses",
+       "chatButton": "Keen Defenses",
+       "roll": "Keen Defenses"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Focus Cannon",
+   "text": "**Spend a Focus** to make an Instinct Roll against an adversary within Far range. On a success, deal **d20+3** magic damage using your Proficiency.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "focus",
+        "pool": "focus",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-attack",
+      "label": "Focus Cannon: Instinct roll",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "focus"
+        },
+        "amount": 1
+       },
+       {
+        "type": "requestRoll",
+        "action": "attack",
+        "trait": "Instinct",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Instinct roll",
+       "chatButton": "Focus Cannon: Instinct roll",
+       "roll": "Focus Cannon: Instinct roll"
+      }
+     },
+     {
+      "id": "action-damage",
+      "label": "Focus Cannon: damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 20,
+         "bonus": 3
+        },
+        "damageType": "magic"
+       }
+      ],
+      "texts": {
+       "button": "Damage",
+       "chatButton": "Focus Cannon: damage",
+       "roll": "Focus Cannon: damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "trigger-damage",
+      "label": "Focus Cannon: damage (on success)",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:feat:Focus Cannon",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 20,
+         "bonus": 3
+        },
+        "damageType": "magic",
+        "spell": true,
+        "critical": {
+         "expr": "event.roll.critical"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Focus Cannon: damage (on success)"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

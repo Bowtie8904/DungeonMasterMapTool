@@ -1,0 +1,112 @@
+{
+ "id": "warrior-call-of-the-slayer-specialization",
+ "name": "Warrior: Call of the Slayer",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Bone"
+ ],
+ "text": "Play the Call of the Slayer if you want to strike down adversaries with immense force.",
+ "parent": "Warrior",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Weapon Specialist",
+   "text": "You can wield multiple weapons with dangerous ease. When you succeed on an attack, you can **spend a Hope** to add one of the damage dice from your secondary weapon to the damage roll. Additionally, once per long rest when you roll your Slayer Dice, reroll any 1s.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "option-secondary",
+      "label": "Add a secondary weapon die (successful attack)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": {
+          "expr": "weaponDie(\"secondary\")"
+         }
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "After a successful attack with a secondary weapon equipped.",
+      "texts": {
+       "option": "Add a secondary weapon damage die"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "secondary"
+      },
+      "condition": {
+       "expr": "(weaponDie(\"secondary\") > 0)"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Reroll Slayer Dice showing 1",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "editDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "operation": "reroll",
+        "where": {
+         "expr": "die.resource == \"slayer-dice\" && die.face == 1"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Reroll Slayer Dice showing 1"
+      },
+      "condition": {
+       "expr": "(contains(event.roll.tags, \"attack\") || contains(event.roll.tags, \"damage\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

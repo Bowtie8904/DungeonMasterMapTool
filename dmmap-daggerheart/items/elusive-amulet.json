@@ -1,0 +1,55 @@
+{
+ "id": "elusive-amulet",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Elusive Amulet",
+ "rarity": "Rare",
+ "text": "Once per long rest, you can activate this amulet to become Hidden until you move. While Hidden in this way, you remain unseen even if an adversary moves to where they would normally see you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Become Hidden",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Hidden (Elusive Amulet)",
+       "name": "Hidden (Elusive Amulet)",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Hidden until you move. You remain unseen even if an adversary moves to where they would normally see you. Remove this effect when you move."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Become Hidden",
+     "chatButton": "Become Hidden",
+     "roll": "Become Hidden",
+     "reportTitle": "{source} - Become Hidden"
+    }
+   }
+  ]
+ }
+}

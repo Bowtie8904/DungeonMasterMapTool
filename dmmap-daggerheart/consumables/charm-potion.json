@@ -1,0 +1,103 @@
+{
+ "id": "charm-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Charm Potion",
+ "rarity": "Common",
+ "text": "You gain a +1 bonus to your next Presence Roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Next Presence Roll +1",
+       "name": "Next Presence Roll +1",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Next Presence Roll gets +1.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Presence",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready - already used up"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Next Presence Roll +1"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   },
+   {
+    "id": "option-potion",
+    "label": "Drink",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Presence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "+1 to your next Presence Roll",
+     "applied": "{source} - Drink"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "potion"
+    }
+   }
+  ]
+ }
+}

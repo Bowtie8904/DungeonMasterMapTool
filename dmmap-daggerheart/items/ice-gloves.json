@@ -1,0 +1,61 @@
+{
+ "id": "ice-gloves",
+ "image": "/item-icons/delapouite/gloves.svg",
+ "name": "Ice Gloves",
+ "rarity": "Common",
+ "text": "When you pick up snow with these gloves you can form it into a deadly snowball and throw it as a weapon (Agility, Close, mag d6+1).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-attack",
+    "label": "Throw a snowball",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "attack",
+      "trait": "Agility",
+      "attack": true,
+      "weapon": "action-damage",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Throw a snowball",
+     "chatButton": "Throw a snowball",
+     "roll": "Throw a snowball",
+     "reportTitle": "{source} - Throw a snowball"
+    }
+   },
+   {
+    "id": "action-damage",
+    "label": "Snowball damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 6,
+       "bonus": 1
+      },
+      "damageType": "magic"
+     }
+    ],
+    "texts": {
+     "button": "Snowball damage",
+     "chatButton": "Snowball damage",
+     "roll": "Snowball damage",
+     "reportTitle": "{source} - Snowball damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

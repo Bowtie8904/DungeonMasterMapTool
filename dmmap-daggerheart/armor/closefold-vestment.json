@@ -1,0 +1,15 @@
+{
+ "id": "closefold-vestment",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Closefold Vestment",
+ "tier": 3,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 24
+ },
+ "feature": {
+  "name": "Blinkstep Lattice",
+  "text": "When you mark an Armor Slot to reduce incoming damage, you may immediately vanish and reposition to a point you can see within Close range."
+ }
+}

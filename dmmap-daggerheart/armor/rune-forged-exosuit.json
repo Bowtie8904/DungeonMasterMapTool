@@ -1,0 +1,47 @@
+{
+ "id": "rune-forged-exosuit",
+ "image": "/item-icons/delapouite/robot-leg.svg",
+ "name": "Rune-Forged Exosuit",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 12,
+  "severe": 39
+ },
+ "feature": {
+  "name": "Attuned",
+  "text": "The maximum number of domain cards in your loadout is reduced by one, but you gain a bonus to your damage thresholds equal to your tier."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": {
+       "expr": "actor.tier"
+      }
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "loadoutMax",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

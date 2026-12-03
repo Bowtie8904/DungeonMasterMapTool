@@ -1,0 +1,94 @@
+{
+ "id": "legendary-arcane-rifle",
+ "image": "/item-icons/skoll/musket.svg",
+ "name": "Legendary Arcane Rifle",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Far",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 12,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Aimed",
+  "text": "Your attack has disadvantage if the target is within Very Close range of you or within Melee range of one of your allies. You can mark a Stress to ignore this penalty."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-penalty",
+    "label": "Aimed: target is close or engaged",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "disadvantage"
+     }
+    ],
+    "description": "Target within Very Close range of you or within Melee range of an ally.",
+    "texts": {
+     "name": "Aimed",
+     "option": "Attack at disadvantage when the target is close",
+     "applied": "{source} - Aimed: target is close or engaged"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "penalty",
+     "selectionGroup": "aimed"
+    }
+   },
+   {
+    "id": "option-ignore",
+    "label": "Aimed: ignore the penalty",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Attack without the close-range penalty.",
+    "texts": {
+     "name": "Aimed",
+     "option": "Ignore the disadvantage",
+     "applied": "{source} - Aimed: ignore the penalty"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "ignore",
+     "selectionGroup": "aimed"
+    }
+   }
+  ]
+ }
+}

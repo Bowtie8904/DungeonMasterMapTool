@@ -1,0 +1,32 @@
+{
+ "id": "jamming-spanner",
+ "image": "/item-icons/lorc/spanner.svg",
+ "name": "Jamming Spanner",
+ "rarity": "Rare",
+ "text": "Make a successful Finesse Roll to place this tool into a machine to prevent it from operating. The GM can spend a Fear to break the spanner and restart the machine, or you can remove it with a second roll. If you make either roll with Fear, you take damage. The Difficulty and damage depend on the machine.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-jam",
+    "label": "Jam or remove (Finesse)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "jam",
+      "trait": "Finesse",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Jam or remove (Finesse)",
+     "chatButton": "Jam or remove (Finesse)",
+     "roll": "Jam or remove (Finesse)",
+     "reportTitle": "{source} - Jam or remove (Finesse)"
+    }
+   }
+  ]
+ }
+}

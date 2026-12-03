@@ -1,0 +1,66 @@
+{
+ "id": "invoke-torment",
+ "name": "Invoke Torment",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-defeat",
+    "label": "Close adversary defeated with full Stress: gain Hope",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Close adversary defeated with full Stress: gain Hope",
+     "chatButton": "Close adversary defeated with full Stress: gain Hope",
+     "roll": "Close adversary defeated with full Stress: gain Hope",
+     "reportTitle": "{source} - Close adversary defeated with full Stress: gain Hope"
+    }
+   },
+   {
+    "id": "option-double",
+    "label": "Invoke Torment: target has full Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "multiplier": 2
+     }
+    ],
+    "description": "Confirm the target has all Stress marked.",
+    "texts": {
+     "option": "Deal double damage to a target with all Stress marked"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "double"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Dread",
+ "level": 10,
+ "recall": 2,
+ "text": "You deal double damage to targets that have all their Stress marked.\n\nAdditionally, when an adversary within Close range is defeated with all its Stress marked, you gain a Hope."
+}

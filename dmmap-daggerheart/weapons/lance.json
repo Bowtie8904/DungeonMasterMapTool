@@ -1,0 +1,38 @@
+{
+ "id": "lance",
+ "image": "/item-icons/lorc/barbed-spear.svg",
+ "name": "Lance",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Cumbersome",
+  "text": "−1 to Finesse"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Finesse",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

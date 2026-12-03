@@ -1,0 +1,59 @@
+{
+ "id": "gore-and-glory",
+ "name": "Gore and Glory",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 9,
+ "recall": 2,
+ "text": "When you critically succeed on a weapon attack, gain an additional Hope or clear an additional Stress.\n\nAdditionally, when you deal enough damage to defeat an enemy, gain a Hope or clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-hope",
+    "label": "Qualifying critical or defeat: gain Hope",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Qualifying critical or defeat: gain Hope",
+     "chatButton": "Qualifying critical or defeat: gain Hope",
+     "roll": "Qualifying critical or defeat: gain Hope",
+     "reportTitle": "{source} - Qualifying critical or defeat: gain Hope"
+    }
+   },
+   {
+    "id": "action-stress",
+    "label": "Qualifying critical or defeat: clear Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Qualifying critical or defeat: clear Stress",
+     "chatButton": "Qualifying critical or defeat: clear Stress",
+     "roll": "Qualifying critical or defeat: clear Stress",
+     "reportTitle": "{source} - Qualifying critical or defeat: clear Stress"
+    }
+   }
+  ]
+ }
+}

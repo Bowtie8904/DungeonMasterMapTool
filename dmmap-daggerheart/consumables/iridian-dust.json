@@ -1,0 +1,44 @@
+{
+ "id": "iridian-dust",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Iridian Dust",
+ "rarity": "Common",
+ "text": "This multicolored powder sticks to everything and prevents creatures covered in it from becoming Hidden.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Throw",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Creatures covered in the dust can’t become Hidden.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw",
+     "chatButton": "Throw",
+     "roll": "Throw",
+     "reportTitle": "{source} - Throw"
+    }
+   }
+  ]
+ }
+}

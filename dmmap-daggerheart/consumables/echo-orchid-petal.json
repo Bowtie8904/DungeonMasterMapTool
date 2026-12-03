@@ -1,0 +1,76 @@
+{
+ "id": "echo-orchid-petal",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Echo Orchid Petal",
+ "rarity": "Uncommon",
+ "text": "Consuming a petal while looking at a creature gives you insight into that creature’s intentions. You have advantage on Reaction Rolls against its actions for the scene. Craft into: Potion of Revealed Paths.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Consume",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Echo Orchid Insight",
+       "name": "Echo Orchid Insight",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "You have insight into the intentions of the creature you looked at: advantage on Reaction Rolls against its actions for the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-insight",
+          "label": "Echo Orchid Petal",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Only against the creature you looked at.",
+          "texts": {
+           "name": "Echo Orchid Petal",
+           "option": "Advantage on Reaction Rolls against the creature's actions"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "insight"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Consume",
+     "chatButton": "Consume",
+     "roll": "Consume",
+     "reportTitle": "{source} - Consume"
+    }
+   }
+  ]
+ }
+}

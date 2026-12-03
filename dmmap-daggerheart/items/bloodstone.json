@@ -1,0 +1,49 @@
+{
+ "id": "bloodstone",
+ "image": "/item-icons/lorc/gems.svg",
+ "name": "Bloodstone",
+ "rarity": "Uncommon",
+ "text": "You can attach this stone to a weapon that doesn’t already have a feature. The weapon gains the following feature. Brutal: When you roll the maximum value on a damage die, roll an additional damage die.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Brutal",
+       "text": "When you roll the maximum value on a damage die, roll an additional damage die."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "damage-rules",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "damageRules",
+           "extraDice": 0,
+           "dropLowest": 0,
+           "explode": "once",
+           "label": "Brutal"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

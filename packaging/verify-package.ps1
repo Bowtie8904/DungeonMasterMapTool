@@ -28,21 +28,32 @@ foreach ($file in @(
 
 $categories = @('ancestries', 'armor', 'classes', 'communities', 'consumables',
     'domain-cards', 'items', 'transformations', 'weapons')
+# Task C1: each catalog is a folder with _category.json and one JSON file per entry; every file must ship unchanged.
+$catalogFiles = 0
 foreach ($category in $categories) {
-    $relative = "dmmap-daggerheart\$category.json"
-    $source = Join-Path $root $relative
-    $packaged = Join-Path $AppImage "app\$relative"
-    Assert-File $source
-    Assert-File $packaged
-    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne
-        (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash) {
-        throw "Packaged catalog differs from source: $relative"
+    $folder = Join-Path $root "dmmap-daggerheart\$category"
+    $packagedFolder = Join-Path $AppImage "app\dmmap-daggerheart\$category"
+    Assert-File (Join-Path $folder '_category.json')
+    Assert-File (Join-Path $packagedFolder '_category.json')
+    $sources = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.json')
+    $packagedFiles = @(Get-ChildItem -LiteralPath $packagedFolder -File -Filter '*.json')
+    if ($sources.Count -ne $packagedFiles.Count) {
+        throw "Packaged catalog dmmap-daggerheart\$category has $($packagedFiles.Count) files, the source $($sources.Count)"
     }
-    $catalog = Get-Content -LiteralPath $packaged -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($catalog.format -ne 'dmmap-daggerheart' -or $catalog.category -ne $category -or
-        @($catalog.entries).Count -eq 0) {
-        throw "Packaged catalog is invalid or empty: $relative"
+    foreach ($file in $sources) {
+        $relative = "dmmap-daggerheart\$category\$($file.Name)"
+        $packaged = Join-Path $AppImage "app\$relative"
+        Assert-File $packaged
+        if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne
+            (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash) {
+            throw "Packaged catalog file differs from source: $relative"
+        }
     }
+    $header = Get-Content -LiteralPath (Join-Path $packagedFolder '_category.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($header.format -ne 'dmmap-daggerheart' -or $header.category -ne $category -or $sources.Count -lt 2) {
+        throw "Packaged catalog is invalid or empty: dmmap-daggerheart\$category"
+    }
+    $catalogFiles += $sources.Count
 }
 
 $archive = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $AppImage 'app\DungeonMasterMapTool.jar'))
@@ -89,7 +100,7 @@ try {
             throw "Packaged HTML references a missing asset: $asset"
         }
     }
-    Write-Output "Package resources verified: $($categories.Count) catalogs, $($files.Count) classpath resources, $($references.Count) HTML asset references, both EXEs and bundled runtime."
+    Write-Output "Package resources verified: $($categories.Count) catalogs ($catalogFiles files), $($files.Count) classpath resources, $($references.Count) HTML asset references, both EXEs and bundled runtime."
 } finally {
     $sha.Dispose()
     $archive.Dispose()

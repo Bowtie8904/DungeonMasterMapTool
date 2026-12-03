@@ -1,0 +1,49 @@
+{
+ "id": "crimson-adamance",
+ "name": "Crimson Adamance",
+ "cardType": "Ability",
+ "domain": "Blood",
+ "level": 10,
+ "recall": 1,
+ "text": "When you would mark your last Hit Point, **spend a Hope** to **mark a Stress** instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-adamance",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Crimson Adamance",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "lastHp"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "replaceHp"
+     }
+    ],
+    "texts": {
+     "option": "Mark a Stress instead of your last Hit Point"
+    }
+   }
+  ]
+ }
+}

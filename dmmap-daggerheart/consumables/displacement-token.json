@@ -1,0 +1,41 @@
+{
+ "id": "displacement-token",
+ "image": "/item-icons/delapouite/coins.svg",
+ "name": "Displacement Token",
+ "rarity": "Uncommon",
+ "text": "You can swallow this token to conjure two illusions of yourself that you can control. Each illusion lasts until it takes damage or until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Swallow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Illusory Duplicates",
+       "name": "Illusory Duplicates",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Two illusions of yourself that you control; each lasts until it takes damage or until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Swallow",
+     "chatButton": "Swallow",
+     "roll": "Swallow",
+     "reportTitle": "{source} - Swallow"
+    }
+   }
+  ]
+ }
+}

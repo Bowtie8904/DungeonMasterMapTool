@@ -1,8 +1,6 @@
 // D2-a: `rollTrait` (chooseTrait) beside the rest of the roll pipeline on the real attack dialog: passive roll
 // modifiers keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The v1 half
 // was retired with the v1 engine (task M2); the snapshots hold the results v1 produced.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -12,13 +10,13 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { liveCatalog } from '../catalog-fixtures';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8+1', hands: 1, tier: 1 };
 const FIGHTER = (() => {
-  const path = fileURLToPath(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url));
-  return (JSON.parse(readFileSync(path, 'utf8')).entries as { id: string; automation: Automation }[]).find(item => item.id === 'versatile-fighter')!.automation;
+  return (liveCatalog('domain-cards').entries as { id: string; automation: Automation }[]).find(item => item.id === 'versatile-fighter')!.automation;
 })();
 const OTHER_SWAP: Automation = { rollOptions: [{ id: 'swap2', label: 'Other swap', roll: 'attack', weapon: 'any', chooseTrait: true, defaultOn: true }] };
 

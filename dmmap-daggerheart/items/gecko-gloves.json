@@ -1,0 +1,7 @@
+{
+ "id": "gecko-gloves",
+ "image": "/item-icons/delapouite/gloves.svg",
+ "name": "Gecko Gloves",
+ "rarity": "Uncommon",
+ "text": "You can climb up vertical surfaces and across ceilings."
+}

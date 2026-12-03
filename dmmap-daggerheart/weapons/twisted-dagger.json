@@ -1,0 +1,22 @@
+{
+ "id": "twisted-dagger",
+ "image": "/item-icons/lorc/sacrificial-dagger.svg",
+ "name": "Twisted Dagger",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Piercing",
+  "text": "Damage dealt with this weapon treats the target’s Major threshold as having a −2 penalty."
+ },
+ "starter": true
+}

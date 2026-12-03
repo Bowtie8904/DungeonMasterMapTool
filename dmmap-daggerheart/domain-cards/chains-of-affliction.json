@@ -1,0 +1,34 @@
+{
+ "id": "chains-of-affliction",
+ "name": "Chains of Affliction",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 4,
+ "recall": 2,
+ "text": "**Mark 2 Stress** to temporarily *Chain *a target within Close range. When a *Chained* creature deals damage, the target of their attack marks one fewer Hit Point than they normally would. You can’t have more than one creature *Chained* at a time.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Chains of Affliction",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Chains of Affliction",
+     "chatButton": "Chains of Affliction",
+     "roll": "Chains of Affliction"
+    }
+   }
+  ]
+ }
+}

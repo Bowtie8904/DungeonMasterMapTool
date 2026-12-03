@@ -1,0 +1,77 @@
+{
+ "id": "blood-spike",
+ "name": "Blood Spike",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success, **mark a Stress** to deal **d10** magic damage to the target using your Proficiency. On a success with Hope, the target also marks a Stress. On a roll with Fear, **mark a Stress**.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Blood Spike: mark a Stress, roll d10 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blood Spike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 10
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   },
+   {
+    "id": "trigger-fear",
+    "label": "Blood Spike (Fear): mark a Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blood Spike",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "mark",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
+    }
+   }
+  ]
+ }
+}

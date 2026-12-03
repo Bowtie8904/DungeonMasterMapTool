@@ -1,0 +1,41 @@
+{
+ "id": "blunderbuss",
+ "image": "/item-icons/lorc/blunderbuss.svg",
+ "name": "Blunderbuss",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Reloading",
+  "text": "After you make an attack, roll a d6. On a result of 1, you must mark a Stress to reload this weapon before you can fire it again."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "reloading",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "reloading",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "fail": 1
+     }
+    ]
+   }
+  ]
+ }
+}

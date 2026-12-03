@@ -1,0 +1,28 @@
+{
+ "id": "untouchable",
+ "name": "Untouchable",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 1,
+ "recall": 1,
+ "text": "Gain a bonus to your Evasion equal to half your Agility.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": {
+       "expr": "ceil((actor.stats.traits.Agility) / 2)"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

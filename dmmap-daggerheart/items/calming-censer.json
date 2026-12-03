@@ -1,0 +1,7 @@
+{
+ "id": "calming-censer",
+ "image": "/item-icons/lorc/incense.svg",
+ "name": "Calming Censer",
+ "rarity": "Common",
+ "text": "This contraption disperses smoke that calms insects and other bugs up to Close range of you, giving them disadvantage on attacks for the scene. Once burned, it needs refilling with fragrant herbs."
+}

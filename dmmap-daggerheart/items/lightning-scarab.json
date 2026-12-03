@@ -1,0 +1,127 @@
+{
+ "id": "lightning-scarab",
+ "image": "/item-icons/lorc/scarab-beetle.svg",
+ "name": "Lightning Scarab",
+ "rarity": "Rare",
+ "text": "When you’re hit by electrical damage, you can divert it into this brooch, then roll your Duality Dice. If the total is less than the diverted damage, the brooch explodes and you take the sum of all the damage it has absorbed. The brooch safely discharges all stored damage during a long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "scarab_damage",
+      "label": "Stored damage",
+      "initial": 0,
+      "pool": "scarab_damage",
+      "reset": {
+       "per": "longRest"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-explode",
+    "label": "Brooch explodes",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": {
+       "expr": "resources[\"scarab_damage\"]"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "scarab_damage"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "report",
+      "text": "The brooch explodes: take {amount} damage (everything it absorbed).",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Brooch explodes",
+     "chatButton": "Brooch explodes",
+     "roll": "Brooch explodes",
+     "reportTitle": "{source} - Brooch explodes"
+    }
+   },
+   {
+    "id": "mitigation-divert",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Divert into Lightning Scarab",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "scarab_damage"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "event.damage.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Divert into Lightning Scarab: stored {stored} damage ({total} total).",
+      "values": {
+       "stored": {
+        "expr": "event.damage.amount"
+       },
+       "total": {
+        "expr": "resources[\"scarab_damage\"]"
+       }
+      }
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 2,
+       "sides": 12
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "Divert into Lightning Scarab: rolled {total} (Duality Dice; if lower than the diverted damage, the brooch explodes)",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "description": "Electrical damage only; if your Duality total is less than the diverted damage, the brooch explodes.",
+    "texts": {
+     "name": "Lightning Scarab",
+     "option": "Divert electrical damage into the brooch"
+    }
+   }
+  ]
+ }
+}

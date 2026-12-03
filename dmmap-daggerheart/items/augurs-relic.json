@@ -1,0 +1,44 @@
+{
+ "id": "augurs-relic",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Augur’s Relic",
+ "rarity": "Legendary",
+ "text": "Once per long rest, you can activate your Hope feature without spending Hope. You can carry only one relic.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

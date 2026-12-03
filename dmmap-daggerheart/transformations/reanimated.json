@@ -1,0 +1,31 @@
+{
+ "id": "reanimated",
+ "name": "Reanimated",
+ "text": "Reanimated are corpses who have been brought back to life.",
+ "features": [
+  {
+   "name": "Corpse",
+   "text": "During a rest, you can clear Hit Points only if you have access to remains from a recently deceased creature. Describe how you use these materials to maintain your corpse."
+  },
+  {
+   "name": "Won’t Stay Dead",
+   "text": "When you choose the Risk It All death move and fail, you can **permanently mark a Hit Point** to succeed instead. When you do, you still use the Hope Die’s value to clear Hit Points and Stress. When you permanently mark your last Hit Point, you pass through the veil of death.",
+   "automation": {
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "undying"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

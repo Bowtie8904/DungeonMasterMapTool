@@ -1,0 +1,27 @@
+{
+ "id": "phoenix-feather",
+ "image": "/item-icons/lorc/feather.svg",
+ "name": "Phoenix Feather",
+ "rarity": "Uncommon",
+ "text": "If you have at least one Phoenix Feather on you when you fall unconscious, you gain a +1 bonus to the roll you make to determine whether you gain a scar.",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeBonus",
+      "moves": [
+       "avoid"
+      ],
+      "bonus": 1
+     }
+    ]
+   }
+  ]
+ }
+}

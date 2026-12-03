@@ -1,0 +1,136 @@
+{
+ "id": "emberkin",
+ "name": "Emberkin",
+ "text": "Emberkin are humanoids whose bodies are made of flesh and fire.",
+ "features": [
+  {
+   "name": "Fireproof",
+   "text": "You are immune to damage from magical or mundane flame."
+  },
+  {
+   "name": "Ignition",
+   "text": "**Mark a Stress** to wreathe your primary weapon in flame until the end of the scene. While the weapon is ablaze, it gives off a bright light, and you gain a **1d6** bonus to damage rolls with that weapon.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Ignition",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Ignition",
+         "name": "Ignition",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Your primary weapon is ablaze: +1d6 damage and bright light."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Ignition",
+       "chatButton": "Ignition",
+       "roll": "Ignition"
+      }
+     },
+     {
+      "id": "option-ignition",
+      "label": "Ignition",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "primaryWeapon"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Ignition",
+         "name": "Ignition",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Your primary weapon is ablaze: +1d6 damage and bright light."
+        }
+       }
+      ],
+      "description": "Lasts until the end of the scene.",
+      "texts": {
+       "option": "Wreathe your weapon in flame: +1d6 damage",
+       "optionNote": "then stays active for the scene"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "ignition"
+      },
+      "condition": {
+       "expr": "(!hasEffect(\"Ignition\"))"
+      }
+     },
+     {
+      "id": "option-ignition-active",
+      "label": "Ignition",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "primaryWeapon",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        }
+       }
+      ],
+      "description": "Lasts until the end of the scene.",
+      "texts": {
+       "option": "Wreathe your weapon in flame: +1d6 damage",
+       "optionNote": "active - no cost"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "ignition"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Ignition\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

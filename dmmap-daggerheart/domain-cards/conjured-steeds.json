@@ -1,0 +1,237 @@
+{
+ "id": "conjured-steeds",
+ "name": "Conjured Steeds",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 6,
+ "recall": 0,
+ "text": "**Spend any number of Hope** to conjure that many magical steeds (such as horses, camels, or elephants) that you and your allies can ride until your next long rest or the steeds take any damage. The steeds double your land speed while traveling and, when in danger, allow you to move within Far range without having to roll. Creatures riding a steed gain a −2 penalty to attack rolls and a +2 bonus to damage rolls.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-conjure",
+    "label": "Conjure Steeds",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Selected {amount} hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Conjured Steed",
+       "name": "Conjured Steed",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceSource",
+       "text": "Double land travel speed; move within Far range without a roll in danger. Remove when the steed takes damage. Unselect mounted options when dismounted.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-mounted-attack",
+          "label": "Mounted on conjured steed",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": -2
+           }
+          ],
+          "description": "Unselect when dismounted.",
+          "texts": {
+           "name": "Conjured Steed",
+           "option": "-2 to the attack roll while mounted",
+           "applied": "{source} - Mounted on conjured steed"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "mounted-attack"
+          }
+         },
+         {
+          "id": "option-mounted-damage",
+          "label": "Mounted on conjured steed",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           }
+          ],
+          "description": "Unselect when dismounted.",
+          "texts": {
+           "name": "Conjured Steed",
+           "option": "+2 to damage while mounted",
+           "applied": "{source} - Mounted on conjured steed"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "mounted-damage"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Conjured one steed per Hope spent. Claim a steed only while one is available.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Conjure Steeds",
+     "chatButton": "Conjure Steeds",
+     "roll": "Conjure Steeds",
+     "reportTitle": "{source} - Conjure Steeds"
+    },
+    "invite": {
+     "rules": [
+      "action-conjure-claim-ride"
+     ],
+     "allowSourceOwner": true,
+     "maxClaims": {
+      "expr": "max(0, results.amount - 1)"
+     },
+     "excludeSourceActor": true
+    }
+   },
+   {
+    "id": "action-conjure-claim-ride",
+    "label": "Ride a conjured steed",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Conjured Steed",
+       "name": "Conjured Steed",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Conjured Steed",
+       "text": "Double land travel speed; move within Far range without a roll in danger. Remove when the steed takes damage. Unselect mounted options when dismounted.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-mounted-attack",
+          "label": "Mounted on conjured steed",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": -2
+           }
+          ],
+          "description": "Unselect when dismounted.",
+          "texts": {
+           "name": "Conjured Steed",
+           "option": "-2 to the attack roll while mounted",
+           "applied": "{source} - Mounted on conjured steed"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "mounted-attack"
+          }
+         },
+         {
+          "id": "option-mounted-damage",
+          "label": "Mounted on conjured steed",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 2
+           }
+          ],
+          "description": "Unselect when dismounted.",
+          "texts": {
+           "name": "Conjured Steed",
+           "option": "+2 to damage while mounted",
+           "applied": "{source} - Mounted on conjured steed"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "mounted-damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -114,7 +114,7 @@ class SpecialCardActionsV2Test {
 
     /** The steps of the maintained (converted) card's action rule. */
     private static JsonNode steps(String id) throws Exception {
-        for (JsonNode card : MAPPER.readTree(Path.of("dmmap-daggerheart", "domain-cards.json").toFile()).path("entries"))
+        for (JsonNode card : LiveCatalogs.read("domain-cards").path("entries"))
             if (id.equals(card.path("id").asText()))
                 for (JsonNode rule : card.path("automation").path("rules"))
                     if ("action-use".equals(rule.path("id").asText())) return rule.path("steps");
@@ -317,7 +317,7 @@ class SpecialCardActionsV2Test {
     /** Criterion 7: the host reads the converted cards through the P4 accessor, as valid v2 sources. */
     @Test
     void theMaintainedMassDisguiseAndNightTerrorAreValidV2SourcesOnTheHost() throws Exception {
-        Files.copy(Path.of("dmmap-daggerheart", "domain-cards.json"), directory.resolve("domain-cards.json"));
+        LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         // Vitality converted with card vaulting (task J4).
         for (String name : List.of("Mass Disguise", "Night Terror", "Vitality")) {

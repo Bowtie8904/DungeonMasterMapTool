@@ -1,0 +1,38 @@
+{
+ "id": "sprite-bottle",
+ "image": "/item-icons/lorc/fairy.svg",
+ "name": "Sprite Bottle",
+ "rarity": "Uncommon",
+ "text": "When you mark your last Hit Point, this bottle shatters to release the Sprite inside. The Sprite clears all your Hit Points before fading from the Mortal Realm.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-shatter",
+    "label": "Last HP marked: release the Sprite",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Last HP marked: release the Sprite",
+     "chatButton": "Last HP marked: release the Sprite",
+     "roll": "Last HP marked: release the Sprite",
+     "reportTitle": "{source} - Last HP marked: release the Sprite"
+    }
+   }
+  ]
+ }
+}

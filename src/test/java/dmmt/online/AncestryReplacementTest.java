@@ -34,7 +34,7 @@ class AncestryReplacementTest {
     }
 
     private static JsonNode ancestries() throws Exception {
-        return MAPPER.readTree(Path.of("dmmap-daggerheart", "ancestries.json").toFile()).path("entries");
+        return LiveCatalogs.read("ancestries").path("entries");
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

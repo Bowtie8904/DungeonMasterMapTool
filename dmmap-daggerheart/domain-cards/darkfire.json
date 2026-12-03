@@ -1,0 +1,81 @@
+{
+ "id": "darkfire",
+ "name": "Darkfire",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 6,
+ "recall": 2,
+ "text": "Once per scene, **spend any number of Hope** to target an equal number of adversaries within Close range. Each target makes a **Reaction Roll (15)**. Targets who fail take **d8+6** magic damage using your Spellcast trait as they are engulfed in dark fire. Targets who succeed take half damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Darkfire",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend (one target per Hope)",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough hope"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Darkfire",
+      "count": {
+       "expr": "max(0, actor.stats.spellcast)"
+      },
+      "sides": 8,
+      "bonus": 6,
+      "damage": "magic",
+      "consequence": "magic damage. Targets make Reaction Rolls (15); successful targets take half damage.",
+      "action": "use"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "description": "Targets make Reaction Rolls (15); successful targets take half damage.",
+    "texts": {
+     "button": "Darkfire",
+     "chatButton": "Darkfire",
+     "roll": "Darkfire"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

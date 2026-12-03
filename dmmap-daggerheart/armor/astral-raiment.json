@@ -1,0 +1,57 @@
+{
+ "id": "astral-raiment",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Astral Raiment",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Stellar",
+  "text": "Mark a Stress to gain advantage on a Spellcast roll."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-stellar",
+    "label": "Stellar",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Stellar",
+     "option": "Advantage on a Spellcast roll",
+     "applied": "{source} - Stellar"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "stellar"
+    }
+   }
+  ]
+ }
+}

@@ -25,7 +25,7 @@ class DeathMovesRD4Test {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static JsonNode entry(Path directory, String file, String id) throws Exception {
-        for (JsonNode entry : JSON.readTree(directory.resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(directory, file).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.deepCopy();
         throw new AssertionError("Missing " + id);
     }

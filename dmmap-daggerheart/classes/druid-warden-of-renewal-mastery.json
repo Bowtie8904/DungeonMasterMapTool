@@ -1,0 +1,45 @@
+{
+ "id": "druid-warden-of-renewal-mastery",
+ "name": "Druid: Warden of Renewal",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of Renewal if you want to use powerful magic to heal your party.",
+ "parent": "Druid",
+ "stage": "mastery",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Defender",
+   "text": "Your animal transformation embodies a healing guardian spirit. When you’re in Beastform and an ally within Close range marks 2 or more Hit Points, you can **mark a Stress** to reduce the number of Hit Points they mark by 1.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Defender",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Defender",
+       "chatButton": "Defender",
+       "roll": "Defender"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

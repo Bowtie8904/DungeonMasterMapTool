@@ -4,7 +4,7 @@ import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 import { openDamageDialog } from './damage-view';
 import { weaponFrom } from './compendium';
-import { readFileSync } from 'node:fs';
+import { liveCatalog } from '../catalog-fixtures';
 
 vi.mock('./damage-view', () => ({ openDamageDialog: vi.fn() }));
 
@@ -125,7 +125,7 @@ it('does not open damage mitigation for read-only or unfinished characters', () 
 });
 
 it('equips and unequips a torch from Loot, making room under normal weapon burden rules', () => {
-  const torch = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8'))
+  const torch = liveCatalog('weapons')
     .entries.find((entry: { id: string }) => entry.id === 'torch');
   const test = setup(false, c => {
     c.inventory = [{ name: 'Torch', type: 'gear', qty: 1, pairedWeapon: 'torch' }];

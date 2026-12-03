@@ -1,0 +1,44 @@
+{
+ "id": "book-of-no-history",
+ "image": "/item-icons/lorc/book-cover.svg",
+ "name": "Book of No History",
+ "rarity": "Legendary",
+ "text": "When you first read this book, it tells your own biography up until this very moment. No additional content is added once you opened it. You can remove a single page, those elements of your past are forgotten, but not undone. No one other than you remembers your part in them. One page will contain information about at most a single day in your life. The book burns to ash once you removed a page.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Remove a page",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Removed a page: those elements of your past are forgotten by everyone but you. The book burns to ash.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Remove a page",
+     "chatButton": "Remove a page",
+     "roll": "Remove a page",
+     "reportTitle": "{source} - Remove a page"
+    }
+   }
+  ]
+ }
+}

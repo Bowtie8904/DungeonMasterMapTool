@@ -1,0 +1,21 @@
+{
+ "id": "crystal-spear",
+ "image": "/item-icons/lorc/ice-spear.svg",
+ "name": "Crystal Spear",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Piercing",
+  "text": "Damage dealt with this weapon treats the target’s Major threshold as having a −2 penalty."
+ }
+}

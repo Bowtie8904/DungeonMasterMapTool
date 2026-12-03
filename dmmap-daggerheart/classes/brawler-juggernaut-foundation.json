@@ -1,0 +1,91 @@
+{
+ "id": "brawler-juggernaut-foundation",
+ "name": "Brawler: Juggernaut",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "Play the Juggernaut if you want to pulverize your opponents with crushing blows.",
+ "parent": "Brawler",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Rugged",
+   "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "severeThreshold",
+        "value": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Overwhelm",
+   "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Overwhelm",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Overwhelm",
+       "chatButton": "Overwhelm",
+       "roll": "Overwhelm"
+      }
+     },
+     {
+      "id": "trigger-overwhelm",
+      "label": "Overwhelm: throw or mark Stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+      "texts": {
+       "chatButton": "Overwhelm: throw or mark Stress"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

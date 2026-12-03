@@ -1,0 +1,60 @@
+{
+ "id": "wand-of-enthrallment",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Wand of Enthrallment",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Persuasive",
+  "text": "Before you make a Presence Roll, you can mark a Stress to gain a +2 bonus to the result."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-persuasive",
+    "label": "Persuasive",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Presence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Before you make the Presence Roll.",
+    "texts": {
+     "name": "Persuasive",
+     "option": "+2 to a Presence Roll",
+     "applied": "{source} - Persuasive"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "persuasive"
+    }
+   }
+  ]
+ }
+}

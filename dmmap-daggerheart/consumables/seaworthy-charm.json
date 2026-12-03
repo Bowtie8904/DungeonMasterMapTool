@@ -1,0 +1,41 @@
+{
+ "id": "seaworthy-charm",
+ "image": "/item-icons/delapouite/tribal-pendant.svg",
+ "name": "Seaworthy Charm",
+ "rarity": "Rare",
+ "text": "This symbol will transfer itself onto the body of a boat when pressed against its side. For the scene, the boat can’t be capsized and has resistance to all damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Press onto a boat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Seaworthy Charm",
+       "name": "Seaworthy Charm",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, the boat can’t be capsized and has resistance to all damage."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Press onto a boat",
+     "chatButton": "Press onto a boat",
+     "roll": "Press onto a boat",
+     "reportTitle": "{source} - Press onto a boat"
+    }
+   }
+  ]
+ }
+}

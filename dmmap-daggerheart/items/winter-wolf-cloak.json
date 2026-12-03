@@ -1,0 +1,76 @@
+{
+ "id": "winter-wolf-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Winter Wolf Cloak",
+ "rarity": "Rare",
+ "text": "While wearing this cloak, when you cause an adversary to mark 1 or more Hit Points, you can spend a Hope to increase your Evasion by 1 until you next take damage. You can’t stack this effect.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Evasion +1 until damaged",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Winter Wolf Cloak\")"
+      },
+      "unavailable": "Effect is already active"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Winter Wolf Cloak",
+       "name": "Winter Wolf Cloak",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Evasion until you next take damage. Use only after you cause an adversary to mark HP.",
+       "ends": [
+        {
+         "event": "damage.after",
+         "when": {
+          "expr": "event.damage.amount > 0"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Evasion +1 until damaged",
+     "chatButton": "Evasion +1 until damaged",
+     "roll": "Evasion +1 until damaged",
+     "reportTitle": "{source} - Evasion +1 until damaged"
+    }
+   }
+  ]
+ }
+}

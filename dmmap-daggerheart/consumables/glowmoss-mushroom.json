@@ -1,0 +1,41 @@
+{
+ "id": "glowmoss-mushroom",
+ "image": "/item-icons/lorc/mushroom.svg",
+ "name": "Glowmoss Mushroom",
+ "rarity": "Common",
+ "text": "You can break this mushroom into pieces, causing it to glow bright blue until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Break apart",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Glowmoss Light",
+       "name": "Glowmoss Light",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "The broken mushroom glows bright blue until your next long rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Break apart",
+     "chatButton": "Break apart",
+     "roll": "Break apart",
+     "reportTitle": "{source} - Break apart"
+    }
+   }
+  ]
+ }
+}
