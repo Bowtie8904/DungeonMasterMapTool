@@ -128,11 +128,13 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
  * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
 export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean } = { skipCondition: false }): string | null {
+  options: { skipCondition: boolean; quiet?: boolean } = { skipCondition: false }): string | null {
   try {
     const log = runSteps(c, entry, event, roll, options);
     if (log === null) return null;
     const { lines, cost } = log;
+    // Task RD2: v1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
+    if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
     const title = `${entry.source.name}: ${entry.rule.label ?? entry.rule.id}`;
     const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: entry.rule.label ?? entry.rule.id }, cost);
@@ -394,7 +396,12 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         const bonus = step.dice.bonus === undefined ? 0 : num(step.dice.bonus, `${path}/dice/bonus`);
         if (!Number.isInteger(count) || count < 0 || count > 1000 || !Number.isInteger(sides) || sides < 2 || sides > 1000)
           throw new Error(`${entry.source.name}: a roll needs 0-1000 dice of 2-1000 sides`);
-        const faces = Array.from({ length: count }, () => roll(`1d${sides}`));
+        // A single die whose total alone is cleared from a track (v1's "clear 1d10 HP") is recorded with that track, as v1 records it.
+        const next = steps[i + 1];
+        const clearing = count === 1 && bonus === 0 && next?.type === 'change' && next.operation === 'clear' && 'track' in next.resource
+          && (next.resource.track === 'hp' || next.resource.track === 'stress' || next.resource.track === 'armor')
+          && typeof next.amount === 'object' && 'expr' in next.amount && next.amount.expr === `max(0, results.${step.as}.total)` ? next.resource.track : undefined;
+        const faces = Array.from({ length: count }, () => roll(`1d${sides}`, clearing));
         results[step.as] = plainRoll(`rest-${++rolls}`, faces, sides, source.name, 'plain', 'dice', bonus);
         return;
       }

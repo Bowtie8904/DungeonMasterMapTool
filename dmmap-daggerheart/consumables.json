@@ -957,17 +957,27 @@
    "rarity": "Uncommon",
    "text": "You can drink this potion to choose one additional downtime move.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "drink",
-       "label": "drink for +1 downtime move (uses 1)",
-       "defaultOn": false,
-       "extraMoves": 1,
-       "consumeItem": true
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "rest-drink",
+      "label": "drink for +1 downtime move (uses 1)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.started",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "extraMoves": 1
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -2976,24 +2986,35 @@
    "rarity": "Legendary",
    "text": "You can drink this potion to fall asleep for a full night’s rest. You clear all Stress upon waking.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "sleep",
-       "label": "drink: clear all Stress on waking (uses 1)",
-       "defaultOn": false,
-       "rest": "long",
-       "consumeItem": true,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "stress",
-         "amount": "all"
-        }
-       ]
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "rest-sleep",
+      "label": "drink: clear all Stress on waking (uses 1)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "rest": "long"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": "all"
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -3307,36 +3328,74 @@
    "rarity": "Legendary",
    "text": "You can consume this moss during a rest to clear 1d10 HP or 1d10 Stress.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "hp",
-       "label": "consume: clear 1d10 HP (uses 1)",
-       "defaultOn": false,
-       "consumeItem": true,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "hp",
-         "amount": "1d10"
-        }
-       ]
+    "rules": [
+     {
+      "id": "rest-hp",
+      "label": "consume: clear 1d10 HP (uses 1)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional"
       },
-      {
-       "id": "stress",
-       "label": "consume: clear 1d10 Stress (uses 1)",
-       "defaultOn": false,
-       "consumeItem": true,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "stress",
-         "amount": "1d10"
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 10
+        },
+        "as": "stepRoll0"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": {
+         "expr": "max(0, results.stepRoll0.total)"
         }
-       ]
-      }
-     ]
-    }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "id": "rest-stress",
+      "label": "consume: clear 1d10 Stress (uses 1)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 10
+        },
+        "as": "stepRoll0"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": {
+         "expr": "max(0, results.stepRoll0.total)"
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -8366,19 +8425,29 @@
    "rarity": "Common",
    "text": "When you choose the Clear Stress downtime move during a short rest, you can smoke this non-intoxicating leaf to clear an additional Stress. Any other PCs who chose the Clear Stress downtime move also gain this benefit.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "smoke",
-       "label": "Clear Stress clears 1 more Stress (uses 1)",
-       "defaultOn": false,
-       "rest": "short",
-       "move": "stress",
-       "bonus": 1,
-       "consumeItem": true
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "rest-smoke",
+      "label": "Clear Stress clears 1 more Stress (uses 1)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.move",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "rest": "short",
+        "move": "stress",
+        "bonus": 1
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {

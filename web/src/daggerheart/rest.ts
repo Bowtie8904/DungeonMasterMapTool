@@ -233,8 +233,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const start = restStart(c);
   const v2Choices = v2Selected(c, kind, o);
   const restEvent = (extra: Record<string, unknown> = {}) => ({ rest: { kind, start, ...extra } });
-  const v2Run = (choice: V2RestRule, event: Record<string, unknown>, skipCondition = false) => {
-    const line = runV2RestRule(c, choice, event, (expression) => dice(expression).value, { skipCondition });
+  const v2Run = (choice: V2RestRule, event: Record<string, unknown>, skipCondition = false, quiet = false) => {
+    const line = runV2RestRule(c, choice, event, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition, quiet });
     if (line !== null) lines.push(line);
   };
   const reroll = selected.some(({ b }) => b.reroll) || v2Choices.some(choice => choice.config.reroll);
@@ -255,18 +255,23 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     return clear(t, n);
   };
 
+  /** A rest die: recorded with the line it belongs to and, for a roll whose total clears a track, the recovery it shows. */
+  const rollDie = (expression: string, clearingResource?: string): { value: number; text: string } => {
+    const r = dice(expression);
+    if (clearingResource === 'hp' || clearingResource === 'stress' || clearingResource === 'armor') {
+      const track = clearingResource === 'hp' ? c.hp : clearingResource === 'stress' ? c.stress : c.armorTrack;
+      const die = rolledDice[rolledDice.length - 1];
+      die.resource = clearingResource;
+      die.recovery = Math.max(floor(track), track.on - r.value);
+      die.cleared = Math.min(Math.max(0, track.on - floor(track)), Math.max(0, r.value));
+    }
+    return r;
+  };
   const execute = (s: Source, action: ActionDef): void => {
     if (action.hostOwned) return;
     const rolls: string[] = [];
     const result = runAction(c, s.key, s.automation, action, `${s.name}: ${action.label}`, (expression, clearingResource) => {
-      const r = dice(expression);
-      if (clearingResource === 'hp' || clearingResource === 'stress' || clearingResource === 'armor') {
-        const track = clearingResource === 'hp' ? c.hp : clearingResource === 'stress' ? c.stress : c.armorTrack;
-        const die = rolledDice[rolledDice.length - 1];
-        die.resource = clearingResource;
-        die.recovery = Math.max(floor(track), track.on - r.value);
-        die.cleared = Math.min(Math.max(0, track.on - floor(track)), Math.max(0, r.value));
-      }
+      const r = rollDie(expression, clearingResource);
       rolls.push(`${expression} = ${r.text}`);
       return r.value;
     }, 'rest');
@@ -289,11 +294,17 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       && (!m.rest || m.rest === kind) && (!m.target || (m.target === 'ally' && p.ally)));
     const moveBenefits = selected.filter(({ b }) => b.move === p.move);
     // Task RD1: `rest.move` choices of this move (`restConfig.move`; without one, of every move) add their `bonus` like v1's.
-    const v2Moves = v2Choices.filter(choice => restEventOf(choice) === 'rest.move' && (choice.config.move === undefined || choice.config.move === p.move));
+    // v1 runs its always-on modifiers before the switched benefits of the move: the automatic rules run first (task RD2).
+    const switched = (choice: V2RestRule) => choice.rule.trigger.type === 'event' && choice.rule.trigger.activation === 'optional' ? 1 : 0;
+    const v2Moves = v2Choices.filter(choice => restEventOf(choice) === 'rest.move' && (choice.config.move === undefined || choice.config.move === p.move))
+      .sort((a, b) => switched(a) - switched(b));
+    // Task RD2: a rule's condition (a modifier aimed at an ally: `event.rest.ally`) gates its bonus too, read as the move starts.
+    const v2Bonuses = v2Moves.filter(choice => choice.config.bonus && (choice.rule.condition === undefined
+      || v2ConditionHolds(c, choice, restEvent({ move: p.move, ally: !!p.ally }))));
     const bonus = applicable.reduce((n, { m }) => n + (m.bonus ?? 0), 0)
-      + moveBenefits.reduce((n, { b }) => n + (b.bonus ?? 0), 0) + v2Moves.reduce((n, choice) => n + (choice.config.bonus ?? 0), 0);
+      + moveBenefits.reduce((n, { b }) => n + (b.bonus ?? 0), 0) + v2Bonuses.reduce((n, choice) => n + (choice.config.bonus ?? 0), 0);
     const bonusNames = [...applicable.filter(({ m }) => m.bonus).map(({ s }) => s.name),
-      ...moveBenefits.filter(({ b }) => b.bonus).map(({ s }) => s.name), ...v2Moves.filter(choice => choice.config.bonus).map(choice => choice.source.name)];
+      ...moveBenefits.filter(({ b }) => b.bonus).map(({ s }) => s.name), ...v2Bonuses.map(choice => choice.source.name)];
     const bonusText = bonus ? `, +${bonus} ${bonusNames.join(', ')}` : '';
     switch (p.move) {
       case 'tend': {
@@ -335,7 +346,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
         // Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order), as v1's downtime action below.
         const v2Move = v2RestRule(c, p.move.slice(4));
         if (v2Move) {
-          const line = runV2RestRule(c, v2Move, undefined, (expression) => dice(expression).value, { skipCondition: false });
+          const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false });
           if (line === null) throw new Error('Downtime move no longer available');
           lines.push(line);
           if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
@@ -383,7 +394,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       if (b.steps?.length || b.cost) execute(s, b);
       if (b.consumeItem) consume(s);
     }
-    for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: !!p.ally }));
+    // v1 runs a move benefit only when it has steps or a cost (a bonus or an item alone adds no line of its own): quiet when empty.
+    for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: !!p.ally }), false, true);
     const companionCleared = clearCompanionStress(c, Math.max(0, companionStressBefore - c.stress.on));
     if (companionCleared) lines.push(`${c.companion!.name}: clears ${companionCleared} Stress with your downtime move.`);
   }

@@ -14847,23 +14847,36 @@
    "recall": 1,
    "text": "During a short rest, when you take the time to comfort another character while using the Tend to Wounds downtime move on them, clear an additional Hit Point on that character. When you do, you also clear 2 Hit Points.",
    "automation": {
-    "rest": {
-     "modifiers": [
-      {
-       "move": "tend",
-       "rest": "short",
-       "target": "ally",
-       "bonus": 1,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "hp",
-         "amount": 2
-        }
-       ]
+    "rules": [
+     {
+      "id": "rest-modifier-0",
+      "label": "Rest move benefit",
+      "trigger": {
+       "type": "event",
+       "event": "rest.move",
+       "activation": "automatic"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "move": "tend",
+        "rest": "short",
+        "bonus": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 2
+       }
+      ],
+      "condition": {
+       "expr": "event.rest.ally"
       }
-     ]
-    }
+     }
+    ]
    }
   },
   {

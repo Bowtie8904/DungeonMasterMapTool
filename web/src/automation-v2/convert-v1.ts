@@ -239,6 +239,8 @@ class SourceConverter {
   private helpEvasion = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
   private hostRun = false;
+  /** Task RD2: the path of the rest benefit being converted: its own gates are blockers of the rest dialog, and it consumes nothing by itself. */
+  private restPath: string | undefined;
   /**
    * Task K8: the steps being converted are applied by v1's host feature action (an action it runs, or a roll trigger with a target),
    * which sweeps an `exclusiveSource`/`endOnSourceSevere` effect of the caster off every character before applying it. A claimed
@@ -1484,7 +1486,12 @@ class SourceConverter {
   private gates(input: LegacyObject, path: string, kind: 'modifier' | 'action' | 'option' | 'trigger'): { conditions: string[]; blockers: Gate[] } {
     const conditions: string[] = [];
     const blockers: Gate[] = [];
-    const disabled: readonly string[] = kind === 'action' ? ['loadoutDomain', 'requiresZeroHope', 'minimumHope', 'excludesFeature',
+    // Task RD2: v1's rest dialog hides a benefit its actionBlocker blocks (hasFeature, not the sheet button's own feature list), which a
+    // leading require step does for the rest dialog (v2RestBlocker): every gate of a rest benefit is a blocker.
+    const rest = kind === 'action' && this.restPath === path;
+    const disabled: readonly string[] = rest ? ['loadoutDomain', 'requiresZeroHope', 'minimumHope', 'requiresFeature', 'excludesFeature',
+      'requiresEffect', 'excludesEffect', 'requiresResource', 'resourceEmpty']
+      : kind === 'action' ? ['loadoutDomain', 'requiresZeroHope', 'minimumHope', 'excludesFeature',
       'requiresEffect', 'excludesEffect', 'requiresResource', 'resourceEmpty']
       : kind === 'option' ? ['requiresZeroHope', 'minimumHope']
       : kind === 'trigger' ? ['requiresZeroHope', 'minimumHope', 'requiresFeature', 'excludesFeature', 'excludesEffect'] : [];
@@ -1494,7 +1501,7 @@ class SourceConverter {
     };
     for (const [key, fn, negate, rank, message] of [
       // v1 hides a sheet action unless the sheet's own feature list names the feature (view.ts); everything else reads hasFeature.
-      ['requiresFeature', kind === 'action' ? 'hasSheetFeature' : 'hasFeature', false, 50, 'Required feature is not available'],
+      ['requiresFeature', kind === 'action' && !rest ? 'hasSheetFeature' : 'hasFeature', false, 50, 'Required feature is not available'],
       ['excludesFeature', 'hasFeature', true, 60, 'This option has been replaced by another feature'],
       ['requiresEffect', 'hasEffect', false, 100, 'Required effect is not active'],
       ['excludesEffect', 'hasEffect', true, 110, 'Effect is already active'],
@@ -2544,11 +2551,11 @@ class SourceConverter {
    * Task RD1: v1 `Automation.rest`. `extraMoves` and `longMovesInShort` become a passive `restConfig`; each of the `passives` (v1
    * `RestBenefit`, a switch of the rest dialog) becomes an optional rule on the rest event at which v1 applies it: `rest.started`
    * (extra moves, before the moves; reroll), `rest.move` (a move benefit, after that move), `rest.completed` (the other benefits,
-   * after the moves and before the rest's own resets) or `rest.ended` (v1 `noRecovery`, after the resets). `modifiers` (RD2) stay
-   * unconverted.
+   * after the moves and before the rest's own resets) or `rest.ended` (v1 `noRecovery`, after the resets). Task RD2: each of the
+   * `modifiers` (v1 `RestMoveModifier`, always on) becomes an automatic rule on `rest.move` (see `restModifier`).
    */
   private rest(value: unknown, path: string): Rule[] {
-    const input = object(value, path, ['extraMoves', 'longMovesInShort', 'passives']);
+    const input = object(value, path, ['extraMoves', 'longMovesInShort', 'passives', 'modifiers']);
     const rules: Rule[] = [];
     const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
     if (input.extraMoves !== undefined) {
@@ -2560,13 +2567,53 @@ class SourceConverter {
     if (Object.keys(config).length > 1) rules.push({ id: 'rest-config', trigger: { type: 'passive' }, steps: [config] });
     if (input.passives !== undefined)
       array(input.passives, `${path}/passives`).forEach((benefit, i) => rules.push(this.restBenefit(benefit, `${path}/passives/${i}`)));
+    if (input.modifiers !== undefined)
+      array(input.modifiers, `${path}/modifiers`).forEach((modifier, i) => rules.push(this.restModifier(modifier, `${path}/modifiers/${i}`, i)));
     return rules;
+  }
+
+  /**
+   * Task RD2: one v1 `RestMoveModifier`: an automatic rule on `rest.move` whose `restConfig` names the move (and the rest it applies
+   * in and its `bonus`) and whose steps run after that move, as v1 runs them (`execute` of a "Rest move benefit"). `target: "ally"`
+   * is the condition `event.rest.ally` (v1 applies the modifier only to a move aimed at an ally); `bonus` is then added to the
+   * move's total only under it. v1's host clears Armor Slots of the other characters for `repairAllies` and prints `note` as a line
+   * of its own; v2's rest runs on the resting character's sheet and reports one line per rule, so both stay v1 (named blockers).
+   */
+  private restModifier(value: unknown, path: string, index: number): Rule {
+    const input = object(value, path, ['repairAllies', 'move', 'rest', 'target', 'bonus', 'steps', 'note']);
+    if (input.repairAllies !== undefined && numeric(input.repairAllies, `${path}/repairAllies`) > 0)
+      reject(`${path}/repairAllies`, 'v1-rest-ally', 'v1\'s host clears Armor Slots of every other active character when a rest move is taken; a v2 rest run changes only the resting character (a rest request with cross-actor operations is the proposed extension)');
+    if (input.note !== undefined)
+      reject(`${path}/note`, 'v1-ambiguous', 'v1 prints a modifier\'s note as a line of its own beside the line of its steps; a v2 rest rule reports one line');
+    const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig', move: text(input.move, `${path}/move`) };
+    if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
+    if (input.target !== undefined) oneOf(input.target, ['ally'], `${path}/target`);
+    if (input.bonus !== undefined) {
+      const bonus = numeric(input.bonus, `${path}/bonus`);
+      if (!Number.isInteger(bonus) || bonus < -100 || bonus > 100) reject(`${path}/bonus`, 'v1-bounds', 'A rest move bonus is a whole number from -100 to 100');
+      if (bonus !== 0) config.bonus = bonus;
+    }
+    if (input.steps === undefined && config.bonus === undefined)
+      reject(path, 'v1-ambiguous', 'v1 applies nothing for a modifier without steps or a bonus; remove it');
+    const body = this.action({ id: `modifier-${index}`, label: 'Rest move benefit', ...input.steps !== undefined && { steps: input.steps } }, path, 'action');
+    return { ...body, id: `rest-modifier-${index}`, trigger: { type: 'event', event: 'rest.move', activation: 'automatic' },
+      ...input.target !== undefined && { condition: formula('event.rest.ally') }, steps: [config, ...body.steps] };
   }
 
   /** Task RD1: one v1 `RestBenefit` (see `rest`). Its cost, uses, steps, table and report convert as an action's do. */
   private restBenefit(value: unknown, path: string): Rule {
     const input = object(value, path, ['id', 'label', 'texts', 'rest', 'move', 'bonus', 'cost', 'costConditions', 'uses', 'steps',
-      'condition', 'defaultOn', 'extraMoves', 'reroll', 'table', 'selectAmount', 'confirm', 'report', 'timing', 'chatOnly', 'actionRoll']);
+      'condition', 'defaultOn', 'extraMoves', 'reroll', 'table', 'selectAmount', 'confirm', 'report', 'timing', 'chatOnly', 'actionRoll',
+      // Task RD2: gates, item use and the fields with a named blocker.
+      'minHope', 'consumeItem', 'keepItem', 'usesSource', 'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect',
+      'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'weaponRange', 'weaponRanges',
+      'chooseAlly', 'castBeforeRest']);
+    // Task RD2: the host pays and grants an ally's benefit, and casts a spell before the rest, in v1's rest request; neither fits the
+    // rest's run on the resting character's own sheet (named blockers, proposed extensions in docs/AUTOMATION_V2_SCHEMA.md).
+    if (input.chooseAlly !== undefined && flag(input.chooseAlly, `${path}/chooseAlly`))
+      reject(`${path}/chooseAlly`, 'v1-rest-ally', 'v1\'s host pays this benefit and grants its effect to the chosen ally in the rest request; a v2 rest run changes only the resting character (a rest request with cross-actor operations is the proposed extension)');
+    if (input.castBeforeRest !== undefined)
+      reject(`${path}/castBeforeRest`, 'v1-rest-cast', 'v1\'s rest dialog casts a host action of the source before the rest resolves; a v2 rest run has no such pre-rest host call (a rest-started host action request is the proposed extension)');
     const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
     if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
     const extraMoves = input.extraMoves === undefined ? 0 : numeric(input.extraMoves, `${path}/extraMoves`);
@@ -2595,17 +2642,48 @@ class SourceConverter {
     const blockers = this.rollRowBlockers({ chatOnly: input.chatOnly, confirm: input.confirm, selectAmount: input.selectAmount,
       actionRoll: input.actionRoll }, path).sort((a, b) => a.rank - b.rank).map(item => item.step);
     if (input.timing !== undefined) oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`);
-    const body = this.action(Object.fromEntries(Object.entries({ id: input.id, label: input.label, texts: input.texts, cost: input.cost,
-      costConditions: input.costConditions, uses: input.uses, steps: input.steps, table: input.table, report: input.report })
-      .filter(([, item]) => item !== undefined)), path, 'action');
+    // Task RD2: v1's actionBlocker hides the benefit for each gate below (leading require steps), reads `usesSource`, and ignores
+    // `keepItem` (only the sheet button reads it); `weaponRange(s)` reject as inert, as on any plain action.
+    if (input.keepItem !== undefined) flag(input.keepItem, `${path}/keepItem`);
+    this.restPath = path;
+    let body: Rule;
+    try {
+      body = this.action(Object.fromEntries(Object.entries({ id: input.id, label: input.label, texts: input.texts, cost: input.cost,
+        costConditions: input.costConditions, uses: input.uses, steps: input.steps, table: input.table, report: input.report,
+        usesSource: input.usesSource, requiresResource: input.requiresResource, resourceEmpty: input.resourceEmpty,
+        requiresEffect: input.requiresEffect, excludesEffect: input.excludesEffect, requiresFeature: input.requiresFeature,
+        excludesFeature: input.excludesFeature, minimumHope: input.minimumHope, requiresZeroHope: input.requiresZeroHope,
+        loadoutDomain: input.loadoutDomain, weaponRange: input.weaponRange, weaponRanges: input.weaponRanges })
+        .filter(([, item]) => item !== undefined)), path, 'action');
+    } finally { this.restPath = undefined; }
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `rest-${legacyId}`;
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate rest benefit ID "${legacyId}"`);
     this.ids.add(id);
     const event = extraMoves > 0 || reroll ? 'rest.started' : move !== undefined ? 'rest.move'
       : condition === 'noRecovery' ? 'rest.ended' : 'rest.completed';
+    // Task RD2: v1 consumes one of the source's item after the benefit's own run (extra-move, move and other benefits; a noRecovery or
+    // reroll benefit never consumes) and skips an "other" benefit with a report while the Hope as the rest started is below `minHope`.
+    let leading = 0;
+    while (body.steps[leading]?.type === 'require') leading++;
+    let run: Step[] = body.steps.slice(leading);
+    if (input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`)) {
+      if (this.category !== 'items' && this.category !== 'consumables')
+        reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
+      if (event === 'rest.ended' || reroll)
+        reject(`${path}/consumeItem`, 'v1-ambiguous', 'v1 never consumes the item of a noRecovery or reroll benefit; remove consumeItem');
+      run = [...run, { type: 'consumeItem', amount: 1 }];
+    }
+    const minHope = input.minHope === undefined ? 0 : numeric(input.minHope, `${path}/minHope`);
+    if (!Number.isInteger(minHope) || minHope < 0 || minHope > 1000) reject(`${path}/minHope`, 'v1-bounds', 'minHope must be a whole number from 0 to 1000');
+    if (minHope > 0) {
+      if (event !== 'rest.completed')
+        reject(`${path}/minHope`, 'v1-ambiguous', 'v1 reads minHope only on a benefit applied after the moves; remove it');
+      run = [{ type: 'branch', condition: formula(`event.rest.start.hope >= ${minHope}`), then: run,
+        else: [{ type: 'report', text: `requires ${minHope} Hope; skipped.` }] }];
+    }
     const rule: Rule = { ...body, id, trigger: { type: 'event', event, activation: 'optional', ...defaultOn && { defaultOn: true } },
-      steps: [...Object.keys(config).length > 1 ? [config] : [], ...blockers, ...body.steps] };
+      steps: [...Object.keys(config).length > 1 ? [config] : [], ...blockers, ...body.steps.slice(0, leading), ...run] };
     // v1 skips the benefit silently when its condition fails as it applies (the switch is offered whatever the condition).
     if (condition === 'armorMarked') rule.condition = formula('actor.tracks.armor.marked > 0');
     if (condition === 'noArmorMarked') rule.condition = formula('event.rest.start.armor == 0');
@@ -3306,7 +3384,8 @@ class SourceConverter {
     // Task RD1: v1's rest consumes one of a consumable whatever its keepItem; only the sheet button reads keepItem.
     if (kind === 'action' && this.category === 'consumables' && keepItem && rule.trigger.type === 'action' && rule.trigger.timing === 'downtime')
       reject(`${path}/keepItem`, 'v1-ambiguous', 'v1\'s rest consumes the consumable of a downtime move whatever keepItem says; remove keepItem');
-    if (kind === 'action' && this.category === 'consumables' && !keepItem) rule.steps.push(...this.consumeUnit(portions));
+    // Task RD2: a rest benefit consumes its item only through its own `consumeItem` (v1's rest, `restBenefit`).
+    if (kind === 'action' && this.category === 'consumables' && !keepItem && this.restPath !== path) rule.steps.push(...this.consumeUnit(portions));
     else if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
       rule.steps.push({ type: 'consumeItem', amount: 1 });
     if (kind === 'action' && input.downtime !== undefined) this.downtime(input.downtime, `${path}/downtime`, rule);
