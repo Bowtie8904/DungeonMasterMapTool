@@ -14,7 +14,7 @@ import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionBlocker, actionButtonText, type ChatBenefit } from './engine';
+import { actionButtonText, type ChatBenefit } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
 import { SheetBus } from './view';
@@ -183,11 +183,12 @@ describe('G3b2 invitations and claims on the sheet', () => {
     const automation = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
       automation: { actions: [{ id: 'use', label: 'Use', chatBenefits: [v1] }] } }] }).entries[0].automation as V2Automation;
     const message = hostReport('x1', 'X', 'card', 'domain-cards', automation, ['action-use-claim-pay']);
-    for (const stress of [6, 2]) {
+    // v1's button was disabled with every Stress marked and enabled with free Stress (v1 retired, task M2).
+    for (const [stress, blocked] of [[6, true], [2, false]] as const) {
       const c = sheet(2, stress);
       expect(syncAutomationState(c)).toBeUndefined();
       const claim = (await v2Claim(c, {}, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-use-claim-pay'))!;
-      expect(!!claim.blocker, String(stress)).toBe(!!actionBlocker(c, '', {}, { id: v1.id, label: v1.label, cost: v1.cost }));
+      expect(!!claim.blocker, String(stress)).toBe(blocked);
     }
   });
 

@@ -506,30 +506,28 @@ describe('convertV1EffectInstance (task Q3 rows)', () => {
       modifiers: [], manualChanges: { 'trait.Agility': -1, proficiency: 1 } })).toMatchObject({ manualChanges: { 'trait.Agility': -1, proficiency: 1 } });
   });
 
-  it('lets sheet edit mode keep editing a converted Manual override in its own v2 form, with the same values as v1', () => {
-    const v1Sheet = played('Edit', 'Wizard');
-    v1Sheet.activeArmor = armorFrom(live('armor', 'gambeson-armor'));
-    setManualStat(v1Sheet, 'evasion', v1Sheet.evasion + 1);
-    setTrackSlots(v1Sheet, 'armor', derivedStats(v1Sheet).armorSlots + 2);
-    const v2Sheet = structuredClone(v1Sheet);
-    const index = v2Sheet.effects.findIndex(isManualOverride);
-    v2Sheet.effects[index] = convertV1EffectInstance(v2Sheet.effects[index]) as unknown as ActiveEffect;
-    const values = (c: CharacterSheet) => ({ ...derivedStats(c), evasionBase: c.evasion, hp: c.hp.slots, text: c.effects.find(isManualOverride)?.text });
-    expect(values(v2Sheet)).toEqual(values(v1Sheet));
-    for (const c of [v1Sheet, v2Sheet]) {
-      setTrackSlots(c, 'armor', derivedStats(c).armorSlots - 1);
-      setTrackSlots(c, 'hp', c.hp.slots + 1);
-    }
-    expect(values(v2Sheet)).toEqual(values(v1Sheet));
-    const manual = v2Sheet.effects.find(isManualOverride)!;
-    expect(manual).toMatchObject({ key: 'Manual override', manualChanges: { evasion: 1, hp: 1 },
+  it('creates a Manual override in the v2 form a converted v1 one has, and sheet edit mode keeps editing it there (task M2)', () => {
+    const c = played('Edit', 'Wizard');
+    c.activeArmor = armorFrom(live('armor', 'gambeson-armor'));
+    const base = { evasion: c.evasion, armor: derivedStats(c).armorSlots, hp: c.hp.slots };
+    setManualStat(c, 'evasion', c.evasion + 1);
+    setTrackSlots(c, 'armor', derivedStats(c).armorSlots + 2);
+    const manual = c.effects.find(isManualOverride)!;
+    // The instance v1's edit mode would have saved, converted as the data migration converts it (task Q3).
+    const v1 = { id: manual.id, name: 'Manual override', kind: 'buff', until: 'manual', source: MANUAL_OVERRIDE_SOURCE, text: manual.text,
+      modifiers: [{ stat: 'armorScore', value: 2 }], manualChanges: { evasion: 1 } };
+    expect(JSON.parse(JSON.stringify(manual))).toEqual(convertV1EffectInstance(v1));
+    expect(derivedStats(c).armorSlots).toBe(base.armor + 2);
+    setTrackSlots(c, 'armor', derivedStats(c).armorSlots - 1);
+    setTrackSlots(c, 'hp', c.hp.slots + 1);
+    expect(c.effects.find(isManualOverride)).toMatchObject({ key: 'Manual override', manualChanges: { evasion: 1, hp: 1 },
       automation: { rules: [{ steps: [{ type: 'modify', stat: 'armorScore', value: 1 }] }] } });
     expect(manual.modifiers).toBeUndefined();
-    setTrackSlots(v2Sheet, 'armor', derivedStats(v2Sheet).armorSlots - 1);
+    setTrackSlots(c, 'armor', derivedStats(c).armorSlots - 1);
     expect((manual as unknown as { automation: Automation & { rules: unknown[] } }).automation.rules).toEqual([]);
-    for (const c of [v1Sheet, v2Sheet]) removeManualOverride(c, c.effects.find(isManualOverride)!);
-    expect(v2Sheet.effects.some(isManualOverride)).toBe(false);
-    expect({ evasion: v2Sheet.evasion, hp: v2Sheet.hp.slots }).toEqual({ evasion: v1Sheet.evasion, hp: v1Sheet.hp.slots });
+    removeManualOverride(c, c.effects.find(isManualOverride)!);
+    expect(c.effects.some(isManualOverride)).toBe(false);
+    expect({ evasion: c.evasion, hp: c.hp.slots, armor: derivedStats(c).armorSlots }).toEqual(base);
   });
 
   it('rejects what it cannot represent: an unmapped source key, recorded changes elsewhere, unknown stats and authored instance data', () => {

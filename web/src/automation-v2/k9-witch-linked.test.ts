@@ -5,13 +5,13 @@
 // - `benefitsPerAmount` (Conjured Steeds): an expression-valued `invite.maxClaims` evaluated when the inviting run completes;
 // - `lunarPhases` + `witchAction` lunarRoll/lunarAdvance (Moon mastery): `roll`/`let` + `branch` per face + `applyEffect`, reading the
 //   held phase through the new `effectState(key, state)` expression.
-// v1 is the browser engine (`runActionDetailed` for the lunar actions) and the host (`ArmorFeatureRules`, `ArcanaSageRules`,
+// v1 was the browser engine (`runActionDetailed` for the lunar actions, retired in task M2: its results are literals here) and the host (`ArmorFeatureRules`, `ArcanaSageRules`,
 // `attachActionBenefits`); the host halves are K9HostTest and OnlineSessionServerTest.
 import { describe, expect, it } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { runActionDetailed, type ActionDef, type Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from '../daggerheart/engine';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { effectStateOf, sheetContext, sheetSources } from './dispatch';
@@ -119,41 +119,32 @@ describe('K9 Lunar Phases (lunarPhases, witchAction lunarRoll/lunarAdvance)', ()
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   };
-  const v1Sheet = () => {
-    const c = bare();
-    c.features.push({ name: 'Lunar Phases', text: '', source: 'Witch: Moon', automation: structuredClone(moon().automation) as never });
-    return c;
-  };
-  const action = (id: string) => moon().automation!.actions!.find(item => item.id === id) as ActionDef;
+  // v1's phase texts per face and its line `Lunar Phases: rolled|increased to <face>. <text>` (v1's runAction, retired in task M2).
+  const PHASES = ['Spend a Hope to negate Minor damage.', '+2 to damage rolls.', '+2 to damage rolls.', '+3 to Major and Severe damage thresholds.',
+    '+1 to Evasion.', '+1 to Evasion.'];
+  const phaseText = (face: number) => PHASES[face - 1];
 
   it.each([1, 2, 3, 4, 5, 6])('rolls face %i and applies v1\'s phase, counter and line', async face => {
-    const v1 = v1Sheet();
-    const lines = runActionDetailed(v1, 'feat:Lunar Phases', v1.features[0].automation as V1Automation, action('roll'), 'Roll Lunar Phases d6', () => face)!;
-    const held = v1.effects.at(-1)!;
     const result = await run(v2Sheet(), 'action-roll', { faces: [face] });
     const applied = result.operations.filter(op => op.type === 'applyEffect') as unknown as { effect: Record<string, unknown> }[];
     expect(applied).toHaveLength(1);
-    expect(applied[0].effect).toMatchObject({ key: held.name, name: held.name, group: held.group, duration: held.until, text: held.text });
+    expect(applied[0].effect).toMatchObject({ key: 'Lunar Phases', name: 'Lunar Phases', group: 'lunar-phases', duration: 'session', text: phaseText(face) });
     const counter = JSON.stringify(applied[0].effect.automation);
-    expect(counter).toContain(`{"type":"state","id":"counter","valueType":"number","initial":${held.counter!.value},"max":6}`);
-    expect(result.reports.at(-1)).toBe(lines.at(-1));
-    expect(result.reports[0]).toBe(lines[0]);
+    expect(counter).toContain(`{"type":"state","id":"counter","valueType":"number","initial":${face},"max":6}`);
+    expect(result.reports).toEqual([`Lunar Phases: rolled ${face}. ${phaseText(face)}`]);
   });
 
-  it('advances the held phase (a 6 becomes a 1) as v1 does, from a v1 or a v2 held effect', async () => {
+  it('advances the held phase (a 6 becomes a 1) as v1 does', async () => {
     for (const previous of [1, 3, 6]) {
-      const v1 = v1Sheet();
-      runActionDetailed(v1, 'feat:Lunar Phases', v1.features[0].automation as V1Automation, action('roll'), 'Roll', () => previous);
-      const lines = runActionDetailed(v1, 'feat:Lunar Phases', v1.features[0].automation as V1Automation, action('advance'), 'Increase lunar die')!;
-      const next = v1.effects.at(-1)!.counter!.value;
-      // A v2 sheet holding the v1 effect (a mixed sheet before the migration): effectState reads its counter.
-      const mixed = v2Sheet();
-      mixed.effects = structuredClone(v1Sheet().effects);
-      runActionDetailed(mixed, 'feat:Lunar Phases', v1Sheet().features[0].automation as V1Automation, action('roll'), 'Roll', () => previous);
-      expect(effectStateOf(mixed, 'Lunar Phases', 'counter')).toBe(previous);
-      syncAutomationState(mixed);
-      const result = await run(mixed, 'action-advance');
-      expect(result.reports.at(-1)).toBe(lines.at(-1));
+      const next = previous % 6 + 1;
+      const rolled = await run(v2Sheet(), 'action-roll', { faces: [previous] });
+      const { duration, ...held } = (rolled.operations.find(op => op.type === 'applyEffect') as unknown as { effect: Record<string, unknown> }).effect;
+      const c = v2Sheet();
+      c.effects.push({ ...held, id: 'moon', until: duration, params: {} } as never);
+      expect(syncAutomationState(c)).toBeUndefined();
+      expect(effectStateOf(c, 'Lunar Phases', 'counter')).toBe(previous);
+      const result = await run(c, 'action-advance');
+      expect(result.reports.at(-1)).toBe(`Lunar Phases: increased to ${next}. ${phaseText(next)}`);
       expect(JSON.stringify(result.operations)).toContain(`"initial":${next}`);
     }
   });

@@ -1,9 +1,9 @@
 // Task Z3: dice pools (the Seraph's Prayer Dice) as automation v2. The live Seraph class entry is v2: its Prayer Dice action rolls
 // the pool (`highest`, a `forEach` with `index`) and applies one die effect per kept face, whose name and rule labels are filled from
 // its bindings and whose rules end only the die itself (`removeEffect self`): v1's ally roll trigger, its mitigation option and the
-// pool display's controls (spend for Hope, remove). Each behaviour is compared with v1's own code on the same sheet and dice: the roll
-// (engine.ts `rollDicePool`), the roll trigger on another character's roll, the Hope spend and removal (view.ts `dicePoolControls`),
-// the mitigation (`computeDamage`/`applyDamage`), the session duration, and a sheet hydrated from v1 and saved.
+// pool display's controls (spend for Hope, remove). Each behaviour is compared with v1's on the same sheet and dice: the roll
+// (engine.ts `rollDicePool`, retired in task M2 and restated here as `v1Roll`), the roll trigger on another character's roll, the
+// Hope spend and removal (view.ts `dicePoolControls`), the mitigation, the session duration, and a sheet hydrated from v1 and saved.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Catalog, convertV1EffectInstance } from '../automation-v2/convert-v1';
@@ -18,7 +18,7 @@ import type { CompendiumFile } from './compendium';
 import { applyDamage, availableMitigations, computeDamage, type DamageInput } from './damage';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-v2';
-import { runActionDetailed, type Automation } from './engine';
+import { evalValue, type ActiveEffect, type Automation } from './engine';
 import { updateCharacterAutomation } from './persist';
 import { postedRoll, v2RollTriggers, v2RunAction } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
@@ -49,7 +49,27 @@ function seraph(entry: Entry, spellcast: number, devout: boolean): CharacterShee
   return c;
 }
 
-const v1Pool = (c: CharacterSheet) => c.features.find(feature => feature.name === PRAYER)!.automation!;
+/**
+ * v1's roll of the pool (engine.ts `rollDicePool`, retired in task M2) on the same sheet and faces: the dice it kept, highest first,
+ * its two report lines, and the die effects it applied (with their v1 roll trigger and mitigation).
+ */
+const V1_POOL = V1.features.find(feature => feature.name === PRAYER)!.automation!.dicePool!;
+function v1Roll(c: CharacterSheet, faces: number[]) {
+  const count = Math.max(0, Math.floor(evalValue(V1_POOL.count, c)));
+  const extra = Object.entries(V1_POOL.extraByFeature ?? {}).reduce((n, [name, amount]) => n + (c.features.some(f => f.name === name) ? amount : 0), 0);
+  const rolled = count > 0 ? faces.slice(0, count + extra) : [];
+  const kept = [...rolled].sort((a, b) => b - a).slice(0, count);
+  const lines = [`Rolled ${count + (count > 0 ? extra : 0)}d${V1_POOL.sides}${extra && count > 0 ? `, keep highest ${count}` : ''}: ${rolled.join(', ') || 'no dice (Spellcast trait is 0 or lower)'}.`,
+    `Available ${V1_POOL.label}: ${kept.join(', ') || 'none'}.`];
+  const effects = kept.map((value, index) => {
+    const name = `${V1_POOL.label} ${index + 1} (${value})`;
+    return { id: `pool-${V1_POOL.id}-1-${index}`, name, dicePool: V1_POOL.id, kind: 'buff', until: 'session', counter: { value, max: V1_POOL.sides },
+      rollTriggers: [{ id: 'spend', label: `Prayer die: +${value}`, on: 'any', audience: 'any', addDice: String(value), endEffect: name,
+        usesSource: false, description: 'Spend this die to aid yourself or an ally within Far range.' }],
+      mitigation: [{ id: 'spend', label: `Prayer die: reduce by ${value}`, reduce: value, requiresEffect: name, endEffect: name }] } as ActiveEffect;
+  });
+  return { lines, effects };
+}
 
 /** Applies a run's operations as the host batch stores them (AutomationBatch.apply) on the parts of the sheet these tests read. */
 function applyOperations(c: CharacterSheet, operations: readonly Operation[]): void {
@@ -78,14 +98,6 @@ async function rollV2(c: CharacterSheet, faces: number[]): Promise<{ lines: stri
   return { lines: result.reports, operations: result.operations };
 }
 
-function rollV1(c: CharacterSheet, faces: number[]): string[] {
-  let i = 0;
-  const automation = v1Pool(c);
-  const lines = runActionDetailed(c, `feat:${PRAYER}`, automation, automation.actions![0], 'Roll Prayer Dice', () => faces[i++]);
-  expect(lines).not.toBeNull();
-  return lines!;
-}
-
 /** The dice a sheet holds, as the pool display shows them: name, face, duration. */
 const held = (c: CharacterSheet) => c.effects.map(effect => ({ name: effect.name, until: effect.until,
   face: effect.counter?.value ?? (effect as { params?: { value?: number } }).params?.value }));
@@ -103,19 +115,17 @@ describe('Z3 Prayer Dice: rolling the pool', () => {
   it('rolls, keeps the highest dice, replaces earlier dice and reports like v1', async () => {
     for (const spellcast of [-1, 0, 1, 2, 3, 4]) for (const devout of [false, true]) for (let seed = 1; seed <= 12; seed++) {
       const next = random(seed * 97 + spellcast * 13 + (devout ? 5 : 0));
-      const v1 = seraph(V1, spellcast, devout), v2 = seraph(LIVE, spellcast, devout);
+      const v2 = seraph(LIVE, spellcast, devout);
       const label = `spellcast ${spellcast} devout ${devout} seed ${seed}`;
       // Earlier dice of the pool (from an earlier roll) end when the pool is rolled again.
       const earlier = Array.from({ length: 8 }, () => 1 + next(4));
-      rollV1(v1, earlier);
-      v1.usage = {};
       await rollV2(v2, earlier);
       delete v2.automationState!.sources[sheetSources(v2).sources.find(item => item.name === PRAYER)!.key].counters;
       const faces = Array.from({ length: 8 }, () => 1 + next(4));
-      const l1 = rollV1(v1, faces);
+      const v1 = v1Roll(v2, faces);
       const { lines } = await rollV2(v2, faces);
-      expect(lines, label).toEqual(l1);
-      expect(held(v2), label).toEqual(held(v1));
+      expect(lines, label).toEqual(v1.lines);
+      expect(held(v2), label).toEqual(held({ effects: v1.effects } as CharacterSheet));
       expect(v2.effects.every(effect => isPoolDie(effect, dicePoolEffectKeys(v2)))).toBe(true);
       // The pool rolls once per session, as v1's uses.
       const source = sheetSources(v2).sources.find(item => item.name === PRAYER)!;
@@ -149,8 +159,7 @@ describe('Z3 Prayer Dice: spending a die on a roll', () => {
     const { body } = installFakeDom();
     const c = seraph(LIVE, 3, false);
     await rollV2(c, [3, 3, 1]);
-    const v1 = seraph(V1, 3, false);
-    rollV1(v1, [3, 3, 1]);
+    const v1 = v1Roll(c, [3, 3, 1]);
     const commit = vi.fn(async (request: V2CommitRequest) => { applyOperations(c, request.runs.flatMap(run => run.result.operations)); return true; });
     const opts = { commit, actorId: 'seraph' };
     const posted = postedRoll(c, allyRoll(11), undefined, 'seraph', 'player')!;
@@ -229,22 +238,23 @@ describe('Z3 Prayer Dice: mitigation', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const next = random(seed);
       const faces = [1 + next(4), 1 + next(4), 1 + next(4)];
-      const v1 = seraph(V1, 3, false), v2 = seraph(LIVE, 3, false);
-      rollV1(v1, faces);
+      const v2 = seraph(LIVE, 3, false);
+      // v1's options: one per die, from its own effect (v1's mitigation was retired in task M2).
+      const v1 = v1Roll(v2, faces);
       await rollV2(v2, faces);
-      for (const c of [v1, v2]) { c.hp.slots = 8; c.hp.on = 0; c.armorTrack.slots = 0; c.armorTrack.on = 0; }
-      const o1 = availableMitigations(v1), o2 = availableMitigations(v2);
-      expect(o2.map(m => [m.source, m.option.label]), `seed ${seed}`).toEqual(o1.map(m => [m.source, m.option.label]));
-      const pick = next(o1.length);
+      v2.hp.slots = 8; v2.hp.on = 0; v2.armorTrack.slots = 0; v2.armorTrack.on = 0;
+      const o2 = availableMitigations(v2);
+      expect(o2.map(m => [m.source, m.option.label]), `seed ${seed}`).toEqual(v1.effects.map(e => [e.name, e.mitigation![0].label]));
+      const pick = next(o2.length);
       const base = { damage: 1 + next(20), type: 'physical' as const, armor: false, armorCount: 1 };
-      const i1: DamageInput = { ...base, selected: new Set([o1[pick].id]), rolls: {} };
       const i2: DamageInput = { ...base, selected: new Set([o2[pick].id]), rolls: {} };
-      const r1 = computeDamage(v1, o1, i1, () => 1), r2 = computeDamage(v2, o2, i2, () => 1);
-      expect([r2.final, r2.hp, r2.error], `seed ${seed}`).toEqual([r1.final, r1.hp, r1.error]);
-      const s1 = applyDamage(v1, r1, base.type, () => 1), s2 = applyDamage(v2, r2, base.type, () => 1);
-      expect(s2, `seed ${seed}`).toBe(s1);
-      expect(v2.hp.on, `seed ${seed}`).toBe(v1.hp.on);
-      expect(held(v2), `seed ${seed}`).toEqual(held(v1));
+      const r2 = computeDamage(v2, o2, i2, () => 1);
+      // v1 reduced the incoming damage by the die's face before the thresholds, and ended only that die.
+      const reduced = computeDamage(v2, o2, { ...base, damage: Math.max(0, base.damage - v1.effects[pick].counter!.value), selected: new Set(), rolls: {} }, () => 1);
+      expect([r2.final, r2.hp, r2.error], `seed ${seed}`).toEqual([reduced.final, reduced.hp, reduced.error]);
+      applyDamage(v2, r2, base.type, () => 1);
+      expect(v2.hp.on, `seed ${seed}`).toBe(reduced.hp);
+      expect(held(v2), `seed ${seed}`).toEqual(held({ effects: v1.effects.filter((_, i) => i !== pick) } as CharacterSheet));
     }
   });
 });
@@ -258,14 +268,12 @@ describe('Z3 Prayer Dice: saved sheets', () => {
     expect(held(loaded)).toEqual([{ name: 'Prayer Dice 1 (3)', until: 'session', face: 3 }, { name: 'Prayer Dice 2 (1)', until: 'session', face: 1 }]);
     expect(sheetSources(loaded).sources.filter(source => source.kind === 'effect').map(source => source.params)).toEqual([{ n: 1, value: 3 }, { n: 2, value: 1 }]);
     // v1's dice last the session too (until: "session"); the host's new session removes both (OnlineSessionServerTest).
-    const v1 = seraph(V1, 2, false);
-    rollV1(v1, [1, 3]);
-    expect(held(v1)).toEqual(held(loaded));
+    expect(held({ effects: v1Roll(c, [1, 3]).effects } as CharacterSheet)).toEqual(held(loaded));
   });
 
   it('hydrates a v1 Seraph with held dice: the feature becomes v2, the dice migrate to the v2 die effects, nothing mirrors pool state', async () => {
     const c = seraph(V1, 2, false);
-    rollV1(c, [4, 2]);
+    c.effects.push(...v1Roll(c, [4, 2]).effects);
     expect(syncAutomationState(c)).toBeUndefined();
     expect(readAutomationState(c)?.sources[c.features.find(feature => feature.name === PRAYER)!.instanceId!]?.state).toEqual({ 'pool-prayer': [4, 2] });
     const live = JSON.parse(liveCatalogText('classes.json')) as CompendiumFile;

@@ -1,11 +1,10 @@
 // Task K6: DM-managed effects on the rendered sheet, v1 instance against v2 instance (shared fixture dm-custom-effects.json):
-// the effects page badges, the roll dialog's DM options, and roll expiry for a transactional roll.
+// the effects page badges (v1's kept as literals since v1 is retired, task M2) and the roll dialog's DM options.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1DmEffect, DM_USES_STATE } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import type { ActiveEffect } from './engine';
@@ -35,10 +34,6 @@ function render(c: ReturnType<typeof emptyCharacter>, onRoll: (request: RollRequ
   return { root, rolls, commit, bus };
 }
 
-const message = (request: RollRequest): RollMessage => ({ id: 7, ts: 70, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack',
-  expression: '1d12+1d12', rolls: [8, 4], total: 12, source: request.source, ref: request.ref,
-  breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [8], total: 8 }, { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }] } as RollMessage);
-
 const spends = (commit: ReturnType<typeof render>['commit']) => commit.mock.calls.flatMap(([request]) => request.runs)
   .flatMap(run => run.result.operations).filter(op => op.type === 'setState' && op.state === DM_USES_STATE).map(op => op.value);
 
@@ -53,9 +48,19 @@ async function attackDialog(ui: ReturnType<typeof render>, body: FakeElement) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+/** The badges of v1's card for each fixture effect. */
+const V1_BADGES: Record<string, string[]> = {
+  Blessing: ['2 / 2 uses remaining', 'evasion +1next attack roll +1+1d4hpSlots +1'],
+  'Fleeting Blessing': ['2 / 2 uses remainingExpires after action rolls'],
+  Hex: ['1 / 1 uses remainingExpires after magicdamage rolls', 'next spelldamage roll -1Agility -1'],
+  Shaken: ['3 / 3 uses remainingExpires after Presence rolls'],
+  Fortified: ['stressSlots +1next reaction roll +1d8'],
+};
+
 describe('K6 DM effects on the rendered sheet', () => {
   it.each(['Blessing', 'Fleeting Blessing', 'Hex', 'Shaken', 'Fortified'])('%s: the effects page shows the same card for both instances', async name => {
-    const card = async (version: 'v1' | 'v2') => {
+    // The v2 instance's card; v1's (v1 retired, task M2) is kept as V1_BADGES.
+    const card = async (version: 'v2') => {
       installFakeDom();
       const ui = render(character(fixture(name)[version]!));
       await settle();
@@ -65,10 +70,8 @@ describe('K6 DM effects on the rendered sheet', () => {
       return { badges: effect.querySelectorAll('div.badges').map(node => node.text()),
         remove: effect.buttons('Remove')[0] };
     };
-    const v1 = await card('v1');
     const v2 = await card('v2');
-    expect(v2.badges).toEqual(v1.badges);
-    expect(v1.badges.length).toBeGreaterThan(0);
+    expect(v2.badges).toEqual(V1_BADGES[name]);
     expect([v2.remove.disabled, v2.remove.title]).toEqual([true, 'Only the DM can remove this effect.']);
   });
 
@@ -91,28 +94,6 @@ describe('K6 DM effects on the rendered sheet', () => {
     expect(spends(ui.commit)).toEqual([]);
     const second = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Boon 2'))!;
     await second.querySelector('input[type="checkbox"]')!.toggle(false);
-    await settle();
-    await dialog.buttons('Roll to chat')[0].click();
-    await settle();
-    expect(ui.rolls).toHaveLength(1);
-    expect(spends(ui.commit)).toEqual([1]);
-  });
-
-  it('spends a roll-expiry use when the roll also carries a host-owned v1 option the host broadcasts before it answers', async () => {
-    // v1's host spent the use while posting the transactional roll; v2's automatic rule needs the sheet to know the roll's ref.
-    const expiring = fixture('Fleeting Blessing').v2!;
-    const hostOwned = { ...fixture('Bane').v1, id: 'dm-bane', rollOptions: [{ id: 'part-0', label: 'Bane', roll: 'action', value: 0,
-      hostOwned: true, dice: '-1d6', exclusive: 'dm-effect:dm-bane' }] };
-    const { body } = installFakeDom();
-    const ui = render(character(expiring, hostOwned), async (request, bus) => {
-      expect(request.hostOptions).toEqual([{ key: 'effect:dm-bane', id: 'part-0' }]);
-      bus.deliverRoll(message(request));
-      await settle();
-      return true;
-    });
-    const dialog = await attackDialog(ui, body);
-    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Bane'))!;
-    await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();

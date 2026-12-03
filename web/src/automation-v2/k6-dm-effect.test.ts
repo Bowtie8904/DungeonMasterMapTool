@@ -122,25 +122,25 @@ describe('K6 conversion of DM-managed effect instances', () => {
 });
 
 describe('K6 browser parity of DM effects (v1 instance against v2 instance)', () => {
+  // v1's fold of the instance's modifiers is retired (task M2): the v2 instance gives the values v1 gave, as literals.
   it('folds stat and slot modifiers alike', () => {
-    for (const name of ['Blessing', 'Hex', 'Fortified']) {
-      const c1 = holding('v1', name);
+    const base = { evasion: 12, armorSlots: 3, major: 8, severe: 14, proficiency: 2, loadoutMax: 5 };
+    for (const [name, evasion, agility, slots] of [['Blessing', 13, 2, [7, 6, { hp: 1, stress: 0 }]], ['Hex', 12, 1, [6, 6, undefined]],
+      ['Fortified', 12, 2, [6, 7, { hp: 0, stress: 1 }]]] as const) {
       const c2 = holding('v2', name);
-      expect(derivedStats(c2)).toEqual(derivedStats(c1));
-      expect(traitTotal(c2, 'Agility')).toBe(traitTotal(c1, 'Agility'));
-      expect([c2.hp.slots, c2.stress.slots, c2.capacityApplied]).toEqual([c1.hp.slots, c1.stress.slots, c1.capacityApplied]);
+      expect(derivedStats(c2), name).toEqual({ ...base, evasion });
+      expect(traitTotal(c2, 'Agility'), name).toBe(agility);
+      expect([c2.hp.slots, c2.stress.slots, c2.capacityApplied], name).toEqual(slots);
     }
     expect(holding('v2', 'Blessing').hp.slots).toBe(sheet().hp.slots + 1);
   });
 
   it('adds the same automatic roll modifiers to matching rolls', () => {
-    for (const [name, tags] of [['Blessing', ['attack', 'action']], ['Blessing', ['action']], ['Hex', ['damage', 'magicdamage', 'spelldamage']],
-      ['Hex', ['damage', 'physicaldamage']], ['Fortified', ['reaction']]] as const) {
-      const bonus = (c: CharacterSheet) => {
-        const out = rollBonus(c, [...tags], undefined, true, { tags: [...tags] });
-        return { value: out.value, dice: out.dice };
-      };
-      expect(bonus(holding('v2', name)), `${name} ${tags.join(',')}`).toEqual(bonus(holding('v1', name)));
+    for (const [name, tags, expected] of [['Blessing', ['attack', 'action'], { value: 1, dice: ['1d4'] }], ['Blessing', ['action'], { value: 0, dice: [] }],
+      ['Hex', ['damage', 'magicdamage', 'spelldamage'], { value: -1, dice: [] }], ['Hex', ['damage', 'physicaldamage'], { value: 0, dice: [] }],
+      ['Fortified', ['reaction'], { value: 0, dice: ['1d8'] }]] as const) {
+      const out = rollBonus(holding('v2', name), [...tags], undefined, true, { tags: [...tags] });
+      expect({ value: out.value, dice: out.dice }, `${name} ${tags.join(',')}`).toEqual(expected);
     }
   });
 

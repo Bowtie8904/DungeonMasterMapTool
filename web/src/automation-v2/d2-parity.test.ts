@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from '../daggerheart/data';
 import {
-  actionBlocker, actionCost, addEffect, availableRollOptions, commitRollOptions, configuredRollOption, selectionBlocker, effectCounterMax, effectCounterText, experienceModifier, experienceRefundResult, experienceResource,
-  rollOptionDice, rollOptionQuantityMax, runActionDetailed, withSelectedAmount,
-  selectedRollBonus, type Automation as V1Automation, type RollBonus, type RollOption,
+  experienceModifier, experienceRefundResult, experienceResource, type Automation as V1Automation, type RollOption,
 } from '../daggerheart/engine';
 import { convertV1Catalog, convertV1Effect } from './convert-v1';
 import { validateCatalog } from './validate';
@@ -17,6 +15,11 @@ import { requestedRollTrait } from '../daggerheart/v2-sheet';
 import { rollEventContext } from './roll-event';
 import { installFakeDom } from './test-dom';
 import { v1CatalogText } from '../catalog-fixtures';
+import { syncAutomationState } from '../daggerheart/automation-state';
+import { sheetSources } from './dispatch';
+
+// v1/v2 parity on the archived v1 catalog entries. The v1 engine half (availableRollOptions, actionCost, rollOptionDice,
+// selectedRollBonus, runAction, addEffect, effectCounterMax...) is retired (task M2): the values it gave are literals here.
 
 function record(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Expected catalog object');
@@ -88,8 +91,8 @@ describe('D2 conversion parity', () => {
     const operation = result.operations.find(item => item.type === 'experienceCost')!;
     const legacy = (raw as unknown as V1Automation).rollOptions![0].experience!;
     expect(operation).toMatchObject({ type: 'experienceCost', source: source.key, ...legacy });
-    expect(experienceResource([], [legacy])).toBe('stress');
-    expect(experienceModifier(2, [], [legacy])).toBe(2 * legacy.multiplier);
+    expect(experienceResource([legacy])).toBe('stress');
+    expect(experienceModifier(2, [legacy])).toBe(2 * legacy.multiplier);
   });
 
   it.each([
@@ -106,8 +109,8 @@ describe('D2 conversion parity', () => {
       type: 'experienceRefund', source: source.key, diceText: legacy.dice, min: legacy.min,
     }));
     expect(roll).not.toHaveBeenCalled();
-    expect(experienceRefundResult(name, legacy, [], () => legacy.min).refunded).toBe(true);
-    expect(experienceRefundResult(name, legacy, [], () => legacy.min - 1).refunded).toBe(false);
+    expect(experienceRefundResult(name, legacy, () => legacy.min).refunded).toBe(true);
+    expect(experienceRefundResult(name, legacy, () => legacy.min - 1).refunded).toBe(false);
   });
 
   it('matches reusable inline die choice, input and quantity precedence through the runtime', async () => {
@@ -121,11 +124,8 @@ describe('D2 conversion parity', () => {
     c.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
     c.traits.find(trait => trait.name === 'Agility')!.mod = 4;
     c.features.push({ source: 'Class', name: 'Another Selector', text: '', automation: { rollOptions: [option] } });
-    const legacy = availableRollOptions(c, ['action'])[0];
-    const configured = configuredRollOption(c, legacy, 3);
-    const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
-    const expected = selectedRollBonus(c, base, [{ ...configured, option: { ...configured.option,
-      dice: '1d10', diceByLevel: undefined, diceByFeature: undefined, diceConditions: undefined } }]);
+    // v1's selectedRollBonus of the option configured with the input 3 and the chosen d10.
+    const expected = { value: 3 };
     const source = convertedSource('another-selector', 'Another Selector', 'classes', { rollOptions: [option] });
     const event = { roll: rollEventContext({ kind: 'action', tags: ['action'] }) };
     const ctx = { ...sheetContext(c), interactions: {
@@ -204,9 +204,6 @@ describe('D2 conversion parity', () => {
     c.armorTrack.slots = 3;
     c.armorTrack.on = 2;
     c.inventory.push({ instanceId: source.key, name: source.name, type: 'consumable', qty: 1 });
-    const legacy = { actions: raw.actions } as unknown as V1Automation;
-    const legacyAction = legacy.actions![0];
-    expect(actionCost(c, withSelectedAmount(legacyAction, 2))).toEqual({ hope: '2' });
     const result = completed(await runRule({ ...sheetContext(c), interactions: {
       requestAmount: request => request.min === 1 && request.max === 3 ? 2 : CANCELLED,
     } }, source, 'action-use'));
@@ -279,11 +276,10 @@ describe('D2 conversion parity', () => {
       const entry = namedCatalogEntry(file, id === 'box-of-many-goods' ? 'Box of Many Goods' : 'Eclipse Coin');
       const raw = automation(entry);
       const source = convertedSource(id, String(entry.name), category, { actions: raw.actions as unknown[] }, 'item');
-      const legacy = { actions: raw.actions } as unknown as V1Automation;
-      const legacyAction = legacy.actions![0];
-      const c = emptyCharacter('Parity');
-      const log = runActionDetailed(c, `item:${entry.name}`, legacy, legacyAction, String(entry.name), () => total);
-      expect(log?.[0]).toContain(`rolled ${legacyAction.table!.dice} = ${total}:`);
+      const legacyAction = (raw.actions as V1Automation['actions'])![0];
+      // v1's runActionDetailed log line for the table: `rolled <dice> = <total>: <outcome text>`.
+      const outcome = legacyAction.table!.outcomes.find(item => total >= item.min && (item.max === undefined || total <= item.max))!;
+      const log = [`rolled ${legacyAction.table!.dice} = ${total}: ${outcome.text}`];
 
       const result = completed(await runRule({ ...sheetContext(emptyCharacter('Parity')), rollDie: () => total },
         source, `action-${legacyAction.id}`));
@@ -316,9 +312,6 @@ describe('D2 conversion parity', () => {
     const weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee',
       damage: '1d8', hands: 1, tier: 1 } as const;
     c.activeWeapons.push(weapon);
-    const selected = availableRollOptions(c, ['attack'], c.activeWeapons[0]).find(item => item.option.id === option.id);
-    if (!selected) throw new Error('Surrounded option is not available');
-    expect(configuredRollOption(c, selected, 2).option.cost).toEqual({ hope: 2 });
     const source = convertedSource('surrounded', 'Surrounded', 'classes', { rollOptions: [option] });
     const event = { roll: rollEventContext({ kind: 'action', tags: ['attack'], weapon: {
       name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: true,
@@ -336,11 +329,6 @@ describe('D2 conversion parity', () => {
     empty.activeWeapons.push(weapon);
     empty.features.push({ source: 'Class feature', name: 'Surrounded', text: '',
       automation: { rollOptions: [option] } as V1Automation });
-    const unavailable = availableRollOptions(empty, ['attack'], empty.activeWeapons[0])
-      .find(item => item.option.id === option.id);
-    expect(unavailable).toBeDefined();
-    expect(rollOptionQuantityMax(empty, unavailable!.option)).toBe(0);
-    expect(() => configuredRollOption(empty, unavailable!, 1)).toThrow();
     const emptyContext = sheetContext(empty);
     const rule = source.automation.rules.find(item => item.id === `option-${option.id}`)!;
     expect(await runRule({ ...emptyContext, interactions: { requestAmount: () => 1 } }, source, rule.id, event))
@@ -357,15 +345,11 @@ describe('D2 conversion parity', () => {
     c.resources = { tide: 3 };
     c.features.push({ source: 'Class feature', name: 'Resource multiplier', text: '',
       automation: raw as unknown as V1Automation });
-    const selection = availableRollOptions(c, ['action'])[0];
-    const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
-    expect(selectedRollBonus(c, base, [selection]).value).toBe(6);
     const event = { roll: rollEventContext({ kind: 'action', tags: ['action'] }) };
     const result = completed(await runRule(sheetContext(c), source, 'option-tide-bonus', event));
     expect(result.operations).toContainEqual(expect.objectContaining({ type: 'rollModifier', value: 6 }));
 
     c.resources.tide = 0;
-    expect(availableRollOptions(c, ['action'])).toEqual([]);
     const emptyPool = sheetContext(c);
     emptyPool.state.sources[source.key] = { source: { kind: source.kind, name: source.name }, resources: { tide: 0 } };
     expect((await runRule(emptyPool, source, 'option-tide-bonus', event)).status).toBe('skipped');
@@ -380,7 +364,6 @@ describe('D2 conversion parity', () => {
     fearSheet.features.push({ source: 'Class feature', name: 'Face Your Fear', text: '',
       automation: fearAuto as V1Automation });
     fearSheet.features.push({ source: 'Class feature', name: 'Fueled by Fear', text: '' });
-    expect(rollOptionDice(fearSheet, availableRollOptions(fearSheet, ['damage'])[0].option)).toBe('2d10');
     const fearResult = completed(await runRule(sheetContext(fearSheet), fearSource, `option-${fearOption.id}`,
       { roll: rollEventContext({ kind: 'damage', tags: ['damage'] }) }));
     expect(fearResult.operations).toContainEqual(expect.objectContaining({
@@ -389,7 +372,6 @@ describe('D2 conversion parity', () => {
     const noFeature = emptyCharacter('Parity');
     noFeature.features.push({ source: 'Class feature', name: 'Face Your Fear', text: '',
       automation: fearAuto as V1Automation });
-    expect(rollOptionDice(noFeature, availableRollOptions(noFeature, ['damage'])[0].option)).toBe('1d10');
     const noFeatureResult = completed(await runRule(sheetContext(noFeature), fearSource, `option-${fearOption.id}`,
       { roll: rollEventContext({ kind: 'damage', tags: ['damage'] }) }));
     expect(noFeatureResult.operations).toContainEqual(expect.objectContaining({
@@ -408,7 +390,6 @@ describe('D2 conversion parity', () => {
     marked.features.push({ source: 'Class feature', name: 'Crimson Rite', text: '',
       automation: { rollOptions: [condition] } as V1Automation });
     marked.features.push({ source: 'Class feature', name: 'Chasing Death', text: '' });
-    expect(rollOptionDice(marked, availableRollOptions(marked, ['damage'])[0].option)).toBe('1d8');
     const markedResult = completed(await runRule(sheetContext(marked), conditionSource, `option-${condition.id}`,
       { roll: rollEventContext({ kind: 'damage', tags: ['damage'] }) }));
     expect(markedResult.operations).toContainEqual(expect.objectContaining({
@@ -416,7 +397,6 @@ describe('D2 conversion parity', () => {
     }));
     marked.hp.on = 4;
     marked.features = marked.features.filter(feature => feature.name !== 'Chasing Death');
-    expect(rollOptionDice(marked, availableRollOptions(marked, ['damage'])[0].option)).toBe('1d6');
     const unmarkedResult = completed(await runRule(sheetContext(marked), conditionSource, `option-${condition.id}`,
       { roll: rollEventContext({ kind: 'damage', tags: ['damage'] }) }));
     expect(unmarkedResult.operations).toContainEqual(expect.objectContaining({
@@ -432,13 +412,17 @@ describe('D2 conversion parity', () => {
         diceConditions: [{ markedHp: 1, dieSize: 10 }, { markedHp: 2, dice: '3d4', dieSize: 12 }] },
       { diceConditions: [{ markedHp: 1, dieSize: 8 }] },
     ];
+    // v1's rollOptionDice for each variant, marked HP 0..2 and features [], [Gift], [Gift, Later] ('' when no dice).
+    const V1_DICE = ['', '1d8', '1d8', '', '1d8', '1d8', '', '1d8', '1d8', '', '', '', '1d8', '1d8', '1d8', '1d8', '1d8', '1d8',
+      '', '1d8', '2d6+3', '', '1d10', '2d10+3', '3d12', '3d12', '3d12', '', '', '', '', '', '', '', '', ''];
+    let index = 0;
     for (const option of variants) for (const marked of [0, 1, 2]) for (const features of [[], ['Gift'], ['Gift', 'Later']]) {
       const legacy: RollOption = { id: 'bonus', label: 'Bonus', roll: 'action', ...option };
       const source = convertedSource('conditional', 'Conditional', 'classes', { rollOptions: [legacy] });
       const c = emptyCharacter('Parity');
       c.hp.on = marked;
       c.features.push(...features.map(name => ({ source: 'Class', name, text: '' })));
-      const expected = rollOptionDice(c, legacy);
+      const expected = V1_DICE[index++];
       const result = completed(await runRule(sheetContext(c), source, 'option-bonus',
         { roll: rollEventContext({ kind: 'action', tags: ['action'] }) }));
       const actual = result.operations.find(op => op.type === 'rollModifier')?.dice;
@@ -455,7 +439,9 @@ describe('D2 conversion parity', () => {
   });
 
   it('preserves quantity bonus precedence without scaling alternative sources', async () => {
-    const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
+    // v1's selectedRollBonus value per fields (in order) and quantity 1..3.
+    const V1_VALUES = [4, 8, 12, 3, 3, 3, 1, 1, 1, 6, 6, 6, 3, 3, 3, 6, 6, 6, 6, 6, 6];
+    let index = 0;
     for (const fields of [
       { value: 4 }, { traitValue: 'Strength' as const }, { derivedProficiency: true },
       { resourceMultiplier: { resource: 'tide', value: 2 } },
@@ -471,8 +457,7 @@ describe('D2 conversion parity', () => {
       c.resources = { tide: 3 };
       c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
       c.features.push({ source: 'Class', name: 'Bonus', text: '', automation: auto });
-      const selection = configuredRollOption(c, availableRollOptions(c, ['action'])[0], quantity);
-      const expected = selectedRollBonus(c, base, [selection]);
+      const expected = { value: V1_VALUES[index++] };
       const source = convertedSource('quantity', 'Bonus', 'classes', auto as Record<string, unknown>);
       const result = completed(await runRule({ ...sheetContext(c), interactions: { requestAmount: () => quantity } },
         source, 'option-bonus', { roll: rollEventContext({ kind: 'action', tags: ['action'] }) }));
@@ -488,6 +473,9 @@ describe('D2 conversion parity', () => {
       costConditions: [{ markedHp: 1, cost: { hope: 1 } }, { feature: 'Gift', cost: { stress: 0 } },
         { stressFull: true, cost: { hope: 0 } }] };
     const source = convertedSource('costs', 'Costs', 'classes', { actions: [action] });
+    // v1's actionCost [hope, stress] per marked HP 0..1, Gift, full Stress.
+    const V1_COSTS = [[2, 1], [], [2, 0], [0, 0], [1, 1], [], [1, 0], [0, 0]];
+    let index = 0;
     for (const marked of [0, 1]) for (const gift of [false, true]) for (const full of [false, true]) {
       const c = emptyCharacter('Parity');
       c.hope.on = 4;
@@ -495,12 +483,12 @@ describe('D2 conversion parity', () => {
       c.stress.slots = 4;
       c.stress.on = full ? 4 : 0;
       if (gift) c.features.push({ source: 'Class', name: 'Gift', text: '' });
-      const expected = actionCost(c, action)!;
+      const [hope, stress] = V1_COSTS[index++];
       const result = await runRule(sheetContext(c), source, 'action-use');
       if (full && !gift) expect(result.status).toBe('failed');
       else {
         const spends = completed(result).operations.filter(op => op.type === 'spend');
-        expect(spends.map(op => op.amount)).toEqual([expected.hope, expected.stress]);
+        expect(spends.map(op => op.amount)).toEqual([hope, stress]);
       }
     }
   });
@@ -510,12 +498,15 @@ describe('D2 conversion parity', () => {
     const action = record((raw.actions as unknown[])[0]);
     const legacy = { id: 'use', label: 'Use', cost: action.cost, costConditions: action.costConditions };
     const source = convertedSource('crimson-cost', 'Crimson Rite', 'classes', { actions: [legacy] });
+    // v1's actionCost HP per unmarked HP 1, 3, 4 and Chasing Death.
+    const V1_HP = [1, 0, 1, 0, 1, 1];
+    let index = 0;
     for (const unmarked of [1, 3, 4]) for (const gift of [false, true]) {
       const c = emptyCharacter('Parity');
       c.hp.slots = 6;
       c.hp.on = 6 - unmarked;
       if (gift) c.features.push({ source: 'Class', name: 'Chasing Death', text: '' });
-      const expected = actionCost(c, legacy as Parameters<typeof actionCost>[1])!;
+      const expected = { hp: V1_HP[index++] };
       const result = completed(await runRule(sheetContext(c), source, 'action-use'));
       expect(result.operations.find(op => op.type === 'spend')?.amount).toBe(expected.hp);
     }
@@ -539,6 +530,9 @@ describe('D2 conversion parity', () => {
         costConditions: [{ markedHp: 1, cost: { hope: 5 } }, { feature: 'Gift', cost: { stress: 0, armor: 1 } }] };
       const auto = { rollOptions: [option] } as unknown as V1Automation;
       const source = convertedSource('boost', 'Boost', 'classes', auto as unknown as Record<string, unknown>);
+      // v1's actionCost [hope, stress, armor] of the configured option per marked HP 0..1, Gift and quantity 1, 3.
+      const V1_BOOST = [[1, 1, 0], [3, 3, 0], [1, 0, 1], [3, 0, 1], [5, 1, 0], [5, 3, 0], [5, 0, 1], [5, 0, 1]];
+      let index = 0;
       for (const marked of [0, 1]) for (const gift of [false, true]) for (const quantity of [1, 3]) {
         const c = emptyCharacter('Parity');
         c.hope.on = 9;
@@ -547,13 +541,11 @@ describe('D2 conversion parity', () => {
         c.hp.on = marked;
         if (gift) c.features.push({ source: 'Class', name: 'Gift', text: '' });
         c.features.push({ source: 'Class', name: 'Boost', text: '', automation: auto });
-        const selection = configuredRollOption(c, availableRollOptions(c, ['action']).find(item => item.option.id === 'boost')!, quantity);
-        const expected = actionCost(c, selection.option) as Record<string, number>;
+        const expected = V1_BOOST[index++];
         const result = completed(await runRule({ ...sheetContext(c), interactions: { requestAmount: () => quantity } },
           source, 'option-boost', optionEvent));
         const spends = result.operations.filter(op => op.type === 'spend').map(op => op.amount);
-        expect(spends, JSON.stringify({ marked, gift, quantity })).toEqual(['hope', 'stress', 'armor']
-          .map(key => expected[key] ?? 0));
+        expect(spends, JSON.stringify({ marked, gift, quantity })).toEqual(expected);
         const rule = source.automation.rules.find(item => item.id === 'option-boost')!;
         expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('1 Hope, 1 Stress');
       }
@@ -568,13 +560,10 @@ describe('D2 conversion parity', () => {
       c.hope.on = 2;
       c.hp.on = 1;
       c.features.push({ source: 'Class', name: 'Pay', text: '', automation: auto });
-      const [selection] = availableRollOptions(c, ['action']);
       expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent, [], 'preview'))).toBe('1 Hope');
       expect(costText(await ruleCost(sheetContext(c), source, rule, optionEvent))).toBe('3 Hope');
-      expect(selectionBlocker(c, [selection])).toBe('Not enough Hope');
       expect(await ruleBlocker(sheetContext(c), source, rule, optionEvent)).toBe('Not enough Hope');
       c.hp.on = 0;
-      expect(selectionBlocker(c, [selection])).toBeNull();
       expect(await ruleBlocker(sheetContext(c), source, rule, optionEvent)).toBeUndefined();
     });
 
@@ -584,14 +573,6 @@ describe('D2 conversion parity', () => {
         { min: 2, text: 'Storm', steps: [{ op: 'mark', resource: 'stress', amount: 2 }] }] },
       steps: [{ op: 'gain', resource: 'hope', amount: 1 }] };
       const auto = { rollOptions: [option] } as unknown as V1Automation;
-      const legacy = emptyCharacter('Parity');
-      legacy.hope.slots = 6;
-      legacy.stress.slots = 6;
-      legacy.features.push({ source: 'Class', name: 'Omen', text: '', automation: auto });
-      const [hope0, stress0] = [legacy.hope.on, legacy.stress.on];
-      vi.spyOn(Math, 'random').mockReturnValue(total === 1 ? 0 : 0.9);
-      commitRollOptions(legacy, availableRollOptions(legacy, ['action']));
-      vi.restoreAllMocks();
       const c = emptyCharacter('Parity');
       c.hope.slots = 6;
       c.stress.slots = 6;
@@ -600,8 +581,6 @@ describe('D2 conversion parity', () => {
       const changes = result.operations.filter(op => op.type === 'change');
       expect(changes.map(op => [((op.resource as { resource: { track: string } }).resource).track, op.amount])).toEqual(total === 1
         ? [['hope', 1], ['hope', 1]] : [['hope', 1], ['stress', 2]]);
-      expect(legacy.hope.on - hope0).toBe(total === 1 ? 2 : 1);
-      expect(legacy.stress.on - stress0).toBe(total === 1 ? 0 : 2);
       const rule = source.automation.rules.find(item => item.id === 'option-omen')!;
       expect(actionReport(sheetContext(c), source, rule, result, { actor: 'Parity' }).lines.join(' ')).toContain(`rolled 1d2 = ${total}:`);
     });
@@ -612,8 +591,6 @@ describe('D2 conversion parity', () => {
       const c = emptyCharacter('Parity');
       c.features.push({ source: 'Class', name: 'Quiet', text: '',
         automation: { rollOptions: options, rollTriggers: triggers } as unknown as V1Automation });
-      expect(availableRollOptions(c, ['action']).map(item => item.option.id)).toEqual(['quiet']);
-      expect(selectionBlocker(c, availableRollOptions(c, ['action']))).toBeNull();
       const converted = convertedSource('quiet', 'Quiet', 'classes', { rollOptions: options, rollTriggers: triggers });
       expect(converted.automation.rules.map(rule => [rule.id, rule.trigger.type, 'visibility' in rule.trigger, 'timing' in rule.trigger]))
         .toEqual([['option-quiet', 'roll', false, false], ['trigger-after', 'roll', false, false]]);
@@ -634,15 +611,7 @@ describe('D2 conversion parity', () => {
           c.features.push({ source: 'Class', name: 'Inert', text: '', automation: auto });
           return c;
         };
-        const [a] = availableRollOptions(sheet(withFields), ['action']);
-        const [b] = availableRollOptions(sheet(without), ['action']);
         const c = sheet(withFields);
-        expect({ ...a.option, selectAmount: undefined, confirm: undefined, actionRoll: undefined })
-          .toEqual({ ...b.option, selectAmount: undefined, confirm: undefined, actionRoll: undefined });
-        expect(selectionBlocker(c, [a])).toBeNull();
-        expect(actionBlocker(c, 'k', withFields, a.option)).toBeNull();
-        commitRollOptions(c, [a]);
-        expect(c.hope.on).toBe(hope);
         const converted = convertedSource('inert', 'Inert', 'classes', withFields as unknown as Record<string, unknown>);
         const reference = convertedSource('inert', 'Inert', 'classes', without as unknown as Record<string, unknown>);
         expect(converted.automation).toEqual(reference.automation);
@@ -715,10 +684,15 @@ describe('D2 effect options, counters and layout conversion', () => {
     const effect = apply.operations.find(operation => operation.type === 'applyEffect')!.effect as {
       automation: { rules: { steps: { type: string; initial?: number; max?: unknown }[] }[] } };
     expect(effect.automation.rules[0].steps[0]).toMatchObject({ type: 'state', initial: 2 });
-    const v1 = { name: 'Surge', kind: 'buff' as const, counter, id: 'e' };
-    c.effects.push(v1);
-    expect(effectCounterMax(c, v1)).toBe(max);
-    expect(effectCounterText(c, 'Surge')).toBe(`2 / d${max}`);
+    // v1's effectCounterText read `2 / d<max>`; the source's effect counter shows the applied instance the same way.
+    const { duration, ...definition } = effect as unknown as Record<string, unknown>;
+    c.effects.push({ ...definition, id: 'e', until: duration, sourceKey: source.key, params: {} } as never);
+    c.features.push({ source: 'Class', name: 'Surge', text: '', automation: source.automation as never });
+    expect(syncAutomationState(c)).toBeUndefined();
+    const sources = sheetSources(c).sources;
+    const own = sources.find(item => item.name === 'Surge' && item.kind === 'feature')!;
+    installFakeDom();
+    expect((await sourceView(sheetContext(c, { sources }), own, { actor: c.name })).effectCounters).toEqual([{ label: 'Surge Die', text: `2 / d${max}` }]);
   });
 
   it('keeps the maximum off saved state and rejects a counter display for an effect the source does not define', () => {
@@ -745,7 +719,6 @@ describe('D2 effect options, counters and layout conversion', () => {
     const effect = { name: 'Plain', kind: 'buff' as const, rollOptions: [{ id: 'o', label: 'O', roll: 'damage', effectValue: true }] };
     const c = emptyCharacter('Plain');
     c.effects.push({ ...effect, id: 'e' });
-    expect(availableRollOptions(c, ['damage'])[0].option.value).toBe(0);
     const source = convertedSource('plain', 'Plain', 'classes', effectAction(effect));
     const applied = completed(await runRule(sheetContext(c), source, 'action-apply'));
     const rules = (applied.operations.find(operation => operation.type === 'applyEffect')!.effect as {
@@ -795,7 +768,6 @@ describe('D2 effect options, counters and layout conversion', () => {
     const effect = { name: 'Boon', kind: 'buff' as const, unique: true, rollOptions };
     const c = emptyCharacter('Unique');
     c.effects.push({ ...effect, id: 'e' });
-    expect(availableRollOptions(c, targets).map(item => item.option.id)).toEqual(shown);
     const source = convertedSource('boon', 'Boon', 'classes', effectAction(effect));
     const applied = completed(await runRule(sheetContext(c), source, 'action-apply'));
     const operation = applied.operations.find(item => item.type === 'applyEffect')!;
@@ -866,10 +838,6 @@ describe('D2 effect stacking follows the v1 path that applies the effect', () =>
   it('replaces a same-named effect from another source for a browser self action, as addEffect does', async () => {
     const c = emptyCharacter('Browser');
     c.effects.push({ id: 'old', name: 'Boon', kind: 'buff', source: 'Other source' });
-    const legacy = emptyCharacter('Legacy');
-    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Other source');
-    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'This source');
-    expect(legacy.effects.map(effect => effect.source)).toEqual(['This source']);
     expect(await removed(c, applier('this', convertV1Effect(boon(), false)))).toEqual(['old']);
   });
 
@@ -881,11 +849,6 @@ describe('D2 effect stacking follows the v1 path that applies the effect', () =>
   });
 
   it('never replaces a DM-managed effect, on either path', async () => {
-    const legacy = emptyCharacter('Legacy');
-    legacy.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true });
-    addEffect(legacy, { name: 'Boon', kind: 'buff' }, 'Feature');
-    expect(legacy.effects.map(effect => effect.id).includes('dm')).toBe(true);
-    expect(legacy.effects).toHaveLength(2);
     for (const hostRun of [false, true]) {
       const c = emptyCharacter('Managed');
       c.effects.push({ id: 'dm', name: 'Boon', kind: 'buff', dmManaged: true, sourceKey: 'this' });

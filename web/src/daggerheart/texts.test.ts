@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
 import { applyReportLines, damageRollLabel, formatText, templatePlaceholders, validateCatalogTexts, validateTexts } from './texts';
-import { actionButtonText, blockedTitle, optionRowParts, rollOptionAppliedLabel, rollOptionText } from './engine';
+import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import type { ActionDef } from './engine';
 
 describe('formatText', () => {
@@ -93,12 +93,10 @@ describe('applied texts', () => {
 });
 
 describe('per-field overrides', () => {
-  it('formats option, applied and blocked texts', () => {
+  // The v1 roll option texts (rollOptionText, rollOptionAppliedLabel) were retired (task M2).
+  it('formats option and blocked texts', () => {
     const option = { label: 'Boost', texts: { option: 'Big {label}', applied: 'Used {source}' } };
-    const s = { source: 'Card', origin: undefined, option } as unknown as Parameters<typeof rollOptionText>[0];
-    expect(rollOptionText(s)).toBe('Big Boost');
-    expect(rollOptionAppliedLabel(s)).toBe('Used Card');
-    expect(rollOptionText({ ...s, option: { label: 'Boost' } } as typeof s)).toBe('Card - Boost');
+    const s = { source: 'Card', origin: undefined, option } as Parameters<typeof optionRowParts>[0];
     expect(optionRowParts(s)).toEqual({ name: 'Card', text: 'Big Boost' });
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
     expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');

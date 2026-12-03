@@ -13,8 +13,8 @@ import type { Category } from '../automation-v2/schema';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionBlocker, costText, rollBonus, type ActiveEffect, type Automation as V1Automation } from './engine';
-import { addHelperDice, helpAllyChoices, helpAllyDie } from './help-ally';
+import { rollBonus, type ActiveEffect, type Automation as V1Automation } from './engine';
+import { addHelperDice, helpAllyDie } from './help-ally';
 import { v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollPanel } from './v2-sheet';
 import { openRollDialog, type RollRequest } from './view';
 
@@ -28,31 +28,30 @@ const armor = v1('armor');
 const convert = (automation: unknown, category: Category, name?: string) =>
   convertV1Automation(structuredClone(automation), category, '/automation', new Map(), name) as unknown as V1Automation;
 
-/** A helper sheet with the given v1 sources, or (version 2) the same sources converted, with their instance IDs. */
-function helper(version: 1 | 2, setup: { features?: readonly string[]; cards?: readonly string[]; armor?: string }): CharacterSheet {
+/** A helper sheet with the given v1 sources converted, with their instance IDs. */
+function helper(setup: { features?: readonly string[]; cards?: readonly string[]; armor?: string }): CharacterSheet {
   const c = emptyCharacter('Helper');
   c.hope.on = 3;
   for (const id of setup.features ?? [])
     for (const feature of classes.find(entry => entry.id === id)!.features!)
       c.features.push({ name: feature.name, text: feature.text ?? '', source: 'Subclass',
-        ...feature.automation && { automation: version === 1 ? structuredClone(feature.automation) : convert(feature.automation, 'classes', feature.name) } });
+        ...feature.automation && { automation: convert(feature.automation, 'classes', feature.name) } });
   for (const name of setup.cards ?? []) {
     const entry = cards.find(item => item.name === name)!;
     c.loadout.push({ name, domain: entry.domain!, type: 'Ability', level: entry.level!, recall: entry.recall!, text: entry.text!,
-      automation: version === 1 ? structuredClone(entry.automation) : convert(entry.automation, 'domain-cards', name) });
+      automation: convert(entry.automation, 'domain-cards', name) });
   }
   if (setup.armor) {
     const entry = armor.find(item => item.name === setup.armor)!;
     c.activeArmor = { name: entry.name, tier: 2, score: 4, major: 8, severe: 16,
-      automation: version === 1 ? structuredClone(entry.automation) : convert(entry.automation, 'armor', entry.name) };
+      automation: convert(entry.automation, 'armor', entry.name) };
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
 
-/** Marks the source use of the v1 source `legacyKey` (v1 usage) or of its v2 instance (its saved `source` counter). */
-function spendSourceUse(c: CharacterSheet, legacyKey: string, per: string, version: 1 | 2): void {
-  if (version === 1) { c.usage[legacyKey] = { used: 1, per } as never; return; }
+/** Marks the source use of the v2 instance of the v1 source `legacyKey` (its saved `source` counter). */
+function spendSourceUse(c: CharacterSheet, legacyKey: string, per: string): void {
   const source = sheetSources(c).sources.find(item => item.name === legacyKey.slice(legacyKey.indexOf(':') + 1))!;
   c.automationState ??= { version: 1, sources: {} } as never;
   const record = c.automationState!.sources[source.key] ?? { source: { kind: source.kind, name: source.name } };
@@ -60,10 +59,7 @@ function spendSourceUse(c: CharacterSheet, legacyKey: string, per: string, versi
 }
 
 /** What the Help an Ally dialog offers: each help's text, die, Spellcast restriction and blocker, and the standard help's die. */
-async function offered(c: CharacterSheet, version: 1 | 2) {
-  if (version === 1) return { standard: helpAllyDie(c), choices: helpAllyChoices(c).map(choice => ({
-    text: `${choice.name}: ${choice.action.label} (${costText(choice.action.cost, c) || 'no Hope cost'})`, die: helpAllyDie(c, choice),
-    spellcastOnly: !!choice.action.helpAlly?.spellcastOnly, blocker: actionBlocker(c, choice.key, choice.automation, choice.action) ?? undefined })) };
+async function offered(c: CharacterSheet) {
   const die = await v2HelpDie(c, {});
   return { standard: helpAllyDie(c, undefined, die), choices: (await v2HelpChoices(c, {})).map(choice => ({
     text: `${choice.name}: ${choice.label} (${choice.cost || 'no Hope cost'})`, die: helpAllyDie(c, choice, die),
@@ -199,21 +195,40 @@ describe('K1 help effect (shared with HelpAllyRules)', () => {
   });
 });
 
+// ---- what v1 produced (v1 retired, task M2) ----
+/** The roller's own Advantage contribution v1's roll dialog sent beside the help. */
+const V1_ADVANTAGE: Record<string, unknown> = { 'help alone': [], 'help beside the roller\'s own advantage': [{ label: 'Advantage', expression: '1d6' }],
+  'help declined (a Normal roll)': [] };
+/** v1's Help an Ally dialog with 0 and 1 HP marked: the standard help's die and each help with its die, restriction and blocker. */
+const help = (text: string, die: number, extra: Record<string, unknown> = {}) => ({ text, die, spellcastOnly: false, ...extra });
+const same = (offer: unknown) => [offer, offer];
+const epic = help('Epic Poetry: Help an Ally: roll d10 advantage (1 Hope)', 10);
+const eloquent = help('Eloquent: Help an Ally without spending Hope (no Hope cost)', 6);
+const loveGuard = help('Love Guard: Helper: spent Hope to help an ally (1 Hope)', 6);
+const V1_OFFERED: Record<string, unknown[]> = {
+  'Epic Poetry': same({ standard: 10, choices: [epic] }),
+  'Enchanted Aid with its swap used': same({ standard: 6, choices: [help('Enchanted Aid: Help an Ally: d8 (1 Hope)', 8, { spellcastOnly: true })] }),
+  Eloquent: same({ standard: 6, choices: [eloquent] }),
+  'Eloquent used': same({ standard: 6, choices: [{ ...eloquent, blocker: 'No uses left this session' }] }),
+  'Love Guard': same({ standard: 6, choices: [loveGuard] }),
+  'Love Guard used': same({ standard: 6, choices: [{ ...loveGuard, blocker: 'No uses left this scene' }] }),
+  'Runic Adrenaline and Tactician': [{ standard: 6, choices: [] }, { standard: 8, choices: [] }],
+};
+
 describe('K1 roll dialog parity: the v1 help effect (transactional) and the v2 one (sent first)', () => {
   const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
-  const v1Effect = (): ActiveEffect => v1HelpEffect(GRANTS[0].grant) as unknown as ActiveEffect;
 
-  async function roll(version: 1 | 2, choose: (dialog: FakeElement) => Promise<void>) {
+  async function roll(choose: (dialog: FakeElement) => Promise<void>) {
     const { body } = installFakeDom();
     const c = emptyCharacter('Ally');
     c.traits.find(trait => trait.name === 'Agility')!.mod = 3;
-    c.effects.push(version === 1 ? v1Effect() : helpAllyEffect(GRANTS[0].grant) as unknown as ActiveEffect);
+    c.effects.push(helpAllyEffect(GRANTS[0].grant) as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
     const v2 = Object.assign((tags: string[]) => v2RollPanel(c, { commit }, { tags }), { rollInput: (tags: string[]) => ({ tags }) });
     openRollDialog(body as unknown as HTMLElement, c, 'Agility', [{ label: 'Agility', expression: '3' }], rollBonus(c, ['action', 'trait:Agility']),
-      request => { rolls.push(request); return true; }, () => {}, ['action', 'trait:Agility'], undefined, undefined, undefined, false, undefined,
+      request => { rolls.push(request); return true; }, () => {}, ['action', 'trait:Agility'], undefined, undefined, undefined, false,
       undefined, undefined, undefined, 0, undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => true, v2);
     await settle();
     const dialog = backdrop(body)!;
@@ -232,16 +247,14 @@ describe('K1 roll dialog parity: the v1 help effect (transactional) and the v2 o
     }, '2d12+1d6+3', true],
     ['help declined (a Normal roll)', async (dialog: FakeElement) => { await button(dialog, 'Normal').click(); }, '2d12+3', false],
   ] as const)('%s', async (_name, choose, expression, advantage) => {
-    const legacy = await roll(1, choose);
-    expect(legacy.request).toMatchObject({ expression, helpAdvantage: advantage,
-      hostOptions: [{ key: 'effect:help-1', id: 'help', helpAllyDie: 6 }] });
-    const modern = await roll(2, choose);
+    // v1 sent `expression` with helpAdvantage `advantage` and the help as a host option (v1 retired, task M2).
+    const modern = await roll(choose);
     // The v2 roll carries the help die itself (the host pools it), and removes the help once sent.
     expect(modern.request.expression).toBe(advantage ? `${expression}+1d6` : expression);
     expect(modern.request.hostOptions).toBeUndefined();
     expect(modern.request.advantagePool).toEqual({ labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] });
     expect(modern.request.contributions!.filter(part => part.label === 'Advantage'))
-      .toEqual(legacy.request.contributions!.filter(part => part.label === 'Advantage'));
+      .toEqual(V1_ADVANTAGE[_name]);
     expect(modern.commits.flatMap(request => request.runs).flatMap(run => run.result.operations).map(op => op.type)).toEqual(['removeEffect']);
   });
 });
@@ -255,25 +268,20 @@ describe('K1 Help an Ally dialog parity: v1 sources and the same sources convert
     ['Love Guard', { armor: 'Love Guard' }, undefined],
     ['Love Guard used', { armor: 'Love Guard' }, ['armor:Love Guard', 'scene']],
     ['Runic Adrenaline and Tactician', { cards: ['Runic Adrenaline', 'Tactician'] }, undefined],
-  ] as const)('%s', async (_name, setup, used) => {
-    const results = [];
-    for (const version of [1, 2] as const) {
-      for (const marked of [0, 1]) {
-        const c = helper(version, setup);
-        c.hp.on = marked;
-        if (used) spendSourceUse(c, used[0], used[1], version);
-        results.push(await offered(c, version));
-      }
+  ] as const)('%s', async (name, setup, used) => {
+    for (const marked of [0, 1]) {
+      const c = helper(setup);
+      c.hp.on = marked;
+      if (used) spendSourceUse(c, used[0], used[1]);
+      expect(await offered(c), `${marked} HP marked`).toEqual(V1_OFFERED[name][marked]);
     }
-    expect(results[2]).toEqual(results[0]);
-    expect(results[3]).toEqual(results[1]);
   });
 
   it('Runic Adrenaline raises the standard help to a d8 only with HP marked, as v1', async () => {
-    const c = helper(2, { cards: ['Runic Adrenaline'] });
-    expect((await offered(c, 2)).standard).toBe(6);
+    const c = helper({ cards: ['Runic Adrenaline'] });
+    expect((await offered(c)).standard).toBe(6);
     c.hp.on = 1;
-    expect((await offered(c, 2)).standard).toBe(8);
+    expect((await offered(c)).standard).toBe(8);
   });
 
   it('commits a v2 help with the ally named and no report of its own', async () => {
@@ -282,7 +290,7 @@ describe('K1 Help an Ally dialog parity: v1 sources and the same sources convert
       [{ armor: 'Love Guard' }, ['spend', 'helpAlly']],
       [{ features: ['bard-wordsmith-specialization'] }, ['use', 'helpAlly']],
     ] as const) {
-      const c = helper(2, setup);
+      const c = helper(setup);
       const commit = vi.fn(async (_request: V2CommitRequest) => true);
       const [choice] = await v2HelpChoices(c, { commit });
       expect(await v2HelpAlly(c, { commit }, choice, 'ally-1')).toBeUndefined();

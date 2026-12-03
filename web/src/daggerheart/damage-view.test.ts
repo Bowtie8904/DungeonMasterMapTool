@@ -3,7 +3,7 @@ import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
-import { convertV1Automation } from '../automation-v2/convert-v1';
+import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
 
 class Element {
   className = '';
@@ -32,15 +32,19 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
+// v1 mitigation is retired (task M2): sources and effects below carry the converted v2 form of the v1 data.
+const v2Of = (v1: unknown) => convertV1Automation(structuredClone(v1), 'classes', '/automation');
+
 it.each([false, true])('marks ordinary damage reports for ally reactions, excluding negated damage (%s)', async negated => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
   c.activeArmor = undefined;
-  c.effects = negated ? [{ id: 'mist', name: 'Mist', kind: 'buff', mitigation: [
+  c.effects = negated ? [convertV1EffectInstance({ id: 'mist', name: 'Mist', kind: 'buff', mitigation: [
     { id: 'immune', label: 'Physical immunity', passive: true, negate: true },
-  ] }] : [];
+  ] }) as never] : [];
+  expect(syncAutomationState(c)).toBeUndefined();
   const root = new Element('root');
   const done = vi.fn();
   openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 12, type: 'physical' });
@@ -49,41 +53,7 @@ it.each([false, true])('marks ordinary damage reports for ally reactions, exclud
   expect(done.mock.calls[0][2]).toBe(!negated);
 });
 
-it.each(['commit', 'missing', 'rejected'] as const)('commits Zone of Protection through the host without other special mitigation (%s)', async mode => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = mockCharacter();
-  c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
-  c.activeArmor = undefined;
-  c.resources = {};
-  c.effects = [{ id: 'zone', name: 'Zone of Protection', kind: 'buff', until: 'manual', mitigation: [
-    { id: 'protection', label: 'Zone of Protection', defaultOn: true, reduce: 2, protectionZone: true },
-  ] }];
-  const before = structuredClone(c);
-  const root = new Element('root');
-  const done = vi.fn();
-  const commit = vi.fn(async (_damage: NonNullable<FeatureRequest['incomingDamage']>) => {
-    if (mode === 'rejected') throw new Error('Zone changed. Reopen incoming damage.');
-  });
-  openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 12, type: 'physical' },
-    mode === 'missing' ? undefined : commit);
-  const zone = root.all(e => e.className === 'dh-roll-option-row').find(row => row.text.includes('Zone of Protection'))!;
-  expect(zone.all(e => e.type === 'checkbox')[0].checked).toBe(true);
-  await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
-  expect(done).not.toHaveBeenCalled();
-  expect(c).toEqual(before);
-  if (mode === 'missing') {
-    expect(commit).not.toHaveBeenCalled();
-    expect(root.text).toContain('Update the host to resolve Zone of Protection damage.');
-  } else {
-    expect(commit).toHaveBeenCalledOnce();
-    expect(commit.mock.calls[0][0]).toMatchObject({
-      input: { selected: ['effect:zone/protection'] },
-      result: { applied: [{ key: 'effect:zone', id: 'protection' }] },
-    });
-    if (mode === 'rejected') expect(root.text).toContain('Zone changed. Reopen incoming damage.');
-  }
-});
+// The v1 `protectionZone` mitigation (Zone of Protection committed through the host) was retired with v1 mitigation (task M2).
 
 it('recomputes a host-backed damage result against a refreshed sheet using the original selections', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
@@ -92,9 +62,13 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
   c.activeArmor = undefined;
   c.resources = {};
-  c.effects = [{ id: 'zone', name: 'Zone of Protection', kind: 'buff', until: 'manual', mitigation: [
-    { id: 'protection', label: 'Zone of Protection', defaultOn: true, reduce: 2, protectionZone: true },
-  ] }];
+  c.effects = [];
+  c.stress.on = 2; c.stress.slots = 6;
+  // A host-settled v2 option (it clears Stress through the host commit).
+  c.features = [{ source: 'Test', name: 'Rise', text: '', automation: v2Of({ mitigation: [
+    { id: 'rise', label: 'Rise Up', passive: true, when: { markingHp: true }, clearStress: 1 },
+  ] }) }];
+  expect(syncAutomationState(c)).toBeUndefined();
   const commit = vi.fn(async (
     _damage: NonNullable<FeatureRequest['incomingDamage']>,
     _rebase?: (sheet: typeof c) => NonNullable<FeatureRequest['incomingDamage']>,
@@ -109,7 +83,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
   const retried = rebase(latest);
   expect(retried.sheet.gold).toBe(19);
   expect(retried.sheet.notes).toBe('Saved while damage was open');
-  expect(retried.input).toMatchObject({ damage: 12, selected: ['effect:zone/protection'] });
+  expect(retried.input).toMatchObject({ damage: 12, selected: commit.mock.calls[0][0].input.selected });
 });
 
 it('groups mitigation and Armor Slot counts beside independent checkboxes, and aligns recovery dropdowns', () => {
@@ -121,11 +95,12 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   c.armorTrack.on = 0;
   c.armorTrack.slots = 3;
   c.hope.on = 5;
-  c.features = [{ source: 'Test', name: 'Protection', text: '', automation: { mitigation: [
+  c.features = [{ source: 'Test', name: 'Protection', text: '', automation: v2Of({ mitigation: [
     { id: 'armor', label: 'Flexible armor', defaultOn: true, armorSlots: 'any' },
     { id: 'tokens', label: 'Spend protection', defaultOn: true, quantity: true, cost: { hope: 1 }, reduce: 1 },
     { id: 'recovery', label: 'Recover', passive: true, recoveryChoice: true },
-  ] } }];
+  ] }) }];
+  expect(syncAutomationState(c)).toBeUndefined();
   const root = new Element('root');
   const done = vi.fn();
   openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 1, type: 'physical' });
@@ -166,10 +141,11 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.activeArmor = undefined;
     c.armorTrack = { on: 0, slots: 3, total: 3 };
     c.proficiency.on = 2;
-    c.features = [{ source: 'Test', name: 'Unyielding Armor', text: '', automation: { mitigation: [
+    c.features = [{ source: 'Test', name: 'Unyielding Armor', text: '', automation: v2Of({ mitigation: [
       { id: 'hidden', label: 'Unyielding Armor', hiddenRoll: true, defaultOn: true, when: { armor: true },
         roll: { count: '@proficiency', sides: 6, success: 6 }, saveArmor: 1 },
-    ] } }];
+    ] }) }];
+    expect(syncAutomationState(c)).toBeUndefined();
     const root = new Element('root');
     const done = vi.fn();
     openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 15, type: 'physical' });
@@ -184,7 +160,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
   } finally { vi.restoreAllMocks(); }
 });
 
-it('shows a v2 damage.before option exactly like its v1 option, and applies it the same way (task L1)', async () => {
+it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way (task L1)', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const v1 = { mitigation: [
@@ -210,16 +186,13 @@ it('shows a v2 damage.before option exactly like its v1 option, and applies it t
     armor.checked = true; armor.fire('change');
     return { c, root, done, before, after: root.text };
   };
-  const one = dialog(v1), two = dialog(convertV1Automation(structuredClone(v1), 'classes', '/automation'));
-  expect(two.before).toBe(one.before);
-  expect(one.before).toContain('Ward: halve physical damage (1 Stress)');
-  expect(one.before).toContain('Once per scene. (1/1 left)');
-  expect(two.after).toBe(one.after);
-  await one.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  const two = dialog(v2Of(v1));
+  expect(two.before).toContain('Ward: halve physical damage (1 Stress)');
+  expect(two.before).toContain('Once per scene. (1/1 left)');
   await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
-  expect(two.done.mock.calls).toEqual(one.done.mock.calls);
-  expect([two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on]).toEqual([one.c.hp.on, one.c.stress.on, one.c.hope.on, one.c.armorTrack.on]);
-  // The spent use: v1 in the sheet's usage, v2 in the source's saved counter.
-  expect(one.c.usage['feat:Guard:mitigation:ward']).toEqual({ used: 1, per: 'scene' });
+  // What v1 showed and applied (kept as a snapshot when v1 was retired, task M2).
+  expect({ before: two.before, after: two.after, done: two.done.mock.calls,
+    tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
+  // The spent use is in the source's saved counter.
   expect(Object.values(two.c.automationState!.sources).map(source => source.counters)).toContainEqual({ 'mitigation-ward': { used: 1, per: 'scene' } });
 });

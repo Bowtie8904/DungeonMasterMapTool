@@ -1,4 +1,5 @@
-// Adaptability (Human) and the other `when: "failure"` roll triggers, v1 against the converted v2 rule on the real sheet and chat card:
+// Adaptability (Human) and the other `when: "failure"` roll triggers, the converted v2 rule on the real sheet and chat card (the v1
+// half was retired in task M2; v1's repeat is kept as a literal):
 // offered only on a roll that may have failed (no critical, no known success), Adaptability only on a roll that used one of the
 // character's own Experiences (the roll dialog's `experience` tag), and the repeat posted from a host-shaped roll message (whose
 // breakdown names absent part sources null) carries no null source the host would refuse. The host side is in OnlineSessionServerTest
@@ -12,8 +13,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { availableRollTriggers, EXPERIENCE_ROLL_TAG, type Automation } from './engine';
-import { rerollRequest, rollContext } from './rollbuttons';
+import { EXPERIENCE_ROLL_TAG, type Automation } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
@@ -55,11 +55,11 @@ const attack = (extra: Partial<RollMessage> & { faces?: [number, number] } = {})
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function sheetWith(test: Case, v2: boolean): CharacterSheet {
+function sheetWith(test: Case): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = 5; c.hope.slots = 6; c.stress.on = 0; c.stress.slots = 6;
-  test.place(c, v2 ? convert(test.automation(), test.category) : test.automation());
+  test.place(c, convert(test.automation(), test.category));
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -67,15 +67,14 @@ function sheetWith(test: Case, v2: boolean): CharacterSheet {
 const shapeOf = (request: RollRequest) => ({ label: request.label, expression: request.expression, source: request.source,
   rollSource: request.rollSource, contributions: request.contributions?.map(part => [part.label, part.expression]) });
 
-function v1Reroll(test: Case, m: RollMessage) {
-  const c = sheetWith(test, false);
-  const t = availableRollTriggers(c, rollContext(m)!).find(item => item.trigger.reroll);
-  return t && shapeOf(rerollRequest(m, t, undefined, c)!);
-}
+/** The repeat v1 posted (retired in task M2): the original roll's expression, source and parts, relabelled and tagged `reroll`. */
+const repeat = (label: string, source: string) => ({ label, expression: '2d12+3+2', source,
+  rollSource: { name: 'Nature’s Tongue', text: '', source: 'Sage' },
+  contributions: [['Hope die', '1d12'], ['Fear die', '1d12'], ['Instinct trait', '3'], ['Experience - Trail', '2']] });
 
 async function v2Reroll(test: Case, m: RollMessage) {
   installFakeDom();
-  const c = sheetWith(test, true);
+  const c = sheetWith(test);
   const bus = new SheetBus();
   const rolls: RollRequest[] = [];
   const commit = vi.fn(async (_request: V2CommitRequest) => true);
@@ -92,13 +91,10 @@ async function v2Reroll(test: Case, m: RollMessage) {
   return shapeOf(request);
 }
 
-describe('Adaptability on the real sheet and chat card, v1 against v2', () => {
+describe('Adaptability on the real sheet and chat card', () => {
   it('offers the reroll on a possibly failed roll that used an Experience and posts the same repeat', async () => {
     for (const m of [message(), message({ faces: [9, 2] }), message({ difficulty: 20 })]) {
-      const v1 = v1Reroll(ADAPTABILITY, m);
-      expect(v1).toBeDefined();
-      expect(await v2Reroll(ADAPTABILITY, m)).toEqual(v1);
-      expect(v1!.source).toBe(`action,trait:Instinct,${EXPERIENCE_ROLL_TAG},reroll`);
+      expect(await v2Reroll(ADAPTABILITY, m)).toEqual(repeat('Instinct - Adaptability: reroll', `action,trait:Instinct,${EXPERIENCE_ROLL_TAG},reroll`));
     }
   });
 
@@ -109,19 +105,15 @@ describe('Adaptability on the real sheet and chat card, v1 against v2', () => {
     ['on a damage roll', () => message({ kind: undefined, source: `damage,${EXPERIENCE_ROLL_TAG}` })],
   ])('hides the reroll %s', async (_name, roll) => {
     const m = roll();
-    expect(v1Reroll(ADAPTABILITY, m)).toBeUndefined();
     expect(await v2Reroll(ADAPTABILITY, m)).toBeUndefined();
   });
 });
 
-describe('the other "failure" rerolls hide on a roll known to succeed, v1 against v2', () => {
+describe('the other "failure" rerolls hide on a roll known to succeed', () => {
   it('Lucky (Axe of Fortunis) rerolls a failed attack only', async () => {
     const failed = attack();
-    const v1 = v1Reroll(LUCKY, failed);
-    expect(v1).toBeDefined();
-    expect(await v2Reroll(LUCKY, failed)).toEqual(v1);
+    expect(await v2Reroll(LUCKY, failed)).toEqual(repeat('Attack - Lucky: reroll the failed attack', 'attack,action,trait:Strength,reroll'));
     for (const m of [attack({ faces: [6, 6] }), attack({ difficulty: 5 })]) {
-      expect(v1Reroll(LUCKY, m)).toBeUndefined();
       expect(await v2Reroll(LUCKY, m)).toBeUndefined();
     }
   });

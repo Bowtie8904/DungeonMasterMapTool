@@ -1,13 +1,10 @@
 import { el } from '../login';
-import { CharacterSheet, TRAIT_ORDER } from './data';
+import type { CharacterSheet } from './data';
 import type { DiceRoll, RestKind } from './engine';
-import { activeCardSources } from './copycat';
-import type { Actor } from '../protocol';
 import type { FeatureRequest } from '../api';
-import { chooseAncestryFeature } from './ancestry-choice';
 import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restChangesAncestry, restPassives, restSlots, restSummary,
-  shortRestBlocker, mutagenChoices,
+  shortRestBlocker,
 } from './rest';
 import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
@@ -25,7 +22,6 @@ export interface RestDialogV2 {
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
 export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestKind, onDone: (summary: string, result: RestResult) => void,
-  castBeforeRest?: (key: string, actionId: string) => Promise<void>, actors?: () => Actor[],
   commit?: (rest: NonNullable<FeatureRequest['rest']>, rebase?: (sheet: CharacterSheet) => NonNullable<FeatureRequest['rest']>) => Promise<void>,
   v2?: RestDialogV2): void {
   const o: RestOptions = {};
@@ -92,18 +88,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const select = el('select', {}, el('option', { value: '' }, 'None'), ...options);
       select.value = pick.move;
       select.addEventListener('change', () => {
-        pick.move = select.value; pick.ally = false; delete pick.ancestry; delete pick.mutagens; delete pick.choices;
+        pick.move = select.value; pick.ally = false; delete pick.choices;
         const move = slot.moves.find((m) => m.id === pick.move);
-        if (move?.ancestryChoice) {
-          const ancestry = picks.slice(0, i).reduce((name, p) => p.ancestry?.ancestry ?? name, c.ancestry);
-          const feature = picks.slice(0, i).reduce((name, p) => p.ancestry?.feature ?? name, c.ancestryFeature);
-          go.disabled = true;
-          void chooseAncestryFeature(host, ancestry, move.ancestryChoice === 'ancestry', feature).then((picked) => {
-            if (picked) { pick.ancestry = picked.choice; o.ancestries = picked.entries; }
-            else pick.move = '';
-            draw();
-          }).catch((e: Error) => { pick.move = ''; draw(); error.textContent = e.message; });
-        } else if (move && !o.ancestries && readsCatalog(move.id)) {
+        if (move && !o.ancestries && readsCatalog(move.id)) {
           // Task I6: a v2 move that reads the ancestry catalog (`ancestries()`, `replaceAncestry`) asks its questions once it is loaded.
           go.disabled = true;
           void loadAncestryCatalog().then((entries) => { o.ancestries = entries; draw(); })
@@ -112,25 +99,6 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       });
       const move = slot.moves.find((m) => m.id === pick.move);
       const mutagens: HTMLElement[] = [];
-      if (move?.mutagens) {
-        const choices = mutagenChoices(preview, move.mutagens);
-        const selection = pick.mutagens ??= { increase: 'Agility', decrease: 'Strength', benefits: [] };
-        for (const [field, label] of [['increase', `Increase (+${choices.traitBonus})`], ['decrease', `Decrease (-${choices.traitBonus})`]] as const) {
-          const traits = el('select', { ariaLabel: label }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name)));
-          traits.value = selection[field];
-          traits.addEventListener('change', () => {
-            selection[field] = TRAIT_ORDER.find(name => name === traits.value)!;
-            draw();
-          });
-          mutagens.push(el('label', {}, label, traits));
-        }
-        mutagens.push(el('div', { class: 'muted' }, `Choose up to ${choices.maxBenefits} benefit${choices.maxBenefits > 1 ? 's (two costs 1 locked HP until your next rest)' : ''}.`));
-        for (const benefit of choices.benefits) {
-          mutagens.push(check(benefit.effect.name, () => selection.benefits.includes(benefit.id), selected => {
-            selection.benefits = selected ? [...selection.benefits, benefit.id] : selection.benefits.filter(id => id !== benefit.id);
-          }, !selection.benefits.includes(benefit.id) && selection.benefits.length >= choices.maxBenefits, benefit.effect.text));
-        }
-      }
       // Task J5: the choices of a v2 downtime action (its `choose` steps), asked before the rest and answered by option ID.
       const asked = questionSheet(i);
       const v2Rule = move?.id.startsWith('act:') ? v2RestRule(asked, move.id.slice(4)) : undefined;
@@ -159,14 +127,11 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         return t;
       })() : null;
       return el('div', { class: 'dh-rest-slot' }, el('span', { class: 'muted' }, slot.label), select, ...(ally ? [ally] : []),
-        ...(pick.ancestry ? [el('span', { class: 'muted' }, `${pick.ancestry.ancestry} - ${pick.ancestry.feature}`)] : []),
         ...(mutagens.length ? [el('div', { class: 'dh-mutagen-choices' }, ...mutagens)] : []));
     });
     const longInShort = kind === 'short' && canTakeLongMovesInShortRest(preview);
     const passives = restPassives(preview, kind);
     const invalid = picks.some((p, i) => p.move && (moveBlocker(kind, picks, i, p.move)
-      || slots[i].moves.find(m => m.id === p.move)?.mutagens
-        && (!p.mutagens?.benefits.length || p.mutagens.increase === p.mutagens.decrease)
       || unanswered(questionSheet(i), p, o.ancestries)))
       // Task Z2: a switched-on v2 choice whose targets are not chosen within its bounds.
       || restPassives(preview, kind).some(p => {
@@ -182,8 +147,6 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       ...(blocker ? [el('div', { class: 'error' }, blocker)] : []),
       ...rows,
       ...(passives.length ? [el('div', { class: 'dh-rest-passives' }, ...passives.map((p) => {
-        const source = activeCardSources(c).find(s => p.id.startsWith(`${s.key}|`));
-        const benefit = source?.auto?.rest?.passives?.find(b => p.id.endsWith(`|${b.id}`));
         const toggle = check(p.label, () => passiveOn(preview, kind, o, p.id), (v) => { (o.passives ??= {})[p.id] = v; });
         // Task Z2: a v2 rest choice that asks for other characters (a prompted selectTargets step), asked while it is on.
         const question = targetQuestion(preview, p.id);
@@ -201,12 +164,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
             check(actor.name, () => answer.includes(actor.id), selected => set(selected ? [...answer, actor.id] : answer.filter(id => id !== actor.id)),
               !answer.includes(actor.id) && answer.length >= question.max)));
         }
-        if (!benefit?.chooseAlly || !passiveOn(preview, kind, o, p.id)) return toggle;
-        const target = el('select', { ariaLabel: 'Recovery ally' }, el('option', { value: '' }, 'Choose an ally'),
-          ...(actors?.() ?? []).map(actor => el('option', { value: actor.id }, actor.name)));
-        target.value = o.allies?.[p.id] ?? '';
-        target.addEventListener('change', () => { (o.allies ??= {})[p.id] = target.value; });
-        return el('div', {}, toggle, target);
+        return toggle;
       }))] : []),
     );
     go.disabled = !!blocker || invalid;    error.textContent = '';
@@ -218,14 +176,6 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     pending = true;
     go.disabled = cancel.disabled = true;
     try {
-      for (const source of activeCardSources(c)) for (const benefit of source.auto?.rest?.passives ?? []) {
-        const id = `${source.key}|${benefit.id}`;
-        if (!benefit.castBeforeRest || !passiveOn(c, kind, o, id)) continue;
-        if (!castBeforeRest) throw new Error('Update the host to cast this spell during downtime.');
-        await castBeforeRest(source.key, benefit.castBeforeRest);
-        if (!c.effects.some(e => e.name === benefit.excludesEffect)) throw new Error(`${source.name} was not granted. Reopen downtime after the sheet refreshes.`);
-        delete o.passives?.[id];
-      }
       // Task Z2: a switched-on v2 choice that casts an action first (restConfig cast): the action runs and commits as the sheet's
       // button runs it, the rest is then read on the refreshed sheet, and the cast must have made the choice unavailable (v1: the
       // effect it excludes is held), as v1's dialog requires.
@@ -266,11 +216,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       };
       const { request: rest, result } = buildRest(c);
       const summary = rest.report;
-      const hostRest = Object.values(o.passives ?? {}).some(Boolean) && Object.keys(o.allies ?? {}).length > 0
-        || activeCardSources(c).some(s => s.auto?.actions?.some(a => a.downtime?.table?.forage && chosen.some(p => p.move === `act:${s.key}|${a.id}`)))
-        || c.inventory.some(i => !i.custom && i.automation?.actions?.some(a => a.downtime?.craft && chosen.some(p => !p.ally && p.move === `act:item:${i.name}|${a.id}`)))
-        || c.effects.some(e => e.consumeLongRestMove || e.dmManaged)
-        || activeCardSources(c).some(s => s.auto?.rest?.modifiers?.some(m => m.repairAllies && chosen.some(p => !p.ally && p.move === m.move)))
+      const hostRest = c.effects.some(e => e.dmManaged)
         // Task RD1: a v2 downtime move whose consumable the host crafts or forages (restConfig craft, forage).
         || chosen.some(p => { const move = p.move.startsWith('act:') ? v2RestRule(c, p.move.slice(4)) : undefined;
           return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); })

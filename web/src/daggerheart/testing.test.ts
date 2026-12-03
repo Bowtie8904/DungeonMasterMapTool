@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter, multiclassesOf } from './data';
 import { addToSheet } from './compendium';
-import { resourceDefinitions, runAction } from './engine';
 import { loadCharacter } from './persist';
 import { classEntries, RulesData, subclassCard, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
@@ -155,26 +154,20 @@ describe('DM-marked testing characters', () => {
     expect(c.vault).toEqual([]);
   });
 
-  it('initializes new resource pools and removes obsolete pools, usage and source effects', () => {
+  // v1 resource pools were retired (task M2): a rebuild now starts the v2 shared pools afresh.
+  it('removes obsolete pools, usage and source effects', () => {
     const d = structuredClone(data);
     const cls = classEntries(d)[0];
-    cls.features = [{ name: 'Test pool', text: '', automation: {
-      resources: [{ id: 'testingPool', label: 'Test pool', initial: 7, max: 10 }],
-      actions: [{ id: 'spend', label: 'Spend', cost: { testingPool: 1 } }],
-    } }];
+    cls.features = [{ name: 'Test pool', text: '' }];
     const c = tester();
     const b = defaultTestingBuild(d);
     applyTestingBuild(d, c, b);
-    expect(c.resources?.testingPool).toBe(7);
-    runAction(c, 'feat:Test pool', c.features.find((f) => f.name === 'Test pool')!.automation!, { id: 'spend', label: 'Spend', cost: { testingPool: 1 } }, 'Test pool');
-    applyTestingBuild(d, c, b);
-    expect(c.resources?.testingPool).toBe(6);
+    c.resources = { ...c.resources, testingPool: 6 };
     c.effects.push({ id: 'old', name: 'Old pool effect', kind: 'buff', source: 'Test pool - Spend' });
     c.effects.push({ id: 'locked', name: 'Volatile Toxins', kind: 'debuff', source: 'Test pool', lockedHp: 1, until: 'rest' });
     c.usage['feat:Test pool:action:spend'] = { used: 1, per: 'session' };
     const next = classEntries(d)[1];
     applyTestingBuild(d, c, { ...b, className: next.name, subclass: subclassesOf(d, next.name)[0] });
-    expect(resourceDefinitions(c).some((r) => r.id === 'testingPool')).toBe(false);
     expect(c.resources?.testingPool).toBeUndefined();
     expect(c.usage['feat:Test pool:action:spend']).toBeUndefined();
     expect(c.effects.some((e) => e.id === 'old')).toBe(false);

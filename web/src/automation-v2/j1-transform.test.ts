@@ -1,8 +1,10 @@
 // Task J1: transformation forms. v1's Wildshape (druid.ts `buildBeastform`, `transformBeastform`, `assumeBeastform`,
 // `freeBeastformItem`, `canCastDomain`; engine.ts `activeWeapons`, `activeFeatures`, `syncEffectDependencies`) converts to `form`
 // declarations, `formWaiver` declarations and `transform` steps, and the composed effect carries `weapon`, `features` and
-// `transformation`. The tests run v1's real code and the v2 runtime on the same Druid sheets and compare the effect, the sheet it
-// leaves (derived stats, weapon, features, spellcasting, the last-HP drop), costs, waivers, blockers and report lines. The batches
+// `transformation`. The tests ran v1's real code and the v2 runtime on the same Druid sheets and compared the effect, the sheet it
+// leaves (derived stats, weapon, features, spellcasting, the last-HP drop), costs, waivers, blockers and report lines. v1's
+// transformBeastform/assumeBeastform/actionBlocker are retired (task M2): its effect is still built by `buildBeastform`, its lines,
+// blockers and pinned batches are literals, and the derived sheet is a snapshot of what both derived. The batches
 // the runtime builds are pinned in `j1-transform-batches.json`, which `AutomationBatchJ1Test` applies on the host. A reuse fixture
 // ("Elemental Form") shows a differently named family using the same steps with its own label, forms and waiver.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,10 +14,10 @@ import { v1Catalog } from '../catalog-fixtures';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
-import { assumeBeastform, buildBeastform, canCastDomain, catalogBeastforms, catalogFormSteps, domainCastBlocker, freeBeastformItem,
-  transformBeastform, type BeastformChoice } from '../daggerheart/druid';
-import { actionBlocker, activeFeatures, activeWeapons, derivedStats, hasFeature, isTransformationEffect, syncDerived, syncEffectDependencies,
-  traitTotal, transformationLabel, type ActionDef, type ActiveEffect, type Automation as V1Automation, type BeastformDef } from '../daggerheart/engine';
+import { buildBeastform, canCastDomain, catalogBeastforms, catalogFormSteps, domainCastBlocker, freeBeastformItem,
+  type BeastformChoice } from '../daggerheart/druid';
+import { activeFeatures, activeWeapons, derivedStats, hasFeature, syncDerived, syncEffectDependencies,
+  traitTotal, transformationLabel, type ActiveEffect, type Automation as V1Automation, type BeastformDef } from '../daggerheart/engine';
 import { buildRequestBatch } from './batch';
 import { convertV1Automation, convertV1Effect } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -75,11 +77,6 @@ function wearer(version: 1 | 2): CharacterSheet {
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
-
-const v1Action = (c: CharacterSheet, feature: string) => {
-  const automation = c.features.find(item => item.name === feature)!.automation!;
-  return { automation, action: automation.actions![0] as ActionDef };
-};
 
 /** The served class catalog: the v1 Druid class with every category (catalogFormSteps converts each one it can). */
 const served = classes as unknown as CompendiumFile;
@@ -222,10 +219,10 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
   });
 
   it.each(formNames(form => !form.evolved && !form.hybrid).map(name => [name]))('composes %s as v1 builds it', async name => {
-    const one = druid(1);
-    const { automation, action } = v1Action(one, 'Beastform');
-    const lines = transformBeastform(one, 'feat:Beastform', automation, action, { form: name });
-    const v1Effect = one.effects.find(isTransformationEffect)!;
+    // v1's transformBeastform (retired, task M2) paid the Stress and added buildBeastform's effect.
+    const built = buildBeastform(druid(1), { form: name }, false);
+    const v1Effect = built.effect;
+    const lines = [`spent ${1 + built.stress} Stress`, `Transformed into ${name}.`];
     const two = druid(2);
     const { result, ctx, sources, source, rule } = await run(two, 'Beastform', 'action-use', { form: name });
     expect(result.status).toBe('completed');
@@ -244,11 +241,11 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
       .toEqual([[{ resource: { actor: 'self', track: 'stress' } }, 1, 0, 1]]);
     const report = actionReport(ctx, source, rule, result, { actor: two.name });
     expect(report.lines).toEqual(lines);
-    // The sheet each leaves derives the same values.
+    // The sheet it leaves derives the values v1's sheet derived (recorded while v1 ran beside it).
     two.effects.push(stored(op, 'Beastform', source.key));
     two.stress.on = 1;
     expect(syncAutomationState(two)).toBeUndefined();
-    expect(sheetView(two)).toEqual(sheetView(one));
+    expect(sheetView(two)).toMatchSnapshot();
     expect(sheetSources(two).problems).toEqual([]);
     expect(sources.length).toBeGreaterThan(0);
   });
@@ -259,11 +256,9 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
       features: ['Elusive Prey', 'Pack Hunting', 'Vicious Maul'] }],
   ] as const)('composes the evolved or hybrid %s as v1, with its Stress', async (form, parts) => {
     const choice = { form, ...structuredClone(parts) } as BeastformChoice;
-    const one = druid(1);
-    const { automation, action } = v1Action(one, 'Beastform');
     let v1Error: string | undefined;
-    let lines: string[] = [];
-    try { lines = transformBeastform(one, 'feat:Beastform', automation, action, choice); } catch (error) { v1Error = (error as Error).message; }
+    let built: ReturnType<typeof buildBeastform> | undefined;
+    try { built = buildBeastform(druid(1), choice, false); } catch (error) { v1Error = (error as Error).message; }
     const two = druid(2);
     const { result, ctx, source, rule } = await run(two, 'Beastform', 'action-use', choice);
     if (v1Error) {
@@ -272,17 +267,19 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
     }
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
-    const v1Effect = one.effects.find(isTransformationEffect)!;
+    const v1Effect = built!.effect;
     const op = applied(result.operations);
     const effect = op.effect as unknown as Effect;
     const expected = expectedEffect(v1Effect);
     expect({ ...effect, features: undefined }).toEqual({ ...expected, features: undefined });
     expect(effect.features!.map(feature => [feature.name, feature.text])).toEqual(v1Effect.features!.map(feature => [feature.name, feature.text]));
-    expect(actionReport(ctx, source, rule, result, { actor: two.name }).lines).toEqual(lines);
+    const stress = 1 + built!.stress;
+    expect(actionReport(ctx, source, rule, result, { actor: two.name }).lines)
+      .toEqual([`spent ${stress} Stress`, `Transformed into ${v1Effect.name.slice('Beastform: '.length)}.`]);
     two.effects.push(stored(op, 'Beastform', source.key));
-    two.stress.on = one.stress.on;
+    two.stress.on = stress;
     expect(syncAutomationState(two)).toBeUndefined();
-    expect(sheetView(two)).toEqual(sheetView(one));
+    expect(sheetView(two)).toMatchSnapshot();
   });
 
   it.each([
@@ -303,22 +300,19 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
 
   it('raises the chosen trait with Evolution, paying 3 Hope and no Stress, as v1', async () => {
     const choice: BeastformChoice = { form: 'Pouncing Predator', trait: 'Presence' };
-    const one = druid(1);
-    const { automation, action } = v1Action(one, 'Evolution');
-    const lines = transformBeastform(one, 'feat:Evolution', automation, action, choice);
+    const lines = ['spent 3 Hope', 'Transformed into Pouncing Predator; Evolution: +1 Presence.'];
     const two = druid(2);
     const { result, ctx, source, rule, requests } = await run(two, 'Evolution', 'action-use', choice);
     expect(requests[0]).toMatchObject({ prompt: 'Evolution', evolution: true });
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
-    expect(applied(result.operations).effect).toEqual(expectedEffect(one.effects.find(isTransformationEffect)!) as unknown as Operation['effect']);
+    expect(applied(result.operations).effect).toEqual(expectedEffect(buildBeastform(druid(1), choice, true).effect) as unknown as Operation['effect']);
     expect(actionReport(ctx, source, rule, result, { actor: two.name }).lines).toEqual(lines);
-    expect(lines).toEqual(['spent 3 Hope', 'Transformed into Pouncing Predator; Evolution: +1 Presence.']);
     const missing = await run(druid(2), 'Evolution', 'action-use', { form: 'Pouncing Predator' });
     expect(missing.result).toMatchObject({ status: 'failed', diagnostics: [{ message: 'Choose the trait raised by Evolution.' }] });
   });
 
-  it.each([[1], [2]] as const)('waives the Beastform Stress for the waiver\'s category (v%i fins), as v1, and not for Evolution', async finsVersion => {
+  it.each([[2]] as const)('waives the Beastform Stress for the waiver\'s category (v%i fins), as v1, and not for Evolution', async finsVersion => {
     for (const druidVersion of [1, 2] as const) {
       const c = druid(druidVersion, 10, []);
       c.inventory = [item('puddleducks-fins', finsVersion)];
@@ -329,10 +323,8 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
       const { result, ctx, source, rule } = await run(c, 'Beastform', 'action-use', { form: 'Aquatic Scout' });
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       expect(result.operations.some(op => op.type === 'spend')).toBe(false);
-      const one = druid(1, 10, ['puddleducks-fins']);
-      const { automation, action } = v1Action(one, 'Beastform');
       expect(actionReport(ctx, source, rule, result, { actor: c.name }).lines)
-        .toEqual(transformBeastform(one, 'feat:Beastform', automation, action, { form: 'Aquatic Scout' }));
+        .toEqual(['Puddleduck’s Fins: no Stress marked for this Beastform.', 'Transformed into Aquatic Scout.']);
       const other = await run(c, 'Beastform', 'action-use', { form: 'Agile Scout' });
       if (other.result.status !== 'completed') throw new Error('not completed');
       expect(other.result.operations.filter(op => op.type === 'spend')).toHaveLength(1);
@@ -344,48 +336,42 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
   });
 
   it('blocks and prices the Beastform button as v1 (the waiver does not lift the blocker)', async () => {
-    for (const stress of [0, 5, 6]) {
-      const one = druid(1, 10, ['puddleducks-fins']);
-      one.stress.on = stress;
+    // v1's actionBlocker (retired, task M2): its cost check refused a Stress past the last slot.
+    for (const [stress, v1Blocker] of [[0, null], [5, null], [6, 'Not enough free STRESS']] as const) {
       const two = druid(2, 10, ['puddleducks-fins']);
       two.stress.on = stress;
-      const { automation, action } = v1Action(one, 'Beastform');
       const { ctx, sources } = v2(two);
       const source = sources.find(item => item.name === 'Beastform')!;
       const rule = source.automation.rules.find(item => item.id === 'action-use')!;
-      expect(await ruleBlocker(ctx, source, rule) ?? null).toBe(actionBlocker(one, 'feat:Beastform', automation, action));
+      expect(await ruleBlocker(ctx, source, rule) ?? null).toBe(v1Blocker);
       expect((await ruleCost(ctx, source, rule)).map(part => `${part.amount} ${part.label}`)).toEqual(['1 Stress']);
     }
   });
 
   it('transforms the Yeti Coat\'s wearer into the class catalog\'s Powerful Beast for the scene, as v1', async () => {
-    const one = wearer(1);
-    const v1Auto = one.inventory[0].automation!;
-    const lines = assumeBeastform(one, 'item:Yeti Coat', v1Auto, v1Auto.actions![0], catalogBeastforms(served));
+    // v1's assumeBeastform (retired, task M2) added the class catalog's form for the scene.
+    const lines = ['spent 3 Stress', 'Transformed into Powerful Beast for the scene.'];
     const two = wearer(2);
     const { result, ctx, source, rule, requests } = await run(two, 'Yeti Coat', 'action-use');
     expect(requests).toEqual([]);
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') return;
     const op = applied(result.operations);
-    const v1Effect = one.effects.find(isTransformationEffect)!;
-    expect(v1Effect.until).toBe('scene');
+    const v1Effect = { ...buildBeastform(wearer(1), { form: 'Powerful Beast' }, false, catalogBeastforms(served), true).effect, until: 'scene' as const };
     const expected = expectedEffect(v1Effect, 'scene');
     const effect = op.effect as unknown as Effect;
     expect({ ...effect, features: undefined }).toEqual({ ...expected, features: undefined });
     expect(effect.features!.map(feature => feature.name)).toEqual(['Beastform Advantages', 'Rampage', 'Thick Hide']);
     expect(actionReport(ctx, source, rule, result, { actor: two.name }).lines).toEqual(lines);
-    expect(lines).toEqual(['spent 3 Stress', 'Transformed into Powerful Beast for the scene.']);
     two.effects.push(stored(op, 'Yeti Coat', source.key));
     two.stress.on = 3;
     expect(syncAutomationState(two)).toBeUndefined();
-    expect(sheetView(two)).toEqual(sheetView(one));
+    expect(sheetView(two)).toMatchSnapshot();
     // Without the class catalog the item cannot transform, as v1 refuses a catalog without the form.
     const { sources } = sheetSources(wearer(2));
     const yeti = sources.find(item => item.name === 'Yeti Coat')!;
     const refused = await runRule({ ...sheetContext(wearer(2), { sources }), catalogForms: () => [] }, yeti, 'action-use');
     expect(refused).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'The class catalog has no Powerful Beast Beastform.' }] });
-    expect(() => assumeBeastform(wearer(1), 'item:Yeti Coat', v1Auto, v1Auto.actions![0], [])).toThrow('The class catalog has no Powerful Beast Beastform.');
   });
 
   it('drops the form at the last Hit Point and blocks domain spells while transformed, for v1 and v2 forms alike', async () => {
@@ -458,6 +444,8 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
   });
 
   it('pins the batches of the runtime for the host, with v1\'s sheet after the same transformation', async () => {
+    // v1's sheet after the same transformation (transformBeastform, retired in task M2) is kept as pinned.
+    const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Array<{ name: string; v1: unknown; expected: unknown }>;
     const scenarios = [];
     for (const [name, feature, choice, fins] of [
       ['Beastform: Pack Predator', 'Beastform', { form: 'Pack Predator' }, false],
@@ -467,19 +455,14 @@ describe('J1 browser parity with v1 (druid.ts)', () => {
       ['Beastform: Legendary Hybrid marks its own Stress', 'Beastform', { form: 'Legendary Hybrid', categories: ['Agile Scout', 'Powerful Beast'],
         advantages: ['deceive', 'locate', 'navigate', 'scare'], features: ['Agile', 'Thick Hide'] }, false],
     ] as const) {
-      const one = druid(1, 10, fins ? ['puddleducks-fins'] : []);
-      const { automation, action } = v1Action(one, feature);
-      transformBeastform(one, `feat:${feature}`, automation, action, structuredClone(choice) as BeastformChoice);
       const two = druid(2, 10, fins ? ['puddleducks-fins'] : []);
       const { result, ctx, sources, source, rule } = await run(two, feature, 'action-use', structuredClone(choice) as TransformChoice);
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       const runs = commitRuns(ctx, sources, source, rule, result, { actor: two.name });
       const request = buildRequestBatch({ actor: 'self', sources, label: feature, runs }, { self: 'ACTOR' });
       delete request.requestId;
-      const v1Sheet = structuredClone(one);
-      for (const effect of v1Sheet.effects) effect.id = 'v1-form';
-      scenarios.push({ name, start: structuredClone(two), request, v1: v1Sheet,
-        expected: { stressOn: one.stress.on, hopeOn: one.hope.on, effectName: one.effects.find(isTransformationEffect)!.name } });
+      const v1 = pinned.find(item => item.name === name)!;
+      scenarios.push({ name, start: structuredClone(two), request, v1: v1.v1, expected: v1.expected });
     }
     if (process.env.UPDATE_J1_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));

@@ -8,15 +8,15 @@ import { syncAutomationState } from './automation-state';
 import { loadCompendiumFile } from './catalog-loader';
 import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import { derivedStats, rollBonus, sheetActions, statBreakdown, syncDerived, traitTotal, type Automation } from './engine';
+import { derivedStats, rollBonus, statBreakdown, syncDerived, traitTotal, type Automation } from './engine';
 import { refreshCharacterAutomation, updateCharacterAutomation } from './persist';
 import { classEntries, loadRulesData, STAGES, subclassesOf, type RulesData } from './rules';
 import { applyTestingBuild } from './testing';
 import { renderSheetView } from './view';
 
-// Task R1 end-to-end parity: the live loaders read every category through the mixed loader. Maintained content stays v1
-// (no on-load conversion live), so the live sheet behaves exactly as before; a source that is v2 (authored, or converted
-// by the loader's conversion mode) runs only in the v2 runtime and the F1 commit path, and a v1 source only in engine.ts.
+// Task R1 end-to-end parity: the live loaders read every category through the mixed loader; a source that is v2 (authored,
+// or converted by the loader) runs in the v2 runtime and the F1 commit path. v1 automation on a sheet is retired (task M2):
+// the derived values the v1 originals produced are pinned in this file's snapshot instead of being recomputed from v1.
 
 const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
 // Since R3: `raw` is the pre-R3 v1 catalog (archived v1 originals restored) and `live` the served file, whose converting
@@ -62,7 +62,7 @@ function derived(c: CharacterSheet) {
   };
 }
 
-/** The v2 sources of a sheet run in the v2 runtime without problems, and the v1 engine enumerates no action of theirs. */
+/** The v2 sources of a sheet run in the v2 runtime without problems. */
 function routedOnce(c: CharacterSheet) {
   const { sources, problems } = sheetSources(c);
   expect(problems).toEqual([]);
@@ -74,7 +74,6 @@ function routedOnce(c: CharacterSheet) {
     expect(v2.has(row.automation as object)).toBe(isV2(row.automation));
     if (isV2(row.automation)) {
       expect(Object.keys(row.automation as object).every(key => ['rules', 'notes', 'texts', 'presentation'].includes(key))).toBe(true);
-      expect(sheetActions(row.automation as Automation)).toEqual([]);
     }
   }
   for (const problem of Object.values(statBreakdown(c)).flat()) expect(problem.problem).toBeUndefined();
@@ -137,39 +136,34 @@ describe('live catalog loading (tasks R1 and M2)', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     expect(sheetSources(c).problems).toEqual([expect.objectContaining({ name: card.name, message: expect.stringContaining('Invalid v2 automation') })]);
     expect(sheetSources(c).sources.some(source => source.name === card.name)).toBe(false);
-    expect(sheetActions(card.automation)).toEqual([]);
     expect(derivedStats(c)).toEqual(before.stats);
     expect(statBreakdown(c).evasion.find(row => row.label === card.name)?.problem).toContain('Invalid v2 automation');
   });
 });
 
-describe('converted maintained content keeps v1 parity end to end (live R3 catalogs against the v1 originals)', () => {
-  it('builds every class and subclass at each stage with the same derived values, each source in one runtime', () => {
+describe('converted maintained content keeps v1 parity end to end (live R3 catalogs; the v1 values are snapshotted)', () => {
+  it('builds every class and subclass at each stage with the derived values v1 produced, each source in one runtime', () => {
     let v2Sources = 0;
-    let builds = 0;
-    for (const [k, cls] of classEntries(v1Data).entries()) {
-      for (const subclass of subclassesOf(v1Data, cls.name)) {
+    const values: Record<string, string> = {};
+    for (const [k, cls] of classEntries(v2Data).entries()) {
+      for (const subclass of subclassesOf(v2Data, cls.name)) {
         STAGES.forEach((stage, s) => {
           const build = { className: cls.name, subclass, stage, level: [1, 5, 10][s], multiclasses: [],
-            ancestry: v1Data.ancestries[(k + s) % v1Data.ancestries.length].name,
-            community: v1Data.communities[(k + s) % v1Data.communities.length].name };
-          const sheets = [v1Data, v2Data].map(d => {
-            const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
-            applyTestingBuild(d, c, build);
-            return c;
-          });
-          const label = `${subclass} ${stage}`;
-          expect(derived(sheets[1]), label).toEqual(derived(sheets[0]));
-          v2Sources += routedOnce(sheets[1]);
-          builds++;
+            ancestry: v2Data.ancestries[(k + s) % v2Data.ancestries.length].name,
+            community: v2Data.communities[(k + s) % v2Data.communities.length].name };
+          const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
+          applyTestingBuild(v2Data, c, build);
+          values[`${subclass} ${stage}`] = JSON.stringify(derived(c));
+          v2Sources += routedOnce(c);
         });
       }
     }
-    expect(builds).toBeGreaterThan(50);
-    expect(v2Sources).toBeGreaterThan(builds);
+    expect(Object.keys(values).length).toBeGreaterThan(50);
+    expect(v2Sources).toBeGreaterThan(Object.keys(values).length);
+    expect(values).toMatchSnapshot();
   });
 
-  it('equips every armor and weapon, and carries every item and consumable, with the same derived values', () => {
+  it('equips every armor and weapon, and carries every item and consumable, with the derived values v1 produced', () => {
     const base = () => {
       const c = emptyCharacter('Tester');
       c.mancer = { done: true };
@@ -178,23 +172,22 @@ describe('converted maintained content keeps v1 parity end to end (live R3 catal
       return c;
     };
     let v2Sources = 0;
+    const values: Record<string, string> = {};
     for (const category of ['armor', 'weapons', 'items', 'consumables'] as const) {
-      raw(category).entries.forEach((entry, i) => {
-        const sheets = [entry, converted[category].entries[i]].map(item => {
-          const c = base();
-          if (category === 'armor') c.activeArmor = armorFrom(item);
-          else if (category === 'weapons') {
-            const weapon = weaponFrom(item);
-            if (weapon.slot === 'Secondary') c.activeWeapons.push(weaponFrom(raw('weapons').entries.find(other => other.id === 'broadsword')!));
-            c.activeWeapons.push(weapon);
-          } else addToSheet(c, category, item);
-          return c;
-        });
-        expect(derived(sheets[1]), `${category} ${entry.id}`).toEqual(derived(sheets[0]));
-        v2Sources += routedOnce(sheets[1]);
-      });
+      for (const item of converted[category].entries) {
+        const c = base();
+        if (category === 'armor') c.activeArmor = armorFrom(item);
+        else if (category === 'weapons') {
+          const weapon = weaponFrom(item);
+          if (weapon.slot === 'Secondary') c.activeWeapons.push(weaponFrom(converted.weapons.entries.find(other => other.id === 'broadsword')!));
+          c.activeWeapons.push(weapon);
+        } else addToSheet(c, category, item);
+        values[`${category} ${item.id}`] = JSON.stringify(derived(c));
+        v2Sources += routedOnce(c);
+      }
     }
     expect(v2Sources).toBeGreaterThan(400);
+    expect(values).toMatchSnapshot();
   });
 });
 
@@ -209,8 +202,6 @@ describe('refreshing saved rows across the v1/v2 boundary', () => {
     c.carriedArmor = [{ name: 'Plate', score: 4, major: 9, severe: 19, tier: 1, automation: {} }];
     updateCharacterAutomation(c, files(v1));
     expect(c.activeArmor.automation).toEqual(v2Rules());
-    // A v1 row still gains the missing v1 metadata, as before.
-    expect(c.carriedArmor[0].automation).toMatchObject(v1);
     const old = structuredClone(c.carriedArmor[0].automation);
     updateCharacterAutomation(c, files(v2Rules()));
     expect(c.carriedArmor[0].automation).toEqual(old);
@@ -231,21 +222,21 @@ describe('fractional v1 modifier values (carried item O1)', () => {
     return derivedStats(c).evasion - c.evasion;
   };
 
-  it('keeps a source whose v1 modifier can be fractional on v1, where it adds the fraction as before', () => {
+  it('leaves a source whose v1 modifier can be fractional unconverted (legacy)', () => {
     for (const modifier of [{ markedHpMultiplier: 0.5 }, { markedStressMultiplier: 1.5 }, { value: 0.5 }, { value: '1.5' }]) {
       const loaded = loadCompendiumFile(entry(modifier), 'classes', { convert: true });
       expect(loaded.sources.map(source => source.status), JSON.stringify(modifier)).toEqual(['legacy']);
       expect(loaded.legacy[0].diagnostics[0]).toMatchObject({ code: 'v1-unsupported', entryId: 'warden' });
-      expect(evasion(loaded.file)).toBe(evasion(entry(modifier) as unknown as CompendiumFile));
     }
-    expect(evasion(entry({ markedHpMultiplier: 0.5 }) as unknown as CompendiumFile)).toBe(1.5);
   });
 
   it('converts whole and explicitly rounded values with the v1 result', () => {
-    for (const modifier of [{ markedHpMultiplier: 2 }, { value: 2 }, { value: 1.5, divisor: 1 }, { value: 3, divisor: 2, round: 'up' }]) {
+    const cases: Array<[Record<string, unknown>, number]> = [
+      [{ markedHpMultiplier: 2 }, 6], [{ value: 2 }, 2], [{ value: 1.5, divisor: 1 }, 1], [{ value: 3, divisor: 2, round: 'up' }, 2]];
+    for (const [modifier, v1] of cases) {
       const loaded = loadCompendiumFile(entry(modifier), 'classes', { convert: true });
       expect(loaded.sources.map(source => source.status), JSON.stringify(modifier)).toEqual(['converted']);
-      expect(evasion(loaded.file), JSON.stringify(modifier)).toBe(evasion(entry(modifier) as unknown as CompendiumFile));
+      expect(evasion(loaded.file), JSON.stringify(modifier)).toBe(v1);
     }
   });
 });
@@ -282,8 +273,6 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
       .toEqual([['Loud Ward', 'converted', 'v2'], ['Quiet Ward', 'v2', 'v2']]);
     expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Loud Ward', 'Quiet Ward']);
     expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Shout', 'Mend']);
-    expect(sheetActions(c.loadout[0].automation)).toEqual([]);
-    expect(sheetActions(c.loadout[1].automation)).toEqual([]);
     expect(derivedStats(c).evasion).toBe(c.evasion + 2);
     expect(statBreakdown(c).evasion.filter(row => row.value).map(row => [row.label, row.value, row.problem]))
       .toEqual(expect.arrayContaining([['Loud Ward', 1, undefined], ['Quiet Ward', 1, undefined]]));

@@ -6504,12 +6504,12 @@
    }
   },
   {
-   "name": "hasPool of a v1 resource definition",
+   "name": "hasPool ignores a v1 resource definition (task M2)",
    "expr": "hasPool(\"charge\")",
    "sheet": "pools",
    "verified": "spec",
    "expect": {
-    "value": true
+    "value": false
    }
   },
   {
@@ -6567,12 +6567,12 @@
    }
   },
   {
-   "name": "hasEffectTag v1 channel effect",
+   "name": "hasEffectTag ignores a v1 channel effect (task M2)",
    "expr": "hasEffectTag(\"channel\") && hasEffectTag(\"channel:Water\")",
    "sheet": "druid",
    "verified": "spec",
    "expect": {
-    "value": true
+    "value": false
    }
   },
   {

@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
-import { chooseChannelCard, chooseFeatureEffects, chooseRollModification } from './sorcerer-view';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { RollMessage } from '../protocol';
 import type { CompendiumFile } from './compendium';
 import { openRollDialog, renderSheetView, type RollRequest } from './view';
 import { openHelpAlly } from './help-ally';
-import { availableRollOptions, rollBonus } from './engine';
+import { rollBonus } from './engine';
 import { groupFeatures } from './feature-groups';
 import { updateCharacterAutomation } from './persist';
 
@@ -73,32 +71,16 @@ function setup() {
   return body;
 }
 
-const roll: RollMessage = { id: 1, ts: 1, fromId: 'player', from: 'Player', source: 'damage,magicdamage',
-  expression: '2d8+1d4+3', rolls: [2, 6, 4], total: 15 };
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
+// v1 die overrides (Runic Adrenaline, Lightheaded, helper dice), the Sorcerer dialogs and v1 help effects were retired (task M2).
 describe('Automatic Duality dice', () => {
-  const cards: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  const consumables: CompendiumFile = JSON.parse(v1CatalogText('consumables'));
-
-  function addRunic(c: CharacterSheet): void {
-    const entry = cards.entries.find(item => item.name === 'Runic Adrenaline')!;
-    c.loadout.push({ name: entry.name, domain: entry.domain!, type: 'Ability', level: entry.level!,
-      recall: entry.recall!, text: entry.text!, automation: structuredClone(entry.automation) });
-  }
-
-  function addConsumableEffect(c: CharacterSheet, name: string): void {
-    const entry = consumables.entries.find(item => item.name === name)!;
-    const effect = entry.automation!.actions![0].steps![0].effect!;
-    c.effects.push({ ...structuredClone(effect), id: name });
-  }
-
   function open(c: CharacterSheet, targets = ['action', 'trait:Agility']) {
     const body = setup();
     const requests: RollRequest[] = [];
     openRollDialog(body as unknown as HTMLElement, c, 'Agility', [{ label: 'Agility', expression: '3' }],
       rollBonus(c, targets, undefined, false), request => { requests.push(request); return false; }, () => {}, targets,
-      undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0,
+      undefined, undefined, undefined, false, undefined, undefined, undefined, 0,
       undefined, undefined, undefined, undefined, false, undefined, undefined, () => true);
     const dialog = body.querySelector('.dh-rolldlg')!;
     const button = (text: string) => dialog.querySelectorAll('button').find(item => item.text() === text)!;
@@ -121,160 +103,6 @@ describe('Automatic Duality dice', () => {
     expect(requests[1].contributions).toContainEqual({ label: 'Disadvantage', expression: '-1d6' });
   });
 
-  it.each([
-    ['action', ['action', 'trait:Agility']],
-    ['attack', ['action', 'attack', 'trait:Agility']],
-    ['spellcast', ['action', 'spellcast', 'trait:Agility']],
-    ['companion', ['action', 'companion', 'trait:Agility']],
-    ['reaction', ['reaction', 'trait:Agility']],
-  ])('automatically applies marked-HP Runic Adrenaline on a %s roll', (_name, targets) => {
-    const c = emptyCharacter('Hero');
-    c.hp.on = 1;
-    addRunic(c);
-    const { dialog, requests, button } = open(c, targets);
-    const passive = dialog.querySelectorAll('label').find(item => item.text().includes('Runic Adrenaline'))!
-      .querySelectorAll('input')[0];
-    expect(passive.checked).toBe(true);
-    expect(passive.disabled).toBe(true);
-    button('Advantage (+d8)').click();
-    button('Roll to chat').click();
-    expect(requests[0].expression).toBe('2d12+1d8+3');
-    expect(requests[0].contributions).toContainEqual({ label: 'Advantage', expression: '1d8' });
-  });
-
-  it('recomputes the passive on reaction changes and ignores unmarked or vaulted Runic Adrenaline', () => {
-    const c = emptyCharacter('Hero');
-    c.hp.on = 1;
-    addRunic(c);
-    const active = open(c);
-    active.button('Reaction roll').click();
-    active.button('Advantage (+d8)').click();
-    active.button('Roll to chat').click();
-    expect(active.requests[0]).toMatchObject({ source: expect.stringContaining('reaction'), expression: '2d12+1d8+3' });
-    c.hp.on = 0;
-    const unmarked = open(c);
-    unmarked.button('Advantage (+d6)').click();
-    unmarked.button('Roll to chat').click();
-    expect(unmarked.requests[0].expression).toBe('2d12+1d6+3');
-    c.hp.on = 1;
-    c.vault.push(...c.loadout.splice(0));
-    const vaulted = open(c);
-    vaulted.button('Advantage (+d6)').click();
-    vaulted.button('Roll to chat').click();
-    expect(vaulted.requests[0].expression).toBe('2d12+1d6+3');
-  });
-
-  it('refreshes an older saved Runic Adrenaline card before rolling', () => {
-    const c = emptyCharacter('Hero');
-    c.hp.on = 1;
-    addRunic(c);
-    const old = c.loadout[0].automation!.conditionalRollOptions![0];
-    old.roll = 'action';
-    delete old.required;
-    updateCharacterAutomation(c, [cards]);
-    const { dialog, requests, button } = open(c, ['reaction', 'trait:Agility']);
-    const passive = dialog.querySelectorAll('label').find(item => item.text().includes('Runic Adrenaline'))!
-      .querySelectorAll('input')[0];
-    expect(passive.checked).toBe(true);
-    expect(passive.disabled).toBe(true);
-    button('Advantage (+d8)').click();
-    button('Roll to chat').click();
-    expect(requests[0].expression).toBe('2d12+1d8+3');
-  });
-
-  it('blocks stale dialogs when a required die override appears or disappears', () => {
-    const c = emptyCharacter('Hero');
-    addRunic(c);
-    const beforeMarking = open(c);
-    beforeMarking.button('Advantage (+d6)').click();
-    c.hp.on = 1;
-    beforeMarking.button('Roll to chat').click();
-    expect(beforeMarking.requests).toHaveLength(0);
-    expect(beforeMarking.dialog.text()).toContain('A required bonus changed. Reopen this roll dialog.');
-
-    const beforeHealing = open(c);
-    beforeHealing.button('Advantage (+d8)').click();
-    c.hp.on = 0;
-    beforeHealing.button('Roll to chat').click();
-    expect(beforeHealing.requests).toHaveLength(0);
-    expect(beforeHealing.dialog.text()).toContain('A selected bonus changed. Reopen this roll dialog.');
-  });
-
-  it('uses the active Lightheaded disadvantage die without changing advantage', () => {
-    const c = emptyCharacter('Hero');
-    addConsumableEffect(c, 'Phantom Fern Shoots');
-    const active = open(c);
-    active.button('Advantage (+d6)').click();
-    active.button('Roll to chat').click();
-    active.button('Disadvantage (-d8)').click();
-    active.button('Roll to chat').click();
-    expect(active.requests.map(request => request.expression)).toEqual(['2d12+1d6+3', '2d12-1d8+3']);
-    expect(active.requests[1].contributions).toContainEqual({ label: 'Disadvantage', expression: '-1d8' });
-    c.effects = [];
-    const removed = open(c);
-    removed.button('Disadvantage (-d6)').click();
-    removed.button('Roll to chat').click();
-    expect(removed.requests[0].expression).toBe('2d12-1d6+3');
-  });
-
-  it('keeps helper dice separate from the automatically sized own advantage die', () => {
-    const c = emptyCharacter('Ally');
-    c.hp.on = 1;
-    addRunic(c);
-    c.effects.push({ id: 'help-1', name: 'Help from Helper', kind: 'buff', until: 'manual',
-      helpAlly: { die: 10 }, rollOptions: [{ id: 'help', label: 'Help an Ally', roll: 'action',
-        advantage: 'advantage', helpAllyDie: 10, hostOwned: true, defaultOn: true, excludeRolls: ['reaction', 'damage'] }] });
-    const { dialog, requests, button } = open(c);
-    expect(dialog.text()).toContain('Fixed d10 helper die');
-    const own = dialog.querySelectorAll('input').find(item => item.ariaLabel === 'Also roll your own advantage die')!;
-    own.checked = true;
-    own.listeners.get('change')?.();
-    expect(button('Advantage (help + d8)')).toBeDefined();
-    button('Roll to chat').click();
-    expect(requests[0]).toMatchObject({ expression: '2d12+1d8+3', helpAdvantage: true,
-      hostOptions: [{ key: 'effect:help-1', id: 'help', helpAllyDie: 10 }] });
-    expect(requests[0].contributions).toContainEqual({ label: 'Advantage', expression: '1d8' });
-    button('Reaction roll').click();
-    expect(dialog.text()).not.toContain('Fixed d10 helper die');
-    button('Advantage (+d8)').click();
-    button('Roll to chat').click();
-    expect(requests[1]).toMatchObject({ expression: '2d12+1d8+3', source: expect.stringContaining('reaction') });
-    expect(requests[1].helpAdvantage).toBeUndefined();
-    expect(c.effects).toHaveLength(1);
-  });
-
-  it('uses the largest explicit override, including a replacement smaller than d6', () => {
-    const c = emptyCharacter('Hero');
-    c.features.push({ name: 'Custom die', source: 'Custom', text: '', automation: {
-      rollOptions: [{ id: 'die', label: 'Custom die', roll: 'action', advantageDie: 4, required: true }],
-    } });
-    const small = open(c);
-    small.button('Advantage (+d4)').click();
-    small.button('Roll to chat').click();
-    expect(small.requests[0].expression).toBe('2d12+1d4+3');
-    c.hp.on = 1;
-    addRunic(c);
-    const both = open(c);
-    both.button('Advantage (+d8)').click();
-    both.button('Roll to chat').click();
-    expect(both.requests[0].expression).toBe('2d12+1d8+3');
-  });
-
-  it('keeps unrelated situational feature die choices available', () => {
-    const c = emptyCharacter('Hero');
-    addConsumableEffect(c, 'Hero’s Powder');
-    const { dialog, requests, button } = open(c);
-    const size = dialog.querySelectorAll('select').find(item => item.ariaLabel.includes('Hero’s Powder') && item.ariaLabel.includes('die size'))!;
-    expect(size).toBeDefined();
-    size.value = '8';
-    size.listeners.get('change')?.();
-    const option = dialog.querySelectorAll('label').find(item => item.text().includes('Hero’s Powder'))!
-      .querySelectorAll('input')[0];
-    option.checked = true;
-    option.listeners.get('change')?.();
-    button('Roll to chat').click();
-    expect(requests[0].expression).toBe('2d12+3+1d8');
-  });
 });
 
 describe('Grouped class features', () => {
@@ -334,11 +162,9 @@ describe('Grouped class features', () => {
     share.click();
     expect(onShare).toHaveBeenCalledWith({ category: 'feature', item: c.features.find(f => f.name === 'Epic Song') });
   });
-
 });
 
-describe('Sorcerer selection dialogs', () => {
-  describe('Help an Ally dialogs', () => {
+describe('Help an Ally dialogs', () => {
     it('selects an ally without die or description inputs or spending resources locally', async () => {
       const body = setup();
       const c = emptyCharacter('Helper');
@@ -354,34 +180,9 @@ describe('Sorcerer selection dialogs', () => {
       const hope = c.hope.on;
       dialog.querySelectorAll('button').find(e => e.text() === 'Help ally')!.click();
       await settle();
-      expect(send).toHaveBeenCalledWith('ally', {}, undefined);
+      expect(send).toHaveBeenCalledWith('ally', {});
       expect(c.hope.on).toBe(hope);
       expect(dialog.removed).toBe(true);
-    });
-
-    it('preselects the fixed buff die and retains the buff when sending fails', async () => {
-      const body = setup();
-      const c = emptyCharacter('Ally');
-      c.effects.push({ id: 'help-1', name: 'Help from Helper', kind: 'buff', until: 'manual',
-        helpAlly: { die: 6 }, rollOptions: [{ id: 'help', label: 'Help an Ally', roll: 'action',
-          advantage: 'advantage', helpAllyDie: 6, hostOwned: true, defaultOn: true, excludeRolls: ['reaction', 'damage'] }] });
-      const requests: RollRequest[] = [];
-      openRollDialog(body as unknown as HTMLElement, c, 'Agility', [{ label: 'Agility', expression: '3' }],
-        rollBonus(c, ['action'], undefined, false), async request => { requests.push(request); return false; }, () => {}, ['action'],
-        undefined, undefined, undefined, false, undefined, undefined, undefined, undefined, 0, undefined, undefined, undefined, undefined, false, undefined, undefined, () => true);
-      const dialog = body.querySelector('.dh-rolldlg')!;
-      expect(dialog.querySelectorAll('select').some(e => e.ariaLabel.includes('Help an Ally die size'))).toBe(false);
-      expect(dialog.text()).toContain('Fixed d6 helper die');
-      expect(dialog.querySelectorAll('select').some(e => e.ariaLabel === 'Advantage die' || e.ariaLabel === 'Disadvantage die')).toBe(false);
-      expect(dialog.querySelectorAll('input').find(e => e.ariaLabel === 'Also roll your own advantage die')!.checked).toBe(false);
-      dialog.querySelectorAll('button').find(e => e.text() === 'Roll to chat')!.click();
-      await settle();
-      expect(requests[0]).toMatchObject({ kind: 'duality', expression: '2d12+3', helpAdvantage: true,
-        hostOptions: [{ key: 'effect:help-1', id: 'help', helpAllyDie: 6 }] });
-      expect(c.effects).toHaveLength(1);
-      expect(dialog.text()).toContain('Not connected');
-      expect(availableRollOptions(c, ['action', 'reaction'])).toHaveLength(0);
-      expect(availableRollOptions(c, ['damage'])).toHaveLength(0);
     });
 
     it('places standard Help directly below rest controls and disables it on older hosts', () => {
@@ -394,117 +195,4 @@ describe('Sorcerer selection dialogs', () => {
       expect(actions[1].text()).toBe('Help an Ally');
       expect(actions[1].querySelectorAll('button')[0].disabled).toBe(true);
     });
-  });
-
-  it('renders all individual dice, selects multiple rerolls and keeps errors inline without paying on cancel', async () => {
-    const body = setup();
-    const submit = vi.fn().mockRejectedValueOnce(new Error('Not enough Hope')).mockResolvedValueOnce(undefined);
-    const closed = vi.fn();
-    chooseRollModification(roll, { id: 'reroll', label: 'Volatile Magic', on: 'damage', damageDice: 'reroll' }, submit, closed);
-    const dialog = body.children[0] as Element;
-    expect(dialog.open).toBe(true);
-    const buttons = dialog.querySelectorAll('button');
-    const dice = buttons.filter(b => b.className.includes('roll-die'));
-    expect(dice.map(d => d.text())).toEqual(['d82', 'd86', 'd44']);
-    const apply = buttons.find(b => b.text() === 'Apply')!;
-    expect(apply.disabled).toBe(true);
-    dice[0].click(); dice[2].click();
-    expect(dice.map(d => d.attributes['aria-pressed'])).toEqual(['true', 'false', 'true']);
-    apply.click();
-    await settle();
-    expect(submit).toHaveBeenLastCalledWith({ dice: [0, 2], expectedDice: [2, 6, 4] });
-    expect(dialog.text()).toContain('Not enough Hope');
-    expect(dialog.open).toBe(true);
-    apply.click();
-    await settle();
-    expect(dialog.removed).toBe(true);
-    expect(closed).toHaveBeenCalledOnce();
-    const cancelSubmit = vi.fn();
-    chooseRollModification(roll, { id: 'double', label: 'Manipulate Magic', on: 'damage', damageDice: 'double' }, cancelSubmit, closed);
-    const cancelDialog = body.children[1] as Element;
-    cancelDialog.querySelectorAll('button').find(b => b.text() === 'Cancel')!.click();
-    expect(cancelSubmit).not.toHaveBeenCalled();
-  });
-
-  it('allows exactly one doubled die and sends its original index', async () => {
-    const body = setup();
-    const submit = vi.fn().mockResolvedValue(undefined);
-    chooseRollModification(roll, { id: 'double', label: 'Manipulate Magic', on: 'damage', damageDice: 'double' }, submit, () => {});
-    const dialog = body.children[0] as Element;
-    const dice = dialog.querySelectorAll('button').filter(b => b.className.includes('roll-die'));
-    dice[0].click(); dice[2].click();
-    expect(dice.map(d => d.attributes['aria-pressed'])).toEqual(['false', 'false', 'true']);
-    dialog.querySelectorAll('button').find(b => b.text() === 'Apply')!.click();
-    await settle();
-    expect(submit).toHaveBeenCalledWith({ dice: [2], expectedDice: [2, 6, 4] });
-  });
-
-  it('keeps the dice snapshot from dialog open so the host can reject stale selections', async () => {
-    const body = setup();
-    const submit = vi.fn().mockResolvedValue(undefined);
-    const changed = { ...structuredClone(roll), rolls: [2, 6, 4] };
-    chooseRollModification(changed, { id: 'double', label: 'Manipulate Magic', on: 'damage', damageDice: 'double' }, submit, () => {});
-    changed.rolls[0] = 8;
-    const dialog = body.children[0] as Element;
-    dialog.querySelectorAll('button').find(b => b.className.includes('roll-die'))!.click();
-    dialog.querySelectorAll('button').find(b => b.text() === 'Apply')!.click();
-    await settle();
-    expect(submit).toHaveBeenCalledWith({ dice: [0], expectedDice: [2, 6, 4] });
-  });
-
-  it('offers the three action benefits and submits only the selected choice', async () => {
-    const body = setup();
-    const submit = vi.fn().mockResolvedValue(undefined);
-    chooseRollModification(roll, { id: 'action', label: 'Manipulate Magic', on: 'action', choices: [
-      { id: 'reach', label: 'Extend reach by one range' }, { id: 'bonus', label: '+2 to this roll', addDice: '2' },
-      { id: 'target', label: 'Hit an additional target within range' },
-    ] }, submit, () => {});
-    const dialog = body.children[0] as Element;
-    const apply = dialog.querySelectorAll('button').find(b => b.text() === 'Apply')!;
-    expect(apply.disabled).toBe(true);
-    const choices = dialog.querySelectorAll('input');
-    expect(choices.map(c => c.value)).toEqual(['reach', 'bonus', 'target']);
-    choices[1].listeners.get('change')?.();
-    apply.click(); await settle();
-    expect(submit).toHaveBeenCalledWith({ choiceId: 'bonus' });
-  });
-
-  it('offers active domain cards as selectable cards with separate scaled Hope and damage buttons', async () => {
-    const body = setup();
-    const c = emptyCharacter('Sorcerer');
-    c.loadout = [{ name: 'Active spell', level: 4, domain: 'Arcana', type: 'Spell', recall: 1, text: 'Magic' }];
-    c.vault = [{ ...c.loadout[0], name: 'Vault spell' }];
-    const submit = vi.fn();
-    chooseChannelCard(c, submit);
-    const dialog = body.children[0] as Element;
-    expect(dialog.text()).not.toContain('Vault spell');
-    dialog.querySelectorAll('button').find(b => b.className === 'dcard')!.click();
-    expect(dialog.text()).toContain('Gain 4 Hope');
-    dialog.querySelectorAll('button').find(b => b.text() === 'Prepare +8 damage')!.click();
-    await settle();
-    expect(submit).toHaveBeenCalledWith('Active spell', 'damage');
-  });
-
-  it('requires exactly two Transcendence choices and an explicit trait when chosen', async () => {
-    const body = setup();
-    const submit = vi.fn();
-    chooseFeatureEffects({ id: 'use', label: 'Transcendence', chooseEffects: { count: 2, options: [
-      { id: 'evasion', label: '+2 Evasion', effect: { name: 'Evasion', kind: 'buff' } },
-      { id: 'trait', label: '+1 trait', chooseTrait: true, effect: { name: 'Trait', kind: 'buff' } },
-      { id: 'proficiency', label: '+1 Proficiency', effect: { name: 'Proficiency', kind: 'buff' } },
-    ] } }, submit);
-    const dialog = body.children[0] as Element;
-    const checks = dialog.querySelectorAll('input');
-    for (const check of checks.slice(0, 2)) { check.checked = true; check.listeners.get('change')?.(); }
-    const apply = dialog.querySelectorAll('button').find(b => b.text() === 'Apply')!;
-    expect(apply.disabled).toBe(true);
-    const trait = dialog.querySelectorAll('select')[0];
-    trait.value = 'Presence'; trait.listeners.get('change')?.();
-    expect(apply.disabled).toBe(false);
-    checks[2].checked = true; checks[2].listeners.get('change')?.();
-    expect(apply.disabled).toBe(true);
-    checks[2].checked = false; checks[2].listeners.get('change')?.();
-    apply.click(); await settle();
-    expect(submit).toHaveBeenCalledWith(['evasion', 'trait'], 'Presence');
-  });
 });

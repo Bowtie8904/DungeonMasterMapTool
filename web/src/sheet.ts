@@ -3,7 +3,7 @@ import { Connection } from './net';
 import { el, showLogin } from './login';
 import { Store } from './store';
 import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/data';
-import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { applyFeatureState, applyInventory, autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { basicDeathOptions } from './daggerheart/death';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
@@ -11,9 +11,6 @@ import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './dagg
 import { setGmFear } from './daggerheart/engine';
 import { postCard, transferable } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
-import { pickActor } from './actor-picker';
-import { openCopycat } from './daggerheart/copycat-view';
-import { openSplendorAction } from './daggerheart/splendor-view';
 import { setDisabledCopycatSources } from './daggerheart/copycat';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { applyImportedPortrait } from './token-artwork';
@@ -103,12 +100,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
       cardPreferences,
       character: sheet,
-      supportsSpecialCardActions: () => conn.specialCardActions,
       gmFear: () => store.state?.fear ?? 0,
-      onSpecialCard: async (key, actionId, choice) => {
-        await changed!.flush();
-        await useSheetAction(changed!, { actorId, key, actionId, ...choice });
-      },
       readOnly,
       supportsPartyFeatures: () => conn.partyFeatures,
       artwork: actor?.artwork ?? artwork,
@@ -124,35 +116,12 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         bus.notify(false);
         return result.warning;
       },
-      onFeature: async (key, actionId, amount, allocations) => {
-        await changed!.flush();
-        let targetActorId: string | undefined;
-        const target = featureTarget(sheet, key, actionId);
-        if (target === 'actor' || target === 'anyActor') {
-          const ward = isLifeWard(sheet, key);
-          if (ward && !conn.deathMoveOptions) throw new Error('This host does not support Life Ward. Update the host.');
-          const candidates = (store.state?.actors ?? []).filter(a => !a.disabled && (ward ? a.id !== actorId : (target === 'anyActor' || connectedPlayers.has(a.ownerId)) && (amount === undefined || a.id !== actorId)));
-          const selected = await pickActor(candidates, ward ? 'Life Ward - choose an ally within Close range' : 'Choose a character', 'Select target', ward || target === 'anyActor');
-          if (!selected) return;
-          targetActorId = selected.id;
-        }
-        await useSheetAction(changed!, { actorId, key, actionId, amount, ...(allocations ? { allocations } : {}), ...(targetActorId ? { targetActorId } : {}), ...(isLifeWard(sheet, key) ? { confirmRange: true } : {}) });
-      },
       supportsHelpAlly: () => conn.helpAlly,
-      onHelpAlly: async (targetActorId, helpAlly, choice) => {
+      onHelpAlly: async (targetActorId, helpAlly) => {
         if (!conn.isOpen) throw new Error('Not connected. The ally was not helped.');
         if (!conn.helpAlly) throw new Error('Update the host to use Help an Ally.');
         await changed!.flush();
-        await useSheetAction(changed!, { actorId, key: choice?.key ?? '', actionId: choice?.action.id ?? 'help',
-          targetActorId, helpAlly });
-      },
-      onCopycat: (key, actionId) => openCopycat(sheet, actorId, key, actionId, changed!),
-      onSplendor: async (key, action) => {
-        await changed!.flush();
-        await openSplendorAction(sheet, actorId, action, store.state?.actors ?? [], async choice => {
-          await changed!.flush();
-          await useSheetAction(changed!, { actorId, key, actionId: action.id, ...choice });
-        });
+        await useSheetAction(changed!, { actorId, key: '', actionId: 'help', targetActorId, helpAlly });
       },
       restActors: () => (store.state?.actors ?? []).filter(a => !a.disabled && a.id !== actorId && !!a.ownerId),
       onRest: async (rest, rebase) => {

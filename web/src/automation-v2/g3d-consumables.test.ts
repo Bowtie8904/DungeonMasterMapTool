@@ -1,7 +1,7 @@
 // Task G3d: consumables and tokens (all `ActionDef`): `portions`, `layerRoll` and `selectedAmount` convert; `castTokens` and
-// `spentTokenDamage` stay blocked (see the last describe). v1/v2 parity of Boomberry Jam's portions runs the v1 browser path
-// (`runActionDetailed` + `useConsumableUnit`) beside the converted rules through the v2 runtime and the host's commit
-// (`AutomationBatch.apply`, mirrored in `commit` below); layerRoll's v1 behaviour is the host's (`OnlineSessionServer`, covered by
+// `spentTokenDamage` stay blocked (see the last describe). Boomberry Jam's portions run the converted rules through the v2 runtime
+// and the host's commit (`AutomationBatch.apply`, mirrored in `commit` below) against the states v1's browser path gave (that
+// path is retired, task M2); layerRoll's v1 behaviour is the host's (`OnlineSessionServer`, covered by
 // `OnlineSessionServerTest`), restated here. The converted entries are pinned in a fixture the Java host tests read too.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import {
-  runActionDetailed, syncResources, useConsumableUnit, type ActionDef, type ActiveEffect, type Automation as V1Automation,
+  syncResources, type ActiveEffect, type Automation as V1Automation,
 } from '../daggerheart/engine';
 import { v1CatalogText } from '../catalog-fixtures';
 import { buildBatch } from './batch';
@@ -122,11 +122,9 @@ describe('G3d portions conversion', () => {
 
 describe('G3d portions parity with v1 (Boomberry Jam)', () => {
   const jam = entry('consumables', 'boomberry-jam');
-  const v1Action = (item: InventoryItem, id: string): ActionDef => item.automation!.actions!.find(a => a.id === id)!;
 
-  function carry(c: CharacterSheet, version: 1 | 2, qty: number): InventoryItem {
-    const row: InventoryItem = { name: jam.name, type: 'consumable', qty,
-      automation: version === 1 ? jam.automation! : convert(jam.automation) as unknown as V1Automation };
+  function carry(c: CharacterSheet, qty: number): InventoryItem {
+    const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: convert(jam.automation) as unknown as V1Automation };
     c.inventory.push(row);
     syncResources(c);
     expect(syncAutomationState(c)).toBeUndefined();
@@ -136,37 +134,28 @@ describe('G3d portions parity with v1 (Boomberry Jam)', () => {
   // A v2 pool nobody wrote yet holds the initial value its resource declares.
   const state = (c: CharacterSheet) => ({ qty: c.inventory[0]?.qty ?? 0, pool: c.resources!.jam_portions ?? 5 });
 
-  /** The v1 sheet button: the action, then the consumable hook the sheet runs after it. */
-  const useV1 = (c: CharacterSheet, id: string) => {
-    const item = c.inventory[0];
-    runActionDetailed(c, `item:${item.name}`, item.automation!, v1Action(item, id), item.name);
-    useConsumableUnit(c, item, v1Action(item, id));
-  };
-
   it.each([[2], [1]])('eats every portion and throws the jar like v1 with %i jars', async qty => {
-    const c1 = sheet(), c2 = sheet();
-    carry(c1, 1, qty); carry(c2, 2, qty);
-    expect(state(c2)).toEqual(state(c1));
-    const steps = ['eat', 'eat', 'eat', 'eat', 'eat', 'throw', 'eat', 'throw'];
-    for (const id of steps) {
-      if (!c1.inventory.length) { expect(state(c2).qty).toBe(0); break; }
-      useV1(c1, id);
+    const c2 = sheet();
+    carry(c2, qty);
+    const out: unknown[] = [state(c2)];
+    for (const id of ['eat', 'eat', 'eat', 'eat', 'eat', 'throw', 'eat', 'throw']) {
+      if (!c2.inventory.length) break;
       await run(c2, jam.name, `action-${id}`);
-      expect({ id, ...state(c2) }, id).toEqual({ id, ...state(c1) });
+      out.push({ id, ...state(c2) });
     }
+    // v1's sheet button (runActionDetailed + useConsumableUnit, retired in task M2) gave these states.
+    const eats = [4, 3, 2, 1].map(pool => ({ id: 'eat', qty, pool }));
+    expect(out).toEqual([{ qty, pool: 5 }, ...eats, { id: 'eat', qty: qty - 1, pool: 5 }, ...qty > 1 ? [{ id: 'throw', qty: 0, pool: 5 }] : []]);
   });
 
   it('keeps a stack of jars at the same portion count across the refill and removes the last jar', async () => {
-    const c1 = sheet(), c2 = sheet();
-    carry(c1, 1, 2); carry(c2, 2, 2);
-    for (let i = 0; i < 5; i++) { useV1(c1, 'eat'); await run(c2, jam.name, 'action-eat'); }
-    expect(state(c1)).toEqual({ qty: 1, pool: 5 });
+    const c2 = sheet();
+    carry(c2, 2);
+    for (let i = 0; i < 5; i++) await run(c2, jam.name, 'action-eat');
     expect(state(c2)).toEqual({ qty: 1, pool: 5 });
-    useV1(c1, 'throw');
     await run(c2, jam.name, 'action-throw');
-    expect(c1.inventory).toEqual([]);
     expect(state(c2).qty).toBe(0);
-    expect(c2.resources!.jam_portions ?? 5).toBe(c1.resources!.jam_portions);
+    expect(c2.resources!.jam_portions ?? 5).toBe(5);
   });
 });
 

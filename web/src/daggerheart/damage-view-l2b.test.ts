@@ -1,5 +1,6 @@
-// Task L2b: the incoming-damage dialog reads a v2 rule's quantity, recovery choice and host-settled fields exactly as it reads the
-// matching v1 option (companion to damage-view.test.ts).
+// Task L2b: the incoming-damage dialog reads a v2 rule's quantity, recovery choice and host-settled fields exactly as it read the
+// matching v1 option (companion to damage-view.test.ts). The v1 half was retired with the v1 engine (task M2); the snapshots
+// hold what v1 produced.
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
@@ -64,18 +65,14 @@ it('shows and applies a v2 quantity and recovery option exactly like its v1 opti
     select.fire('change');
     return { c, root, done, before, after: root.text, select };
   };
-  const one = dialog(v1), two = dialog(v2Of(v1));
-  expect(two.before).toBe(one.before);
-  expect(one.before).toContain('Not Done Yet (automatic on Severe damage)');
-  expect(one.before).toContain('Reduce by 1 per token (1 Tokens each)');
-  expect(two.after).toBe(one.after);
+  const two = dialog(v2Of(v1));
+  expect(two.before).toContain('Not Done Yet (automatic on Severe damage)');
+  expect(two.before).toContain('Reduce by 1 per token (1 Tokens each)');
   expect(two.select.all(e => e.tag === 'option').map(e => e.text)).toEqual(['Gain 1 Hope', 'Clear 1 Stress']);
-  await one.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
   await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
-  expect(two.done.mock.calls).toEqual(one.done.mock.calls);
-  expect(one.done.mock.calls[0][0]).toContain('Not Done Yet: cleared 1 Stress.');
-  expect(two.c.resources).toEqual(one.c.resources);
-  expect([two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on]).toEqual([one.c.hp.on, one.c.stress.on, one.c.hope.on, one.c.armorTrack.on]);
+  expect(two.done.mock.calls[0][0]).toContain('Not Done Yet: cleared 1 Stress.');
+  expect({ before: two.before, after: two.after, done: two.done.mock.calls, resources: two.c.resources,
+    tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
 });
 
 it('commits a v2 option that gives Fear, clears Stress or hides its roll through the host like its v1 option', async () => {
@@ -101,19 +98,14 @@ it('commits a v2 option that gives Fear, clears Stress or hides its roll through
     await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
     return { done, commit, text: root.text };
   };
-  const one = await run(v1), two = await run(v2Of(v1));
-  expect(one.commit).toHaveBeenCalledOnce();
+  const two = await run(v2Of(v1));
   expect(two.commit).toHaveBeenCalledOnce();
-  expect(one.done).not.toHaveBeenCalled();
   expect(two.done).not.toHaveBeenCalled();
-  expect(two.text).toBe(one.text);
-  const request = (r: typeof one) => r.commit.mock.calls[0][0];
-  // The same committed result and report, naming each applied option by its key and ID (a v2 ID is its rule's).
-  expect({ ...request(two).result, applied: [] }).toEqual({ ...request(one).result, applied: [] });
-  expect(request(two).result.applied.map(({ key, id }) => [key, id.replace('mitigation-', '')]))
-    .toEqual(request(one).result.applied.map(({ key, id }) => [key, id]));
-  expect(request(two).report).toBe(request(one).report);
-  expect(request(two).sheet.stress.on).toBe(request(one).sheet.stress.on);
+  const request = two.commit.mock.calls[0][0];
+  // The committed result and report v1 produced, naming each applied option by its key and ID (a v2 ID is its rule's).
+  expect({ text: two.text, result: { ...request.result, applied: [] },
+    applied: request.result.applied.map(({ key, id }) => [key, id.replace('mitigation-', '')]),
+    report: request.report, stress: request.sheet.stress.on }).toMatchSnapshot();
 });
 
 it('posts the counted dice of a v2 option that reports its roll like its v1 option', async () => {
@@ -135,10 +127,8 @@ it('posts the counted dice of a v2 option that reports its roll like its v1 opti
     await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
     return { c, done, posted };
   };
-  const one = await run(v1), two = await run(v2Of(v1));
-  expect(one.posted).toHaveBeenCalledWith('Ward', 8);
-  expect(two.posted.mock.calls).toEqual(one.posted.mock.calls);
-  expect(two.done.mock.calls).toEqual(one.done.mock.calls);
-  expect(one.done.mock.calls[0][0]).toContain('the trinket is destroyed');
-  expect(two.c.resources).toEqual(one.c.resources);
+  const two = await run(v2Of(v1));
+  expect(two.posted.mock.calls).toEqual([['Ward', 8]]);
+  expect(two.done.mock.calls[0][0]).toContain('the trinket is destroyed');
+  expect({ done: two.done.mock.calls, resources: two.c.resources }).toMatchSnapshot();
 });

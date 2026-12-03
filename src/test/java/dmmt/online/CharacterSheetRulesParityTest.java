@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * P3: the host's stat totals ({@link CharacterSheetRules}) on the sheets of the shared fixture host-stat-parity.json (generated
- * by web/src/daggerheart/p3-host-stat-parity.test.ts). Task M3: the fixture's browser totals include v1 sources, which the host
- * no longer reads, so the host checks here that such sources fail visibly instead of comparing totals.
+ * by web/src/daggerheart/p3-host-stat-parity.test.ts): every case's sheet is v2 (task M2 retired the browser's v1 engine), and
+ * the host gives the browser's totals and problem rows exactly.
  */
 class CharacterSheetRulesParityTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -81,6 +81,20 @@ class CharacterSheetRulesParityTest {
         return out;
     }
 
+    @TestFactory
+    Stream<DynamicTest> hostTotalsMatchTheBrowser() throws IOException {
+        List<DynamicTest> tests = new ArrayList<>();
+        for (JsonNode item : fixture().get("cases")) {
+            tests.add(DynamicTest.dynamicTest(item.get("name").textValue(), () -> {
+                JsonNode expected = item.get("expect");
+                JsonNode actual = outcome(item);
+                assertTrue(Js.deepEqual(expected, actual), () -> "expected " + expected + "\n but got " + actual);
+            }));
+        }
+        assertTrue(tests.size() >= 25);
+        return tests.stream();
+    }
+
     /**
      * The v1 fold fix's Proficiency floor: base 1 with a -2 modifier is derivedStat's 1 (the pre-R2 host gave 0), while
      * Deathrun keeps deathrunProficiency's floor of 0.
@@ -97,15 +111,14 @@ class CharacterSheetRulesParityTest {
     }
 
     /**
-     * The checked totals fail exactly where the shown totals have a problem row, naming it: a v2 source that cannot be evaluated or
-     * (task M3) a source still in v1 form, which the host no longer reads (the shared fixture's sheets hold both).
+     * The checked totals fail exactly where the shown totals have a problem row, naming it: a v2 source that cannot be evaluated.
      */
     @Test
     void checkedTotalsFailVisiblyWhenASourceCannotBeEvaluated() throws IOException {
-        int legacy = 0;
+        int failing = 0;
         for (JsonNode item : fixture().get("cases")) {
             JsonNode problems = outcome(item).get("problems");
-            if (problems.toString().contains("still uses version-1 automation")) legacy++;
+            if (!problems.isEmpty()) failing++;
             JsonNode sheet = item.get("sheet");
             int fear = item.get("fear").intValue();
             Set<String> disabled = disabled(item);
@@ -128,7 +141,7 @@ class CharacterSheetRulesParityTest {
                 assertEquals(totals.loadoutCapacity(), CharacterSheetRules.loadoutCapacity(sheet, fear, disabled));
             }
         }
-        assertTrue(legacy > 0, "the fixture's v1 sources fail visibly");
+        assertTrue(failing > 0, "the fixture's problem cases fail visibly");
     }
 
     @Test

@@ -89,12 +89,6 @@ function linkedCopy(): Record<string, unknown> {
   return { ...structuredClone(linked), id: 'linked-warrior:grant-1', until: duration, source: 'Martial Preparation', sourceActorId: 'warrior',
     sourceKey: 'feat:Martial Preparation', params: {}, linkedFrom: 'warrior:grant-1' };
 }
-/** The effect v1's host stored on every other sheet (WarriorAutomation.synchronizeDowntime). */
-function v1Grant(): Record<string, unknown> {
-  return { id: 'party-martial-preparation', name: 'Martial Preparation', kind: 'buff', until: 'manual', partyDowntimeGrant: true, sourceActorId: 'warrior',
-    source: 'Martial Preparation', text: 'Martial Preparation', actions: structuredClone(feature.automation!.actions) };
-}
-
 function recipient(effect: Record<string, unknown>): CharacterSheet {
   const c = emptyCharacter('Ally');
   c.className = 'Wizard';
@@ -109,21 +103,21 @@ function recipient(effect: Record<string, unknown>): CharacterSheet {
 
 describe('K4 a party member\'s rest', () => {
   it('lists the shared move as v1 did and gives the same Slayer Die', () => {
-    const v1 = recipient(v1Grant());
+    // v1's host copy of the grant (WarriorAutomation.synchronizeDowntime) is retired (task M2); its rest is asserted as literals.
     const v2 = recipient(linkedCopy());
     const labels = (c: CharacterSheet) => restSlots(c, 'long').map(slot => [slot.label, slot.moves.map(move => move.label)]);
-    expect(labels(v2)).toEqual(labels(v1));
     const label = 'Martial Preparation: Train together: gain a d6 Slayer Die';
+    const moves = ['Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Tend to All Wounds (clear all HP)', 'Clear All Stress',
+      'Repair All Armor', 'Work on a Project', label];
+    expect(labels(v2)).toEqual([['Move 1', moves], ['Move 2', moves]]);
     for (const kind of ['short', 'long'] as const) expect(restSlots(v2, kind)[0].moves.map(move => move.label)).toContain(label);
     const pick = (c: CharacterSheet) => [{ move: restSlots(c, 'long')[0].moves.find(move => move.label === label)!.id }, { move: '' }];
-    const r1 = resolveRest(v1, 'long', pick(v1), {}, () => 3);
     const r2 = resolveRest(v2, 'long', pick(v2), {}, () => 3);
     // A member without Slayer Dice gets the Slayer Die effect (v1's fallbackEffect); the copy is the rest's, so it stays until used.
     const effects = (c: CharacterSheet) => c.effects.filter(effect => effect.name === 'Martial Preparation: Slayer Die')
       .map(effect => [effect.name, effect.kind, effect.until, effect.text]);
-    expect(effects(v2)).toEqual(effects(v1));
-    expect(effects(v2)).toHaveLength(1);
-    expect(r2.lines.map(line => line.replace(/gained /, ''))).toEqual(r1.lines.map(line => line.replace(/gained /, '')));
+    expect(effects(v2)).toEqual([['Martial Preparation: Slayer Die', 'buff', 'manual', 'Spend this d6 Slayer Die on one attack or damage roll.']]);
+    expect(r2.lines.map(line => line.replace(/gained /, ''))).toEqual([`${label}: Martial Preparation: Slayer Die`]);
   });
 
   it('lists the move once for its owner, who holds the grant and its own copy', () => {

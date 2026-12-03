@@ -1,7 +1,7 @@
 // Task K3: Splendor's `splendorAction`. Only `sunlight` (Stunning Sunlight) converts, with primitives and no handler: a roll trigger
 // that asks for Hope, spends it, rolls both damage results and reports them. v1 resolves it on the Online Play host
 // (`OnlineSessionServer.resolveSplendorAction`, covered by `OnlineSessionServerTest.splendorSunlightV1HostRollsBothDamageCases...`,
-// which also checks v1's result against this file's fixture); the browser's v1 side is `availableRollTriggers`. `v1Host` restates
+// which also checks v1's result against this file's fixture); the browser's v1 side was `availableRollTriggers` (retired, task M2). `v1Host` restates
 // the host's code. The batches the v2 runtime builds are pinned in `k3-sunlight-batches.json`, which `AutomationBatchK3Test`
 // replays against the host. Every other kind has a named blocker (last describe).
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { availableRollTriggers, type Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from '../daggerheart/engine';
 import { v1Catalog, v1CatalogText } from '../catalog-fixtures';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from './batch';
@@ -119,25 +119,23 @@ describe('K3 conversion', () => {
 });
 
 describe('K3 browser parity: availability', () => {
-  const contexts: Array<[string, string[], number, number, number, number?]> = [
-    ['a Spellcast roll of the card with Hope', SPELLCAST, 15, 10, 3],
-    ['a critical Spellcast roll', SPELLCAST, 15, 5, 5],
-    ['a Spellcast roll with Fear', SPELLCAST, 15, 2, 3],
-    ['a Spellcast roll that met its difficulty', SPELLCAST, 15, 10, 3, 15],
-    ['a Spellcast roll that missed its difficulty', SPELLCAST, 15, 10, 3, 16],
-    ['a Spellcast reaction roll of the card', [...SPELLCAST, 'reaction'], 15, 10, 3],
-    ['a roll of another card', ['action', 'spellcast', 'card:Healing Hands'], 15, 10, 3],
-    ['a plain action roll', ['action'], 15, 10, 3],
+  // The last column is whether v1 offered it: its sheet listed the trigger (availableRollTriggers, retired in task M2) and its host
+  // accepted the roll (a Spellcast tag and no reaction tag for the card's roll).
+  const contexts: Array<[string, string[], number, number, number, number | undefined, boolean]> = [
+    ['a Spellcast roll of the card with Hope', SPELLCAST, 15, 10, 3, undefined, true],
+    ['a critical Spellcast roll', SPELLCAST, 15, 5, 5, undefined, true],
+    ['a Spellcast roll with Fear', SPELLCAST, 15, 2, 3, undefined, true],
+    ['a Spellcast roll that met its difficulty', SPELLCAST, 15, 10, 3, 15, true],
+    ['a Spellcast roll that missed its difficulty', SPELLCAST, 15, 10, 3, 16, false],
+    ['a Spellcast reaction roll of the card', [...SPELLCAST, 'reaction'], 15, 10, 3, undefined, false],
+    ['a roll of another card', ['action', 'spellcast', 'card:Healing Hands'], 15, 10, 3, undefined, false],
+    ['a plain action roll', ['action'], 15, 10, 3, undefined, false],
   ];
-  it.each(contexts)('is offered on %s exactly when v1 offers it', async (_name, tags, total, hope, fear, difficulty) => {
-    // v1's host also requires a Spellcast tag and no reaction tag for the card's roll; its sheet lists a trigger by the roll's source.
-    const hostAccepts = tags.includes('spellcast') && !tags.includes('reaction') && tags.includes(`card:${NAME}`);
-    const v1Listed = availableRollTriggers(sheet(1), { source: tags.join(','), hope, fear, total, ...difficulty !== undefined && { difficulty } })
-      .filter(item => item.source === NAME).length > 0;
+  it.each(contexts)('is offered on %s exactly when v1 offers it', async (_name, tags, total, hope, fear, difficulty, v1Offered) => {
     const c = sheet(2);
     const sources = sheetSources(c).sources;
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, posted(tags, total, hope, fear, difficulty), { actor: 'self' }, () => ({ actor: c.name }));
-    expect(views.some(view => view.source.name === NAME), 'offered by v2').toBe(v1Listed && hostAccepts);
+    expect(views.some(view => view.source.name === NAME), 'offered by v2').toBe(v1Offered);
   });
 
   it('is unavailable without Hope, where v1\'s dialog has no valid amount', async () => {

@@ -11,7 +11,7 @@ import { sourceInstances, syncAutomationState } from './automation-state';
 import type { CardPreferences } from './card-preferences';
 import { cardFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { addEffect } from './engine';
+import type { ActiveEffect } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -141,7 +141,8 @@ describe('Domain cards from the live catalog', () => {
     c.loadout = [cardFrom(cruel, c)];
     c.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
     c.traits.find(trait => trait.name === 'Agility')!.mod = 1;
-    addEffect(c, { name: 'Nimble', kind: 'buff', modifiers: [{ stat: 'trait.Agility', value: 3 }] });
+    c.effects.push({ id: 'nimble', name: 'Nimble', kind: 'buff', automation: { rules: [
+      { id: 'nimble', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'trait.Agility', value: 3 }] }] } } as unknown as ActiveEffect);
     c.activeWeapons.push({ name: 'Sword', slot: 'Primary', trait: 'Strength', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 });
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
@@ -428,7 +429,6 @@ describe('Witch controls from the live catalog', () => {
     expect(header.text()).not.toContain('Tokens');
     expect(header.text()).not.toContain('Talisman tokens');
     expect(header.text()).not.toContain('Lunar die');
-    expect(c.resources!['talisman-tokens:creator:activation']).toBe(2);
   });
 
   it('sends exactly three Commune dice to chat and spends its use only after a successful send', async () => {

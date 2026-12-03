@@ -33,7 +33,7 @@ const DM_FIELDS = ['dmManaged', 'dmUsesRemaining', 'dmUsesMax', 'dmConsumeOnRoll
 /** Task K6: the roll tags a DM effect can expire on (DmCustomEffects.ROLLS, plus the physical damage tag v1 also matches). */
 const DM_ROLLS = ['action', 'reaction', 'attack', 'spellcast', ...DAMAGE_TAGS, ...TRAITS.map(trait => `trait:${trait}`)] as const;
 /** Task Q3: effect-instance data (provenance and the Manual override's recorded deltas); see convertV1EffectInstance. */
-const INSTANCE_FIELDS = ['manualChanges', 'sourceActorId', 'sourceKey'] as const;
+const INSTANCE_FIELDS = ['manualChanges', 'sourceActorId', 'sourceKey', 'unloadedWeapon'] as const;
 
 /** Task I7: the effect v1's host stores for every `menacingReach` action (resolveWarlockAction names it so). */
 const MENACING_REACH = 'Menacing Reach';
@@ -6829,7 +6829,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     if (input.helpAlly !== undefined) return convertV1HelpEffect(value, path);
     // Task Z3: a die of a v1 dice pool.
     if (input.dicePool !== undefined) return convertV1PoolDie(input, path);
-    const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, ...definition } = input;
+    const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, unloadedWeapon, ...definition } = input;
     const instanceId = text(id, `${path}/id`);
     if (instanceId.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');
     if (source !== undefined) text(source, `${path}/source`, true);
@@ -6853,6 +6853,8 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
         changes[stat] = amount;
       }
     }
+    // Task M2: the host's Unloaded effect of a reloading weapon names the weapon both attack blockers refuse (instance data).
+    if (unloadedWeapon !== undefined) text(unloadedWeapon, `${path}/unloadedWeapon`);
     let tokenId: string | undefined;
     if (onlineCondition !== undefined) {
       const { tokenId: token, ...condition } = object(onlineCondition, `${path}/onlineCondition`);
@@ -6872,6 +6874,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
       ...sourceActorId !== undefined && { sourceActorId: sourceActorId as string },
       ...key !== undefined && { sourceKey: key },
       ...changes !== undefined && { manualChanges: changes },
+      ...unloadedWeapon !== undefined && { unloadedWeapon: unloadedWeapon as string },
       ...appliedByFullStress === true && { appliedByFullStress: true } };
   } catch (error) {
     if (!(error instanceof CatalogValidationError)) throw error;

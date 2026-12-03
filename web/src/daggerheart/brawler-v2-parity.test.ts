@@ -1,18 +1,17 @@
 // Task F2: v1/v2 parity of Brawler stances and Focus (Automation.stances, ActionDef.shiftStance, ActionDef.refocus and the
-// stance effect marker EffectDef.stance) from the real catalog entries. The v1 path is brawler.ts; the v2 path is the
-// converted source run by the generic runtime and reported by the generic surfaces, with the stance as the source's
-// `stance` mode.
+// stance effect marker EffectDef.stance) from the real catalog entries. The v1 path (brawler.ts shiftStance/refocus) was
+// retired (task M2); the expectations keep the reports and effects v1 produced as literals. The v2 path is the converted
+// source run by the generic runtime and reported by the generic surfaces, with the stance as the source's `stance` mode.
 import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
-import { convertV1Automation, convertV1Effect } from '../automation-v2/convert-v1';
+import { convertV1Automation } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import { actionReport, modeViews, sourceView } from '../automation-v2/surfaces';
 import type { Automation as V2Automation, Effect } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
-import { refocus, shiftStance } from './brawler';
 import { emptyCharacter, type CharacterSheet, type TraitName } from './data';
-import type { ActionDef, ActiveEffect, Automation, EffectDef } from './engine';
+import type { ActiveEffect, Automation } from './engine';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
@@ -33,12 +32,12 @@ function stanceFighter(): Automation {
 const focusFeature = (): Automation => catalogFeature('Focus');
 const v2 = (auto: Automation): Automation => convertV1Automation(structuredClone(auto), 'classes', '/automation') as unknown as Automation;
 
-function sheet(version: 1 | 2, setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
+function sheet(setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
   const c = emptyCharacter('Kai');
   c.mancer = { done: true };
   c.features = [
-    { source: 'Subclass foundation', name: 'Stance Fighter', text: '', automation: version === 1 ? stanceFighter() : v2(stanceFighter()) },
-    { source: 'Subclass foundation', name: 'Focus', text: '', automation: version === 1 ? focusFeature() : v2(focusFeature()) },
+    { source: 'Subclass foundation', name: 'Stance Fighter', text: '', automation: v2(stanceFighter()) },
+    { source: 'Subclass foundation', name: 'Focus', text: '', automation: v2(focusFeature()) },
   ];
   c.knownStances = ['Reliable', 'Favored', 'Aggressive'];
   c.resources = { focus: 3 };
@@ -46,12 +45,6 @@ function sheet(version: 1 | 2, setup: (c: CharacterSheet) => void = () => undefi
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
-
-const key = (name: string) => `feat:${name}`;
-const v1Action = (c: CharacterSheet, feature: string, id: string): [Automation, ActionDef] => {
-  const auto = c.features.find(f => f.name === feature)!.automation!;
-  return [auto, auto.actions!.find(action => action.id === id)!];
-};
 
 function v2Source(c: CharacterSheet, name: string): RuntimeSource {
   const { sources, problems } = sheetSources(c);
@@ -79,19 +72,27 @@ async function v2Report(c: CharacterSheet, source: string, rule: string, answers
   return { ...run, completed: run.result, report: actionReport(run.ctx, run.source, run.rule, run.result, { actor: c.name }) };
 }
 
-/** The v1 effect without its sheet-instance fields, converted like any v1 effect, for comparison with the v2 mode effect. */
-function v1EffectAsV2(c: CharacterSheet): Effect {
-  const { id: _id, source: _source, stance, until, ...definition } = c.effects.find(effect => effect.stance)! as EffectDef & { id: string; source?: string };
-  expect(stance).toBe(true);
-  expect(until).toBe('scene');
-  return convertV1Effect({ ...definition, until, ...!definition.modifiers?.length && { modifiers: undefined } }, false);
-}
-
 /** The end conditions of a converted stance's mode effect: v1's two drop rules. */
 const STANCE_ENDS: NonNullable<Effect['ends']> = [
   { event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
   { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } },
 ];
+
+/** The v1 stance effects (the catalog effect, plus Favored's chosen-trait damage modifier) as the converter writes them. */
+const roll = (on: string) => ({ type: 'roll', phase: 'before', on, activation: 'automatic', scope: 'any' });
+const STANCE_EFFECTS: Record<string, unknown> = {
+  Reliable: { key: 'Reliable', name: 'Reliable', kind: 'buff', duration: 'scene', stacking: 'replaceKey', text: 'Gain a +1 bonus to your attack rolls.',
+    automation: { rules: [{ id: 'modifiers-0', trigger: roll('attack'), steps: [{ type: 'rollModifier', value: 1 }] }] } },
+  Favored: { key: 'Favored', name: 'Favored', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
+    text: 'Gain a bonus to damage rolls equal to a trait of your choice.',
+    automation: { rules: [{ id: 'modifiers-0', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Finesse' } }] }] } },
+  Aggressive: { key: 'Aggressive', name: 'Aggressive', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
+    text: 'Gain a −1 penalty to your Evasion. On a successful attack, roll an additional damage die and discard the lowest result.',
+    automation: { rules: [
+      { id: 'damage-rules', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', extraDice: 1, dropLowest: 1 }] },
+      { id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: -1 }] },
+    ] } },
+};
 
 const withoutEnds =(effect: Effect) => { const { ends: _ends, ...rest } = effect; return rest; };
 
@@ -101,18 +102,13 @@ describe('F2 stance shift parity', () => {
     ['Favored', 'Finesse' as TraitName],
     ['Aggressive', undefined],
   ])('shifts into %s with the same cost, effect and report as v1', async (stance, trait) => {
-    const c1 = sheet(1, c => { c.level = 5; });
-    const [auto, action] = v1Action(c1, 'Stance Fighter', 'shift');
-    const lines = shiftStance(c1, key('Stance Fighter'), auto, action, stance, trait);
-
-    const c2 = sheet(2, c => { c.level = 5; });
+    const c2 = sheet(c => { c.level = 5; });
     const { completed, report } = await v2Report(c2, 'Stance Fighter', 'action-shift', [[stance], ...trait ? [[trait]] : []]);
-    expect(report).toEqual({ title: 'Stance Fighter', lines });
-    expect(c1.resources!.focus).toBe(2);
+    expect(report).toEqual({ title: 'Stance Fighter', lines: ['spent 1 Focus', `Shifted into ${stance}${trait ? ` (${trait})` : ''}`] });
     expect(completed.state.actors[sheetContext(c2).actor].effects).toHaveLength(1);
     expect(completed.operations).toContainEqual(expect.objectContaining({ type: 'spend', amount: 1 }));
     const applied = completed.operations.find(op => op.type === 'applyEffect')!.effect as unknown as Effect;
-    expect(withoutEnds(applied)).toEqual(withoutEnds(v1EffectAsV2(c1)));
+    expect(withoutEnds(applied)).toEqual(STANCE_EFFECTS[stance]);
     expect(applied.ends).toEqual(STANCE_ENDS);
     const source = Object.keys(completed.state.sources).find(k => completed.state.sources[k].modes)!;
     expect(completed.state.sources[source].modes).toEqual({ stance: { mode: stance, effect: 'effect-1' } });
@@ -122,7 +118,7 @@ describe('F2 stance shift parity', () => {
   // conditions against the damage.after and hp.marked event data, beside v1's drop rule in damage.ts
   // (`!negated && final >= 3`, or all HP marked).
   it('emits stance end conditions that hold for unnegated Severe damage and the last HP marked (G3a runs them)', async () => {
-    const c = sheet(2, c => { c.hp = { slots: 6, total: 12, on: 0 }; });
+    const c = sheet(c => { c.hp = { slots: 6, total: 12, on: 0 }; });
     const ctx = sheetContext(c, { sources: sheetSources(c).sources });
     const probe = async (index: number, event: Record<string, unknown>, hpMarked = 0) => {
       const end = STANCE_ENDS[index];
@@ -148,11 +144,7 @@ describe('F2 stance shift parity', () => {
 
   it('keeps the Otherworldly damage type choice as data rather than by the stance name', async () => {
     const setup = (c: CharacterSheet) => { c.level = 5; c.knownStances = ['Otherworldly']; };
-    const c1 = sheet(1, setup);
-    const [auto, action] = v1Action(c1, 'Stance Fighter', 'shift');
-    shiftStance(c1, key('Stance Fighter'), auto, action, 'Otherworldly');
-    expect(c1.effects[0]).toMatchObject({ name: 'Otherworldly', damageTypeChoice: true, stance: true });
-    const c2 = sheet(2, setup);
+    const c2 = sheet(setup);
     const { completed } = await v2Report(c2, 'Stance Fighter', 'action-shift', [['Otherworldly']]);
     const applied = completed.operations.find(op => op.type === 'applyEffect')!.effect as unknown as Effect;
     expect(applied.automation?.rules).toEqual([{ id: 'damage-rules', trigger: { type: 'passive' }, steps: [{ type: 'damageRules', typeChoice: true }] }]);
@@ -163,15 +155,10 @@ describe('F2 stance shift parity', () => {
     const stance = (c: CharacterSheet) => c.effects.push({ id: 'old', name: 'Reliable', kind: 'buff', until: 'scene', stance: true,
       modifiers: [{ roll: 'attack', value: 1 }], source: 'Stance Fighter' });
     const setup = (c: CharacterSheet) => { active(c); stance(c); };
-    const c1 = sheet(1, setup);
-    const [auto, action] = v1Action(c1, 'Stance Fighter', 'shift');
-    const lines = shiftStance(c1, key('Stance Fighter'), auto, action, 'Aggressive');
-    expect(c1.effects.map(effect => effect.name)).toEqual(['Aggressive']);
-
     // Task B seeds the v2 source's stance mode from the active v1 stance effect.
-    const c2 = sheet(2, setup);
+    const c2 = sheet(setup);
     const { completed, report } = await v2Report(c2, 'Stance Fighter', 'action-shift', [['Aggressive']]);
-    expect(report.lines).toEqual(lines);
+    expect(report.lines).toEqual(['spent 1 Focus', 'Shifted into Aggressive']);
     expect(completed.operations.filter(op => op.type === 'removeEffect'))
       .toEqual([expect.objectContaining({ id: 'old', key: 'Reliable', reason: 'mode changed' })]);
     expect(completed.state.actors[sheetContext(c2).actor].effects.map(effect => effect.key)).toEqual(['Aggressive']);
@@ -179,7 +166,7 @@ describe('F2 stance shift parity', () => {
 
   it('offers only known stances of the tier or below, like the v1 dialog', async () => {
     let offered: string[] = [];
-    const c2 = sheet(2, c => { c.level = 1; });
+    const c2 = sheet(c => { c.level = 1; });
     const ctx: RuntimeContext = { ...sheetContext(c2, { sources: sheetSources(c2).sources }), interactions: { choose: request => {
       offered = request.options.map(option => option.id);
       return CANCELLED;
@@ -191,32 +178,24 @@ describe('F2 stance shift parity', () => {
   });
 
   it('refuses a shift without a known stance with v1\'s message and pays nothing', async () => {
-    const c1 = sheet(1, c => { c.knownStances = []; });
-    const [auto, action] = v1Action(c1, 'Stance Fighter', 'shift');
-    expect(() => shiftStance(c1, key('Stance Fighter'), auto, action, 'Reliable')).toThrow('Choose a known stance from your tier or below.');
-    expect(c1.resources!.focus).toBe(3);
-    const c2 = sheet(2, c => { c.knownStances = []; });
+    const c2 = sheet(c => { c.knownStances = []; });
     const { result } = await runV2(c2, 'Stance Fighter', 'action-shift');
     expect(result).toMatchObject({ status: 'failed', diagnostics: [expect.objectContaining({ message: 'Choose a known stance from your tier or below.' })] });
   });
 
   it('keeps the action blocker: Focus is required, and Flow State shifts for a Stress only with the feature', async () => {
-    const c2 = sheet(2, c => { c.resources = { focus: 0 }; });
+    const c2 = sheet(c => { c.resources = { focus: 0 }; });
     const view = await sourceView(sheetContext(c2, { sources: sheetSources(c2).sources }), v2Source(c2, 'Stance Fighter'), { actor: c2.name });
     expect(view.actions.map(action => [action.text, action.blocker])).toEqual([['Shift stance (1 Focus)', 'Not enough Focus']]);
 
     const flow = (c: CharacterSheet) => c.features.push({ source: 'Subclass specialization', name: 'Flow State', text: '' });
-    const c1 = sheet(1, flow);
-    const [auto, action] = v1Action(c1, 'Stance Fighter', 'flow-shift');
-    const lines = shiftStance(c1, key('Stance Fighter'), auto, action, 'Reliable');
-    const c3 = sheet(2, flow);
+    const c3 = sheet(flow);
     const { report } = await v2Report(c3, 'Stance Fighter', 'action-flow-shift', [['Reliable']]);
-    expect(report).toEqual({ title: 'Stance Fighter', lines });
-    expect(lines[0]).toMatch(/Stress/);
+    expect(report).toEqual({ title: 'Stance Fighter', lines: ['spent 1 Stress', 'Shifted into Reliable'] });
   });
 
   it('shows the active stance on the source row and reports entering it generically without explicit wording', async () => {
-    const c2 = sheet(2, c => { c.level = 5; c.effects.push({ id: 'old', name: 'Reliable', kind: 'buff', until: 'scene', stance: true, source: 'Stance Fighter' }); });
+    const c2 = sheet(c => { c.level = 5; c.effects.push({ id: 'old', name: 'Reliable', kind: 'buff', until: 'scene', stance: true, source: 'Stance Fighter' }); });
     const source = v2Source(c2, 'Stance Fighter');
     expect(modeViews(sheetContext(c2), source)).toEqual([{ group: 'stance', mode: 'Reliable', label: 'Reliable' }]);
     const { completed, rule, ctx } = await v2Report(c2, 'Stance Fighter', 'action-shift', [['Aggressive']]);
@@ -234,15 +213,10 @@ describe('F2 Otherworldly damage type choice in the damage dialog', () => {
     c.activeWeapons = [{ name: 'Fists', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: 'd8', hands: 1, tier: 1 }];
   };
 
-  /** A sheet in the Otherworldly stance (unless `shift` is false): shifted by v1, or by the v2 run as the host stores it. */
-  async function otherworldly(version: 1 | 2, shift = true): Promise<CharacterSheet> {
-    const c = sheet(version, setup);
+  /** A sheet in the Otherworldly stance (unless `shift` is false), shifted by the v2 run as the host stores it. */
+  async function otherworldly(shift = true): Promise<CharacterSheet> {
+    const c = sheet(setup);
     if (!shift) return c;
-    if (version === 1) {
-      const [auto, action] = v1Action(c, 'Stance Fighter', 'shift');
-      shiftStance(c, key('Stance Fighter'), auto, action, 'Otherworldly');
-      return c;
-    }
     const { completed, source } = await v2Report(c, 'Stance Fighter', 'action-shift', [['Otherworldly']]);
     const op = completed.operations.find(item => item.type === 'applyEffect')!;
     const { duration, ...definition } = op.effect as unknown as Effect;
@@ -274,40 +248,33 @@ describe('F2 Otherworldly damage type choice in the damage dialog', () => {
   }
 
   it('offers the physical/magic choice while the stance is active, through the v2 damage rules (the v1 stance flag retired in M2)', async () => {
-    const v2 = await damageDialog(await otherworldly(2));
+    const v2 = await damageDialog(await otherworldly());
     // The type-choice-only rules add no damage pool, so the roll carries no damage rules either.
     expect(v2).toMatchObject({ offered: true, label: 'Fists damage (magic)' });
-    expect(await damageDialog(await otherworldly(2, false))).toMatchObject({ offered: false, label: 'Fists damage' });
+    expect(await damageDialog(await otherworldly(false))).toMatchObject({ offered: false, label: 'Fists damage' });
   });
 });
 
 describe('F2 refocus parity', () => {
+  // v1's line: `Refocused: [faces]; <highest face> Focus`, or the cleared line when no dice are rolled.
   it.each([
-    [2, [3, 5]],
-    [1, [6]],
-    [0, []],
-    [-1, []],
-  ])('sets Focus from Instinct %s d6 like v1', async (instinct, faces) => {
+    [2, [3, 5], 5, 'Refocused: [3, 5]; 5 Focus'],
+    [1, [6], 6, 'Refocused: [6]; 6 Focus'],
+    [0, [], 0, 'Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)'],
+    [-1, [], 0, 'Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)'],
+  ])('sets Focus from Instinct %s d6 like v1', async (instinct, faces, focus, line) => {
     const setup = (c: CharacterSheet) => { c.traits.find(t => t.name === 'Instinct')!.mod = instinct; c.resources = { focus: 4 }; };
-    const c1 = sheet(1, setup);
-    const [auto, action] = v1Action(c1, 'Focus', 'refocus');
-    const queue = [...faces];
-    const lines = refocus(c1, key('Focus'), auto, action, () => queue.shift()!);
-
-    const c2 = sheet(2, setup);
+    const c2 = sheet(setup);
     const { completed, report } = await v2Report(c2, 'Focus', 'action-refocus', [], faces);
-    expect(report).toEqual({ title: 'Refocus', lines });
-    expect(completed.operations).toContainEqual(expect.objectContaining({ type: 'change', operation: 'set', after: c1.resources!.focus }));
+    expect(report).toEqual({ title: 'Refocus', lines: [line] });
+    expect(completed.operations).toContainEqual(expect.objectContaining({ type: 'change', operation: 'set', after: focus }));
     expect(completed.operations).toContainEqual(expect.objectContaining({ type: 'use' }));
   });
 
-  it('is once per rest in both versions', async () => {
-    const c2 = sheet(2, c => { c.usage = { 'feat:Focus:action:refocus': { used: 1, per: 'rest' } }; });
+  it('is once per rest', async () => {
+    const c2 = sheet(c => { c.usage = { 'feat:Focus:action:refocus': { used: 1, per: 'rest' } }; });
     const view = await sourceView(sheetContext(c2, { sources: sheetSources(c2).sources }), v2Source(c2, 'Focus'), { actor: c2.name });
     expect(view.actions[0].blocker).toBeDefined();
-    const c1 = sheet(1, c => { c.usage = { 'feat:Focus:action:refocus': { used: 1, per: 'rest' } }; });
-    const [auto, action] = v1Action(c1, 'Focus', 'refocus');
-    expect(() => refocus(c1, key('Focus'), auto, action, () => 1)).toThrow('Refocus is unavailable until your next rest.');
   });
 });
 
@@ -322,28 +289,29 @@ describe('F2 reuse: a differently named stance feature', () => {
     ],
   };
 
-  function kataSheet(version: 1 | 2): CharacterSheet {
+  function kataSheet(): CharacterSheet {
     const c = emptyCharacter('Mei');
     c.mancer = { done: true };
     c.level = 5;
     c.hope.on = 4;
-    c.features = [{ source: 'Class', name: 'Kata Master', text: '', automation: version === 1 ? structuredClone(kata) : v2(kata) }];
+    c.features = [{ source: 'Class', name: 'Kata Master', text: '', automation: v2(kata) }];
     c.knownStances = ['Crane', 'Tiger'];
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
 
   it('shifts into a trait stance with its own cost and the source\'s name as the report title', async () => {
-    const c1 = kataSheet(1);
-    const auto = c1.features[0].automation!;
-    const lines = shiftStance(c1, key('Kata Master'), auto, auto.actions![0], 'Crane', 'Presence');
-    const c2 = kataSheet(2);
+    const c2 = kataSheet();
     const { report, completed, source, ctx } = await v2Report(c2, 'Kata Master', 'action-flow', [['Crane'], ['Presence']]);
-    expect(report.lines).toEqual(lines);
+    expect(report.lines).toEqual(['spent 2 Hope', 'Shifted into Crane (Presence)']);
     // v1 titles every shift "Stance Fighter"; v2 names the source, which is the same for the real feature.
     expect(report.title).toBe('Kata Master');
     const applied = completed.operations.find(op => op.type === 'applyEffect')!.effect as unknown as Effect;
-    expect(withoutEnds(applied)).toEqual(withoutEnds(v1EffectAsV2(c1)));
+    expect(withoutEnds(applied)).toEqual({ key: 'Crane', name: 'Crane', kind: 'buff', duration: 'scene', stacking: 'replaceKey',
+      text: 'Light on your feet.', automation: { rules: [
+        { id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 2 }] },
+        { id: 'modifiers-1', trigger: roll('damage'), steps: [{ type: 'rollModifier', value: { expr: 'actor.stats.traits.Presence' } }] },
+      ] } });
     const after = { ...ctx, state: completed.state };
     expect(modeViews(after, source)).toEqual([{ group: 'stance', mode: 'Crane', label: 'Crane' }]);
   });

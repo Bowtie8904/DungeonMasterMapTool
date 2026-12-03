@@ -27,8 +27,12 @@ class DruidEffectsTest {
         for (ObjectNode sheet : sheets.values()) {
             var grant = java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
                     .filter(e -> e.path("earthAuraGrant").asBoolean()).findFirst().orElseThrow();
-            assertEquals(1, grant.path("rollOptions").get(0).path("value").asInt());
-            assertFalse(grant.path("rollOptions").get(0).path("defaultOn").asBoolean());
+            // Task M2: a v2 instance whose optional before-roll rule adds +1 to Strength rolls.
+            var rule = grant.path("automation").path("rules").get(0);
+            assertEquals(1, rule.path("steps").get(0).path("value").asInt());
+            assertEquals("optional", rule.path("trigger").path("activation").asText());
+            assertEquals("trait:Strength", rule.path("trigger").path("on").asText());
+            assertFalse(grant.has("rollOptions"));
             assertFalse(grant.has("modifiers"));
         }
         DruidEffects.synchronizeEarth(sheets);

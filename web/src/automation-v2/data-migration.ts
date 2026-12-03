@@ -46,7 +46,7 @@ import { carriesOnlyCatalogLight, type CompendiumFile } from '../daggerheart/com
 import { COPY_CATEGORIES, customizedCopyConversions, type CopyConversion } from '../daggerheart/customized-copies';
 import { normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { dmEffectUses } from '../daggerheart/dm-effects';
-import { derivedStats, syncDerived, traitTotal } from '../daggerheart/engine';
+import { referenceDerivedStats, referenceSyncDerived, referenceTraitTotal } from './migration-v1-reference';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
 import { sourceInstances, syncAutomationState } from '../daggerheart/automation-state';
@@ -626,7 +626,10 @@ function effectCounter(c: CharacterSheet, effect: CharacterSheet['effects'][numb
   return declaration?.initial;
 }
 
-/** The sheet loaded as the browser loads it (references resolved, compendium refresh, state sync), then observed. */
+/**
+ * The sheet loaded as the browser loads it (references resolved, compendium refresh, state sync), then observed. The derived
+ * values come from the frozen v1-capable reference (migration-v1-reference.ts), so saved v1 data is read as v1 read it.
+ */
 export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string): Observation {
   const sheet = structuredClone(raw);
   resolveReferences(sheet, catalogs);
@@ -634,12 +637,12 @@ export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string
   const files = compendiumFiles(catalogs);
   updateCharacterAutomation(c, files);
   const problem = syncAutomationState(c);
-  syncDerived(c);
-  const d = derivedStats(c);
+  referenceSyncDerived(c);
+  const d = referenceDerivedStats(c);
   const stats: Record<string, number> = { evasion: d.evasion, armorScore: d.armorSlots, majorThreshold: d.major, severeThreshold: d.severe,
     proficiency: d.proficiency, loadoutMax: d.loadoutMax, hpSlots: c.hp.slots, hpTotal: c.hp.total, stressSlots: c.stress.slots,
     stressTotal: c.stress.total, hopeSlots: c.hope.slots, armorSlots: c.armorTrack.slots };
-  for (const trait of c.traits) stats[`trait.${trait.name}`] = traitTotal(c, trait.name);
+  for (const trait of c.traits) stats[`trait.${trait.name}`] = referenceTraitTotal(c, trait.name);
   const state: Record<string, string> = {};
   for (const [key, record] of Object.entries(c.automationState?.sources ?? {})) {
     const counters = Object.values(record.counters ?? {}).map(counter => `${counter.used}/${counter.per}`).sort();

@@ -491,20 +491,18 @@ describe('D2-c3 maintained entries completed by the damage action', () => {
 describe('D2-c3 carried items: Damage die control without the panel weapon', () => {
   const sword: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8', hands: 1, tier: 1 };
   const maximize = { rollOptions: [{ id: 'maximum', label: 'Maximize a damage die', roll: 'damage', maximizeDie: true }] } as unknown as Automation;
-  // A v1 option adds a d6 to the pool, so its dice are distinct: 3d8 from Proficiency, then 1d6.
-  const addSix = { rollOptions: [{ id: 'six', label: 'Six', roll: 'damage', dice: '1d6' }] } as unknown as Automation;
+  // (Before task M2 a v1 option added a 1d6 to the pool here; v1 options are retired, so the pool is the 3d8 from Proficiency.)
 
   async function openMaximized(buildPanelWithWeapon: boolean) {
     const { body } = installFakeDom();
     const c = character(maximize, 2);
-    c.features.push({ source: 'Class', name: 'Plain', text: '', automation: addSix });
     c.activeWeapons.push({ ...sword });
     const weapon = c.activeWeapons[0];
     const rolls: RollRequest[] = [];
     const v2 = Object.assign((tags: string[]) => v2RollPanel(c, {}, { tags, ...(buildPanelWithWeapon && { weapon }) }),
       { rollInput: (tags: string[]) => ({ tags }) });
     openRollDialog(body as unknown as HTMLElement, c, 'Sword damage', [], rollBonus(c, ['damage'], weapon),
-      request => { rolls.push(request); return true; }, () => {}, ['damage'], weapon, undefined, undefined, false, undefined, () => true,
+      request => { rolls.push(request); return true; }, () => {}, ['damage'], weapon, undefined, undefined, false, () => true,
       undefined, undefined, 0, undefined, undefined, undefined, () => true, undefined, undefined, undefined, undefined, v2);
     await settle();
     const dialog = backdrop(body)!;
@@ -520,20 +518,20 @@ describe('D2-c3 carried items: Damage die control without the panel weapon', () 
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
-    expect(rolls[0].expression).toBe('2d8+8+1d6');
+    expect(rolls[0].expression).toBe('2d8+8');
     expect(JSON.stringify(rolls[0])).not.toContain('NaN');
   });
 
   it('maximizes the chosen die when the panel has the weapon', async () => {
     const { dialog, rolls } = await openMaximized(true);
     const select = dialog.querySelectorAll('select').find(item => item.ariaLabel === 'Damage die to maximize')!;
-    expect(select.querySelectorAll('option').map(option => option.text())).toEqual(['Die 1 (d8)', 'Die 2 (d8)', 'Die 3 (d8)', 'Die 4 (d6)']);
-    select.value = '3';
+    expect(select.querySelectorAll('option').map(option => option.text())).toEqual(['Die 1 (d8)', 'Die 2 (d8)', 'Die 3 (d8)']);
+    select.value = '2';
     await select.dispatch('change');
     await settle();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
-    expect(rolls[0].expression).toBe('3d8+6');
+    expect(rolls[0].expression).toBe('2d8+8');
   });
 
   it('keeps the host-support blocker for a zero-kept damage pool: the word-boundary test is a real regex, not a stray control character', () => {

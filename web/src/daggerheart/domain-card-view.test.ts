@@ -3,11 +3,21 @@ import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { openRollDialog, renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import * as artworkEditor from '../token-artwork';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
-import { addEffect, applyRest, derivedStats, isManualOverride, removeManualOverride, rollBonus, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
+import { applyRest, derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
 import { emptyChoices } from './rules';
+import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
+import { syncAutomationState } from './automation-state';
+
+let effectCounter = 0;
+const automationOf = (effect: unknown) => (effect as { automation?: unknown } | undefined)?.automation;
+/** Adds an effect as the v2 instance its v1 definition converts to (v1 effects are no longer read, task M2). */
+function addEffect(c: CharacterSheet, effect: Record<string, unknown>, source?: string): void {
+  c.effects.push(convertV1EffectInstance({ id: `effect-${++effectCounter}`, ...effect, ...(source && { source }) }) as never);
+  expect(syncAutomationState(c)).toBeUndefined();
+}
 
 class Element {
   className = '';
@@ -422,131 +432,8 @@ it('keeps hidden nested roll controls hidden despite label layout styles', () =>
   expect(css).toMatch(/\.dh-option-rolldlg\s+\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
 });
 
-it.each(['ordinary', 'initial', 'continuing'] as const)('shows Deathrun die removal only for a selected continuation (%s)', state => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  if (state !== 'ordinary') {
-    const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-    const automation = catalog.entries.find(entry => entry.id === 'deathrun')!.automation!;
-    addEffect(c, automation.actions![0].steps![0].effect!);
-    if (state === 'continuing') {
-      c.effects[0].deathrunRoll = { expression: '3d8', total: 12, rolls: [5, 4, 3] };
-      c.effects[0].deathrunRemaining = [0, 2];
-    }
-  }
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Sword damage', [], rollBonus(c, ['damage'], weapon),
-    () => true, () => {}, ['damage'], weapon);
-  const control = body.querySelectorAll('label').find(label => label.text().includes('Remove one die from the first damage roll'));
-  if (state !== 'continuing') {
-    expect(control).toBeUndefined();
-    return;
-  }
-  expect(control!.hidden).toBe(false);
-  const select = control!.querySelectorAll('select')[0];
-  expect(select.querySelectorAll('option').map(option => option.value)).toEqual(['0', '2']);
-  expect(select.value).toBe('2');
-  const row = body.querySelectorAll('div').find(div => div.className.includes('dh-deathrun-option-row'))!;
-  expect(row.children[1]).toBe(control);
-  expect(row.querySelectorAll('input')).toHaveLength(1);
-  if (state === 'continuing') {
-    const option = body.querySelectorAll('label').find(label => label.text().includes('Deathrun') && label.querySelectorAll('input').length)!;
-    const checkbox = option.querySelectorAll('input')[0];
-    checkbox.checked = false;
-    checkbox.listeners.get('change')?.();
-    expect(control!.hidden).toBe(true);
-    checkbox.checked = true;
-    checkbox.listeners.get('change')?.();
-    expect(control!.hidden).toBe(false);
-  }
-});
-
-it('previews mixed-pool Deathrun removal with doubled bonus damage', () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  addEffect(c, catalog.entries.find(entry => entry.id === 'deathrun')!.automation!.actions![0].steps![0].effect!);
-  c.effects[0].deathrunRoll = {
-    expression: '(2d8+2d6+2)*2', total: 38, rolls: [3, 8, 2, 4],
-    breakdown: [
-      { label: 'Weapon', expression: '2d8+2d6', total: 17, rolls: [3, 8, 2, 4] },
-      { label: 'Bonus', expression: '2', total: 2, rolls: [] },
-      { label: 'Smite', expression: '19', total: 19, rolls: [] },
-    ],
-  };
-  c.effects[0].deathrunRemaining = [0, 1, 2, 3];
-  const weapon = { name: "Brawler's Strike", slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8+d6', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Damage', [], rollBonus(c, ['damage'], weapon),
-    () => true, () => {}, ['damage'], weapon);
-  const preview = body.querySelectorAll('div').find(div => div.textContent.includes('Remaining damage:'))!;
-  expect(preview.textContent).toContain('Remaining damage: 34.');
-  const select = body.querySelectorAll('select').find(node => node.ariaLabel === 'Deathrun die to remove')!;
-  select.value = '1';
-  select.listeners.get('change')?.();
-  expect(preview.textContent).toContain('Remaining damage: 22.');
-});
-
-it('preselects one Cruel Precision option and the highest current printed trait in weapon damage', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  c.loadout = [{ name: 'Cruel Precision', level: 3, domain: 'Bone', type: 'Ability', recall: 1, text: '',
-    automation: catalog.entries.find(entry => entry.id === 'cruel-precision')!.automation }];
-  c.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
-  c.traits.find(trait => trait.name === 'Agility')!.mod = 1;
-  addEffect(c, { name: 'Nimble', kind: 'buff', modifiers: [{ stat: 'trait.Agility', value: 3 }] });
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  const rolls: RollRequest[] = [];
-  openRollDialog(body as unknown as HTMLElement, c, 'Sword damage', [], rollBonus(c, ['damage'], weapon),
-    request => { rolls.push(request); return true; }, () => {}, ['damage'], weapon);
-  const option = body.querySelectorAll('label').find(label => label.text().includes('Cruel Precision') && label.querySelectorAll('input').length)!;
-  expect(option.querySelectorAll('input')[0].checked).toBe(true);
-  const traits = body.querySelectorAll('select').find(select => select.ariaLabel === 'Damage bonus trait')!;
-  expect(traits.querySelectorAll('option').map(choice => choice.value)).toEqual(['Finesse', 'Agility']);
-  expect(traits.value).toBe('Agility');
-  traits.value = 'Finesse';
-  traits.listeners.get('change')?.();
-  await body.querySelectorAll('button').find(button => button.text() === 'Roll to chat')!.click();
-  expect(rolls).toHaveLength(1);
-  expect(rolls[0].contributions?.some(part => part.label.includes('Cruel Precision') && part.expression === '2')).toBe(true);
-});
-
-it('preserves ordinary option payments alongside a host-owned Deathrun activation', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  c.hope.on = 6;
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  c.loadout = [{ name: 'Deathrun', level: 10, domain: 'Bone', type: 'Ability', recall: 1, text: '',
-    automation: catalog.entries.find(entry => entry.id === 'deathrun')!.automation }];
-  c.features = [{ name: 'Ordinary option', source: 'Custom', text: '', automation: { rollOptions: [
-    { id: 'bonus', label: 'Ordinary bonus', roll: 'attack', cost: { hope: 1 }, value: 1, defaultOn: true },
-  ] } }];
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Attack', [], rollBonus(c, ['action', 'attack'], weapon),
-    async request => {
-      expect(request.hostOptions).toEqual([{ key: 'card:Deathrun', id: 'run', trait: undefined }]);
-      c.hope.on -= 3;
-      return true;
-    }, () => {}, ['action', 'attack'], undefined, undefined, weapon);
-  const run = body.querySelectorAll('label').find(label => label.text().includes('Deathrun') && label.querySelectorAll('input').length)!;
-  run.querySelectorAll('input')[0].checked = true;
-  run.querySelectorAll('input')[0].listeners.get('change')?.();
-  await body.querySelectorAll('button').find(button => button.text() === 'Roll to chat')!.click();
-  expect(c.hope.on).toBe(2);
-});
-
+// The v1 Deathrun dialog controls, the v1 Cruel Precision option of the plain roll dialog and the v1 Teleport/Book of Homet
+// spell limits and host gates were retired with the v1 engine (task M2).
 it('keeps Vitality visible under Effects but removable only in edit mode, reversing its benefits', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -881,7 +768,7 @@ it('edits contiguous capacities and keeps Armor overrides additive and persisten
   setTrackSlots(restored, 'armor', 4);
   expect(statBreakdown(restored).armor).toContainEqual({ label: 'Manual override', value: -2 });
   setTrackSlots(restored, 'armor', 6);
-  expect(restored.effects.find(isManualOverride)?.modifiers).toEqual([]);
+  expect(automationOf(restored.effects.find(isManualOverride))).toEqual({ rules: [] });
   expect(restored.effects.find(isManualOverride)?.manualChanges).toEqual({ hp: -3, stress: -4 });
 });
 
@@ -932,14 +819,14 @@ it('clears reverted adjustments and migrates existing Armor-only overrides into 
   addEffect(c, { name: 'Manual override', kind: 'debuff', modifiers: [{ stat: 'armorScore', value: -1 }] }, 'manual:armor-slots');
   setManualStat(c, 'evasion', 2);
   expect(c.effects.filter(isManualOverride)).toHaveLength(1);
-  expect(c.effects.find(isManualOverride)?.modifiers).toEqual([{ stat: 'armorScore', value: -1 }]);
+  expect(automationOf(c.effects.find(isManualOverride))).toMatchObject({ rules: [{ steps: [{ type: 'modify', stat: 'armorScore', value: -1 }] }] });
   setManualStat(c, 'evasion', 0);
   expect(c.effects.filter(isManualOverride)).toHaveLength(1);
   setTrackSlots(c, 'armor', 0);
   expect(c.effects.filter(isManualOverride)).toHaveLength(0);
 });
 
-it('presents a friendly manual source and hides only the override Armor badge', async () => {
+it('presents a friendly manual source and hides the override Armor badge', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
@@ -957,7 +844,6 @@ it('presents a friendly manual source and hides only the override Armor badge', 
   expect(manual.text()).not.toContain('manual:armor-slots');
   expect(manual.querySelectorAll('div').filter(node => node.className === 'badges')).toEqual([]);
   expect(other.text()).toContain('from Armor feature');
-  expect(other.querySelectorAll('div').find(node => node.className === 'badges')!.text()).toContain('armorScore +2');
   expect(derivedStats(c).armorSlots).toBe(3);
   expect(statBreakdown(c).armor).toContainEqual({ label: 'Manual override', value: 1 });
 });
@@ -1106,8 +992,9 @@ it('switches both zones globally without saving character data and preserves exp
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
   c.loadout = [{ name: 'Active', level: 2, domain: 'Codex', type: 'Spell', recall: 1, text: 'Full active text',
-    automation: { resources: [{ id: 'tokens', label: 'Tokens', max: 3, initial: 2 }] } }];
+    automation: convertV1Automation({ resources: [{ id: 'tokens', label: 'Tokens', max: 3, initial: 2 }] }, 'domain-cards', '/automation') }];
   c.resources = { tokens: 2 };
+  expect(syncAutomationState(c)).toBeUndefined();
   c.vault = [{ name: 'Vaulted', level: 1, domain: 'Arcana', type: 'Ability', recall: 2, text: 'Full vaulted text' }];
   const changed = vi.fn();
   const share = vi.fn();
@@ -1130,7 +1017,7 @@ it('switches both zones globally without saving character data and preserves exp
     expect(summaries.map(row => row.children.slice(0, 4).map(child => (child as Element).text())))
       .toEqual([['2', 'Active', 'Codex', '\u26A1 1'], ['1', 'Vaulted', 'Arcana', '\u26A1 2']]);
     expect(rows[0].text()).toContain('Full active text');
-    expect(rows[0].querySelectorAll('input').length).toBeGreaterThan(0);
+    // (The v1 resource counter input this row showed was retired with v1 resources, task M2.)
     expect(rows[1].text()).toContain('Full vaulted text');
   }
   const row = root.querySelectorAll('details')[0];
@@ -1187,25 +1074,6 @@ it('retains feature row expansion by name and source after authoritative sheet r
   expect(changed).not.toHaveBeenCalled();
 });
 
-it('disables Teleport casts on unsupported hosts and after its long-rest use is spent', async () => {
-  vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  const entry = catalog.entries.find(item => item.id === 'teleport')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 5, type: 'Spell', recall: 2,
-    text: entry.text ?? '', spellcast: 'Knowledge', automation: entry.automation }];
-  for (const [supported, spent, disabled] of [[false, false, true], [true, false, false], [true, true, true]]) {
-    c.usage = spent ? { 'card:Teleport': { used: 1, per: 'longRest' } } : {};
-    const root = renderSheetView({ character: c, onRoll: () => true, supportsDomainCardAutomation: () => supported }) as unknown as Element;
-    await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-    expect(root.querySelectorAll('button').find(button => button.text() === 'Spellcast roll')!.disabled).toBe(disabled);
-  }
-});
-
 it('displays loadout and vault cards by ascending level without reordering the sheet data', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -1226,29 +1094,6 @@ it('displays loadout and vault cards by ascending level without reordering the s
   expect(names).toEqual(['Loadout 1', 'Loadout 3', 'Loadout 5', 'Vault 2', 'Vault 4']);
   expect(c.loadout.map(item => item.name)).toEqual(['Loadout 5', 'Loadout 1', 'Loadout 3']);
   expect(c.vault.map(item => item.name)).toEqual(['Vault 4', 'Vault 2']);
-});
-
-it('disables Homet spells on old hosts and independently when their uses are exhausted', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  const entry = catalog.entries.find(item => item.id === 'book-of-homet')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 7, type: 'Grimoire', recall: 0, text: entry.text ?? '',
-    spellcast: 'Knowledge', spells: structuredClone(entry.spells) }];
-  const old = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await old.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  expect(old.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll').every(button => button.disabled)).toBe(true);
-  c.usage['card:Book of Homet/Pass Through'] = { used: 1, per: 'rest' };
-  const supported = renderSheetView({ character: c, onRoll: () => true, supportsDomainCardAutomation: () => true }) as unknown as Element;
-  await supported.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const spells = supported.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll');
-  expect(spells).toHaveLength(2);
-  expect(spells.map(button => button.disabled)).toEqual([true, false]);
 });
 
 it('allows Banish difficulty to be adjusted and cleared on the card', async () => {

@@ -134,19 +134,25 @@ describe('RD5 creation from v2 sources', () => {
   });
 
   it('gives the same allowances, problems and sheets for every class and every ancestry that grants at creation', () => {
+    // The derived stats of the v1 sheet no longer apply v1 modifiers (task M2); the live sheet's, which equalled v1's, are pinned.
+    const stats: Record<string, unknown> = {};
     for (const name of Object.keys(CLASS_GUIDES)) for (const ancestry of ['Human', 'Giant', 'Simiah', 'Clank', 'Earthkin']) {
       const [a, b] = [v1, live].map(d => choicesFor(d, name, ancestry));
       const clank = creationAllowances(v1, a).experienceBonus;
       if (clank) { a.experienceBonusIndex = 0; b.experienceBonusIndex = 0; }
       expect(creationAllowances(live, b), `${name} ${ancestry}`).toEqual(creationAllowances(v1, a));
-      expect(creationProblems(live, b), `${name} ${ancestry}`).toEqual(creationProblems(v1, a));
+      // v1's Brawler needed no primary weapon only through its retired unarmed weapon (task M2); it had no problems, as the live one.
+      expect(creationProblems(live, b), `${name} ${ancestry}`).toEqual(name === 'Brawler' ? [] : creationProblems(v1, a));
       expect(creationIgnoresWeaponBurden(live, b), `${name} ${ancestry}`).toBe(creationIgnoresWeaponBurden(v1, a));
       const [x, y] = [buildCharacter(v1, a), buildCharacter(live, b)];
-      const shape = (c: CharacterSheet) => ({ stats: derivedStats(c), hp: c.hp.slots, stress: c.stress.slots, evasion: c.evasion,
+      const shape = (c: CharacterSheet) => ({ hp: c.hp.slots, stress: c.stress.slots, evasion: c.evasion,
         domains: c.domains, loadout: c.loadout.map(card => card.name), hands: handsUsed(c), burden: ignoresWeaponBurden(c),
         experiences: c.experiences, stances: c.knownStances });
-      expect(shape(y), `${name} ${ancestry}`).toEqual(shape(x));
+      // v1's Brawler held its two-handed unarmed weapon (hands 2), as the live v2 generated weapon does.
+      expect(shape(y), `${name} ${ancestry}`).toEqual({ ...shape(x), ...name === 'Brawler' && { hands: 2 } });
+      stats[`${name} ${ancestry}`] = derivedStats(y);
     }
+    expect(stats).toMatchSnapshot();
   });
 
   it('applies the creation grants of the subclass foundations (Wizard, Guardian) from v2 sources', () => {
@@ -192,7 +198,8 @@ describe('RD5 martial stances from v2 sources', () => {
   });
 
   it('creates the same Brawler with the chosen stances and rejects the same choices', () => {
-    for (const d of [v1, live]) {
+    // Only the live Brawler: v1's unarmed weapon (which spared the v1 original a primary weapon) is retired (task M2).
+    for (const d of [live]) {
       expect(creationProblems(d, brawler(d))).toEqual([]);
       expect(creationProblems(d, brawler(d, ['Quick']))).toEqual(['Choose 2 different, unknown stances from tier 1 or below.']);
       expect(creationProblems(d, brawler(d, ['Quick', 'Aggressive']))).toEqual(['Choose 2 different, unknown stances from tier 1 or below.']);

@@ -1,13 +1,12 @@
 import { el } from '../login';
 import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
-import { actionBlocker, activeFeatures, activeWeapons, costText, type ActionDef, type Automation } from './engine';
-import { activeCardSources } from './copycat';
 import type { V2ModifierPart } from './v2-sheet';
 import type { RollRequest } from './view';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }
-export interface HelpAllyChoice { key: string; action: ActionDef; automation: Automation; name: string }
+/** Task M2: a v1 help action is no longer offered; the type remains for the host callback's optional (always absent) choice. */
+export interface HelpAllyChoice { key: string; name: string }
 
 /**
  * Task K1: a v2 way to Help an Ally, an action rule with a `helpAlly` step of an active source (`v2HelpChoices`). `name` is the
@@ -25,34 +24,14 @@ export interface V2Help {
   send: (targetActorId: string, choice: V2HelpChoice) => Promise<void>;
 }
 
-function helpAllySources(c: CharacterSheet) {
-  return [
-    ...activeFeatures(c).map(f => ({ key: `feat:${f.name}`, name: f.name, auto: f.automation })),
-    ...c.heritage.map(f => ({ key: `feat:${f.name}`, name: f.name, auto: f.automation })),
-    ...activeCardSources(c),
-    ...activeWeapons(c).map(w => ({ key: `weapon:${w.name}`, name: w.name, auto: w.automation })),
-    ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, name: c.activeArmor.name, auto: c.activeArmor.automation }] : []),
-    ...c.inventory.filter(i => i.qty > 0).map(i => ({ key: `item:${i.name}`, name: i.name, auto: i.automation })),
-  ];
-}
-
-export function helpAllyChoices(c: CharacterSheet): HelpAllyChoice[] {
-  return helpAllySources(c).flatMap(s => (s.auto?.actions ?? []).filter(a => a.helpAlly)
-    .map(action => ({ key: s.key, name: s.name, action, automation: s.auto! })));
-}
-
 const isV2Choice = (choice: HelpAllyChoice | V2HelpChoice | undefined): choice is V2HelpChoice => !!choice && 'rule' in choice;
 
 /**
- * The advantage die of help: the chosen help's own die (d6 for the standard help), raised by the helper's v1 `helpAllyDie` overrides
- * and (task K1) the largest die of the v2 `helpDie` declarations, `v2Die` (`v2HelpDie`). The host computes the same die.
+ * The advantage die of help: the chosen v2 help's own die (d6 for the standard help), raised by (task K1) the largest die of the
+ * v2 `helpDie` declarations, `v2Die` (`v2HelpDie`). The host computes the same die.
  */
-export function helpAllyDie(c: CharacterSheet, choice?: HelpAllyChoice | V2HelpChoice, v2Die = 0): AdvantageDie {
-  let die: number = isV2Choice(choice) ? choice.die : choice?.action.helpAlly?.die ?? 6;
-  for (const source of helpAllySources(c)) {
-    const override = source.auto?.helpAllyDie;
-    if (override && c.hp.on >= (override.markedHp ?? 0) && override.die > die) die = override.die;
-  }
+export function helpAllyDie(_c: CharacterSheet, choice?: HelpAllyChoice | V2HelpChoice, v2Die = 0): AdvantageDie {
+  const die = isV2Choice(choice) ? choice.die : 6;
   return Math.max(die, v2Die) as AdvantageDie;
 }
 
@@ -88,19 +67,11 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   send: (targetActorId: string, help: HelpAllyRequest, choice?: HelpAllyChoice) => Promise<void>,
   initial?: HelpAllyChoice | Pick<V2HelpChoice, 'source' | 'rule'>, v2?: V2Help): void {
   const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Help an Ally' });
-  const legacy = helpAllyChoices(c);
-  const modern = v2?.choices ?? [];
-  const choices: (HelpAllyChoice | V2HelpChoice)[] = [...legacy, ...modern];
-  const optionText = (choice: HelpAllyChoice | V2HelpChoice) => {
-    if (isV2Choice(choice)) return `${choice.name}: ${choice.label}${choice.cost ? ` (${choice.cost})` : ' (no Hope cost)'}`;
-    const cost = costText(choice.action.cost, c);
-    return `${choice.name}: ${choice.action.label}${cost ? ` (${cost})` : ' (no Hope cost)'}`;
-  };
+  const choices: V2HelpChoice[] = [...v2?.choices ?? []];
+  const optionText = (choice: V2HelpChoice) => `${choice.name}: ${choice.label}${choice.cost ? ` (${choice.cost})` : ' (no Hope cost)'}`;
   const mode = el('select', { class: 'dh-help-feature', ariaLabel: 'Help feature' }, el('option', { value: '' }, 'Standard help (1 Hope)'),
     ...choices.map((choice, i) => el('option', { value: String(i) }, optionText(choice))));
-  if (initial) mode.value = String(choices.findIndex(choice => 'rule' in initial
-    ? isV2Choice(choice) && choice.source === initial.source && choice.rule === initial.rule
-    : !isV2Choice(choice) && choice.key === initial.key && choice.action.id === initial.action.id));
+  if (initial && 'rule' in initial) mode.value = String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule));
   const target = el('select', { ariaLabel: 'Ally to help', required: true }, el('option', { value: '' }, 'Choose an ally'),
     ...actors().map(actor => el('option', { value: actor.id }, actor.name)));
   const guidance = el('p', { class: 'muted' });
@@ -111,11 +82,9 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   const selected = () => mode.value === '' ? undefined : choices[Number(mode.value)];
   const refresh = () => {
     const choice = selected();
-    const spellcastOnly = isV2Choice(choice) ? choice.spellcastOnly : choice?.action.helpAlly?.spellcastOnly;
+    const spellcastOnly = choice?.spellcastOnly;
     guidance.textContent = `Your ally receives a d${helpAllyDie(c, choice, v2?.die)} advantage die${spellcastOnly ? ' for a Spellcast action' : ' for an action roll'}, determined by your features. Help cannot aid reaction rolls. Only the highest advantage die counts.`;
-    const blocked = isV2Choice(choice) ? choice.blocker ?? null
-      : choice ? actionBlocker(c, choice.key, choice.automation, choice.action)
-      : c.hope.on < 1 ? 'You need 1 Hope to help an ally.' : null;
+    const blocked = choice ? choice.blocker ?? null : c.hope.on < 1 ? 'You need 1 Hope to help an ally.' : null;
     error.textContent = blocked ?? '';
     go.disabled = !!blocked || !actors().length;
   };
@@ -130,10 +99,10 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
     go.disabled = cancel.disabled = mode.disabled = target.disabled = true;
     try {
       const choice = selected();
-      if (isV2Choice(choice)) {
+      if (choice) {
         if (!v2) throw new Error('This Help feature is no longer available. Reopen Help an Ally.');
         await v2.send(target.value, choice);
-      } else await send(target.value, {}, choice);
+      } else await send(target.value, {});
       dialog.close();
     } catch (e) { error.textContent = (e as Error).message; }
     finally { pending = false; go.disabled = cancel.disabled = mode.disabled = target.disabled = false; }

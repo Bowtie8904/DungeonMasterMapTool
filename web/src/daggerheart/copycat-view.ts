@@ -2,17 +2,6 @@ import { el } from '../login';
 import type { CharacterSheet } from './data';
 import { copycatCost, fetchCopycatCandidates, type CopycatCandidate } from './copycat';
 import { rich } from './rich';
-import { useSheetAction, type SheetSave } from './persist';
-
-export async function openCopycat(c: CharacterSheet, actorId: string, key: string, actionId: string,
-  save: { flush: () => Promise<void>; refresh: () => Promise<void>; action?: SheetSave['action'] }): Promise<void> {
-  await save.flush();
-  const candidates = await fetchCopycatCandidates(actorId);
-  await chooseCopycatCard(c, candidates, async candidate => {
-    await save.flush();
-    await useSheetAction(save, { actorId, key, actionId, copyActorId: candidate.actorId, copyCardName: candidate.card.name });
-  });
-}
 
 /** Task J3: the card the player picks for a v2 `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
 export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLevel: number): Promise<CopycatCandidate | undefined> {

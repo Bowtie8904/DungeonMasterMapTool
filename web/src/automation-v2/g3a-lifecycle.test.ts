@@ -7,8 +7,8 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { applyDamage, availableMitigations, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import {
-  availableRollOptions, commitRollOptions, runActionDetailed, syncEffectDependencies, syncResources,
-  type ActionDef, type ActiveEffect, type Automation as V1Automation,
+  syncEffectDependencies, syncResources,
+  type ActiveEffect, type Automation as V1Automation,
 } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { convertV1Automation, convertV1Effect } from './convert-v1';
@@ -34,8 +34,8 @@ function sheet(): CharacterSheet {
 const v2 = (automation: V1Automation, category: Parameters<typeof convertV1Automation>[1] = 'consumables') =>
   convertV1Automation(structuredClone(automation), category, '/automation') as unknown as V1Automation;
 
-function carry(c: CharacterSheet, item: Entry, version: 1 | 2): InventoryItem {
-  const row: InventoryItem = { name: item.name, type: 'consumable', qty: 2, automation: version === 1 ? item.automation! : v2(item.automation!) };
+function carry(c: CharacterSheet, item: Entry): InventoryItem {
+  const row: InventoryItem = { name: item.name, type: 'consumable', qty: 2, automation: v2(item.automation!) };
   c.inventory.push(row);
   syncResources(c);
   expect(syncAutomationState(c)).toBeUndefined();
@@ -77,11 +77,6 @@ async function run(c: CharacterSheet, name: string, rule: string, event?: Record
   if (result.status !== 'completed') throw new Error(JSON.stringify(result));
   commit(c, src, result.operations, result.state);
   return result;
-}
-
-function useV1(c: CharacterSheet, item: InventoryItem, id = 'use'): void {
-  const action = item.automation!.actions!.find((a: ActionDef) => a.id === id)!;
-  runActionDetailed(c, `item:${item.name}`, item.automation!, action, item.name);
 }
 
 function damage(c: CharacterSheet, amount: number, type: 'physical' | 'magic' = 'physical'): void {
@@ -165,27 +160,24 @@ describe('G3a conversion of v1 effect lifecycle fields', () => {
   });
 });
 
+// The kept/ended outcomes below are the ones v1's effect end flags gave (v1 is retired, task M2).
 describe('G3a damage.after and hp.marked parity (browser damage application)', () => {
-  async function both(file: string, id: string, rule: string, hit: (c: CharacterSheet) => void, effect: string) {
+  async function applied(file: string, id: string, rule: string, hit: (c: CharacterSheet) => void, effect: string) {
     const item = entry(file, id);
-    const c1 = sheet();
-    useV1(c1, carry(c1, item, 1));
     const c2 = sheet();
-    carry(c2, item, 2);
+    carry(c2, item);
     await run(c2, item.name, rule);
-    expect(names(c1)).toContain(effect);
     expect(names(c2)).toContain(effect);
-    hit(c1);
     hit(c2);
-    return [names(c1).includes(effect), names(c2).includes(effect)];
+    return names(c2).includes(effect);
   }
 
   it.each([
     ['marking HP ends it', 3, false],
     ['no damage keeps it', 0, true],
   ])('Potion of Vigilance (endOnMarkedHp): %s', async (_name, amount, kept) => {
-    expect(await both('consumables', 'potion-of-vigilance', 'action-use', c => { if (amount) damage(c, amount); }, 'Potion of Vigilance'))
-      .toEqual([kept, kept]);
+    expect(await applied('consumables', 'potion-of-vigilance', 'action-use', c => { if (amount) damage(c, amount); }, 'Potion of Vigilance'))
+      .toBe(kept);
   });
 
   it.each([
@@ -193,34 +185,27 @@ describe('G3a damage.after and hp.marked parity (browser damage application)', (
     ['Severe damage ends it', 30, false],
   ])('Winter Wolf Cloak (endAfterIncomingDamage) and Glyph (endOnDamage 3): %s', async (_name, amount, keptGlyph) => {
     // The cloak ends on any damage taken; the glyph only on Severe damage.
-    expect(await both('items', 'winter-wolf-cloak', 'action-use', c => damage(c, amount), 'Winter Wolf Cloak')).toEqual([false, false]);
+    expect(await applied('items', 'winter-wolf-cloak', 'action-use', c => damage(c, amount), 'Winter Wolf Cloak')).toBe(false);
     const glyph = entry('domain-cards', 'glyph-of-hemorrhaging');
-    const c1 = sheet();
-    c1.loadout = [{ name: glyph.name, domain: 'Blood', level: 1, recall: 0, type: 'Spell', text: '', automation: glyph.automation } as never];
     const c2 = sheet();
     c2.loadout = [{ name: glyph.name, domain: 'Blood', level: 1, recall: 0, type: 'Spell', text: '', automation: v2(glyph.automation!, 'domain-cards') } as never];
     expect(syncAutomationState(c2)).toBeUndefined();
     const definition = glyph.automation!.conditionalRollTriggers!.find(t => t.id === 'cast')!.steps![0].effect!;
-    c1.effects.push({ ...structuredClone(definition), id: 'glyph' } as ActiveEffect);
     const converted = convertV1Effect(definition, false);
     const { duration, ...stored } = converted;
     c2.effects.push({ ...stored, id: 'glyph', until: duration, source: glyph.name } as unknown as ActiveEffect);
-    damage(c1, amount);
     damage(c2, amount);
-    expect([names(c1).includes('Glyph of Hemorrhaging'), names(c2).includes('Glyph of Hemorrhaging')]).toEqual([keptGlyph, keptGlyph]);
+    expect(names(c2).includes('Glyph of Hemorrhaging')).toBe(keptGlyph);
   });
 
   it('counts the HP of one hit for endOnMarkedHpCount and reports a negated hit as no damage', () => {
     const effect = { name: 'Vital Ward', kind: 'buff', until: 'manual', endOnMarkedHpCount: 2 } as const;
     for (const [hp, kept] of [[3, true], [10, false]] as const) {
-      const c1 = sheet();
-      c1.effects.push({ ...effect, id: 'ward' } as ActiveEffect);
       const c2 = sheet();
       const { duration, ...stored } = convertV1Effect(effect, false);
       c2.effects.push({ ...stored, id: 'ward', until: duration } as unknown as ActiveEffect);
-      damage(c1, hp);
       damage(c2, hp);
-      expect([names(c1).includes('Vital Ward'), names(c2).includes('Vital Ward')]).toEqual([kept, kept]);
+      expect(names(c2).includes('Vital Ward')).toBe(kept);
     }
     const c = sheet();
     const { duration, ...stored } = convertV1Effect({ name: 'Glyph', kind: 'buff', endOnDamage: 3 }, false);
@@ -231,30 +216,24 @@ describe('G3a damage.after and hp.marked parity (browser damage application)', (
   });
 
   it('runs the converted Brawler stance end conditions (F2) like v1\'s stance drop rule', () => {
-    const stance = (version: 1 | 2) => {
+    const stance = () => {
       const c = sheet();
       c.hp = { slots: 6, total: 12, on: 0 };
       const ends = [{ event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
         { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } }];
-      c.effects.push((version === 1 ? { id: 's', name: 'Reliable', kind: 'buff', until: 'scene', stance: true }
-        : { id: 's', key: 'Reliable', name: 'Reliable', kind: 'buff', until: 'scene', stacking: 'replaceKey', ends }) as unknown as ActiveEffect);
+      c.effects.push({ id: 's', key: 'Reliable', name: 'Reliable', kind: 'buff', until: 'scene', stacking: 'replaceKey', ends } as unknown as ActiveEffect);
       return c;
     };
     for (const [amount, kept] of [[3, true], [30, false]] as const) {
-      const c1 = stance(1);
-      const c2 = stance(2);
-      damage(c1, amount);
+      const c2 = stance();
       damage(c2, amount);
-      expect([names(c1).includes('Reliable'), names(c2).includes('Reliable')]).toEqual([kept, kept]);
+      expect(names(c2).includes('Reliable')).toBe(kept);
     }
     // Marking the last HP ends it too.
-    const c1 = stance(1);
-    c1.hp.on = 5;
-    const c2 = stance(2);
+    const c2 = stance();
     c2.hp.on = 5;
-    damage(c1, 3);
     damage(c2, 3);
-    expect([names(c1), names(c2)]).toEqual([[], []]);
+    expect(names(c2)).toEqual([]);
   });
 
   it('keeps an effect whose condition cannot be evaluated and says so', () => {
@@ -281,33 +260,24 @@ describe('G3a damage.after and hp.marked parity (browser damage application)', (
 describe('G3a state settling parity (tokenResource, requiresEffect, whileEffect)', () => {
   it('Uncanny Disguise ends after its last token is spent, as v1', async () => {
     const card = entry('domain-cards', 'uncanny-disguise');
-    const setup = (version: 1 | 2) => {
-      const c = sheet();
-      c.traits.find(t => t.spellcast)!.mod = 1;
-      c.loadout = [{ name: card.name, domain: 'Midnight', level: 1, recall: 0, type: 'Spell', text: '',
-        automation: version === 1 ? card.automation : v2(card.automation!, 'domain-cards') } as never];
-      syncResources(c);
-      expect(syncAutomationState(c)).toBeUndefined();
-      return c;
-    };
-    const c1 = setup(1);
-    runActionDetailed(c1, `card:${card.name}`, card.automation!, card.automation!.actions![0], card.name);
-    const c2 = setup(2);
+    const c2 = sheet();
+    c2.traits.find(t => t.spellcast)!.mod = 1;
+    c2.loadout = [{ name: card.name, domain: 'Midnight', level: 1, recall: 0, type: 'Spell', text: '', automation: v2(card.automation!, 'domain-cards') } as never];
+    syncResources(c2);
+    expect(syncAutomationState(c2)).toBeUndefined();
     await run(c2, card.name, 'action-cast');
-    expect(c1.resources!.disguise).toBe(c2.resources!.disguise);
     expect(names(c2)).toEqual(['Uncanny Disguise']);
     syncEffectDependencies(c2);
     expect(names(c2)).toEqual(['Uncanny Disguise']);
-    // Spend the tokens: v1 through its option, v2 through the effect's converted option.
-    const tokens = c1.resources!.disguise;
+    // Spend the tokens through the effect's converted option; the effect lasts until the last one.
+    const tokens = c2.resources!.disguise;
+    expect(tokens).toBeGreaterThan(0);
     for (let i = 0; i < tokens; i++) {
-      commitRollOptions(c1, availableRollOptions(c1, ['action']).filter(option => option.option.id === 'act'), false, ['action']);
       const event = sheetRollEvent(c2, { tags: ['action'] });
       await run(c2, 'Uncanny Disguise', 'option-act', { roll: event.roll });
       syncEffectDependencies(c2);
-      expect([c1.resources!.disguise, names(c1)]).toEqual([c2.resources!.disguise, names(c2)]);
+      expect([c2.resources!.disguise, names(c2)]).toEqual([tokens - i - 1, i < tokens - 1 ? ['Uncanny Disguise'] : []]);
     }
-    expect(names(c2)).toEqual([]);
   });
 
   it('ends an effect that requires another when that one ends, in turn', () => {
@@ -334,35 +304,21 @@ describe('G3a state settling parity (tokenResource, requiresEffect, whileEffect)
 
   it('Walk Between Worlds tokens read 0 while its effect is absent, as v1 (whileEffect)', async () => {
     const hedge = entry('classes', 'witch-hedge-specialization');
-    const setup = (version: 1 | 2) => {
-      const c = sheet();
-      c.features = hedge.features!.map(feature => ({ source: 'Subclass', name: feature.name, text: '',
-        automation: version === 1 ? feature.automation : v2(feature.automation, 'classes') }));
-      c.resources = { 'walk-between-worlds': 3 };
-      expect(syncAutomationState(c)).toBeUndefined();
-      return c;
-    };
-    const c1 = setup(1);
-    const c2 = setup(2);
-    syncResources(c1);
+    const c2 = sheet();
+    c2.features = hedge.features!.map(feature => ({ source: 'Subclass', name: feature.name, text: '', automation: v2(feature.automation!, 'classes') }));
+    c2.resources = { 'walk-between-worlds': 3 };
+    expect(syncAutomationState(c2)).toBeUndefined();
     syncEffectDependencies(c2);
-    expect([c1.resources!['walk-between-worlds'], c2.resources!['walk-between-worlds']]).toEqual([0, 0]);
-    // With the effect active and tokens on the card, both keep them; spending the last token ends the effect.
-    for (const c of [c1, c2]) {
-      c.resources!['walk-between-worlds'] = 1;
-      c.effects.push((c === c1 ? { id: 'w', name: 'Walk Between Worlds', kind: 'buff', until: 'scene', tokenResource: 'walk-between-worlds' }
-        : (() => { const { duration, ...stored } = convertV1Effect({ name: 'Walk Between Worlds', kind: 'buff', until: 'scene', tokenResource: 'walk-between-worlds' }, false);
-          return { ...stored, id: 'w', until: duration }; })()) as unknown as ActiveEffect);
-    }
-    syncResources(c1);
+    expect(c2.resources!['walk-between-worlds']).toBe(0);
+    // With the effect active and tokens on the card, it keeps them; spending the last token ends the effect.
+    c2.resources!['walk-between-worlds'] = 1;
+    const { duration, ...stored } = convertV1Effect({ name: 'Walk Between Worlds', kind: 'buff', until: 'scene', tokenResource: 'walk-between-worlds' }, false);
+    c2.effects.push({ ...stored, id: 'w', until: duration } as unknown as ActiveEffect);
     syncEffectDependencies(c2);
-    expect([c1.resources!['walk-between-worlds'], c2.resources!['walk-between-worlds'], names(c1), names(c2)])
-      .toEqual([1, 1, ['Walk Between Worlds'], ['Walk Between Worlds']]);
-    c1.resources!['walk-between-worlds'] = 0;
+    expect([c2.resources!['walk-between-worlds'], names(c2)]).toEqual([1, ['Walk Between Worlds']]);
     c2.resources!['walk-between-worlds'] = 0;
-    syncEffectDependencies(c1);
     syncEffectDependencies(c2);
-    expect([names(c1), names(c2)]).toEqual([[], []]);
+    expect(names(c2)).toEqual([]);
   });
 });
 
@@ -394,14 +350,8 @@ describe('G3a resource while conditions (mirrored on the host)', () => {
 describe('G3a prepared modifiers (Modifier.consume)', () => {
   it('Stride Potion: the drunk potion is a ticked free "prepared" row that the roll uses up, as v1', async () => {
     const potion = entry('consumables', 'stride-potion');
-    const c1 = sheet();
-    const item1 = carry(c1, potion, 1);
-    useV1(c1, item1);
-    const prepared = availableRollOptions(c1, ['action', 'trait:Agility']).filter(option => option.prepared);
-    expect(prepared.map(option => [option.source, option.option.label, option.active])).toEqual([['Next Agility Roll +1', 'prepared', true]]);
-
     const c2 = sheet();
-    carry(c2, potion, 2);
+    carry(c2, potion);
     await run(c2, potion.name, 'action-use');
     expect(names(c2)).toEqual(['Next Agility Roll +1']);
     const ctx = sheetContext(c2, { sources: sheetSources(c2).sources });
@@ -416,8 +366,7 @@ describe('G3a prepared modifiers (Modifier.consume)', () => {
     expect((await rollOptionViews(ctx, sheetSources(c2).sources, other.roll, other.meta, () => ({ actor: c2.name })))
       .some(view => view.rule.id === 'prepared-0')).toBe(false);
 
-    commitRollOptions(c1, prepared, false, ['action', 'trait:Agility']);
     await run(c2, 'Next Agility Roll +1', 'prepared-0', { roll: event.roll });
-    expect([names(c1), names(c2)]).toEqual([[], []]);
+    expect(names(c2)).toEqual([]);
   });
 });

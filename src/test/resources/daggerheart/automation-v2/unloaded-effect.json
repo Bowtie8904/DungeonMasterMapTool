@@ -1,0 +1,89 @@
+{
+  "effect": {
+    "id": "reload-1",
+    "key": "Blunderbuss: Unloaded",
+    "name": "Blunderbuss: Unloaded",
+    "kind": "debuff",
+    "stacking": "replaceKey",
+    "text": "You must mark a Stress to reload Blunderbuss before you can fire it again.",
+    "automation": {
+      "rules": [
+        {
+          "id": "action-reload",
+          "label": "Reload",
+          "trigger": {
+            "type": "action"
+          },
+          "steps": [
+            {
+              "type": "spend",
+              "resource": {
+                "track": "stress"
+              },
+              "amount": 1
+            },
+            {
+              "type": "removeEffect",
+              "self": true
+            }
+          ]
+        }
+      ]
+    },
+    "until": "manual",
+    "unloadedWeapon": "Blunderbuss",
+    "source": "Blunderbuss"
+  },
+  "request": {
+    "version": 1,
+    "actorId": "gunner",
+    "source": {
+      "key": "effect:reload-1",
+      "name": "Blunderbuss: Unloaded"
+    },
+    "rule": "action-reload",
+    "sources": {
+      "effect:reload-1": {
+        "expected": null,
+        "kind": "effect",
+        "name": "Blunderbuss: Unloaded"
+      }
+    },
+    "operations": [
+      {
+        "type": "spend",
+        "resource": {
+          "resource": {
+            "actor": "gunner",
+            "track": "stress"
+          }
+        },
+        "amount": 1,
+        "before": 0,
+        "after": 1
+      },
+      {
+        "type": "removeEffect",
+        "holder": "gunner",
+        "id": "reload-1",
+        "key": "Blunderbuss: Unloaded",
+        "reason": "removed"
+      }
+    ],
+    "label": "Reload",
+    "reports": [
+      {
+        "title": "Blunderbuss: Unloaded - Reload",
+        "lines": [
+          "spent 1 Stress",
+          "ended Blunderbuss: Unloaded"
+        ],
+        "rollSource": {
+          "name": "Blunderbuss: Unloaded",
+          "text": "You must mark a Stress to reload Blunderbuss before you can fire it again.",
+          "source": "Active effect"
+        }
+      }
+    ]
+  }
+}

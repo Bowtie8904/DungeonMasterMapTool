@@ -1,8 +1,8 @@
 // Task J4: card vaulting (`moveCard`) and chosen effects. v1's Sorcerer Channel Raw Power (sorcerer.ts `channelRawPower`), Transcendence
 // (`chooseActionEffects`), the Codex swap (view.ts), Counterspell's `vaultSource` and the Vitality card (host `SpecialCardActions`)
 // convert to primitives: a `moveCard` step (vault or swap, the source's own card or a chosen one), `choose`, `branch` and
-// `applyEffect`. The tests run v1's real code and the v2 runtime on the same sheets and compare the cards, Hope, effects and report
-// lines. The batches the v2 runtime builds are pinned in `j4-card-batches.json`, which `AutomationBatchJ4Test` replays on the host
+// `applyEffect`. The tests ran v1's real code and the v2 runtime on the same sheets; v1's sorcerer.ts is retired (task M2), so the
+// cards, Hope, effects and report lines it gave are literals or restated from its archived v1 data. The batches the v2 runtime builds are pinned in `j4-card-batches.json`, which `AutomationBatchJ4Test` replays on the host
 // next to v1's `SpecialCardActions` (Vitality). Reuse fixtures ("Stone Pact", "Mirror Gate", "Primal Boon", "Mirror Ward") show
 // differently named sources using the same primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,6 @@ import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard } from '../daggerheart/data';
 import { syncDerived, type Automation as V1Automation } from '../daggerheart/engine';
-import { channelRawPower, chooseActionEffects } from '../daggerheart/sorcerer';
 import { buildRequestBatch } from './batch';
 import { loadCatalogSources } from './catalog';
 import { convertV1Automation } from './convert-v1';
@@ -111,40 +110,31 @@ describe('J4 conversion', () => {
 describe('J4 Channel Raw Power parity with v1', () => {
   for (const [benefit, index] of [['hope', 0], ['hope', 2], ['damage', 1], ['damage', 2]] as const) {
     it(`vaults ${LOADOUT[index].name} and prepares the ${benefit} benefit as v1`, async () => {
-      const one = sorcerer(1, LOADOUT);
-      const { auto, action, key } = v1Feature(one, 'Channel Raw Power');
-      const lines = channelRawPower(one, key, auto, action, LOADOUT[index].name, benefit);
+      // v1's channelRawPower: the card to the vault, then +level Hope (to the maximum) or a +2*level spell damage effect.
+      const { action } = v1Feature(sorcerer(1, LOADOUT), 'Channel Raw Power');
+      const { level } = LOADOUT[index];
       const two = sorcerer(2, LOADOUT);
       const outcome = await run(two, 'Channel Raw Power', 'action-use', [[String(index)], [benefit]]);
       const result = completed(outcome);
       expect(outcome.requests[0]).toMatchObject({ options: LOADOUT.map((item, i) => ({ id: String(i), label: `${item.name} (level ${item.level}, ${item.domain})` })), min: 1, max: 1 });
       expect(ops(outcome, 'moveCard')).toEqual([{ type: 'moveCard', source: outcome.source.key, operation: 'vault', card: LOADOUT[index].name, at: index }]);
-      // The card leaves the loadout for the vault in both; the benefit is the same.
-      expect(one.loadout.map(item => item.name)).toEqual(LOADOUT.filter((_, i) => i !== index).map(item => item.name));
-      expect(one.vault.map(item => item.name)).toEqual([LOADOUT[index].name]);
-      expect(result.state.actors.self.tracks.hope.current).toBe(one.hope.on);
+      expect(result.state.actors.self.tracks.hope.current).toBe(benefit === 'hope' ? Math.min(6, 2 + level) : 2);
       if (benefit === 'damage') {
         const applied = ops(outcome, 'applyEffect')[0] as unknown as { effect: { text: string; automation: Automation }; params: Record<string, number> };
         expect(applied.effect.text.replace('{card}', String(applied.params.card)).replace('{level}', String(applied.params.level))
-          .replace('{bonus}', String(applied.params.bonus))).toBe(one.effects[0].text);
-        expect(applied.params.bonus).toBe(one.effects[0].rollOptions![0].value);
+          .replace('{bonus}', String(applied.params.bonus))).toBe(`${LOADOUT[index].name} (level ${level}): +${level * 2} damage on one spell.`);
+        expect(applied.params.bonus).toBe(level * 2);
         expect(applied.effect.automation.rules[0].steps).toContainEqual({ type: 'rollModifier', value: { expr: 'params.bonus' } });
-        expect(one.effects[0]).toMatchObject({ name: 'Channel Raw Power', rollOptions: [{ roll: 'damage', magicOnly: true, endEffect: 'Channel Raw Power' }] });
-        expect(lines.at(-1)).toBe(`Prepared +${LOADOUT[index].level * 2} spell damage.`);
+        expect(action.channelRawPower).toMatchObject({ name: 'Channel Raw Power', rollOptions: [{ roll: 'damage', magicOnly: true, endEffect: 'Channel Raw Power' }] });
       } else {
-        expect(lines.at(-1)).toMatch(/^Gained \d+ Hope\.$/);
         expect(ops(outcome, 'change')).toHaveLength(1);
       }
-      expect(lines.at(-2)).toBe(`Moved ${LOADOUT[index].name} (level ${LOADOUT[index].level}) to the vault.`);
       // The commit report names the vaulting.
       expect(reportLines(outcome, two.name)).toContain(`moved ${LOADOUT[index].name} to the vault`);
     });
   }
 
   it('offers only the loadout, and an empty loadout blocks the action as v1 did', async () => {
-    const one = sorcerer(1, []);
-    const { auto, action, key } = v1Feature(one, 'Channel Raw Power');
-    expect(() => channelRawPower(one, key, auto, action, 'Alpha', 'hope')).toThrow('Choose a domain card from your active loadout.');
     const outcome = await run(sorcerer(2, []), 'Channel Raw Power', 'action-use', [['0']]);
     expect(outcome.result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'unavailable', message: 'No cards in your active loadout.' }] });
   });
@@ -159,17 +149,19 @@ describe('J4 Transcendence parity with v1 (chooseEffects)', () => {
   const modifiers = (steps: { type: string; stat?: string; value?: unknown }[]) => steps.filter(step => step.type === 'modify').map(step => [step.stat, step.value]);
   for (const [chosen, trait] of [[['severe', 'trait'], 'Agility'], [['proficiency', 'evasion'], undefined], [['evasion', 'trait'], 'Knowledge']] as const) {
     it(`gains ${chosen.join(' + ')} as v1`, async () => {
-      const one = sorcerer(1, LOADOUT);
-      const { auto, action, key } = v1Feature(one, 'Transcendence');
-      const lines = chooseActionEffects(one, key, auto, action, [...chosen], trait);
+      // v1's chooseActionEffects added each chosen option's effect in the options' order, naming the chosen trait.
+      const { action } = v1Feature(sorcerer(1, LOADOUT), 'Transcendence');
+      const v1 = action.chooseEffects!.options.filter(option => (chosen as readonly string[]).includes(option.id)).map(option => ({
+        name: `${option.effect.name}${option.chooseTrait ? ` (${trait})` : ''}`, until: option.effect.until,
+        modifiers: (option.effect.modifiers ?? []).map(modifier => [modifier.stat?.replace('@choice', trait!), modifier.value]),
+        line: `Gained ${option.effect.name}${option.chooseTrait ? ` (${trait})` : ''}: ${option.label}${option.chooseTrait ? ` (${trait})` : ''}.` }));
       const outcome = await run(sorcerer(2, LOADOUT), 'Transcendence', 'action-use', [[...chosen], ...trait ? [[trait]] : []]);
       const applied = ops(outcome, 'applyEffect') as unknown as { effect: { name: string; duration: string; automation?: Automation } }[];
-      expect(applied.map(op => op.effect.name)).toEqual(one.effects.map(effect => effect.name));
-      expect(applied.map(op => op.effect.duration)).toEqual(one.effects.map(effect => effect.until));
-      expect(applied.map(op => modifiers(op.effect.automation!.rules.flatMap(rule => rule.steps) as never)))
-        .toEqual(one.effects.map(effect => (effect.modifiers ?? []).map(modifier => [modifier.stat, modifier.value])));
+      expect(applied.map(op => op.effect.name)).toEqual(v1.map(effect => effect.name));
+      expect(applied.map(op => op.effect.duration)).toEqual(v1.map(effect => effect.until));
+      expect(applied.map(op => modifiers(op.effect.automation!.rules.flatMap(rule => rule.steps) as never))).toEqual(v1.map(effect => effect.modifiers));
       // v1 words each benefit "Gained <effect>: <benefit>."; the v2 report keeps those lines.
-      expect(reportLines(outcome, 'Sorcerer').filter(line => line.startsWith('Gained '))).toEqual(lines.filter(line => line.startsWith('Gained ')));
+      expect(reportLines(outcome, 'Sorcerer').filter(line => line.startsWith('Gained '))).toEqual(v1.map(effect => effect.line));
     });
   }
 
@@ -179,9 +171,6 @@ describe('J4 Transcendence parity with v1 (chooseEffects)', () => {
     expect(outcome.requests[0]).toMatchObject({ min: 2, max: 2, options: [{ id: 'severe' }, { id: 'trait' }, { id: 'proficiency' }, { id: 'evasion' }] });
     const wrong = await run(sorcerer(2, LOADOUT), 'Transcendence', 'action-use', [['severe']]);
     expect(wrong.result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'interaction' }] });
-    const one = sorcerer(1, LOADOUT);
-    const { auto, action, key } = v1Feature(one, 'Transcendence');
-    expect(() => chooseActionEffects(one, key, auto, action, ['severe'])).toThrow('Choose exactly 2 different benefits.');
   });
 });
 
@@ -291,11 +280,9 @@ describe('J4 batches for the host', () => {
     {
       const c = sorcerer(2, LOADOUT);
       const outcome = await run(c, 'Channel Raw Power', 'action-use', [['1'], ['hope']]);
-      const one = sorcerer(1, LOADOUT);
-      const { auto, action, key } = v1Feature(one, 'Channel Raw Power');
-      channelRawPower(one, key, auto, action, 'Beta', 'hope');
+      // v1's channelRawPower: Beta (level 5) to the vault and Hope 2 + 5, capped at 6.
       scenarios.push({ name: 'Channel Raw Power vaults Beta for Hope', start: structuredClone(c), request: batchOf(outcome, c.name, 'Channel Raw Power'),
-        expected: { loadout: one.loadout.map(item => item.name), vault: one.vault.map(item => item.name), hopeOn: one.hope.on } });
+        expected: { loadout: ['Alpha', 'Gamma'], vault: ['Beta'], hopeOn: 6 } });
     }
     {
       const c = holder(CODEX, [card('Fireball', 4), card('Spark', 1)]);

@@ -175,22 +175,17 @@ describe('configured v2 roll option in the roll dialog', () => {
   }
 
   it('offers Guide Die like v1 and folds its staged modifier, cost and limit into the sent roll', async () => {
-    const v1Dom = installFakeDom();
-    const v1Sheet = sheet('v1');
-    const v1 = render(v1Sheet);
-    const v1Dialog = await openAgility(v1.root, v1Dom.body);
-    const v1Row = shape(v1Dialog.row);
-    await v1Dialog.row.querySelector('input')!.toggle(true);
-    await v1Dialog.dialog.buttons('Roll to chat')[0].click();
-    await settle();
-    vi.unstubAllGlobals();
-
     const { body } = installFakeDom();
     const c = sheet('v2');
     const commit = applyingCommit(c);
     const v2 = render(c, { onV2Commit: commit });
     const { dialog, row } = await openAgility(v2.root, body);
-    expect(shape(row)).toEqual(v1Row);
+    // v1's row (v1 roll options retired, task M2), asserted as a literal.
+    expect(shape(row)).toEqual({ tag: 'div', class: 'dh-roll-option-row', children: [{ tag: 'label', class: 'dh-roll-option', children: [
+      { tag: 'input', class: '', type: 'checkbox', value: '', checked: false, disabled: false, text: '' },
+      { tag: 'span', class: '', children: [{ tag: 'b', class: '', text: 'Resolve' }, ' - Guide Die (+1) +1d6 (1 Resolve)',
+        { tag: 'small', class: 'muted', text: 'Only while guiding others. (2/2 left)' }] },
+    ] }] });
     expect(row.text()).toBe('Resolve - Guide Die (+1) +1d6 (1 Resolve)Only while guiding others. (2/2 left)');
     const input = row.querySelector('input')!;
     expect([input.checked, input.disabled]).toEqual([false, false]);
@@ -198,13 +193,13 @@ describe('configured v2 roll option in the roll dialog', () => {
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
 
-    expect(v1.rolls).toHaveLength(1);
     expect(v2.rolls).toHaveLength(1);
-    const v1Part = v1.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
     const v2Part = v2.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
-    expect(v2Part).toEqual(v1Part);
+    // v1's contribution and label.
+    expect(v2Part).toEqual({ label: 'Class - Resolve - Guide Die', expression: '1+1d6', rollSource: { name: 'Resolve',
+      text: 'An original fixture for resource, cost, limit and roll contracts.', source: 'Class' } });
     expect(v2.rolls[0].expression.endsWith('+1+1d6')).toBe(true);
-    expect(v2.rolls[0].label).toBe(v1.rolls[0].label);
+    expect(v2.rolls[0].label).toBe('Agility');
 
     expect(commit).toHaveBeenCalledOnce();
     const request = commit.mock.calls[0][0];
@@ -215,7 +210,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     expect(run.result.operations.some(operation => operation.type === 'rollModifier')).toBe(false);
     expect(run.folded.some(operation => operation.type === 'rollModifier')).toBe(true);
     expect(run.event).toMatchObject({ roll: { kind: 'action', tags: expect.arrayContaining(['trait:Agility', 'action']) } });
-    expect(run.result.state.pools?.resolve).toBe(v1Sheet.resources!.resolve);
+    expect(run.result.state.pools?.resolve).toBe(2); // v1's Resolve after paying the option
     expect(run.result.state.sources[key].counters?.['option-guide-die']).toMatchObject({ used: 1 });
     expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
   });
@@ -363,28 +358,21 @@ describe('v2 roll options: staging, folding and committing', () => {
     { operation: 'advantageDie', vote: 'advantage', label: 'Advantage', sign: '+' },
     { operation: 'disadvantageDie', vote: 'disadvantage', label: 'Disadvantage', sign: '-' },
   ] as const)('$label die overrides', ({ operation, vote, label, sign }) => {
-    it.each([
-      [undefined, 4, 4], [4, 4, 4], [6, 4, 6], [8, 4, 8], [4, 8, 8],
-    ] as const)('uses explicit sizes (v1 %s, v2 %s => d%s), not the d6 fallback', async (legacy, size, expected) => {
+    // The v1 die overrides that combined with v2 sizes were retired (task M2).
+    it.each([[4, 4]] as const)('uses explicit sizes (v2 %s => d%s), not the d6 fallback', async (size, expected) => {
       const { body } = installFakeDom();
       const c = customSheet([beforeAction('die', 'Small die', [
         { type: 'dualityDice', operation: vote }, { type: 'dualityDice', operation, size },
       ])]);
-      if (legacy !== undefined) {
-        if (operation === 'advantageDie') c.features.push({ source: 'Custom', name: 'Legacy die', text: '', automation: {
-          rollOptions: [{ id: 'legacy', label: 'Legacy die', roll: 'action', required: true, advantageDie: legacy }],
-        } });
-        else c.effects.push({ id: 'legacy', name: 'Legacy die', kind: 'buff', until: 'scene', disadvantageDie: legacy });
-      }
       const commit = vi.fn(async () => true);
       const v2 = render(c, { onV2Commit: commit });
       const { dialog, row, roll } = await openAgility(v2.root, body);
       const button = () => dialog.buttons().find(button => button.text().startsWith(`${label} (`))!;
-      expect(button().text()).toBe(`${label} (${sign}d${legacy ?? 6})`);
+      expect(button().text()).toBe(`${label} (${sign}d6)`);
       await row('Small die')!.querySelector('input')!.toggle(true);
       expect([button().text(), button().classList.contains('on')]).toEqual([`${label} (${sign}d${expected})`, true]);
       await row('Small die')!.querySelector('input')!.toggle(false);
-      expect(button().text()).toBe(`${label} (${sign}d${legacy ?? 6})`);
+      expect(button().text()).toBe(`${label} (${sign}d6)`);
       await row('Small die')!.querySelector('input')!.toggle(true);
       await roll();
       expect(v2.rolls[0].expression.startsWith(`2d12${sign}1d${expected}`)).toBe(true);
@@ -1477,7 +1465,8 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
     expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
   });
 
-  it('uses the runtime\'s group room for a shared pool: v1 resources of the group counted, a pool shared twice counted once', async () => {
+  // v1 resources of the group were retired (task M2) and no longer count.
+  it('uses the runtime\'s group room for a shared pool: a pool shared twice counted once', async () => {
     installFakeDom();
     const pools: Rule = { id: 'pools', trigger: { type: 'passive' }, steps: [
       { type: 'resource', id: 'first', label: 'First', initial: 1, max: 6, group: 'Charges', groupMax: 5, pool: 'first' } as Step,
@@ -1486,15 +1475,12 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
       sheet.heritage = [{ source: 'Ancestry', name: 'Kin', text: '', automation: { rules: [{ id: 'kin', trigger: { type: 'passive' }, steps: [
         { type: 'resource', id: 'second', label: 'Second', initial: 1, group: 'Charges', pool: 'second' }] }] } as unknown as Automation }];
     });
-    c.features.push({ source: 'Class', name: 'Old', text: '', automation: { resources: [{ id: 'old', label: 'Old', initial: 2, group: 'Charges' }] } as unknown as Automation });
-    c.resources = { ...c.resources, old: 2 };
-    syncAutomationState(c);
     const v2 = render(c, { onV2Commit: applyingCommit(c) });
     await settle();
     const header = v2.root.querySelector('.v2-header-resources')!;
-    // 5 - Old (2) - Second (1, shared by two sources but one value).
+    // 5 - Second (1, shared by two sources but one value).
     const input = header.querySelectorAll('input').find(item => item.ariaLabel === 'First')!;
-    expect(input.max).toBe('2');
+    expect(input.max).toBe('4');
   });
 });
 

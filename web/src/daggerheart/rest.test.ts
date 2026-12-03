@@ -6,7 +6,7 @@ import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,
 } from './rest';
 import { parseRestReport } from './rest-summary';
-import { v1CatalogText } from '../catalog-fixtures';
+import { convertV1Automation } from '../automation-v2/convert-v1';
 
 const fixed = (n: number) => () => n;
 function rules(category: string, name: string): Automation {
@@ -16,27 +16,23 @@ function rules(category: string, name: string): Automation {
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
   return structuredClone(source.automation);
 }
-/** The pre-R3 v1 original of a catalog source, for the v1 engine (an entry task RD2 or another released is v2 in the live files). */
-function v1Rules(category: string, name: string): Automation {
-  const file: { entries: Array<{ name: string; automation?: Automation; features?: Array<{ name: string; automation?: Automation }> }> } = JSON.parse(v1CatalogText(category));
-  const source = file.entries.flatMap((e) => [e, ...(e.features ?? [])]).find((e) => e.name === name);
-  if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
-  return structuredClone(source.automation);
-}
+/** A hand-written (v1-authored) source as its v2 conversion; v1 automation on a sheet is retired (task M2). */
+const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'classes') =>
+  convertV1Automation(automation, category, '/automation', new Map()) as unknown as Automation;
 const feature = (name: string, category = 'ancestries') => ({ source: 'test', name, text: '', automation: rules(category, name) });
 
 describe('daggerheart rests', () => {
   it('uses metadata for renamed/homebrew sources, never names or prose', () => {
     const c = mockCharacter();
-    c.heritage.push({ source: 'test', name: 'Unlisted ancestry', text: '', automation: {
+    c.heritage.push({ source: 'test', name: 'Unlisted ancestry', text: '', automation: v2({
       rest: { longMovesInShort: true, extraMoves: 1, passives: [{
         id: 'heal', label: 'Custom recovery', defaultOn: true, steps: [{ op: 'clear', resource: 'hp', amount: 2 }],
       }] },
       actions: [{ id: 'meditate', label: 'Custom ritual', timing: 'downtime', steps: [{ op: 'gain', resource: 'hope', amount: 2 }] }],
-    } });
+    }, 'ancestries') });
     c.hp.on = 5; c.hope.on = 0;
     expect(restSlots(c, 'short')).toHaveLength(3);
-    const ritual = availableMoves(c, 'short').find((m) => m.id === 'act:feat:Unlisted ancestry|meditate');
+    const ritual = availableMoves(c, 'short').find((m) => m.id === 'act:feat:Unlisted ancestry|action-meditate');
     expect(ritual).toBeTruthy();
     resolveRest(c, 'short', [{ move: ritual!.id }]);
     expect(c.hp.on).toBe(3);
@@ -84,14 +80,13 @@ describe('daggerheart rests', () => {
     expect(c.hp.on).toBe(3);
   });
 
-  // The v1 engine (the pre-R3 originals) and the live v2 entries (task RD2) rest the same way; each names its switch its own way.
-  for (const [form, source, smoke] of [['v1', v1Rules, 'smoke'], ['v2', rules, 'rest-smoke']] as const)
-  it(`applies configured move modifiers and only consumes a benefit when its move is chosen (${form})`, () => {
+  // The live v2 entries (task RD2; the v1 originals' form is retired, task M2).
+  it('applies configured move modifiers and only consumes a benefit when its move is chosen (v2)', () => {
     const c = mockCharacter();
     c.hp.on = 4; c.stress.on = 4;
-    c.loadout.push({ name: 'Soothing Speech', automation: source('domain-cards', 'Soothing Speech') } as never);
-    c.inventory.push({ name: 'Pipeweed', type: 'consumable', qty: 2, automation: source('consumables', 'Pipeweed') });
-    const o = { passives: { [`item:Pipeweed|${smoke}`]: true } };
+    c.loadout.push({ name: 'Soothing Speech', automation: rules('domain-cards', 'Soothing Speech') } as never);
+    c.inventory.push({ name: 'Pipeweed', type: 'consumable', qty: 2, automation: rules('consumables', 'Pipeweed') });
+    const o = { passives: { 'item:Pipeweed|rest-smoke': true } };
     const result = resolveRest(c, 'short', [{ move: 'tend', ally: true }], o, () => 2);
     expect(c.hp.on).toBe(2);
     expect(result.lines[0]).toContain('+1 Soothing Speech');
@@ -101,14 +96,14 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Pipeweed')!.qty).toBe(1);
   });
 
-  for (const [form, source, drink] of [['v1', v1Rules, 'drink'], ['v2', rules, 'rest-drink']] as const)
-  it(`keeps an existing Safe Haven extra move free and expires it after rest (${form} potion)`, () => {
+  it('keeps an existing Safe Haven extra move free and expires it after rest (v2 potion)', () => {
     const c = mockCharacter();
     c.hope.on = 2;
     c.loadout.push({ name: 'Safe Haven', automation: rules('domain-cards', 'Safe Haven') } as never);
-    c.effects.push({ id: 'haven', name: 'Safe Haven', kind: 'buff', until: 'rest', rest: { extraMoves: 1 } });
-    c.inventory.push({ name: 'Potion of Stability', type: 'consumable', qty: 1, automation: source('consumables', 'Potion of Stability') });
-    const o = { passives: { 'card:Safe Haven|shelter': true, [`item:Potion of Stability|${drink}`]: true } };
+    c.effects.push({ id: 'haven', key: 'Safe Haven', name: 'Safe Haven', kind: 'buff', until: 'rest', stacking: 'replaceSource', source: 'Safe Haven',
+      automation: { rules: [{ id: 'rest-config', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', extraMoves: 1 }] }] } } as never);
+    c.inventory.push({ name: 'Potion of Stability', type: 'consumable', qty: 1, automation: rules('consumables', 'Potion of Stability') });
+    const o = { passives: { 'card:Safe Haven|rest-shelter': true, 'item:Potion of Stability|rest-drink': true } };
     expect(restSlots(c, 'short', o)).toHaveLength(4);
     const before = structuredClone(c);
     expect(() => resolveRest(c, 'short', [{ move: 'tend' }, { move: 'tend' }], o)).toThrow();
@@ -119,32 +114,31 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Potion of Stability')!.qty).toBe(0);
   });
 
-  // Task Z2: the live card is v2 (a rest.started choice whose restConfig cast names its action); both forms refuse an uncast rest.
-  for (const [form, source, id] of [['v1', v1Rules, 'card:Safe Haven|shelter'], ['v2', rules, 'card:Safe Haven|rest-shelter']] as const)
-    it(`requires host casting before a Safe Haven downtime checkbox can be resolved (${form})`, () => {
-      const c = mockCharacter();
-      c.hope.on = 2;
-      c.loadout.push({ name: 'Safe Haven', automation: source('domain-cards', 'Safe Haven') } as never);
-      const options = { passives: { [id]: true } };
-      expect(restSlots(c, 'short', options)).toHaveLength(3);
-      expect(() => resolveRest(c, 'short', [], options)).toThrow('Cast the selected Safe Haven');
-      expect(c.hope.on).toBe(2);
-    });
+  // Task Z2: the live card is v2 (a rest.started choice whose restConfig cast names its action); it refuses an uncast rest.
+  it('requires host casting before a Safe Haven downtime checkbox can be resolved (v2)', () => {
+    const c = mockCharacter();
+    c.hope.on = 2;
+    c.loadout.push({ name: 'Safe Haven', automation: rules('domain-cards', 'Safe Haven') } as never);
+    const options = { passives: { 'card:Safe Haven|rest-shelter': true } };
+    expect(restSlots(c, 'short', options)).toHaveLength(3);
+    expect(() => resolveRest(c, 'short', [], options)).toThrow('Cast the selected Safe Haven');
+    expect(c.hope.on).toBe(2);
+  });
 
   it('enforces configured rest kinds and rolls back a failure after an earlier move', () => {
     const c = mockCharacter();
     c.hope.on = 3;
-    c.features.push({ source: 'test', name: 'Homebrew', text: '', automation: {
+    c.features.push({ source: 'test', name: 'Homebrew', text: '', automation: v2({
       actions: [
         { id: 'first', label: 'First', timing: 'downtime', cost: { hope: 2 } },
         { id: 'second', label: 'Second', timing: 'downtime', cost: { hope: 2 } },
         { id: 'long', label: 'Long only', timing: 'downtime', downtime: { rest: 'long' } },
       ],
-    } });
-    expect(availableMoves(c, 'short').some((m) => m.id.endsWith('|long'))).toBe(false);
-    expect(availableMoves(c, 'long').some((m) => m.id.endsWith('|long'))).toBe(true);
+    }) });
+    expect(availableMoves(c, 'short').some((m) => m.id.endsWith('|action-long'))).toBe(false);
+    expect(availableMoves(c, 'long').some((m) => m.id.endsWith('|action-long'))).toBe(true);
     const before = structuredClone(c);
-    expect(() => resolveRest(c, 'short', [{ move: 'act:feat:Homebrew|first' }, { move: 'act:feat:Homebrew|second' }])).toThrow();
+    expect(() => resolveRest(c, 'short', [{ move: 'act:feat:Homebrew|action-first' }, { move: 'act:feat:Homebrew|action-second' }])).toThrow();
     expect(c).toEqual(before);
   });
 
@@ -247,10 +241,10 @@ describe('daggerheart rests', () => {
     const capped = resolveRest(c, 'short', [{ move: 'tend' }], {}, () => 4);
     expect(capped.dice?.[0]).toMatchObject({ resource: 'hp', cleared: 1, recovery: 0 });
     c.hp.on = 5;
-    c.features.push({ source: 'Custom', name: 'Recovery ritual', text: '', automation: {
+    c.features.push({ source: 'Custom', name: 'Recovery ritual', text: '', automation: v2({
       actions: [{ id: 'heal', label: 'Recover', timing: 'downtime', steps: [{ op: 'clear', resource: 'hp', amount: '1d4' }] }],
-    } });
-    const custom = resolveRest(c, 'short', [{ move: 'act:feat:Recovery ritual|heal' }], {}, () => 2);
+    }) });
+    const custom = resolveRest(c, 'short', [{ move: 'act:feat:Recovery ritual|action-heal' }], {}, () => 2);
     expect(custom.dice?.[0]).toMatchObject({ expression: '1d4', value: 2, resource: 'hp', cleared: 2, recovery: 3 });
     expect(c.hp.on).toBe(3);
   });
@@ -284,10 +278,10 @@ describe('daggerheart rests', () => {
     const c = mockCharacter();
     c.features.push({
       source: 'Class', name: 'Favor', text: '',
-      automation: {
+      automation: v2({
         resources: [{ id: 'favor', label: 'Favor', initial: 3 }],
         actions: [{ id: 'tribute', label: 'Downtime tribute', timing: 'downtime', steps: [{ op: 'gain', resource: 'favor', amount: 2 }] }],
-      },
+      }),
     });
     const move = availableMoves(c, 'short').find((m) => m.id.startsWith('act:feat:Favor'));
     expect(move).toBeTruthy();

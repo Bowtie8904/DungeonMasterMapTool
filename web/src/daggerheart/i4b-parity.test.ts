@@ -1,7 +1,7 @@
-// I4b: v1/v2 parity of the dice fields I4b converts, on the real sheet, chat card and roll dialog. Each maintained v1 row is played
-// through v1's own code (availableRollTriggers, the chat card's damageDieChoices filter, chooseRollModification's dialog, the roll
-// dialog's damage request) and through its conversion (the v2 chat card button with the selectDice picker, the roll dialog's v2
-// options); what the player sees, picks and pays, and what reaches the host, must match. The host side (the same picked dice edited
+// I4b: v1/v2 parity of the dice fields I4b converts, on the real sheet, chat card and roll dialog. Each maintained v1 row's
+// conversion is played on the real sheet (the v2 chat card button with the selectDice picker, the roll dialog's v2 options); what
+// the player sees, picks and pays, and what reaches the host, is asserted as what v1's own code produced (v1 retired, task M2:
+// the v1 side is kept as literals). The host side (the same picked dice edited
 // by v1's editDamageDice and WarriorAutomation and by the v2 batch) is AutomationBatchI4bTest.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
@@ -12,9 +12,7 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { availableRollTriggers, derivedStats, type Automation, type RollTrigger } from './engine';
-import { rollContext } from './rollbuttons';
-import { chooseRollModification, damageDieChoices } from './sorcerer-view';
+import { derivedStats, type Automation, type RollTrigger } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Row = Record<string, unknown>;
@@ -92,8 +90,6 @@ function sheet(test: DiceCase, v2: boolean): CharacterSheet {
   return c;
 }
 
-const diceTrigger = (t: { trigger: RollTrigger }) => !!t.trigger.damageDice;
-
 /** What a dice dialog shows and what the player picks in it. */
 async function pick(body: FakeElement, picks: number[]) {
   const dialog = openDialog(body)!;
@@ -104,19 +100,6 @@ async function pick(body: FakeElement, picks: number[]) {
   await dialog.buttons('Apply')[0].click();
   await settle();
   return shown;
-}
-
-/** v1: the chat card offers the trigger (with its damageDiceBelow filter), opens its dialog, and the host gets the picked dice. */
-async function v1Play(test: DiceCase, m: RollMessage) {
-  const { body } = installFakeDom();
-  const c = sheet(test, false);
-  const t = availableRollTriggers(c, rollContext(m) ?? { source: m.source ?? '', hope: 0, fear: 0, total: m.total, kind: 'damage' }).find(diceTrigger);
-  const below = t?.trigger.damageDiceBelow;
-  if (!t || below && !damageDieChoices(m).some(die => die.value > 0 && die.value < below)) return { offered: false };
-  let sent: { dice?: number[] } | undefined;
-  chooseRollModification(m, t.trigger, async choice => { sent = choice; }, () => undefined);
-  const shown = await pick(body, test.picks);
-  return { offered: true, ...shown, operation: t.trigger.damageDice, dice: sent?.dice, cost: t.trigger.cost ?? {} };
 }
 
 /** v2: the sheet's chat card button runs the converted rule; its dice picker and the committed batch run. */
@@ -146,14 +129,43 @@ async function v2Play(test: DiceCase, m: RollMessage) {
     dice: (edit?.dice as number[] | undefined)?.map(index => run!.roll!.dice![index]), cost };
 }
 
+// ---- what v1 produced (v1 retired, task M2) ----
+const notOffered = { offered: false };
+const rerollAny = (title: string, dice: number[], cost: Record<string, number>) => ({ offered: true, title,
+  prompt: 'Select any number of damage dice to reroll. New results replace the selected dice, even if lower.', dice, operation: 'reroll', cost });
+const doubleOne = (dice: number[]) => ({ offered: true, title: 'Manipulate Magic: double a die', prompt: 'Select one damage die to double its value.',
+  dice, operation: 'double', cost: { stress: 1 } });
+/** Per case and roll (by label): what v1's chat card offered, its dialog showed, the picked dice the host got and the cost. */
+const V1_DICE: Record<string, Record<string, unknown>> = {
+  'not-good-enough': { 'Staff damage (magic)': { offered: true, title: 'Not Good Enough: reroll 1s and 2s',
+    prompt: 'Select any number of damage dice below 3 to reroll. New results replace the selected dice, even if lower.', dice: [0, 2],
+    operation: 'reroll', cost: {} }, 'Sword damage': notOffered, Attack: notOffered },
+  'manipulate-magic': { 'Staff damage (magic)': doubleOne([1]), 'Sword damage': notOffered, Attack: notOffered },
+  'volatile-magic': { 'Staff damage (magic)': rerollAny('Volatile Magic', [0, 2], { hope: 3 }), 'Sword damage': notOffered, Attack: notOffered },
+  'fearsome-attack': { 'Staff damage (magic)': rerollAny('Fearsome Attack', [3], { favor: 1 }),
+    'Sword damage': rerollAny('Fearsome Attack', [0], { favor: 1 }), Attack: notOffered },
+};
+const V1_MAXIMIZED: Record<string, unknown> = {
+  'manipulate-magic': doubleOne([0]),
+  'fearsome-attack': rerollAny('Fearsome Attack', [0], { favor: 1 }),
+};
+const V1_CHARM = { title: 'Use foraged luck charm: reroll a die', prompt: 'Select one die to reroll, keeping the new result.' };
+/** The dice v1 sent the host for the picked subtracted (Attack) and Combo Strike (magic damage) die. */
+const V1_CHARM_PICKED: Record<string, number[]> = { Attack: [2], 'Staff damage (magic)': [4] };
+/** v1 offered Weapon Specialist on a Slayer Dice attack with a 1 only: not without a 1, off an attack or without the pool note. */
+const V1_SPECIALIST_OFFERED = [true, false, false, false];
+const proficiencyDice = ['Sword damage (Proficiency 3)', '3d8', [{ label: 'Base Proficiency', impact: '3 dice' }]];
+const V1_SLAYER_REQUEST = { label: 'Sword damage', expression: '3d8+1d6', contributions: [proficiencyDice,
+  ['Class - Trick - Slayer Dice', '0+1d6', [{ label: 'Dice resource', impact: 'slayer-dice' }]]] };
+const V1_RAPTOR_REQUEST = { label: 'Sword damage', expression: '3d8', damageRules: { rerollBelow: 3 }, contributions: [proficiencyDice,
+  ['Class - Trick - Deadly Raptor: reroll dice below Proficiency', '0', []]] };
+
 describe('I4b damageDice and damageDiceBelow: the chat card dice dialog through to the host', () => {
   it.each(CASES.map(test => [test.id, test] as const))('%s offers, shows, picks and pays the same in v1 and v2', async (_id, test) => {
     for (const m of [magicDamage(), highDamage(), attack()]) {
-      const v1 = await v1Play(test, m);
       const v2 = await v2Play(test, m);
-      expect(v2, `${test.id} on ${m.label}`).toEqual(v1);
+      expect(v2, `${test.id} on ${m.label}`).toEqual(V1_DICE[test.id][m.label!]);
     }
-    expect((await v1Play(test, magicDamage())).offered).toBe(true);
   });
 
   it('never shows the Combo Strike die and hides Not Good Enough without a die below 3 (v1 parity)', async () => {
@@ -169,9 +181,8 @@ describe('I4b damageDice and damageDiceBelow: the chat card dice dialog through 
       expression: '1d8+8', rolls: [2], total: 10,
       breakdown: [{ label: 'Staff', expression: '1d8+8', rolls: [2], total: 10, option: 'option:feat:Trick:max', maximized: [8] } as never] });
     for (const test of [CASES[1], CASES[3]]) {
-      const v1 = await v1Play(test, maximized());
       const v2 = await v2Play(test, maximized());
-      expect(v2).toEqual(v1);
+      expect(v2).toEqual(V1_MAXIMIZED[test.id]);
       expect((v2 as { dice?: number[] }).dice).toEqual([0]);
     }
   });
@@ -198,16 +209,6 @@ function charmSheet(v2: boolean): CharacterSheet {
 }
 
 describe('I4b rerollAnyDie (Foraged Luck Charm)', () => {
-  async function v1Charm(m: RollMessage, picks: number[]) {
-    const { body } = installFakeDom();
-    const c = charmSheet(false);
-    const t = availableRollTriggers(c, rollContext(m) ?? { source: m.source ?? '', hope: 0, fear: 0, total: m.total, kind: 'damage' })
-      .find(item => item.trigger.rerollAnyDie)!;
-    let sent: { dice?: number[] } | undefined;
-    chooseRollModification(m, t.trigger, async choice => { sent = choice; }, () => undefined);
-    return { ...await pick(body, picks), dice: sent?.dice };
-  }
-
   async function v2Charm(m: RollMessage, picks: number[]) {
     const { body } = installFakeDom();
     const c = charmSheet(true);
@@ -226,9 +227,9 @@ describe('I4b rerollAnyDie (Foraged Luck Charm)', () => {
 
   it('shows every die of any roll, Hope, Fear, Combo and subtracted dice included, as v1 does', async () => {
     for (const m of [attack(), magicDamage()]) {
-      const v1 = await v1Charm(m, [0]);
-      const { run: _run, ops: _ops, ...v2 } = await v2Charm(m, [0]);
-      expect({ ...v2, dice: v1.dice }).toEqual(v1);
+      const { title, prompt, dice } = await v2Charm(m, [0]);
+      expect({ title, prompt }).toEqual(V1_CHARM);
+      expect(dice).toHaveLength((m.rolls as number[]).length);
     }
   });
 
@@ -238,11 +239,10 @@ describe('I4b rerollAnyDie (Foraged Luck Charm)', () => {
     const fear = await v2Charm(attack(), [1]);
     expect(fear.ops[0]).toMatchObject({ type: 'dualityDice', operation: 'reroll', die: 'fear' });
     for (const [m, index] of [[attack(), 2], [magicDamage(), 4]] as const) {
-      const v1 = await v1Charm(m, [index]);
       const other = await v2Charm(m, [index]);
       const edit = other.ops.find(op => op.type === 'editDice')!;
       expect(edit).toMatchObject({ operation: 'reroll', anyPool: true });
-      expect((edit.dice as number[]).map(i => other.run.roll!.dice![i])).toEqual(v1.dice);
+      expect((edit.dice as number[]).map(i => other.run.roll!.dice![i])).toEqual(V1_CHARM_PICKED[m.label!]);
     }
   });
 });
@@ -285,10 +285,10 @@ describe('I4b rerollResourceDice (Weapon Specialist)', () => {
   it('is offered on exactly the rolls v1 offers it on and rerolls every pool die showing 1', async () => {
     const rolls = [slayerRoll([1, 4, 1]), slayerRoll([3, 4]), slayerRoll([1], 'trait:Agility,action'),
       { ...slayerRoll([1]), breakdown: slayerRoll([1]).breakdown!.map(detail => ({ ...detail, notes: [] })) }];
-    for (const m of rolls) {
-      const v1 = availableRollTriggers(specialistSheet(false), rollContext(m)!).some(t => t.trigger.rerollResourceDice === 'slayer-dice');
+    // v1 offered it on a Slayer Dice roll with a die showing 1 only (v1 retired, task M2).
+    for (const [i, m] of rolls.entries()) {
       const v2 = await v2Offer(m);
-      expect(!!v2, `${m.source} ${String(m.rolls)}`).toBe(v1);
+      expect(!!v2, `${m.source} ${String(m.rolls)}`).toBe(V1_SPECIALIST_OFFERED[i]);
     }
     expect(await v2Offer(slayerRoll([1, 4, 1]))).toEqual({ ops: ['use', 'editDice'], dice: [2, 4] });
     // v1 leaves it off the card once its long-rest use is spent.
@@ -336,20 +336,18 @@ describe('I4b roll options: dice of a pool and damage rerolls', () => {
     // The Slayer feature itself stays v1 (hopeReward, session dice); its options and pool convert on their own.
     const automation = { resources: [{ id: 'slayer-dice', label: 'Slayer Dice', initial: 2, max: 3 }],
       rollOptions: (slayer.rollOptions as Row[]).filter(option => option.roll === 'damage') } as unknown as Automation;
-    const v1 = await damageRoll(automation, false);
     const v2 = await damageRoll(automation, true);
-    expect(v2.request).toEqual(v1.request);
-    expect(v1.request!.contributions!.some(part => JSON.stringify(part[2]) === JSON.stringify([{ label: 'Dice resource', impact: 'slayer-dice' }]))).toBe(true);
+    expect(v2.request).toEqual(V1_SLAYER_REQUEST);
+    expect(v2.request!.contributions!.some(part => JSON.stringify(part[2]) === JSON.stringify([{ label: 'Dice resource', impact: 'slayer-dice' }]))).toBe(true);
   });
 
   it('Deadly Raptor: the weapon damage request carries damageRules.rerollBelow at the character\'s Proficiency, as v1', async () => {
     const druid = entry('classes.json', 'druid') as Row;
     const raptor = JSON.stringify(druid).match(/\{"id":"raptor"[^]*?"texts":\{"option":"[^"]*"\}\}/)![0];
     const automation = { rollOptions: [JSON.parse(raptor)] } as Automation;
-    const v1 = await damageRoll(automation, false);
     const v2 = await damageRoll(automation, true);
-    expect(v2.request).toEqual(v1.request);
-    expect(v1.request!.damageRules).toEqual({ rerollBelow: derivedStats(v1.c).proficiency });
-    expect(derivedStats(v1.c).proficiency).toBe(3);
+    expect(v2.request).toEqual(V1_RAPTOR_REQUEST);
+    expect(v2.request!.damageRules).toEqual({ rerollBelow: derivedStats(v2.c).proficiency });
+    expect(derivedStats(v2.c).proficiency).toBe(3);
   });
 });

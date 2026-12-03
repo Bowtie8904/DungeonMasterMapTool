@@ -15,7 +15,7 @@ import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionBlocker, derivedStats, traitTotal, usesLeft, type Automation } from './engine';
+import { derivedStats, traitTotal, type Automation } from './engine';
 import { attackDamageContext, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2DamageRule } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
@@ -157,22 +157,16 @@ describe('G2c host-owned actions', () => {
 
   it('Mutual Suffering: the reaction needs a use left but leaves it to the successful trigger, as v1 does', async () => {
     const card = convertEntry('domain-cards.json', 'mutual-suffering', 'domain-cards');
-    const v1 = entry('domain-cards.json', 'mutual-suffering');
     expect(rule(card.automation, 'action-react').steps).toContainEqual({ type: 'use', counter: 'source', deferred: true });
     const c = sheet();
     loadout(c, card);
     const { result } = await run(c, 'action-react', undefined, { requestRoll: () => ({ ...postedRoll(c, message())!.roll }) });
     expect(result.status === 'completed' && result.operations.some(op => op.type === 'use')).toBe(false);
-    // Exhausted: v1's actionBlocker blocks the reaction; v2's deferred use fails the run with no uses left.
+    // Exhausted: v1 blocked the reaction; v2's deferred use fails the run with no uses left.
     const used = sheet();
     loadout(used, card);
     used.usage = { 'card:Mutual Suffering': { used: 1, per: 'rest' } };
     expect(syncAutomationState(used)).toBeUndefined();
-    const v1Used = sheet();
-    loadout(v1Used, v1);
-    v1Used.usage = { 'card:Mutual Suffering': { used: 1, per: 'rest' } };
-    expect(usesLeft(v1Used, 'card:Mutual Suffering', v1.automation!)).toBe(0);
-    expect(actionBlocker(v1Used, 'card:Mutual Suffering', v1.automation!, v1.automation!.actions![0])).toMatch(/uses|rest/i);
     const blocked = await run(used, 'action-react', undefined, { requestRoll: () => ({ ...postedRoll(used, message())!.roll }) });
     expect(blocked.result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'exhausted' }] });
   });

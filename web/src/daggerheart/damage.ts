@@ -3,12 +3,11 @@
 
 import type { CharacterSheet, InventoryItem } from './data';
 import {
-  Automation, DiceRoll, EffectDef, ModValue, Resource, activeFeatures, activeWeapons, addEffect, armorOverflowHope, derivedStats, evalValue, loadoutDomainMatches, resourceDefinitions, rollLocal, syncEffectDependencies, syncResources, usesLeft, noUsesLeftText, isTransformationEffect,
+  Automation, DiceRoll, EffectDef, ModValue, Resource, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect,
 } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { syncDeathState } from './death';
-import { armoredTraining, companionAvailable, hasCompanionTraining, markCompanionDamage, resolveBonded } from './companion';
-import { vengeanceReport } from './warlock';
+import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
 import {
@@ -230,20 +229,14 @@ export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
       }
       return;
     }
-    for (const option of [...(a?.mitigation ?? []), ...(a?.conditionalMitigation ?? [])]) {
-      if (option.requiresEffect && !c.effects.some((e) => e.name === option.requiresEffect)) continue;
-      out.push({ id: `${key}/${option.id}`, key, source, automation: a!, option, item });
-    }
+    // Task M2: a v1 source's `mitigation` is no longer offered.
   };
   if (c.activeArmor) add(`armor:${c.activeArmor.name}`, c.activeArmor.name, c.activeArmor.automation);
   for (const w of activeWeapons(c)) add(`weapon:${w.name}`, w.name, w.automation);
   for (const f of [...activeFeatures(c), ...c.heritage]) add(`feat:${f.name}`, f.name, f.automation);
   for (const source of activeCardSources(c)) add(source.key, source.name, source.auto);
   for (const i of c.inventory.filter((x) => x.qty > 0)) add(`item:${i.name}`, i.name, i.automation, i);
-  for (const e of c.effects) {
-    const automation = (e as { automation?: unknown }).automation;
-    add(`effect:${e.id}`, e.name, isV2Automation(automation) ? automation as unknown as Automation : { mitigation: e.mitigation });
-  }
+  for (const e of c.effects) add(`effect:${e.id}`, e.name, (e as { automation?: unknown }).automation as Automation | undefined);
   return out;
 }
 
@@ -279,42 +272,10 @@ function value(v: ModValue | undefined, c: CharacterSheet, hp = 0): number {
   return evalValue(v, c);
 }
 
-function usageKey(m: AvailableMitigation): { key: string; auto: Automation } | null {
-  // A v2 option counts its uses in its source's saved state (`use` steps), not in the sheet's v1 usage.
-  if (m.v2) return null;
-  const uses = m.option.uses;
-  if (!uses) return null;
-  if (uses === 'source') return m.automation.uses ? { key: m.key, auto: m.automation } : null;
-  return { key: `${m.key}:mitigation:${m.option.id}`, auto: { uses } };
-}
-
 /** Conditions that do not depend on the damage being calculated. */
 export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, type: DamageType, damage = 0, scope?: V2Scope): string | null {
-  if (m.v2) return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
-  const o = m.option;
-  if (!loadoutDomainMatches(c, o.loadoutDomain)) return 'Requires more matching domain cards in the active loadout';
-  if (o.companionIntercept && !companionAvailable(c)) return 'Your companion is unavailable';
-  if (o.companionArmored && !hasCompanionTraining(c, 'armored')) return 'Your companion has not learned Armored';
-  if (o.excludesEffect && c.effects.some((e) => e.name === o.excludesEffect)) return 'Effect is already active';
-  if (o.requiresEffect && !c.effects.some((e) => e.name === o.requiresEffect)) return 'Required effect is no longer active';
-  const u = usageKey(m);
-  if (u) {
-    const left = usesLeft(c, u.key, u.auto);
-    if (left !== null && left <= 0) return noUsesLeftText(u.auto.uses?.per);
-  }
-  if (o.consumeItem && (!m.item || m.item.qty <= 0)) return 'None left';
-  const w = o.when ?? {};
-  if (w.type && w.type !== type) return `${w.type === 'magic' ? 'Magic' : 'Physical'} damage only`;
-  if (w.hpUnmarkedMax !== undefined && c.hp.slots - c.hp.on > w.hpUnmarkedMax) return `Only with ${w.hpUnmarkedMax} or fewer HP unmarked`;
-  if (w.armorFull && c.armorTrack.on < c.armorTrack.slots) return 'Only while every Armor Slot is marked';
-  if (w.min && value(w.min.value, c) < w.min.at) return 'Requirement not met';
-  for (const res of Object.keys(o.cost ?? {})) {
-    if (!['hp', 'stress', 'hope', 'armor'].includes(res) && !resourceDefinitions(c).some((r) => r.id === res)) return `Resource unavailable: ${res}`;
-  }
-  const gain = o.gainTokens;
-  if (gain && !resourceDefinitions(c).some(r => r.id === gain.resource))
-    return `Resource unavailable: ${gain.resource}`;
-  return null;
+  if (!m.v2) return 'This option is not automated';
+  return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
 }
 
 /** Highest quantity whose scaled cost the character can pay on its own. */
@@ -415,7 +376,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
     return name && s.includes(name) ? null : `Only on ${s.map((x) => SEVERITY_LABELS[SEVERITY_NAMES.indexOf(x)]).join(' or ')} damage`;
   });
   const negated = incoming > 0 && active.some((m) => m.option.negate);
-  drop(m => (m.option.preserveAfterIncomingDamage || m.option.preserveOnDamage) && (incoming === 0 || negated)
+  drop(m => m.option.preserveOnDamage && (incoming === 0 || negated)
     ? 'No damage is being taken; the effect is already maintained' : null);
 
   // 3. Armor Slots.
@@ -454,9 +415,8 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   if (active.some((m) => m.option.replaceHp)) hp = 0;
   hp = Math.min(hp, remaining);
   drop((m) => m.option.when?.markingHp && hpBeforeReplace <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => (m.option.clearStress || m.option.marksHp) && hp <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => (m.option.preserveEffect || m.option.preserveOnHp) && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
-  drop(m => m.option.patronDice === 'vengeance' && hp <= 0 ? 'Requires marking at least one HP' : null);
+  drop(m => m.option.marksHp && hp <= 0 ? 'Requires marking at least one HP' : null);
+  drop(m => m.option.preserveOnHp && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
   drop(m => m.option.finalSevere && (negated || final < 3) ? 'Only when taking Severe damage' : null);
   drop(m => m.option.when?.avoidsAll && !(armorUsed > 0 && !negated && hpBeforeReplace === 0 && hp === 0)
     ? 'Only when Armor Slots avoid all damage' : null);
@@ -538,7 +498,7 @@ function consequenceProblem(c: CharacterSheet, r: DamageResult, type: DamageType
 function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, scope?: V2Scope): string | null {
   syncResources(c);
   const v2 = () => scope ??= v2Scope(c);
-  for (const m of r.applied.filter(m => m.option.companionIntercept || m.option.gainTokens)) {
+  for (const m of r.applied.filter(m => m.option.companionIntercept)) {
     const why = mitigationBlocker(c, m, type);
     if (why) return why;
   }
@@ -550,8 +510,7 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
   for (const [res, n] of Object.entries(r.costs)) {
     if (['hp', 'stress', 'hope', 'armor'].includes(res)) continue;
     // A v2 option's pool may be shared by a v2 source only (task L1), so its label comes from that declaration.
-    const label = resourceDefinitions(c).find((x) => x.id === res)?.label
-      ?? (r.applied.some(m => m.v2) ? v2PoolLabel(v2(), res) : undefined);
+    const label = v2PoolLabel(v2(), res);
     if (label === undefined) return `Resource unavailable: ${res}`;
     if ((c.resources?.[res] ?? 0) < n) return `Not enough ${label}`;
   }
@@ -564,9 +523,6 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
       } catch (error) {
         return `${m.source}: ${(error as Error).message}`;
       }
-    } else {
-      const u = usageKey(m);
-      if (u) counters.push({ key: u.key, left: () => usesLeft(c, u.key, u.auto) ?? Infinity });
     }
     for (const counter of counters) {
       const entry = uses.get(counter.key) ?? { left: counter.left(), n: 0 };
@@ -581,11 +537,6 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
 /** Marks HP and Armor Slots, pays costs, counts uses, consumes items. Returns the chat summary, or null when blocked. */
 export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType, roll: DiceRoll = rollLocal): string | null {
   if (damageBlocker(c, r, type)) return null;
-  const expiringZeroHpEffects = r.hp === 0 && !r.negated ? r.applied.filter(m => m.option.endEffectIfNoHp
-    && computeDamage(c, r.applied.filter(other => other !== m), {
-      damage: r.input, type, armor: r.armorUsed > 0, armorCount: r.armorUsed,
-      selected: new Set(r.applied.map(other => other.id)), quantities: r.quantities, rolls: r.rolls,
-    }, roll).hp > 0).map(m => m.option.endEffectIfNoHp) : [];
   // Task L3: the v2 counterpart, read on the sheet before the damage changes it.
   const without = new Map(r.applied.flatMap(m => m.v2 ? [[m, hpWithout(c, r, m, type, roll)] as const] : []));
   const armor = r.armorMarked + (r.costs.armor ?? 0);
@@ -594,21 +545,13 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   c.hp.on = Math.min(c.hp.slots, c.hp.on + r.hp + (r.costs.hp ?? 0));
   c.stress.on = Math.min(c.stress.slots, c.stress.on + (r.costs.stress ?? 0));
   c.hope.on = Math.max(0, c.hope.on - (r.costs.hope ?? 0));
-  if (r.hp > 0) for (const effect of c.effects) {
-    if (effect.endOnMarkedHp && r.applied.some(m => m.option.preserveEffect === effect.name)
-        // Task L2c: a v2 effect kept by its own option gets the same receipt, which the host's hp.marked of the saved change
-        // reads (HostEffectLifecycle), as v1's WitchEffects.normalize reads v1's.
-        || r.applied.some(m => m.option.preserveOnHp && m.v2?.source?.key === `effect:${effect.id}`))
+  // Task L2c: a v2 effect kept by its own option gets a receipt, which the host's hp.marked of the saved change reads
+  // (HostEffectLifecycle).
+  if (r.hp > 0) for (const effect of c.effects)
+    if (r.applied.some(m => m.option.preserveOnHp && m.v2?.source?.key === `effect:${effect.id}`))
       effect.hpMaintenance = (effect.hpMaintenance ?? 0) + 1;
-  }
-  c.effects = c.effects.filter(e => !(e.stance && ((!r.negated && r.final >= 3) || c.hp.on >= c.hp.slots))
-    && !(e.endOnMarkedHpCount && hpMarked >= e.endOnMarkedHpCount)
-    && !(e.endOnMarkedHp && r.hp > 0 && !r.applied.some(m => m.option.preserveEffect === e.name))
-    && !(e.endOnDamage && !r.negated && r.final >= e.endOnDamage)
-    && !(e.endAfterIncomingDamage && !r.negated && r.incoming > 0
-      && !r.applied.some(m => m.option.preserveAfterIncomingDamage === e.name))
-    && !(isTransformationEffect(e) && c.hp.on >= c.hp.slots)
-    && !(!r.negated && r.final >= 3 && e.endOnSourceSevere && !e.sourceActorId));
+  // A transformation form ends when the last HP is marked; v2 effects end by their own lifecycle (below).
+  c.effects = c.effects.filter(e => !(isTransformationEffect(e) && c.hp.on >= c.hp.slots));
   // Task G3a: the v2 effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
   // Task L2c: the applied options of v2 effects that keep their effect (`presentation.optionId`) are the events' option tags, as
   // a roll's selected options are for its events, so an end naming one in `unlessOption` keeps the effect.
@@ -627,121 +570,18 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   const notes: string[] = [];
   // Task L2c: a v2 card's damage.after rules (v1 `conditionalDamageRewards`) apply here, in card order, as v1's rewards.
   const afterDamage = { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final, markedHp: hpMarked, type, armorMarked: armor };
-  for (const card of activeCards(c)) {
-    if (isV2Automation(card.automation)) {
-      notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
-      continue;
-    }
-    for (const reward of card.automation?.conditionalDamageRewards ?? []) {
-      if (!loadoutDomainMatches(c, reward.loadoutDomain) || r.hp < reward.minHp || hpMarked < 1
-          || reward.noArmorMarked && armor > 0) continue;
-      if (reward.gainHope) {
-        const gained = Math.min(reward.gainHope, Math.max(0, c.hope.slots - c.hope.on));
-        c.hope.on += gained;
-        notes.push(`${card.name}: gained ${gained} Hope.`);
-      }
-      if (reward.clearArmor) {
-        const cleared = Math.min(reward.clearArmor, c.armorTrack.on);
-        c.armorTrack.on -= cleared;
-        notes.push(`${card.name}: cleared ${cleared} Armor Slot${cleared === 1 ? '' : 's'}.`);
-        const overflow = armorOverflowHope(c, reward.clearArmor, cleared);
-        if (overflow) notes.push(overflow);
-      }
-    }
-  }
+  for (const card of activeCards(c))
+    if (isV2Automation(card.automation)) notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
   for (const m of r.applied) {
-    if (m.option.destroyResourceOnMax && r.used[m.id]?.includes(m.option.roll!.sides)) {
-      c.resources ??= {};
-      c.resources[m.option.destroyResourceOnMax] = 0;
-      notes.push(`${m.option.label}: maximum Ward Die result; the trinket is destroyed after reducing this damage.`);
-    }
-    if (m.option.gainTokens && hpMarked > 0) {
-      const gain = m.option.gainTokens;
-      const definition = resourceDefinitions(c).find(resource => resource.id === gain.resource);
-      if (!definition) throw new Error(`Resource unavailable: ${gain.resource}`);
-      const before = c.resources?.[gain.resource] ?? 0;
-      const amount = Math.max(0, gain.amount ?? hpMarked * (gain.perHp ?? 1));
-      const max = definition.max === undefined ? Infinity : Math.max(0, evalValue(definition.max, c));
-      c.resources ??= {};
-      c.resources[gain.resource] = Math.min(max, before + amount);
-      notes.push(`${m.source}: gained ${c.resources[gain.resource] - before} ${definition.label}.`);
-    }
-    if (m.option.clearStress && hpMarked > 0) {
-      const cleared = Math.min(m.option.clearStress, c.stress.on);
-      c.stress.on -= cleared;
-      notes.push(`${m.source}: cleared ${cleared} Stress.`);
-    }
-    if (m.option.patronDice === 'vengeance') notes.push(vengeanceReport(c, r.hp, roll));
     // Task J2: a v2 option names the trained Armored option and its own source instead of v1's fixed names.
     if (m.option.companionIntercept) notes.push(m.option.companionArmored
-      ? m.v2 ? `${armoredTraining(c) ?? 'Armored'}: marked one owner Armor Slot instead of companion Stress for ${m.source}.`
-        : 'Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'
+      ? `${armoredTraining(c) ?? 'Armored'}: marked one owner Armor Slot instead of companion Stress for ${m.source}.`
       : markCompanionDamage(c));
-    if (m.option.reflectHp) notes.push(`Eye for an Eye: the adversary within Melee range marks ${r.hp} HP.`);
-    // A v2 rule's `choose` is applied by its consequence steps below.
-    if (m.option.recoveryChoice && !m.v2) {
-      if (r.recovery === 'stress') {
-        const n = Math.min(1, c.stress.on);
-        c.stress.on -= n;
-        notes.push(`Not Done Yet: cleared ${n} Stress.`);
-      } else {
-        const n = Math.min(1, c.hope.slots - c.hope.on);
-        c.hope.on += n;
-        notes.push(`Not Done Yet: gained ${n} Hope.`);
-      }
-    }
-    if (m.option.effect) addEffect(c, m.option.effect, m.source);
-    // Task L2a: a v2 option's consequence steps, where v1 applied its effect, stored rolls and damage, ended effects and follow-up.
+    // Task L2a: a v2 option's consequence steps (its rule's `choose`, effects, stored rolls and damage, ended effects, follow-up).
     if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type, without.get(m)), roll));
-    if (m.option.storeHalvedDamage && m.option.halve) {
-      const stored = Math.max(0, Math.floor(r.input) - Math.ceil(Math.floor(r.input) / 2));
-      const definition = m.option.storeHalvedDamage;
-      const previous = c.effects.find(e => e.name === definition.name);
-      const total = stored + Number(previous?.rollOptions?.find(o => o.id === 'stored')?.value ?? 0);
-      if (total > 0) {
-        addEffect(c, {
-          ...structuredClone(definition),
-          text: `${definition.text ?? ''} Stored: ${total} damage.`.trim(),
-          rollOptions: (definition.rollOptions ?? []).map(o => o.id === 'stored' ? { ...o, value: total } : o),
-        }, m.source);
-        notes.push(`${definition.name}: stored ${stored} damage (${total} total) for the next damage roll with ${m.source}.`);
-      }
-    }
-    if (m.option.storeRoll && r.used[m.id]?.length) {
-      const stored = r.used[m.id].reduce((a, b) => a + b, 0);
-      const definition = m.option.storeRoll;
-      addEffect(c, {
-        ...structuredClone(definition),
-        text: `${definition.text ?? ''} Stored: +${stored}.`.trim(),
-        rollOptions: (definition.rollOptions ?? []).map(o => o.id === 'stored' ? { ...o, value: stored } : o),
-      }, m.source);
-      notes.push(`${definition.name}: stored +${stored} for your next magic damage roll.`);
-    }
-    if (m.option.gainHope) {
-      const gained = Math.min(m.option.gainHope, Math.max(0, c.hope.slots - c.hope.on));
-      c.hope.on += gained;
-      notes.push(`${m.option.label}: gained ${gained} Hope.`);
-    }
-    if (m.option.storeDamage) {
-      const pool = m.option.storeDamage;
-      const stored = Math.max(0, Math.floor(r.input));
-      c.resources = { ...c.resources, [pool]: (c.resources?.[pool] ?? 0) + stored };
-      notes.push(`${m.option.label}: stored ${stored} damage (${c.resources[pool]} total).`);
-    }
-    if (m.option.report) notes.push(`${m.option.label}: ${m.option.report}`);
-    if (m.option.endEffect) c.effects = c.effects.filter(e => e.name !== m.option.endEffect);
-    if (m.option.endEffectIfNoHp && expiringZeroHpEffects.includes(m.option.endEffectIfNoHp))
-      c.effects = c.effects.filter(e => e.name !== m.option.endEffectIfNoHp);
-    const u = usageKey(m);
-    if (u) {
-      const entry = c.usage[u.key] ?? { used: 0, per: u.auto.uses!.per };
-      entry.used++;
-      c.usage[u.key] = entry;
-    }
     // Task L1: a v2 option spends one use of each counter its rule uses, in its source's saved state.
     if (m.v2?.source) for (const use of v2Uses(v2Scope(c), m.v2)) spendV2Use(c, m.v2.source, use.counter, use.used, use.per);
     if (m.option.consumeItem && m.item && m.item.qty > 0) m.item.qty--;
-    if (m.option.followUp) notes.push(`${m.option.label}: rolled ${roll(m.option.followUp.dice)} (${m.option.followUp.text})`);
   }
   for (const problem of lifecycle.flatMap(result => result.problems))
     notes.push(`${problem.name}: its end condition could not be checked (${problem.message}); the effect was kept.`);
@@ -756,17 +596,14 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
 
 const COST_LABELS: Record<string, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', gold: 'gold coins' };
 
-/**
- * v1 `costText` for mitigation costs, which also names a character pool that only a v2 source shares by its declared label
- * (task L1; v1's `costText` knows v1 resource definitions only and would show the pool's ID).
- */
+/** Mitigation cost text: a character pool a v2 source shares is named by its declared label (task L1). */
 export function mitigationCostText(cost: MitigationCost | Record<string, number> | undefined, c: CharacterSheet): string {
   let scope: V2Scope | undefined;
   const parts: string[] = [];
   for (const [res, value] of Object.entries(cost ?? {})) {
     if (value === undefined) continue;
     const n = evalValue(value, c);
-    if (n) parts.push(`${n} ${COST_LABELS[res] ?? resourceDefinitions(c).find(r => r.id === res)?.label ?? v2PoolLabel(scope ??= v2Scope(c), res) ?? res}`);
+    if (n) parts.push(`${n} ${COST_LABELS[res] ?? v2PoolLabel(scope ??= v2Scope(c), res) ?? res}`);
   }
   return parts.join(', ');
 }

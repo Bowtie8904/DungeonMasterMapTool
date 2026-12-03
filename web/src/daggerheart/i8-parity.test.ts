@@ -1,7 +1,7 @@
 // I8: v1/v2 parity of the alternative roll rewards (v1 `Automation.hopeReward`, v2 `rollReward {instead: true}`), on the real roll
 // card: the second button beside the Hope claim ("Remove 1 Fear instead", "Gain 1 Favor instead of Hope", "Gain a Slayer Die instead
-// of Hope") is offered on the same rolls in v1 (rollbuttons.ts) and v2 (the sheet's after-roll controls), and running it commits the
-// reward together with the claim. The host side (the claim closed in the batch's transaction) is AutomationBatchI8Test and
+// of Hope") is offered by v2 (the sheet's after-roll controls) on the rolls v1 (rollbuttons.ts) offered it on, kept as literals since
+// v1 is retired (task M2), and running it commits the reward together with the claim. The host side (the claim closed in the batch's transaction) is AutomationBatchI8Test and
 // OnlineSessionServerTest.v2EtherealVisageRemovesFearInsteadOfHopeInTheClaimTransactionAndCannotClaimBoth.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
@@ -140,15 +140,24 @@ const ROLLS: Array<[string, Partial<RollMessage>]> = [
   ['a roll without a known difficulty', { difficulty: undefined }],
 ];
 
+/** The rolls (of ROLLS) v1's roll card offered each alternative on, and whether it was disabled (a Slayer pool of 1 is full). */
+const V1_ALTERNATIVES: Record<string, Array<[string, boolean]>> = {
+  'Ethereal Visage': [['a successful Hope roll', false], ['a roll without a known difficulty', false]],
+  Favor: [['a successful Hope roll', false], ['another kind of roll', false], ['a roll without a known difficulty', false]],
+  Slayer: [['a successful Hope roll', true], ['a failed roll', true], ['another kind of roll', true], ['a roll without a known difficulty', true]],
+};
+const v1Alternative = (test: Case, what: string) => V1_ALTERNATIVES[test.name].filter(([roll]) => roll === what)
+  .map(([, disabled]) => ({ text: CASES_TEXT[test.name], disabled }));
+const CASES_TEXT: Record<string, string> = { 'Ethereal Visage': 'Remove 1 Fear instead', Favor: 'Gain 1 Favor instead of Hope',
+  Slayer: 'Gain a Slayer Die instead of Hope' };
+
 describe('I8 the roll card offers the alternative reward on the same rolls in v1 and v2', () => {
   it.each(CASES.map(test => [test.name, test] as const))('%s', async (_name, test) => {
     for (const [what, extra] of ROLLS) {
-      const m = message(extra);
-      const v1 = await card(test, false, m);
       const v2 = await card(test, true, message(extra));
       const alt = (played: Played) => played.buttons.filter(button => test.alternative.test(button.text));
       // Slayer ignores the difficulty and the other kinds of roll are matched by their own tag, as v1.
-      expect(alt(v2), `${test.name} on ${what}`).toEqual(alt(v1));
+      expect(alt(v2), `${test.name} on ${what}`).toEqual(v1Alternative(test, what));
     }
     expect((await card(test, true, message({ source: test.name === 'Ethereal Visage' ? 'action,trait:Presence' : 'action' }))).buttons
       .some(button => test.alternative.test(button.text))).toBe(true);
@@ -163,9 +172,8 @@ describe('I8 the roll card offers the alternative reward on the same rolls in v1
 
   it('disables the pool reward of a full Slayer pool and the Fear reward without GM Fear, like v1 (pool) and with its reason (Fear)', async () => {
     const full = await card(CASES[2], true, message({ source: 'action' }), { pool: 3 });
-    const v1Full = await card(CASES[2], false, message({ source: 'action' }), { pool: 3 });
+    // v1 also disabled it.
     expect(full.buttons.find(button => CASES[2].alternative.test(button.text))!.disabled).toBe(true);
-    expect(v1Full.buttons.find(button => CASES[2].alternative.test(button.text))!.disabled).toBe(true);
     const none = await card(CASES[0], true, message(), { fear: 0 });
     expect(none.buttons.find(button => CASES[0].alternative.test(button.text))!.disabled).toBe(true);
   });

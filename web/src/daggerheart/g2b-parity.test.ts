@@ -1,5 +1,5 @@
 // G2b: per-roll claims, ally/any after-roll triggers and the RollTrigger rows G2b converts. Field conversions, v1 proofs for
-// the inert rows, the sheet's claim filtering (host claims, reconnects), another character's roll read from its host-derived
+// the conditioned cost, the sheet's claim filtering (host claims, reconnects), another character's roll read from its host-derived
 // identity, and end-to-end v1/v2 parity of the maintained entries G2b completes (Failsafe Brigandine, Endless Charisma,
 // Vitality Manipulation, Support Tank, Blink Out). The host side is in AutomationBatchClaimsTest and OnlineSessionServerTest.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -17,8 +17,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionBlocker, availableRollTriggers, type Automation } from './engine';
-import { rollContext } from './rollbuttons';
+import type { Automation } from './engine';
 import { postedRoll, ruleClaims } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
 
@@ -185,38 +184,14 @@ describe('G2b field conversion', () => {
   });
 });
 
-describe('G2b v1 proofs for the inert trigger rows', () => {
-  it('v1 offers, blocks and charges a chat roll trigger identically with or without table, confirm, keepItem and actionRoll', () => {
-    const c = emptyCharacter('Hero');
-    c.hope.on = 3; c.hope.slots = 6;
-    const base = { id: 't', label: 'T', on: 'action', cost: { hope: 1 } };
-    const blockers = (extra: Record<string, unknown>) => {
-      c.inventory = [{ name: 'Charm', qty: 2, type: 'consumable', automation: { rollTriggers: [{ ...base, ...extra }] } } as CharacterSheet['inventory'][number]];
-      return availableRollTriggers(c, rollContext(message())!).map(t => [t.trigger.label, actionBlocker(c, t.key, t.automation, t.trigger)]);
-    };
-    const plain = blockers({});
-    expect(plain).toEqual([['T', null]]);
-    for (const extra of [{ table: { dice: '1d6', outcomes: [] } }, { confirm: 'Sure?' }, { keepItem: false }, { actionRoll: { trait: 'Agility' } }])
-      expect(blockers(extra), JSON.stringify(extra)).toEqual(plain);
-    // Only the Spellcast form blocks, without a Spellcast trait (the v2 require); the item quantity is never read by a trigger.
-    expect(blockers({ actionRoll: { trait: 'spellcast' } })).toEqual([['T', 'No Spellcast trait is available']]);
-    expect(c.inventory[0].qty).toBe(2);
-  });
-
-  it('v1 checks a trigger\'s conditioned cost for availability but its host pays the declared cost', async () => {
-    const c = emptyCharacter('Hero');
-    c.stress.on = 4; c.stress.slots = 6; c.hp.on = 3;
-    c.features = [{ source: 'Class', name: 'Trick', text: '', automation: { rollTriggers: [{ id: 't', label: 'T', on: 'action', cost: { stress: 1 },
-      costConditions: [{ markedHp: 2, cost: { stress: 3 } }] }] } as Automation }];
-    const [t] = availableRollTriggers(c, rollContext(message())!);
-    expect(actionBlocker(c, t.key, t.automation, t.trigger)).toBe('Not enough free STRESS');
-    c.hp.on = 0;
-    expect(actionBlocker(c, t.key, t.automation, t.trigger)).toBeNull();
-    // The v2 rule shows the same blocker and spends the declared cost.
+describe('G2b conditioned trigger cost', () => {
+  it('checks a trigger\'s conditioned cost for availability but pays the declared cost, as v1\'s host did', async () => {
+    const v1 = { rollTriggers: [{ id: 't', label: 'T', on: 'action', cost: { stress: 1 }, costConditions: [{ markedHp: 2, cost: { stress: 3 } }] }] };
+    // v1 blocked with 'Not enough free STRESS' at 3 marked HP and offered the trigger at 0 (v1 retired, task M2).
     for (const [hp, blocked] of [[3, true], [0, false]] as const) {
       const v2 = emptyCharacter('Hero');
       v2.stress.on = 4; v2.stress.slots = 6; v2.hp.on = hp;
-      v2.features = [{ source: 'Class', name: 'Trick', text: '', automation: convert(c.features[0].automation) as unknown as Automation }];
+      v2.features = [{ source: 'Class', name: 'Trick', text: '', automation: convert(v1) as unknown as Automation }];
       expect(syncAutomationState(v2)).toBeUndefined();
       const source = sheetSources(v2).sources[0];
       const result = await runRule(sheetContext(v2, { sources: [source] }), source, 'trigger-t', { roll: postedRoll(v2, message())!.roll });
@@ -271,18 +246,16 @@ function sheetFor(test: EntryCase, v2: boolean): CharacterSheet {
   return c;
 }
 
-/** v1's chat card for the holder (rollbuttons): the triggers it offers, with v1's audience and featureUses filters. */
-function v1Offered(test: EntryCase, m: RollMessage): Array<{ label: string; claims: string[] }> {
-  const c = sheetFor(test, false);
-  return availableRollTriggers(c, rollContext(m)!).filter(t => {
-    const audience = (t.trigger as { audience?: string }).audience ?? 'self';
-    if (audience === 'self' && test.holder !== m.actorId || audience === 'ally' && test.holder === m.actorId) return false;
-    if (!t.trigger.repeatable && m.featureUses?.includes(`${test.holder}:${t.key}:${t.trigger.id}`)) return false;
-    return !(t.trigger.exclusiveRollGroup && m.featureUses?.includes(`${test.holder}:${t.key}:group:${t.trigger.exclusiveRollGroup}`));
-  }).map(t => ({ label: t.trigger.texts?.chatButton ?? t.trigger.label,
-    claims: [...t.trigger.repeatable ? [] : [`${test.holder}:${t.key}:${t.trigger.id}`],
-      ...t.trigger.exclusiveRollGroup ? [`${test.holder}:${t.key}:group:${t.trigger.exclusiveRollGroup}`] : []] }));
-}
+/**
+ * The chat-card triggers v1 offered the holder on each entry's roll; after the first one was applied, v1's per-roll claims
+ * hid all of them (v1 retired, task M2).
+ */
+const V1_OFFERED: Record<string, string[]> = {
+  'failsafe-brigandine': ['Brace Point: reroll'],
+  'endless-charisma': ['Endless Charisma: reroll Hope Die', 'Endless Charisma: reroll Fear Die'],
+  'vitality-manipulation': ['Calm target: clear 2 Stress', 'Anxious target: mark 2 Stress'],
+  'support-tank': ['Support Tank: reroll Hope', 'Support Tank: reroll Fear'],
+};
 
 /** v2: the real sheet's chat-card controls for the roll, and the commit of the first one. */
 async function v2Offered(test: EntryCase, m: RollMessage, click = false) {
@@ -303,19 +276,16 @@ describe('G2b entry parity: claims and audiences on the real sheet and chat card
   it.each(ENTRIES.filter(test => test.id !== 'blink-out').map(test => [test.id, test] as const))(
     '%s offers the same triggers as v1 and hides them by the same per-roll claims', async (_id, test) => {
       const m = test.message();
-      const v1 = v1Offered(test, m);
-      expect(v1.length).toBeGreaterThan(0);
       const v2 = await v2Offered(test, m, true);
-      expect(v2.labels).toEqual(v1.map(item => item.label));
+      expect(v2.labels).toEqual(V1_OFFERED[test.id]);
       // The first trigger was applied: its run names the roll for the host's claim.
       const run = v2.commit.mock.calls[0][0].runs[0];
       expect(run.roll).toEqual(expect.objectContaining({ id: m.id, ts: m.ts }));
       const v2Rule = run.source.automation.rules.find(item => item.id === run.rule)!;
       // The host records these claims on the roll (AutomationBatch.claimRoll); after a reconnect the sheet only has them.
       const hostClaims = ruleClaims(test.holder, { source: run.source, rule: v2Rule });
-      const v1After = v1Offered(test, { ...m, featureUses: v1[0].claims });
       const reconnected = { ...test.message(), featureUses: hostClaims };
-      expect((await v2Offered(test, reconnected)).labels).toEqual(v1After.map(item => item.label));
+      expect((await v2Offered(test, reconnected)).labels).toEqual([]);
       // The batch carries the roll reference even when nothing changes the roll in chat.
       const batch = buildBatch(run.before, run.result, { actor: 'self', actors: { self: test.holder }, source: run.source,
         sources: [run.source], rule: run.rule, roll: run.roll });
@@ -325,7 +295,6 @@ describe('G2b entry parity: claims and audiences on the real sheet and chat card
   it('offers an ally trigger only on another character\'s roll, reading the roll from the message (Support Tank)', async () => {
     const test = ENTRIES.find(item => item.id === 'support-tank')!;
     const own = { ...test.message(), actorId: 'ally' };
-    expect(v1Offered(test, own)).toEqual([]);
     expect((await v2Offered(test, own)).labels).toEqual([]);
     expect((await v2Offered(test, test.message())).labels).toEqual(['Support Tank: reroll Hope', 'Support Tank: reroll Fear']);
   });
@@ -333,8 +302,9 @@ describe('G2b entry parity: claims and audiences on the real sheet and chat card
   it('Blink Out asks for the Hope to spend and spends it with v1\'s host line', async () => {
     const test = ENTRIES.find(item => item.id === 'blink-out')!;
     const m = test.message();
-    expect((await v2Offered(test, m)).labels).toEqual(v1Offered(test, m).map(item => item.label));
-    expect((await v2Offered(test, { ...m, total: 10 })).labels).toEqual(v1Offered(test, { ...m, total: 10 }).map(item => item.label));
+    // As v1: offered on a success against Difficulty 12, not on a failed roll of 10.
+    expect((await v2Offered(test, m)).labels).toEqual(['Blink Out: spend Hope']);
+    expect((await v2Offered(test, { ...m, total: 10 })).labels).toEqual([]);
     const c = sheetFor(test, true);
     const source = sheetSources(c).sources[0];
     const ask = vi.fn(async () => 3);

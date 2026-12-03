@@ -6879,6 +6879,29 @@ public final class OnlineSessionServer {
         return CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
     }
 
+    /**
+     * The Unloaded effect a failed Reloading check puts on the sheet (task M2): a v2 effect instance whose action rule "Reload"
+     * marks a Stress and ends it. {@code unloadedWeapon} is host-written instance data (never authored) that both attack
+     * blockers read by weapon name, as they read {@code manualChanges} or {@code sourceKey}.
+     */
+    static ObjectNode unloadedEffect(String weaponName) {
+        String effectName = weaponName + ": Unloaded";
+        ObjectNode effect = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        effect.put("id", "reload-" + java.util.UUID.randomUUID()).put("key", effectName).put("name", effectName)
+                .put("kind", "debuff").put("stacking", "replaceKey")
+                .put("text", "You must mark a Stress to reload " + weaponName + " before you can fire it again.");
+        ObjectNode rule = effect.putObject("automation").putArray("rules").addObject();
+        rule.put("id", "action-reload").put("label", "Reload");
+        rule.putObject("trigger").put("type", "action");
+        ArrayNode steps = rule.putArray("steps");
+        ObjectNode spend = steps.addObject().put("type", "spend");
+        spend.putObject("resource").put("track", "stress");
+        spend.put("amount", 1);
+        steps.addObject().put("type", "removeEffect").put("self", true);
+        effect.put("until", "manual").put("unloadedWeapon", weaponName).put("source", weaponName);
+        return effect;
+    }
+
     private boolean applyReloading(ObjectNode sheet, ObjectNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String weaponName = roll.path("weapon").asText("");
@@ -6897,17 +6920,9 @@ public final class OnlineSessionServer {
         DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
         int fail = reloading.fail();
         String die = reloading.dice().replaceFirst("^1d", "d");
-        String effectName = weaponName + ": Unloaded";
         String consequence;
         if (check.total() == fail) {
-            ObjectNode effect = sheet.withArray("effects").addObject();
-            effect.put("id", "reload-" + java.util.UUID.randomUUID()).put("name", effectName).put("kind", "debuff")
-                    .put("until", "manual").put("unloadedWeapon", weaponName).put("sourceKey", "weapon:" + weaponName)
-                    .put("source", weaponName)
-                    .put("text", "You must mark a Stress to reload " + weaponName + " before you can fire it again.");
-            ObjectNode action = effect.putArray("actions").addObject();
-            action.put("id", "reload").put("label", "Reload").put("endEffect", effectName);
-            action.putObject("cost").put("stress", 1);
+            sheet.withArray("effects").add(unloadedEffect(weaponName));
             sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
             consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " is unloaded: mark a Stress to reload it before firing again.";
         } else consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " stays loaded.";

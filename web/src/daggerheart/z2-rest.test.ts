@@ -3,11 +3,11 @@
 // its effect's extra move), Cockerel Claw Tea (refreshUses) and Duneborne's Oasis (a rest report reroll). Contract: "Cross-actor rest
 // operations, casts and rerolls (Z2)" in docs/AUTOMATION_V2_SCHEMA.md.
 import { describe, expect, it } from 'vitest';
-import { addEffect, runAction, type Automation as V1Automation } from './engine';
-import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots, type RestOptions } from './rest';
+import { type Automation as V1Automation } from './engine';
+import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
 import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-v2';
 import { syncAutomationState } from './automation-state';
-import { dice, liveFiles, lookup, optionsFor, picksFor, sheets, state, uses, v1Files } from './rest-parity-support';
+import { dice, liveFiles, lookup, optionsFor, picksFor, sheets, state, uses } from './rest-parity-support';
 import { linkedActorSnapshot, sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule } from '../automation-v2/runtime';
 import type { ActorSnapshot } from '../automation-v2/evaluate';
@@ -86,10 +86,9 @@ describe('Recovery: an ally\'s long-rest move, chosen in the dialog (task Z2)', 
   const SWITCH = 'Recovery: Spend 1 Hope: allow an ally one long-rest move';
 
   it('offers the same switch and the caster\'s own long move in a short rest, and asks for one other character', () => {
-    const { v1, v2 } = sheets([RECOVERY], c => { c.hope.on = 3; });
-    expect(restPassives(v2, 'short').map(item => [item.label, item.defaultOn])).toEqual(restPassives(v1, 'short').map(item => [item.label, item.defaultOn]));
+    const { v2 } = sheets([RECOVERY], c => { c.hope.on = 3; });
+    expect(restPassives(v2, 'short').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH, false]]);
     expect(restPassives(v2, 'long')).toEqual([]);
-    expect(restPassives(v1, 'long')).toEqual([]);
     expect(canTakeLongMovesInShortRest(v2)).toBe(true);
     const choice = v2RestChoices(v2, 'short')[0];
     expect(v2RestTargetQuestion(v2, choice, party(...allies))).toEqual({ prompt: 'Choose an ally',
@@ -97,17 +96,15 @@ describe('Recovery: an ally\'s long-rest move, chosen in the dialog (task Z2)', 
   });
 
   it('pays the Hope and gives the chosen ally the effect, as v1\'s host does in the rest request', () => {
-    const { v1, v2 } = sheets([RECOVERY], c => { c.hope.on = 3; });
-    const o1: RestOptions = { ...optionsFor(v1, 'short', { [SWITCH]: true }), allies: { 'card:Recovery|ally': 'cy' } };
+    const { v2 } = sheets([RECOVERY], c => { c.hope.on = 3; });
     const o2 = optionsFor(v2, 'short', { [SWITCH]: true });
     const id = Object.keys(o2.passives!)[0];
     o2.targets = { [id]: ['cy'] };
-    const r1 = resolveRest(v1, 'short', picksFor(v1, 'short', [TEND_ALL], o1), o1, dice(2));
     const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [TEND_ALL], o2), o2, dice(2), { actors: party(...allies) });
-    expect(r2.lines.slice(0, r1.lines.length - 1)).toEqual(r1.lines.slice(0, -1));
-    expect(r2.lines).toContain('Recovery: Spend 1 Hope: allow an ally one long-rest move: spent 1 Hope, Cy: gained Recovery');
-    // v1's host takes the Hope from the rest's sheet; the rest pays it on its own copy.
-    expect({ ...state(v2), hope: v2.hope.on + 1 }).toEqual(state(v1));
+    expect(r2.lines).toEqual(['Tend to All Wounds: clears 0 HP',
+      'Recovery: Spend 1 Hope: allow an ally one long-rest move: spent 1 Hope, Cy: gained Recovery']);
+    // v1's host took the Hope from the rest's sheet; the rest pays it on its own copy.
+    expect(state(v2)).toMatchObject({ hp: 0, stress: 0, armor: 0, hope: 2, effects: [], shortRestsInRow: 1 });
     const [run] = r2.allies!;
     expect(run.operations).toEqual([{ type: 'applyEffect', holder: 'cy', id: expect.any(String), source: run.source,
       effect: { key: 'Recovery', name: 'Recovery', kind: 'buff', duration: 'rest', stacking: 'replaceSource',
@@ -125,20 +122,19 @@ describe('Recovery: an ally\'s long-rest move, chosen in the dialog (task Z2)', 
   });
 
   it('lets the ally take one long-rest move in a short rest, as v1\'s effect does, and the rest then ends it', () => {
-    const v1Effect = structuredClone(lookup(v1Files, RECOVERY).automation as V1Automation).rest!.passives![0].steps![0].effect!;
     const v2Effect = { id: 'e1', until: 'rest', source: 'Recovery', sourceKey: 'c-recovery', params: {},
       key: 'Recovery', name: 'Recovery', kind: 'buff', stacking: 'replaceSource',
       automation: { rules: [{ id: 'rest-config', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', longMovesInShort: true }] }] } };
-    const { v1, v2 } = sheets([], c => { c.hp.on = 4; });
-    addEffect(v1, structuredClone(v1Effect), 'Recovery');
+    const { v2 } = sheets([], c => { c.hp.on = 4; });
     v2.effects.push(structuredClone(v2Effect) as unknown as CharacterSheet['effects'][number]);
     syncAutomationState(v2);
-    expect(restSlots(v2, 'short').map(slot => slot.moves.map(move => move.label))).toEqual(restSlots(v1, 'short').map(slot => slot.moves.map(move => move.label)));
-    expect(restSlots(v2, 'short')[0].moves.map(move => move.label)).toContain(TEND_ALL);
-    const r1 = resolveRest(v1, 'short', picksFor(v1, 'short', [TEND_ALL], {}), {}, dice(2));
+    // v1's slots: two, each offering the long-rest moves beside the short-rest ones.
+    const moves = ['Tend to Wounds (1d4+Tier HP)', STRESS, REPAIR, 'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope',
+      TEND_ALL, 'Clear All Stress', REPAIR_ALL, 'Work on a Project'];
+    expect(restSlots(v2, 'short').map(slot => slot.moves.map(move => move.label))).toEqual([moves, moves]);
     const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [TEND_ALL], {}), {}, dice(2));
-    expect(r2.lines).toEqual(r1.lines);
-    expect(state(v2)).toEqual(state(v1));
+    expect(r2.lines).toEqual(['Tend to All Wounds: clears 4 HP']);
+    expect(state(v2)).toMatchObject({ hp: 0, hope: 2, effects: [], shortRestsInRow: 1 });
     expect(v2.effects).toEqual([]);
   });
 });
@@ -147,26 +143,19 @@ describe('Safe Haven: the spell cast before the rest and its extra move (task Z2
   const SWITCH = 'Safe Haven: Cast Safe Haven (2 Hope, +1 move)';
 
   it('offers v1\'s switch and extra slot, and refuses to resolve the rest before the cast, as v1\'s dialog', () => {
-    const { v1, v2 } = sheets([SAFE_HAVEN], c => { c.hope.on = 3; });
-    expect(restPassives(v2, 'long').map(item => [item.label, item.defaultOn])).toEqual(restPassives(v1, 'long').map(item => [item.label, item.defaultOn]));
-    const o1 = optionsFor(v1, 'long', { [SWITCH]: true });
+    const { v2 } = sheets([SAFE_HAVEN], c => { c.hope.on = 3; });
+    expect(restPassives(v2, 'long').map(item => [item.label, item.defaultOn])).toEqual([[SWITCH, false]]);
     const o2 = optionsFor(v2, 'long', { [SWITCH]: true });
-    expect(restSlots(v2, 'long', o2).map(slot => slot.label)).toEqual(restSlots(v1, 'long', o1).map(slot => slot.label));
-    expect(() => resolveRest(v1, 'long', [], o1, dice(2))).toThrow('Cast the selected Safe Haven before resolving downtime.');
+    expect(restSlots(v2, 'long', o2).map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
     expect(() => resolveRest(v2, 'long', [], o2, dice(2))).toThrow('Cast the selected Safe Haven before resolving downtime.');
     expect(v2RestChoices(v2, 'long')[0].config.cast).toBe('action-use');
     // Without 2 Hope the switch is not offered (v1: its cost blocks it).
     const poor = sheets([SAFE_HAVEN], c => { c.hope.on = 1; });
-    expect(restPassives(poor.v2, 'long')).toEqual(restPassives(poor.v1, 'long'));
     expect(restPassives(poor.v2, 'long')).toEqual([]);
   });
 
   it('casts the action the choice names: 2 Hope and the effect whose extra move the rest then reads, hiding the switch', async () => {
-    const { v1, v2 } = sheets([SAFE_HAVEN], c => { c.hope.on = 3; });
-    // v1's host action (the cast): 2 Hope and the effect.
-    const action = (lookup(v1Files, SAFE_HAVEN).automation as V1Automation).actions![0];
-    v1.hope.on -= 2;
-    addEffect(v1, structuredClone(action.steps![0].effect!), 'Safe Haven');
+    const { v2 } = sheets([SAFE_HAVEN], c => { c.hope.on = 3; });
     // The v2 cast: the action rule the choice names, run as the sheet runs it.
     const choice = v2RestChoices(v2, 'long')[0];
     const sources = sheetSources(v2).sources;
@@ -181,13 +170,11 @@ describe('Safe Haven: the spell cast before the rest and its extra move (task Z2
     v2.effects.push({ ...definition, id: 'haven', until: duration, source: 'Safe Haven', sourceKey: source.key, params: {} } as never);
     syncAutomationState(v2);
     expect(v2RestChoices(v2, 'long')).toEqual([]);
-    expect(restPassives(v2, 'long')).toEqual(restPassives(v1, 'long'));
-    expect(restSlots(v2, 'long').map(slot => slot.label)).toEqual(restSlots(v1, 'long').map(slot => slot.label));
+    expect(restPassives(v2, 'long')).toEqual([]);
     expect(restSlots(v2, 'long').map(slot => slot.label)).toEqual(['Move 1', 'Move 2', 'Extra move (Safe Haven)']);
-    const r1 = resolveRest(v1, 'long', picksFor(v1, 'long', ['', '', TEND_ALL], {}), {}, dice(2));
     const r2 = resolveRest(v2, 'long', picksFor(v2, 'long', ['', '', TEND_ALL], {}), {}, dice(2));
-    expect(r2.lines).toEqual(r1.lines);
-    expect(state(v2)).toEqual(state(v1));
+    expect(r2.lines).toEqual(['Tend to All Wounds: clears 0 HP']);
+    expect(state(v2)).toMatchObject({ hope: 1, shortRestsInRow: 0, longRestRevision: 1 });
   });
 });
 
@@ -198,11 +185,9 @@ describe('Cockerel Claw Tea: refreshUses (task Z2)', () => {
       'feat:D': { used: 1, per: 'session' } };
   }
 
+  // v1's tea action (runAction) was retired (task M2); v1 refreshed the shortRest, rest and longRest uses, keeping the session one.
   it('refreshes the other sources\' uses of a long rest\'s periods as v1 does, with v1\'s report line, and consumes the tea', async () => {
-    const { v1, v2 } = sheets([TEA], spent);
-    const tea = lookup(v1Files, TEA).automation as V1Automation;
-    const line = runAction(v1, 'item:Cockerel Claw Tea', tea, tea.actions![0], 'Cockerel Claw Tea');
-    expect(line).toContain('refreshed 3 limited feature uses as if after a long rest');
+    const { v2 } = sheets([TEA], spent);
     const sources = sheetSources(v2).sources;
     const source = sources.find(item => item.name === 'Cockerel Claw Tea')!;
     const ctx = sheetContext(v2, { sources });
@@ -211,7 +196,6 @@ describe('Cockerel Claw Tea: refreshUses (task Z2)', () => {
     const ops = (result as { operations: Array<Record<string, unknown>> }).operations;
     expect(ops).toEqual([{ type: 'refreshUses', source: source.key, through: 'long', refreshed: 0 },
       { type: 'consumeItem', source: source.key, amount: 1, before: 2, after: 1 }]);
-    expect(uses(v1)).toEqual({ 'feat:D': 1 });
   });
 
   it('counts and clears the v2 counters of the periods the step names, keeping its own source\'s and other periods\'', async () => {
@@ -248,13 +232,9 @@ describe('refreshUses on a rest benefit, run by the rest dialog (task Z2)', () =
       syncDerived(c);
       return c;
     };
-    const v1 = make(automation);
     const v2 = make(converted);
-    const r1 = resolveRest(v1, 'short', [], {}, dice(2));
     const r2 = resolveRest(v2, 'short', [], {}, dice(2));
-    expect(r2.lines).toEqual(r1.lines);
     expect(r2.lines[0]).toBe('Charm: Refresh: refreshed 1 limited feature use as if after a long rest');
-    expect(uses(v2)).toEqual(uses(v1));
     // The benefit spends its source's use, which the refresh keeps (v1 skips the acting key); the other source's is refreshed.
     expect(uses(v2)).toEqual({ 'feat:Gone': 1, 'feat:Charm': 1 });
   });

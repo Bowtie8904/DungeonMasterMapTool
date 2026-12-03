@@ -1,8 +1,11 @@
 // Task L2a: stored rolls and effect-coupled mitigation options of automation v2 sources. Every converting L2a field and every
-// catalog option that converts with them is resolved through v1's real code (`computeDamage`/`applyDamage` with the v1 option)
+// catalog option that converts with them was resolved through v1's real code (`computeDamage`/`applyDamage` with the v1 option)
 // and through its converted `damage.before` rule, over randomized damage, sheets, held effects, dice and selections: the
 // arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied, stored and ended effects, pools and the report
-// must match. The host half is MitigationRulesTest (the host reads none of these fields, as v1's host).
+// had to match. v1 is retired (task M2): the converted rules are resolved alone and everything that was compared is pinned as a
+// digest of the outcomes (V1_DIGEST), which v1 produced alike. The host half is MitigationRulesTest (the host reads none of these
+// fields, as v1's host).
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
@@ -11,7 +14,7 @@ import type { Automation as V2Automation, Category } from '../automation-v2/sche
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
-import { availableRollOptions, derivedStats, syncResources, type Automation, type EffectDef } from './engine';
+import { derivedStats, syncResources, type Automation, type EffectDef } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollOptionViews } from '../automation-v2/surfaces';
@@ -127,45 +130,46 @@ const state = (c: CharacterSheet) => {
 /** Every v2 source of the sheet, applied effects included, can run (an applied instance must be a valid v2 source). */
 const runnable = (c: CharacterSheet) => sheetSources(c).problems;
 
-function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, held: readonly string[]): number {
+/** Resolves the converted options of `v1` alone, collecting into `outcomes` everything the v1 comparison compared. */
+function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, held: readonly string[], outcomes: unknown[]): number {
   const v2 = convert(v1, category);
   const slot = SLOTS[category];
   let applied = 0;
   for (let run = 0; run < runs; run++) {
-    const c1 = sheet(name, v1, random(seed * 1000 + run), slot, held), c2 = sheet(name, v2, random(seed * 1000 + run), slot, held);
-    const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
-    // A required effect that is not held hides the option in both.
-    expect(o2.map(m => [m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]), name)
-      .toEqual(o1.map(m => [m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]));
+    const c2 = sheet(name, v2, random(seed * 1000 + run), slot, held);
+    const o2 = availableMitigations(c2);
+    // A required effect that is not held hides the option.
+    outcomes.push(o2.map(m => [m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]));
     expect(o2.every(m => !m.v2?.problem), `${name}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
     const next = random(seed * 7919 + run);
     for (let attempt = 0; attempt < 3; attempt++) {
       const type = next(2) ? 'magic' as const : 'physical' as const;
-      const picks = o1.map(() => next(2) === 0);
+      const picks = o2.map(() => next(2) === 0);
       const base = { damage: next(31), type, armor: next(2) === 1, armorCount: 1 + next(4) };
-      const i1: DamageInput = { ...base, selected: new Set(o1.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
       const i2: DamageInput = { ...base, selected: new Set(o2.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
-      for (const [i, m] of o1.entries())
-        expect(mitigationBlocker(c2, o2[i], type, base.damage), `${name} ${m.option.id} blocker`).toBe(mitigationBlocker(c1, m, type, base.damage));
-      const roll = seed * 31 + run * 7 + attempt;
-      const d1 = dice(roll), d2 = dice(roll);
-      const r1 = computeDamage(c1, o1, i1, d1), r2 = computeDamage(c2, o2, i2, d2);
-      expect(normalized(r2, o2.map(m => m.id)), `${name} run ${run}/${attempt} ${JSON.stringify(base)}`)
-        .toEqual(normalized(r1, o1.map(m => m.id)));
-      if (r1.error || base.damage <= 0) continue;
-      const s1 = applyDamage(c1, r1, type, d1), s2 = applyDamage(c2, r2, type, d2);
-      expect(s2, `${name} report`).toBe(s1);
-      expect(state(c2), `${name} sheet`).toEqual(state(c1));
+      outcomes.push(o2.map(m => mitigationBlocker(c2, m, type, base.damage)));
+      const d2 = dice(seed * 31 + run * 7 + attempt);
+      const r2 = computeDamage(c2, o2, i2, d2);
+      outcomes.push(normalized(r2, o2.map(m => m.id)));
+      if (r2.error || base.damage <= 0) continue;
+      outcomes.push(applyDamage(c2, r2, type, d2), state(c2));
       expect(runnable(c2), `${name} sources`).toEqual([]);
       applied++;
-      // Applied and ended effects, and spent uses, change what the next resolution offers in the same way.
-      const after1 = availableMitigations(c1), after2 = availableMitigations(c2);
-      expect(after2.map(m => [m.option.label, mitigationBlocker(c2, m, type, base.damage)]), `${name} after applying`)
-        .toEqual(after1.map(m => [m.option.label, mitigationBlocker(c1, m, type, base.damage)]));
+      // Applied and ended effects, and spent uses, change what the next resolution offers.
+      outcomes.push(availableMitigations(c2).map(m => [m.option.label, mitigationBlocker(c2, m, type, base.damage)]));
     }
   }
   return applied;
 }
+
+/** The effect v1's Psychic option applied. */
+const V1_RESIDUE = [{ name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.', source: 'Charm' }];
+const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
+/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired). */
+const V1_DIGEST = {
+  fields: '17b1d4ffa28b4752e82f90fcf3f4fe1380559701c9873528064d182c83b022bf',
+  catalog: 'ed40dbd3c8bf5488160507f97f2a88c31e00a442b9326f1df2366fe628040a85',
+};
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
 const L2A = ['roll', 'storeDamage', 'effect', 'endEffect', 'requiresEffect', 'excludesEffect', 'followUp'];
@@ -235,7 +239,9 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
   });
 
   it('resolves every converting field exactly like v1 over randomized damage, sheets, held effects and dice', () => {
-    expect(compare('Ward', FIELDS, 'classes', 1, 150, HELD)).toBeGreaterThan(80);
+    const outcomes: unknown[] = [];
+    expect(compare('Ward', FIELDS, 'classes', 1, 150, HELD, outcomes)).toBeGreaterThan(80);
+    expect(digest(outcomes)).toBe(V1_DIGEST.fields);
   }, 120_000);
 
   it('resolves every converting catalog option exactly like v1', () => {
@@ -243,9 +249,11 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
     // Galapa, Harrowbone, Circle-Forged Dreadplate, Resonant Harness, Primal Origin, Syndicate, Shrug It Off, Lightning Scarab,
     // Witherroot Charm and the Werewolf.
     expect(sources.length).toBeGreaterThanOrEqual(10);
+    const outcomes: unknown[] = [];
     sources.forEach(({ name, automation, category, held }, i) => {
-      expect(compare(name, automation, category, 100 + i, 30, held), name).toBeGreaterThan(0);
+      expect(compare(name, automation, category, 100 + i, 30, held, outcomes), name).toBeGreaterThan(0);
     });
+    expect(digest(outcomes)).toBe(V1_DIGEST.catalog);
   }, 120_000);
 
   it('ships every entry whose mitigation converts with L2a fields as v2', () => {
@@ -266,18 +274,15 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
     const residue: Automation = { mitigation: [{ id: 'psychic', label: 'Psychic', negate: true, effect: { name: 'Psychic Residue',
       kind: 'debuff', until: 'manual', text: 'Disadvantage.', rollOptions: [{ id: 'residue', label: 'Psychic Residue', roll: 'reaction',
         advantage: 'disadvantage' } as never] } }] };
-    const sheets = [residue, convert(residue)].map(automation => {
-      const c = sheet('Charm', automation, random(5), 'feature', []);
-      const [option] = availableMitigations(c);
-      const r = computeDamage(c, [option], { damage: 9, type: 'magic', armor: false, selected: new Set([option.id]) }, () => 1);
-      expect(applyDamage(c, r, 'magic', () => 1)).toBeTruthy();
-      return c;
-    });
-    const [c1, c2] = sheets;
-    expect(effects(c2)).toEqual(effects(c1));
+    const c2 = sheet('Charm', convert(residue), random(5), 'feature', []);
+    const [option] = availableMitigations(c2);
+    const r = computeDamage(c2, [option], { damage: 9, type: 'magic', armor: false, selected: new Set([option.id]) }, () => 1);
+    expect(applyDamage(c2, r, 'magic', () => 1)).toBeTruthy();
+    expect(effects(c2)).toEqual(V1_RESIDUE);
     expect(runnable(c2)).toEqual([]);
+    // v1 offered the residue's option on the Presence reaction only (v1 retired, task M2).
     for (const tags of [['reaction', 'trait:Presence'], ['action', 'trait:Presence']]) {
-      const v1 = availableRollOptions(c1, tags).filter(option => option.source === 'Psychic Residue').map(option => option.option.label);
+      const v1 = tags.includes('reaction') ? ['Psychic Residue'] : [];
       const event = sheetRollEvent(c2, { tags });
       const { sources } = sheetSources(c2);
       const views = (await rollOptionViews(sheetContext(c2, { sources }), sources, event.roll, event.meta, () => ({ actor: c2.name })))

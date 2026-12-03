@@ -114,7 +114,7 @@ describe('a joined Zone of Protection (v1 witch-linked resources stayed out of t
   });
 });
 
-describe('v1 and v2 header placement by source kind', () => {
+describe('v2 header placement by source kind (matches where v1 put it; v1 retired, task M2)', () => {
   const V1: Automation = { resources: [{ id: 'charge', label: 'Charge', initial: 1, max: 3 }] };
   const converted = (category: Category): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
     entries: [{ id: 'src', name: 'Src', automation: structuredClone(V1) }] }).entries[0].automation as unknown as Automation;
@@ -130,30 +130,22 @@ describe('v1 and v2 header placement by source kind', () => {
   ];
 
   it.each(kinds)('a $kind resource is in the header exactly when v1 put it there', async ({ category, header, add }) => {
-    const placements: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      installFakeDom();
-      const c = hero();
-      add(c, version === 1 ? structuredClone(V1) : converted(category));
-      c.resources = { charge: 1 };
-      const ui = await rendered(c);
-      placements.push(ui.header().includes('Charge'));
-    }
-    expect(placements).toEqual([header, header]);
+    installFakeDom();
+    const c = hero();
+    add(c, converted(category));
+    c.resources = { charge: 1 };
+    const ui = await rendered(c);
+    expect(ui.header().includes('Charge')).toBe(header);
   });
 
-  it('shows a domain card resource on that card in v1 and v2', async () => {
-    const fields: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      installFakeDom();
-      const c = hero();
-      kinds.find(item => item.kind === 'domain card')!.add(c, version === 1 ? structuredClone(V1) : converted('domain-cards'));
-      c.resources = { charge: 2 };
-      const ui = await rendered(c);
-      await ui.root.buttons('Domain Cards')[0].click();
-      await settle();
-      fields.push(ui.root.querySelector('div.dcard')!.querySelectorAll('input').map(input => input.value));
-    }
-    expect(fields).toEqual([['2'], ['2']]);
+  it('shows a domain card resource on that card, as v1 did', async () => {
+    installFakeDom();
+    const c = hero();
+    kinds.find(item => item.kind === 'domain card')!.add(c, converted('domain-cards'));
+    c.resources = { charge: 2 };
+    const ui = await rendered(c);
+    await ui.root.buttons('Domain Cards')[0].click();
+    await settle();
+    expect(ui.root.querySelector('div.dcard')!.querySelectorAll('input').map(input => input.value)).toEqual(['2']);
   });
 });

@@ -1,4 +1,5 @@
-// Task Z4: the remaining entries this batch converts, each compared with v1 on live v2 sheets.
+// Task Z4: the remaining entries this batch converts, each compared with v1 on live v2 sheets (v1's engine was retired in task M2;
+// its results are restated here, e.g. `v1Overflow`).
 // - Reservoir Plate (`overflowHope` -> an `armor.cleared` rule): every Armor clear (the code-owned damage rewards, rest repair and
 //   v1 actions through `armorOverflowHope`, and the v2 runtime's `change clear`) gains the Hope and reports v1's line.
 // - Valorstone (an attachment's mitigation): the v2 attachment's rules merge into the featureless armor, whose damage dialog then
@@ -23,7 +24,7 @@ import { attachBlocker, attachItem, attachmentDef, detachItem } from './attachme
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from './data';
 import { applyDamage, availableMitigations, computeDamage } from './damage';
-import { armorOverflowHope, runActionDetailed, syncResources, type Automation } from './engine';
+import { armorOverflowHope, syncResources, type Automation } from './engine';
 import { availableMoves, resolveRest } from './rest';
 import { postedRoll, requestedRollTags } from './v2-sheet';
 
@@ -62,6 +63,14 @@ function baseSheet(next: (n: number) => number): CharacterSheet {
 
 const state = (c: CharacterSheet) => ({ hp: c.hp.on, stress: c.stress.on, hope: c.hope.on, armor: c.armorTrack.on });
 
+/** v1's `armorOverflowHope` for Reservoir Plate (`overflowHope: 1`, its feature Overflowing), retired in task M2. */
+function v1Overflow(c: CharacterSheet, requested: number, cleared: number): string | null {
+  if (requested <= cleared) return null;
+  const gained = Math.min(1, Math.max(0, c.hope.slots - c.hope.on));
+  c.hope.on += gained;
+  return `Overflowing: gained ${gained} Hope.`;
+}
+
 describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every Armor clear', () => {
   const v1 = entryOf(v1CatalogText('armor'), 'reservoir-plate');
   const live = entryOf(liveCatalogText('armor'), 'reservoir-plate');
@@ -92,7 +101,7 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
       const next = random(7000 + run);
       const requested = next(5);
       const cleared = Math.min(requested, c1.armorTrack.on, next(5));
-      const one = armorOverflowHope(c1, requested, cleared), two = armorOverflowHope(c2, requested, cleared);
+      const one = v1Overflow(c1, requested, cleared), two = armorOverflowHope(c2, requested, cleared);
       expect(two, `run ${run}`).toBe(one);
       expect(state(c2), `run ${run}`).toEqual(state(c1));
       if (one) gained++;
@@ -109,40 +118,45 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
     expect(c.hope.on).toBe(2);
   });
 
-  it('applies on rest repair and on a v1 action\'s Armor clear like v1', () => {
+  // v1 actions (and their Armor clears) were retired in task M2; the v2 runtime's clear is covered below.
+  it('applies on rest repair like v1', () => {
+    let gained = 0;
     for (let run = 0; run < 60; run++) {
+      // The first sheet wears the v1 armor, whose overflowHope nothing reads any more; v1's rest then ran armorOverflowHope on the
+      // repair it requested.
       const sheets = [v1, live].map(entry => { const c = baseSheet(random(300 + run)); wear(c, entry); return c; });
+      const armor = sheets[0].armorTrack.on;
       const results = sheets.map(c => resolveRest(c, 'short', [{ move: availableMoves(c, 'short').find(move => move.id === 'repair')!.id }], {}, dice(40 + run)));
-      expect(results[1].lines, `rest ${run}`).toEqual(results[0].lines);
+      const requested = Number(/= (\d+)\)$/.exec(results[0].lines[0])![1]);
+      const line = v1Overflow(sheets[0], requested, armor - sheets[0].armorTrack.on);
+      expect(results[1].lines, `rest ${run}`).toEqual([...results[0].lines, ...line ? [line] : []]);
       expect(state(sheets[1])).toEqual(state(sheets[0]));
-      const mend = { id: 'mend', label: 'Mend', steps: [{ op: 'clear' as const, resource: 'armor' as const, amount: 1 + run % 4 }] };
-      const logs = sheets.map(c => runActionDetailed(c, 'feat:Mend', { actions: [mend] }, mend, 'Mend'));
-      expect(logs[1], `action ${run}`).toEqual(logs[0]);
-      expect(state(sheets[1])).toEqual(state(sheets[0]));
+      if (line) gained++;
     }
+    expect(gained).toBeGreaterThan(5);
   });
 
   it('applies on the Armor clear of a damage reward (Valor-Touched) like v1', () => {
     const card = (automation: unknown, name = 'Valor-Touched') => ({ level: 1, domain: 'Valor', type: 'Ability', name, text: '', recall: 0,
       ...automation !== undefined && { automation } }) as never;
+    // v1's damage rewards were retired (task M2): the reward's requested clear of 1 overflows, as v1's, only on an unmarked track.
     let overflowed = 0;
     for (let run = 0; run < 120; run++) {
-      const sheets = [[v1, entryOf(v1CatalogText('domain-cards'), 'valor-touched')], [live, entryOf(liveCatalogText('domain-cards'), 'valor-touched')]]
-        .map(([armor, valor]) => {
-          const c = baseSheet(random(900 + run));
-          c.loadout.push(card(valor.automation));
-          for (let i = 1; i <= 3; i++) c.loadout.push(card(undefined, `Valor card ${i}`));
-          wear(c, armor);
-          syncResources(c);
-          return c;
-        });
-      const reports = sheets.map(c => {
-        const r = computeDamage(c, availableMitigations(c), { damage: 1 + run % 20, type: 'physical', armor: false, selected: new Set() }, () => 1);
-        return r.error ?? applyDamage(c, r, 'physical', () => 1);
-      });
-      expect(reports[1], `run ${run}`).toBe(reports[0]);
-      expect(state(sheets[1]), `run ${run}`).toEqual(state(sheets[0]));
-      if (String(reports[0]).includes('Overflowing:')) overflowed++;
+      const c = baseSheet(random(900 + run));
+      c.loadout.push(card(entryOf(liveCatalogText('domain-cards'), 'valor-touched').automation));
+      for (let i = 1; i <= 3; i++) c.loadout.push(card(undefined, `Valor card ${i}`));
+      wear(c, live);
+      syncResources(c);
+      const before = state(c);
+      const r = computeDamage(c, availableMitigations(c), { damage: 1 + run % 20, type: 'physical', armor: false, selected: new Set() }, () => 1);
+      const report = String(r.error ?? applyDamage(c, r, 'physical', () => 1));
+      const line = /Overflowing: gained (\d) Hope\./.exec(report);
+      if (line) {
+        expect([before.armor, report.includes('Valor-Touched: cleared'), c.hope.on], `run ${run}`)
+          .toEqual([0, true, before.hope + Math.min(1, c.hope.slots - before.hope)]);
+        expect(Number(line[1]), `run ${run}`).toBe(Math.min(1, c.hope.slots - before.hope));
+        overflowed++;
+      } else expect(c.hope.on, `run ${run}`).toBe(before.hope);
     }
     expect(overflowed).toBeGreaterThan(5);
   });
@@ -150,8 +164,12 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
   /** A v2 action of a feature clearing Armor, run by the runtime on a sheet wearing the live armor. */
   async function runtimeClear(seed: number, amount: number) {
     const mend = { id: 'mend', label: 'Mend', steps: [{ op: 'clear' as const, resource: 'armor' as const, amount }] };
-    const c1 = baseSheet(random(seed)); wear(c1, v1);
-    const log = runActionDetailed(c1, 'feat:Mend', { actions: [mend] }, mend, 'Mend');
+    // v1's action (retired in task M2): clear what is marked, then armorOverflowHope on the requested amount.
+    const c1 = baseSheet(random(seed));
+    const cleared = Math.min(amount, c1.armorTrack.on);
+    c1.armorTrack.on -= cleared;
+    const overflow = v1Overflow(c1, amount, cleared);
+    const log = overflow ? [overflow] : [];
     const c = baseSheet(random(seed)); wear(c, live);
     c.features.push({ source: 'Test', name: 'Mend', text: '', automation: convertV1Automation({ actions: [mend] }, 'classes', '/automation') as never });
     expect(syncAutomationState(c)).toBeUndefined();
@@ -161,7 +179,7 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
     const before = structuredClone(ctx.state);
     const result = await runRule(ctx, source, 'action-mend');
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    return { c, c1, log: log!, result, before, sources, source };
+    return { c, c1, log, result, before, sources, source };
   }
 
   it('the v2 runtime\'s Armor clear stages the Hope gain and v1\'s line', async () => {
@@ -363,30 +381,24 @@ describe('Z4 Valorstone: a v2 attachment carries its mitigation into the armor',
     expect(c.inventory.map(item => [item.name, item.qty])).toEqual([['Valorstone', 1]]);
   });
 
-  it('offers and resolves Resilient on the armor exactly like v1', () => {
+  // v1's mitigation options were retired (task M2): v1's merged option is asserted as a literal.
+  it('offers and resolves Resilient on the armor like v1', () => {
     let saved = 0;
     for (let run = 0; run < 200; run++) {
-      const sheets = [v1, live].map(entry => {
-        const next = random(1200 + run);
-        const c = baseSheet(next);
-        c.activeArmor = leather();
-        const item = stone(entry);
-        c.inventory = [item];
-        expect(syncAutomationState(c)).toBeUndefined();
-        attachItem(c, item, c.activeArmor!);
-        c.armorTrack.slots = 1 + next(4); c.armorTrack.on = next(c.armorTrack.slots + 1);
-        expect(syncAutomationState(c)).toBeUndefined();
-        return c;
-      });
-      const options = sheets.map(c => availableMitigations(c));
-      expect(options[1].map(m => [m.option.label, m.option.passive]), `run ${run}`).toEqual(options[0].map(m => [m.option.label, m.option.passive]));
-      const reports = sheets.map((c, i) => {
-        const r = computeDamage(c, options[i], { damage: 3 + run % 15, type: 'physical', armor: true, selected: new Set() }, dice(77 + run));
-        return r.error ?? applyDamage(c, r, 'physical', dice(78 + run));
-      });
-      expect(reports[1], `run ${run}`).toBe(reports[0]);
-      expect(state(sheets[1]), `run ${run}`).toEqual(state(sheets[0]));
-      if (String(reports[0]).includes('Resilient')) saved++;
+      const next = random(1200 + run);
+      const c = baseSheet(next);
+      c.activeArmor = leather();
+      const item = stone(live);
+      c.inventory = [item];
+      expect(syncAutomationState(c)).toBeUndefined();
+      attachItem(c, item, c.activeArmor!);
+      c.armorTrack.slots = 1 + next(4); c.armorTrack.on = next(c.armorTrack.slots + 1);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const options = availableMitigations(c);
+      expect(options.map(m => [m.option.label, m.option.passive]), `run ${run}`).toEqual([['Resilient', true]]);
+      const r = computeDamage(c, options, { damage: 3 + run % 15, type: 'physical', armor: true, selected: new Set() }, dice(77 + run));
+      const report = r.error ?? applyDamage(c, r, 'physical', dice(78 + run));
+      if (String(report).includes('Resilient')) saved++;
     }
     expect(saved).toBeGreaterThan(5);
   });
