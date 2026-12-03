@@ -2922,7 +2922,10 @@ class OnlineSessionServerTest {
             "cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait", "beastformMeleeTriggersUseTheFormWeaponInsteadOfEquippedWeapons",
             // Task RD4 rewrote Life Ward as v2 (a targeted action whose ward effect declares deathMove lifeWard); v1's feature endpoint
             // (its Life Ward branch) stays for v1 sources. The live v2 behaviour: liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp.
-            "deathExtensionsLifeWardSupportsOfflineAlliesRecastLongRestAndLastHpSaves");
+            "deathExtensionsLifeWardSupportsOfflineAlliesRecastLongRestAndLastHpSaves",
+            // Task Z3 rewrote the Seraph class entry as v2 (Prayer Dice: dice pools); this tests v1's /api/feature die trigger, which the
+            // host builds from the v1 feature's dicePool. The live v2 behaviour: liveV2PrayerDiceRollSpendOnAnAllysRollHopeAndSessionEnd.
+            "prayerDiceSpendOnPlainAndAllyRollsOnceAndExpireWithSession");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -6041,6 +6044,138 @@ class OnlineSessionServerTest {
             assertNull(server.newSession());
             assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph")).path("effects").size());
             assertFalse(MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph")).path("usage").has("feat:Prayer Dice"));
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task Z3: the die effect the live v2 Prayer Dice roll applies for one kept die, as its applyEffect operation carries it: the
+     * definition without bindings, its name and rule labels and descriptions filled from them (runtime.ts fillBoundTexts).
+     */
+    private static ObjectNode prayerDie(ObjectNode sheet, int n, int value) {
+        ObjectNode effect = liveV2EffectInstance(sheet, "Prayer Dice", "Prayer Dice", "unused");
+        assertTrue(effect.path("bindings").isObject(), "the die effect binds its position and face");
+        effect.remove(List.of("bindings", "id", "source"));
+        effect.set("duration", effect.remove("until"));
+        java.util.function.UnaryOperator<String> fill = text -> text.replace("{n}", String.valueOf(n)).replace("{value}", String.valueOf(value));
+        effect.put("name", fill.apply(effect.path("name").asText()));
+        for (JsonNode rule : effect.path("automation").path("rules"))
+            for (String field : List.of("label", "description"))
+                if (rule.has(field)) ((ObjectNode) rule).put(field, fill.apply(rule.path(field).asText()));
+        return effect;
+    }
+
+    private ObjectNode prayerBatch(String rule, String key, String kind, String name) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "seraph").put("rule", rule).put("label", name);
+        request.putObject("source").put("key", key).put("name", name);
+        request.putObject("sources").putObject(key).putNull("expected").put("kind", kind).put("name", name);
+        request.putArray("operations");
+        return request;
+    }
+
+    /**
+     * Task Z3: the live Seraph class entry is v2. Rolling Prayer Dice commits its session use and one die effect per kept die through the
+     * batch (a second roll in the session is refused); the Seraph spends a die on an ally's roll through the die's own after-roll rule
+     * (audience any), which adds its face to the roll and ends only that die (removeEffect self); another die is spent for Hope through
+     * the die's own action; a new session ends the dice and resets the use, as v1. The v1 /api/feature test above stays pinned to v1.
+     */
+    @Test
+    void liveV2PrayerDiceRollSpendOnAnAllysRollHopeAndSessionEnd() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("seraph").name("Seraph").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
+        ObjectNode sheet = seraphSheet("Divine Wielder");
+        rd3SetInstance(sheet, "features", "Prayer Dice", "prayer");
+        sheet.putObject("hope").put("slots", 6).put("on", 3);
+        store.saveSheet(campaign.getId(), "seraph", sheet.toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            ObjectNode roll = prayerBatch("action-roll", "prayer", "feature", "Prayer Dice");
+            roll.withArray("operations").addObject().put("type", "use").put("source", "prayer").put("counter", "source")
+                    .put("used", 1).put("max", 1).put("per", "session");
+            int[][] dice = {{1, 4}, {2, 2}};
+            // The run's plain roll of the pool (the roll step's operation, as the browser sends it).
+            ObjectNode rolledDice = roll.withArray("operations").addObject().put("type", "roll").putObject("roll").putObject("roll");
+            rolledDice.put("kind", "plain").putArray("tags");
+            for (String field : List.of("weapon", "magic", "ownWeapon", "hasDuality", "critical", "successKnown", "success")) rolledDice.put(field, false);
+            for (String field : List.of("weaponName", "weaponRange", "damageSource", "spellCard", "spellDomain", "outcome")) rolledDice.put(field, "");
+            rolledDice.put("total", 6).put("hope", 0).put("fear", 0).put("difficulty", 0);
+            for (int[] die : dice)
+                rolledDice.withArray("dice").addObject().put("face", die[1]).put("sides", 4).put("kept", true).put("source", "Prayer Dice").put("pool", "dice");
+            for (int[] die : dice) {
+                ObjectNode apply = roll.withArray("operations").addObject().put("type", "applyEffect").put("holder", "seraph")
+                        .put("id", "die-" + die[0]).put("source", "prayer");
+                apply.set("effect", prayerDie(sheet, die[0], die[1]));
+                apply.putObject("params").put("n", die[0]).put("value", die[1]);
+            }
+            var rolled = automationBatchHttp(cookie, roll);
+            assertEquals(200, rolled.statusCode(), rolled.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph"));
+            assertEquals(List.of("Prayer Dice 1 (4)", "Prayer Dice 2 (2)"),
+                    java.util.stream.StreamSupport.stream(saved.path("effects").spliterator(), false).map(e -> e.path("name").asText()).toList());
+            assertEquals("session", saved.path("effects").path(0).path("until").asText());
+            assertEquals("Prayer Dice", saved.path("effects").path(0).path("source").asText());
+            assertEquals(4, saved.path("effects").path(0).path("params").path("value").asInt());
+            assertEquals(1, saved.path("automationState").path("sources").path("prayer").path("counters").path("source").path("used").asInt());
+            // The pool rolls once per session (v1: uses {max: 1, per: session}).
+            ObjectNode again = prayerBatch("action-roll", "prayer", "feature", "Prayer Dice");
+            again.withArray("operations").addObject().put("type", "use").put("source", "prayer").put("counter", "source")
+                    .put("used", 2).put("max", 1).put("per", "session");
+            assertEquals(409, automationBatchHttp(cookie, again).statusCode());
+
+            // The ally rolls; the Seraph spends die 1 on it (v1: the die's trigger adds 4 and ends that die only).
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d1\",\"actorId\":\"ally\"}", true).join();
+            JsonNode allyRoll = inbox.next("roll");
+            ObjectNode spend = prayerBatch("trigger-spend", "effect:die-1", "effect", "Prayer Dice 1 (4)");
+            spend.withArray("operations").addObject().put("type", "removeEffect").put("holder", "seraph").put("id", "die-1")
+                    .put("key", "Prayer Dice").put("reason", "removed");
+            spend.withArray("operations").addObject().put("type", "rollModifier").put("source", "effect:die-1").put("value", 4);
+            ObjectNode reference = spend.putObject("roll").put("id", allyRoll.path("id").asLong()).put("ts", allyRoll.path("ts").asLong());
+            reference.set("rolls", allyRoll.path("rolls").deepCopy());
+            reference.set("total", allyRoll.path("total").deepCopy());
+            var spent = automationBatchHttp(cookie, spend);
+            assertEquals(200, spent.statusCode(), spent.body());
+            assertEquals(5, inbox.next("rollUpdate").path("total").asInt());
+            saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph"));
+            assertEquals(1, saved.path("effects").size());
+            assertEquals("die-2", saved.path("effects").path(0).path("id").asText());
+            // The die is gone: spending it again changes nothing.
+            var twice = automationBatchHttp(cookie, spend);
+            assertTrue(twice.statusCode() >= 400, twice.body());
+            assertEquals(saved, MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph")));
+            // A die's rule cannot make a change of the roll it does not declare.
+            ObjectNode forged = prayerBatch("trigger-spend", "effect:die-2", "effect", "Prayer Dice 2 (2)");
+            forged.withArray("operations").addObject().put("type", "dualityDice").put("source", "effect:die-2").put("operation", "reroll").put("die", "hope");
+            forged.set("roll", reference.deepCopy());
+            assertTrue(automationBatchHttp(cookie, forged).statusCode() >= 400);
+
+            // Die 2 is spent for Hope through its own action (v1: gain the face, capped by the Hope slots, and end the die).
+            ObjectNode hope = prayerBatch("action-hope", "effect:die-2", "effect", "Prayer Dice 2 (2)");
+            hope.withArray("operations").addObject().put("type", "removeEffect").put("holder", "seraph").put("id", "die-2")
+                    .put("key", "Prayer Dice").put("reason", "removed");
+            ObjectNode change = hope.withArray("operations").addObject().put("type", "change");
+            change.putObject("resource").putObject("resource").put("actor", "seraph").put("track", "hope");
+            change.put("operation", "gain").put("requested", 2).put("amount", 2).put("before", 3).put("after", 5);
+            var gained = automationBatchHttp(cookie, hope);
+            assertEquals(200, gained.statusCode(), gained.body());
+            saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph"));
+            assertEquals(5, saved.path("hope").path("on").asInt());
+            assertEquals(0, saved.path("effects").size());
+
+            // A new session ends held dice (duration session) and resets the session use, as v1.
+            ObjectNode held = (ObjectNode) saved.deepCopy();
+            ObjectNode die = prayerDie(sheet, 1, 3);
+            die.set("until", die.remove("duration"));
+            die.put("id", "die-3").put("source", "Prayer Dice").put("sourceKey", "prayer").put("sourceActorId", "seraph");
+            die.putObject("params").put("n", 1).put("value", 3);
+            held.withArray("effects").add(die);
+            store.saveSheet(campaign.getId(), "seraph", held.toString());
+            assertNull(server.newSession());
+            saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "seraph"));
+            assertEquals(0, saved.path("effects").size());
+            assertFalse(saved.path("automationState").path("sources").path("prayer").path("counters").has("source"));
         } finally { ws.abort(); }
     }
 

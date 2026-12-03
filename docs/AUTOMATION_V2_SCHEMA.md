@@ -464,9 +464,9 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `selectTargets {prompt, from, includeSelf, min, max, filter?, as}` | Select a bounded actor array from `connectedParty` or `allActors` (including offline saved actors). Optional `filter` sees `candidate`; `includeSelf` is explicit. |
 | `let {value, as}` | Bind a typed value at this step, including snapshots needed before later spending/changing a pool. |
 | `branch {condition, then, else?}` | Execute exactly one ordered branch; omitted `else` is empty. Both branches are validated. |
-| `forEach {collection, item, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
+| `forEach {collection, item, index?, maxIterations, steps, collect?, as?}` | Iterate a finite typed collection. Optional `index` (task Z3) also binds the item's zero-based position as `locals.<index>` (a number; a name other than the item's). Optional `collect` plus `as` returns a bounded array from body scope; both are required together. If the collection exceeds its cap, fail rather than truncate. There is no `while`, recursive call or unbounded repeat. |
 | `call` / `handler` | Invoke the validated template/signature above. `as` is invalid when no output is declared. |
-| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` | Apply/remove typed effects subject to core ownership/protection. An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). An optional `linked {to: "party", effect}` (task K2) gives the party a copy of `effect` while the holder carries this one ([Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
+| `applyEffect {effect, target?, as?}` / `removeEffect {key, target?}` / `removeEffect {self: true}` | Apply/remove typed effects subject to core ownership/protection. `removeEffect {self: true}` (task Z3, without `key`, `target` or `fromSource`) ends the running effect instance itself, not every effect of its key; only an effect's own rules can run it (any other source fails with code `context`). An effect with `bindings` fills `{name}` placeholders of its text (I7), and since Z3 also of its name and of its own rules' labels and descriptions, as it is applied (each placeholder must name a scalar binding, code `text`). An effect is `{key, name, kind, duration, stacking, text?, bindings?, ends?, while?, onlineCondition?, automation?}`. Each end condition has a lifecycle `event`, optional boolean `when`, optional `count`, optional `actor: "holder"|"source"` and optional `unlessOption`; the [effect lifecycle](#effect-lifecycle-g3a) runs them and `while`. `kind` is `buff`/`debuff`; `duration` uses the existing manual/rest/scene/session meanings. `stacking` is `stack`, `replaceSource`, or actor-wide `replaceKey`. Keys and display names are separate. An optional `group` (an ID, task I3) first replaces the holder's other effects of that group, whatever their key or source ([Effect groups and element choice (I3)](#effect-groups-and-element-choice-i3)). An optional `linked {to: "party", effect}` (task K2) gives the party a copy of `effect` while the holder carries this one ([Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
 | `createEntity`, `selectEntities`, `updateEntity`, `removeEntity`, `setMode`, `clearMode` | Describe bounded source-owned entities and mutually exclusive named modes; entity stats are declared and validated per source. They persist in the source's `entities`/`modes` (see [Persisted automation state](#persisted-automation-state)); the sheet shows them on the source row and reports their changes (F2, [Entities (J0)](#entities-j0)). |
 | `companion {evasion, stress, maxStress, damage, range, dice, ranges, options}` / `companionTraining {count}` / `companionIntercept {armored?}` | Task J2: the companion declaration and extra training picks the code-owned companion lifecycle reads (directly in an unconditional passive rule, one each per source), and the mitigation declaration of the companion taking the hit (`damage.before` only). See [Companion lifecycle (J2)](#companion-lifecycle-j2). |
 | `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Task J0: counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities (J0)](#entities-j0). |
@@ -2737,7 +2737,7 @@ conformance fixtures); the host skips an inactive card's rewards as the browser 
 - `protectionZone` (L2b) and an attachment's mitigation (Valorstone, `v1-attached-mitigation`) stay open as before.
 
 Since L3, `storeRoll`, `storeHalvedDamage`, `endEffectIfNoHp` and DM mitigation presets convert; see
-[Remaining mitigation rows (L3)](#l3-remaining-mitigation-rows).
+[Remaining mitigation rows (L3)](#l3-remaining-mitigation-rows). Since Z3 the dice pools convert; see [Z3: dice pools](#z3-dice-pools).
 
 ### L3: remaining mitigation rows
 
@@ -2811,6 +2811,83 @@ read with the v1 options and validates the stored effects with and without their
 pinned to the v1 catalogs (`V1_ENGINE_TESTS`); `liveV2ShieldAuraRecastMovesOnlyTheCastingActorsProtection` casts the live v2 card
 through the batch. The v1 DM-effect host tests that needed a v1 instance keep one with a damage-tag modifier pair instead of a
 mitigation preset.
+
+### Z3: dice pools
+
+Floor **978/994** (977 before Z3, after RD3): the Seraph class entry (Prayer Dice, `Automation.dicePool`, `ActionDef.rollDicePool`,
+`EffectDef.dicePool`; Life Support's `target` already converted with K7) converts and ships as v2. Built from L3's proposal with
+reusable primitives only; nothing names a feature.
+
+**Primitives.**
+- `highest(number[], n)` (expression.ts, evaluate.ts, the host's `Expressions`/`HostEvaluator`, in the host subset, evaluation and
+  validation conformance cases): the `n` largest numbers, largest first. It replaces L3's proposed `roll {keepHighest}`: v1 keeps
+  the highest faces *sorted* (the die names, the vital box order and the "Available" line follow that order), which a keep flag on
+  the roll's dice (in roll order) would not give.
+- `forEach.index` (both validators, runtime, the host's `PassiveStatFold`): the item's zero-based position, for the die's position.
+- Effect texts from bindings (runtime.ts `fillBoundTexts`, also in the damage resolution and the rest executors): an effect with
+  `bindings` fills its name and its own rules' labels and descriptions as it fills its text (I7). The key stays literal (L3's
+  proposed `keyTemplate` is not needed: a die ends itself, so no rule names one die by key); validation checks each placeholder.
+- `removeEffect {self: true}` (JSON Schema: `self` excludes `key`, `target`, `fromSource`; a step without `self` needs `key`):
+  ends the running effect instance (the source `effect:<id>`) only, not DM-managed. A held instance is validated as a one-entry
+  catalog, so validation cannot tell an effect's rules from a source's; the runtime (and the damage resolution) refuse it outside an
+  effect (code `context`), the rest executor refuses it, and the host's watch rules never apply it (`isHostWatch`).
+- `presentation.dicePools [{label, effect, face}]` (JSON Schema only; `face` a binding name): the pool's display. The sheet
+  (`dice-pool-v2.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
+  `effect` in effect order with their saved binding `face` and, as each die's controls, the die effect's own sheet action rules
+  (`texts.button` text, the description as title, the label as accessible name, disabled with the rule's blocker), run and
+  committed through `v2RunAction`; "No dice rolled" without dice. The dice are drawn at once from the sheet (controls disabled until their
+blockers are read), so a re-render never shows an empty box; the blockers fill only a box that is still current. Effects of such a key are left out of the effects list, its tab count
+  and the effects panel, and so is every v1 `dicePool` die, as v1 hid them (one rule, `isPoolDie`, for all three). This replaces L3's proposed `Effect.presentation.pool`: the source names the pool, the dice need no new
+  effect field and the host's effect validation is unchanged.
+
+**v1 conversion.** `Automation.dicePool {id, label, count, sides, extraByFeature}` becomes `presentation.dicePools` (effect = the
+pool label, face `value`). `rollDicePool: true` (an action without steps of its own; `v1-ambiguous` otherwise or without a pool)
+adds after the cost and uses, as v1's `runAction`: `let poolCount = max(0, floor(<count>))`, `let poolExtra` (the extra dice of the
+features the character has), a `roll` of `poolCount + poolExtra` dice (none when `poolCount` is 0), `let poolKept =
+highest(faces, poolCount)`, `removeEffect` of the pool label (v1 clears the pool's dice), a `forEach` (with `index`, at most 100 dice)
+applying one die effect per kept face (bindings `n = index + 1`, `value = face`), and v1's two report lines ("Rolled 3d4, keep
+highest 2: 1, 4, 3." / "Rolled 2d4: 4, 3." / "Rolled 0d4: no dice (Spellcast trait is 0 or lower)." and "Available Prayer Dice: 4, 3."
+or "...: none."), `explicitReport`. The die effect (`poolDieEffect`): key the pool label, name "<label> {n} ({value})", buff,
+duration `session`, stacking `stack`, with rules
+- `trigger-spend` (after-roll, `on: any`, `audience: any`, optional; v1's die `rollTriggers`): `removeEffect self`, then
+  `rollModifier {value: params.value}` (v1's host ends the die before it adds `addDice`), label "Prayer die: +{value}" and v1's
+  description, no source use (v1 `usesSource: false`);
+- `mitigation-spend` (`damage.before`, optional; v1's die `mitigation`): `adjustDamage reduce params.value`, then `removeEffect self`,
+  label "Prayer die: reduce by {value}". v1's `requiresEffect` names the die itself, which holds while the die offers the option;
+- `action-hope` (v1's "+" control): a leading `require` while Hope is below its maximum (v1 disables the button at full Hope),
+  `removeEffect self`, `change gain hope params.value as gained` (capped, as v1) and v1's line "Spent die {value}: gained {gained} Hope."
+  (`texts.reportTitle` the pool label, v1's title; `explicitReport`);
+- `action-remove` (v1's "×" control): `removeEffect self`, `noReport` (v1 logs nothing).
+v1's own code labels every pool's dice "Prayer die"; the converter keeps that text.
+
+**Saved dice.** A held v1 die (`dicePool`, `counter`, named "<pool> <n> (<face>)" by v1's roll, until session) converts in the
+one-time data migration (`convertV1EffectInstance`, `convertV1PoolDie`) to the die effect the v2 roll applies, keeping its ID, with
+`params {n, value}`; a renamed die stays v1 (`v1-shape`). There is no `pool-<id>` state for a v2 source: the dice are the effects
+(v1's mirror is read only for a v1 owner, so a hydrated v2 Seraph drops it on the next save). The migration's verification
+(`observe`) compares a pool die by its face (v1 `counter.value`, the converted die's saved binding, `poolDieFace`) and leaves v1's
+`pool-<id>` mirror out of the comparison; `data-migration.test.ts` migrates a Seraph with held dice end to end (verified, then a die is
+spent for Hope) and `Q3DataMigrationTest` checks the host keeps the migrated dice as valid v2 sources.
+
+**Host.** Nothing new: the batch applies the dice (`applyEffect` with the filled definition and `params`), the after-roll rule's
+`rollModifier` is authorized by the die's own stored rule (G2b), `removeEffect` by ID, the Hope gain as any `change`, the session
+use as any counter; a new session ends the dice by their duration and resets the use. `MitigationRules.legacyOption` reads a die's
+option as v1's (the reduction and the die's end are the browser's damage resolution, as for every v1 option).
+
+**Parity.** `z3-dice-pool.test.ts`: the live entry equals the converter's output; rolling (spellcast -1..4, with and without Devout,
+random faces, earlier dice replaced) gives v1's report lines and dice (names, faces, order, duration) and the once-per-session
+blocker; the dice are runnable v2 sources with typed bindings; another character's roll offers each die's trigger with v1's label and
+the click commits `removeEffect` of that die and `rollModifier` of its face (another die of the same face stays); the pool display
+(header box, controls' text, titles and disabled state, effects tab count) and the Hope spend (Hope 0..6) and removal match v1's
+`dicePoolControls`; the mitigation (`computeDamage`/`applyDamage`, random dice and damage) matches v1's; v2 dice survive a save and
+load; a v1 Seraph with held dice hydrates to the v2 entry, drops the `pool-prayer` mirror and its dice migrate to the v2 die effects.
+Host: `liveV2PrayerDiceRollSpendOnAnAllysRollHopeAndSessionEnd` (roll, second roll refused, spend on an ally's roll, a forged roll
+change refused, Hope spend, new session) and `MitigationRulesTest.readsAPrayerDieOptionLikeV1AndValidatesTheDieWithItsBindings`.
+v1's `/api/feature` die test `prayerDiceSpendOnPlainAndAllyRollsOnceAndExpireWithSession` is pinned to the v1 catalogs.
+
+**Differences from v1.** A die's removal line in a chat report names the pool's key ("ended Prayer Dice"), not the die's name (the
+batch's `removeEffect` carries the key). The pool rolls at most 100 dice (the `forEach` bound). Held v1 dice convert only with the
+one-time data migration; until it runs, a hydrated v2 Seraph's held v1 dice stay hidden (as v1 hides every `dicePool` die) and its
+pool box does not show them (the host no longer serves their v1 roll trigger for a v2 feature).
 
 ### Hope reward alternatives (I8)
 
@@ -3772,7 +3849,8 @@ Allowlisted context:
 
 Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `clamp` (three numbers),
 `count(array)`, `contains(array, element)`, `sum(number[])`, `minOf(number[], fallback)`,
-`maxOf(number[], fallback)`, `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
+`maxOf(number[], fallback)`, `highest(number[], n)` (task Z3: the `n` largest numbers, largest first, equal numbers in their order; all of
+them when `n` is larger; `n` a whole number, at least 0), `anyOf(boolean[])`, `allOf(boolean[])`, `first(array)`, `at(array,index)`,
 `present(optional)`, `coalesce(optional,fallback)`, `entityStat(entity,key)`, `equipped(kind,id)`,
 `hasCard(id)`, `inLoadout(id)`, `hasFeature(name)`, `hasSheetFeature(name)` (only the sheet's own feature list: no heritage, companion training or effect-granted feature), `hasEffect(key[, includeProtected])` (`false` ignores DM-managed effects; default `true`), `loadoutCount(domain)`,
 `cardCount(domain)`, `hasPool(id)` (task G3h: an active source defines the character pool `id`, a v1 resource definition or an active v2 shared pool; core tracks are never pools), `weaponDie(slot)` and `lower(string)` (locale-independent lowercase, for case-insensitive comparisons).
@@ -3819,7 +3897,7 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
 
 - All literals and operators (`!`, unary `-`/`+`, `&&`, `||`, `==`, `!=`, `+`, `-`, `*`, `/`, `%`, `<`, `<=`, `>`,
   `>=`, `?:`) and the functions `min`, `max`, `floor`, `ceil`, `abs`, `clamp`, `lower`, `count`, `contains`, `sum`,
-  `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
+  `anyOf`, `allOf`, `minOf`, `maxOf`, `highest` (task Z3), `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
   `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`),
   `hasEffectTag`, `weaponName` and `weaponRange` (task I7, `SheetQueries`), `companionAvailable` and `companionTraining` (task J2).
   Task I6's `ancestries` and `ancestryFeatures` are outside the subset (`unsupported`): only the sheet's choices read them.
@@ -4095,7 +4173,8 @@ without another dialog. Other inline placements are rejected. Honors include
 `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
 header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
 "value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
-step's derived, never-saved `max`), trigger visibility/timing/section/default
+step's derived, never-saved `max`), `presentation.dicePools` (task Z3, [Z3: dice pools](#z3-dice-pools): the held die effects of a
+key with their saved face and their own action rules as controls, in the header and on the quick-access card), trigger visibility/timing/section/default
 activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup` blocks
 mutually exclusive selections across v1/v2 rows. Before-roll `presentation.optionValue` optionally
 specifies the numeric row preview independently of the mechanically evaluated modifier (v1 alternative
@@ -4481,8 +4560,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **977/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **978/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

@@ -1813,9 +1813,10 @@ class Execution {
   private async forEach(frame: Frame, step: Extract<Step, { type: 'forEach' }>, path: string): Promise<RuntimeValue | undefined> {
     const list = this.forEachItems(frame, step, path);
     const collected: RuntimeValue[] = [];
-    for (const item of list) {
+    for (const [position, item] of list.entries()) {
       const body = child(frame);
       body.locals.set(step.item, item);
+      if (step.index !== undefined) body.locals.set(step.index, position);
       await this.steps(body, step.steps, `${path}/steps`);
       if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
     }
@@ -1830,9 +1831,10 @@ class Execution {
     const list = this.forEachItems(frame, step, path);
     if (step.steps.length || step.collect === undefined)
       this.fail(frame, path, 'collect', 'The damage resolution applies only a forEach that collects values and has no steps');
-    return list.map(item => {
+    return list.map((item, position) => {
       const body = child(frame);
       body.locals.set(step.item, item);
+      if (step.index !== undefined) body.locals.set(step.index, position);
       return this.value(body, step.collect!, `${path}/collect`);
     });
   }
@@ -1847,6 +1849,8 @@ class Execution {
     if (list.length > step.maxIterations)
       this.fail(frame, `${path}/collection`, 'limit', `The collection has ${list.length} items, more than maxIterations ${step.maxIterations}`);
     if (frame.locals.has(step.item)) this.fail(frame, `${path}/item`, 'duplicate', `"locals.${step.item}" already exists`);
+    if (step.index !== undefined && (step.index === step.item || frame.locals.has(step.index)))
+      this.fail(frame, `${path}/index`, 'duplicate', `"locals.${step.index}" already exists`);
     if ((step.collect === undefined) !== (step.as === undefined))
       this.fail(frame, path, 'collect', 'collect and as must be used together');
     return list;
@@ -1950,9 +1954,10 @@ class Execution {
       case 'forEach': {
         const list = this.forEachItems(frame, step, path);
         const collected: RuntimeValue[] = [];
-        for (const item of list) {
+        for (const [position, item] of list.entries()) {
           const body = child(frame);
           body.locals.set(step.item, item);
+          if (step.index !== undefined) body.locals.set(step.index, position);
           this.passiveStatSteps(body, step.steps, `${path}/steps`, stats);
           if (step.collect !== undefined) collected.push(this.value(body, step.collect, `${path}/collect`));
         }
@@ -2053,9 +2058,9 @@ class Execution {
       if (!Number.isInteger(locked) || locked < 1 || locked > 1000) this.fail(frame, `${path}/lockedHp`, 'value', 'Locked HP is a whole number from 1 to 1000');
       definition.lockedHp = locked;
     }
-    // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars).
-    if (effect.bindings !== undefined && definition.text !== undefined)
-      definition.text = formatText(definition.text, Object.fromEntries(Object.entries(bindings).map(([key, value]) => [key, String(value)])));
+    // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars); task Z3: its
+    // name and its own rules' labels and descriptions too.
+    if (effect.bindings !== undefined) fillBoundTexts(definition, bindings);
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
     return new EffectRef(holder, id, effect.key);
   }
@@ -2074,6 +2079,15 @@ class Execution {
   }
 
   private async removeEffect(frame: Frame, step: Extract<Step, { type: 'removeEffect' }>, path: string): Promise<undefined> {
+    // Task Z3: the running effect instance itself (an effect's own rule), not every effect of its key; nothing when it already ended.
+    if (step.self) {
+      if (frame.source.kind !== 'effect' || !frame.source.key.startsWith('effect:'))
+        this.fail(frame, `${path}/self`, 'context', 'Only an effect\'s own rules can end the effect itself');
+      const id = frame.source.key.slice('effect:'.length);
+      this.removeEffects(this.ctx.actor, this.effectsOf(frame, this.ctx.actor, path), effect => effect.id === id
+        && !(effect as { protected?: boolean }).protected, 'removed');
+      return undefined;
+    }
     const target = step.target ? this.value(frame, step.target, `${path}/target`, 'actor') as ActorRef : new ActorRef(this.ctx.actor);
     // A protected (DM-managed) effect is kept, as v1's removeEffects skips it and the host refuses to remove it.
     this.removeEffects(target.id, this.effectsOf(frame, target.id, `${path}/target`), effect => effect.key === step.key
@@ -2709,6 +2723,20 @@ function ruleDeclaration<T>(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
     return { ok: true, value: read(exec, frame) };
   } catch (error) {
     return { ok: false, diagnostic: diagnosticOf(error, source) };
+  }
+}
+
+/**
+ * Task I7 and Z3: fills `{name}` placeholders of an applied effect's text, its name and its own rules' labels and descriptions from
+ * its evaluated bindings (validation checks that each placeholder names a scalar binding). The holder keeps the filled texts.
+ */
+export function fillBoundTexts(definition: Pick<Effect, 'name' | 'text' | 'automation'>, bindings: Readonly<Record<string, unknown>>): void {
+  const vars = Object.fromEntries(Object.entries(bindings).map(([key, value]) => [key, String(value)]));
+  if (definition.text !== undefined) definition.text = formatText(definition.text, vars);
+  definition.name = formatText(definition.name, vars);
+  for (const rule of definition.automation?.rules ?? []) {
+    if (rule.label !== undefined) rule.label = formatText(rule.label, vars);
+    if (rule.description !== undefined) rule.description = formatText(rule.description, vars);
   }
 }
 

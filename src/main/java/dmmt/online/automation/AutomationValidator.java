@@ -1004,12 +1004,25 @@ final class AutomationValidator {
             value(effect.get("while"), path + "/while", new Context(scopeFor(declared, bindings, null), declared, null,
                     context.inventory(), context.stats(), context.rules()), BOOLEAN);
         // Task I7: an effect with bindings fills {name} placeholders of its text from them when it is applied.
-        if (values != null && present(effect, "text"))
-            for (String name : TextTemplates.placeholders(text(effect, "text"))) {
-                if (!bindings.containsKey(name)) throw reject(path + "/text", "text", "Missing effect binding \"{" + name + "}\"");
-                if (!(bindings.get(name) instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
-                    throw reject(Js.pointer(path + "/bindings", name), "type", "Effect text substitutions must be scalar values");
+        // Task Z3: so do its name and the labels and descriptions of its own automation's rules (validate.ts).
+        if (values != null) {
+            List<String[]> templates = new ArrayList<>();
+            templates.add(new String[] {path + "/text", text(effect, "text")});
+            templates.add(new String[] {path + "/name", text(effect, "name")});
+            List<JsonNode> rules = list(effect.path("automation"), "rules");
+            for (int i = 0; i < rules.size(); i++) {
+                templates.add(new String[] {path + "/automation/rules/" + i + "/label", text(rules.get(i), "label")});
+                templates.add(new String[] {path + "/automation/rules/" + i + "/description", text(rules.get(i), "description")});
             }
+            for (String[] template : templates) {
+                if (template[1] == null) continue;
+                for (String name : TextTemplates.placeholders(template[1])) {
+                    if (!bindings.containsKey(name)) throw reject(template[0], "text", "Missing effect binding \"{" + name + "}\"");
+                    if (!(bindings.get(name) instanceof Scalar scalar) || !List.of("number", "string", "boolean").contains(scalar.name()))
+                        throw reject(Js.pointer(path + "/bindings", name), "type", "Effect text substitutions must be scalar values");
+                }
+            }
+        }
         // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
         if (Js.truthy(effect.get("linked"))) {
             JsonNode linked = effect.get("linked").get("effect");
@@ -1765,6 +1778,8 @@ final class AutomationValidator {
                     if (collect != present(step, "as")) throw reject(at + "/" + (collect ? "as" : "collect"), "collect", "collect and as must be used together");
                     Context child = context.fork();
                     binding(text(step, "item"), array.element(), at + "/item", child, "locals");
+                    // Task Z3: the item's zero-based position.
+                    if (present(step, "index")) binding(text(step, "index"), NUMBER, at + "/index", child, "locals");
                     steps(list(step, "steps"), at + "/steps", child, false);
                     if (collect) output = new ArrayType(value(step.get("collect"), at + "/collect", child, null), step.get("maxIterations").doubleValue());
                 }

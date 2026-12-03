@@ -17020,26 +17020,59 @@
      "text": "**Spend 3 Hope** to clear a Hit Point on an ally within Close range.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Life Support",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "selectTargets",
+          "prompt": "Choose a character",
+          "from": "connectedParty",
+          "includeSelf": true,
+          "min": 1,
+          "max": 1,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 1,
+          "steps": [
+           {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+             "track": "hp"
+            },
+            "amount": 1,
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Life Support",
          "chatButton": "Life Support",
          "roll": "Life Support"
-        },
-        "cost": {
-         "hope": 3
-        },
-        "target": "actor",
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "hp",
-          "amount": 1
-         }
-        ]
+        }
        }
       ]
      }
@@ -17049,31 +17082,303 @@
      "text": "At the beginning of each session, roll a number of **d4s** equal to your subclass’s Spellcast trait and place them on your character sheet in the space provided. These are your Prayer Dice. You can spend any number of Prayer Dice to aid yourself or an ally within Far range. You can use a spent die’s value to reduce incoming damage, add to a roll’s result after the roll is made, or gain Hope equal to the result. At the end of each session, clear all unspent Prayer Dice.",
      "type": "class",
      "automation": {
-      "dicePool": {
-       "id": "prayer",
-       "label": "Prayer Dice",
-       "count": "@spellcast",
-       "sides": 4,
-       "extraByFeature": {
-        "Devout": 1
-       }
-      },
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "roll",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-roll",
         "label": "Roll Prayer Dice",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "let",
+          "as": "poolCount",
+          "value": {
+           "expr": "max(0, floor((actor.base.spellcast)))"
+          }
+         },
+         {
+          "type": "let",
+          "as": "poolExtra",
+          "value": {
+           "expr": "(hasFeature(\"Devout\") ? 1 : 0)"
+          }
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": {
+            "expr": "results.poolCount > 0 ? results.poolCount + results.poolExtra : 0"
+           },
+           "sides": 4
+          },
+          "as": "poolRoll"
+         },
+         {
+          "type": "let",
+          "as": "poolKept",
+          "value": {
+           "expr": "highest(results.poolRoll.faces, results.poolCount)"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "key": "Prayer Dice"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.poolKept"
+          },
+          "item": "poolDie",
+          "index": "poolIndex",
+          "maxIterations": 100,
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Prayer Dice",
+             "name": "Prayer Dice {n} ({value})",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "stack",
+             "automation": {
+              "rules": [
+               {
+                "id": "trigger-spend",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "after",
+                 "on": "any",
+                 "activation": "optional",
+                 "audience": "any"
+                },
+                "label": "Prayer die: +{value}",
+                "description": "Spend this die to aid yourself or an ally within Far range.",
+                "steps": [
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 },
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "params.value"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "mitigation-spend",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "optional"
+                },
+                "label": "Prayer die: reduce by {value}",
+                "steps": [
+                 {
+                  "type": "adjustDamage",
+                  "operation": "reduce",
+                  "amount": {
+                   "expr": "params.value"
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 }
+                ]
+               },
+               {
+                "id": "action-hope",
+                "trigger": {
+                 "type": "action"
+                },
+                "label": "Spend Prayer Dice die to gain {value} Hope",
+                "description": "Spend this die to gain {value} Hope",
+                "texts": {
+                 "button": "+",
+                 "reportTitle": "Prayer Dice"
+                },
+                "presentation": {
+                 "explicitReport": true
+                },
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+                  },
+                  "unavailable": "Hope is full"
+                 },
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 },
+                 {
+                  "type": "change",
+                  "resource": {
+                   "track": "hope"
+                  },
+                  "operation": "gain",
+                  "amount": {
+                   "expr": "params.value"
+                  },
+                  "as": "gained"
+                 },
+                 {
+                  "type": "report",
+                  "text": "Spent die {value}: gained {gained} Hope.",
+                  "values": {
+                   "value": {
+                    "expr": "params.value"
+                   },
+                   "gained": {
+                    "expr": "results.gained"
+                   }
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "action-remove",
+                "trigger": {
+                 "type": "action"
+                },
+                "label": "Remove Prayer Dice die showing {value}",
+                "description": "Remove die showing {value} (manual use)",
+                "texts": {
+                 "button": "×"
+                },
+                "presentation": {
+                 "noReport": true
+                },
+                "steps": [
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 }
+                ]
+               }
+              ]
+             },
+             "bindings": {
+              "n": {
+               "expr": "locals.poolIndex + 1"
+              },
+              "value": {
+               "expr": "locals.poolDie"
+              }
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.poolCount > 0"
+          },
+          "then": [
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "results.poolExtra != 0"
+            },
+            "then": [
+             {
+              "type": "report",
+              "text": "Rolled {rolled}d4, keep highest {count}: {faces}.",
+              "values": {
+               "rolled": {
+                "expr": "results.poolCount + results.poolExtra"
+               },
+               "count": {
+                "expr": "results.poolCount"
+               },
+               "faces": {
+                "expr": "results.poolRoll.faces"
+               }
+              }
+             }
+            ],
+            "else": [
+             {
+              "type": "report",
+              "text": "Rolled {rolled}d4: {faces}.",
+              "values": {
+               "rolled": {
+                "expr": "results.poolCount"
+               },
+               "faces": {
+                "expr": "results.poolRoll.faces"
+               }
+              }
+             }
+            ]
+           },
+           {
+            "type": "report",
+            "text": "Available Prayer Dice: {kept}.",
+            "values": {
+             "kept": {
+              "expr": "results.poolKept"
+             }
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "report",
+            "text": "Rolled 0d4: no dice (Spellcast trait is 0 or lower)."
+           },
+           {
+            "type": "report",
+            "text": "Available Prayer Dice: none."
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Roll dice",
          "chatButton": "Roll Prayer Dice",
          "roll": "Roll Prayer Dice"
         },
-        "rollDicePool": true
+        "presentation": {
+         "explicitReport": true
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "dicePools": [
+        {
+         "label": "Prayer Dice",
+         "effect": "Prayer Dice",
+         "face": "value"
+        }
+       ]
+      }
      }
     }
    ]

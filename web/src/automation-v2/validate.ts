@@ -806,12 +806,18 @@ class Validator {
     if (effect.while !== undefined)
       this.value(effect.while, `${path}/while`, { ...context, scope: scopeFor(declared, bindings), declared, trigger: undefined }, 'boolean');
     // Task I7: an effect with bindings fills `{name}` placeholders of its text from them when it is applied.
-    if (effect.bindings !== undefined && effect.text !== undefined)
-      for (const name of templatePlaceholders(effect.text)) {
-        if (!Object.hasOwn(bindings, name)) reject(`${path}/text`, 'text', `Missing effect binding "{${name}}"`);
-        if (!['number', 'string', 'boolean'].includes(bindings[name] as string))
-          reject(pointer(`${path}/bindings`, name), 'type', 'Effect text substitutions must be scalar values');
-      }
+    // Task Z3: so do its name and the labels and descriptions of its own automation's rules.
+    if (effect.bindings !== undefined) {
+      const templates: [string, string | undefined][] = [[`${path}/text`, effect.text], [`${path}/name`, effect.name],
+        ...(effect.automation?.rules ?? []).flatMap((rule, i): [string, string | undefined][] =>
+          [[`${path}/automation/rules/${i}/label`, rule.label], [`${path}/automation/rules/${i}/description`, rule.description]])];
+      for (const [at, template] of templates) if (template !== undefined)
+        for (const name of templatePlaceholders(template)) {
+          if (!Object.hasOwn(bindings, name)) reject(at, 'text', `Missing effect binding "{${name}}"`);
+          if (!['number', 'string', 'boolean'].includes(bindings[name] as string))
+            reject(pointer(`${path}/bindings`, name), 'type', 'Effect text substitutions must be scalar values');
+        }
+    }
     // Task K2: the host gives the linked effect as it is stored (no bindings are evaluated for a recipient), and only one level.
     if (effect.linked) {
       const linked = effect.linked.effect;
@@ -1549,6 +1555,8 @@ class Validator {
             reject(`${at}/${step.collect === undefined ? 'collect' : 'as'}`, 'collect', 'collect and as must be used together');
           const child = fork(context);
           this.binding(step.item, type.array, `${at}/item`, child, 'locals');
+          // Task Z3: the item's zero-based position.
+          if (step.index !== undefined) this.binding(step.index, 'number', `${at}/index`, child, 'locals');
           this.steps(step.steps, `${at}/steps`, child);
           if (step.collect !== undefined)
             output = { array: this.value(step.collect, `${at}/collect`, child), maxItems: step.maxIterations };

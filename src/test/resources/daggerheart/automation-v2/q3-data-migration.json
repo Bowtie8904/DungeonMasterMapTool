@@ -1,5 +1,5 @@
 {
- "description": "Task Q3, written by web/src/automation-v2/data-migration.test.ts: each fixture character as stored (stored), as the one-time migration wrote it (migrated), and the browser's derived values of the migrated sheet. The Customize copy the migration converted is \"weaponCopy\" (append it to weapons.json). Asserted by data-migration.test.ts and Q3DataMigrationTest.",
+ "description": "Task Q3, written by web/src/automation-v2/data-migration.test.ts: each fixture character as stored (stored), as the one-time migration wrote it (migrated), and the browser's derived values of the migrated sheet. The Customize copy the migration converted is \"weaponCopy\" (append it to weapons.json); \"seraph\" is a Seraph with held Prayer Dice migrated on its own. Asserted by data-migration.test.ts and Q3DataMigrationTest.",
  "weaponCopy": {
   "id": "dm-copy-blade",
   "image": "/item-icons/delapouite/two-handed-sword.svg",
@@ -2416,5 +2416,1025 @@
     "trait.Knowledge": 0
    }
   }
- ]
+ ],
+ "seraph": {
+  "name": "Sera",
+  "stored": {
+   "mancer": {
+    "done": true
+   },
+   "levelUps": [],
+   "name": "Sera",
+   "pronouns": "",
+   "className": "Seraph",
+   "subclass": "",
+   "domains": [],
+   "ancestry": "",
+   "community": "",
+   "player": "",
+   "level": 3,
+   "evasion": 0,
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Prayer Dice 1 (4)",
+     "dicePool": "prayer",
+     "kind": "buff",
+     "until": "session",
+     "counter": {
+      "value": 4,
+      "max": 4
+     }
+    },
+    {
+     "id": "e2",
+     "name": "Prayer Dice 2 (2)",
+     "dicePool": "prayer",
+     "kind": "buff",
+     "until": "session",
+     "counter": {
+      "value": 2,
+      "max": 4
+     }
+    }
+   ],
+   "usage": {
+    "feat:Prayer Dice": {
+     "used": 1,
+     "per": "session"
+    }
+   },
+   "armorTrack": {
+    "slots": 0,
+    "total": 12,
+    "on": 0
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 0
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 1
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 2,
+     "marked": false,
+     "spellcast": true
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "experiences": [],
+   "features": [
+    {
+     "source": "Class feature - Seraph",
+     "name": "Life Support",
+     "text": "",
+     "automation": {
+      "actions": [
+       {
+        "id": "use",
+        "label": "Life Support",
+        "texts": {
+         "button": "Life Support",
+         "chatButton": "Life Support",
+         "roll": "Life Support"
+        },
+        "cost": {
+         "hope": 3
+        },
+        "target": "actor",
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "hp",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     },
+     "catalog": {
+      "category": "classes",
+      "id": "seraph",
+      "featureId": "495320f1-c772-3261-a785-84d7ed40bf65",
+      "values": {}
+     },
+     "instanceId": "feat-1"
+    },
+    {
+     "source": "Class feature - Seraph",
+     "name": "Prayer Dice",
+     "text": "",
+     "automation": {
+      "dicePool": {
+       "id": "prayer",
+       "label": "Prayer Dice",
+       "count": "@spellcast",
+       "sides": 4,
+       "extraByFeature": {
+        "Devout": 1
+       }
+      },
+      "uses": {
+       "max": 1,
+       "per": "session"
+      },
+      "actions": [
+       {
+        "id": "roll",
+        "label": "Roll Prayer Dice",
+        "texts": {
+         "button": "Roll dice",
+         "chatButton": "Roll Prayer Dice",
+         "roll": "Roll Prayer Dice"
+        },
+        "rollDicePool": true
+       }
+      ]
+     },
+     "catalog": {
+      "category": "classes",
+      "id": "seraph",
+      "featureId": "fa222342-27d7-315a-b834-e9480fcab62d",
+      "values": {}
+     },
+     "instanceId": "feat-2"
+    }
+   ],
+   "heritage": [],
+   "activeWeapons": [],
+   "carriedWeapons": [],
+   "carriedArmor": [],
+   "gold": 0,
+   "inventory": [],
+   "loadout": [],
+   "vault": [],
+   "description": {
+    "Name": "Sera",
+    "Pronouns": "",
+    "Age": "",
+    "Height": "",
+    "Physique": "",
+    "Eyes": "",
+    "Hair": "",
+    "Skin / Fur": "",
+    "Attire": "",
+    "Attitude": ""
+   },
+   "otherDetails": "",
+   "notes": "",
+   "backgroundQuestions": [],
+   "connections": [],
+   "nextInstanceId": 3,
+   "automationState": {
+    "version": 1,
+    "sources": {
+     "feat-2": {
+      "source": {
+       "kind": "feature",
+       "name": "Prayer Dice"
+      },
+      "legacy": true,
+      "counters": {
+       "source": {
+        "used": 1,
+        "per": "session"
+       }
+      },
+      "state": {
+       "pool-prayer": [
+        4,
+        2
+       ]
+      }
+     }
+    }
+   },
+   "permanentHp": 0,
+   "scars": 0,
+   "spectralBlocked": false
+  },
+  "migrated": {
+   "mancer": {
+    "done": true
+   },
+   "levelUps": [],
+   "name": "Sera",
+   "pronouns": "",
+   "className": "Seraph",
+   "subclass": "",
+   "domains": [],
+   "ancestry": "",
+   "community": "",
+   "player": "",
+   "level": 3,
+   "evasion": 0,
+   "effects": [
+    {
+     "key": "Prayer Dice",
+     "name": "Prayer Dice 1 (4)",
+     "kind": "buff",
+     "stacking": "stack",
+     "automation": {
+      "rules": [
+       {
+        "id": "trigger-spend",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "any",
+         "activation": "optional",
+         "audience": "any"
+        },
+        "label": "Prayer die: +4",
+        "description": "Spend this die to aid yourself or an ally within Far range.",
+        "steps": [
+         {
+          "type": "removeEffect",
+          "self": true
+         },
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "params.value"
+          }
+         }
+        ]
+       },
+       {
+        "id": "mitigation-spend",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
+        "label": "Prayer die: reduce by 4",
+        "steps": [
+         {
+          "type": "adjustDamage",
+          "operation": "reduce",
+          "amount": {
+           "expr": "params.value"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "self": true
+         }
+        ]
+       },
+       {
+        "id": "action-hope",
+        "trigger": {
+         "type": "action"
+        },
+        "label": "Spend Prayer Dice die to gain 4 Hope",
+        "description": "Spend this die to gain 4 Hope",
+        "texts": {
+         "button": "+",
+         "reportTitle": "Prayer Dice"
+        },
+        "presentation": {
+         "explicitReport": true
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+          },
+          "unavailable": "Hope is full"
+         },
+         {
+          "type": "removeEffect",
+          "self": true
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "params.value"
+          },
+          "as": "gained"
+         },
+         {
+          "type": "report",
+          "text": "Spent die {value}: gained {gained} Hope.",
+          "values": {
+           "value": {
+            "expr": "params.value"
+           },
+           "gained": {
+            "expr": "results.gained"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-remove",
+        "trigger": {
+         "type": "action"
+        },
+        "label": "Remove Prayer Dice die showing 4",
+        "description": "Remove die showing 4 (manual use)",
+        "texts": {
+         "button": "×"
+        },
+        "presentation": {
+         "noReport": true
+        },
+        "steps": [
+         {
+          "type": "removeEffect",
+          "self": true
+         }
+        ]
+       }
+      ]
+     },
+     "id": "e1",
+     "until": "session",
+     "params": {
+      "n": 1,
+      "value": 4
+     }
+    },
+    {
+     "key": "Prayer Dice",
+     "name": "Prayer Dice 2 (2)",
+     "kind": "buff",
+     "stacking": "stack",
+     "automation": {
+      "rules": [
+       {
+        "id": "trigger-spend",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "any",
+         "activation": "optional",
+         "audience": "any"
+        },
+        "label": "Prayer die: +2",
+        "description": "Spend this die to aid yourself or an ally within Far range.",
+        "steps": [
+         {
+          "type": "removeEffect",
+          "self": true
+         },
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "params.value"
+          }
+         }
+        ]
+       },
+       {
+        "id": "mitigation-spend",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
+        },
+        "label": "Prayer die: reduce by 2",
+        "steps": [
+         {
+          "type": "adjustDamage",
+          "operation": "reduce",
+          "amount": {
+           "expr": "params.value"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "self": true
+         }
+        ]
+       },
+       {
+        "id": "action-hope",
+        "trigger": {
+         "type": "action"
+        },
+        "label": "Spend Prayer Dice die to gain 2 Hope",
+        "description": "Spend this die to gain 2 Hope",
+        "texts": {
+         "button": "+",
+         "reportTitle": "Prayer Dice"
+        },
+        "presentation": {
+         "explicitReport": true
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+          },
+          "unavailable": "Hope is full"
+         },
+         {
+          "type": "removeEffect",
+          "self": true
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "params.value"
+          },
+          "as": "gained"
+         },
+         {
+          "type": "report",
+          "text": "Spent die {value}: gained {gained} Hope.",
+          "values": {
+           "value": {
+            "expr": "params.value"
+           },
+           "gained": {
+            "expr": "results.gained"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-remove",
+        "trigger": {
+         "type": "action"
+        },
+        "label": "Remove Prayer Dice die showing 2",
+        "description": "Remove die showing 2 (manual use)",
+        "texts": {
+         "button": "×"
+        },
+        "presentation": {
+         "noReport": true
+        },
+        "steps": [
+         {
+          "type": "removeEffect",
+          "self": true
+         }
+        ]
+       }
+      ]
+     },
+     "id": "e2",
+     "until": "session",
+     "params": {
+      "n": 2,
+      "value": 2
+     }
+    }
+   ],
+   "usage": {
+    "feat:Prayer Dice": {
+     "used": 1,
+     "per": "session"
+    }
+   },
+   "armorTrack": {
+    "slots": 0,
+    "total": 12,
+    "on": 0
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 0
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 1
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 2,
+     "marked": false,
+     "spellcast": true
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "experiences": [],
+   "features": [
+    {
+     "source": "Class feature - Seraph",
+     "name": "Life Support",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "action-use",
+        "label": "Life Support",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "selectTargets",
+          "prompt": "Choose a character",
+          "from": "connectedParty",
+          "includeSelf": true,
+          "min": 1,
+          "max": 1,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 1,
+          "steps": [
+           {
+            "type": "change",
+            "operation": "clear",
+            "resource": {
+             "track": "hp"
+            },
+            "amount": 1,
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         }
+        ],
+        "texts": {
+         "button": "Life Support",
+         "chatButton": "Life Support",
+         "roll": "Life Support"
+        }
+       }
+      ]
+     },
+     "catalog": {
+      "category": "classes",
+      "id": "seraph",
+      "featureId": "495320f1-c772-3261-a785-84d7ed40bf65",
+      "values": {}
+     },
+     "instanceId": "feat-1"
+    },
+    {
+     "source": "Class feature - Seraph",
+     "name": "Prayer Dice",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-roll",
+        "label": "Roll Prayer Dice",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "let",
+          "as": "poolCount",
+          "value": {
+           "expr": "max(0, floor((actor.base.spellcast)))"
+          }
+         },
+         {
+          "type": "let",
+          "as": "poolExtra",
+          "value": {
+           "expr": "(hasFeature(\"Devout\") ? 1 : 0)"
+          }
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": {
+            "expr": "results.poolCount > 0 ? results.poolCount + results.poolExtra : 0"
+           },
+           "sides": 4
+          },
+          "as": "poolRoll"
+         },
+         {
+          "type": "let",
+          "as": "poolKept",
+          "value": {
+           "expr": "highest(results.poolRoll.faces, results.poolCount)"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "key": "Prayer Dice"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.poolKept"
+          },
+          "item": "poolDie",
+          "index": "poolIndex",
+          "maxIterations": 100,
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Prayer Dice",
+             "name": "Prayer Dice {n} ({value})",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "stack",
+             "automation": {
+              "rules": [
+               {
+                "id": "trigger-spend",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "after",
+                 "on": "any",
+                 "activation": "optional",
+                 "audience": "any"
+                },
+                "label": "Prayer die: +{value}",
+                "description": "Spend this die to aid yourself or an ally within Far range.",
+                "steps": [
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 },
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "params.value"
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "mitigation-spend",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "optional"
+                },
+                "label": "Prayer die: reduce by {value}",
+                "steps": [
+                 {
+                  "type": "adjustDamage",
+                  "operation": "reduce",
+                  "amount": {
+                   "expr": "params.value"
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 }
+                ]
+               },
+               {
+                "id": "action-hope",
+                "trigger": {
+                 "type": "action"
+                },
+                "label": "Spend Prayer Dice die to gain {value} Hope",
+                "description": "Spend this die to gain {value} Hope",
+                "texts": {
+                 "button": "+",
+                 "reportTitle": "Prayer Dice"
+                },
+                "presentation": {
+                 "explicitReport": true
+                },
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+                  },
+                  "unavailable": "Hope is full"
+                 },
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 },
+                 {
+                  "type": "change",
+                  "resource": {
+                   "track": "hope"
+                  },
+                  "operation": "gain",
+                  "amount": {
+                   "expr": "params.value"
+                  },
+                  "as": "gained"
+                 },
+                 {
+                  "type": "report",
+                  "text": "Spent die {value}: gained {gained} Hope.",
+                  "values": {
+                   "value": {
+                    "expr": "params.value"
+                   },
+                   "gained": {
+                    "expr": "results.gained"
+                   }
+                  }
+                 }
+                ]
+               },
+               {
+                "id": "action-remove",
+                "trigger": {
+                 "type": "action"
+                },
+                "label": "Remove Prayer Dice die showing {value}",
+                "description": "Remove die showing {value} (manual use)",
+                "texts": {
+                 "button": "×"
+                },
+                "presentation": {
+                 "noReport": true
+                },
+                "steps": [
+                 {
+                  "type": "removeEffect",
+                  "self": true
+                 }
+                ]
+               }
+              ]
+             },
+             "bindings": {
+              "n": {
+               "expr": "locals.poolIndex + 1"
+              },
+              "value": {
+               "expr": "locals.poolDie"
+              }
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.poolCount > 0"
+          },
+          "then": [
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "results.poolExtra != 0"
+            },
+            "then": [
+             {
+              "type": "report",
+              "text": "Rolled {rolled}d4, keep highest {count}: {faces}.",
+              "values": {
+               "rolled": {
+                "expr": "results.poolCount + results.poolExtra"
+               },
+               "count": {
+                "expr": "results.poolCount"
+               },
+               "faces": {
+                "expr": "results.poolRoll.faces"
+               }
+              }
+             }
+            ],
+            "else": [
+             {
+              "type": "report",
+              "text": "Rolled {rolled}d4: {faces}.",
+              "values": {
+               "rolled": {
+                "expr": "results.poolCount"
+               },
+               "faces": {
+                "expr": "results.poolRoll.faces"
+               }
+              }
+             }
+            ]
+           },
+           {
+            "type": "report",
+            "text": "Available Prayer Dice: {kept}.",
+            "values": {
+             "kept": {
+              "expr": "results.poolKept"
+             }
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "report",
+            "text": "Rolled 0d4: no dice (Spellcast trait is 0 or lower)."
+           },
+           {
+            "type": "report",
+            "text": "Available Prayer Dice: none."
+           }
+          ]
+         }
+        ],
+        "texts": {
+         "button": "Roll dice",
+         "chatButton": "Roll Prayer Dice",
+         "roll": "Roll Prayer Dice"
+        },
+        "presentation": {
+         "explicitReport": true
+        }
+       }
+      ],
+      "presentation": {
+       "dicePools": [
+        {
+         "label": "Prayer Dice",
+         "effect": "Prayer Dice",
+         "face": "value"
+        }
+       ]
+      }
+     },
+     "catalog": {
+      "category": "classes",
+      "id": "seraph",
+      "featureId": "fa222342-27d7-315a-b834-e9480fcab62d",
+      "values": {}
+     },
+     "instanceId": "feat-2"
+    }
+   ],
+   "heritage": [],
+   "activeWeapons": [],
+   "carriedWeapons": [],
+   "carriedArmor": [],
+   "gold": 0,
+   "inventory": [],
+   "loadout": [],
+   "vault": [],
+   "description": {
+    "Name": "Sera",
+    "Pronouns": "",
+    "Age": "",
+    "Height": "",
+    "Physique": "",
+    "Eyes": "",
+    "Hair": "",
+    "Skin / Fur": "",
+    "Attire": "",
+    "Attitude": ""
+   },
+   "otherDetails": "",
+   "notes": "",
+   "backgroundQuestions": [],
+   "connections": [],
+   "nextInstanceId": 3,
+   "automationState": {
+    "version": 1,
+    "sources": {
+     "feat-2": {
+      "source": {
+       "kind": "feature",
+       "name": "Prayer Dice"
+      },
+      "legacy": true,
+      "counters": {
+       "source": {
+        "used": 1,
+        "per": "session"
+       }
+      },
+      "state": {
+       "pool-prayer": [
+        4,
+        2
+       ]
+      }
+     }
+    }
+   },
+   "permanentHp": 0,
+   "scars": 0,
+   "spectralBlocked": false
+  }
+ }
 }

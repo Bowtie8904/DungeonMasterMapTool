@@ -16,6 +16,7 @@
    "allOf",
    "minOf",
    "maxOf",
+   "highest",
    "first",
    "at",
    "present",
@@ -3868,6 +3869,67 @@
     "error": {
      "code": "arity",
      "message": "minOf expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "highest keeps the largest numbers, largest first",
+   "expr": "highest(xs, 2)",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "name": "highest of more than the array holds",
+   "expr": "highest(xs, 5)",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     3,
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "name": "highest of an empty array",
+   "expr": "highest(empty, 1)",
+   "verified": "spec",
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "name": "highest of none",
+   "expr": "highest(xs, 0)",
+   "verified": "spec",
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "name": "highest element type",
+   "expr": "highest(strs, 1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a number, got string \"a\" (column 9)"
+    }
+   }
+  },
+  {
+   "name": "highest count must be a nonnegative integer",
+   "expr": "highest(xs, -1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Count must be a nonnegative integer, got -1 (column 13)"
     }
    }
   },

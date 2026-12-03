@@ -31,7 +31,7 @@ public final class HostSubset {
      * {@code entityStat}) and {@code optionTag}, which fails with evaluate.ts's own error since the host is never a roll owner.
      */
     public static final List<String> FUNCTIONS = List.of("min", "max", "floor", "ceil", "abs", "clamp", "lower",
-            "count", "contains", "sum", "anyOf", "allOf", "minOf", "maxOf", "first", "at", "present", "coalesce",
+            "count", "contains", "sum", "anyOf", "allOf", "minOf", "maxOf", "highest", "first", "at", "present", "coalesce",
             "hasFeature", "hasSheetFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount",
             "track", "resource", "entityStat", "optionTag", "hasPool", "hasEffectTag", "weaponName", "weaponRange",
             "companionAvailable", "companionTraining", "effectState", "effectParam");

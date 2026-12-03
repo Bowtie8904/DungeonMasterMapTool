@@ -7472,6 +7472,59 @@
      ]
     }
    },
+   "seraph": {
+    "/features/name=Life Support/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Life Support",
+       "texts": {
+        "button": "Life Support",
+        "chatButton": "Life Support",
+        "roll": "Life Support"
+       },
+       "cost": {
+        "hope": 3
+       },
+       "target": "actor",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Prayer Dice/automation": {
+     "dicePool": {
+      "id": "prayer",
+      "label": "Prayer Dice",
+      "count": "@spellcast",
+      "sides": 4,
+      "extraByFeature": {
+       "Devout": 1
+      }
+     },
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "roll",
+       "label": "Roll Prayer Dice",
+       "texts": {
+        "button": "Roll dice",
+        "chatButton": "Roll Prayer Dice",
+        "roll": "Roll Prayer Dice"
+       },
+       "rollDicePool": true
+      }
+     ]
+    }
+   },
    "seraph-divine-wielder-foundation": {
     "/features/name=Spirit Weapon/automation": {
      "rollTriggers": [

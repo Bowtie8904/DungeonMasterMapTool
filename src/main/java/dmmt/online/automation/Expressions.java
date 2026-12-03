@@ -457,6 +457,15 @@ public final class Expressions {
                     check(node.args().get(1), NUMBER);
                     return NUMBER;
                 }
+                case "highest" -> {
+                    // Task Z3: the n largest numbers of the array, largest first (expression.ts).
+                    arity(node, 2, 2);
+                    ArrayType items = array(node, 0);
+                    if (items.maxItems() > 0 && !isAssignable(items.element(), NUMBER))
+                        throw error(node, "highest requires an array of number values");
+                    check(node.args().get(1), NUMBER);
+                    return new ArrayType(NUMBER, items.maxItems());
+                }
                 case "first", "at" -> {
                     arity(node, name.equals("first") ? 1 : 2, name.equals("first") ? 1 : 2);
                     ArrayType items = array(node, 0);

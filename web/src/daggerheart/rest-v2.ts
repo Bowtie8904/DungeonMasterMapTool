@@ -11,7 +11,7 @@ import { hpHealingFloor } from './death';
 import { formatText, applyReportLines } from './texts';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
+import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
   ruleValue, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
 import type { CompendiumEntry } from './compendium';
@@ -410,8 +410,8 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           const result = ruleBindings(current().ctx, source, rule, bindings, `${path}/effect/bindings`, event, results);
           if (!result.ok) fail(result);
           params = (result as { value: Record<string, unknown> }).value;
-          if (definition.text !== undefined)
-            definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
+          // Task I7 and Z3: its text, name and own rule labels and descriptions are filled from the bindings.
+          fillBoundTexts(definition, params);
         }
         // Task J5: the locked HP is evaluated as the effect is applied (a rest releases the previous rest's locks before it heals).
         if (definition.lockedHp !== undefined) {
@@ -435,6 +435,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'removeEffect':
+        if (step.self) throw new Error(`${entry.source.name}: the rest does not run an effect's own rules`);
         if (step.target !== undefined) throw new Error(`${entry.source.name}: the rest ends effects of the resting character only`);
         c.effects = c.effects.filter(effect => isProtected(effect) || effectKey(effect) !== step.key
           || step.fromSource && (effect as { sourceKey?: string }).sourceKey !== source.key);

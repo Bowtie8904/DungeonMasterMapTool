@@ -1483,11 +1483,18 @@ public final class PassiveStatFold {
                         + HostValues.numberText(max.doubleValue()));
             String item = step.path("item").asText();
             if (frame.locals.containsKey(item)) throw fail(path + "/item", "duplicate", "\"locals." + item + "\" already exists");
+            // Task Z3: the item's zero-based position (runtime.ts).
+            String index = step.has("index") ? step.path("index").asText() : null;
+            if (index != null && (index.equals(item) || frame.locals.containsKey(index)))
+                throw fail(path + "/index", "duplicate", "\"locals." + index + "\" already exists");
             if (step.has("collect") != step.has("as")) throw fail(path, "collect", "collect and as must be used together");
             List<Object> collected = new ArrayList<>();
+            int position = 0;
             for (Object entry : list) {
                 Frame body = frame.child();
                 body.locals.put(item, entry);
+                if (index != null) body.locals.put(index, (double) position);
+                position++;
                 steps(body, step.get("steps"), path + "/steps", wanted);
                 if (step.has("collect")) collected.add(value(body, step.get("collect"), path + "/collect"));
             }
