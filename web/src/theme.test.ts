@@ -27,10 +27,9 @@ describe('shared interface accents', () => {
     expect(rule(styles, '.roll-breakdown summary:hover')).toContain('color: var(--accent)');
     expect(rule(styles, '.dh-pool-die')).toContain('border: 1px solid var(--border)');
     expect(rule(desktop, '.root')).toContain('-dm-chat-accent: #4fc3f7');
-    expect(rule(desktop, '.chat-source-preview')).toContain('-fx-border-color: -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent');
-    for (const selector of ['.chat-summary:hover', '.chat-detail-total .label', '.chat-source-preview .chat-source-name']) {
-      expect(rule(desktop, selector)).toContain('-fx-text-fill: -dm-chat-accent');
-    }
+    // The DM chat is the browser chat (task DC); only its source previews are drawn by the desktop app (HostedSourcePreview).
+    expect(rule(desktop, '.source-preview')).toContain('-fx-border-color: -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent');
+    expect(rule(desktop, '.source-preview-name')).toContain('-fx-text-fill: -dm-chat-accent');
   });
 
   it('uses the interaction accent throughout creation, advancement and sheet controls', () => {
