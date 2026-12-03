@@ -2,6 +2,7 @@
 // Executes statically validated rules against a staged copy of the workflow state. Nothing is written to
 // the caller's state: a completed run returns the staged state and an operation log for the owner to commit.
 
+import { randomId } from '../random-id';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
@@ -1954,7 +1955,7 @@ class Execution {
   }
 
   private newId(frame: Frame, path: string): string {
-    const id = this.ctx.createId ? this.ctx.createId() : globalThis.crypto.randomUUID();
+    const id = this.ctx.createId ? this.ctx.createId() : randomId();
     if (typeof id !== 'string' || id.length < 1 || id.length > 300)
       this.fail(frame, path, 'value', 'The effect ID provider must return 1-300 characters');
     return id;

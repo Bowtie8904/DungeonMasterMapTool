@@ -1,3 +1,4 @@
+import { randomId } from '../random-id';
 import { acceptSheetVersion, ApiError, hostFetch } from '../api';
 import type { SourceKind, SourceState } from '../daggerheart/automation-state';
 import type { RollSource } from '../protocol';
@@ -185,7 +186,7 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
 }
 
 /** A new request ID for a batch. */
-const requestId = (): string => crypto.randomUUID();
+const requestId = (): string => randomId();
 
 const clip = (text: string, max: number) => text.length > max ? text.slice(0, max) : text;
 
