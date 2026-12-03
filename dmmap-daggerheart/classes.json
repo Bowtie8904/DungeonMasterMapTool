@@ -13904,18 +13904,37 @@
      "text": "**Spend 3 Hope** to transform into a Beastform without marking a Stress. When you do, choose one trait to raise by +1 until you drop out of that Beastform.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Evolution",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "transform",
+          "group": "beastform",
+          "label": "Beastform",
+          "evolution": true
+         }
+        ],
         "texts": {
          "button": "Evolution",
          "chatButton": "Evolution",
          "roll": "Evolution"
         },
-        "evolution": true,
-        "cost": {
-         "hope": 3
+        "presentation": {
+         "explicitReport": true
         }
        }
       ]
@@ -13926,446 +13945,787 @@
      "text": "**Mark a Stress** to magically transform into a creature of your tier or lower from the Beastform list. You can drop out of this form at any time. While transformed, you can’t use weapons or cast spells from domain cards, but you can still use other features or abilities you have access to. Spells you cast before you transform stay active and last for their normal duration, and you can talk and communicate as normal. Additionally, you gain the Beastform’s features, add their Evasion bonus to your Evasion, and use the trait specified in their statistics for your attack. While you’re in a Beastform, your armor becomes part of your body and you mark Armor Slots as usual; when you drop out of a Beastform, those marked Armor Slots remain marked. If you mark your last Hit Point, you automatically drop out of this form.",
      "type": "class",
      "automation": {
-      "beastforms": [
+      "rules": [
        {
-        "name": "Agile Scout",
-        "tier": 1,
-        "examples": "Fox, Mouse, Weasel",
-        "trait": "Agility",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d4",
-        "advantages": [
-         "deceive",
-         "locate",
-         "sneak"
-        ],
-        "features": [
+        "id": "beastforms",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
          {
-          "name": "Agile",
-          "text": "Your movement is silent. Spend a Hope to move up to Far range without rolling.",
-          "automation": {
-           "actions": [
-            {
-             "id": "move",
-             "label": "Move to Far range",
-             "texts": {
-              "button": "Move to Far range",
-              "chatButton": "Move to Far range",
-              "roll": "Move to Far range"
-             },
-             "cost": {
-              "hope": 1
-             },
-             "report": {
-              "text": "Moved up to Far range without rolling."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Fragile",
-          "text": "When you take Major or greater damage, drop out of Beastform."
-         }
-        ]
-       },
-       {
-        "name": "Household Friend",
-        "tier": 1,
-        "examples": "Cat, Dog, Rabbit",
-        "trait": "Instinct",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d6",
-        "advantages": [
-         "climb",
-         "locate",
-         "protect"
-        ],
-        "features": [
-         {
-          "name": "Companion",
-          "text": "When you Help an Ally, roll a d8 as your advantage die.",
-          "automation": {
-           "helpAllyDie": {"die": 8},
-           "actions": [
-            {
-             "id": "help",
-             "label": "Help an Ally",
-             "helpAlly": {"die": 8, "description": "Help your ally while in Familiar beastform."},
-             "texts": {
-              "button": "Help an Ally",
-              "chatButton": "Help an Ally",
-              "roll": "Help an Ally"
-             },
-             "cost": {
-              "hope": 1
-             },
-             "sendRoll": {
-              "dice": "1d8",
-              "label": "Companion - Help an Ally advantage die"
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Fragile",
-          "text": "When you take Major or greater damage, drop out of Beastform."
-         }
-        ]
-       },
-       {
-        "name": "Nimble Grazer",
-        "tier": 1,
-        "examples": "Deer, Gazelle, Goat",
-        "trait": "Agility",
-        "bonus": 1,
-        "evasion": 3,
-        "damage": "d6",
-        "advantages": [
-         "leap",
-         "sneak",
-         "sprint"
-        ],
-        "features": [
-         {
-          "name": "Elusive Prey",
-          "text": "When an attack would succeed against you, mark a Stress and add a d4 to your Evasion against it.",
-          "automation": {
-           "actions": [
-            {
-             "id": "evade",
-             "label": "Elusive Prey",
-             "texts": {
-              "button": "Elusive Prey",
-              "chatButton": "Elusive Prey",
-              "roll": "Elusive Prey"
-             },
-             "cost": {
-              "stress": 1
-             },
-             "sendRoll": {
-              "dice": "1d4",
-              "base": "evasion",
-              "label": "Elusive Prey - Evasion against this attack"
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Fragile",
-          "text": "When you take Major or greater damage, drop out of Beastform."
-         }
-        ]
-       },
-       {
-        "name": "Pack Predator",
-        "tier": 1,
-        "examples": "Coyote, Hyena, Wolf",
-        "trait": "Strength",
-        "bonus": 2,
-        "evasion": 1,
-        "damage": "d8+2",
-        "advantages": [
-         "attack",
-         "sprint",
-         "track"
-        ],
-        "features": [
-         {
-          "name": "Hobbling Strike",
-          "text": "After a successful Melee attack, mark a Stress to make the target temporarily Vulnerable.",
-          "automation": {
-           "rollTriggers": [
-            {
-             "id": "hobble",
-             "label": "Hobbling Strike: target temporarily Vulnerable",
-             "texts": {
-              "chatButton": "Hobbling Strike: target temporarily Vulnerable"
-             },
-             "on": "attack",
-             "weaponRange": "Melee",
-             "successIfKnown": true,
-             "cost": {
-              "stress": 1
-             },
-             "report": {
-              "text": "After your successful Melee attack, the target is temporarily Vulnerable."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Pack Hunting",
-          "text": "After a successful attack against the same target as an ally acting immediately before you, add a d8 to damage.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "pack",
-             "label": "Pack Hunting",
-             "roll": "damage",
-             "dice": "1d8",
-             "description": "Successful attack against the same target as the ally immediately before you.",
-             "texts": {
-              "option": "Add a d8 to damage"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Aquatic Scout",
-        "tier": 1,
-        "examples": "Eel, Fish, Octopus",
-        "trait": "Agility",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d4",
-        "advantages": [
-         "navigate",
-         "sneak",
-         "swim"
-        ],
-        "features": [
-         {
-          "name": "Aquatic",
-          "text": "You can breathe and move naturally underwater."
-         },
-         {
-          "name": "Fragile",
-          "text": "When you take Major or greater damage, drop out of Beastform."
-         }
-        ]
-       },
-       {
-        "name": "Stalking Arachnid",
-        "tier": 1,
-        "examples": "Tarantula, Wolf Spider",
-        "trait": "Finesse",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d6+1",
-        "advantages": [
-         "attack",
-         "climb",
-         "sneak"
-        ],
-        "features": [
-         {
-          "name": "Venomous Bite",
-          "text": "On a successful Melee attack, the target is temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
-          "automation": {
-           "actions": [
-            {
-             "id": "poison",
-             "label": "Poison damage (direct)",
-             "texts": {
-              "button": "Poison damage (direct)",
-              "chatButton": "Poison damage (direct)",
-              "roll": "Poison damage (direct)"
-             },
-             "sendRoll": {
-              "dice": "1d10",
-              "label": "Venomous Bite - direct physical poison damage"
-             }
-            }
-           ],
-           "rollTriggers": [
-            {
-             "id": "poisoned",
-             "label": "Venomous Bite: target temporarily Poisoned",
-             "texts": {
-              "chatButton": "Venomous Bite: target temporarily Poisoned"
-             },
-             "on": "attack",
-             "weaponRange": "Melee",
-             "successIfKnown": true,
-             "report": {
-              "text": "After your successful Melee attack, the target is temporarily Poisoned, taking 1d10 direct physical damage each time they act."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Webslinger",
-          "text": "Create webbing supporting one creature. Succeed on a Finesse Roll to temporarily Restrain a target within Close range.",
-          "automation": {
-           "actions": [
-            {
-             "id": "web",
-             "label": "Webslinger",
-             "texts": {
-              "button": "Webslinger",
-              "chatButton": "Webslinger",
-              "roll": "Webslinger"
-             },
-             "actionRoll": {
-              "trait": "Finesse"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Armored Sentry",
-        "tier": 2,
-        "examples": "Armadillo, Pangolin, Turtle",
-        "trait": "Strength",
-        "bonus": 1,
-        "evasion": 1,
-        "damage": "d8+2",
-        "advantages": [
-         "dig",
-         "locate",
-         "protect"
-        ],
-        "features": [
-         {
-          "name": "Armored Shell",
-          "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
-          "automation": {
-           "mitigation": [
-            {
-             "id": "resist",
-             "label": "Armored Shell resistance",
-             "passive": true,
-             "when": {
-              "type": "physical"
-             },
-             "halve": true,
-             "texts": {
-              "option": "Resist physical damage"
-             },
-             "description": "While retracted; leave the shell before other actions."
-            }
-           ],
-           "actions": [
-            {
-             "id": "retract",
-             "label": "Retract into shell",
-             "texts": {
-              "button": "Retract into shell",
-              "chatButton": "Retract into shell",
-              "roll": "Retract into shell"
-             },
-             "cost": {
-              "armor": 1
-             },
-             "steps": [
+          "type": "form",
+          "group": "beastform",
+          "name": "Agile Scout",
+          "tier": 1,
+          "examples": "Fox, Mouse, Weasel",
+          "trait": "Agility",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d4",
+          "advantages": [
+           "deceive",
+           "locate",
+           "sneak"
+          ],
+          "features": [
+           {
+            "name": "Agile",
+            "text": "Your movement is silent. Spend a Hope to move up to Far range without rolling.",
+            "automation": {
+             "rules": [
               {
-               "op": "effect",
-               "effect": {
-                "name": "Retracted Shell",
-                "kind": "buff",
-                "text": "Leave the shell before performing other actions.",
-                "mitigation": [
-                 {
-                  "id": "shell",
-                  "label": "Retracted Shell",
-                  "passive": true,
-                  "when": {
-                   "type": "physical"
-                  },
-                  "reduce": "@armorscore",
-                  "texts": {
-                   "option": "Stay retracted in your shell"
-                  },
-                  "description": "Leave the shell before performing other actions."
-                 }
-                ]
-               }
-              }
-             ]
-            },
-            {
-             "id": "leave",
-             "label": "Leave shell",
-             "texts": {
-              "button": "Leave shell",
-              "chatButton": "Leave shell",
-              "roll": "Leave shell"
-             },
-             "requiresEffect": "Retracted Shell",
-             "endEffect": "Retracted Shell"
-            }
-           ]
-          }
-         },
-         {
-          "name": "Cannonball",
-          "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
-          "automation": {
-           "actions": [
-            {
-             "id": "launch",
-             "label": "Cannonball (invite ally to throw)",
-             "texts": {
-              "button": "Invite ally to throw",
-              "chatButton": "Cannonball (invite ally to throw)",
-              "roll": "Cannonball (invite ally to throw)"
-             },
-             "cost": {
-              "stress": 1
-             },
-             "allowSourceOwner": true,
-             "chatBenefits": [
-              {
-               "id": "agility",
-               "label": "Cannonball: throw with Agility",
-               "exclusiveClaim": true,
-               "featureAction": {
-                "name": "Cannonball Throw",
-                "id": "attack"
+               "id": "action-move",
+               "label": "Move to Far range",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
                },
                "steps": [
                 {
-                 "op": "effect",
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Moved up to Far range without rolling.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Move to Far range",
+                "chatButton": "Move to Far range",
+                "roll": "Move to Far range"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Fragile",
+            "text": "When you take Major or greater damage, drop out of Beastform.",
+            "ends": [
+             {
+              "event": "damage.after",
+              "when": {
+               "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Household Friend",
+          "tier": 1,
+          "examples": "Cat, Dog, Rabbit",
+          "trait": "Instinct",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d6",
+          "advantages": [
+           "climb",
+           "locate",
+           "protect"
+          ],
+          "features": [
+           {
+            "name": "Companion",
+            "text": "When you Help an Ally, roll a d8 as your advantage die.",
+            "automation": {
+             "rules": [
+              {
+               "id": "help-die",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "helpDie",
+                 "die": 8
+                }
+               ]
+              },
+              {
+               "id": "action-help",
+               "label": "Help an Ally",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "helpAlly",
+                 "die": 8
+                }
+               ],
+               "texts": {
+                "button": "Help an Ally",
+                "chatButton": "Help an Ally",
+                "roll": "Help an Ally"
+               },
+               "description": "Help your ally while in Familiar beastform."
+              }
+             ]
+            }
+           },
+           {
+            "name": "Fragile",
+            "text": "When you take Major or greater damage, drop out of Beastform.",
+            "ends": [
+             {
+              "event": "damage.after",
+              "when": {
+               "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Nimble Grazer",
+          "tier": 1,
+          "examples": "Deer, Gazelle, Goat",
+          "trait": "Agility",
+          "bonus": 1,
+          "evasion": 3,
+          "damage": "d6",
+          "advantages": [
+           "leap",
+           "sneak",
+           "sprint"
+          ],
+          "features": [
+           {
+            "name": "Elusive Prey",
+            "text": "When an attack would succeed against you, mark a Stress and add a d4 to your Evasion against it.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-evade",
+               "label": "Elusive Prey",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestChatRoll",
+                 "label": "Elusive Prey - Evasion against this attack",
+                 "count": 1,
+                 "sides": 4,
+                 "base": {
+                  "label": "Evasion",
+                  "value": {
+                   "expr": "actor.stats.evasion"
+                  }
+                 }
+                },
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                }
+               ],
+               "texts": {
+                "button": "Elusive Prey",
+                "chatButton": "Elusive Prey",
+                "roll": "Elusive Prey"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Fragile",
+            "text": "When you take Major or greater damage, drop out of Beastform.",
+            "ends": [
+             {
+              "event": "damage.after",
+              "when": {
+               "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Pack Predator",
+          "tier": 1,
+          "examples": "Coyote, Hyena, Wolf",
+          "trait": "Strength",
+          "bonus": 2,
+          "evasion": 1,
+          "damage": "d8+2",
+          "advantages": [
+           "attack",
+           "sprint",
+           "track"
+          ],
+          "features": [
+           {
+            "name": "Hobbling Strike",
+            "text": "After a successful Melee attack, mark a Stress to make the target temporarily Vulnerable.",
+            "automation": {
+             "rules": [
+              {
+               "id": "trigger-hobble",
+               "label": "Hobbling Strike: target temporarily Vulnerable",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "After your successful Melee attack, the target is temporarily Vulnerable.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Hobbling Strike: target temporarily Vulnerable"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Pack Hunting",
+            "text": "After a successful attack against the same target as an ally acting immediately before you, add a d8 to damage.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-pack",
+               "label": "Pack Hunting",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "dice": {
+                  "count": 1,
+                  "sides": 8
+                 }
+                }
+               ],
+               "description": "Successful attack against the same target as the ally immediately before you.",
+               "texts": {
+                "option": "Add a d8 to damage"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "pack"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Aquatic Scout",
+          "tier": 1,
+          "examples": "Eel, Fish, Octopus",
+          "trait": "Agility",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d4",
+          "advantages": [
+           "navigate",
+           "sneak",
+           "swim"
+          ],
+          "features": [
+           {
+            "name": "Aquatic",
+            "text": "You can breathe and move naturally underwater."
+           },
+           {
+            "name": "Fragile",
+            "text": "When you take Major or greater damage, drop out of Beastform.",
+            "ends": [
+             {
+              "event": "damage.after",
+              "when": {
+               "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Stalking Arachnid",
+          "tier": 1,
+          "examples": "Tarantula, Wolf Spider",
+          "trait": "Finesse",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d6+1",
+          "advantages": [
+           "attack",
+           "climb",
+           "sneak"
+          ],
+          "features": [
+           {
+            "name": "Venomous Bite",
+            "text": "On a successful Melee attack, the target is temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-poison",
+               "label": "Poison damage (direct)",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestChatRoll",
+                 "label": "Venomous Bite - direct physical poison damage",
+                 "count": 1,
+                 "sides": 10
+                }
+               ],
+               "texts": {
+                "button": "Poison damage (direct)",
+                "chatButton": "Poison damage (direct)",
+                "roll": "Poison damage (direct)"
+               }
+              },
+              {
+               "id": "trigger-poisoned",
+               "label": "Venomous Bite: target temporarily Poisoned",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "After your successful Melee attack, the target is temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Venomous Bite: target temporarily Poisoned"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Webslinger",
+            "text": "Create webbing supporting one creature. Succeed on a Finesse Roll to temporarily Restrain a target within Close range.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-web",
+               "label": "Webslinger",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestRoll",
+                 "action": "web",
+                 "trait": "Finesse",
+                 "as": "actionRoll"
+                }
+               ],
+               "texts": {
+                "button": "Webslinger",
+                "chatButton": "Webslinger",
+                "roll": "Webslinger"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Armored Sentry",
+          "tier": 2,
+          "examples": "Armadillo, Pangolin, Turtle",
+          "trait": "Strength",
+          "bonus": 1,
+          "evasion": 1,
+          "damage": "d8+2",
+          "advantages": [
+           "dig",
+           "locate",
+           "protect"
+          ],
+          "features": [
+           {
+            "name": "Armored Shell",
+            "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-retract",
+               "label": "Retract into shell",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "armor"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "applyEffect",
                  "effect": {
+                  "key": "Retracted Shell",
+                  "name": "Retracted Shell",
+                  "kind": "buff",
+                  "duration": "manual",
+                  "stacking": "replaceKey",
+                  "text": "Leave the shell before performing other actions.",
+                  "automation": {
+                   "rules": [
+                    {
+                     "id": "mitigation-shell",
+                     "trigger": {
+                      "type": "event",
+                      "event": "damage.before",
+                      "activation": "automatic"
+                     },
+                     "label": "Retracted Shell",
+                     "steps": [
+                      {
+                       "type": "require",
+                       "when": {
+                        "expr": "event.damage.type == \"physical\""
+                       },
+                       "unavailable": "Physical damage only"
+                      },
+                      {
+                       "type": "adjustDamage",
+                       "operation": "reduce",
+                       "amount": {
+                        "expr": "actor.stats.armorScore"
+                       }
+                      }
+                     ],
+                     "description": "Leave the shell before performing other actions.",
+                     "texts": {
+                      "option": "Stay retracted in your shell"
+                     }
+                    }
+                   ]
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Retract into shell",
+                "chatButton": "Retract into shell",
+                "roll": "Retract into shell"
+               }
+              },
+              {
+               "id": "action-leave",
+               "label": "Leave shell",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "require",
+                 "when": {
+                  "expr": "hasEffect(\"Retracted Shell\")"
+                 },
+                 "unavailable": "Required effect is not active"
+                },
+                {
+                 "type": "removeEffect",
+                 "key": "Retracted Shell"
+                }
+               ],
+               "texts": {
+                "button": "Leave shell",
+                "chatButton": "Leave shell",
+                "roll": "Leave shell"
+               }
+              },
+              {
+               "id": "mitigation-resist",
+               "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+               },
+               "label": "Armored Shell resistance",
+               "steps": [
+                {
+                 "type": "require",
+                 "when": {
+                  "expr": "event.damage.type == \"physical\""
+                 },
+                 "unavailable": "Physical damage only"
+                },
+                {
+                 "type": "adjustDamage",
+                 "operation": "halve"
+                }
+               ],
+               "description": "While retracted; leave the shell before other actions.",
+               "texts": {
+                "option": "Resist physical damage"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Cannonball",
+            "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-launch",
+               "label": "Cannonball (invite ally to throw)",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                }
+               ],
+               "texts": {
+                "button": "Invite ally to throw",
+                "chatButton": "Cannonball (invite ally to throw)",
+                "roll": "Cannonball (invite ally to throw)"
+               },
+               "invite": {
+                "rules": [
+                 "action-launch-claim-agility",
+                 "action-launch-claim-strength"
+                ],
+                "allowSourceOwner": true
+               }
+              },
+              {
+               "id": "action-second",
+               "label": "Cannonball: second target",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Hit second target",
+                "chatButton": "Cannonball: second target",
+                "roll": "Cannonball: second target"
+               }
+              },
+              {
+               "id": "action-launch-claim-agility",
+               "label": "Cannonball: throw with Agility",
+               "trigger": {
+                "type": "claim",
+                "exclusive": true,
+                "opens": {
+                 "effect": "Cannonball Throw",
+                 "feature": 0,
+                 "rule": "action-attack"
+                }
+               },
+               "steps": [
+                {
+                 "type": "applyEffect",
+                 "effect": {
+                  "key": "Cannonball Throw",
                   "name": "Cannonball Throw",
                   "kind": "buff",
-                  "until": "scene",
+                  "duration": "scene",
+                  "stacking": "replaceSource",
                   "features": [
                    {
-                    "source": "Cannonball",
                     "name": "Cannonball Throw",
                     "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
                     "automation": {
-                     "actions": [
+                     "rules": [
                       {
-                       "id": "attack",
+                       "id": "action-attack",
                        "label": "Cannonball throw (Agility)",
+                       "trigger": {
+                        "type": "action",
+                        "timing": "action",
+                        "visibility": "sheet"
+                       },
+                       "steps": [
+                        {
+                         "type": "requestRoll",
+                         "action": "attack",
+                         "trait": "Agility",
+                         "attack": true,
+                         "weapon": "action-damage",
+                         "as": "actionRoll"
+                        }
+                       ],
                        "texts": {
                         "button": "Throw (Agility)",
                         "chatButton": "Cannonball throw (Agility)",
                         "roll": "Cannonball throw (Agility)"
-                       },
-                       "actionRoll": {
-                        "trait": "Agility",
-                        "attack": true
                        }
                       },
                       {
-                       "id": "damage",
+                       "id": "action-damage",
                        "label": "Cannonball damage",
+                       "trigger": {
+                        "type": "action",
+                        "timing": "action",
+                        "visibility": "sheet"
+                       },
+                       "steps": [
+                        {
+                         "type": "requestDamage",
+                         "dice": {
+                          "count": 1,
+                          "sides": 12,
+                          "bonus": 2
+                         },
+                         "damageType": "physical"
+                        },
+                        {
+                         "type": "removeEffect",
+                         "key": "Cannonball Throw"
+                        }
+                       ],
                        "texts": {
                         "button": "Damage",
                         "chatButton": "Cannonball damage",
                         "roll": "Cannonball damage"
                        },
-                       "damage": {
-                        "dice": "d12+2",
-                        "type": "physical"
-                       },
-                       "endEffect": "Cannonball Throw"
+                       "presentation": {
+                        "noReport": true
+                       }
                       }
                      ]
                     }
@@ -14376,53 +14736,87 @@
                ]
               },
               {
-               "id": "strength",
+               "id": "action-launch-claim-strength",
                "label": "Cannonball: throw with Strength",
-               "exclusiveClaim": true,
-               "featureAction": {
-                "name": "Cannonball Throw",
-                "id": "attack"
+               "trigger": {
+                "type": "claim",
+                "exclusive": true,
+                "opens": {
+                 "effect": "Cannonball Throw",
+                 "feature": 0,
+                 "rule": "action-attack"
+                }
                },
                "steps": [
                 {
-                 "op": "effect",
+                 "type": "applyEffect",
                  "effect": {
+                  "key": "Cannonball Throw",
                   "name": "Cannonball Throw",
                   "kind": "buff",
-                  "until": "scene",
+                  "duration": "scene",
+                  "stacking": "replaceSource",
                   "features": [
                    {
-                    "source": "Cannonball",
                     "name": "Cannonball Throw",
                     "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
                     "automation": {
-                     "actions": [
+                     "rules": [
                       {
-                       "id": "attack",
+                       "id": "action-attack",
                        "label": "Cannonball throw (Strength)",
+                       "trigger": {
+                        "type": "action",
+                        "timing": "action",
+                        "visibility": "sheet"
+                       },
+                       "steps": [
+                        {
+                         "type": "requestRoll",
+                         "action": "attack",
+                         "trait": "Strength",
+                         "attack": true,
+                         "weapon": "action-damage",
+                         "as": "actionRoll"
+                        }
+                       ],
                        "texts": {
                         "button": "Throw (Strength)",
                         "chatButton": "Cannonball throw (Strength)",
                         "roll": "Cannonball throw (Strength)"
-                       },
-                       "actionRoll": {
-                        "trait": "Strength",
-                        "attack": true
                        }
                       },
                       {
-                       "id": "damage",
+                       "id": "action-damage",
                        "label": "Cannonball damage",
+                       "trigger": {
+                        "type": "action",
+                        "timing": "action",
+                        "visibility": "sheet"
+                       },
+                       "steps": [
+                        {
+                         "type": "requestDamage",
+                         "dice": {
+                          "count": 1,
+                          "sides": 12,
+                          "bonus": 2
+                         },
+                         "damageType": "physical"
+                        },
+                        {
+                         "type": "removeEffect",
+                         "key": "Cannonball Throw"
+                        }
+                       ],
                        "texts": {
                         "button": "Damage",
                         "chatButton": "Cannonball damage",
                         "roll": "Cannonball damage"
                        },
-                       "damage": {
-                        "dice": "d12+2",
-                        "type": "physical"
-                       },
-                       "endEffect": "Cannonball Throw"
+                       "presentation": {
+                        "noReport": true
+                       }
                       }
                      ]
                     }
@@ -14433,827 +14827,1353 @@
                ]
               }
              ]
-            },
-            {
-             "id": "second",
-             "label": "Cannonball: second target",
-             "texts": {
-              "button": "Hit second target",
-              "chatButton": "Cannonball: second target",
-              "roll": "Cannonball: second target"
-             },
-             "cost": {
-              "hope": 1
-             },
-             "report": {
-              "text": "A second adversary within Very Close range of the first takes half the first target's damage."
-             }
             }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Powerful Beast",
-        "tier": 2,
-        "examples": "Bear, Bull, Moose",
-        "trait": "Strength",
-        "bonus": 3,
-        "evasion": 1,
-        "damage": "d10+4",
-        "advantages": [
-         "navigate",
-         "protect",
-         "scare"
-        ],
-        "features": [
-         {
-          "name": "Rampage",
-          "text": "When a damage die is 1, roll a d10 and add it. Before an attack, mark a Stress for +1 Proficiency for that attack.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "rampage",
-             "label": "Rampage: +1 Proficiency",
-             "roll": "attack",
-             "proficiency": 1,
-             "cost": {
-              "stress": 1
-             },
-             "texts": {
-              "option": "+1 Proficiency for this attack"
-             },
-             "description": "Before the attack."
-            }
-           ],
-           "damage": {
-            "extraDice": 0,
-            "dropLowest": 0,
-            "onesBonus": 10,
-            "label": "Rampage"
            }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Powerful Beast",
+          "tier": 2,
+          "examples": "Bear, Bull, Moose",
+          "trait": "Strength",
+          "bonus": 3,
+          "evasion": 1,
+          "damage": "d10+4",
+          "advantages": [
+           "navigate",
+           "protect",
+           "scare"
+          ],
+          "features": [
+           {
+            "name": "Rampage",
+            "text": "When a damage die is 1, roll a d10 and add it. Before an attack, mark a Stress for +1 Proficiency for that attack.",
+            "automation": {
+             "rules": [
+              {
+               "id": "damage-rules",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "damageRules",
+                 "extraDice": 0,
+                 "dropLowest": 0,
+                 "onesBonus": 10,
+                 "label": "Rampage"
+                }
+               ]
+              },
+              {
+               "id": "option-rampage",
+               "label": "Rampage: +1 Proficiency",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 0
+                },
+                {
+                 "type": "outgoingDamage",
+                 "proficiency": 1
+                },
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                }
+               ],
+               "description": "Before the attack.",
+               "texts": {
+                "option": "+1 Proficiency for this attack"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "rampage"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Thick Hide",
+            "text": "+2 to damage thresholds.",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "thresholds",
+                 "value": 2
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Mighty Strider",
+          "tier": 2,
+          "examples": "Camel, Horse, Zebra",
+          "trait": "Agility",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d8+1",
+          "advantages": [
+           "leap",
+           "navigate",
+           "sprint"
+          ],
+          "features": [
+           {
+            "name": "Carrier",
+            "text": "Carry up to two willing allies when you move."
+           },
+           {
+            "name": "Trample",
+            "text": "Mark a Stress to move up to Close in a straight line and attack all targets within Melee of the line. Successful targets take d8+1 physical damage using your Proficiency and are temporarily Vulnerable.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-attack",
+               "label": "Trample attack",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "requestRoll",
+                 "action": "attack",
+                 "trait": "beastform",
+                 "attack": true,
+                 "weapon": "action-damage",
+                 "as": "actionRoll"
+                }
+               ],
+               "texts": {
+                "button": "Attack",
+                "chatButton": "Trample attack",
+                "roll": "Trample attack"
+               }
+              },
+              {
+               "id": "action-damage",
+               "label": "Trample damage",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestDamage",
+                 "dice": {
+                  "count": 1,
+                  "sides": 8,
+                  "bonus": 1
+                 },
+                 "damageType": "physical"
+                }
+               ],
+               "texts": {
+                "button": "Damage",
+                "chatButton": "Trample damage",
+                "roll": "Trample damage"
+               },
+               "presentation": {
+                "noReport": true
+               }
+              },
+              {
+               "id": "trigger-vulnerable",
+               "label": "Trample: targets temporarily Vulnerable",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "source:feat:Trample",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Each target the Trample attack succeeded against is temporarily Vulnerable.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Trample: targets temporarily Vulnerable"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Striking Serpent",
+          "tier": 2,
+          "examples": "Cobra, Rattlesnake, Viper",
+          "trait": "Finesse",
+          "bonus": 1,
+          "evasion": 2,
+          "damage": "d8+4",
+          "range": "Very Close",
+          "advantages": [
+           "climb",
+           "deceive",
+           "sprint"
+          ],
+          "features": [
+           {
+            "name": "Venomous Strike",
+            "text": "Attack any number of Very Close targets. On success they are temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-attack",
+               "label": "Venomous Strike",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestRoll",
+                 "action": "attack",
+                 "trait": "beastform",
+                 "attack": true,
+                 "as": "actionRoll"
+                }
+               ],
+               "texts": {
+                "button": "Venomous Strike",
+                "chatButton": "Venomous Strike",
+                "roll": "Venomous Strike"
+               }
+              },
+              {
+               "id": "action-poison",
+               "label": "Poison damage (direct)",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestChatRoll",
+                 "label": "Venomous Strike - direct physical poison damage",
+                 "count": 1,
+                 "sides": 10
+                }
+               ],
+               "texts": {
+                "button": "Poison damage (direct)",
+                "chatButton": "Poison damage (direct)",
+                "roll": "Poison damage (direct)"
+               }
+              },
+              {
+               "id": "trigger-poisoned",
+               "label": "Venomous Strike: targets temporarily Poisoned",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "source:feat:Venomous Strike",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Each target the Venomous Strike succeeded against is temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Venomous Strike: targets temporarily Poisoned"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Warning Hiss",
+            "text": "Mark a Stress to force any number of Melee targets back to Very Close range.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-hiss",
+               "label": "Warning Hiss",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Chosen targets within Melee range move back to Very Close range.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Warning Hiss",
+                "chatButton": "Warning Hiss",
+                "roll": "Warning Hiss"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Pouncing Predator",
+          "tier": 2,
+          "examples": "Cheetah, Lion, Panther",
+          "trait": "Instinct",
+          "bonus": 1,
+          "evasion": 3,
+          "damage": "d8+6",
+          "advantages": [
+           "attack",
+           "climb",
+           "sneak"
+          ],
+          "features": [
+           {
+            "name": "Fleet",
+            "text": "Spend a Hope to move up to Far without rolling.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-move",
+               "label": "Fleet",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Moved up to Far range without rolling.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Fleet",
+                "chatButton": "Fleet",
+                "roll": "Fleet"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Takedown",
+            "text": "Mark a Stress to move into Melee and attack. On success, +2 Proficiency for this attack and the target marks a Stress.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-takedown",
+               "label": "Takedown",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 0
+                },
+                {
+                 "type": "outgoingDamage",
+                 "proficiency": 2
+                },
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                }
+               ],
+               "description": "Attack after moving into Melee range.",
+               "texts": {
+                "option": "Move into Melee; +2 Proficiency, target marks a Stress"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "takedown"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Winged Beast",
+          "tier": 2,
+          "examples": "Hawk, Owl, Raven",
+          "trait": "Finesse",
+          "bonus": 1,
+          "evasion": 3,
+          "damage": "d4+2",
+          "advantages": [
+           "deceive",
+           "locate",
+           "scare"
+          ],
+          "features": [
+           {
+            "name": "Bird's-Eye View",
+            "text": "Fly at will. Once per rest while airborne, ask the GM about the scene below without rolling; the first character acting on this information has advantage.",
+            "automation": {
+             "rules": [
+              {
+               "id": "limits",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "counter",
+                 "id": "action-question",
+                 "max": 1,
+                 "per": "rest"
+                }
+               ]
+              },
+              {
+               "id": "action-question",
+               "label": "Bird's-Eye View: ask the GM",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "use",
+                 "counter": "action-question"
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Ask the GM about the scene below. The first character to act on the information has advantage.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Ask the GM",
+                "chatButton": "Bird's-Eye View: ask the GM",
+                "roll": "Bird's-Eye View: ask the GM"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Hollow Bones",
+            "text": "-2 to damage thresholds.",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "thresholds",
+                 "value": -2
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Great Predator",
+          "tier": 3,
+          "examples": "Dire Wolf, Velociraptor, Sabertooth Tiger",
+          "trait": "Strength",
+          "bonus": 2,
+          "evasion": 2,
+          "damage": "d12+8",
+          "advantages": [
+           "attack",
+           "sneak",
+           "sprint"
+          ],
+          "features": [
+           {
+            "name": "Carrier",
+            "text": "Carry up to two willing allies when you move."
+           },
+           {
+            "name": "Vicious Maul",
+            "text": "After a successful attack, spend a Hope to make the target temporarily Vulnerable and gain +1 Proficiency for this attack.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-maul",
+               "label": "Vicious Maul",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 0
+                },
+                {
+                 "type": "outgoingDamage",
+                 "proficiency": 1
+                },
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                }
+               ],
+               "description": "After a successful attack; Vulnerability is temporary.",
+               "texts": {
+                "option": "+1 Proficiency; target becomes Vulnerable"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "maul"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Mighty Lizard",
+          "tier": 3,
+          "examples": "Alligator, Crocodile, Gila Monster",
+          "trait": "Instinct",
+          "bonus": 2,
+          "evasion": 1,
+          "damage": "d10+7",
+          "advantages": [
+           "attack",
+           "sneak",
+           "track"
+          ],
+          "features": [
+           {
+            "name": "Physical Defense",
+            "text": "+3 to damage thresholds.",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "thresholds",
+                 "value": 3
+                }
+               ]
+              }
+             ]
+            }
+           },
+           {
+            "name": "Snapping Strike",
+            "text": "After a successful Melee attack, spend a Hope to clamp the target in your jaws, making them temporarily Restrained and Vulnerable.",
+            "automation": {
+             "rules": [
+              {
+               "id": "trigger-snap",
+               "label": "Snapping Strike: target Restrained and Vulnerable",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "After your successful Melee attack, the target is temporarily Restrained and Vulnerable in your jaws.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Snapping Strike: target Restrained and Vulnerable"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Great Winged Beast",
+          "tier": 3,
+          "examples": "Giant Eagle, Falcon",
+          "trait": "Finesse",
+          "bonus": 2,
+          "evasion": 3,
+          "damage": "d8+6",
+          "advantages": [
+           "deceive",
+           "distract",
+           "locate"
+          ],
+          "features": [
+           {
+            "name": "Bird's-Eye View",
+            "text": "Fly at will. Once per rest while airborne, ask the GM about the scene below without rolling; the first character acting on this information has advantage.",
+            "automation": {
+             "rules": [
+              {
+               "id": "limits",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "counter",
+                 "id": "action-question",
+                 "max": 1,
+                 "per": "rest"
+                }
+               ]
+              },
+              {
+               "id": "action-question",
+               "label": "Bird's-Eye View: ask the GM",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "use",
+                 "counter": "action-question"
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Ask the GM about the scene below. The first character to act on the information has advantage.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "button": "Ask the GM",
+                "chatButton": "Bird's-Eye View: ask the GM",
+                "roll": "Bird's-Eye View: ask the GM"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Carrier",
+            "text": "Carry up to two willing allies when you move."
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Aquatic Predator",
+          "tier": 3,
+          "examples": "Dolphin, Orca, Shark",
+          "trait": "Agility",
+          "bonus": 2,
+          "evasion": 4,
+          "damage": "d10+6",
+          "advantages": [
+           "attack",
+           "swim",
+           "track"
+          ],
+          "features": [
+           {
+            "name": "Aquatic",
+            "text": "You can breathe and move naturally underwater."
+           },
+           {
+            "name": "Vicious Maul",
+            "text": "After a successful attack, spend a Hope to make the target Vulnerable and gain +1 Proficiency for this attack.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-maul",
+               "label": "Vicious Maul",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 0
+                },
+                {
+                 "type": "outgoingDamage",
+                 "proficiency": 1
+                },
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                }
+               ],
+               "description": "After a successful attack.",
+               "texts": {
+                "option": "+1 Proficiency; target becomes Vulnerable"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "maul"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Legendary Beast",
+          "tier": 3,
+          "evolved": {
+           "maxTier": 1,
+           "damage": 6,
+           "trait": 1,
+           "evasion": 2
           }
          },
          {
-          "name": "Thick Hide",
-          "text": "+2 to damage thresholds.",
-          "automation": {
-           "modifiers": [
-            {
-             "stat": "thresholds",
-             "value": 2
+          "type": "form",
+          "group": "beastform",
+          "name": "Legendary Hybrid",
+          "tier": 3,
+          "examples": "Griffon, Sphinx",
+          "trait": "Strength",
+          "bonus": 2,
+          "evasion": 3,
+          "damage": "d10+8",
+          "hybrid": {
+           "count": 2,
+           "maxTier": 2,
+           "advantages": 4,
+           "features": 2,
+           "stress": 1
+          }
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Massive Behemoth",
+          "tier": 4,
+          "examples": "Elephant, Mammoth, Rhinoceros",
+          "trait": "Strength",
+          "bonus": 3,
+          "evasion": 1,
+          "damage": "d12+12",
+          "advantages": [
+           "locate",
+           "protect",
+           "scare",
+           "sprint"
+          ],
+          "features": [
+           {
+            "name": "Carrier",
+            "text": "Carry up to four willing allies when you move."
+           },
+           {
+            "name": "Demolish",
+            "text": "Spend a Hope to move up to Far in a straight line and attack all targets within Melee of the line. Success: d8+10 physical damage using your Proficiency and temporarily Vulnerable.",
+            "automation": {
+             "rules": [
+              {
+               "id": "action-attack",
+               "label": "Demolish attack",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "hope"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "requestRoll",
+                 "action": "attack",
+                 "trait": "beastform",
+                 "attack": true,
+                 "weapon": "action-damage",
+                 "as": "actionRoll"
+                }
+               ],
+               "texts": {
+                "button": "Attack",
+                "chatButton": "Demolish attack",
+                "roll": "Demolish attack"
+               }
+              },
+              {
+               "id": "action-damage",
+               "label": "Demolish damage",
+               "trigger": {
+                "type": "action",
+                "timing": "action",
+                "visibility": "sheet"
+               },
+               "steps": [
+                {
+                 "type": "requestDamage",
+                 "dice": {
+                  "count": 1,
+                  "sides": 8,
+                  "bonus": 10
+                 },
+                 "damageType": "physical"
+                }
+               ],
+               "texts": {
+                "button": "Damage",
+                "chatButton": "Demolish damage",
+                "roll": "Demolish damage"
+               },
+               "presentation": {
+                "noReport": true
+               }
+              },
+              {
+               "id": "trigger-vulnerable",
+               "label": "Demolish: targets temporarily Vulnerable",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "source:feat:Demolish",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "Each target the Demolish attack succeeded against is temporarily Vulnerable.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Demolish: targets temporarily Vulnerable"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+               }
+              }
+             ]
             }
-           ]
+           },
+           {
+            "name": "Undaunted",
+            "text": "+2 to damage thresholds.",
+            "automation": {
+             "rules": [
+              {
+               "id": "modifiers-0",
+               "trigger": {
+                "type": "passive"
+               },
+               "steps": [
+                {
+                 "type": "modify",
+                 "stat": "thresholds",
+                 "value": 2
+                }
+               ]
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Terrible Lizard",
+          "tier": 4,
+          "examples": "Brachiosaurus, Tyrannosaurus",
+          "trait": "Strength",
+          "bonus": 3,
+          "evasion": 2,
+          "damage": "d12+10",
+          "advantages": [
+           "attack",
+           "deceive",
+           "scare",
+           "track"
+          ],
+          "features": [
+           {
+            "name": "Devastating Strikes",
+            "text": "When you deal Severe damage to a Melee target, mark a Stress to force them to mark an additional HP.",
+            "automation": {
+             "rules": [
+              {
+               "id": "trigger-devastate",
+               "label": "Devastating Strikes: +1 HP (Severe damage to a Melee target)",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "spend",
+                 "resource": {
+                  "track": "stress"
+                 },
+                 "amount": 1
+                },
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "The Melee target that took Severe damage marks one additional HP.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Devastating Strikes: +1 HP (Severe damage to a Melee target)"
+               },
+               "condition": {
+                "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Massive Stride",
+            "text": "Move up to Far without rolling. Ignore rough terrain at the GM's discretion."
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Mythic Aerial Hunter",
+          "tier": 4,
+          "examples": "Dragon, Pterodactyl, Roc, Wyvern",
+          "trait": "Finesse",
+          "bonus": 3,
+          "evasion": 4,
+          "damage": "d10+11",
+          "advantages": [
+           "attack",
+           "deceive",
+           "locate",
+           "navigate"
+          ],
+          "features": [
+           {
+            "name": "Carrier",
+            "text": "Carry up to three willing allies when you move."
+           },
+           {
+            "name": "Deadly Raptor",
+            "text": "Fly at will and move up to Far as part of your action. After flying straight from at least Close into Melee and attacking, reroll damage dice below your Proficiency.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-raptor",
+               "label": "Deadly Raptor: reroll dice below Proficiency",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "value": 0
+                },
+                {
+                 "type": "outgoingDamage",
+                 "rerollBelow": {
+                  "expr": "actor.stats.proficiency"
+                 }
+                }
+               ],
+               "description": "Fly straight from at least Close into Melee and attack in the same action.",
+               "texts": {
+                "option": "Reroll damage dice below your Proficiency"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "raptor"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Epic Aquatic Beast",
+          "tier": 4,
+          "examples": "Giant Squid, Whale",
+          "trait": "Agility",
+          "bonus": 3,
+          "evasion": 3,
+          "damage": "d10+10",
+          "advantages": [
+           "locate",
+           "protect",
+           "scare",
+           "track"
+          ],
+          "features": [
+           {
+            "name": "Ocean Master",
+            "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
+            "automation": {
+             "rules": [
+              {
+               "id": "trigger-restrain",
+               "label": "Ocean Master: target temporarily Restrained",
+               "trigger": {
+                "type": "roll",
+                "phase": "after",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "let",
+                 "as": "reportAmount",
+                 "value": 0
+                },
+                {
+                 "type": "report",
+                 "text": "After your successful Melee attack, the target is temporarily Restrained.",
+                 "values": {
+                  "amount": {
+                   "expr": "max(0, results.reportAmount)"
+                  }
+                 }
+                }
+               ],
+               "texts": {
+                "chatButton": "Ocean Master: target temporarily Restrained"
+               },
+               "condition": {
+                "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "name": "Unyielding",
+            "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
+            "automation": {
+             "rules": [
+              {
+               "id": "mitigation-unyielding",
+               "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+               },
+               "label": "Unyielding",
+               "steps": [
+                {
+                 "type": "damageGate",
+                 "gate": "armorMarked"
+                },
+                {
+                 "type": "damageDice",
+                 "dice": {
+                  "count": 1,
+                  "sides": 6
+                 },
+                 "success": 5
+                },
+                {
+                 "type": "adjustDamage",
+                 "operation": "saveArmor",
+                 "amount": 1
+                }
+               ],
+               "description": "When you would mark an Armor Slot.",
+               "texts": {
+                "option": "Roll a d6; on 5+ reduce severity by one"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Mythic Beast",
+          "tier": 4,
+          "evolved": {
+           "maxTier": 2,
+           "damage": 9,
+           "trait": 2,
+           "evasion": 3,
+           "increaseDie": true
+          }
+         },
+         {
+          "type": "form",
+          "group": "beastform",
+          "name": "Mythic Hybrid",
+          "tier": 4,
+          "examples": "Chimera, Cockatrice, Manticore",
+          "trait": "Strength",
+          "bonus": 3,
+          "evasion": 2,
+          "damage": "d12+10",
+          "hybrid": {
+           "count": 3,
+           "maxTier": 3,
+           "advantages": 5,
+           "features": 3,
+           "stress": 2
           }
          }
         ]
        },
        {
-        "name": "Mighty Strider",
-        "tier": 2,
-        "examples": "Camel, Horse, Zebra",
-        "trait": "Agility",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d8+1",
-        "advantages": [
-         "leap",
-         "navigate",
-         "sprint"
-        ],
-        "features": [
-         {
-          "name": "Carrier",
-          "text": "Carry up to two willing allies when you move."
-         },
-         {
-          "name": "Trample",
-          "text": "Mark a Stress to move up to Close in a straight line and attack all targets within Melee of the line. Successful targets take d8+1 physical damage using your Proficiency and are temporarily Vulnerable.",
-          "automation": {
-           "actions": [
-            {
-             "id": "attack",
-             "label": "Trample attack",
-             "texts": {
-              "button": "Attack",
-              "chatButton": "Trample attack",
-              "roll": "Trample attack"
-             },
-             "cost": {
-              "stress": 1
-             },
-             "actionRoll": {
-              "trait": "beastform",
-              "attack": true
-             }
-            },
-            {
-             "id": "damage",
-             "label": "Trample damage",
-             "texts": {
-              "button": "Damage",
-              "chatButton": "Trample damage",
-              "roll": "Trample damage"
-             },
-             "damage": {
-              "dice": "d8+1",
-              "type": "physical"
-             }
-            }
-           ],
-           "rollTriggers": [
-            {
-             "id": "vulnerable",
-             "label": "Trample: targets temporarily Vulnerable",
-             "texts": {
-              "chatButton": "Trample: targets temporarily Vulnerable"
-             },
-             "on": "feat:Trample",
-             "successIfKnown": true,
-             "report": {
-              "text": "Each target the Trample attack succeeded against is temporarily Vulnerable."
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Striking Serpent",
-        "tier": 2,
-        "examples": "Cobra, Rattlesnake, Viper",
-        "trait": "Finesse",
-        "bonus": 1,
-        "evasion": 2,
-        "damage": "d8+4",
-        "range": "Very Close",
-        "advantages": [
-         "climb",
-         "deceive",
-         "sprint"
-        ],
-        "features": [
-         {
-          "name": "Venomous Strike",
-          "text": "Attack any number of Very Close targets. On success they are temporarily Poisoned, taking 1d10 direct physical damage each time they act.",
-          "automation": {
-           "actions": [
-            {
-             "id": "attack",
-             "label": "Venomous Strike",
-             "texts": {
-              "button": "Venomous Strike",
-              "chatButton": "Venomous Strike",
-              "roll": "Venomous Strike"
-             },
-             "actionRoll": {
-              "trait": "beastform",
-              "attack": true
-             }
-            },
-            {
-             "id": "poison",
-             "label": "Poison damage (direct)",
-             "texts": {
-              "button": "Poison damage (direct)",
-              "chatButton": "Poison damage (direct)",
-              "roll": "Poison damage (direct)"
-             },
-             "sendRoll": {
-              "dice": "1d10",
-              "label": "Venomous Strike - direct physical poison damage"
-             }
-            }
-           ],
-           "rollTriggers": [
-            {
-             "id": "poisoned",
-             "label": "Venomous Strike: targets temporarily Poisoned",
-             "texts": {
-              "chatButton": "Venomous Strike: targets temporarily Poisoned"
-             },
-             "on": "feat:Venomous Strike",
-             "successIfKnown": true,
-             "report": {
-              "text": "Each target the Venomous Strike succeeded against is temporarily Poisoned, taking 1d10 direct physical damage each time they act."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Warning Hiss",
-          "text": "Mark a Stress to force any number of Melee targets back to Very Close range.",
-          "automation": {
-           "actions": [
-            {
-             "id": "hiss",
-             "label": "Warning Hiss",
-             "texts": {
-              "button": "Warning Hiss",
-              "chatButton": "Warning Hiss",
-              "roll": "Warning Hiss"
-             },
-             "cost": {
-              "stress": 1
-             },
-             "report": {
-              "text": "Chosen targets within Melee range move back to Very Close range."
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Pouncing Predator",
-        "tier": 2,
-        "examples": "Cheetah, Lion, Panther",
-        "trait": "Instinct",
-        "bonus": 1,
-        "evasion": 3,
-        "damage": "d8+6",
-        "advantages": [
-         "attack",
-         "climb",
-         "sneak"
-        ],
-        "features": [
-         {
-          "name": "Fleet",
-          "text": "Spend a Hope to move up to Far without rolling.",
-          "automation": {
-           "actions": [
-            {
-             "id": "move",
-             "label": "Fleet",
-             "texts": {
-              "button": "Fleet",
-              "chatButton": "Fleet",
-              "roll": "Fleet"
-             },
-             "cost": {
-              "hope": 1
-             },
-             "report": {
-              "text": "Moved up to Far range without rolling."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Takedown",
-          "text": "Mark a Stress to move into Melee and attack. On success, +2 Proficiency for this attack and the target marks a Stress.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "takedown",
-             "label": "Takedown",
-             "roll": "attack",
-             "proficiency": 2,
-             "cost": {
-              "stress": 1
-             },
-             "description": "Attack after moving into Melee range.",
-             "texts": {
-              "option": "Move into Melee; +2 Proficiency, target marks a Stress"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Winged Beast",
-        "tier": 2,
-        "examples": "Hawk, Owl, Raven",
-        "trait": "Finesse",
-        "bonus": 1,
-        "evasion": 3,
-        "damage": "d4+2",
-        "advantages": [
-         "deceive",
-         "locate",
-         "scare"
-        ],
-        "features": [
-         {
-          "name": "Bird's-Eye View",
-          "text": "Fly at will. Once per rest while airborne, ask the GM about the scene below without rolling; the first character acting on this information has advantage.",
-          "automation": {
-           "actions": [
-            {
-             "id": "question",
-             "label": "Bird's-Eye View: ask the GM",
-             "texts": {
-              "button": "Ask the GM",
-              "chatButton": "Bird's-Eye View: ask the GM",
-              "roll": "Bird's-Eye View: ask the GM"
-             },
-             "uses": {
-              "max": 1,
-              "per": "rest"
-             },
-             "report": {
-              "text": "Ask the GM about the scene below. The first character to act on the information has advantage."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Hollow Bones",
-          "text": "-2 to damage thresholds.",
-          "automation": {
-           "modifiers": [
-            {
-             "stat": "thresholds",
-             "value": -2
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Great Predator",
-        "tier": 3,
-        "examples": "Dire Wolf, Velociraptor, Sabertooth Tiger",
-        "trait": "Strength",
-        "bonus": 2,
-        "evasion": 2,
-        "damage": "d12+8",
-        "advantages": [
-         "attack",
-         "sneak",
-         "sprint"
-        ],
-        "features": [
-         {
-          "name": "Carrier",
-          "text": "Carry up to two willing allies when you move."
-         },
-         {
-          "name": "Vicious Maul",
-          "text": "After a successful attack, spend a Hope to make the target temporarily Vulnerable and gain +1 Proficiency for this attack.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "maul",
-             "label": "Vicious Maul",
-             "roll": "damage",
-             "proficiency": 1,
-             "cost": {
-              "hope": 1
-             },
-             "description": "After a successful attack; Vulnerability is temporary.",
-             "texts": {
-              "option": "+1 Proficiency; target becomes Vulnerable"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Mighty Lizard",
-        "tier": 3,
-        "examples": "Alligator, Crocodile, Gila Monster",
-        "trait": "Instinct",
-        "bonus": 2,
-        "evasion": 1,
-        "damage": "d10+7",
-        "advantages": [
-         "attack",
-         "sneak",
-         "track"
-        ],
-        "features": [
-         {
-          "name": "Physical Defense",
-          "text": "+3 to damage thresholds.",
-          "automation": {
-           "modifiers": [
-            {
-             "stat": "thresholds",
-             "value": 3
-            }
-           ]
-          }
-         },
-         {
-          "name": "Snapping Strike",
-          "text": "After a successful Melee attack, spend a Hope to clamp the target in your jaws, making them temporarily Restrained and Vulnerable.",
-          "automation": {
-           "rollTriggers": [
-            {
-             "id": "snap",
-             "label": "Snapping Strike: target Restrained and Vulnerable",
-             "texts": {
-              "chatButton": "Snapping Strike: target Restrained and Vulnerable"
-             },
-             "on": "attack",
-             "weaponRange": "Melee",
-             "successIfKnown": true,
-             "cost": {
-              "hope": 1
-             },
-             "report": {
-              "text": "After your successful Melee attack, the target is temporarily Restrained and Vulnerable in your jaws."
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Great Winged Beast",
-        "tier": 3,
-        "examples": "Giant Eagle, Falcon",
-        "trait": "Finesse",
-        "bonus": 2,
-        "evasion": 3,
-        "damage": "d8+6",
-        "advantages": [
-         "deceive",
-         "distract",
-         "locate"
-        ],
-        "features": [
-         {
-          "name": "Bird's-Eye View",
-          "text": "Fly at will. Once per rest while airborne, ask the GM about the scene below without rolling; the first character acting on this information has advantage.",
-          "automation": {
-           "actions": [
-            {
-             "id": "question",
-             "label": "Bird's-Eye View: ask the GM",
-             "texts": {
-              "button": "Ask the GM",
-              "chatButton": "Bird's-Eye View: ask the GM",
-              "roll": "Bird's-Eye View: ask the GM"
-             },
-             "uses": {
-              "max": 1,
-              "per": "rest"
-             },
-             "report": {
-              "text": "Ask the GM about the scene below. The first character to act on the information has advantage."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Carrier",
-          "text": "Carry up to two willing allies when you move."
-         }
-        ]
-       },
-       {
-        "name": "Aquatic Predator",
-        "tier": 3,
-        "examples": "Dolphin, Orca, Shark",
-        "trait": "Agility",
-        "bonus": 2,
-        "evasion": 4,
-        "damage": "d10+6",
-        "advantages": [
-         "attack",
-         "swim",
-         "track"
-        ],
-        "features": [
-         {
-          "name": "Aquatic",
-          "text": "You can breathe and move naturally underwater."
-         },
-         {
-          "name": "Vicious Maul",
-          "text": "After a successful attack, spend a Hope to make the target Vulnerable and gain +1 Proficiency for this attack.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "maul",
-             "label": "Vicious Maul",
-             "roll": "damage",
-             "proficiency": 1,
-             "cost": {
-              "hope": 1
-             },
-             "description": "After a successful attack.",
-             "texts": {
-              "option": "+1 Proficiency; target becomes Vulnerable"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Legendary Beast",
-        "tier": 3,
-        "evolved": {
-         "maxTier": 1,
-         "damage": 6,
-         "trait": 1,
-         "evasion": 2
-        }
-       },
-       {
-        "name": "Legendary Hybrid",
-        "tier": 3,
-        "examples": "Griffon, Sphinx",
-        "trait": "Strength",
-        "bonus": 2,
-        "evasion": 3,
-        "damage": "d10+8",
-        "hybrid": {
-         "count": 2,
-         "maxTier": 2,
-         "advantages": 4,
-         "features": 2,
-         "stress": 1
-        }
-       },
-       {
-        "name": "Massive Behemoth",
-        "tier": 4,
-        "examples": "Elephant, Mammoth, Rhinoceros",
-        "trait": "Strength",
-        "bonus": 3,
-        "evasion": 1,
-        "damage": "d12+12",
-        "advantages": [
-         "locate",
-         "protect",
-         "scare",
-         "sprint"
-        ],
-        "features": [
-         {
-          "name": "Carrier",
-          "text": "Carry up to four willing allies when you move."
-         },
-         {
-          "name": "Demolish",
-          "text": "Spend a Hope to move up to Far in a straight line and attack all targets within Melee of the line. Success: d8+10 physical damage using your Proficiency and temporarily Vulnerable.",
-          "automation": {
-           "actions": [
-            {
-             "id": "attack",
-             "label": "Demolish attack",
-             "texts": {
-              "button": "Attack",
-              "chatButton": "Demolish attack",
-              "roll": "Demolish attack"
-             },
-             "cost": {
-              "hope": 1
-             },
-             "actionRoll": {
-              "trait": "beastform",
-              "attack": true
-             }
-            },
-            {
-             "id": "damage",
-             "label": "Demolish damage",
-             "texts": {
-              "button": "Damage",
-              "chatButton": "Demolish damage",
-              "roll": "Demolish damage"
-             },
-             "damage": {
-              "dice": "d8+10",
-              "type": "physical"
-             }
-            }
-           ],
-           "rollTriggers": [
-            {
-             "id": "vulnerable",
-             "label": "Demolish: targets temporarily Vulnerable",
-             "texts": {
-              "chatButton": "Demolish: targets temporarily Vulnerable"
-             },
-             "on": "feat:Demolish",
-             "successIfKnown": true,
-             "report": {
-              "text": "Each target the Demolish attack succeeded against is temporarily Vulnerable."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Undaunted",
-          "text": "+2 to damage thresholds.",
-          "automation": {
-           "modifiers": [
-            {
-             "stat": "thresholds",
-             "value": 2
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Terrible Lizard",
-        "tier": 4,
-        "examples": "Brachiosaurus, Tyrannosaurus",
-        "trait": "Strength",
-        "bonus": 3,
-        "evasion": 2,
-        "damage": "d12+10",
-        "advantages": [
-         "attack",
-         "deceive",
-         "scare",
-         "track"
-        ],
-        "features": [
-         {
-          "name": "Devastating Strikes",
-          "text": "When you deal Severe damage to a Melee target, mark a Stress to force them to mark an additional HP.",
-          "automation": {
-           "rollTriggers": [
-            {
-             "id": "devastate",
-             "label": "Devastating Strikes: +1 HP (Severe damage to a Melee target)",
-             "texts": {
-              "chatButton": "Devastating Strikes: +1 HP (Severe damage to a Melee target)"
-             },
-             "on": "damage",
-             "weaponRange": "Melee",
-             "cost": {
-              "stress": 1
-             },
-             "report": {
-              "text": "The Melee target that took Severe damage marks one additional HP."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Massive Stride",
-          "text": "Move up to Far without rolling. Ignore rough terrain at the GM's discretion."
-         }
-        ]
-       },
-       {
-        "name": "Mythic Aerial Hunter",
-        "tier": 4,
-        "examples": "Dragon, Pterodactyl, Roc, Wyvern",
-        "trait": "Finesse",
-        "bonus": 3,
-        "evasion": 4,
-        "damage": "d10+11",
-        "advantages": [
-         "attack",
-         "deceive",
-         "locate",
-         "navigate"
-        ],
-        "features": [
-         {
-          "name": "Carrier",
-          "text": "Carry up to three willing allies when you move."
-         },
-         {
-          "name": "Deadly Raptor",
-          "text": "Fly at will and move up to Far as part of your action. After flying straight from at least Close into Melee and attacking, reroll damage dice below your Proficiency.",
-          "automation": {
-           "rollOptions": [
-            {
-             "id": "raptor",
-             "label": "Deadly Raptor: reroll dice below Proficiency",
-             "roll": "damage",
-             "description": "Fly straight from at least Close into Melee and attack in the same action.",
-             "rerollBelowProficiency": true,
-             "texts": {
-              "option": "Reroll damage dice below your Proficiency"
-             }
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Epic Aquatic Beast",
-        "tier": 4,
-        "examples": "Giant Squid, Whale",
-        "trait": "Agility",
-        "bonus": 3,
-        "evasion": 3,
-        "damage": "d10+10",
-        "advantages": [
-         "locate",
-         "protect",
-         "scare",
-         "track"
-        ],
-        "features": [
-         {
-          "name": "Ocean Master",
-          "text": "Breathe and move naturally underwater. On a successful Melee attack, temporarily Restrain the target.",
-          "automation": {
-           "rollTriggers": [
-            {
-             "id": "restrain",
-             "label": "Ocean Master: target temporarily Restrained",
-             "texts": {
-              "chatButton": "Ocean Master: target temporarily Restrained"
-             },
-             "on": "attack",
-             "weaponRange": "Melee",
-             "successIfKnown": true,
-             "report": {
-              "text": "After your successful Melee attack, the target is temporarily Restrained."
-             }
-            }
-           ]
-          }
-         },
-         {
-          "name": "Unyielding",
-          "text": "When you would mark an Armor Slot, roll a d6. On 5+, reduce severity by one without marking the slot.",
-          "automation": {
-           "mitigation": [
-            {
-             "id": "unyielding",
-             "label": "Unyielding",
-             "passive": true,
-             "when": {
-              "armor": true
-             },
-             "roll": {
-              "sides": 6,
-              "success": 5
-             },
-             "saveArmor": 1,
-             "texts": {
-              "option": "Roll a d6; on 5+ reduce severity by one"
-             },
-             "description": "When you would mark an Armor Slot."
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "name": "Mythic Beast",
-        "tier": 4,
-        "evolved": {
-         "maxTier": 2,
-         "damage": 9,
-         "trait": 2,
-         "evasion": 3,
-         "increaseDie": true
-        }
-       },
-       {
-        "name": "Mythic Hybrid",
-        "tier": 4,
-        "examples": "Chimera, Cockatrice, Manticore",
-        "trait": "Strength",
-        "bonus": 3,
-        "evasion": 2,
-        "damage": "d12+10",
-        "hybrid": {
-         "count": 3,
-         "maxTier": 3,
-         "advantages": 5,
-         "features": 3,
-         "stress": 2
-        }
-       }
-      ],
-      "actions": [
-       {
-        "id": "use",
+        "id": "action-use",
         "label": "Beastform",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "transform",
+          "group": "beastform",
+          "label": "Beastform",
+          "stress": 1
+         }
+        ],
         "texts": {
          "button": "Beastform",
          "chatButton": "Beastform",
          "roll": "Beastform"
         },
-        "beastform": true,
-        "cost": {
-         "stress": 1
+        "presentation": {
+         "explicitReport": true
         }
        }
       ]

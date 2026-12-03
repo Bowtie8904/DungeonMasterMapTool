@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { chooseBeastform } from './druid-view';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
@@ -32,7 +32,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Beastform picker', () => {
   const setup = (level: number, evolution = false) => {
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+    // The v1 picker reads v1 automation: the Druid class is v2 since G3x, so the archived v1 original is the fixture.
+    const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes.json'));
     const c = emptyCharacter('Druid');
     c.level = level;
     c.features = catalog.entries.find(e => e.id === 'druid')!.features!.map(f => ({ ...structuredClone(f), source: 'Class feature - Druid' }));

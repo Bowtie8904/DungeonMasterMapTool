@@ -456,8 +456,25 @@ export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNu
 
 /** A v2 claim button of a chat report (task G3b2): why it is disabled, and the claim its click runs. */
 export interface V2Claim { blocker?: string;
-  /** Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled). */
-  run(): Promise<{ claimed: boolean; message?: string }> }
+  /**
+   * Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled).
+   * `open` (task G3x, `trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
+   * resolves the message to show, if any.
+   */
+  run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string> }> }
+
+/**
+ * The action a claim opens (task G3x, v1 `featureAction`): the sheet's newest instance of the effect `opens.effect` has the
+ * feature `opens.feature` as a nested source; its action rule runs as if its row's button was pressed. A sheet that does not hold
+ * it yet (the host's answer is still on its way) is told to open the effect, as v1 tells it.
+ */
+async function openClaimed(c: CharacterSheet, opts: V2SheetOptions, opens: { effect: string; feature: number; rule: string }): Promise<string> {
+  const instance = sourceInstances(c).filter(item => item.kind === 'effect' && (item.effect as { key?: unknown } | undefined)?.key === opens.effect).pop();
+  const source = instance && sheetSources(c).sources.find(item => item.key === `${instance.key}/feature:${opens.feature}`);
+  const rule = source?.automation.rules.find(item => item.id === opens.rule);
+  if (!source || !rule) return `${opens.effect} is ready. Open its effect on your sheet to use its action.`;
+  return await v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: rule.label ?? source.name, rowLabel: source.name });
+}
 
 /**
  * The v2 benefit `optionId` of a chat report, claimed by this sheet's character (task G3b2): the claim rule of the inviting
@@ -503,7 +520,8 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
         reports: run => [{ ...chatReport(c, run.report, rollSource), title: rule.texts?.reportTitle ? run.report.title : label }] });
     if (outcome.status === 'applied') {
       logReport(c, opts, outcome.request.runs[0].report, rollSource, outcome.request);
-      return { claimed: true };
+      const opens = rule.trigger.type === 'claim' ? rule.trigger.opens : undefined;
+      return { claimed: true, ...opens && { open: () => openClaimed(c, opts, opens) } };
     }
     if (outcome.status === 'notApplied' || outcome.status === 'cancelled') return { claimed: false };
     return { claimed: false, message: outcome.message };

@@ -632,7 +632,6 @@ class SourceConverter {
     if (input.conditionalDamageRewards !== undefined)
       result.rules.push(...this.damageRewards(input.conditionalDamageRewards, `${path}/conditionalDamageRewards`));
     result.rules.push(...this.extraRules);
-    this.claimStacking(result.rules, path);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
       reject(`${entry.path}/advanceEffect`, 'v1-reference', `Effect "${name}" with a counter is not defined by an action of this automation; v1 advances the counter of an effect of any source, which needs an explicit binding`);
     for (const entry of this.runEnders) if (!entry.consumed)
@@ -3375,11 +3374,11 @@ class SourceConverter {
   /**
    * One v1 `ChatBenefit` as a claim rule: the claimant pays its `cost` and the host applies its `steps` (host effect stacking) and
    * reports its `report` line, titled by the benefit's label. `transferStress` (task G3c, Share the Burden) is the claimant's Stress
-   * moved to the inviting character, who gains that much Hope; `featureAction` stays unconverted.
+   * moved to the inviting character, who gains that much Hope; `featureAction` becomes `trigger.opens` (task G3x).
    */
   private chatBenefit(value: unknown, path: string, prefix: string): Rule {
     const input = object(value, path, ['id', 'label', 'texts', 'cost', 'steps', 'report', 'exclusiveClaim', 'sourceOnly',
-      'transferStress']);
+      'transferStress', 'featureAction']);
     const id = `${prefix}-${identifier(input.id, `${path}/id`)}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its claim namespace in v2');
     if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `The claim rule "${id}" collides with another rule`);
@@ -3426,11 +3425,36 @@ class SourceConverter {
       steps.shift();
     }
     rule.steps.push(...steps);
+    if (input.featureAction !== undefined) trigger.opens = this.claimOpens(input.featureAction, rule.steps, `${path}/featureAction`);
     if (input.report !== undefined) {
       const report = object(input.report, `${path}/report`, ['text']);
       rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true) });
     }
     return rule;
+  }
+
+  /**
+   * Task G3x: v1 `ChatBenefit.featureAction {name, id}` opens, once the benefit is claimed, the action `id` of the feature `name`
+   * on the claimant's sheet (`bus.featureAction`: it finds the sheet's active feature of that name, an effect-granted one included).
+   * The benefit's own effect grants the feature in every catalog use, so it becomes `trigger.opens` (the effect, the feature's index
+   * and the action rule); any other feature cannot be named.
+   */
+  private claimOpens(value: unknown, steps: readonly Step[], path: string): { effect: string; feature: number; rule: string } {
+    const input = object(value, path, ['name', 'id']);
+    const name = text(input.name, `${path}/name`);
+    const rule = `action-${identifier(input.id, `${path}/id`)}`;
+    let found: { effect: string; feature: number; rules: readonly Rule[] } | undefined;
+    walkV2(steps, step => {
+      if (found || step.type !== 'applyEffect') return;
+      const index = step.effect.features?.findIndex(feature => feature.name === name) ?? -1;
+      if (index >= 0) found = { effect: step.effect.key, feature: index, rules: step.effect.features![index].automation?.rules ?? [] };
+    });
+    if (!found)
+      reject(path, 'v1-reference', `featureAction names the feature "${name}", which the benefit's own effect does not grant; v2 opens only a feature of the effect the claim applies`);
+    const target = found!.rules.find(item => item.id === rule);
+    if (!target || target.trigger.type !== 'action' || target.trigger.visibility === 'chat')
+      reject(`${path}/id`, 'v1-reference', `The feature "${name}" has no sheet action "${input.id as string}"`);
+    return { effect: found!.effect, feature: found!.feature, rule };
   }
 
   /**
@@ -3452,19 +3476,6 @@ class SourceConverter {
       { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount, target: source, as: 'hope' },
       { type: 'report', text: 'Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.',
         values: { amount, from: formula('actor.name'), to: formula('event.claim.source.name'), hope: formula('results.hope') } }];
-  }
-
-  /**
-   * v1 keeps an effect a claim applies (source key "" on the claimant) apart from the same effect the source's own actions apply
-   * (their source key), while v2 stacks both by the source instance: an effect reachable by both paths is not converted (D2-b).
-   */
-  private claimStacking(rules: readonly Rule[], path: string): void {
-    const keys = (claim: boolean) => new Set(rules.filter(rule => (rule.trigger.type === 'claim') === claim)
-      .flatMap(rule => { const found: string[] = []; walkV2(rule.steps, step => { if (step.type === 'applyEffect') found.push(step.effect.key); }); return found; }));
-    const claimed = keys(true);
-    const own = [...keys(false)].find(key => claimed.has(key));
-    if (own !== undefined)
-      reject(path, 'v1-host-stacking', `v1 keeps the effect "${own}" a benefit applies apart from the one the source's own actions apply, which v2 stacks together; it is not converted`);
   }
 
   /**

@@ -250,7 +250,11 @@
             "additionalProperties": false,
             "properties": {
               "type": { "const": "claim" }, "exclusive": { "const": true }, "sourceOnly": { "const": true },
-              "invitedBy": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(feat|card|weapon|armor|item):.+$" }
+              "invitedBy": { "type": "string", "minLength": 1, "maxLength": 300, "pattern": "^(feat|card|weapon|armor|item):.+$" },
+              "opens": {
+                "type": "object", "required": ["effect", "feature", "rule"], "additionalProperties": false,
+                "properties": { "effect": { "$ref": "#/$defs/label" }, "feature": { "type": "integer", "minimum": 0, "maximum": 31 }, "rule": { "$ref": "#/$defs/id" } }
+              }
             }
           }
         }

@@ -544,6 +544,7 @@ class Validator {
     this.texts(rule.texts, `${path}/texts`);
     if (rule.followUp !== undefined) this.followUp(rule, path, context);
     if (rule.invite !== undefined) this.invite(rule, path, context);
+    if (rule.trigger.type === 'claim' && rule.trigger.opens !== undefined) this.opens(rule, rule.trigger.opens, path);
     if (rule.condition !== undefined) this.value(rule.condition, `${path}/condition`, context, 'boolean');
     // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
     const reward = rule.steps.findIndex(step => step.type === 'rollReward');
@@ -596,6 +597,26 @@ class Validator {
       if (!target) reject(`${at}/rules/${i}`, 'reference', `Unknown rule "${id}"`);
       if (target.trigger.type !== 'claim') reject(`${at}/rules/${i}`, 'reference', `Rule "${id}" must be a claim rule`);
     });
+  }
+
+  /**
+   * The action a claim opens (task G3x, `trigger.opens`): an action rule, offered on the sheet, of a feature the claim rule's own
+   * `applyEffect` grants, so the claimant's sheet can run it once the claim was applied.
+   */
+  private opens(rule: Rule, opens: { effect: string; feature: number; rule: string }, path: string): void {
+    const at = `${path}/trigger/opens`;
+    let applied: { features?: { automation?: { rules: Rule[] } }[] } | undefined;
+    const visit = (steps: Step[]) => steps.forEach(step => {
+      if (step.type === 'applyEffect' && applied === undefined && step.effect.key === opens.effect) applied = step.effect;
+      nestedPaths(step).forEach(([children]) => visit(children));
+    });
+    visit(rule.steps);
+    if (applied === undefined) reject(`${at}/effect`, 'reference', `The claim applies no effect "${opens.effect}"`);
+    const feature = (applied as { features?: { automation?: { rules: Rule[] } }[] }).features?.[opens.feature];
+    if (!feature) reject(`${at}/feature`, 'reference', `Effect "${opens.effect}" has no feature ${opens.feature}`);
+    const target = feature.automation?.rules.find(item => item.id === opens.rule);
+    if (!target || target.trigger.type !== 'action' || target.trigger.visibility === 'chat')
+      reject(`${at}/rule`, 'reference', `Rule "${opens.rule}" must be an action rule of the feature that is offered on the sheet`);
   }
 
   private texts(texts: Automation['texts'], path: string): void {

@@ -633,6 +633,7 @@ final class AutomationValidator {
         texts(rule.get("texts"), path + "/texts");
         if (present(rule, "followUp")) followUp(rule, path, context);
         if (present(rule, "invite")) invite(rule, path, context);
+        if ("claim".equals(triggerType) && present(trigger, "opens")) opens(rule, trigger.get("opens"), path);
         if (present(rule, "condition")) value(rule.get("condition"), path + "/condition", context, BOOLEAN);
         // Task F4: roll reward bonuses fold into the roll's one reward claim, so their rule is never run as a trigger.
         List<JsonNode> ruleSteps = list(rule, "steps");
@@ -694,6 +695,30 @@ final class AutomationValidator {
             if (!"claim".equals(type(target.get("trigger"))))
                 throw reject(at + "/rules/" + i, "reference", "Rule \"" + id + "\" must be a claim rule");
         }
+    }
+
+    /**
+     * The action a claim opens (task G3x, {@code trigger.opens}): an action rule, offered on the sheet, of a feature the claim rule's
+     * own applyEffect grants. Mirrors {@code opens} in validate.ts.
+     */
+    private static void opens(JsonNode rule, JsonNode opens, String path) {
+        String at = path + "/trigger/opens";
+        JsonNode[] applied = new JsonNode[1];
+        String effectKey = text(opens, "effect");
+        walk(list(rule, "steps"), step -> {
+            if (applied[0] == null && "applyEffect".equals(type(step)) && effectKey.equals(text(step.path("effect"), "key")))
+                applied[0] = step.get("effect");
+        });
+        if (applied[0] == null) throw reject(at + "/effect", "reference", "The claim applies no effect \"" + effectKey + "\"");
+        int index = opens.path("feature").asInt();
+        JsonNode feature = applied[0].path("features").get(index);
+        if (feature == null) throw reject(at + "/feature", "reference", "Effect \"" + effectKey + "\" has no feature " + index);
+        String ruleId = text(opens, "rule");
+        JsonNode target = null;
+        for (JsonNode candidate : feature.path("automation").path("rules"))
+            if (ruleId.equals(text(candidate, "id"))) { target = candidate; break; }
+        if (target == null || !"action".equals(type(target.get("trigger"))) || "chat".equals(text(target.get("trigger"), "visibility")))
+            throw reject(at + "/rule", "reference", "Rule \"" + ruleId + "\" must be an action rule of the feature that is offered on the sheet");
     }
 
     /** Mirrors {@code validateTexts} in web/src/daggerheart/texts.ts; the first problem is reported. */
