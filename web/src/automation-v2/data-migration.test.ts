@@ -174,7 +174,12 @@ function buildDataFolder(): Fixture {
 }
 
 const roots: string[] = [];
-afterAll(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
+// Windows can hold a just-written file briefly (indexer, antivirus) under full-suite load; a leftover temp folder must not fail the suite.
+afterAll(() => {
+  for (const root of roots) {
+    try { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* left in the OS temp folder */ }
+  }
+});
 function fixture(): Fixture {
   const built = buildDataFolder();
   roots.push(built.root);
