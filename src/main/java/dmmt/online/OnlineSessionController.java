@@ -1065,18 +1065,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         });
     }
 
-    /** Units of a shared transfer offer still available; 0 when no session runs. */
-    public int cardRemaining(JsonNode sharedCard) {
-        OnlineSessionServer current = server;
-        return current == null ? 0 : current.cardRemaining(sharedCard);
-    }
-
-    /** Chat the DM may see (public and DM whispers) from the campaign history; empty when no session runs. */
-    public java.util.List<JsonNode> chatHistory(int limit) {
-        OnlineSessionServer current = server;
-        return current == null ? java.util.List.of() : current.dmHistory(limit);
-    }
-
     /** Sends a DM message, public or whispered to {@code toPlayerId}. */
     public void sendChat(String text, String toPlayerId) {
         OnlineSessionServer current = server;
