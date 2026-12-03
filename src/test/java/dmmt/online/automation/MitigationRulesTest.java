@@ -87,7 +87,7 @@ class MitigationRulesTest {
                 "transformations.json", List.of("werewolf"));
         int compared = 0;
         for (var file : entries.entrySet()) {
-            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            JsonNode catalog = dmmt.online.LiveCatalogs.read(file.getKey());
             for (String id : file.getValue()) {
                 JsonNode entry = null;
                 for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
@@ -129,7 +129,7 @@ class MitigationRulesTest {
         int compared = 0;
         java.util.Set<String> settled = new java.util.TreeSet<>();
         for (var file : entries.entrySet()) {
-            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            JsonNode catalog = dmmt.online.LiveCatalogs.read(file.getKey());
             for (String id : file.getValue()) {
                 JsonNode entry = null;
                 for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
@@ -181,7 +181,7 @@ class MitigationRulesTest {
                 "items.json", List.of("soulweave-cloak", "two-faced-aegis-brooch"));
         int compared = 0;
         for (var file : entries.entrySet()) {
-            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            JsonNode catalog = dmmt.online.LiveCatalogs.read(file.getKey());
             for (String id : file.getValue()) {
                 JsonNode entry = null;
                 for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
@@ -216,7 +216,7 @@ class MitigationRulesTest {
                 .path("files");
         int compared = 0, stored = 0;
         for (String[] pair : new String[][] {{"armor.json", "sparkleweave"}, {"weapons.json", "claws-of-yifang"}}) {
-            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", pair[0]).toFile());
+            JsonNode catalog = dmmt.online.LiveCatalogs.read(pair[0]);
             JsonNode entry = null;
             for (JsonNode candidate : catalog.path("entries")) if (pair[1].equals(candidate.path("id").asText())) entry = candidate;
             assertNotNull(entry, pair[1]);
@@ -234,7 +234,7 @@ class MitigationRulesTest {
                 stored++;
             }
         }
-        JsonNode cards = MAPPER.readTree(Path.of("dmmap-daggerheart", "domain-cards.json").toFile());
+        JsonNode cards = dmmt.online.LiveCatalogs.read("domain-cards");
         for (JsonNode candidate : cards.path("entries")) {
             if (!"shield-aura".equals(candidate.path("id").asText())) continue;
             JsonNode original = find(archive.path("domain-cards.json").path("shield-aura"), node -> node.path("mitigation").isArray() && node.has("kind")).get(0);
@@ -257,7 +257,7 @@ class MitigationRulesTest {
     void readsDamageRewardsAndRefusesOtherSteps() throws Exception {
         JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
                 .path("files").path("domain-cards.json");
-        JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", "domain-cards.json").toFile());
+        JsonNode catalog = dmmt.online.LiveCatalogs.read("domain-cards");
         int compared = 0;
         for (String id : List.of("blood-touched", "valor-touched")) {
             JsonNode entry = null;
@@ -360,7 +360,7 @@ class MitigationRulesTest {
         JsonNode original = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
                 .path("files").path("items.json").path("valorstone").path("/automation").path("attach").path("automation");
         JsonNode live = null;
-        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile()).path("entries"))
+        for (JsonNode entry : dmmt.online.LiveCatalogs.read("items").path("entries"))
             if ("valorstone".equals(entry.path("id").asText())) live = entry.path("automation").path("rules").path(0).path("steps").path(0);
         assertNotNull(live);
         assertEquals("attach", live.path("type").asText());
@@ -418,7 +418,7 @@ class MitigationRulesTest {
      */
     @Test
     void readsAPrayerDieOptionLikeV1AndValidatesTheDieWithItsBindings() throws Exception {
-        JsonNode classes = MAPPER.readTree(Path.of("dmmap-daggerheart", "classes.json").toFile());
+        JsonNode classes = dmmt.online.LiveCatalogs.read("classes");
         JsonNode seraph = null;
         for (JsonNode candidate : classes.path("entries")) if ("seraph".equals(candidate.path("id").asText())) seraph = candidate;
         assertNotNull(seraph);

@@ -30,7 +30,7 @@ class ItemIconViewTest {
     void rendersEverySelectedSvgNativelyAtCompactSizeAndInDesktopChat() throws Exception {
         Set<String> images = new HashSet<>();
         for (String category : List.of("armor", "weapons", "items", "consumables"))
-            for (var entry : MAPPER.readTree(Path.of("dmmap-daggerheart", category + ".json").toFile()).path("entries"))
+            for (var entry : dmmt.online.LiveCatalogs.read(category + ".json").path("entries"))
                 images.add(entry.path("image").asText());
         assertFalse(images.isEmpty());
         onFx(() -> {

@@ -31,11 +31,11 @@ final class V1Catalogs {
         try {
             Path out = Files.createTempDirectory("dmmt-v1-catalogs");
             out.toFile().deleteOnExit();
-            try (var files = Files.list(Path.of("dmmap-daggerheart"))) {
-                for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json")).toList()) {
-                    Path target = out.resolve(file.getFileName().toString());
-                    JSON.writerWithDefaultPrettyPrinter().writeValue(target.toFile(), catalog(file.getFileName().toString()));
-                    target.toFile().deleteOnExit();
+            // Task C1: each restored catalog as its category folder, as the maintained ones are laid out.
+            for (String category : LiveCatalogs.categories(LiveCatalogs.LIVE)) {
+                LiveCatalogs.write(out, category, catalog(category + ".json"));
+                try (var files = Files.walk(out.resolve(category))) {
+                    files.forEach(file -> file.toFile().deleteOnExit());
                 }
             }
             directory = out;
@@ -48,7 +48,7 @@ final class V1Catalogs {
     /** One restored v1 catalog file, parsed. */
     static ObjectNode catalog(String fileName) {
         try {
-            ObjectNode file = (ObjectNode) JSON.readTree(Path.of("dmmap-daggerheart", fileName).toFile());
+            ObjectNode file = (ObjectNode) LiveCatalogs.read(fileName);
             JsonNode archive = archive().path("files").path(fileName);
             if (!archive.isObject()) return file;
             for (JsonNode entry : (ArrayNode) file.path("entries")) {

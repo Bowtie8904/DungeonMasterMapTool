@@ -34,7 +34,7 @@ class ElementChoiceStateTest {
     };
 
     private static JsonNode elementalist() throws Exception {
-        for (JsonNode entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "classes.json").toFile()).path("entries"))
+        for (JsonNode entry : dmmt.online.LiveCatalogs.read("classes").path("entries"))
             if ("sorcerer-elemental-origin-foundation".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features"))
                     if ("Elementalist".equals(feature.path("name").asText())) return feature.path("automation");

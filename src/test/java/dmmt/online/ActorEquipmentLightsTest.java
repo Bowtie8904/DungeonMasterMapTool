@@ -19,8 +19,8 @@ class ActorEquipmentLightsTest {
     @Test
     void theLiveV2TorchGrantsTheSameCatalogLight() throws Exception {
         // Since R3 the maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token as before.
-        var items = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile());
-        var weapons = (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile());
+        var items = (ObjectNode) LiveCatalogs.read("items");
+        var weapons = (ObjectNode) LiveCatalogs.read("weapons");
         var sheet = (ObjectNode) MAPPER.readTree("""
                 {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],"carriedWeapons":[]}
                 """);

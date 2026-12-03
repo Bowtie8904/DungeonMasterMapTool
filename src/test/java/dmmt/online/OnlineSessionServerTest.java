@@ -83,7 +83,7 @@ class OnlineSessionServerTest {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
             store.saveSheet(campaign.getId(), id, sageArcanaSheet().toString());
         }
-        JsonNode classes = MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries");
+        JsonNode classes = LiveCatalogs.read(compendiumDir, "classes").path("entries");
         JsonNode epic = null, eloquent = null, companion = null;
         for (JsonNode features : classes.findValues("features")) for (JsonNode feature : features) {
             if ("Epic Poetry".equals(feature.path("name").asText())) epic = feature;
@@ -170,7 +170,7 @@ class OnlineSessionServerTest {
 
     /** A live (v2) catalog source by name, with a fixed instance ID for batches. */
     private ObjectNode liveSource(String file, String name, String instanceId) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve(file).toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, file).path("entries")) {
             if (name.equals(entry.path("name").asText())) return ((ObjectNode) entry.deepCopy()).put("instanceId", instanceId);
             for (JsonNode feature : entry.path("features"))
                 if (name.equals(feature.path("name").asText())) return ((ObjectNode) feature.deepCopy()).put("instanceId", instanceId);
@@ -477,7 +477,7 @@ class OnlineSessionServerTest {
 
     @Test
     void servesBundledItemArtworkToPlayerBrowsersWithoutExternalRequests() throws Exception {
-        JsonNode entry = MAPPER.readTree(catalogs.resolve("items.json").toFile()).path("entries").get(0);
+        JsonNode entry = LiveCatalogs.read(catalogs, "items.json").path("entries").get(0);
         String image = entry.path("image").asText();
         assertTrue(ItemArtwork.validPath(image));
         var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + image))
@@ -909,7 +909,7 @@ class OnlineSessionServerTest {
     void v2AdaptabilityRerollsARealPostedRollThatUsedAnExperience() throws Exception {
         ObjectNode sheet = splendorActor("human");
         JsonNode adaptability = null;
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("ancestries.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "ancestries").path("entries"))
             for (JsonNode feature : entry.path("features")) if ("Adaptability".equals(feature.path("name").asText())) adaptability = feature;
         assertNotNull(adaptability);
         assertEquals("source:experience", adaptability.path("automation").path("rules").path(0).path("trigger").path("on").asText());
@@ -1169,7 +1169,7 @@ class OnlineSessionServerTest {
     void liveV2ExclusiveEffectsMoveBetweenCharactersAndReachNpcTokens() throws Exception {
         ObjectNode storm = splendorActor("storm");
         JsonNode eye = null;
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("ancestries.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "ancestries").path("entries"))
             for (JsonNode feature : entry.path("features")) if ("Eye of the Storm".equals(feature.path("name").asText())) eye = feature;
         assertNotNull(eye);
         storm.withArray("heritage").add(((ObjectNode) eye.deepCopy()).put("instanceId", "eye"));
@@ -1272,7 +1272,7 @@ class OnlineSessionServerTest {
                 ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", casts[i][1])
                         .put("id", "aura-" + i).put("source", "aura-" + caster);
                 JsonNode aura = null;
-                for (JsonNode card : MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile()).path("entries"))
+                for (JsonNode card : LiveCatalogs.read(LIVE, "domain-cards").path("entries"))
                     if ("shield-aura".equals(card.path("id").asText())) aura = card;
                 assertNotNull(aura);
                 apply.set("effect", k8Effect(aura.path("automation"), "action-use"));
@@ -1417,7 +1417,10 @@ class OnlineSessionServerTest {
         assertEquals("Original rules", full.path("sheet").path("features").get(0).path("text").asText());
         assertFalse(store.loadSheet(campaign.getId(), "reference").contains("Original rules"));
         assertFalse(full.toString().contains("_storedFields"));
-        Files.writeString(classes, Files.readString(classes).replace("Original rules", "Updated rules"));
+        // Task C1: the first read converted classes.json to the classes folder; the entry is its own file now.
+        assertFalse(Files.exists(classes));
+        Path bard = compendiumDir.resolve("classes").resolve("bard.json");
+        Files.writeString(bard, Files.readString(bard).replace("Original rules", "Updated rules"));
         var updated = sheetRead(cookie, "reference");
         assertEquals(200, updated.statusCode(), updated.body());
         JsonNode current = MAPPER.readTree(updated.body());
@@ -1427,7 +1430,7 @@ class OnlineSessionServerTest {
         var second = patchSheet(cookie, "reference", patch, current.path("version").asText());
         assertEquals(200, second.statusCode(), second.body());
         assertEquals(409, patchSheet(cookie, "reference", patch, current.path("version").asText()).statusCode());
-        Files.delete(classes);
+        Files.delete(bard);
         var missing = sheetRead(cookie, "reference");
         assertEquals(500, missing.statusCode());
         assertTrue(missing.body().contains("Missing catalog reference classes/bard"));
@@ -1513,7 +1516,7 @@ class OnlineSessionServerTest {
         assertEquals(parses, server.catalogDiagnostics().parses(), "Unchanged files must not be reparsed.");
         assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).header("If-None-Match", etag).build(),
                 HttpResponse.BodyHandlers.ofString()).statusCode());
-        Path file = compendiumDir.resolve("items.json");
+        Path file = compendiumDir.resolve("items").resolve("torch.json");
         var timestamp = java.nio.file.Files.getLastModifiedTime(file);
         java.nio.file.Files.writeString(file, java.nio.file.Files.readString(file).replace("Light.", "Flame."));
         java.nio.file.Files.setLastModifiedTime(file, timestamp);
@@ -1535,7 +1538,7 @@ class OnlineSessionServerTest {
     @Test
     void catalogsAndSheetsActuallyCompressForGzipHttpClients() throws Exception {
         dmCompendiumData();
-        ObjectNode catalog = (ObjectNode) MAPPER.readTree(compendiumDir.resolve("items.json").toFile());
+        ObjectNode catalog = (ObjectNode) LiveCatalogs.read(compendiumDir, "items");
         ((ObjectNode) catalog.path("entries").get(0)).put("text", "Long catalog rules. ".repeat(600));
         java.nio.file.Files.writeString(compendiumDir.resolve("items.json"), catalog.toString());
         ObjectNode sheet = performanceSheet().put("notes", "Long character notes. ".repeat(600));
@@ -1613,7 +1616,7 @@ class OnlineSessionServerTest {
         ObjectNode sheet = witchHostSheet();
         sheet.putArray("features");
         var cards = sheet.putArray("loadout");
-        for (JsonNode card : MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries"))
+        for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if (List.of(ids).contains(card.path("id").asText())) cards.add(card.deepCopy());
         return sheet;
     }
@@ -2061,7 +2064,7 @@ class OnlineSessionServerTest {
         campaign.getActors().add(actor);
         ObjectNode sheet = witchHostSheet();
         var cards = sheet.putArray("loadout");
-        for (JsonNode card : MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries"))
+        for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if (List.of("Mass Disguise", "Night Terror").contains(card.path("name").asText()))
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "Mass Disguise".equals(card.path("name").asText()) ? "c1" : "c2"));
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
@@ -2316,11 +2319,9 @@ class OnlineSessionServerTest {
     /** The live catalogs, except that Copycat is the v1 entry (a stored or homebrew v1 source), for the v1-borrows-v2 cases of task J3. */
     private Path catalogsWithV1Copycat() throws Exception {
         Path mixed = Files.createDirectories(temp.resolve("v1-copycat-catalog"));
-        try (var files = Files.list(LIVE)) {
-            for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json")).toList())
-                Files.copy(file, mixed.resolve(file.getFileName().toString()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
-        ObjectNode cards = (ObjectNode) MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile());
+        for (String category : LiveCatalogs.categories(LIVE))
+            if (!"domain-cards".equals(category)) LiveCatalogs.copy(LIVE, category, mixed);
+        ObjectNode cards = (ObjectNode) LiveCatalogs.read(LIVE, "domain-cards");
         JsonNode v1 = java.util.stream.StreamSupport.stream(V1Catalogs.catalog("domain-cards.json").path("entries").spliterator(), false)
                 .filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
         assertTrue(v1.path("automation").has("actions"), "the archived Copycat is v1");
@@ -2384,7 +2385,7 @@ class OnlineSessionServerTest {
     @Test
     void aV2CopycatBorrowsThroughTheBatchLikeV1AndTheVaultingClearsItsV2State() throws Exception {
         compendiumDir = LIVE;
-        JsonNode copycatCard = java.util.stream.StreamSupport.stream(MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile())
+        JsonNode copycatCard = java.util.stream.StreamSupport.stream(LiveCatalogs.read(LIVE, "domain-cards")
                 .path("entries").spliterator(), false).filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
         assertTrue(copycatCard.path("automation").has("rules"), "Copycat is v2 in the live catalog");
         ObjectNode lender = copycatTable(copycatCard);
@@ -2459,7 +2460,7 @@ class OnlineSessionServerTest {
     private ObjectNode communitySheet(String name) throws Exception {
         compendiumDir = catalogs;
         JsonNode entry = java.util.stream.StreamSupport.stream(
-                MAPPER.readTree(compendiumDir.resolve("communities.json").toFile()).path("entries").spliterator(), false)
+                LiveCatalogs.read(compendiumDir, "communities").path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
         ObjectNode sheet = MAPPER.createObjectNode().put("level", 3);
         sheet.set("heritage", entry.path("features").deepCopy());
@@ -2770,7 +2771,7 @@ class OnlineSessionServerTest {
         sheet.putArray("loadout");
         sheet.putArray("vault");
         for (String name : names)
-            for (JsonNode card : MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries"))
+            for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
                 if (name.equals(card.path("name").asText())) sheet.withArray("loadout").add(card.deepCopy());
         assertEquals(names.length, sheet.path("loadout").size());
         return sheet;
@@ -2911,7 +2912,7 @@ class OnlineSessionServerTest {
     }
 
     private JsonNode rd2Automation(boolean v1, String file, String id) throws Exception {
-        JsonNode catalog = v1 ? V1Catalogs.catalog(file) : MAPPER.readTree(catalogs.resolve(file).toFile());
+        JsonNode catalog = v1 ? V1Catalogs.catalog(file) : LiveCatalogs.read(catalogs, file);
         for (JsonNode entry : catalog.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation").deepCopy();
         throw new AssertionError("Missing catalog entry " + id);
@@ -2954,11 +2955,11 @@ class OnlineSessionServerTest {
                 JsonNode automation = rd2Automation(v1, file, id);
                 assertEquals(v1, !automation.has("rules"), id + (v1 ? " v1 original" : " live entry is v2"));
                 if (row.equals("card")) {
-                    for (JsonNode card : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+                    for (JsonNode card : LiveCatalogs.read(catalogs, file).path("entries"))
                         if (id.equals(card.path("id").asText())) sheet.withArray("loadout").add(((ObjectNode) card.deepCopy()).set("automation", automation));
                 } else {
                     String name = null;
-                    for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+                    for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
                         if (id.equals(entry.path("id").asText())) name = entry.path("name").asText();
                     sheet.putArray("inventory").addObject().put("name", name).put("type", row).put("qty", 2).set("automation", automation);
                 }
@@ -3290,7 +3291,7 @@ class OnlineSessionServerTest {
             campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
             ObjectNode before = witchHostSheet();
             ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
-            for (JsonNode entry : MAPPER.readTree(folder.resolve("armor.json").toFile()).path("entries"))
+            for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
                 if ("reservoir-plate".equals(entry.path("id").asText())) {
                     armor.set("feature", entry.path("feature").deepCopy());
                     armor.set("automation", entry.path("automation").deepCopy());
@@ -3339,14 +3340,14 @@ class OnlineSessionServerTest {
         ObjectNode before = witchHostSheet();
         before.putArray("features");
         var cards = before.putArray("loadout");
-        for (JsonNode card : MAPPER.readTree(folder.resolve("domain-cards.json").toFile()).path("entries"))
+        for (JsonNode card : LiveCatalogs.read(folder, "domain-cards").path("entries"))
             if (List.of("rise-up", "blood-touched", "valor-touched").contains(card.path("id").asText()))
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
         for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
         for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
         // Task Z4: Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
         ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
-        for (JsonNode entry : MAPPER.readTree(folder.resolve("armor.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
             if ("reservoir-plate".equals(entry.path("id").asText())) {
                 armor.set("feature", entry.path("feature").deepCopy());
                 armor.set("automation", entry.path("automation").deepCopy());
@@ -3357,7 +3358,7 @@ class OnlineSessionServerTest {
         before.withObject("/hope").put("on", 2).put("slots", 6);
         // The held Soulweave Cloak effect (its passive physical resistance), as the item's action applies it in each version.
         JsonNode cloak = null;
-        for (JsonNode item : MAPPER.readTree(folder.resolve("items.json").toFile()).path("entries"))
+        for (JsonNode item : LiveCatalogs.read(folder, "items").path("entries"))
             if ("soulweave-cloak".equals(item.path("id").asText())) cloak = item.path("automation");
         assertNotNull(cloak);
         ObjectNode effect = null;
@@ -3426,7 +3427,7 @@ class OnlineSessionServerTest {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         // The live catalog's Pummeljoy (v2), as the browser stores it on the row.
         ObjectNode feature = sheet.putArray("features").addObject().put("name", "Pummeljoy").put("instanceId", "feat-7");
-        for (JsonNode entry : MAPPER.readTree(LIVE.resolve("classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(LIVE, "classes").path("entries"))
             if ("brawler-juggernaut-mastery".equals(entry.path("id").asText()))
                 for (JsonNode candidate : entry.path("features"))
                     if ("Pummeljoy".equals(candidate.path("name").asText())) feature.set("automation", candidate.path("automation").deepCopy());
@@ -3587,7 +3588,7 @@ class OnlineSessionServerTest {
         sheet.putObject("proficiency").put("on", 3).put("slots", 6);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("warrior".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("warrior-call-of-the-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -3604,7 +3605,7 @@ class OnlineSessionServerTest {
         sheet.put("className", "Bard").put("subclass", subclass).put("level", 5);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
             if ("bard".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("bard-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -3622,7 +3623,7 @@ class OnlineSessionServerTest {
         sheet.put("className", "Guardian").put("subclass", "Vengeance").put("level", level);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
             if ("guardian".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("guardian-vengeance-")) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -3650,7 +3651,7 @@ class OnlineSessionServerTest {
         sheet.putArray("effects");
         var features = sheet.putArray("features");
         String prefix = "seraph-" + subclass.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-";
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"seraph".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith(prefix)) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -3668,7 +3669,7 @@ class OnlineSessionServerTest {
         sheet.putArray("effects");
         sheet.withObject("/resources").put("favor", 12);
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"warlock".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith("warlock-pact-")) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -3687,7 +3688,7 @@ class OnlineSessionServerTest {
         sheet.put("className", "Sorcerer").put("subclass", "Primal Origin");
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries")) {
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"sorcerer".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith("sorcerer-primal-origin-")) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -4146,7 +4147,7 @@ class OnlineSessionServerTest {
         sheet.putArray("vault");
         for (String id : List.of("teleport", "book-of-homet", "book-of-vagras")) {
             JsonNode card = java.util.stream.StreamSupport.stream(
-                    MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
+                    LiveCatalogs.read(compendiumDir, "domain-cards").path("entries").spliterator(), false)
                     .filter(item -> id.equals(item.path("id").asText())).findFirst().orElseThrow();
             ((ObjectNode) card).put("instanceId", id);
             sheet.withArray("loadout").add(card.deepCopy());
@@ -4948,7 +4949,7 @@ class OnlineSessionServerTest {
     }
 
     private JsonNode catalogEntry(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new AssertionError(id);
     }
@@ -5213,7 +5214,7 @@ class OnlineSessionServerTest {
     private ObjectNode transformationSheet(String name) throws Exception {
         ObjectNode sheet = communitySheet("Seaborne");
         JsonNode entry = java.util.stream.StreamSupport.stream(
-                MAPPER.readTree(compendiumDir.resolve("transformations.json").toFile()).path("entries").spliterator(), false)
+                LiveCatalogs.read(compendiumDir, "transformations").path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
         sheet.put("transformation", name);
         sheet.set("heritage", entry.path("features").deepCopy());
@@ -5223,7 +5224,7 @@ class OnlineSessionServerTest {
     }
 
     private JsonNode deathEntry(String file, String name) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, file).path("entries"))
             if (name.equals(entry.path("name").asText())) return entry.deepCopy();
         throw new AssertionError("Missing catalog entry " + name);
     }
@@ -5404,9 +5405,9 @@ class OnlineSessionServerTest {
         sheet.putArray("effects");
         for (String field : List.of("features", "heritage", "inventory")) sheet.putArray(field);
         JsonNode card = null, armor = null;
-        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("domain-cards.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(V1Catalogs.directory(), "domain-cards.json").path("entries"))
             if ("battle-hardened".equals(entry.path("id").asText())) card = entry;
-        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("armor.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(V1Catalogs.directory(), "armor.json").path("entries"))
             if ("hallowed-heroplate".equals(entry.path("id").asText())) armor = entry;
         assertNotNull(card);
         assertNotNull(armor);
@@ -5459,7 +5460,7 @@ class OnlineSessionServerTest {
         sheet.putArray("inventory").add(egg);
         sheet.putArray("loadout").add(deathEntry("domain-cards.json", "Battle-Hardened"))
                 .add(deathEntry("domain-cards.json", "Unbreakable"));
-        JsonNode spectral = deathFeature(MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()), "Spectral Form");
+        JsonNode spectral = deathFeature(LiveCatalogs.read(compendiumDir, "classes"), "Spectral Form");
         assertNotNull(spectral);
         sheet.putArray("features").add(spectral);
         store.saveSheet(campaign.getId(), "hero", sheet.toString());
@@ -5589,7 +5590,7 @@ class OnlineSessionServerTest {
         store.saveSheet(campaign.getId(), "source", source.toString());
         store.saveSheet(campaign.getId(), "target", target.toString());
         if (texts != null) {
-            ObjectNode catalog = (ObjectNode) MAPPER.readTree(catalogs.resolve("communities.json").toFile());
+            ObjectNode catalog = (ObjectNode) LiveCatalogs.read(catalogs, "communities.json");
             for (JsonNode community : catalog.path("entries"))
                 for (JsonNode feature : community.path("features"))
                     if ("Close-Knit".equals(feature.path("name").asText()))
@@ -5619,7 +5620,7 @@ class OnlineSessionServerTest {
     void liveV2SafeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove() throws Exception {
         ObjectNode caster = communitySheet("Seaborne");
         JsonNode card = null;
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if ("safe-haven".equals(entry.path("id").asText())) card = entry;
         assertNotNull(card);
         assertTrue(card.path("automation").has("rules"), "the live Safe Haven is v2");
@@ -5684,7 +5685,7 @@ class OnlineSessionServerTest {
         campaign.getActors().add(Campaign.Actor.builder().id("tea-drinker").name("Drinker").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         JsonNode tea = null;
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("consumables.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "consumables").path("entries"))
             if ("cockerel-claw-tea".equals(entry.path("id").asText())) tea = entry;
         assertNotNull(tea);
         assertTrue(tea.path("automation").has("rules"), "the live tea is v2");
@@ -5847,7 +5848,10 @@ class OnlineSessionServerTest {
         assertEquals(200, read.statusCode(), read.body());
         JsonNode loaded = MAPPER.readTree(read.body());
         assertFalse(loaded.has("editable"));
-        String unchanged = java.nio.file.Files.readString(file);
+        // Task C1: the read converted items.json to the items folder; each entry is its own file.
+        assertFalse(java.nio.file.Files.exists(file));
+        Path torchFile = compendiumDir.resolve("items").resolve("torch.json");
+        String unchanged = java.nio.file.Files.readString(torchFile);
         ObjectNode edit = ((ObjectNode) loaded.path("file").path("entries").get(0)).deepCopy();
         edit.put("name", "Renamed torch").put("text", "New rules");
         ObjectNode editRequest = MAPPER.createObjectNode().put("revision", loaded.path("revision").asText()).put("existingId", "torch");
@@ -5855,8 +5859,8 @@ class OnlineSessionServerTest {
         var rejectedEdit = http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
                 .PUT(HttpRequest.BodyPublishers.ofString(editRequest.toString())).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(400, rejectedEdit.statusCode(), rejectedEdit.body());
-        assertTrue(rejectedEdit.body().contains("Edit items.json directly"), rejectedEdit.body());
-        assertEquals(unchanged, java.nio.file.Files.readString(file));
+        assertTrue(rejectedEdit.body().contains("Edit items entry files directly"), rejectedEdit.body());
+        assertEquals(unchanged, java.nio.file.Files.readString(torchFile));
         var classes = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/catalog/classes"))
                 .header("Authorization", "Bearer " + token).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(404, classes.statusCode(), classes.body());
@@ -5872,8 +5876,10 @@ class OnlineSessionServerTest {
                     .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, appended.statusCode(), appended.body());
             assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
-            JsonNode disk = MAPPER.readTree(file.toFile());
+            JsonNode disk = LiveCatalogs.read(compendiumDir, "items");
             assertEquals(document.path("entries").get(0), disk.path("entries").get(0));
+            assertEquals(unchanged, java.nio.file.Files.readString(torchFile), "the copy is a new file; the base is not rewritten");
+            assertEquals(disk.path("entries").get(1), MAPPER.readTree(compendiumDir.resolve("items").resolve("torch-custom.json").toFile()));
             assertEquals("torch", disk.path("entries").get(1).path("variantOf").asText());
             assertEquals(409, http.send(HttpRequest.newBuilder(URI.create(url)).header("Authorization", "Bearer " + token)
                     .PUT(HttpRequest.BodyPublishers.ofString(request.toString())).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -5887,11 +5893,10 @@ class OnlineSessionServerTest {
             assertEquals("torch", MAPPER.readTree(store.loadSheet(campaign.getId(), "target"))
                     .path("inventory").get(0).path("catalog").path("id").asText());
 
-            ObjectNode edited = (ObjectNode) disk.deepCopy();
-            ObjectNode entry = (ObjectNode) edited.path("entries").get(0);
+            ObjectNode entry = (ObjectNode) disk.path("entries").get(0).deepCopy();
             entry.put("name", "Renamed torch").put("text", "New rules");
             entry.putObject("automation").putObject("uses").put("max", 2).put("per", "session");
-            java.nio.file.Files.writeString(file, edited.toPrettyString());
+            java.nio.file.Files.writeString(torchFile, entry.toPrettyString());
             var current = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/target"))
                     .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(200, current.statusCode(), current.body());
@@ -6230,7 +6235,7 @@ class OnlineSessionServerTest {
         rewardSheet(1, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("ranger-beastbound-foundation".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features")) features.add(feature.deepCopy());
         features.addObject().put("name", "Pummeljoy");
@@ -6411,7 +6416,7 @@ class OnlineSessionServerTest {
         campaign.getActors().add(Campaign.Actor.builder().id("gunner").name("Gunner").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet("Seaborne");
         var weapons = sheet.putArray("activeWeapons");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("weapons.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "weapons").path("entries"))
             if (List.of(weaponIds).contains(entry.path("id").asText()))
                 weapons.addObject().put("name", entry.path("name").asText())
                         .put("slot", "secondary".equals(entry.path("weapon").path("slot").asText()) ? "Secondary" : "Primary")
@@ -6485,7 +6490,7 @@ class OnlineSessionServerTest {
         ObjectNode sheet = communitySheet("Seaborne");
         sheet.putObject("resources").put("focus", 5);
         var features = sheet.putArray("features");
-        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("brawler-martial-artist-foundation".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features")) {
                     // Focus (a separate feature of the subclass) declares the pool Stance Fighter binds.
@@ -6774,7 +6779,7 @@ class OnlineSessionServerTest {
 
     /** The v2 automation of the live Druid class entry's Beastform category {@code name}: its {@code form} step. */
     private JsonNode liveDruidForm(String name) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(catalogs.resolve("classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(catalogs, "classes.json").path("entries"))
             if ("druid".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features"))
                     for (JsonNode rule : feature.path("automation").path("rules"))
@@ -7037,7 +7042,7 @@ class OnlineSessionServerTest {
     private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
 
     private JsonNode catalogAutomation(String file, String id) throws Exception {
-        for (JsonNode entry : MAPPER.readTree(catalogs.resolve(file).toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation");
         throw new AssertionError(id);
     }
@@ -7502,7 +7507,7 @@ class OnlineSessionServerTest {
         ObjectNode original = (ObjectNode) MAPPER.readTree("""
                 {"name":"Mara","inventory":[{"name":"Potion","type":"consumable","note":"Clear **HP**","qty":2}]}
                 """);
-        String image = MAPPER.readTree(Path.of("dmmap-daggerheart", "consumables.json").toFile())
+        String image = LiveCatalogs.read("consumables")
                 .path("entries").get(0).path("image").asText();
         ((ObjectNode) original.path("inventory").get(0)).put("image", image);
         store.saveSheet(campaign.getId(), "source", original.toString());
@@ -7770,7 +7775,7 @@ class OnlineSessionServerTest {
     void compendiumChatLinksResolveHostDataWithoutInventoryAndCannotTransfer() throws Exception {
         Path dir = temp.resolve("chat-compendium");
         java.nio.file.Files.createDirectories(dir);
-        String image = MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile())
+        String image = LiveCatalogs.read("items")
                 .path("entries").get(0).path("image").asText();
         java.nio.file.Files.writeString(dir.resolve("items.json"), """
                 {"category":"items","label":"Items","entries":[{"id":"potion","name":"Host potion","image":"%s","rarity":"Rare","text":"Clear **HP**."}]}

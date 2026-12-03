@@ -66,60 +66,93 @@ class HostCatalogTest {
                 + directory.toAbsolutePath().normalize() + "\" --dry-run"), warning);
     }
 
+    /** The catalog as its category folder (task C1), every file dated an hour ago so the first read settles it. */
+    private Path itemsFolder() throws Exception {
+        LiveCatalogs.write(directory, "items", items());
+        Path folder = directory.resolve("items");
+        var settled = java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 3_600_000);
+        try (var files = Files.list(folder)) {
+            for (Path file : files.toList()) Files.setLastModifiedTime(file, settled);
+        }
+        return folder;
+    }
+
     @Test
-    void warmSnapshotsReuseParsingButDetectSameSizeSameTimestampExternalWrites() throws Exception {
-        Path file = directory.resolve("items.json");
-        Files.writeString(file, items().toString());
+    void warmSnapshotsReadNoSettledFileButDetectSameSizeSameTimestampExternalWrites() throws Exception {
+        Path file = itemsFolder().resolve("torch.json");
         HostCatalog cache = new HostCatalog();
         HostCatalog.Snapshot first = cache.snapshot(directory);
         String oldRevision = first.revision("items");
         assertEquals(1, cache.diagnostics().parses());
+        assertEquals(2, cache.diagnostics().fileReads(), "_category.json and the entry file, once");
         cache.snapshot(directory);
         assertEquals(1, cache.diagnostics().parses());
-        assertEquals(2, cache.diagnostics().fileReads());
+        assertEquals(2, cache.diagnostics().fileReads(), "a warm snapshot only lists the folder");
+        // An edit is read on the next snapshot; while it is recent ("racy") the file is compared byte for byte every time, so an
+        // edit that keeps its size and timestamp is still found.
+        Files.writeString(file, Files.readString(file).replace("old", "mid"));
+        assertEquals("mid", cache.snapshot(directory).automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         var timestamp = Files.getLastModifiedTime(file);
-        Files.writeString(file, Files.readString(file).replace("old", "new"));
+        Files.writeString(file, Files.readString(file).replace("mid", "new"));
         Files.setLastModifiedTime(file, timestamp);
         HostCatalog.Snapshot changed = cache.snapshot(directory);
         assertNotEquals(oldRevision, changed.revision("items"));
         assertEquals("new", changed.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         assertEquals("old", first.automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText(),
                 "An in-flight operation keeps its coherent snapshot.");
-        assertEquals(2, cache.diagnostics().parses());
+        assertEquals(3, cache.diagnostics().parses());
+        // The host's own write invalidates the category: the next snapshot reads it again.
+        long reads = cache.diagnostics().fileReads();
+        cache.invalidate(directory, "items");
+        cache.snapshot(directory);
+        assertEquals(reads + 2, cache.diagnostics().fileReads());
     }
 
     @Test
     void directCatalogEditsErrorsDeletionAndDirectoryChangesNeverServeStaleMechanics() throws Exception {
-        Path file = directory.resolve("items.json");
-        Files.writeString(file, items().toString());
+        Path folder = itemsFolder();
+        Path file = folder.resolve("torch.json");
         HostCatalog cache = new HostCatalog();
         cache.snapshot(directory);
-        ObjectNode edited = items();
-        ((ObjectNode) edited.path("entries").get(0)).withObject("/automation").put("marker", "saved");
+        ObjectNode edited = (ObjectNode) items().path("entries").get(0);
+        edited.withObject("/automation").put("marker", "saved");
         Files.writeString(file, edited.toString());
         assertEquals("saved", cache.snapshot(directory).automation("feat:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         Files.writeString(file, "{broken");
         HostCatalog.Snapshot broken = cache.snapshot(directory);
         // Task R2 (P4 item 1): an unreadable catalog fails the lookup instead of falling back to the stored copy.
         IOException unreadable = assertThrows(IOException.class, () -> broken.automation("item:Torch", "Torch", MAPPER.nullNode()));
-        assertTrue(unreadable.getMessage().startsWith("items.json is not valid JSON"), unreadable.getMessage());
+        assertTrue(unreadable.getMessage().startsWith("items/torch.json is not valid JSON"), unreadable.getMessage());
         // An unreadable file that is not a category catalog (notes.json) keeps the pre-R2 rule: the stored copy is used.
-        Files.writeString(file, items().toString());
+        Files.writeString(file, items().path("entries").get(0).toString());
         Files.writeString(directory.resolve("notes.json"), "{broken");
         assertTrue(cache.snapshot(directory).automation("item:Lantern", "Lantern", MAPPER.nullNode()).isNull());
         assertEquals("old", cache.snapshot(directory).automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
         Files.delete(directory.resolve("notes.json"));
         Files.writeString(file, "{broken");
         IOException error = assertThrows(IOException.class, () -> broken.refresh(MAPPER.createObjectNode()));
-        assertTrue(error.getMessage().startsWith("items.json is not valid JSON at line 1, column "), error.getMessage());
+        assertTrue(error.getMessage().startsWith("items/torch.json is not valid JSON at line 1, column "), error.getMessage());
         assertTrue(error.getMessage().endsWith("Fix the file, then reload."), error.getMessage());
         assertThrows(IOException.class, broken::requireReadable);
-        Files.writeString(file, "{\"entries\":{}}");
+        // A new entry file joins the category at once; a deleted one leaves it.
+        Files.writeString(file, items().path("entries").get(0).toString());
+        Files.writeString(folder.resolve("lantern.json"), "{\"id\":\"lantern\",\"name\":\"Lantern\",\"automation\":{\"marker\":\"lamp\"}}");
+        assertEquals("lamp", cache.snapshot(directory).automation("item:Lantern", "Lantern", MAPPER.nullNode()).path("marker").asText());
+        Files.delete(folder.resolve("lantern.json"));
+        assertTrue(cache.snapshot(directory).automation("item:Lantern", "Lantern", MAPPER.nullNode()).isNull());
+        // An old single file that is not a catalog envelope stays a single file and is served (and refused) as before.
+        try (var files = Files.walk(folder)) {
+            for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(item);
+        }
+        Files.writeString(directory.resolve("items.json"), "{\"entries\":{}}");
         var envelope = assertThrows(CatalogFiles.Rejected.class, () -> cache.snapshot(directory).refresh(MAPPER.createObjectNode()));
         assertEquals("items.json must be a JSON object with an \"entries\" list.", envelope.getMessage());
-        Files.writeString(file, items().toString());
+        Files.writeString(directory.resolve("items.json"), items().toString());
         assertEquals("old", cache.snapshot(directory).automation("item:Torch", "Torch", MAPPER.nullNode()).path("marker").asText());
-        Files.delete(file);
+        assertTrue(Files.isDirectory(folder), "a convertible single file becomes the folder");
+        try (var files = Files.walk(folder)) {
+            for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.delete(item);
+        }
         assertNull(cache.snapshot(directory).document("items"));
         assertNull(cache.snapshot(null).card("Torch"));
     }
@@ -229,7 +262,7 @@ class HostCatalogTest {
     @Test
     void theLiveV2TempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
         // Since R3 the maintained Tempest is v2: the card holds the three casts and their damage rules, and each spell its own.
-        Files.copy(Path.of("dmmap-daggerheart", "domain-cards.json"), directory.resolve("domain-cards.json"));
+        LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         var card = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
         assertTrue(card.has("rules"));
@@ -252,7 +285,7 @@ class HostCatalogTest {
     @Test
     void tempestSpellsResolveCanonicalDamageAndPreserveLegacyActionSources() throws Exception {
         // The v1 Tempest (R3 rewrote the maintained card as v2).
-        Files.copy(V1Catalogs.directory().resolve("domain-cards.json"), directory.resolve("domain-cards.json"));
+        LiveCatalogs.copy(V1Catalogs.directory(), "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         String[] names = {"Blizzard", "Hurricane", "Sandstorm"};
         String[] dice = {"2d20+8", "3d10+10", "5d6+9"};

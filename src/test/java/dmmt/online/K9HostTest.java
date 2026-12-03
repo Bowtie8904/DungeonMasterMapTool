@@ -82,7 +82,7 @@ class K9HostTest {
     @Test
     void theHostStoresALunarPhaseWithItsDieAndReadsItThroughEffectState() throws Exception {
         JsonNode feature = null;
-        for (JsonNode entry : MAPPER.readTree(java.nio.file.Path.of("dmmap-daggerheart", "classes.json").toFile()).path("entries"))
+        for (JsonNode entry : LiveCatalogs.read("classes").path("entries"))
             if ("witch-moon-mastery".equals(entry.path("id").asText())) feature = entry.path("features").get(0);
         assertNotNull(feature);
         JsonNode automation = feature.path("automation");

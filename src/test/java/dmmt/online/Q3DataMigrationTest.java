@@ -38,13 +38,10 @@ class Q3DataMigrationTest {
 
     /** The maintained catalogs with the DM's converted Customize copy appended to weapons.json, as the migrated data folder holds them. */
     private static HostCatalog.Snapshot catalogs(Path folder, JsonNode copy) throws IOException {
-        try (Stream<Path> files = Files.list(Path.of("dmmap-daggerheart"))) {
-            for (Path file : (Iterable<Path>) files::iterator) {
-                if (!file.getFileName().toString().endsWith(".json")) continue;
-                ObjectNode catalog = (ObjectNode) JSON.readTree(file.toFile());
-                if ("weapons".equals(catalog.path("category").asText())) catalog.withArray("entries").add(copy.deepCopy());
-                Files.writeString(folder.resolve(file.getFileName()), JSON.writeValueAsString(catalog));
-            }
+        for (String category : LiveCatalogs.categories(LiveCatalogs.LIVE)) {
+            ObjectNode catalog = LiveCatalogs.read(category);
+            if ("weapons".equals(category)) catalog.withArray("entries").add(copy.deepCopy());
+            LiveCatalogs.write(folder, category, catalog);
         }
         return new HostCatalog().snapshot(folder);
     }
