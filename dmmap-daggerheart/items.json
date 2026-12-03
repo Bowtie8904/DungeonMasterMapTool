@@ -3568,47 +3568,83 @@
    "rarity": "Legendary",
    "text": "While wearing this cloak, once per long rest you can become Incorporeal, able to move through physical objects and resistant to physical damage, until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you while you are in this form.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Become Incorporeal",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Incorporeal (Soulweave Cloak)",
+         "name": "Incorporeal (Soulweave Cloak)",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Move through physical objects and resist physical damage until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-incorporeal",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Incorporeal: physical resistance",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Physical damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "Until you end the condition or the scene ends.",
+            "texts": {
+             "name": "Soulweave Cloak",
+             "option": "Resist physical damage while incorporeal"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Become Incorporeal",
        "chatButton": "Become Incorporeal",
        "roll": "Become Incorporeal",
        "reportTitle": "{source} - Become Incorporeal"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Incorporeal (Soulweave Cloak)",
-         "kind": "buff",
-         "until": "scene",
-         "text": "Move through physical objects and resist physical damage until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you.",
-         "mitigation": [
-          {
-           "id": "incorporeal",
-           "label": "Incorporeal: physical resistance",
-           "passive": true,
-           "when": {
-            "type": "physical"
-           },
-           "halve": true,
-           "texts": {
-            "name": "Soulweave Cloak",
-            "option": "Resist physical damage while incorporeal"
-           },
-           "description": "Until you end the condition or the scene ends."
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -5900,86 +5936,153 @@
    "rarity": "Rare",
    "text": "Once per rest, flip a coin. On heads, you become immune to the next physical damage you take. On tails, you become immune to the next magic damage you take.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
       "label": "Flip the coin",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "table",
+        "dice": {
+         "count": 1,
+         "sides": 2
+        },
+        "outcomes": [
+         {
+          "min": 1,
+          "max": 1,
+          "text": "Heads: immune to the next physical damage you take.",
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Aegis: Physical Immunity",
+             "name": "Aegis: Physical Immunity",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "Immune to the next physical damage you take.",
+             "automation": {
+              "rules": [
+               {
+                "id": "mitigation-aegis",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "automatic"
+                },
+                "label": "Two-Faced Aegis Brooch",
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "event.damage.type == \"physical\""
+                  },
+                  "unavailable": "Physical damage only"
+                 },
+                 {
+                  "type": "adjustDamage",
+                  "operation": "negate"
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Aegis: Physical Immunity"
+                 }
+                ],
+                "texts": {
+                 "name": "Two-Faced Aegis Brooch",
+                 "option": "Immune to the next physical damage"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "min": 2,
+          "max": 2,
+          "text": "Tails: immune to the next magic damage you take.",
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Aegis: Magic Immunity",
+             "name": "Aegis: Magic Immunity",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceKey",
+             "text": "Immune to the next magic damage you take.",
+             "automation": {
+              "rules": [
+               {
+                "id": "mitigation-aegis",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "automatic"
+                },
+                "label": "Two-Faced Aegis Brooch",
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "event.damage.type == \"magic\""
+                  },
+                  "unavailable": "Magic damage only"
+                 },
+                 {
+                  "type": "adjustDamage",
+                  "operation": "negate"
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Aegis: Magic Immunity"
+                 }
+                ],
+                "texts": {
+                 "name": "Two-Faced Aegis Brooch",
+                 "option": "Immune to the next magic damage"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Flip the coin",
        "chatButton": "Flip the coin",
        "roll": "Flip the coin",
        "reportTitle": "{source} - Flip the coin"
-      },
-      "table": {
-       "dice": "1d2",
-       "outcomes": [
-        {
-         "min": 1,
-         "text": "Heads: immune to the next physical damage you take.",
-         "steps": [
-          {
-           "op": "effect",
-           "effect": {
-            "name": "Aegis: Physical Immunity",
-            "kind": "buff",
-            "until": "manual",
-            "text": "Immune to the next physical damage you take.",
-            "mitigation": [
-             {
-              "id": "aegis",
-              "label": "Two-Faced Aegis Brooch",
-              "passive": true,
-              "when": {
-               "type": "physical"
-              },
-              "negate": true,
-              "endEffect": "Aegis: Physical Immunity",
-              "texts": {
-               "name": "Two-Faced Aegis Brooch",
-               "option": "Immune to the next physical damage"
-              }
-             }
-            ]
-           }
-          }
-         ]
-        },
-        {
-         "min": 2,
-         "text": "Tails: immune to the next magic damage you take.",
-         "steps": [
-          {
-           "op": "effect",
-           "effect": {
-            "name": "Aegis: Magic Immunity",
-            "kind": "buff",
-            "until": "manual",
-            "text": "Immune to the next magic damage you take.",
-            "mitigation": [
-             {
-              "id": "aegis",
-              "label": "Two-Faced Aegis Brooch",
-              "passive": true,
-              "when": {
-               "type": "magic"
-              },
-              "negate": true,
-              "endEffect": "Aegis: Magic Immunity",
-              "texts": {
-               "name": "Two-Faced Aegis Brooch",
-               "option": "Immune to the next magic damage"
-              }
-             }
-            ]
-           }
-          }
-         ]
-        }
-       ]
       }
      }
     ]

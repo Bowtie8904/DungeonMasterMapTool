@@ -510,28 +510,39 @@
    "recall": 0,
    "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
    "automation": {
-    "unarmoredBase": {
-     "score": 3,
-     "trait": "Strength",
-     "thresholdsByTier": {
-      "1": [
-       9,
-       19
-      ],
-      "2": [
-       11,
-       24
-      ],
-      "3": [
-       13,
-       31
-      ],
-      "4": [
-       15,
-       38
+    "rules": [
+     {
+      "id": "unarmored-base",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "unarmoredBase",
+        "score": 3,
+        "trait": "Strength",
+        "thresholdsByTier": {
+         "1": [
+          9,
+          19
+         ],
+         "2": [
+          11,
+          24
+         ],
+         "3": [
+          13,
+          31
+         ],
+         "4": [
+          15,
+          38
+         ]
+        }
+       }
       ]
      }
-    }
+    ]
    }
   },
   {
@@ -1195,24 +1206,54 @@
    "recall": 1,
    "text": "While 4 or more of the domain cards in your loadout are from the Blood domain, gain the following benefits:\n\n- When you take enough damage to mark 2 or more Hit Points, gain a ***Hope***.\n- For every ***3 Hit Points*** you have marked, gain a ***+1*** bonus to your Evasion.",
    "automation": {
-    "conditionalModifiers": [
+    "rules": [
      {
-      "stat": "evasion",
-      "markedHpDivisor": 3,
-      "loadoutDomain": {
-       "domain": "Blood",
-       "min": 4
-      }
-     }
-    ],
-    "conditionalDamageRewards": [
+      "id": "conditionalModifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(loadoutCount(\"Blood\") >= 4)"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": {
+         "expr": "floor(actor.tracks.hp.marked / 3)"
+        }
+       }
+      ]
+     },
      {
-      "minHp": 2,
-      "gainHope": 1,
-      "loadoutDomain": {
-       "domain": "Blood",
-       "min": 4
-      }
+      "id": "damage-reward-1",
+      "trigger": {
+       "type": "event",
+       "event": "damage.after"
+      },
+      "condition": {
+       "expr": "(event.damage.markedHp >= 2) && (loadoutCount(\"Blood\") >= 4)"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "{source}: gained {gained} Hope.",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       }
+      ]
      }
     ]
    }
@@ -2740,52 +2781,81 @@
      "name": "Timejammer",
      "text": "Make a **Spellcast Roll (18)**. On a success, time temporarily slows to a halt for everyone within Far range except for you. It resumes the next time you make an action roll that targets another creature.",
      "automation": {
-      "spellcastDifficulty": 18
+      "rules": [],
+      "presentation": {
+       "spellcastDifficulty": 18
+      }
      }
     },
     {
      "name": "Magic Immunity",
      "text": "**Spend 5 Hope** to become immune to magic damage until your next rest.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Magic Immunity",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 5
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Magic Immunity",
+           "name": "Magic Immunity",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Immune to magic damage until your next rest.",
+           "automation": {
+            "rules": [
+             {
+              "id": "mitigation-immune",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "automatic"
+              },
+              "label": "Magic Immunity",
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.damage.type == \"magic\""
+                },
+                "unavailable": "Magic damage only"
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "negate"
+               }
+              ],
+              "description": "Until your next rest.",
+              "texts": {
+               "option": "Immune to magic damage"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Magic Immunity",
          "chatButton": "Magic Immunity",
          "roll": "Magic Immunity",
          "reportTitle": "{source} - Magic Immunity"
-        },
-        "cost": {
-         "hope": 5
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Magic Immunity",
-           "kind": "buff",
-           "until": "rest",
-           "text": "Immune to magic damage until your next rest.",
-           "mitigation": [
-            {
-             "id": "immune",
-             "label": "Magic Immunity",
-             "passive": true,
-             "when": {
-              "type": "magic"
-             },
-             "negate": true,
-             "texts": {
-              "option": "Immune to magic damage"
-             },
-             "description": "Until your next rest."
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }
@@ -4051,61 +4121,120 @@
    "level": 2,
    "recall": 1,
    "text": "***Tekaira Armored Beetles: *Mark a Stress** to conjure armored beetles that encircle you. When you next take damage, reduce the severity by one threshold. You can **spend a Hope** to keep the beetles conjured after taking damage.\n\n***Fire Flies:*** Make a **Spellcast Roll** against all adversaries within Close range. **Spend a Hope** to deal **2d8+3** magic damage to targets you succeeded against.",
-   "automation": {},
+   "automation": {
+    "rules": []
+   },
    "spells": [
     {
      "name": "Tekaira Armored Beetles",
      "text": "**Mark a Stress** to conjure armored beetles that encircle you. When you next take damage, reduce the severity by one threshold. You can **spend a Hope** to keep the beetles conjured after taking damage.",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "beetles",
+        "id": "action-beetles",
         "label": "Conjure Tekaira Armored Beetles",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Tekaira Armored Beetles",
+           "name": "Tekaira Armored Beetles",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Reduce the next damage severity by one; spend a Hope to retain the beetles.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0"
+             },
+             "unlessOption": "keep"
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "mitigation-reduce",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "automatic"
+              },
+              "label": "Tekaira Armored Beetles",
+              "steps": [
+               {
+                "type": "adjustDamage",
+                "operation": "severity",
+                "amount": 1
+               }
+              ],
+              "texts": {
+               "option": "Reduce the next damage severity by one"
+              }
+             },
+             {
+              "id": "mitigation-keep",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional"
+              },
+              "label": "Keep the beetles",
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "hasEffect(\"Tekaira Armored Beetles\")"
+                },
+                "unavailable": "Required effect is no longer active"
+               },
+               {
+                "type": "spend",
+                "resource": {
+                 "track": "hope"
+                },
+                "amount": 1
+               },
+               {
+                "type": "damageGate",
+                "gate": "preserveOnDamage"
+               }
+              ],
+              "texts": {
+               "name": "Tekaira Armored Beetles",
+               "option": "Keep the beetles for later"
+              },
+              "condition": {
+               "expr": "hasEffect(\"Tekaira Armored Beetles\")"
+              },
+              "presentation": {
+               "optionId": "keep"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Conjure beetles",
          "chatButton": "Conjure Tekaira Armored Beetles",
          "roll": "Conjure Tekaira Armored Beetles",
          "reportTitle": "{source} - Conjure Tekaira Armored Beetles"
-        },
-        "cost": {
-         "stress": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Tekaira Armored Beetles",
-           "kind": "buff",
-           "until": "manual",
-           "endAfterIncomingDamage": true,
-           "text": "Reduce the next damage severity by one; spend a Hope to retain the beetles.",
-           "mitigation": [
-            {
-             "id": "reduce",
-             "label": "Tekaira Armored Beetles",
-             "passive": true,
-             "severity": 1,
-             "texts": {
-              "option": "Reduce the next damage severity by one"
-             }
-            },
-            {
-             "id": "keep",
-             "label": "Keep the beetles",
-             "cost": {
-              "hope": 1
-             },
-             "requiresEffect": "Tekaira Armored Beetles",
-             "preserveAfterIncomingDamage": "Tekaira Armored Beetles",
-             "texts": {
-              "name": "Tekaira Armored Beetles",
-              "option": "Keep the beetles for later"
-             }
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }
@@ -4114,19 +4243,42 @@
      "name": "Fire Flies",
      "text": "Make a **Spellcast Roll** against all adversaries within Close range. **Spend a Hope** to deal **2d8+3** magic damage to targets you succeeded against.",
      "automation": {
-      "conditionalRollTriggers": [
+      "rules": [
        {
-        "id": "damage",
+        "id": "trigger-damage",
         "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
-        "on": "card:Fire Flies",
-        "successIfKnown": true,
-        "cost": {
-         "hope": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Fire Flies",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
-        "damage": {
-         "dice": "2d8+3",
-         "type": "magic",
-         "fixed": true
+        "steps": [
+         {
+          "type": "requestChatRoll",
+          "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+          "count": 2,
+          "sides": 8,
+          "bonus": 3,
+          "damage": "magic",
+          "consequence": "magic damage. ",
+          "action": "damage"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        },
+        "condition": {
+         "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
         }
        }
       ]
@@ -7168,44 +7320,95 @@
    "recall": 3,
    "text": "Once per long rest, you can go into a *Frenzy* until there are no more adversaries within sight.\n\nWhile *Frenzied*, you can’t use Armor Slots, and you gain a +10 bonus to your damage rolls and a +8 bonus to your Severe damage threshold.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "conditionalActions": [
+    "rules": [
      {
-      "id": "use",
-      "label": "Frenzy",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
       "steps": [
        {
-        "op": "effect",
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Frenzy",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
         "effect": {
+         "key": "Frenzied",
          "name": "Frenzied",
          "kind": "buff",
-         "until": "manual",
+         "duration": "manual",
+         "stacking": "replaceKey",
          "text": "End this effect when no adversaries remain in sight.",
-         "modifiers": [
-          {
-           "roll": "damage",
-           "value": 10
-          },
-          {
-           "stat": "severeThreshold",
-           "value": 8
-          }
-         ],
-         "mitigation": [
-          {
-           "id": "frenzied",
-           "label": "Frenzied: can't use Armor Slots",
-           "passive": true,
-           "armorBlocked": true,
-           "texts": {
-            "option": "Can't mark Armor Slots"
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 10
+             }
+            ]
            },
-           "description": "Ends when no adversaries remain in sight."
-          }
-         ]
+           {
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "severeThreshold",
+              "value": 8
+             }
+            ]
+           },
+           {
+            "id": "mitigation-frenzied",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Frenzied: can't use Armor Slots",
+            "steps": [
+             {
+              "type": "adjustDamage",
+              "operation": "blockArmor"
+             }
+            ],
+            "description": "Ends when no adversaries remain in sight.",
+            "texts": {
+             "option": "Can't mark Armor Slots"
+            }
+           }
+          ]
+         }
         }
        }
       ]
@@ -14419,44 +14622,70 @@
    "recall": 1,
    "text": "**Mark a Stress** to become *Spectral *until you make an action roll targeting another creature. While *Spectral*, you’re immune to physical damage and can float and pass through solid objects. Other creatures can still see you while you’re in this form.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Specter of the Dark",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Specter of the Dark",
+         "name": "Specter of the Dark",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "End this effect when you make an action roll targeting another creature.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-immune",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Specter of the Dark",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Physical damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "negate"
+             }
+            ],
+            "description": "Ends when you make an action roll targeting another creature.",
+            "texts": {
+             "option": "Immune to physical damage while spectral"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Specter of the Dark",
        "chatButton": "Specter of the Dark",
        "roll": "Specter of the Dark"
-      },
-      "cost": {
-       "stress": 1
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Specter of the Dark",
-         "kind": "buff",
-         "until": "manual",
-         "text": "End this effect when you make an action roll targeting another creature.",
-         "mitigation": [
-          {
-           "id": "immune",
-           "label": "Specter of the Dark",
-           "passive": true,
-           "when": {
-            "type": "physical"
-           },
-           "negate": true,
-           "texts": {
-            "option": "Immune to physical damage while spectral"
-           },
-           "description": "Ends when you make an action roll targeting another creature."
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -17045,25 +17274,55 @@
    "recall": 1,
    "text": "When 4 or more of the domain cards in your loadout are from the Valor domain, gain the following benefits:\n\n- +1 bonus to your Armor Score\n- When you mark 1 or more Hit Points without marking an Armor Slot, clear an Armor Slot.",
    "automation": {
-    "conditionalModifiers": [
+    "rules": [
      {
-      "stat": "armorScore",
-      "value": 1,
-      "loadoutDomain": {
-       "domain": "Valor",
-       "min": 4
-      }
-     }
-    ],
-    "conditionalDamageRewards": [
+      "id": "conditionalModifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(loadoutCount(\"Valor\") >= 4)"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "armorScore",
+        "value": 1
+       }
+      ]
+     },
      {
-      "minHp": 1,
-      "noArmorMarked": true,
-      "clearArmor": 1,
-      "loadoutDomain": {
-       "domain": "Valor",
-       "min": 4
-      }
+      "id": "damage-reward-1",
+      "trigger": {
+       "type": "event",
+       "event": "damage.after"
+      },
+      "condition": {
+       "expr": "(event.damage.markedHp >= 1) && (loadoutCount(\"Valor\") >= 4) && (event.damage.armorMarked == 0)"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "as": "armorCleared"
+       },
+       {
+        "type": "report",
+        "text": "{source}: cleared {cleared} Armor Slot{plural}.",
+        "values": {
+         "cleared": {
+          "expr": "results.armorCleared"
+         },
+         "plural": {
+          "expr": "results.armorCleared == 1 ? \"\" : \"s\""
+         }
+        }
+       }
+      ]
      }
     ]
    }

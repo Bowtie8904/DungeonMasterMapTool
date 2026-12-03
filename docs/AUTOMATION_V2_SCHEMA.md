@@ -2484,7 +2484,7 @@ claim.
 ### Entry-level mitigation and dice pools (L2c)
 
 Built on L1's declarations and L2a/L2b's consequences: the damage resolution still reads a `damage.before` rule's steps itself,
-nothing runs it through `runRule`, and nothing reaches the host before the damage is applied. Floor 892 (875 before L2c, after L2b):
+nothing runs it through `runRule`, and nothing reaches the host before the damage is applied. Floor 904 (887 before L2c, after K7):
 17 entries convert. Sixteen ship as v2: Endure-All Bulwark (Last Bastion), Night's Glamour (`witch-moon-foundation`), Elemental
 Dominion (`druid-warden-of-the-elements-mastery`), the Guardian class entry (Unstoppable), Circle of the Void, Pastries of Warmth,
 Vial of Featherfall, Bare Bones, Blood-Touched, Book of Yarrow, Conjure Swarm, Frenzy, Specter of the Dark, Valor-Touched, the
@@ -2559,10 +2559,10 @@ conformance fixtures); the host skips an inactive card's rewards as the browser 
 **Not delivered by L2c** (inventory rows still owned by L, each with its blocker):
 
 - `EffectDef.dicePool`, `ActionDef.rollDicePool`, `Automation.dicePool` (Prayer Dice): the only user, the Seraph class entry, is
-  held by `ActionDef.target` (Life Support, K7). The conversion also needs two reusable extensions: an effect whose key and name
-  are templated from its bindings (one effect per kept die, "Prayer Dice <n> (<value>)"), and a step that ends the running effect
-  instance itself (`removeEffect` removes every effect of a key, so spending one die would end all dice of the same value); and the
-  sheet's pool controls (spend a die for Hope, remove a die) as generic effect actions.
+  blocked by these fields alone since K7 released its `ActionDef.target` (Life Support). Next step: two reusable extensions, an
+  effect whose key and name are templated from its bindings (one effect per kept die, "Prayer Dice <n> (<value>)") and a step that
+  ends the running effect instance itself (`removeEffect` removes every effect of a key, so spending one die would end all dice of
+  the same value), plus the sheet's pool controls (spend a die for Hope, remove a die) as generic effect actions.
 - `storeRoll` (Sparkleweave) and `storeHalvedDamage` (Claws of Yifang): typed effect-instance `params` (browser
   `validationProblem`, host `SourceAutomation.validate`) and an `effectParam(key, name, default)` expression (browser, host
   evaluator, evaluation conformance fixtures), as proposed in L2a; not built.
@@ -3752,8 +3752,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **887/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **904/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
