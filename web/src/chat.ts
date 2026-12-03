@@ -122,7 +122,14 @@ export function rollDetails(m: RollMessage): RollDetail[] {
   return doubled ? details.map((d) => ({ ...d, expression: `(${d.expression})*2`, total: d.total * 2 })) : details;
 }
 
-function isCriticalRoll(m: RollMessage): boolean {
+/** A DM secret roll with its real values (`secretReal`, DM chat page only) is drawn like an open roll, with a note. */
+function revealedSecret(m: RollMessage): RollMessage | null {
+  const real = m.secret === true ? m.secretReal : undefined;
+  return real && typeof real === 'object' ? { ...m, expression: real.expression, rolls: real.rolls, total: real.total, secret: false } : null;
+}
+
+function isCriticalRoll(roll: RollMessage): boolean {
+  const m = revealedSecret(roll) ?? roll;
   if (m.secret === true || (m.kind !== 'duality' && m.deathMove !== 'risk')) return false;
   const rolls = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   if (rolls.length < 2) return false;
@@ -131,7 +138,9 @@ function isCriticalRoll(m: RollMessage): boolean {
   return outcome === 'crit';
 }
 
-function rollContent(m: RollMessage): HTMLElement {
+function rollContent(roll: RollMessage): HTMLElement {
+  const revealed = revealedSecret(roll);
+  const m = revealed ?? roll;
   const secret = m.secret === true;
   const details = rollDetails(m);
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
@@ -165,7 +174,8 @@ function rollContent(m: RollMessage): HTMLElement {
     el('span', { class: 'roll-equals' }, '='),
     el('div', { class: 'roll-total' }, el('span', {}, 'TOTAL'), el('strong', {}, secret ? '?' : String(m.total))));
   const body = el('div', { class: 'roll-body' },
-    sourcePreview(el('div', { class: 'roll-title' }, `${m.label ?? (secret ? 'Secret roll' : duality ? 'Duality roll' : 'Dice roll')}${m.source?.split(',').includes('reaction') ? ' - Reaction roll' : ''}`), m.rollSource), equation);
+    sourcePreview(el('div', { class: 'roll-title' }, `${m.label ?? (secret || revealed ? 'Secret roll' : duality ? 'Duality roll' : 'Dice roll')}${m.source?.split(',').includes('reaction') ? ' - Reaction roll' : ''}`), m.rollSource), equation);
+  if (revealed) body.append(el('p', { class: 'roll-secret-note' }, 'Secret – players see ? instead of the numbers'));
   if (secret) return body;
   if (duality) {
     const r = dualityResult(values, m.total);

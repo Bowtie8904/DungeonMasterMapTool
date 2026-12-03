@@ -1,0 +1,357 @@
+import { el } from './login';
+import { renderLogEntry, type LogEntry } from './chat';
+import { ChatPanel } from './chat-panel';
+import { iconButton } from './icons';
+import { configureDmSheet } from './api';
+import { backoffDelay } from './net';
+import { randomId } from './random-id';
+import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
+
+/**
+ * The DM app's chat (task DC3): the browser chat in the DM window's WebView (DC4), opened as `/?dm-chat=1#<token>` and talking
+ * to the host's DM-chat socket (docs/dm-chat/protocol.md). The DM has no player controls: no roll, rest or action buttons, no
+ * Grab, no drag and drop, no `chatActions` reports and no "Gamemaster" recipient.
+ */
+
+type HistoryMessage = ({ type: 'chat' } & ChatMessage) | ({ type: 'roll' } & RollMessage);
+type Roster = { players: Array<{ playerId: string; playerName: string; connections: number }> };
+export type DmServerMessage =
+  | { type: 'dmChatHello'; sessionName?: string; campaignName?: string; historyLimit?: number }
+  | ({ type: 'roster' } & Roster)
+  | { type: 'dmHistory'; messages: HistoryMessage[] }
+  | ({ type: 'chat' } & ChatMessage)
+  | ({ type: 'roll' } & RollMessage)
+  | { type: 'chatActions'; id: number; ts: number; players: DmPlayerActions[] }
+  | { type: 'chatUpdate'; message: ChatMessage }
+  | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<RollMessage>)
+  | { type: 'chatDeleted'; id: number; ts: number }
+  | { type: 'cardStock'; actorId: string }
+  | { type: 'dmResult'; reqId?: string | number; command: string; ok: boolean; error?: string }
+  | { type: 'ping'; id: number }
+  | { type: 'kicked'; reason?: string }
+  | { type: 'error'; message: string };
+
+/** The bridge object the host may inject as `window.dmChatHost` (JavaFX `JSObject.setMember`); every method is optional. */
+export interface DmChatHostBridge {
+  unreadChanged?(unread: boolean): void;
+  secretRollChanged?(secret: boolean): void;
+}
+
+/** `window.dmChat`: what the host calls (docs/dm-chat/protocol.md, "Bridge for the DM app"). */
+export interface DmChatApi {
+  setSecretRoll(secret: boolean): void;
+  secretRoll(): boolean;
+  onSecretRollChanged(callback: (secret: boolean) => void): void;
+  setVisible(visible: boolean): void;
+  markRead(): void;
+  isUnread(): boolean;
+  onUnreadChanged(callback: (unread: boolean) => void): void;
+  focusInput(): void;
+}
+
+export interface SocketLike {
+  readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  onopen: ((event: unknown) => void) | null;
+  onmessage: ((event: { data: unknown }) => void) | null;
+  onclose: ((event: { code: number; reason?: string }) => void) | null;
+}
+
+export type DmCommand = Record<string, unknown> & { type: string };
+
+const REACTION = /^\/reaction(?:\s|$)/i;
+
+/** Parses the composer text into one DM command (protocol "Page to server"), or a local error. */
+export function dmCommand(text: string, toId: string | undefined, secretRoll: boolean): DmCommand | { error: string } {
+  const command = (name: string) => new RegExp(`^${name}(?:\\s|$)`, 'i').test(text);
+  const rest = (name: string) => text.slice(name.length).trim();
+  const to = toId ? { toId } : {};
+  if (REACTION.test(text)) return { type: 'dmReaction', trait: rest('/reaction') };
+  if (command('/gold')) {
+    const amount = rest('/gold');
+    if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: 'Enter a whole amount of gold, such as /gold 500.' };
+    return { type: 'dmGold', amount: Number(amount), ...to };
+  }
+  for (const name of ['/secret', '/sr', '/roll', '/r']) {
+    if (command(name)) {
+      const expression = rest(name);
+      if (!expression) return { error: 'Enter dice such as 2d6+3 first.' };
+      return { type: 'dmRoll', expression, secret: name === '/secret' || name === '/sr' || secretRoll, ...to };
+    }
+  }
+  if (command('/em')) return { type: 'dmEmote', text: rest('/em'), ...to };
+  return { type: 'dmChat', text, ...to };
+}
+
+/** The read-only "Player actions (n)" footer from the players' `chatActions` reports; null without actions. */
+export function playerActionsFooter(players: DmPlayerActions[] | undefined): HTMLElement | null {
+  const groups = (Array.isArray(players) ? players : []).filter(player => player.actions?.length);
+  const count = groups.reduce((n, player) => n + player.actions.length, 0);
+  if (!count) return null;
+  const preview = groups.flatMap(player => player.actions.map(action =>
+    `${player.name}: ${action.label}${action.disabled ? ' (unavailable)' : ''}`)).join('  ·  ');
+  return el('details', { class: 'dm-actions' },
+    el('summary', {}, el('span', { class: 'dm-actions-title' }, `Player actions (${count})`),
+      el('span', { class: 'dm-actions-preview' }, preview)),
+    ...groups.map(player => el('div', { class: 'dm-actions-player' },
+      el('div', { class: 'dm-actions-owner' }, player.name),
+      el('div', { class: 'dm-actions-labels' }, ...player.actions.map(action => {
+        const label = el('span', { class: `dm-action-label${action.disabled ? ' unavailable' : ''}`,
+          title: `${player.name}: ${action.label}${action.disabled ? ' (unavailable)' : ''}${action.detail?.trim() ? `\n${action.detail}` : ''}` },
+        action.label);
+        return label;
+      })))));
+}
+
+const entryOf = (message: HistoryMessage): LogEntry =>
+  message.type === 'roll' ? { kind: 'roll', m: message as RollMessage } : { kind: 'chat', m: message as ChatMessage };
+
+export class DmChatPage {
+  readonly element: HTMLElement;
+  readonly chat: ChatPanel;
+  readonly state = el('div', { class: 'dm-chat-state hidden', role: 'status' });
+  readonly secretToggle: HTMLButtonElement;
+  readonly api: DmChatApi;
+  private socket: SocketLike | null = null;
+  private secret = false;
+  private secretListeners: Array<(secret: boolean) => void> = [];
+  private unreadListeners: Array<(unread: boolean) => void> = [];
+  private pending = new Map<string, string>();
+  private attempts = 0;
+  private reconnectTimer: number | null = null;
+  private stopped = false;
+
+  constructor(private token: string, private createSocket: (url: string) => SocketLike,
+              private host: () => DmChatHostBridge | undefined = () => undefined) {
+    this.secretToggle = iconButton('eyeOff', 'Secret rolls: when enabled, players see ? instead of the numbers',
+      () => this.changeSecretRoll(!this.secret, true));
+    this.secretToggle.classList.add('chat-secret-toggle');
+    this.chat = new ChatPanel({
+      renderCard: entry => this.renderCard(entry),
+      submit: text => this.submit(text),
+      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility or /gold 500',
+      fixedRecipients: [{ value: '', label: 'Everyone' }],
+      composerControls: [this.secretToggle],
+      statusLine: true,
+      onUnreadChanged: unread => {
+        this.host()?.unreadChanged?.(unread);
+        for (const listener of this.unreadListeners) listener(unread);
+      },
+    });
+    this.changeSecretRoll(false, false);
+    this.element = el('div', { class: 'dm-chat' }, this.state, this.chat.element);
+    this.api = {
+      setSecretRoll: secret => this.changeSecretRoll(secret === true, false),
+      secretRoll: () => this.secret,
+      onSecretRollChanged: callback => { this.secretListeners.push(callback); },
+      setVisible: visible => this.chat.setVisible(visible !== false),
+      markRead: () => this.chat.markRead(),
+      isUnread: () => this.chat.isUnread,
+      onUnreadChanged: callback => { this.unreadListeners.push(callback); },
+      focusInput: () => this.chat.input.focus(),
+    };
+  }
+
+  start(): void {
+    if (!this.token) {
+      this.showState('Not hosting. The chat appears when you host an Online Play session.');
+      this.setComposerEnabled(false);
+      return;
+    }
+    this.connect();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.socket?.close();
+    this.chat.dispose();
+  }
+
+  private connect(): void {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = this.createSocket(`${proto}//${location.host}/ws?dm-chat=${encodeURIComponent(this.token)}`);
+    this.socket = socket;
+    if (!this.chat.log.length) this.showState('Connecting...');
+    socket.onopen = () => {
+      this.attempts = 0;
+      this.showState(null);
+      this.setComposerEnabled(true);
+    };
+    socket.onmessage = event => {
+      let message: DmServerMessage;
+      try { message = JSON.parse(String(event.data)) as DmServerMessage; } catch { return; }
+      this.handle(message);
+    };
+    socket.onclose = event => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      this.failPending();
+      if (this.stopped) return;
+      this.setComposerEnabled(false);
+      if (event.code === 1008) {
+        this.endSession('The DM chat session has expired. Reopen the chat from the DM app.');
+        return;
+      }
+      this.showState('Connection lost. Reconnecting...');
+      this.reconnectTimer = window.setTimeout(() => {
+        this.reconnectTimer = null;
+        if (!this.stopped) this.connect();
+      }, backoffDelay(this.attempts++));
+    };
+  }
+
+  /** One message from the host's DM-chat socket. */
+  handle(message: DmServerMessage): void {
+    switch (message.type) {
+      case 'dmChatHello':
+        document.title = message.sessionName ? `Chat - ${message.sessionName}` : 'Chat';
+        break;
+      case 'roster':
+        this.chat.setRecipients((message.players ?? []).filter(player => player.connections > 0)
+          .sort((a, b) => a.playerName.localeCompare(b.playerName))
+          .map(player => ({ value: player.playerId, label: player.playerName })));
+        break;
+      case 'dmHistory':
+        this.chat.replace((Array.isArray(message.messages) ? message.messages : []).map(entryOf));
+        break;
+      case 'chat':
+      case 'roll':
+        this.chat.add(entryOf(message));
+        break;
+      case 'chatActions': {
+        const entry = this.chat.find(message.id, message.ts);
+        if (!entry) break;
+        entry.m = { ...entry.m, dmActions: message.players } as typeof entry.m;
+        this.chat.render(entry);
+        break;
+      }
+      case 'chatUpdate':
+        // A replaced message keeps its Player actions summary until the next `chatActions`.
+        this.chat.updateChat(message.message, (previous, next) => ({ ...next, dmActions: next.dmActions ?? previous.dmActions }));
+        break;
+      case 'rollUpdate':
+        this.chat.updateRoll(message);
+        break;
+      case 'chatDeleted':
+        this.chat.remove(message.id, message.ts);
+        break;
+      case 'cardStock':
+        this.chat.refreshCardStock(message.actorId);
+        break;
+      case 'dmResult':
+        this.result(message);
+        break;
+      case 'kicked':
+        this.endSession(message.reason ? `${message.reason}. The chat returns when you host again.` : 'Not hosting. The chat returns when you host again.');
+        break;
+      case 'error':
+        this.chat.showStatus(message.message);
+        break;
+    }
+  }
+
+  private renderCard(entry: LogEntry): HTMLElement {
+    // No grab handler and no roll actions: the DM sees stock, not Grab, and no player buttons.
+    const card = renderLogEntry(entry, 'dm', undefined, text => this.chat.showStatus(text));
+    const remove = iconButton('delete', 'Delete for everyone', () => this.send({ type: 'dmDelete', id: Number(entry.m.id), ts: entry.m.ts }));
+    remove.classList.add('message-delete');
+    card.querySelector('.message-header')?.append(remove);
+    const footer = playerActionsFooter(entry.m.dmActions);
+    if (footer) card.append(footer);
+    return card;
+  }
+
+  private submit(text: string): void {
+    const recipient = this.chat.selectedRecipient();
+    if (recipient.offline) {
+      this.chat.showStatus('That player is offline. Choose a recipient before sending.');
+      return;
+    }
+    const command = dmCommand(text, recipient.toId, this.secret);
+    if ('error' in command) {
+      this.chat.showStatus(command.error as string);
+      return;
+    }
+    const reqId = randomId();
+    if (!this.send({ ...command, reqId })) return;
+    this.pending.set(reqId, text);
+  }
+
+  private send(command: Record<string, unknown>): boolean {
+    if (!this.socket || this.socket.readyState !== 1) {
+      this.chat.showStatus('Not connected. Your message was not sent.');
+      return false;
+    }
+    this.socket.send(JSON.stringify(command));
+    return true;
+  }
+
+  private result(message: Extract<DmServerMessage, { type: 'dmResult' }>): void {
+    const text = message.reqId === undefined ? undefined : this.pending.get(String(message.reqId));
+    if (message.reqId !== undefined) this.pending.delete(String(message.reqId));
+    if (!message.ok) {
+      this.chat.showStatus(message.error ?? 'The command failed.');
+      return;
+    }
+    this.chat.showStatus(null);
+    if (text !== undefined && this.chat.input.value.trim() === text) this.chat.input.value = '';
+  }
+
+  private failPending(): void {
+    this.pending.clear();
+  }
+
+  private changeSecretRoll(secret: boolean, fromPage: boolean): void {
+    const changed = this.secret !== secret;
+    this.secret = secret;
+    this.secretToggle.setAttribute('aria-pressed', String(secret));
+    this.secretToggle.classList.toggle('active', secret);
+    if (!fromPage || !changed) return;
+    this.host()?.secretRollChanged?.(secret);
+    for (const listener of this.secretListeners) listener(secret);
+  }
+
+  private showState(text: string | null): void {
+    this.state.textContent = text ?? '';
+    this.state.classList.toggle('hidden', !text);
+  }
+
+  private setComposerEnabled(enabled: boolean): void {
+    for (const control of [this.chat.input, this.chat.sendButton, this.chat.recipient]) control.disabled = !enabled;
+  }
+
+  /** Hosting stopped or the grant expired: clear the log and stop; the host reloads the page with a new grant. */
+  private endSession(text: string): void {
+    this.stopped = true;
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    const socket = this.socket;
+    this.socket = null;
+    socket?.close();
+    this.chat.replace([]);
+    this.chat.recipient.value = '';
+    this.chat.setRecipients([]);
+    this.chat.setUnread(false);
+    this.chat.showStatus(null);
+    this.setComposerEnabled(false);
+    this.showState(text);
+  }
+}
+
+/** Entry for `/?dm-chat=1#<token>`: reads and strips the token, connects, and exposes `window.dmChat` for the host. */
+export function startDmChat(root: HTMLElement): DmChatPage {
+  const token = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname + location.search);
+  // Shared-card stock (`GET /api/chat-cards/{id}`) goes through hostFetch with the same bearer and no cookies.
+  if (token) configureDmSheet(token);
+  document.title = 'Chat';
+  const page = new DmChatPage(token, url => new WebSocket(url) as unknown as SocketLike,
+    () => (window as unknown as { dmChatHost?: DmChatHostBridge }).dmChatHost);
+  root.replaceChildren(page.element);
+  (window as unknown as { dmChat: DmChatApi }).dmChat = page.api;
+  window.addEventListener('pagehide', () => page.stop(), { once: true });
+  page.start();
+  return page;
+}

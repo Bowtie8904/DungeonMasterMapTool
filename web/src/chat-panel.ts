@@ -1,0 +1,250 @@
+import { el } from './login';
+import type { LogEntry } from './chat';
+import type { ChatMessage, RollMessage } from './protocol';
+
+/**
+ * The chat log, composer, recipient picker, scroll ("Jump to latest", follow only at the bottom) and unread logic shared by the
+ * player app (`app.ts`) and the DM chat page (`dm-chat.ts`). Cards come from the caller (`renderLogEntry` in both).
+ */
+export interface ChatLogState {
+  log: LogEntry[];
+  logCards: WeakMap<LogEntry, HTMLElement>;
+  logEl: HTMLElement;
+  logContent: HTMLElement;
+  followChat: boolean;
+  chatScrollTop: number;
+  captureChatScroll(): void;
+  restoreChatScroll(): void;
+}
+
+/** Disclosures that keep their open state when a card is re-rendered for an update. */
+export const KEPT_DISCLOSURES = ['details.roll-breakdown', 'details.dm-actions'];
+
+export const MAX_CHAT_ENTRIES = 300;
+
+/** Re-renders changed cards in place: new entries and `updatedEntry` get new cards, the others keep theirs. */
+export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntry: LogEntry | undefined,
+                              render: (entry: LogEntry) => HTMLElement): void {
+  state.captureChatScroll();
+  const anchor = Array.from(state.logContent.children).find(child =>
+    child.getBoundingClientRect().bottom > state.logEl.getBoundingClientRect().top);
+  const anchorTop = anchor?.getBoundingClientRect().top;
+  const cards = state.log.map((e) => {
+    let card = state.logCards.get(e);
+    if (!card || e === updatedEntry) {
+      const previous = card;
+      card = render(e);
+      if (previous) {
+        for (const selector of KEPT_DISCLOSURES) {
+          const oldDetails = previous.querySelector<HTMLDetailsElement>(selector);
+          const newDetails = card.querySelector<HTMLDetailsElement>(selector);
+          if (oldDetails && newDetails) newDetails.open = oldDetails.open;
+        }
+      }
+      state.logCards.set(e, card);
+      card.dataset.messageId = String(e.m.id);
+      card.dataset.messageTs = String(e.m.ts);
+      card.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
+    }
+    return card;
+  });
+  const keep = new Set<Element>(cards);
+  for (const child of Array.from(state.logContent.children)) if (!keep.has(child)) child.remove();
+  cards.forEach((card, index) => {
+    const current = state.logContent.children[index];
+    if (current !== card) state.logContent.insertBefore(card, current ?? null);
+  });
+  if (!state.followChat && anchor?.isConnected && anchorTop !== undefined && visible) {
+    state.chatScrollTop = state.logEl.scrollTop + anchor.getBoundingClientRect().top - anchorTop;
+  }
+  state.restoreChatScroll();
+}
+
+export interface RecipientOption { value: string; label: string }
+
+export interface ChatPanelOptions {
+  /** The card of one entry (`renderLogEntry` plus role-specific parts). */
+  renderCard(entry: LogEntry): HTMLElement;
+  /** Called with the trimmed text on Enter or Send; empty input is ignored. */
+  submit(text: string): void | Promise<void>;
+  placeholder: string;
+  /** Recipients always listed first ("Everyone", and "Gamemaster" for players). */
+  fixedRecipients: RecipientOption[];
+  /** Controls placed after the Send button (the DM's secret-roll toggle). */
+  composerControls?: HTMLElement[];
+  /** An inline status line under the composer (the DM page); players use toasts. */
+  statusLine?: boolean;
+  onUnreadChanged?(unread: boolean): void;
+}
+
+export class ChatPanel implements ChatLogState {
+  log: LogEntry[] = [];
+  logCards = new WeakMap<LogEntry, HTMLElement>();
+  readonly logEl = el('div', { class: 'log' });
+  readonly logContent = el('div', { class: 'log-content' });
+  followChat = true;
+  chatScrollTop = 0;
+  readonly latestButton = el('button', { type: 'button', class: 'chat-latest hidden' }, 'Jump to latest');
+  readonly recipient: HTMLSelectElement;
+  readonly input: HTMLInputElement;
+  readonly sendButton = el('button', { class: 'primary' }, 'Send');
+  readonly status = el('p', { class: 'chat-status hidden', role: 'status' });
+  readonly element: HTMLElement;
+  private visible = true;
+  private unread = false;
+  private resize?: ResizeObserver;
+
+  constructor(private options: ChatPanelOptions) {
+    this.recipient = el('select', { id: 'chat-recipient' },
+      ...options.fixedRecipients.map(option => el('option', { value: option.value }, option.label)));
+    this.recipient.setAttribute('aria-label', 'Message recipient');
+    this.input = el('input', { type: 'text', placeholder: options.placeholder, maxLength: 500 });
+    this.logEl.append(this.logContent);
+    this.logEl.addEventListener('scroll', () => this.captureChatScroll());
+    this.latestButton.addEventListener('click', () => {
+      this.followChat = true;
+      this.restoreChatScroll();
+    });
+    this.resize = new ResizeObserver(() => this.restoreChatScroll());
+    this.resize.observe(this.logEl);
+    this.resize.observe(this.logContent);
+    const submit = () => {
+      const text = this.input.value.trim();
+      if (text) void options.submit(text);
+    };
+    this.sendButton.addEventListener('click', submit);
+    this.input.addEventListener('keydown', (e) => (e as KeyboardEvent).key === 'Enter' && submit());
+    this.element = el('div', { class: 'chat-section' },
+      el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
+      el('div', { class: 'composer' },
+        el('label', { class: 'recipient' }, 'To', this.recipient),
+        el('div', { class: 'row' }, this.input, this.sendButton, ...(options.composerControls ?? [])),
+        ...(options.statusLine ? [this.status] : [])));
+  }
+
+  dispose(): void { this.resize?.disconnect(); }
+
+  get isVisible(): boolean { return this.visible; }
+  get isUnread(): boolean { return this.unread; }
+
+  /** The log is on screen (player: Chat section open; DM: flyout or pop-out shown). Showing it marks the chat read. */
+  setVisible(visible: boolean): void {
+    if (this.visible && !visible && this.logEl.clientHeight) this.chatScrollTop = this.logEl.scrollTop;
+    this.visible = visible;
+    if (visible) {
+      this.setUnread(false);
+      this.restoreChatScroll();
+    }
+  }
+
+  /** Clears the unread state and jumps to the latest message. */
+  markRead(): void {
+    this.setUnread(false);
+    this.followChat = true;
+    this.restoreChatScroll();
+  }
+
+  setUnread(unread: boolean): void {
+    if (this.unread === unread) return;
+    this.unread = unread;
+    this.options.onUnreadChanged?.(unread);
+  }
+
+  /** A live message arrived: unread unless the log is on screen. */
+  noteNewMessage(): void {
+    if (!this.visible) this.setUnread(true);
+  }
+
+  render(updatedEntry?: LogEntry): void {
+    renderChatLog(this, this.visible, updatedEntry, this.options.renderCard);
+  }
+
+  add(entry: LogEntry): void {
+    this.noteNewMessage();
+    this.log.push(entry);
+    if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
+    this.render();
+  }
+
+  /** Replaces the whole log (history), following the latest message. */
+  replace(entries: LogEntry[]): void {
+    this.log = entries.slice(-MAX_CHAT_ENTRIES);
+    this.followChat = true;
+    this.render();
+  }
+
+  find(id: unknown, ts: unknown): LogEntry | undefined {
+    return this.log.find(entry => String(entry.m.id) === String(id) && entry.m.ts === ts);
+  }
+
+  updateChat(message: ChatMessage, keep?: (previous: ChatMessage, next: ChatMessage) => ChatMessage): void {
+    const entry = this.log.find(e => e.kind === 'chat' && e.m.id === message.id && e.m.ts === message.ts);
+    if (entry?.kind !== 'chat') return;
+    entry.m = keep ? keep(entry.m, message) : message;
+    this.render(entry);
+  }
+
+  updateRoll(update: { id: unknown; ts: number } & Partial<RollMessage>): void {
+    const entry = this.log.find(e => e.kind === 'roll' && String(e.m.id) === String(update.id) && e.m.ts === update.ts);
+    if (entry?.kind !== 'roll') return;
+    const { type: _type, ...fields } = update as typeof update & { type?: string };
+    entry.m = { ...entry.m, ...fields, id: entry.m.id } as RollMessage;
+    this.render(entry);
+  }
+
+  remove(id: unknown, ts: unknown): void {
+    this.log = this.log.filter(entry => String(entry.m.id) !== String(id) || entry.m.ts !== ts);
+    this.render();
+  }
+
+  /** Re-reads the transfer stock of shared cards (of one actor, or all). */
+  refreshCardStock(actorId?: string): void {
+    for (const entry of this.log) {
+      if (entry.kind !== 'chat' || !entry.m.sharedCard || actorId !== undefined && entry.m.sharedCard.actorId !== actorId) continue;
+      this.logCards.get(entry)?.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
+    }
+  }
+
+  /** Fixed recipients plus `others`; a selected recipient who left stays selectable as "(offline)", disabled. */
+  setRecipients(others: RecipientOption[]): void {
+    const selected = this.recipient.value;
+    const previousLabel = (Array.from(this.recipient.children) as HTMLOptionElement[])
+      .find(option => option.value === selected)?.textContent ?? selected;
+    const options = [...this.options.fixedRecipients, ...others].map(option => el('option', { value: option.value }, option.label));
+    if (!options.some(o => o.value === selected)) {
+      options.push(el('option', { value: selected, disabled: true }, `${previousLabel.replace(/ \(offline\)$/, '')} (offline)`));
+    }
+    this.recipient.replaceChildren(...options);
+    this.recipient.value = selected;
+  }
+
+  /** The selected recipient id (undefined for Everyone), or `offline` when that player left. */
+  selectedRecipient(): { toId?: string; offline: boolean } {
+    const option = (Array.from(this.recipient.children) as HTMLOptionElement[]).find(o => o.value === this.recipient.value);
+    return { toId: this.recipient.value || undefined, offline: option?.disabled === true };
+  }
+
+  showStatus(text: string | null, error = true): void {
+    this.status.textContent = text ?? '';
+    this.status.classList.toggle('hidden', !text);
+    this.status.classList.toggle('error', !!text && error);
+  }
+
+  captureChatScroll(): void {
+    if (!this.visible || !this.logEl.clientHeight || this.logEl.scrollTop === this.chatScrollTop) return;
+    this.followChat = this.logEl.scrollHeight - this.logEl.scrollTop - this.logEl.clientHeight <= 8;
+    this.chatScrollTop = this.logEl.scrollTop;
+    this.updateLatestButton();
+  }
+
+  restoreChatScroll(): void {
+    if (!this.visible || !this.logEl.clientHeight) return;
+    this.logEl.scrollTop = this.followChat ? this.logEl.scrollHeight : this.chatScrollTop;
+    this.chatScrollTop = this.logEl.scrollTop;
+    this.updateLatestButton();
+  }
+
+  private updateLatestButton(): void {
+    this.latestButton.classList.toggle('hidden', this.followChat);
+  }
+}

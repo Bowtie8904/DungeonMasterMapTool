@@ -5,6 +5,7 @@ import { showLogin } from './login';
 import { startSheet } from './sheet';
 import { startToolPopout } from './compendium-popout';
 import { startDmCompendium } from './dm-compendium';
+import { startDmChat } from './dm-chat';
 import { configureDmSheet } from './api';
 
 const root = document.getElementById('app')!;
@@ -19,6 +20,8 @@ function startMain(): void {
 
 if (params.get('dm-compendium') === '1') {
   startDmCompendium(root);
+} else if (params.get('dm-chat') === '1') {
+  startDmChat(root);
 } else if (popout === 'note' || popout === 'compendium') {
   startToolPopout(root, popout, params.get('path') ?? '');
 } else if (sheetMatch) {

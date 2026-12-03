@@ -466,3 +466,30 @@ button.share-icon:disabled { opacity: .25; }
 .dh-start .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .app-message-dialog p { line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-message-dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }.settings-section { flex: 1; }
+/* DM chat page (task DC3): the DM window's rail flyout (320 px) and pop-out (380 x 640). */
+.dm-chat { height: 100%; display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+.dm-chat .log { padding: 8px; }
+.dm-chat .composer { padding: 8px; gap: 6px; }
+.dm-chat .composer .row { align-items: center; }
+.dm-chat .composer .row .primary { flex-shrink: 0; }
+.dm-chat .chat-secret-toggle { width: 34px; height: 34px; padding: 6px; }
+.dm-chat .chat-secret-toggle svg { width: 19px; height: 19px; }
+.dm-chat-state { flex-shrink: 0; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--border); background: #10141b; }
+.chat-status { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.chat-status.error { color: #ff8a80; }
+.message-header .message-delete { width: 24px; height: 24px; padding: 3px; border: 0; background: transparent; color: var(--muted); opacity: .7; }
+.message-header .message-delete svg { width: 16px; height: 16px; }
+.message-header .message-delete:hover, .message-header .message-delete:focus-visible { opacity: 1; color: #ff8a80; }
+.roll-secret-note { margin: 8px 0 0; color: #c9b3f0; font-size: 11.5px; font-style: italic; }
+.dm-actions { margin: 0 12px 10px; padding-top: 6px; border-top: 1px solid #ffffff12; font-size: 12px; }
+.dm-actions > summary { cursor: pointer; color: var(--muted); display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.dm-actions > summary::-webkit-details-marker { display: none; }
+.dm-actions-title::before { content: '\25B8  '; }
+.dm-actions[open] .dm-actions-title::before { content: '\25BE  '; }
+.dm-actions-preview { color: #9da9b9; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-actions[open] .dm-actions-preview { display: none; }
+.dm-actions-player { margin-top: 6px; }
+.dm-actions-owner { color: var(--text); font-weight: 600; margin-bottom: 2px; }
+.dm-actions-labels { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.dm-action-label { padding: 1px 7px; border: 1px solid #4fc3f766; border-radius: 5px; background: #4fc3f712; overflow-wrap: anywhere; }
+.dm-action-label.unavailable { opacity: .5; text-decoration: line-through; }
