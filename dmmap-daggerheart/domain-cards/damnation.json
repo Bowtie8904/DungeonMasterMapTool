@@ -20,7 +20,7 @@
       "when": {
        "expr": "(actor.tracks.stress.max - actor.tracks.stress.marked) >= 1"
       },
-      "unavailable": "Not enough stress"
+      "unavailable": "Not enough free Stress"
      },
      {
       "type": "requestAmount",
@@ -31,7 +31,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough stress"
+      "unavailable": "Not enough free Stress"
      },
      {
       "type": "requestChatRoll",

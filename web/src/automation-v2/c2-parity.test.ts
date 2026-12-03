@@ -702,7 +702,7 @@ describe('C2 roll-identity and report parity', () => {
   it('matches v1 report text for resource, dice and trait amounts on roll triggers and options', async () => {
     const V1_REPORTS: Record<string, string> = {
       resource: 'Dealt 15 physical damage. One Shambling Corpse removed.',
-      dice: 'Clear 2 HP on each of up to 3 allies within Close range.',
+      dice: 'Clear 2 HP each on a number of allies within Close range equal to 3.',
       amount: 'Clear 2 Stress in total, distributed between you and your allies after resting in the space.',
     };
     const hunger = featureNamed(entry('classes.json', 'summoner-necromancy-foundation'), 'Hunger of the Grave');

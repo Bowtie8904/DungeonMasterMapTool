@@ -24,7 +24,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough hope"
+      "unavailable": "Not enough Hope"
      },
      {
       "type": "spend",
@@ -37,7 +37,7 @@
      },
      {
       "type": "report",
-      "text": "Selected {amount} hope.",
+      "text": "Selected {amount} Hope.",
       "values": {
        "amount": {
         "expr": "results.amount"

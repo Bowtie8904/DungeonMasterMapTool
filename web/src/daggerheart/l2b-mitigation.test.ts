@@ -167,7 +167,8 @@ function resolve(name: string, v1: Automation, category: Category, seed: number,
   return { applied, digest: digest(trace) };
 }
 
-/** The trace digests of the catalog options, recorded from their v1 options on the last v1 engine. */
+/** The trace digests of the catalog options, recorded from their v1 options on the last v1 engine (task TX0b re-pinned Never
+ * Upstaged and the fields digest after a wording-only change: "gained 1 <pool> token."). */
 const V1_CATALOG_DIGESTS: Record<string, string> = {
   'Resonant Aegis': '80ede670c67f30ec9f3118636ab75739a23774ea', 'Prismhide Armor': '0e88f36b27fc514747a0e43d7ee5c5e9cdb7fcf5',
   'Briarforged Armor': '311998c420f83ca8d0bbd9d194403b32d86dcbf8', 'Ruinwake Aegis': 'caefaeef9b35277330b77e010256e19160ee92f0',
@@ -177,7 +178,7 @@ const V1_CATALOG_DIGESTS: Record<string, string> = {
   'Godbound Laminar': '3c9ffc017f9f8a98eae9c0ecc80b53b2341929b6', 'Knightly Bulwark': '8f40505a3ca5193b9c05637a81f514a52fce7b37',
   'Not Done Yet': 'a14f1ce63d3f7d5e5cbdaa9553f9c2e7b4a7197b', 'Eye for an Eye': '64456b18565dc194cea17ecb1b32c2d6730c52e2',
   'Deadly Vengeance': 'b3f7cf64ec030577b934ca1f71d58e50bf0084a3', 'Mirror of Marigold': 'efb6d8f01282df926026c46602959a098a0275aa',
-  'Dark Army': 'ad1fe0c4f6054aae05e133661c90ce5698eef3f2', 'Never Upstaged': '564c93971878e66974de98a170fb167683e2000a',
+  'Dark Army': 'ad1fe0c4f6054aae05e133661c90ce5698eef3f2', 'Never Upstaged': '7a663f7d6f00e354ae996d9e883cc3c19a1abb1f',
   'Octarine Brace': '067d1993346b80955e82258c394f39874d6cc93e', 'Rise Up': '27df7a687d4091d3d33d26058e6596da193f4ee6',
   'Spellcharge': '390151f5846954b4a01b500118973e0783a342ed', 'Splendor-Touched': '2be395092e3b8439ae881d4118a41da97278e9e5',
   'Thorn Skin': 'e05b4176d62956800d5dab6ba6c54b7a4b271e5b', 'Unyielding Armor': 'a6216ea8202a6d53ab74a4111154325a9e7f60d7',
@@ -250,7 +251,7 @@ describe('L2b mitigation: the remaining options resolve like their v1 options', 
     expect(armor.applied).toBeGreaterThan(10);
     expect(item.applied).toBeGreaterThan(30);
     // Recorded from the v1 options on the last v1 engine.
-    expect([fields.digest, armor.digest, item.digest]).toEqual(['89d268a4987fee34b1a964ec02ce757916593b47',
+    expect([fields.digest, armor.digest, item.digest]).toEqual(['70a30a798d15d30d852500c7e2498fe24fab4cee',
       'cb6fa776baa56e563c5a3678a5caea82c1817743', '76f8713246223a9624dd9ac5ce2c36b1118a8e61']);
   }, 240_000);
 

@@ -45,7 +45,7 @@ describe('D2-c2 resource roll conversion', () => {
     const go = rule(convert(action({ resourceRoll: { resource: 'stress', sides: 20, bonusPerDie: 2, type: 'magic' }, cost: { hope: 1 } })), 'action-go');
     expect(go.steps).toEqual([
       { type: 'requestAmount', prompt: 'Stress to mark', min: 1, max: { expr: 'actor.tracks.stress.max - actor.tracks.stress.marked' }, maxLimit: 1000,
-        as: 'amount', unavailable: 'Not enough stress', submit: 'Mark Stress and roll' },
+        as: 'amount', unavailable: 'Not enough free Stress', submit: 'Mark Stress and roll' },
       { type: 'requestChatRoll', label: 'Roar', count: { expr: 'results.amount' }, sides: 20, spent: 'Stress', damage: 'magic', bonus: { expr: 'results.amount * 2' } },
       { type: 'spend', resource: { track: 'hope' }, amount: 1 },
       { type: 'spend', resource: { track: 'stress' }, amount: { expr: 'results.amount' } }]);
@@ -55,7 +55,7 @@ describe('D2-c2 resource roll conversion', () => {
   it('converts Hope dice as a Hope resource roll of its type and leaves an untyped roll without the damage flag', () => {
     expect(rule(convert(action({ hopeDice: { sides: 6, type: 'physical' } })), 'action-go').steps.slice(0, 2)).toEqual([
       { type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: { expr: 'actor.tracks.hope.current' }, maxLimit: 1000, as: 'amount',
-        unavailable: 'Not enough hope', submit: 'Spend Hope and roll' },
+        unavailable: 'Not enough Hope', submit: 'Spend Hope and roll' },
       { type: 'requestChatRoll', label: 'Roar', count: { expr: 'results.amount' }, sides: 6, spent: 'Hope', damage: 'physical' }]);
     expect(rule(convert(action({ resourceRoll: { resource: 'hope', sides: 4 } })), 'action-go').steps[1]).not.toHaveProperty('damage');
   });

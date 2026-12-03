@@ -71,7 +71,7 @@
        },
        {
         "type": "report",
-        "text": "Clear 2 HP on each of up to {amount} allies within Close range.",
+        "text": "Clear 2 HP each on a number of allies within Close range equal to {amount}.",
         "values": {
          "amount": {
           "expr": "max(0, results.reportAmount)"

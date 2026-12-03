@@ -254,7 +254,7 @@
             },
             "maxLimit": 1000,
             "as": "amount",
-            "unavailable": "Not enough stress"
+            "unavailable": "Not enough free Stress"
           },
           {
             "type": "spend",
@@ -271,7 +271,7 @@
           },
           {
             "type": "report",
-            "text": "Selected {amount} stress.",
+            "text": "Selected {amount} Stress.",
             "values": {
               "amount": {
                 "expr": "results.amount"

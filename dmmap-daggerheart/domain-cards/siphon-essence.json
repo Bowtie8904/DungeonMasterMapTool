@@ -118,7 +118,7 @@
      },
      {
       "type": "report",
-      "text": "Selected {amount} hp.",
+      "text": "Selected {amount} HP.",
       "values": {
        "amount": {
         "expr": "results.amount"

@@ -284,10 +284,13 @@
           },
           {
            "type": "report",
-           "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} tokens.",
+           "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} {tokens}.",
            "values": {
             "amount": {
              "expr": "results.amount"
+            },
+            "tokens": {
+             "expr": "results.amount == 1 ? \"token\" : \"tokens\""
             }
            }
           }
@@ -1237,7 +1240,7 @@
            "when": {
             "expr": "(actor.tracks.hope.current) >= 1"
            },
-           "unavailable": "Not enough hope"
+           "unavailable": "Not enough Hope"
           },
           {
            "type": "requestAmount",
@@ -1248,7 +1251,7 @@
            },
            "maxLimit": 1000,
            "as": "amount",
-           "unavailable": "Not enough hope"
+           "unavailable": "Not enough Hope"
           },
           {
            "type": "spend",
@@ -1261,7 +1264,7 @@
           },
           {
            "type": "report",
-           "text": "Selected {amount} hope.",
+           "text": "Selected {amount} Hope.",
            "values": {
             "amount": {
              "expr": "results.amount"

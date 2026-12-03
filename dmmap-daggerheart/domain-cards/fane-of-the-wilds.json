@@ -47,7 +47,7 @@
       "when": {
        "expr": "(resources[\"fane\"]) >= 1"
       },
-      "unavailable": "Not enough fane"
+      "unavailable": "Not enough Fane of the Wilds tokens"
      },
      {
       "type": "requestAmount",
@@ -58,7 +58,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough fane"
+      "unavailable": "Not enough Fane of the Wilds tokens"
      },
      {
       "type": "spend",
@@ -71,10 +71,13 @@
      },
      {
       "type": "report",
-      "text": "Selected {amount} fane.",
+      "text": "Selected {amount} {selected}.",
       "values": {
        "amount": {
         "expr": "results.amount"
+       },
+       "selected": {
+        "expr": "results.amount == 1 ? \"Fane of the Wilds token\" : \"Fane of the Wilds tokens\""
        }
       }
      },

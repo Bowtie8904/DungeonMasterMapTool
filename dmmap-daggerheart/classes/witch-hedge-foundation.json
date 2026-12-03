@@ -206,10 +206,13 @@
        },
        {
         "type": "report",
-        "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} tokens.",
+        "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} {tokens}.",
         "values": {
          "amount": {
           "expr": "results.amount"
+         },
+         "tokens": {
+          "expr": "results.amount == 1 ? \"token\" : \"tokens\""
          }
         }
        }

@@ -206,7 +206,7 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     { resource: 'hope', hope: 0, stress: 2 }, { resource: 'stress', hope: 4, stress: 6 },
   ] as const)('is blocked like v1 when no $resource is left', async ({ resource, hope, stress }) => {
     const transcript = await same(action({ resourceRoll: { resource, sides: 6 } }), { setup: c => { c.hope.on = hope; c.stress.on = stress; } });
-    expect(transcript.state.slice(1)).toEqual([true, `Not enough ${resource}`]);
+    expect(transcript.state.slice(1)).toEqual([true, resource === 'hope' ? 'Not enough Hope' : 'Not enough free Stress']);
     expect(transcript.rolls).toEqual([]);
   });
 
@@ -219,7 +219,7 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
   it('disables the Hope dice button at zero Hope with the reason (v1 opened a dialog that could not be submitted)', async () => {
     const auto = action({ hopeDice: { sides: 6, type: 'magic' } });
     const v2 = await play(auto, 2, { setup: c => { c.hope.on = 0; } });
-    expect((v2.transcript.state as unknown[]).slice(1)).toEqual([true, 'Not enough hope']);
+    expect((v2.transcript.state as unknown[]).slice(1)).toEqual([true, 'Not enough Hope']);
     expect(v2.transcript).toMatchObject({ rolls: [], logs: [], net: [0, 0] });
   });
 
@@ -295,6 +295,12 @@ describe('D2-c2 resourceRoll and hopeDice sheet parity', () => {
     const spends = v2.ui.commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)
       .filter(op => op.type === 'spend');
     expect(spends).toEqual([expect.objectContaining({ resource: { resource: { actor: 'self', track: 'gold' } }, amount: 20, before: 35, after: 15 })]);
+  });
+
+  it('names one handful in the singular (task TX0b: requestChatRoll.spentOne)', async () => {
+    const gold = action({ resourceRoll: { resource: 'gold', sides: 20, type: 'magic' } });
+    const v2 = await play(gold, 2, { setup: c => { c.gold = 35; }, amount: '1' });
+    expect(v2.transcript.rolls).toEqual([expect.objectContaining({ expression: '1d20', contributions: [['1 handful of gold', '1d20', undefined]] })]);
   });
 
   it('with 1-9 coins disables the button (v1 opened a dialog that could not be submitted)', async () => {

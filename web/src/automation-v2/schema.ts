@@ -501,6 +501,8 @@ export type Step =
       base?: { label: string; value: NumberValue }; minimumCount?: number; unavailable?: string;
       /** A damage roll of this type; `bonus` is a flat amount added after the dice; `spent` names what paid for the dice. */
       damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string;
+      /** Task TX0b: the singular of `spent` ("handful of gold"), named when exactly one die was paid for; requires `spent`. */
+      spentOne?: string;
       /** Shown on the posted roll's card under the source's name; `{result}` becomes the roll's total (task G2c). */
       consequence?: string;
       /** Task I5: substitutions for the consequence's other placeholders, formatted like `report.values` when the step runs. */

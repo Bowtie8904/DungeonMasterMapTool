@@ -3727,7 +3727,7 @@
   "action:action-clear": "Clear tokens",
   "resource:upstaged": "Never Upstaged tokens",
   "option:option-upstaged": {
-   "label": "Never Upstaged: spend ALL tokens",
+   "label": "Never Upstaged: spend all tokens",
    "cost": ""
   },
   "event:mitigation-tokens": {
@@ -4084,7 +4084,7 @@
   "action:action-end": "End Sigil: clear dice",
   "resource:retribution": "Sigil d8s",
   "option:option-damage": {
-   "label": "Sigil: roll ALL d8s",
+   "label": "Sigil: roll all d8s",
    "cost": ""
   }
  },
@@ -4370,7 +4370,7 @@
  "domain-cards.json unleash-chaos (Unleash Chaos)": {
   "action:action-cast": {
    "button": "Spellcast Roll",
-   "blocker": "Not enough chaos"
+   "blocker": "Not enough Unleash Chaos tokens"
   },
   "action:action-replenish": "Replenish chaos (1 Stress)",
   "resource:chaos": "Unleash Chaos tokens",

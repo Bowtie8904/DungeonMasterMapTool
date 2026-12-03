@@ -88,7 +88,7 @@
       "die": "duality"
      }
     ],
-    "description": "Use after failing a Agility Reaction Roll.",
+    "description": "Use after failing an Agility Reaction Roll.",
     "texts": {
      "chatButton": "Brace Point: reroll"
     },

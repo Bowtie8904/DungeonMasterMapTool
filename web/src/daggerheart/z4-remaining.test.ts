@@ -314,9 +314,9 @@ describe('Z4 Unleash Chaos: castTokens records the spent tokens on the cast roll
       expect(requestedRollTags(c, requests[0])).toEqual(expect.arrayContaining(['action', 'spellcast', 'trait:Instinct',
         'featureAction:card:Unleash Chaos:cast', 'card:Unleash Chaos', `v2record:tokens:${amount}`]));
     }
-    // v1 blocks the cast without tokens ("Not enough chaos") and refuses more tokens than the card holds.
+    // v1 blocks the cast without tokens ("Not enough Unleash Chaos tokens") and refuses more tokens than the card holds.
     const empty = await runCast(0, 1);
-    expect(empty.result).toMatchObject({ status: 'failed', diagnostics: [{ message: 'Not enough chaos' }] });
+    expect(empty.result).toMatchObject({ status: 'failed', diagnostics: [{ message: 'Not enough Unleash Chaos tokens' }] });
     expect((await runCast(2, 3)).result.status).toBe('failed');
   });
 

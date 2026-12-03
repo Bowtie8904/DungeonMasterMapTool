@@ -219,7 +219,7 @@ describe('D2 conversion parity', () => {
     const noHopeContext = sheetContext(noHope);
     const rule = source.automation.rules.find(item => item.id === 'action-use')!;
     expect(await runRule(noHopeContext, source, 'action-use')).toMatchObject({ status: 'failed' });
-    expect(await ruleBlocker(noHopeContext, source, rule)).toBe('Not enough hope');
+    expect(await ruleBlocker(noHopeContext, source, rule)).toBe('Not enough Hope');
     expect((await runRule({ ...noHopeContext, interactions: { requestAmount: () => CANCELLED } },
       source, 'action-use')).status).toBe('failed');
     expect((await runRule({ ...sheetContext(c), interactions: { requestAmount: () => CANCELLED } },

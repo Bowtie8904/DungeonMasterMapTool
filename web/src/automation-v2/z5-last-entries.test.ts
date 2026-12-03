@@ -106,7 +106,7 @@ describe('Z5 conversion', () => {
     expect(named({ actions: [{ ...action, resourceRoll: { ...action.resourceRoll, sides: 8 } }], conditionalRollTriggers: [reader] })).toThrow(/as d6/);
     const rule = named({ actions: [action], conditionalRollTriggers: [reader] })().rules.find(item => item.id === 'action-roll')!;
     expect(rule.steps.find(step => step.type === 'requestChatRoll')).toEqual({ type: 'requestChatRoll', label: 'Roll', count: { expr: 'results.amount' },
-      sides: 6, consequence: 'Selected {amount} hope.', values: { amount: { expr: 'results.amount' } }, action: 'roll' });
+      sides: 6, consequence: 'Selected {amount} Hope.', values: { amount: { expr: 'results.amount' } }, action: 'roll' });
   });
 });
 
@@ -240,9 +240,9 @@ describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)
     const src = sourceOf(c, 'Invigoration');
     const { result, posted } = await run(c, src, 'action-restore', undefined, { amount: 3 });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    // v1: the host paid the selected Hope and rolled "<amount>d6" (not damage); its card read "Selected 3 hope. If any die ...".
+    // v1: the host paid the selected Hope and rolled "<amount>d6" (not damage); its card read "Selected 3 hope. If any die ..." (v2 names it "Hope", task TX0b).
     expect(result.state.actors.self.tracks.hope.current).toBe(1);
-    expect(posted).toEqual([expect.objectContaining({ count: 3, sides: 6, consequence: 'Selected 3 hope. If any die shows 6, restore one spent limited feature use.',
+    expect(posted).toEqual([expect.objectContaining({ count: 3, sides: 6, consequence: 'Selected 3 Hope. If any die shows 6, restore one spent limited feature use.',
       action: 'restore' })]);
     expect(JSON.stringify(posted)).not.toContain('damage');
     const trigger = live.rules.find(rule => rule.id === 'trigger-restore-use')!;

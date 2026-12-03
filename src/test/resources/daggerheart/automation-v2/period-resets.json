@@ -495,10 +495,13 @@
         },
         {
          "type": "report",
-         "text": "Gained {gained} Feed tokens ({total}/6).",
+         "text": "Gained {gained} {noun} ({total}/6).",
          "values": {
           "gained": {
            "expr": "resources[\"feedTokens\"] - results.tokensBefore"
+          },
+          "noun": {
+           "expr": "resources[\"feedTokens\"] - results.tokensBefore == 1 ? \"Feed token\" : \"Feed tokens\""
           },
           "total": {
            "expr": "resources[\"feedTokens\"]"
@@ -1999,6 +2002,8 @@
    "inspiration": 0
   },
   "nextInstanceId": 19,
+  "permanentHp": 0,
+  "scars": 0,
   "automationState": {
    "version": 1,
    "sources": {
@@ -2099,9 +2104,7 @@
      }
     }
    }
-  },
-  "permanentHp": 0,
-  "scars": 0
+  }
  },
  "after": {
   "scene": {

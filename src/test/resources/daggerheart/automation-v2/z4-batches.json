@@ -534,7 +534,7 @@
                     "when": {
                       "expr": "(resources[\"chaos\"]) >= 1"
                     },
-                    "unavailable": "Not enough chaos"
+                    "unavailable": "Not enough Unleash Chaos tokens"
                   },
                   {
                     "type": "requestAmount",
@@ -545,7 +545,7 @@
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough chaos"
+                    "unavailable": "Not enough Unleash Chaos tokens"
                   },
                   {
                     "type": "spend",

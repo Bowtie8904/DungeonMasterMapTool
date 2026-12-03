@@ -301,7 +301,7 @@ exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked like v1 when 
   "state": [
     "Roar",
     true,
-    "Not enough hope",
+    "Not enough Hope",
   ],
 }
 `;
@@ -317,7 +317,7 @@ exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked like v1 when 
   "state": [
     "Roar",
     true,
-    "Not enough stress",
+    "Not enough free Stress",
   ],
 }
 `;
