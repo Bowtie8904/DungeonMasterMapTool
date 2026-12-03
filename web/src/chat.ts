@@ -10,9 +10,69 @@ import { rich } from './daggerheart/rich';
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
 
+/** What a source preview shows, plus the hovered row in page (viewport) coordinates. */
+export interface SourcePreviewRequest {
+  source: string;
+  name: string;
+  text: string;
+  detail?: string;
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+  /** Shown by keyboard focus: no show delay. */
+  focus: boolean;
+}
+
+/**
+ * Shows source previews outside the page instead of the in-page panel. The DM app's chat (a 320 px WebView) sets one so
+ * the preview appears beside the chat as a native popup, as the native chat did (docs/dm-chat/protocol.md). Player
+ * browsers never set it.
+ */
+export interface SourcePreviewHost {
+  show(request: SourcePreviewRequest): void;
+  /** `immediate`: Escape or a click; otherwise the host hides after a short delay (the pointer may move onto the popup). */
+  hide(immediate: boolean): void;
+}
+
+let previewHost: SourcePreviewHost | null = null;
+
+export function setSourcePreviewHost(host: SourcePreviewHost | null): void {
+  previewHost = host;
+}
+
+/** JavaFX's WebView (the DM app) leaves `KeyboardEvent.key` empty, so keys are also recognised by their key code. */
+export function isKey(event: KeyboardEvent, key: 'Enter' | 'Escape'): boolean {
+  return event.key === key || !event.key && event.keyCode === (key === 'Enter' ? 13 : 27);
+}
+
+function hostedSourcePreview(row: HTMLElement, source: RollSource, host: SourcePreviewHost,
+                             control: HTMLElement, detail?: string): HTMLElement {
+  if (control === row) {
+    row.tabIndex = 0;
+    row.setAttribute('aria-label', `${row.textContent}. Source: ${source.name}`);
+  }
+  row.classList.add('has-source-preview', 'hosted-source-preview');
+  const show = (focus: boolean) => {
+    const bounds = row.getBoundingClientRect();
+    host.show({ source: source.source, name: source.name, text: source.text, ...(detail ? { detail } : {}),
+      left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom, focus });
+  };
+  row.addEventListener('mouseenter', () => show(false));
+  row.addEventListener('mouseleave', () => host.hide(false));
+  row.addEventListener('mousedown', () => host.hide(true));
+  row.addEventListener(control === row ? 'focus' : 'focusin', () => show(true));
+  row.addEventListener(control === row ? 'blur' : 'focusout', () => host.hide(false));
+  row.addEventListener('keydown', event => {
+    if (isKey(event as KeyboardEvent, 'Escape')) host.hide(true);
+  });
+  return row;
+}
+
 export function sourcePreview(row: HTMLElement, source: RollSource | undefined,
                               control: HTMLElement = row, detail?: string): HTMLElement {
   if (!source) return row;
+  if (previewHost) return hostedSourcePreview(row, source, previewHost, control, detail);
   const panel = el('div', { class: 'roll-source-preview', role: 'tooltip' },
     el('div', { class: 'shared-source' }, source.source),
     el('strong', {}, source.name), ...(detail ? [el('p', { class: 'source-preview-detail' }, detail)] : []), rich(source.text));

@@ -504,6 +504,16 @@
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0, 0, 3);
 }
 
+/* Source previews of the DM chat page, shown beside the chat WebView (HostedSourcePreview); the native chat's look. */
+.source-preview-tooltip .scroll-pane, .source-preview-tooltip .viewport { -fx-background-color: transparent; }
+.source-preview { -fx-padding: 8; -fx-background-color: #1d2730; -fx-background-radius: 6; -fx-border-color: -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent-border -dm-chat-accent; -fx-border-width: 1 1 1 3; -fx-border-radius: 6; }
+.source-preview-origin { -fx-text-fill: #9da9b9; -fx-font-size: 10px; }
+.source-preview-name { -fx-font-weight: bold; -fx-font-size: 15px; -fx-text-fill: -dm-chat-accent; }
+.source-preview-detail { -fx-text-fill: #9da9b9; }
+.source-preview-markdown { -fx-fill: #c4ccd8; -fx-font-size: 14px; }
+.source-preview-bold { -fx-font-weight: bold; }
+.source-preview-italic { -fx-font-style: italic; }
+
 .context-menu {
     -fx-background-color: -dm-surface-2;
     -fx-background-radius: 8;

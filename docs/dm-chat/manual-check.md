@@ -21,7 +21,7 @@ Setup: host a Daggerheart campaign and open one player browser (another device o
 
 - [ ] Hosting start (and restart with a new session): the last 200 messages load, including whispers to and from the DM. No player-to-player whispers appear.
 - [ ] Plain message, emote (`/em waves`, shown as "Gamemaster waves" in emote style), whisper to one connected player ("Whisper to X" label). The recipient list is Everyone plus connected players, with no "Gamemaster".
-- [ ] Enter sends. An error (for example `/gold 0`, `/r abc`, or a whisper to a player who just went offline) shows in the inline red line, and the input keeps the text.
+- [ ] Enter sends, in the flyout and in the pop-out (JavaFX's WebView gives no `KeyboardEvent.key`; fixed after the first check). An error (for example `/gold 0`, `/r abc`, or a whisper to a player who just went offline) shows in the inline red line, and the input keeps the text.
 - [ ] `/r 2d6+3` and `/roll 1d20` post a public roll.
 - [ ] `/sr 1d20` and `/secret 1d20`: the DM sees the real values with the "players see ?" note, and the player sees "?".
 - [ ] Secret-roll toggle (eye icon): turn it on, then `/r 1d20` is secret. Restart the app: the toggle is still on (setting `ui.chat.secretRoll`).
@@ -29,10 +29,10 @@ Setup: host a Daggerheart campaign and open one player browser (another device o
 - [ ] `/reaction agility` posts the "Agility Reaction Roll" prompt for players.
 - [ ] `/gold 500` (to Everyone and as a whisper) posts a gold offer. "N remaining of M offered" updates live when the player grabs some.
 - [ ] Share an item from the compendium or an adversary feature link: the card renders, and the stock updates live after a player grab.
-- [ ] Player roll with Hope/Fear: dice, outcome badge and total. The breakdown disclosure works, and hovering a source shows its preview inside the chat (also near the right edge of the 320 px flyout).
+- [ ] Player roll with Hope/Fear: dice, outcome badge and total. The breakdown disclosure works. Hovering a source (roll title, action title, message with a feature) shows its preview outside the chat, to its left, as the native chat did: after the tooltip delay, closing shortly after the pointer leaves, staying open while the pointer is on it, closing with Escape. The same with the chat popped out (beside the pop-out window) and after "Bring it back". Closing the flyout hides it.
 - [ ] A player uses a roll button (for example Spend Hope): the read-only "Player actions (n)" footer appears and updates. An open footer or breakdown stays open when the message updates.
 - [ ] Death move or rest: the deathResult line and the automation "Rolls" disclosure show (new for the DM).
-- [ ] "Delete for everyone" removes the message for the DM and the player.
+- [ ] "Delete for everyone" removes the message for the DM and the player. The button is a faint trash icon without a background (no blue box), turning red on a light tint on hover, like the old native chat.
 - [ ] Scroll up in a long log and receive a message: the view stays put and "Jump to latest" appears. At the bottom it follows new messages.
 - [ ] Text in messages can be selected and copied (Ctrl+C). Right-click shows no browser context menu.
 
@@ -45,6 +45,7 @@ With the chat input focused (docked in the flyout), type a sentence that contain
 - [ ] No undo or redo happens on the map (Ctrl+Z only undoes text in the input).
 - [ ] After clicking on the map, the shortcuts work again.
 - [ ] The same in the pop-out: typing there never reaches the map window.
+- [ ] In the flyout and the pop-out, typing works normally: letters (including the pause key letter), Backspace, Left/Right arrows, Ctrl+A, Ctrl+C and Ctrl+V in the input.
 
 ## Hosting lifecycle
 

@@ -168,10 +168,7 @@ public final class Icons {
     }
 
     static void sourcePreview(Node row, Region preview, Tooltip tooltip) {
-        tooltip.setAutoFix(false);
-        tooltip.setAnchorLocation(javafx.stage.PopupWindow.AnchorLocation.WINDOW_TOP_LEFT);
-        tooltip.setMinHeight(Region.USE_PREF_SIZE);
-        tooltip.setMaxHeight(Region.USE_PREF_SIZE);
+        prepareSourcePreview(tooltip);
         PauseTransition showDelay = new PauseTransition(tooltip.getShowDelay());
         PauseTransition hideDelay = new PauseTransition(Duration.millis(150));
         hideDelay.setOnFinished(event -> tooltip.hide());
@@ -183,40 +180,7 @@ public final class Icons {
         Runnable show = () -> {
             Bounds bounds = row.localToScreen(row.getBoundsInLocal());
             if (bounds == null || row.getScene() == null) return;
-            Rectangle2D area = sourcePreviewArea(bounds);
-            // Reserve room for both the tooltip padding and its window's drop shadow.
-            double width = area.getWidth() - 48;
-            preview.setPrefWidth(width);
-            preview.setMaxWidth(Double.MAX_VALUE);
-            tooltip.setPrefWidth(area.getWidth() - 24);
-            tooltip.setPrefHeight(100);
-            tooltip.setGraphic(preview);
-            tooltip.show(row, area.getMinX(), area.getMinY());
-            // Measuring before the popup has a scene and CSS underestimates wrapped text height.
-            preview.applyCss();
-            double height = preview.prefHeight(width);
-            if (height > area.getHeight() - 48) {
-                tooltip.setGraphic(null);
-                ScrollPane scroll = new ScrollPane(preview);
-                scroll.setFitToWidth(true);
-                scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-                scroll.setPrefSize(width, area.getHeight() - 48);
-                scroll.setMinHeight(Region.USE_PREF_SIZE);
-                scroll.setMaxHeight(Region.USE_PREF_SIZE);
-                tooltip.setGraphic(scroll);
-                height = area.getHeight() - 48;
-            }
-            tooltip.setPrefWidth(area.getWidth() - 24);
-            tooltip.setPrefHeight(height + 24);
-            tooltip.getScene().getRoot().applyCss();
-            tooltip.getScene().getRoot().autosize();
-            tooltip.getScene().getRoot().layout();
-            double y = area.getMinY();
-            if (area.getMaxX() <= bounds.getMinX() || area.getMinX() >= bounds.getMaxX())
-                y = Math.max(area.getMinY(), Math.min(bounds.getMinY(), area.getMaxY() - height - 48));
-            else if (area.getMaxY() <= bounds.getMinY()) y = area.getMaxY() - height - 48;
-            tooltip.setAnchorX(area.getMinX());
-            tooltip.setAnchorY(y);
+            showSourcePreview(row, bounds, preview, tooltip);
         };
         showDelay.setOnFinished(event -> {
             if (row.isHover()) show.run();
@@ -250,6 +214,56 @@ public final class Icons {
         };
         row.addEventHandler(KeyEvent.KEY_PRESSED, dismiss);
         tooltip.getScene().getRoot().addEventHandler(KeyEvent.KEY_PRESSED, dismiss);
+    }
+
+    /** Readies a tooltip to be a source preview popup: placed by {@link #showSourcePreview}, never moved by JavaFX. */
+    static void prepareSourcePreview(Tooltip tooltip) {
+        tooltip.setAutoFix(false);
+        tooltip.setAnchorLocation(javafx.stage.PopupWindow.AnchorLocation.WINDOW_TOP_LEFT);
+        tooltip.setMinHeight(Region.USE_PREF_SIZE);
+        tooltip.setMaxHeight(Region.USE_PREF_SIZE);
+    }
+
+    /**
+     * Shows {@code preview} in {@code tooltip} beside a hovered row ({@code bounds}, screen coordinates): to its right when
+     * there is room, else to its left, else above or below ({@link #sourcePreviewArea}); scrolls when taller than the screen.
+     * Also used by the DM chat WebView ({@code DmChatView}), whose rows are reported by the page.
+     */
+    static void showSourcePreview(Node owner, Bounds bounds, Region preview, Tooltip tooltip) {
+        Rectangle2D area = sourcePreviewArea(bounds);
+        // Reserve room for both the tooltip padding and its window's drop shadow.
+        double width = area.getWidth() - 48;
+        preview.setPrefWidth(width);
+        preview.setMaxWidth(Double.MAX_VALUE);
+        tooltip.setPrefWidth(area.getWidth() - 24);
+        tooltip.setPrefHeight(100);
+        tooltip.setGraphic(preview);
+        tooltip.show(owner, area.getMinX(), area.getMinY());
+        // Measuring before the popup has a scene and CSS underestimates wrapped text height.
+        preview.applyCss();
+        double height = preview.prefHeight(width);
+        if (height > area.getHeight() - 48) {
+            tooltip.setGraphic(null);
+            ScrollPane scroll = new ScrollPane(preview);
+            scroll.setFitToWidth(true);
+            scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+            scroll.setPrefSize(width, area.getHeight() - 48);
+            scroll.setMinHeight(Region.USE_PREF_SIZE);
+            scroll.setMaxHeight(Region.USE_PREF_SIZE);
+            tooltip.setGraphic(scroll);
+            height = area.getHeight() - 48;
+        }
+        tooltip.setPrefWidth(area.getWidth() - 24);
+        tooltip.setPrefHeight(height + 24);
+        tooltip.getScene().getRoot().applyCss();
+        tooltip.getScene().getRoot().autosize();
+        tooltip.getScene().getRoot().layout();
+        double y = area.getMinY();
+        if (area.getMaxX() <= bounds.getMinX() || area.getMinX() >= bounds.getMaxX())
+            y = Math.max(area.getMinY(), Math.min(bounds.getMinY(), area.getMaxY() - height - 48));
+        else if (area.getMaxY() <= bounds.getMinY()) y = area.getMaxY() - height - 48;
+        tooltip.setAnchorX(area.getMinX());
+        tooltip.setAnchorY(y);
     }
 
     private static Rectangle2D sourcePreviewArea(Bounds bounds) {
