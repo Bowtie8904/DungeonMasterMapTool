@@ -286,6 +286,12 @@ Starts only when every other subtask is merged.
 | M4 | Update `DAGGERHEART_DATA.md`, user/Online Play docs and compatibility docs to the shipped format. | M2, M3 | docs | Sonnet | 17 | open |
 | M5 | Final verification of M's exit criteria: coverage 994/994, every inventory row converts, no live v1 path, full suites green, and a cold review of the whole branch. | M4 | none (report only) | Opus | 17 | open |
 
+### Follow-up after M
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| C1 | Catalog folder layout (user request 2026-12-03, to start only after the conversion is complete and the v1 code is removed): one folder per category with one file per entry (`<category>/<id>.json`, plus an optional `_category.json` for category-level fields such as the label), so a person can find, copy and edit a single entry. The host loads each folder once, caches it, and keeps serving a category as one combined list (the browser and the HTTP format stay unchanged); single-entry writes are atomic (DM Customize copies, revision checks, backups move from per-file to per-entry). Apply it to the maintained catalogs and the DM's catalog folder; the host reads an old single-file category once and converts it (with a backup). Update every reader and writer that assumes one file per category: `CatalogFiles`/compendium endpoints, the compendium loaders, `rewrite-catalogs` (if still present after M), the Demiplane import, catalog tests and fixtures. Measure load time with the full catalog on Windows (cold and warm) and keep a one-time startup read plus in-memory cache. | M5 | catalog host code, compendium loaders, catalog folders | Opus | 18 | open |
+
 ## Carried items
 
 Known limitations found while merging, each with the subtask that must resolve or confirm it. A subtask's
