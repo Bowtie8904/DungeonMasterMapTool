@@ -406,6 +406,12 @@ public final class HostEvaluator {
                     arity(node, 1, 1);
                     return queries.hasEffectTag(string(args.get(0)));
                 }
+                case "effectState" -> {
+                    // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+                    arity(node, 2, 2);
+                    Double found = queries.effectState(string(args.get(0)), string(args.get(1)));
+                    return found == null ? Opt.ABSENT : Opt.of(found);
+                }
                 case "companionAvailable" -> {
                     arity(node, 0, 0);
                     return queries.companionAvailable();

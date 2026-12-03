@@ -381,7 +381,9 @@ export interface RunSegment { source: string; operations: number; state: Workflo
 export type RuntimeResult =
   | { status: 'completed'; state: WorkflowState; operations: Operation[]; reports: string[]; results: Record<string, JsonValue>;
       /** Task J0: the run's parts by source, in order, when a part ran as another source; absent otherwise. */
-      segments?: RunSegment[] }
+      segments?: RunSegment[];
+      /** Task K9: the rule's expression-valued `invite.maxClaims`, evaluated when the run completed. */
+      inviteMaxClaims?: number }
   | { status: 'skipped'; reason: string }
   | { status: 'cancelled'; path: string }
   | { status: 'failed'; diagnostics: RuntimeDiagnostic[] };
@@ -609,7 +611,27 @@ class Execution {
         // Task I7: answered from the staged actor effects too, so an effect applied earlier in the run counts.
         // The snapshot carries `effectTags` of each held instance (the committed sheet's derivation, dispatch.ts); an effect
         // applied in the run carries its definition's tags, which `effectTags` keeps as they are.
-        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)) },
+        hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)),
+        // Task K9: a held v2 effect's state as the run has staged it; otherwise (a v1 effect) the sheet's query.
+        // An effect applied earlier in the run is read from its applyEffect operation. As the host (SheetQueries.effectStateOf):
+        // the staged value, else the literal initial of an unconditional passive number state declaration.
+        effectState: (key, state) => {
+          const held = actor(this.ctx.actor).effects.find(effect => effect.key === key);
+          if (!held) return undefined;
+          const applied = this.operations.find(op => op.type === 'applyEffect' && op.holder === this.ctx.actor && op.id === held.id) as
+            { effect?: { automation?: Automation } } | undefined;
+          const automation = applied ? applied.effect?.automation : this.ctx.sources?.[`effect:${held.id}`]?.automation;
+          if (!applied && !this.ctx.sources?.[`effect:${held.id}`]) return this.ctx.queries.effectState?.(key, state);
+          const stored = (this.evaluationState ?? this.staged).sources[`effect:${held.id}`]?.state?.[state];
+          if (typeof stored === 'number' && Number.isFinite(stored)) return stored;
+          for (const rule of automation?.rules ?? []) {
+            if (rule.trigger.type !== 'passive' || rule.condition !== undefined) continue;
+            for (const step of rule.steps)
+              if (step.type === 'state' && step.id === state && step.valueType === 'number')
+                return typeof step.initial === 'number' && Number.isFinite(step.initial) ? step.initial : undefined;
+          }
+          return undefined;
+        } },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
         const binding = frame.declared?.bindings.get(id);
@@ -2516,8 +2538,17 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
       return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: 'None left' }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
     const segments = exec.runSegments(source.key);
+    // Task K9: a claim limit from the run (v1 `benefitsPerAmount`), a whole number from 0 (no claim) to 100.
+    let inviteMaxClaims: number | undefined;
+    if (rule.invite !== undefined && typeof rule.invite.maxClaims === 'object') {
+      const at = `${path}/invite/maxClaims`;
+      inviteMaxClaims = exec.number(frame, rule.invite.maxClaims, at);
+      if (!Number.isInteger(inviteMaxClaims) || inviteMaxClaims < 0 || inviteMaxClaims > 100)
+        exec.fail(frame, at, 'value', `The claim limit must be a whole number from 0 to 100, not ${inviteMaxClaims}`);
+    }
     return { status: 'completed', state: exec.staged, operations: exec.operations, reports: exec.reports,
-      results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])), ...segments && { segments } };
+      results: Object.fromEntries([...frame.results].map(([key, value]) => [key, toJson(value)])), ...segments && { segments },
+      ...inviteMaxClaims !== undefined && { inviteMaxClaims } };
   } catch (error) {
     if (error instanceof Cancelled) return { status: 'cancelled', path: error.path };
     return { status: 'failed', diagnostics: [diagnosticOf(error, source)] };

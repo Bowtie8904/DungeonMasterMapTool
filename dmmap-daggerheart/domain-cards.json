@@ -4475,112 +4475,232 @@
    "recall": 0,
    "text": "**Spend any number of Hope** to conjure that many magical steeds (such as horses, camels, or elephants) that you and your allies can ride until your next long rest or the steeds take any damage. The steeds double your land speed while traveling and, when in danger, allow you to move within Far range without having to roll. Creatures riding a steed gain a −2 penalty to attack rolls and a +2 bonus to damage rolls.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "conjure",
+      "id": "action-conjure",
       "label": "Conjure Steeds",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Hope to spend",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough hope"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Selected {amount} hope.",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         }
+        }
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Conjured Steed",
+         "name": "Conjured Steed",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceSource",
+         "text": "Double land travel speed; move within Far range without a roll in danger. Remove when the steed takes damage. Unselect mounted options when dismounted.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-mounted-attack",
+            "label": "Mounted on conjured steed",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": -2
+             }
+            ],
+            "description": "Unselect when dismounted.",
+            "texts": {
+             "name": "Conjured Steed",
+             "option": "-2 to the attack roll while mounted",
+             "applied": "{source} - Mounted on conjured steed"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "mounted-attack"
+            }
+           },
+           {
+            "id": "option-mounted-damage",
+            "label": "Mounted on conjured steed",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 2
+             }
+            ],
+            "description": "Unselect when dismounted.",
+            "texts": {
+             "name": "Conjured Steed",
+             "option": "+2 to damage while mounted",
+             "applied": "{source} - Mounted on conjured steed"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "mounted-damage"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Conjured one steed per Hope spent. Claim a steed only while one is available.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Conjure Steeds",
        "chatButton": "Conjure Steeds",
        "roll": "Conjure Steeds",
        "reportTitle": "{source} - Conjure Steeds"
       },
-      "hostOwned": true,
-      "benefitsPerAmount": true,
-      "excludeSourceActor": true,
-      "selectAmount": {
-       "resource": "hope",
-       "label": "Hope to spend"
+      "invite": {
+       "rules": [
+        "action-conjure-claim-ride"
+       ],
+       "allowSourceOwner": true,
+       "maxClaims": {
+        "expr": "max(0, results.amount - 1)"
+       },
+       "excludeSourceActor": true
+      }
+     },
+     {
+      "id": "action-conjure-claim-ride",
+      "label": "Ride a conjured steed",
+      "trigger": {
+       "type": "claim"
       },
       "steps": [
        {
-        "op": "effect",
+        "type": "applyEffect",
         "effect": {
+         "key": "Conjured Steed",
          "name": "Conjured Steed",
          "kind": "buff",
-         "until": "longRest",
+         "duration": "longRest",
+         "stacking": "replaceSource",
+         "requiresSourceEffect": "Conjured Steed",
          "text": "Double land travel speed; move within Far range without a roll in danger. Remove when the steed takes damage. Unselect mounted options when dismounted.",
-         "rollOptions": [
-          {
-           "id": "mounted-attack",
-           "label": "Mounted on conjured steed",
-           "texts": {
-            "option": "-2 to the attack roll while mounted",
-            "applied": "{source} - Mounted on conjured steed",
-            "name": "Conjured Steed"
+         "automation": {
+          "rules": [
+           {
+            "id": "option-mounted-attack",
+            "label": "Mounted on conjured steed",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": -2
+             }
+            ],
+            "description": "Unselect when dismounted.",
+            "texts": {
+             "name": "Conjured Steed",
+             "option": "-2 to the attack roll while mounted",
+             "applied": "{source} - Mounted on conjured steed"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "mounted-attack"
+            }
            },
-           "roll": "attack",
-           "value": -2,
-           "defaultOn": true,
-           "description": "Unselect when dismounted."
-          },
-          {
-           "id": "mounted-damage",
-           "label": "Mounted on conjured steed",
-           "texts": {
-            "option": "+2 to damage while mounted",
-            "applied": "{source} - Mounted on conjured steed",
-            "name": "Conjured Steed"
-           },
-           "roll": "damage",
-           "value": 2,
-           "defaultOn": true,
-           "description": "Unselect when dismounted."
-          }
-         ]
+           {
+            "id": "option-mounted-damage",
+            "label": "Mounted on conjured steed",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 2
+             }
+            ],
+            "description": "Unselect when dismounted.",
+            "texts": {
+             "name": "Conjured Steed",
+             "option": "+2 to damage while mounted",
+             "applied": "{source} - Mounted on conjured steed"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "mounted-damage"
+            }
+           }
+          ]
+         }
         }
        }
-      ],
-      "allowSourceOwner": true,
-      "chatBenefits": [
-       {
-        "id": "ride",
-        "label": "Ride a conjured steed",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Conjured Steed",
-           "kind": "buff",
-           "until": "longRest",
-           "text": "Double land travel speed; move within Far range without a roll in danger. Remove when the steed takes damage. Unselect mounted options when dismounted.",
-           "rollOptions": [
-            {
-             "id": "mounted-attack",
-             "label": "Mounted on conjured steed",
-             "texts": {
-              "option": "-2 to the attack roll while mounted",
-              "applied": "{source} - Mounted on conjured steed",
-              "name": "Conjured Steed"
-             },
-             "roll": "attack",
-             "value": -2,
-             "defaultOn": true,
-             "description": "Unselect when dismounted."
-            },
-            {
-             "id": "mounted-damage",
-             "label": "Mounted on conjured steed",
-             "texts": {
-              "option": "+2 to damage while mounted",
-              "applied": "{source} - Mounted on conjured steed",
-              "name": "Conjured Steed"
-             },
-             "roll": "damage",
-             "value": 2,
-             "defaultOn": true,
-             "description": "Unselect when dismounted."
-            }
-           ],
-           "requiresSourceEffect": "Conjured Steed"
-          }
-         }
-        ]
-       }
-      ],
-      "report": {
-       "text": "Conjured one steed per Hope spent. Claim a steed only while one is available."
-      }
+      ]
      }
     ]
    }
@@ -18103,148 +18223,258 @@
    "recall": 1,
    "text": "**Mark a Hit Point** to trace a circle of blood around yourself at Very Close range. While in the circle, you have resistance to your choice of physical or magic damage (choose when you cast the spell). Allies also gain this benefit while in the circle. The circle disappears if you move out of it, mark 2 or more Hit Points, or cast this spell again.",
    "automation": {
-    "conditionalActions": [
+    "rules": [
      {
-      "id": "physical",
+      "id": "action-physical",
       "label": "Vital Ward: physical resistance",
-      "texts": {
-       "button": "Physical resistance"
-      },
-      "bloodAutomation": true,
-      "cost": {
-       "hp": 1
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
       },
       "steps": [
        {
-        "op": "effect",
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
         "effect": {
+         "key": "Vital Ward",
          "name": "Vital Ward",
          "kind": "buff",
-         "until": "manual",
-         "endOnMarkedHpCount": 2,
+         "duration": "manual",
+         "stacking": "replaceSource",
          "text": "Physical resistance within the circle. End when you leave the circle or mark 2 or more HP.",
-         "mitigation": [
+         "ends": [
           {
-           "id": "ward",
-           "label": "Vital Ward",
-           "passive": true,
+           "event": "hp.marked",
            "when": {
-            "type": "physical"
-           },
-           "halve": true,
-           "texts": {
-            "option": "Resist physical damage within the circle"
-           },
-           "description": "Ends when you leave the circle or mark 2 or more HP."
+            "expr": "event.marked.damage && event.marked.count >= 2"
+           }
           }
-         ]
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Vital Ward",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Physical damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "Ends when you leave the circle or mark 2 or more HP.",
+            "texts": {
+             "option": "Resist physical damage within the circle"
+            }
+           }
+          ]
+         }
         }
        }
       ],
-      "chatBenefits": [
+      "texts": {
+       "button": "Physical resistance"
+      },
+      "invite": {
+       "rules": [
+        "action-physical-claim-enter"
+       ]
+      }
+     },
+     {
+      "id": "action-magic",
+      "label": "Vital Ward: magic resistance",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
        {
-        "id": "enter",
-        "label": "Enter Vital Ward (physical)",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Vital Ward benefits",
-           "kind": "buff",
-           "until": "manual",
-           "requiresSourceEffect": "Vital Ward",
-           "text": "Physical resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
-           "mitigation": [
-            {
-             "id": "ward",
-             "label": "Vital Ward",
-             "passive": true,
-             "when": {
-              "type": "physical"
-             },
-             "halve": true,
-             "texts": {
-              "name": "Vital Ward",
-              "option": "Resist physical damage within the caster's circle"
-             },
-             "description": "Remove when you leave; ends when the caster's circle ends."
-            }
-           ]
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vital Ward",
+         "name": "Vital Ward",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "text": "Magic resistance within the circle. End when you leave the circle or mark 2 or more HP.",
+         "ends": [
+          {
+           "event": "hp.marked",
+           "when": {
+            "expr": "event.marked.damage && event.marked.count >= 2"
+           }
           }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Vital Ward",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"magic\""
+              },
+              "unavailable": "Magic damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "Ends when you leave the circle or mark 2 or more HP.",
+            "texts": {
+             "option": "Resist magic damage within the circle"
+            }
+           }
+          ]
          }
-        ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Magic resistance"
+      },
+      "invite": {
+       "rules": [
+        "action-magic-claim-enter"
+       ]
+      }
+     },
+     {
+      "id": "action-physical-claim-enter",
+      "label": "Enter Vital Ward (physical)",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vital Ward benefits",
+         "name": "Vital Ward benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "requiresSourceEffect": "Vital Ward",
+         "text": "Physical resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Vital Ward",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Physical damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "Remove when you leave; ends when the caster's circle ends.",
+            "texts": {
+             "name": "Vital Ward",
+             "option": "Resist physical damage within the caster's circle"
+            }
+           }
+          ]
+         }
+        }
        }
       ]
      },
      {
-      "id": "magic",
-      "label": "Vital Ward: magic resistance",
-      "texts": {
-       "button": "Magic resistance"
-      },
-      "bloodAutomation": true,
-      "cost": {
-       "hp": 1
+      "id": "action-magic-claim-enter",
+      "label": "Enter Vital Ward (magic)",
+      "trigger": {
+       "type": "claim"
       },
       "steps": [
        {
-        "op": "effect",
+        "type": "applyEffect",
         "effect": {
-         "name": "Vital Ward",
+         "key": "Vital Ward benefits",
+         "name": "Vital Ward benefits",
          "kind": "buff",
-         "until": "manual",
-         "endOnMarkedHpCount": 2,
-         "text": "Magic resistance within the circle. End when you leave the circle or mark 2 or more HP.",
-         "mitigation": [
-          {
-           "id": "ward",
-           "label": "Vital Ward",
-           "passive": true,
-           "when": {
-            "type": "magic"
-           },
-           "halve": true,
-           "texts": {
-            "option": "Resist magic damage within the circle"
-           },
-           "description": "Ends when you leave the circle or mark 2 or more HP."
-          }
-         ]
-        }
-       }
-      ],
-      "chatBenefits": [
-       {
-        "id": "enter",
-        "label": "Enter Vital Ward (magic)",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Vital Ward benefits",
-           "kind": "buff",
-           "until": "manual",
-           "requiresSourceEffect": "Vital Ward",
-           "text": "Magic resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
-           "mitigation": [
-            {
-             "id": "ward",
-             "label": "Vital Ward",
-             "passive": true,
-             "when": {
-              "type": "magic"
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "requiresSourceEffect": "Vital Ward",
+         "text": "Magic resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Vital Ward",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"magic\""
+              },
+              "unavailable": "Magic damage only"
              },
-             "halve": true,
-             "texts": {
-              "name": "Vital Ward",
-              "option": "Resist magic damage within the caster's circle"
-             },
-             "description": "Remove when you leave; ends when the caster's circle ends."
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "Remove when you leave; ends when the caster's circle ends.",
+            "texts": {
+             "name": "Vital Ward",
+             "option": "Resist magic damage within the caster's circle"
             }
-           ]
-          }
+           }
+          ]
          }
-        ]
+        }
        }
       ]
      }

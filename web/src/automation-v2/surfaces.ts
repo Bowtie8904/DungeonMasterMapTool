@@ -1030,9 +1030,10 @@ export interface V2Report { title: string; lines: string[]; rollSource?: RollSou
   followUp?: { rule: string; source: string };
   /**
    * The rule that invites claims (`Rule.invite`, task G3b2) and the source instance of the run that produced this report: the host
-   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`.
+   * resolves it against that run and attaches the claims to the posted report as v1's `actionBenefits`. Task K9: `maxClaims` is the
+   * run's value of an expression-valued `invite.maxClaims` (the run result's `inviteMaxClaims`).
    */
-  invite?: { rule: string; source: string } }
+  invite?: { rule: string; source: string; maxClaims?: number } }
 
 /** Applies staged results. Resolves true once applied; false when nothing was applied (the callback informs the user). */
 export type V2Commit = (request: V2CommitRequest) => Promise<boolean>;

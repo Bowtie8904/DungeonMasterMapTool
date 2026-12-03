@@ -38,7 +38,8 @@
    "weaponName",
    "weaponRange",
    "companionAvailable",
-   "companionTraining"
+   "companionTraining",
+   "effectState"
   ],
   "excludedFunctions": [],
   "operators": [
@@ -1679,6 +1680,56 @@
      "kind": "buff",
      "until": "rest",
      "group": "channel"
+    },
+    {
+     "id": "v1-lunar",
+     "name": "Lunar Phases",
+     "kind": "buff",
+     "until": "session",
+     "group": "lunar-phases",
+     "counter": {
+      "value": 4,
+      "max": 6
+     }
+    },
+    {
+     "id": "v2-moon",
+     "name": "Moon",
+     "key": "Moon",
+     "kind": "buff",
+     "until": "session",
+     "automation": {
+      "rules": [
+       {
+        "id": "effect-counter",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "state",
+          "id": "counter",
+          "valueType": "number",
+          "initial": 3,
+          "max": 6
+         },
+         {
+          "type": "state",
+          "id": "label",
+          "valueType": "string",
+          "initial": "x"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "v2-moon-2",
+     "name": "Moon",
+     "key": "Moon",
+     "kind": "buff",
+     "until": "session"
     }
    ]
   },
@@ -6541,6 +6592,87 @@
     "error": {
      "code": "reference",
      "message": "The companionStress track of actor \"self\" is not available"
+    }
+   }
+  },
+  {
+   "name": "effectState of a v1 effect's counter (task K9)",
+   "expr": "effectState(\"Lunar Phases\", \"counter\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": 4
+    }
+   }
+  },
+  {
+   "name": "effectState of a v1 effect reads only its counter",
+   "expr": "present(effectState(\"Lunar Phases\", \"die\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState of the first v2 effect of the key: its declared initial value",
+   "expr": "coalesce(effectState(\"Moon\", \"counter\"), 0) % 6 + 1",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "effectState of a state that is not a number",
+   "expr": "present(effectState(\"Moon\", \"label\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState without such an effect",
+   "expr": "present(effectState(\"Sun\", \"counter\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState of a missing effect is absent",
+   "expr": "effectState(\"Sun\", \"counter\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "effectState of a state the held effect does not declare is absent",
+   "expr": "effectState(\"Moon\", \"phase\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "effectState arity",
+   "expr": "effectState(\"Moon\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "effectState expects 2 arguments (column 1)"
     }
    }
   }

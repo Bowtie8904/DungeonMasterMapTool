@@ -716,9 +716,18 @@ final class AutomationBatch {
             if (node.has("invite")) {
                 // Task G3b2: {rule, source}, resolved against the batch's runs and their sources' v2 rules by resolveInvites.
                 ObjectNode requested = object(node.path("invite"), "report invitation");
-                closed(requested, Set.of("rule", "source"), Set.of("rule", "source"));
+                closed(requested, Set.of("rule", "source", "maxClaims"), Set.of("rule", "source"));
+                // Task K9: the run's value of an expression-valued invite.maxClaims (0 offers no claim); resolveInvites takes it
+                // only for such a rule.
+                ObjectNode limit = null;
+                if (requested.has("maxClaims")) {
+                    JsonNode claimLimit = requested.get("maxClaims");
+                    if (!claimLimit.isIntegralNumber() || claimLimit.asLong() < 0 || claimLimit.asLong() > 100)
+                        reject(400, "The invitation's claim limit must be a whole number from 0 to 100.", actorId);
+                    limit = MAPPER.createObjectNode().put("maxClaims", claimLimit.asInt());
+                }
                 invite = new Invite(text(requested.path("source"), "invitation source", 1, 300), null,
-                        localId(requested.path("rule"), "invitation rule", actorId), null, null);
+                        localId(requested.path("rule"), "invitation rule", actorId), limit, null);
             }
             out.add(new Message(title, List.copyOf(content), rollSource, followUp, invite));
         }
@@ -804,7 +813,17 @@ final class AutomationBatch {
                 }
                 if (claims == null) continue;
                 String name = run.source().equals(workflowSource) ? workflowName : metadata.get(run.source()).name();
-                resolved = new Invite(run.source(), name, id, declaring.path("invite"), List.copyOf(claims));
+                JsonNode spec = declaring.path("invite");
+                // Task K9: an expression-valued claim limit is the run's value, which the report carries (the host trusts it, as it
+                // trusts the run's other staged values); a literal limit is the rule's own.
+                JsonNode requested = message.invite().invite();
+                if (spec.path("maxClaims").isObject()) {
+                    if (requested == null || !requested.has("maxClaims"))
+                        reject(400, "The invitation's claim limit is missing.", actorId);
+                    spec = ((ObjectNode) spec.deepCopy()).put("maxClaims", requested.path("maxClaims").asInt());
+                } else if (requested != null && requested.has("maxClaims"))
+                    reject(400, "The invitation's rule has a fixed claim limit.", actorId);
+                resolved = new Invite(run.source(), name, id, spec, List.copyOf(claims));
                 break;
             }
             if (resolved == null) reject(400, "The report's invitation is not a rule this batch ran.", actorId);
@@ -1758,8 +1777,11 @@ final class AutomationBatch {
 
     private static void validateEffect(JsonNode effect, String actorId, boolean linkable) {
         closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked",
-                        "weapon", "features", "transformation"),
+                        "weapon", "features", "transformation", "requiresSourceEffect"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
+        // Task K9: the key of the applier's effect this effect lasts with (LinkedGrants.reconcileSourceEffects).
+        if (effect.has("requiresSourceEffect") && text(effect.path("requiresSourceEffect"), "required source effect", 1, 240).isBlank())
+            reject(400, "The required source effect cannot be blank.", actorId);
         // Task J1: a transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
         // catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
         if (effect.has("weapon")) {

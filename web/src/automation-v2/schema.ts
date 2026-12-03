@@ -89,7 +89,12 @@ export type Trigger =
        */
       repeatable?: true; group?: string; groupScope?: 'source' | 'actor' }
   | { type: 'event'; event: TriggerEvent; activation?: Activation; defaultOn?: boolean }
-  | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit' }
+  /**
+   * `given` (task K9): the edge counts only when this also holds on both sheet states, before and after the change (a source
+   * absent from a state fails it), so the rule reacts to `condition` alone while `given` stays true (v1 `sameArmor`: the same
+   * armor equipped before and after).
+   */
+  | { type: 'watch'; condition: Expression; edge: 'enter' | 'exit'; given?: Expression }
   /**
    * A chat claim (task G3b2, v1 `ChatBenefit`): another character claims it from the chat report of a rule that invites it
    * (`Rule.invite`), and the claimant's sheet runs it for the claimant. `exclusive`: the first claim of the report closes every
@@ -110,12 +115,14 @@ export interface ClaimOpens { effect: string; feature: number; rule: string }
 /**
  * The claims a rule's chat report offers (task G3b2, v1 `chatBenefits`): `rules` names claim rules of the same source, in order.
  * `allowSourceOwner` lets the player of the character who used the rule claim with their other characters (and that character
- * itself), `maxClaims` caps the number of claims, and `excludeSourceActor` keeps that character from claiming.
+ * itself), `maxClaims` caps the number of claims, and `excludeSourceActor` keeps that character from claiming. Task K9: `maxClaims`
+ * may be an expression, evaluated in the inviting run's scope when the run completes (a whole number from 0 to 100; 0 offers no
+ * claim), which the report carries to the host (v1 `benefitsPerAmount`: one claim per Hope spent beyond the first).
  */
 export interface Invite {
   rules: string[];
   allowSourceOwner?: true;
-  maxClaims?: number;
+  maxClaims?: NumberValue;
   excludeSourceActor?: true;
 }
 
@@ -230,6 +237,14 @@ export interface Effect {
    * declarations and pool bindings, its `params`), never event data.
    */
   while?: BooleanValue;
+  /**
+   * Task K9 (v1 `requiresSourceEffect`): the effect lasts while the character that applied it (its `sourceActorId`) holds the effect
+   * of this key that was current when the effect was offered: a claim rule's effect is tied to the inviting character's effect of
+   * this key the host found when it posted the invitation (its instance ID is stored on the claimed effect as `sourceEffectId`), so
+   * a recast (a new instance) ends earlier claims. The host settles it on every saved change of the party (`LinkedGrants`); a claim
+   * whose recorded instance is gone is refused.
+   */
+  requiresSourceEffect?: string;
   onlineCondition?: EffectTokenCondition;
   automation?: Automation;
   /**

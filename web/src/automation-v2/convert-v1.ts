@@ -245,6 +245,10 @@ class SourceConverter {
    * benefit, a Spellcast success, a mitigation option or a channel benefit is applied elsewhere and never swept.
    */
   private sweep = false;
+  /** Task K9: the steps being converted are a chat benefit's, whose effects may require the caster's effect (requiresSourceEffect). */
+  private claimEffects = false;
+  /** Task K9: the source's v1 `lunarPhases` (each phase's faces and v1 effect definition), read by its lunar actions. */
+  private lunarPhases?: { faces: number[]; effect: LegacyObject; path: string }[];
   /** The source declares the optional number state `banishDifficulty` (v1 `Automation.banishDifficulty`, task N2). */
   private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
@@ -289,14 +293,17 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'hopeReward', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'zeroHopeClearArmor', 'elementChoice', 'channelBenefit', 'entity',
       'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree',
       'grantsFeatures', 'groupGrantedFeatures',
       // Task L2c.
       'unarmoredBase', 'conditionalDamageRewards',
       // Task RD1.
-      'rest']);
+      'rest',
+      // Task K9: the Lunar Phases effects the witchAction lunarRoll/lunarAdvance actions apply.
+      'lunarPhases']);
     const result: Automation = { rules: [] };
+    if (input.lunarPhases !== undefined) this.lunarPhases = this.lunarPhaseList(input.lunarPhases, `${path}/lunarPhases`);
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
       result.presentation = { hideProseControls: true };
@@ -309,7 +316,8 @@ class SourceConverter {
       result.presentation = { ...result.presentation, effectCounters: array(input.effectCounters, at).map((value, i) => {
         const counter = object(value, `${at}/${i}`, ['label', 'effect', 'cardOnly']);
         const effect = text(counter.effect, `${at}/${i}/effect`);
-        if (!declaresEffectCounter(input, effect))
+        // Task K9: v1 gives every Lunar Phases effect its die as a counter when it applies it.
+        if (!declaresEffectCounter(input, effect) && !this.lunarPhases?.some(phase => phase.effect.name === effect))
           reject(`${at}/${i}/effect`, 'v1-reference', `Effect "${effect}" with a counter is not defined in this automation; a counter shown for another source's effect needs an explicit binding`);
         return { label: text(counter.label, `${at}/${i}/label`), effect,
           ...counter.cardOnly !== undefined && { cardOnly: flag(counter.cardOnly, `${at}/${i}/cardOnly`) } };
@@ -548,6 +556,7 @@ class SourceConverter {
     if (input.channelBenefit !== undefined) result.rules.push(this.channelBenefit(input.channelBenefit, `${path}/channelBenefit`));
     for (const key of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect'] as const)
       if (input[key] !== undefined) result.rules.push(...this.armorStateEffect(key, input[key], `${path}/${key}`));
+    if (input.zeroHopeClearArmor !== undefined) result.rules.push(...this.zeroHopeClearArmor(input.zeroHopeClearArmor, `${path}/zeroHopeClearArmor`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
     this.damageDuplicates(input, path);
     for (const key of ['modifiers', 'conditionalModifiers'] as const) {
@@ -1713,11 +1722,20 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource',
+      'requiresSourceEffect', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
       stacking: this.exclusive(input, path) ? 'replaceSourceEverywhere' : this.stacking(input, path) };
+    // Task K9: v1's host reads requiresSourceEffect only on a chat benefit's effect (it stamps the caster's current effect of that
+    // name when it posts the invitation, and removes the claimed effect once that instance is gone). Elsewhere the effect would carry
+    // no activation and v1 would remove it on the next save.
+    if (input.requiresSourceEffect !== undefined) {
+      if (!this.claimEffects)
+        reject(`${path}/requiresSourceEffect`, 'v1-ambiguous', "v1 ties an effect to its caster's effect only on a chat benefit; elsewhere it removes it on the next save, so remove requiresSourceEffect");
+      effect.requiresSourceEffect = text(input.requiresSourceEffect, `${path}/requiresSourceEffect`);
+    }
     if (input.witchGrant !== undefined) {
       const grant = linkedGrant(input, path);
       // v1's host keeps the grant effect for the duration of its kind, whatever the definition says (WitchEffects.synchronize).
@@ -2097,6 +2115,24 @@ class SourceConverter {
     const remove: Rule = { id: `${id}-exit`, trigger: { type: 'watch', condition: gone, edge: 'exit' },
       steps: [{ type: 'removeEffect', key: effect.key, fromSource: true }] };
     return [apply, remove];
+  }
+
+  /**
+   * Task K9: v1 `zeroHopeClearArmor: n` (armor only, Last Light Engine; `ArmorFeatureRules.normalize` on every saved sheet change):
+   * when a change takes the character's Hope from above 0 to 0 while the same armor was equipped before and after it, v1 clears n
+   * marked Armor Slots (never below 0). A host-applied watch rule: `enter` on `actor.tracks.hope.current == 0`, `given` the armor is
+   * equipped in both states (v1 `sameArmor`, so equipping it at 0 Hope, a first save or a new sheet never clears), with a literal
+   * `change clear` of the Armor track, which the host applies to every Hope drop it saves, whoever made it.
+   */
+  private zeroHopeClearArmor(value: unknown, path: string): Rule[] {
+    if (this.category !== 'armor') reject(path, 'v1-ambiguous', 'v1 clears Armor at zero Hope only from the equipped armor; remove it');
+    const amount = numeric(value, path);
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100) reject(path, 'v1-bounds', 'zeroHopeClearArmor must be a whole number from 0 to 100');
+    // v1 clears nothing for 0.
+    if (amount === 0) return [];
+    return [{ id: 'zero-hope-clear-armor', trigger: { type: 'watch', condition: formula('actor.tracks.hope.current == 0'), edge: 'enter',
+      given: formula('equipped("armor", source.id)') },
+      steps: [{ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount }] }];
   }
 
   /**
@@ -2613,15 +2649,79 @@ class SourceConverter {
     return rule;
   }
 
+  /** Task K9: v1 `Automation.lunarPhases`: each entry's faces (1 to 6, each face once) and the effect a die of those faces gives. */
+  private lunarPhaseList(value: unknown, path: string): { faces: number[]; effect: LegacyObject; path: string }[] {
+    const seen = new Set<number>();
+    const phases = array(value, path).map((item, i) => {
+      const at = `${path}/${i}`;
+      const phase = object(item, at, ['faces', 'effect']);
+      const faces = array(phase.faces, `${at}/faces`).map((face, j) => {
+        const n = numeric(face, `${at}/faces/${j}`);
+        if (!Number.isInteger(n) || n < 1 || n > 6) reject(`${at}/faces/${j}`, 'v1-bounds', 'A Lunar Phases face is a whole number from 1 to 6');
+        if (seen.has(n)) reject(`${at}/faces/${j}`, 'v1-ambiguous', `v1 gives face ${n} the first phase that lists it; list each face once`);
+        seen.add(n);
+        return n;
+      });
+      const effect = object(phase.effect, `${at}/effect`);
+      for (const field of ['group', 'counter', 'until'])
+        if (effect[field] !== undefined) reject(`${at}/effect/${field}`, 'v1-ambiguous', `v1 sets the ${field} of a Lunar Phases effect itself; remove it`);
+      return { faces, effect, path: `${at}/effect` };
+    });
+    // v1 finds the held phase by its group and the next action reads it; v2 reads it by its key (the effect name), so one name.
+    if (new Set(phases.map(phase => phase.effect.name)).size > 1)
+      reject(path, 'v1-ambiguous', 'v1 reads the held Lunar Phases effect by its group; give every phase effect the same name');
+    return phases;
+  }
+
+  /**
+   * Task K9: v1 `witchAction: "lunarRoll" | "lunarAdvance"` (engine.ts runActionDetailed). The action runs as any sheet action (its
+   * cost and uses); `lunarRoll` rolls a d6, `lunarAdvance` takes the held Lunar Phases die one up (a 6 becomes a 1; v1 reads the held
+   * effect's counter: `effectState`) and requires a held phase ("Roll your Lunar Phases die first", v1 actionBlocker). The phase of
+   * the face is applied as v1 adds it: the source's phase effect with group `lunar-phases`, until the end of the session, and the
+   * face as its counter (number state `counter`, at most 6); its line is v1's ("Lunar Phases: rolled N. <text>").
+   */
+  private lunarAction(value: LegacyObject, path: string): Rule {
+    const { witchAction, ...rest } = value;
+    const kind = oneOf(witchAction, ['lunarRoll', 'lunarAdvance'] as const, `${path}/witchAction`);
+    const phases = this.lunarPhases;
+    if (!phases?.length) reject(`${path}/witchAction`, 'v1-reference', 'v1 applies the effect of the source\x27s lunarPhases; add lunarPhases');
+    // v1 applies the phase before the action's steps and report and checks its blocker between the other gates; only the plain
+    // action fields convert beside it.
+    for (const key of Object.keys(rest))
+      if (!['id', 'label', 'description', 'texts', 'uses', 'usesSource', 'cost'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 runs the Lunar Phases die for this action; ${key} beside it does not convert, so remove it`);
+    const rule = this.action(rest, path, 'action');
+    const name = text(phases[0].effect.name, `${phases[0].path}/name`);
+    if (kind === 'lunarAdvance')
+      rule.steps.unshift({ type: 'require', when: formula(`hasEffect(${JSON.stringify(name)})`), unavailable: 'Roll your Lunar Phases die first' });
+    rule.steps.push(kind === 'lunarRoll'
+      ? { type: 'roll', dice: { count: 1, sides: 6 }, label: 'Lunar Phases', as: 'lunarDie' }
+      : { type: 'let', value: formula(`(coalesce(effectState(${JSON.stringify(name)}, "counter"), 0) % 6) + 1`), as: 'lunarDie' });
+    const face = kind === 'lunarRoll' ? 'results.lunarDie.total' : 'results.lunarDie';
+    const verb = kind === 'lunarRoll' ? 'rolled' : 'increased to';
+    for (let n = 1; n <= 6; n++) {
+      const phase = phases.find(item => item.faces.includes(n));
+      const then: Step[] = phase
+        ? [{ type: 'applyEffect', effect: this.effect({ ...structuredClone(phase.effect), group: 'lunar-phases', until: 'session', counter: { value: n, max: 6 } }, phase.path) },
+          { type: 'report', text: `Lunar Phases: ${verb} ${n}. ${typeof phase.effect.text === 'string' ? phase.effect.text : ''}`.trim().replace(/[{}]/g, brace => brace + brace) }]
+        : [{ type: 'require', when: false, unavailable: `No Lunar Phases effect configured for ${n}.` }];
+      rule.steps.push({ type: 'branch', condition: formula(`${face} == ${n}`), then });
+    }
+    rule.presentation = { ...rule.presentation, explicitReport: true };
+    return rule;
+  }
+
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     if (kind === 'action' && isObject(value) && value.helpAlly !== undefined) return this.helpAction(value, path);
+    if (kind === 'action' && isObject(value) && (value.witchAction === 'lunarRoll' || value.witchAction === 'lunarAdvance'))
+      return this.lunarAction(value, path);
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges', 'downtime',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
       // Task G3e: the sheet action's own effect end, effect toggle and the Blood host-capability flag.
       'endEffect', 'toggleEffect', 'bloodAutomation',
-      // Task G3b2: chat benefits and their invitation fields.
-      'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor',
+      // Task G3b2: chat benefits and their invitation fields (task K9: a claim limit from the selected amount).
+      'chatBenefits', 'allowSourceOwner', 'chatBenefitLimit', 'excludeSourceActor', 'benefitsPerAmount',
       // Task I2: the Warlock's Patron Dice and Favor spending.
       'patronDice', 'spendFavor',
       // Task I5: the special card actions v1's host resolves by kind.
@@ -3460,7 +3560,7 @@ class SourceConverter {
    */
   private chatInvite(input: LegacyObject, path: string, rule: Rule): void {
     if (input.chatBenefits === undefined) {
-      for (const field of ['allowSourceOwner', 'chatBenefitLimit'])
+      for (const field of ['allowSourceOwner', 'chatBenefitLimit', 'benefitsPerAmount'])
         if (input[field] !== undefined) reject(pointer(path, field), 'v1-ambiguous', `v1 reads ${field} only beside chatBenefits; remove it`);
       // v1's Splendor workflow also reads excludeSourceActor of a target action (task K3); a target action's chooses another
       // character (task K7, `targeting`).
@@ -3483,6 +3583,15 @@ class SourceConverter {
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         reject(`${path}/chatBenefitLimit`, 'v1-bounds', 'chatBenefitLimit must be a whole number from 1 to 100');
       invite.maxClaims = limit;
+    }
+    // Task K9: v1 `benefitsPerAmount` (Conjured Steeds): v1's host allows one claim per amount selected beyond the first (its
+    // chatBenefitLimit, max(0, amount - 1)), replacing a declared chatBenefitLimit.
+    if (input.benefitsPerAmount !== undefined && flag(input.benefitsPerAmount, `${path}/benefitsPerAmount`)) {
+      if (input.selectAmount === undefined || input.actionRoll !== undefined || input.hostOwned !== true)
+        reject(`${path}/benefitsPerAmount`, 'v1-ambiguous', "v1 limits the claims by the amount its host selects for a host-owned action with selectAmount; elsewhere it ignores benefitsPerAmount, so remove it");
+      if (input.chatBenefitLimit !== undefined)
+        reject(`${path}/chatBenefitLimit`, 'v1-ambiguous', 'v1 replaces chatBenefitLimit by the limit of benefitsPerAmount; remove one of them');
+      invite.maxClaims = formula('max(0, results.amount - 1)');
     }
     if (input.excludeSourceActor !== undefined && flag(input.excludeSourceActor, `${path}/excludeSourceActor`)) invite.excludeSourceActor = true;
     if (invite.rules.length > 20) reject(at, 'v1-bounds', 'A report offers at most 20 benefits');
@@ -3535,15 +3644,16 @@ class SourceConverter {
       if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
       rule.steps.push({ type: 'spend', resource, amount });
     }
-    const hostRun = this.hostRun, sweep = this.sweep;
+    const hostRun = this.hostRun, sweep = this.sweep, claimEffects = this.claimEffects;
     // v1's host applies a claimed benefit's steps (applyFeatureSteps): host effect stacking, without the feature action's sweep.
-    this.hostRun = true; this.sweep = false;
+    // Task K9: its effects may require the caster's effect (requiresSourceEffect).
+    this.hostRun = true; this.sweep = false; this.claimEffects = true;
     const transfer = input.transferStress !== undefined && flag(input.transferStress, `${path}/transferStress`);
     // v1's host transfers Stress instead of applying the benefit's steps.
     if (transfer && input.steps !== undefined && array(input.steps, `${path}/steps`).length)
       reject(`${path}/steps`, 'v1-ambiguous', "v1's host applies a transferStress benefit's transfer and ignores its steps; remove them");
     const steps = transfer ? this.stressTransfer() : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`);
-    this.hostRun = hostRun; this.sweep = sweep;
+    this.hostRun = hostRun; this.sweep = sweep; this.claimEffects = claimEffects;
     walkV2(steps, step => {
       if ((step.type === 'change' || step.type === 'spend') && !('track' in step.resource))
         reject(`${path}/steps`, 'v1-unsupported', 'A claim changes only the claimant\x27s core tracks');

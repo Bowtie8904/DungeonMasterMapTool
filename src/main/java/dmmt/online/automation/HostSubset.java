@@ -34,7 +34,7 @@ public final class HostSubset {
             "count", "contains", "sum", "anyOf", "allOf", "minOf", "maxOf", "first", "at", "present", "coalesce",
             "hasFeature", "hasSheetFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount",
             "track", "resource", "entityStat", "optionTag", "hasPool", "hasEffectTag", "weaponName", "weaponRange",
-            "companionAvailable", "companionTraining");
+            "companionAvailable", "companionTraining", "effectState");
     /** Functions of evaluate.ts outside the subset (none since task R2). */
     public static final List<String> EXCLUDED_FUNCTIONS = List.of();
     /** Operators of evaluate.ts; all are in the subset. */

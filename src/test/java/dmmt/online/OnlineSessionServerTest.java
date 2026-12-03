@@ -2361,6 +2361,71 @@ class OnlineSessionServerTest {
         assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "ward-ally")).path("effects").isEmpty());
     }
 
+    /** The caster's Vital Ward batch of rule {@code kind} (the circle, replacing the previous one) inviting allies into it. */
+    private ObjectNode wardCast(JsonNode card, String kind, String id, String previous) {
+        ObjectNode request = inviting(v2ClaimBatch("ward", "ward-card", "Vital Ward", "card", "action-" + kind), "Vital Ward", "ward-card", "action-" + kind);
+        if (previous != null)
+            request.withArray("operations").addObject().put("type", "removeEffect").put("holder", "ward").put("id", previous)
+                    .put("key", "Vital Ward").put("reason", "replaced");
+        request.withArray("operations").addObject().put("type", "applyEffect").put("holder", "ward").put("id", id).put("source", "ward-card")
+                .<ObjectNode>set("effect", appliedEffect(card, "action-" + kind).deepCopy()).putObject("params");
+        return request;
+    }
+
+    private static ObjectNode wardClaim(JsonNode card, JsonNode message, String kind, String id) {
+        String source = "claim:ward:ward-card", rule = "action-" + kind + "-claim-enter";
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "ward-ally").put("rule", rule).put("label", "Enter Vital Ward");
+        request.putObject("source").put("key", source).put("name", "Vital Ward");
+        request.putObject("sources").putObject(source).putNull("expected").put("kind", "card").put("name", "Vital Ward");
+        request.putArray("operations").addObject().put("type", "applyEffect").put("holder", "ward-ally").put("id", id).put("source", source)
+                .<ObjectNode>set("effect", appliedEffect(card, rule).deepCopy()).putObject("params");
+        request.putArray("reports").addObject().put("title", "Enter Vital Ward").putArray("lines").add("gained Vital Ward benefits");
+        request.putObject("claim").put("benefit", rule).putObject("message").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    @Test
+    void liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval() throws Exception {
+        // Task K9: the live Vital Ward is v2 (the v1 test above is pinned to the v1 catalog): the same circle-bound claims.
+        String ally = allyCookie("ward-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("ward").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ward-ally").name("Ally").ownerId("ward-player").build());
+        ObjectNode caster = bloodSheet("vital-ward");
+        ObjectNode card = null;
+        for (JsonNode row : caster.path("loadout")) if ("Vital Ward".equals(row.path("name").asText())) card = (ObjectNode) row;
+        assertNotNull(card);
+        assertTrue(card.path("automation").has("rules"), "the live Vital Ward ships as v2");
+        card.put("instanceId", "ward-card");
+        store.saveSheet(campaign.getId(), "ward", caster.toString());
+        store.saveSheet(campaign.getId(), "ward-ally", bloodSheet().toString());
+        String cookie = cookie();
+        var cast = automationBatchHttp(cookie, wardCast(card, "physical", "ward-1", null));
+        assertEquals(200, cast.statusCode(), cast.body());
+        JsonNode first = lastInvitation();
+        assertEquals("ward-1", first.path("actionBenefits").path("sourceEffects").path("Vital Ward").asText());
+        var entered = automationBatchHttp(ally, wardClaim(card, first, "physical", "benefit-1"));
+        assertEquals(200, entered.statusCode(), entered.body());
+        JsonNode buff = savedSheet("ward-ally").path("effects").get(0);
+        assertNotNull(buff, "the claimed ward");
+        assertEquals("ward-1", buff.path("sourceEffectId").asText());
+        assertTrue(buff.path("automation").toString().contains("event.damage.type == \\\"physical\\\""), buff.toString());
+        // Casting again (magic) ends the allies' wards of the first circle, and its invitation is refused.
+        var recast = automationBatchHttp(cookie, wardCast(card, "magic", "ward-2", "ward-1"));
+        assertEquals(200, recast.statusCode(), recast.body());
+        assertTrue(savedSheet("ward-ally").path("effects").isEmpty());
+        assertEquals(409, automationBatchHttp(ally, wardClaim(card, first, "physical", "benefit-2")).statusCode());
+        JsonNode current = lastInvitation();
+        var again = automationBatchHttp(ally, wardClaim(card, current, "magic", "benefit-3"));
+        assertEquals(200, again.statusCode(), again.body());
+        assertEquals("ward-2", savedSheet("ward-ally").path("effects").get(0).path("sourceEffectId").asText());
+        // The caster's circle removed by a sheet save ends the ally's ward too.
+        ObjectNode source = (ObjectNode) savedSheet("ward");
+        source.putArray("effects");
+        var saved = saveDeathSheet(cookie, "ward", source);
+        assertEquals(200, saved.statusCode(), saved.body());
+        assertTrue(savedSheet("ward-ally").path("effects").isEmpty());
+    }
+
     @Test
     void bloodbathRollPaysHopeAndRestUseAtomicallyAndAlliesPayStressForOneRecovery() throws Exception {
         String ally = allyCookie("bath-player");
@@ -2661,6 +2726,12 @@ class OnlineSessionServerTest {
             // v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction and v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch.
             "warlockFavorRewardIsExclusivePersistsAtFullHopeAndRejectsOtherOutcomes",
             "itemRollOptionsExpendTheirChargeWhenTheirOwnDieShowsTheConfiguredFace",
+            // Task K9 rewrote Conjured Steeds as v2 (benefitsPerAmount, requiresSourceEffect); this tests v1's /api/feature cast and
+            // claim. The live v2 cast and claims are liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast.
+            "conjuredSteedsPaysSelectedHopeAndRestrictsClaimsToThePurchasedMounts",
+            // Task K9 rewrote Vital Ward as v2 (requiresSourceEffect); v1's /api/feature cast and claims. The live v2 counterpart is
+            // liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval.
+            "vitalWardClaimsAreBoundToOneCircleAndExpireForAlliesOnRecastOrSourceRemoval",
             // Task L2c rewrote the Guardian class entry as v2 (Unstoppable's mitigation converted); this tests v1's /api/feature advance.
             // The live v2 claim is liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd.
             "unstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd",
@@ -3894,6 +3965,94 @@ class OnlineSessionServerTest {
         assertEquals(-2, mounted.path("rollOptions").get(0).path("value").asInt());
         assertEquals(2, mounted.path("rollOptions").get(1).path("value").asInt());
         assertEquals(400, featureHttp(second, benefitRequest("rider-two", invitation, "ride")).statusCode());
+    }
+
+    /** The effect of the first applyEffect step of the live v2 rule {@code rule} of {@code card}. */
+    private static JsonNode appliedEffect(JsonNode card, String rule) {
+        for (JsonNode item : card.path("automation").path("rules"))
+            if (rule.equals(item.path("id").asText()))
+                for (JsonNode step : item.path("steps")) if ("applyEffect".equals(step.path("type").asText())) return step.path("effect");
+        throw new AssertionError(rule);
+    }
+
+    /** The caster's Conjured Steeds batch: the Hope spent, the caster's own steed (the marker) and the report's claim limit. */
+    private ObjectNode conjure(JsonNode card, String marker, int amount, int hopeBefore) {
+        ObjectNode request = inviting(v2ClaimBatch("summoner", "steeds", "Conjured Steeds", "card", "action-conjure"), "Conjured Steeds",
+                "steeds", "action-conjure");
+        ((ObjectNode) request.path("reports").get(0).path("invite")).put("maxClaims", Math.max(0, amount - 1));
+        ObjectNode spend = request.withArray("operations").addObject().put("type", "spend");
+        spend.putObject("resource").putObject("resource").put("actor", "summoner").put("track", "hope");
+        spend.put("amount", amount).put("before", hopeBefore).put("after", hopeBefore - amount);
+        // The runtime replaces the caster's earlier steed (stacking replaceSource) with a removal of it.
+        if (!marker.equals("steed-1"))
+            request.withArray("operations").addObject().put("type", "removeEffect").put("holder", "summoner").put("id", "steed-1")
+                    .put("key", "Conjured Steed").put("reason", "replaced");
+        request.withArray("operations").addObject().put("type", "applyEffect").put("holder", "summoner").put("id", marker)
+                .put("source", "steeds").<ObjectNode>set("effect", appliedEffect(card, "action-conjure").deepCopy()).putObject("params");
+        return request;
+    }
+
+    /** A rider's claim batch of the live claim rule (the steed tied to the cast the invitation recorded). */
+    private static ObjectNode ride(JsonNode card, JsonNode message, String rider, String id) {
+        String source = "claim:summoner:steeds";
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", rider).put("rule", "action-conjure-claim-ride")
+                .put("label", "Ride a conjured steed");
+        request.putObject("source").put("key", source).put("name", "Conjured Steeds");
+        request.putObject("sources").putObject(source).putNull("expected").put("kind", "card").put("name", "Conjured Steeds");
+        request.putArray("operations").addObject().put("type", "applyEffect").put("holder", rider).put("id", id).put("source", source)
+                .<ObjectNode>set("effect", appliedEffect(card, "action-conjure-claim-ride").deepCopy()).putObject("params");
+        request.putArray("reports").addObject().put("title", "Ride a conjured steed").putArray("lines").add("gained Conjured Steed");
+        request.putObject("claim").put("benefit", "action-conjure-claim-ride").putObject("message")
+                .put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    @Test
+    void liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast() throws Exception {
+        // Task K9: the live Conjured Steeds is v2 (the v1 test above is pinned to the v1 catalog). As v1: 2 Hope conjure one steed for
+        // an ally (the caster has its own), a second rider is refused, the caster cannot claim, and a claimed steed lasts with its cast.
+        String first = allyCookie("first-rider"), second = allyCookie("second-rider");
+        campaign.getActors().add(Campaign.Actor.builder().id("summoner").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("rider-one").name("First Rider").ownerId("first-rider").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("rider-two").name("Second Rider").ownerId("second-rider").build());
+        ObjectNode caster = sageArcanaSheet("Conjured Steeds");
+        ObjectNode card = (ObjectNode) caster.path("loadout").get(0);
+        assertTrue(card.path("automation").has("rules"), "the live Conjured Steeds ships as v2");
+        card.put("instanceId", "steeds");
+        int hope = caster.path("hope").path("on").asInt();
+        store.saveSheet(campaign.getId(), "summoner", caster.toString());
+        store.saveSheet(campaign.getId(), "rider-one", sageArcanaSheet().toString());
+        store.saveSheet(campaign.getId(), "rider-two", sageArcanaSheet().toString());
+        String cookie = cookie();
+        var cast = automationBatchHttp(cookie, conjure(card, "steed-1", 2, hope));
+        assertEquals(200, cast.statusCode(), cast.body());
+        JsonNode invitation = lastInvitation();
+        JsonNode claims = invitation.path("actionBenefits");
+        assertEquals(1, claims.path("maxClaims").asInt());
+        assertTrue(claims.path("excludeSourceActor").asBoolean());
+        assertEquals("steed-1", claims.path("sourceEffects").path("Conjured Steed").asText());
+        assertEquals(hope - 2, savedSheet("summoner").path("hope").path("on").asInt());
+        // The caster already has its steed (excludeSourceActor), as v1 refuses it.
+        assertEquals(409, automationBatchHttp(cookie, ride(card, invitation, "summoner", "own")).statusCode());
+        var claimed = automationBatchHttp(first, ride(card, invitation, "rider-one", "ride-1"));
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        JsonNode steed = savedSheet("rider-one").path("effects").get(0);
+        assertNotNull(steed, "the claimed steed");
+        assertEquals("longRest", steed.path("until").asText());
+        assertEquals("steed-1", steed.path("sourceEffectId").asText());
+        assertEquals("summoner", steed.path("sourceActorId").asText());
+        // One steed per Hope beyond the first: the second rider is refused, as v1's maxClaims.
+        var refused = automationBatchHttp(second, ride(card, invitation, "rider-two", "ride-2"));
+        assertEquals(409, refused.statusCode(), refused.body());
+        assertEquals(0, savedSheet("rider-two").path("effects").size());
+        // A new cast replaces the caster's steed: the first cast's claimed steed ends with it, and that invitation is spent.
+        var recast = automationBatchHttp(cookie, conjure(card, "steed-2", 1, hope - 2));
+        assertEquals(200, recast.statusCode(), recast.body());
+        assertEquals(0, lastInvitation().path("actionBenefits").path("maxClaims").asInt());
+        assertEquals(0, savedSheet("rider-one").path("effects").size());
+        List<String> held = new ArrayList<>();
+        for (JsonNode effect : savedSheet("summoner").path("effects")) held.add(effect.path("id").asText());
+        assertEquals(List.of("steed-2"), held);
     }
 
     @Test

@@ -96,6 +96,98 @@ final class LinkedGrants {
         return false;
     }
 
+    /** Task K9: the instance field naming the applier's effect a {@code requiresSourceEffect} instance lasts with. */
+    static final String SOURCE_EFFECT_ID = "sourceEffectId";
+    /** Task K9: the invitation's record of the inviting character's current effect of each required key. */
+    static final String SOURCE_EFFECTS = "sourceEffects";
+
+    /** The key a runtime reads an effect by: its {@code key}, or the name of a v1 effect, which has none. */
+    private static String effectKey(JsonNode effect) {
+        String key = effect.path("key").asText("");
+        return key.isEmpty() ? effect.path("name").asText("") : key;
+    }
+
+    /** The ID of the last effect of {@code key} the sheet holds (v1 attachActionBenefits kept the last match), or null. */
+    private static String currentEffect(JsonNode sheet, String key) {
+        String found = null;
+        for (JsonNode effect : sheet.path("effects"))
+            if (effect.isObject() && key.equals(effectKey(effect)) && !effect.path("id").asText("").isBlank()) found = effect.path("id").asText();
+        return found;
+    }
+
+    /** The keys the effects of {@code node} (a list of claim rules) name in {@code requiresSourceEffect}. */
+    private static void requiredKeys(JsonNode node, Set<String> keys, int depth) {
+        if (depth > 64 || !node.isContainerNode()) return;
+        if (node.isObject() && node.path("requiresSourceEffect").isTextual() && node.path("key").isTextual())
+            keys.add(node.path("requiresSourceEffect").asText());
+        for (JsonNode child : node) requiredKeys(child, keys, depth + 1);
+    }
+
+    /**
+     * Task K9 (v1 {@code attachActionBenefits}'s {@code activationId}): records on a report's {@code actionBenefits} the inviting
+     * character's current instance of each effect key the offered claim rules' effects require ({@code requiresSourceEffect}), from
+     * {@code inviter}, the character's sheet after the inviting batch. As v1, an invitation whose required effect the character no
+     * longer holds fails the batch ("The source effect is no longer active.").
+     */
+    static void recordSourceEffects(ObjectNode claims, JsonNode inviter) {
+        Set<String> keys = new java.util.LinkedHashSet<>();
+        requiredKeys(claims.path("sources"), keys, 0);
+        if (keys.isEmpty()) return;
+        ObjectNode recorded = claims.putObject(SOURCE_EFFECTS);
+        for (String key : keys) {
+            String id = currentEffect(inviter, key);
+            if (id == null) throw new IllegalArgumentException("The source effect is no longer active.");
+            recorded.put(key, id);
+        }
+    }
+
+    /**
+     * Task K9: a claim batch's effects that require an effect of the inviting character are tied to the instance the invitation
+     * recorded ({@code sourceEffectId}); a claim whose recorded instance the inviting character ({@code inviter}, its live sheet) no
+     * longer holds is refused with v1's message. Only the effects the claim added ({@code before} is the claimant's sheet before the
+     * batch) are stamped.
+     */
+    static void claimSourceEffects(ObjectNode claimant, JsonNode before, JsonNode claims, JsonNode inviter) {
+        Set<String> existing = new HashSet<>();
+        for (JsonNode effect : before.path("effects")) existing.add(effect.path("id").asText(""));
+        for (JsonNode effect : claimant.path("effects")) {
+            if (!(effect instanceof ObjectNode added) || existing.contains(added.path("id").asText(""))
+                    || !added.path("requiresSourceEffect").isTextual()) continue;
+            String key = added.path("requiresSourceEffect").asText();
+            String id = claims.path(SOURCE_EFFECTS).path(key).asText("");
+            boolean held = false;
+            for (JsonNode marker : inviter.path("effects"))
+                if (!id.isEmpty() && id.equals(marker.path("id").asText()) && key.equals(effectKey(marker))) held = true;
+            if (!held) throw new IllegalArgumentException("That circle has ended. Use the invitation from the current cast.");
+            added.put(SOURCE_EFFECT_ID, id);
+        }
+    }
+
+    /**
+     * Task K9 (v1's {@code requiresSourceEffect} pass of {@code normalizeDeathChanges}): removes every v2 effect of {@code party}
+     * (changed in place) with {@code requiresSourceEffect} whose applying character ({@code sourceActorId}) no longer holds the
+     * required effect: the instance {@code sourceEffectId} names, or (an effect applied without a recorded instance) any effect of
+     * that key. An effect whose applier is disabled is kept, as v1 kept it; an applier without a party sheet holds nothing.
+     */
+    static void reconcileSourceEffects(Map<String, ObjectNode> party, Set<String> disabled) {
+        for (ObjectNode sheet : party.values()) {
+            if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
+            for (int i = effects.size() - 1; i >= 0; i--) {
+                JsonNode effect = effects.get(i);
+                if (!effect.path("key").isTextual() || !effect.path("requiresSourceEffect").isTextual()) continue;
+                String applier = effect.path("sourceActorId").asText("");
+                if (disabled.contains(applier)) continue;
+                String key = effect.path("requiresSourceEffect").asText();
+                String id = effect.path(SOURCE_EFFECT_ID).asText("");
+                boolean held = false;
+                ObjectNode caster = party.get(applier);
+                if (caster != null) for (JsonNode marker : caster.path("effects"))
+                    if (key.equals(effectKey(marker)) && (id.isEmpty() || id.equals(marker.path("id").asText()))) held = true;
+                if (!held) effects.remove(i);
+            }
+        }
+    }
+
     private static ObjectNode copy(Grant grant) {
         JsonNode definition = grant.effect().path("linked").path("effect");
         ObjectNode effect = (ObjectNode) definition.deepCopy();

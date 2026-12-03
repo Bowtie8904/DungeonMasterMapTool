@@ -2249,6 +2249,90 @@ are `liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch`, `liveV2ReassuranceR
 sweep of an unstaged sheet and Wall Walk on an NPC token through the server. Additive: no wire shape changes (`OnlineProtocol.VERSION` and
 `RemoteCompatibility.VERSION` unchanged).
 
+### K9: Witch and linked leftovers
+
+Task K9 converts the K rows and blockers left after K8 that four small reusable extensions express, with **primitives, not a registered
+handler**: `Automation.zeroHopeClearArmor`, `EffectDef.requiresSourceEffect`, `ActionDef.benefitsPerAmount`, `Automation.lunarPhases` and
+`witchAction` `lunarRoll`/`lunarAdvance`. Floor **935/994** (931 before K9, after G3x): Candescent Robes (Last Light Engine), Vital Ward, Conjured
+Steeds and the Witch: Moon mastery (Lunar Phases) convert and are rewritten in the maintained catalogs.
+
+**Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
+- *Watch trigger `given`* (an expression): the edge counts only when `given` also holds on both sheet states, before and after the change (a
+  source absent from a state fails it), so the rule reacts to `condition` alone while `given` stays true (v1 `sameArmor`). Browser
+  `watchRuns` and host `EffectLifecycle.watch` (`PassiveStatFold.watchGiven`) read it alike.
+- *Literal track changes in host-applied watch rules* (`isLiteralTrackChange` in lifecycle.ts, `SourceAutomation.isLiteralTrackChange`): a
+  `change` of the holder's `hp`, `stress` or `armor` marks (`mark`, `clear`, `set`) or Hope (`gain`, `clear`, `set`) by a literal whole
+  amount, without `target` or `as`, keeps a watch rule host-applied; `EffectLifecycle.watch` applies it as an expiry consequence is applied
+  (capped by the slots, never below 0). So a reaction to a state the host changes too (Hope spent in a batch or a host action) is never
+  missed, and the browser runs none of it.
+- *`Effect.requiresSourceEffect`* (a key, v1 `requiresSourceEffect` + `activationId`): the effect lasts while the character that applied
+  it holds the effect instance it was offered with. When the host attaches an invitation it records the inviting character's current
+  (last) instance of each key the offered claim rules' effects require on the report (`actionBenefits.sourceEffects {<key>: <instance
+  id>}`, `LinkedGrants.recordSourceEffects`); without one the batch is refused, 409 "The source effect is no longer active." (v1 400). A
+  claim batch's new effect that requires one is stamped with the recorded instance (`sourceEffectId`, `LinkedGrants.claimSourceEffects`),
+  or refused, 409 "That circle has ended. Use the invitation from the current cast." when the inviting character no longer holds it.
+  `LinkedGrants.reconcileSourceEffects` (in `normalizeDeathChanges`, after the linked grants, so on every saved change and batch) removes
+  every v2 effect whose applier no longer holds that instance (an effect without a recorded instance: any effect of the key); an effect
+  of a disabled applier is kept and an applier without a party sheet holds nothing, as v1's pass did (which now reads v1 instances only).
+  The browser does not settle it (it holds no live copy of the applier). The batch accepts the field on an effect (`validateEffect`).
+- *Expression-valued `invite.maxClaims`*: evaluated in the inviting run's scope when the run completes (`RuntimeResult.inviteMaxClaims`, a
+  whole number from 0 to 100; 0 offers no claim). The report carries it (`invite.maxClaims` of `V2Report` and the batch's `reports[]`); the
+  host takes the report's value only for a rule whose limit is an expression (400 when missing or out of range, or sent for a literal limit).
+- *`effectState(key, state)`* (an optional number): the number state `state` of the first effect of `key` (a v1 effect by its name) the
+  actor holds: its saved value (in a run, as the run staged it), else the literal `initial` of the effect's own unconditional passive
+  `state` declaration; for a held v1 effect, its `counter.value` as `counter` (v1 Lunar Phases, until the one-time migration). Absent
+  otherwise. The state ID is a literal. Browser `effectStateOf` (dispatch.ts) and the runtime; host `SheetQueries.effectStateOf`,
+  `HostEvaluator`, `HostSubset`.
+
+**v1 conversion.**
+- `zeroHopeClearArmor: n` (armor only; 0 converts to nothing): a host-applied watch rule `zero-hope-clear-armor`, `enter` on
+  `actor.tracks.hope.current == 0`, `given: equipped("armor", source.id)`, `change clear` of n Armor Slots. v1 (`ArmorFeatureRules`)
+  cleared when the stored sheet with the same armor equipped had Hope above 0 and the saved one has 0; a first save, a new sheet and
+  equipping the armor at 0 Hope clear nothing, as in v1.
+- `requiresSourceEffect` on a chat benefit's effect (elsewhere v1 removed the effect on the next save: rejected) becomes
+  `Effect.requiresSourceEffect`. A claimed copy is kept apart from the caster's own effect of the same key by G3x's per-caster
+  claim keys (`claim:<actor>:<key>`), so the riders' steeds and the caster's own steed coexist, as in v1.
+- `benefitsPerAmount` (only beside `chatBenefits` on a host-owned action with `selectAmount`, as v1's host reads it; `chatBenefitLimit`
+  beside it is rejected): `invite.maxClaims: max(0, results.amount - 1)` (v1 `ArcanaSageRules.selectAmount`).
+- `lunarPhases` (each face 1 to 6 once, one effect name; v1's own `group`, `counter` and `until` on a phase effect are rejected) with
+  `witchAction: "lunarRoll" | "lunarAdvance"` (beside `id`, `label`, `description`, `texts`, `uses`, `usesSource` and `cost` only): the
+  action's cost and uses, then `roll` 1d6 (lunarRoll), or `let (coalesce(effectState(<name>, "counter"), 0) % 6) + 1` after a leading
+  `require hasEffect(<name>)` "Roll your Lunar Phases die first" (lunarAdvance), then a `branch` per face applying that face's phase effect
+  with group `lunar-phases`, duration `session` and number state `counter` (the face, at most 6), and v1's line ("Lunar Phases: rolled 3.
+  +2 to damage rolls."; `explicitReport`). The mastery's `effectCounters` names that effect.
+
+**Differences from v1.** A claimed Vital Ward or steed ends with its cast on the host's next save of any party sheet (v1 the same); the
+browser shows it until the host's copy arrives. Refusals answer 409 where v1 answered 400. The lunar die is rolled by the sheet (v1 rolled
+it locally too).
+
+**Not converted (named blockers, K9 re-checked).**
+- `witchGrant` `talisman`/`lifeblood`/`runeWard`/`sprites`, `witchLinked` and `witchAction` `talisman`/`lifeblood` (Enchanted Talisman, the
+  Witch: Hedge foundation; Lifeblood Talisman; Rune Ward; Forest Sprites): two host mechanisms beyond these extensions. (1) An item-held
+  linked grant: the host creates a unique inventory row (`witchTalisman`) that moves only by an inventory transfer, and whoever holds it
+  receives the linked effect (proposed `linked.to: "itemHolder"` with a host-created item row). (2) A recipient pool binding: every
+  recipient spends the caster's token pool (v1's `talisman-tokens:<caster>:<activation>` mirrors), which needs a resource of another
+  character's source whose spends the host applies to the caster's live sheet in the spending batch or damage commit (409 on a stale count).
+- `EffectDef.linkedTokenResource` (Invisibility): the same recipient pool binding, spent by the recipient's action roll option in its roll
+  commit, with a `while` on that pool.
+- `splendorAction: "invigoration"` (Invigoration): a cross-actor use restore (proposed: a `restoreUse` step and batch operation lowering a
+  spent use of another character, offered from that character's spent limited uses, which the host would add to the `linkedActors` copies,
+  since the sheet holds no other character's usage; host stale-check 409) and its Hope dice, which v1's host rolls as a plain roll by the
+  card's name (a `roll` or `requestChatRoll` step expresses them once the restore exists).
+- `splendorAction: "zone"` (Zone of Protection): its `requiresSourceEffect` would convert, but the allies' mitigation reads the caster's
+  host-kept Protection value (`protectionZone`, task L) and the entry also has `resetValue` (RD3).
+- `overflowHope` (Reservoir Plate): the `armor.cleared {requested, cleared}` event (K5's proposal) must be produced by every Armor clear
+  path; the browser paths live in `damage.ts`, `mitigation-v2.ts` (task L3) and `rest.ts` (task RD1), so it converts with them.
+
+**Parity.** `k9-witch-linked.test.ts` checks the converted entries, runs Conjured Steeds' limit for each amount against v1's
+`ArcanaSageRules` formula, and runs both lunar actions for every face against v1's `runActionDetailed` (the applied phase, its counter and
+the report line; a held v1 phase is advanced through `effectState`). `K9HostTest` compares Last Light Engine's watch rule with v1's
+`ArmorFeatureRules.normalize` over every armor slot, Hope and Armor state, the report's claim limit, `LinkedGrants` with v1's
+`activationId` pass, and the host's storage of a lunar phase. The v1 host tests of Conjured Steeds and Vital Ward drive v1's feature
+endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts are
+`liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast` and `liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval`.
+Additive wire changes only (`actionBenefits.sourceEffects`, the report's `invite.maxClaims`); `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged.
+
 ### Incoming damage and mitigation (L1)
 
 **Pilot (task L1), the interface L2a–L2c build on.** Damage resolution stays code-owned: the incoming-damage dialog
@@ -3915,8 +3999,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **931/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **935/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

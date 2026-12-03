@@ -536,7 +536,10 @@ class Validator {
       const second = rule.steps.findIndex((step, j) => step?.type === 'restConfig' && rule.steps.slice(0, j).some(prior => prior?.type === 'restConfig'));
       reject(`${path}/steps/${second}`, 'duplicate', 'A rest choice or downtime action declares one restConfig');
     }
-    if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
+    if (rule.trigger.type === 'watch') {
+      this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
+      if (rule.trigger.given !== undefined) this.value(rule.trigger.given, `${path}/trigger/given`, context, 'boolean');
+    }
     // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
     if (rule.trigger.type === 'event' && rule.trigger.event === 'effect.expired')
       rule.steps.forEach((step, j) => { if (!isExpiryConsequence(step)) reject(`${path}/steps/${j}`, 'context', EXPIRY_CONTEXT); });
@@ -584,6 +587,9 @@ class Validator {
     visit(rule.steps, `${path}/steps`);
     if (found.length && requests) reject(found[0], 'context', SUMMON_REQUESTED_ROLL);
     this.steps(rule.steps, `${path}/steps`, context, true);
+    // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
+    if (rule.invite !== undefined && typeof rule.invite.maxClaims === 'object')
+      this.value(rule.invite.maxClaims, `${path}/invite/maxClaims`, context, 'number');
   }
 
   /**
