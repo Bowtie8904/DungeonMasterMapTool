@@ -258,6 +258,48 @@ installation silently replaced every shipped entry the DM had changed, and a fre
 folder (instead of a second folder of DM overrides that wins by id) keeps a single place where every entry lives, so direct
 file edits, the host's reader and cache, the Node tooling and the editor's Save all work on the same files.
 
+### Shared texts (`texts.json`)
+
+Task TX2a. Player-visible phrasing that is not specific to one entry (cost and blocked phrases, report line templates,
+host-built chat lines) lives in one file at the root of the catalog folder, `dmmap-daggerheart/texts.json`, so searching for a
+shown text finds the JSON that holds it. Entry-specific texts stay in the entry (`texts` on a rule). `texts` is therefore not a
+category name, and `texts.json` is never read as a catalog.
+
+```json
+{
+ "format": "dmmap-daggerheart-texts",
+ "version": 1,
+ "texts": {
+  "report.spent": "spent {cost}",
+  "track.armor.one": "Armor Slot",
+  "track.armor.many": "Armor Slots",
+  "cost.join": ", "
+ }
+}
+```
+
+(The keys above illustrate the format; the shipped file holds exactly the keys the code reads, none yet after TX2a.)
+
+- **Keys** are flat dotted names (`report.spent`), not nested objects.
+- A **template** key holds one text with `{placeholder}`s, filled like entry texts: `{{` and `}}` are literal braces, and each key
+  allows only the placeholders the code passes for it.
+- A **plural** key `k` is stored as two keys, `k.one` (used for exactly 1) and `k.many` (every other count, including 0).
+- A **join** key holds a separator used verbatim (`", "`, `" or "`); it may be empty and has no placeholders.
+- Every key the code reads must be present and no other key may be. Templates other than joins must not be blank.
+
+The code's key list (kind and allowed placeholders per key) is `TEXT_KEYS` in `web/src/daggerheart/text-catalog.ts` and
+`TextCatalog.KEYS` on the host; both must equal the shared fixture `src/test/resources/daggerheart/texts-keys.json`
+(`text-catalog.test.ts`, `TextCatalogTest`), and `texts-validation-cases.json` pins identical validation messages and lookups on
+both sides. Adding a key means adding it to the fixture, both key lists and `texts.json` together.
+
+Loading: the host reads `<catalog folder>/texts.json` when hosting starts and caches it until the file changes; a missing,
+unreadable or invalid file (or a missing, unknown or malformed key) stops hosting with an error naming the file and every
+problem (hosting without any catalog folder still starts, without catalogs). There is no fallback wording in code. The browser loads the same file from `GET /api/texts` (players, the DM's compendium
+and DM-opened sheets, and the DM chat page; ETag and `no-cache` like the catalogs) with `loadTextCatalog` and validates it the same
+way. The shipped file updates like an entry file (see "Shipped catalogs and app updates"): an unchanged copy takes the new
+version, an edited one is kept and listed. A folder named by `online.daggerheartDirectory` must contain its own `texts.json`
+(copy it from the shipped folder).
+
 ### Catalog validation
 
 The host loads catalog files directly and never rewrites them (the DM's saves and Customize copies, the conversion of an old

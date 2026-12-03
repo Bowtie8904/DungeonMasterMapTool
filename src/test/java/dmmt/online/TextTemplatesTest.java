@@ -32,7 +32,7 @@ class TextTemplatesTest {
     @Test
     void reportKeepsCostFirstAndInsertsGeneratedEffects() {
         List<String> result = TextTemplates.applyReport(List.of("{actor} feels better", "{effects}", "  "), List.of("spent 1 Hope", "Cleared 2 HP"),
-                Map.of("actor", "Ayla"), "spent 1 Hope");
+                Map.of("actor", "Ayla"), true);
         assertEquals(List.of("spent 1 Hope", "Ayla feels better", "Cleared 2 HP"), result);
     }
 
@@ -55,6 +55,6 @@ class TextTemplatesTest {
     @Test
     void absentReportLeavesGeneratedLinesUnchanged() {
         List<String> generated = List.of("Used Rally.");
-        assertEquals(generated, TextTemplates.applyReport(null, generated, Map.of(), null));
+        assertEquals(generated, TextTemplates.applyReport(null, generated, Map.of(), false));
     }
 }

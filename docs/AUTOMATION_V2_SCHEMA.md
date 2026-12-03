@@ -4362,6 +4362,41 @@ so the one divergence is the extra `action` tag that reaction buttons seed their
 `action`-scoped modifiers there, v2 does not). D1's sheet UI
 surfaces are described below; G1's `buildBatch`/`commitBatch` helpers provide the host commit boundary.
 
+### Machine markers and display texts (TX2a)
+
+Code never matches on a text a player sees. Where it has to recognise a message, roll part or rule, it reads a marker or a
+structured field, and the shown text is display only (so `texts.json` and entry texts can change it freely):
+
+- **Chat report markers** (protocol, not texts): the first line of a report message, `ACTION USED`, `SHORT REST`, `LONG REST`,
+  `DAMAGE TAKEN` (`ACTION_REPORT_MARKER`, `REST_REPORT_MARKERS`, `DAMAGE_REPORT_MARKER`; host `ChatReportMarkers`). The browser
+  never shows that line; it renders its own banner. Changing a marker breaks older peers.
+- **Death-move reports**: the host sets `deathMoveReport: true` on an action report message that records a death move (the
+  browser shows the "Death move" banner). Messages of older hosts and stored history are still recognised by their title prefix
+  `Death move - `.
+- **Unpayable spends**: a runtime `unpayable` diagnostic carries `amount`; `blockedReason` reads it instead of parsing the
+  message.
+- **Report cost lines**: `applyReportLines` / `TextTemplates.applyReport` take a `leadingCost` flag from the caller (the first
+  generated line is the run's cost line) instead of comparing line text.
+- **Host-rebuilt lines**: the inviting character's capped Hope/gold gain of a claim (`AutomationBatch.InviterGain`) and Unyielding
+  Armor's hidden roll (the option's line and the Armor line) are found and rebuilt from the data with `TextTemplates`
+  (`trackGainLine`, `mitigationUsed`, `armorUsed`, worded as the browser's `operationLine` and `damageSummary`), not by an entry
+  name or a pattern of the shown text.
+- **Doubled damage**: the host marks the breakdown entry it creates for a doubled damage roll `doubling: true`; dice edits and
+  Bone/Valor read the flag, and only rolls posted before it are recognised by the labels Smite, Invoke Torment and First Strike.
+  Which incoming rolls double is still decided by those labels on the client's notes (v1 behaviour); an explicit flag would
+  change which rolls double and is left for TX3b.
+- **Dice resource note**: the breakdown note label `Dice resource` (`DICE_RESOURCE_NOTE`, host `WarriorAutomation`) is a
+  protocol tag, not a text.
+- **Manual override**: identified by its `source` (`manual:armor-slots`); its effect key `Manual override` is a stored machine key
+  (`MANUAL_OVERRIDE_KEY`), its name is display text.
+- `{source}` in a step's `unavailable` text is filled only through `formatText` (as every other template).
+
+**Classification without display data.** A passive roll modifier (`isPassiveRollModifier`: automatic before-roll rule without
+`presentation`, all steps `rollModifier`) and a roll reward bonus (`isRollRewardRule`, both validators: automatic after-roll rule
+for the roller, no claims, section or `presentation`, all steps `rollReward`) are derived from the trigger, steps and
+`presentation` only. `label`, `description` and `texts` never change the classification (before TX2a both required their
+absence), so required texts can be added to these rules without changing what they do.
+
 ### Sheet UI surfaces
 
 Task D1's shared sheet surfaces are data-driven: they do not branch on feature, card or rule names.

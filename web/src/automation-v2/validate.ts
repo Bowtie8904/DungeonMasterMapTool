@@ -323,16 +323,17 @@ function definitionKind(type: ValueType): DefinitionKind | undefined {
 
 /**
  * Task F4: whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims, chat
- * section, label, description, texts or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one
- * reward claim (the Hope, and on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition
- * match the posted roll; it never runs as a trigger.
+ * section or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
+ * on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition match the posted roll; it
+ * never runs as a trigger. Task TX2a: derived from the trigger, steps and presentation only; `label`, `description` and `texts`
+ * are display data and never change the classification (it used to require their absence).
  */
 export function isRollRewardRule(rule: Rule): boolean {
   const trigger = rule.trigger;
   return trigger.type === 'roll' && trigger.phase === 'after' && trigger.activation === 'automatic'
     && (trigger.audience ?? 'self') === 'self' && trigger.repeatable === undefined && trigger.group === undefined
     && trigger.groupScope === undefined && trigger.section === undefined
-    && rule.label === undefined && rule.description === undefined && rule.texts === undefined && rule.presentation === undefined
+    && rule.presentation === undefined
     && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward' && step.instead === undefined);
 }
 

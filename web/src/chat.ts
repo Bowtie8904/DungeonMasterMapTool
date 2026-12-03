@@ -4,7 +4,7 @@ import { OUTCOME_LABEL, dualityResult, dualitySucceeds, signed } from './daggerh
 import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
-import { parseActionReport } from './daggerheart/action-summary';
+import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
 import { rich } from './daggerheart/rich';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
@@ -380,7 +380,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   if (action) {
-    card.append(el('div', { class: 'action-banner' }, el('strong', {}, action.title.startsWith('Death move - ') ? 'Death move' : 'Action used')),
+    card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? 'Death move' : 'Action used')),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
       el('ul', { class: 'action-lines' }, ...action.lines.map((l) => el('li', {}, l))));
     const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls) : null;

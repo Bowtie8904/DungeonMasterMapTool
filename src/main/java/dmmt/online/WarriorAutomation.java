@@ -12,9 +12,15 @@ import java.util.Random;
 final class WarriorAutomation {
     private WarriorAutomation() {}
 
+    /**
+     * The label of the breakdown note naming the pool a contribution's dice belong to ({@code DICE_RESOURCE_NOTE} in surfaces.ts).
+     * Task TX2a: a machine marker (protocol), not a configurable text.
+     */
+    static final String DICE_RESOURCE_NOTE = "Dice resource";
+
     static boolean resourceDice(JsonNode detail, String resource) {
         for (JsonNode note : detail.path("notes"))
-            if ("Dice resource".equals(note.path("label").asText()) && resource.equals(note.path("impact").asText())) return true;
+            if (DICE_RESOURCE_NOTE.equals(note.path("label").asText()) && resource.equals(note.path("impact").asText())) return true;
         return false;
     }
 

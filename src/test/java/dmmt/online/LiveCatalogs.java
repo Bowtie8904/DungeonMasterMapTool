@@ -49,7 +49,7 @@ public final class LiveCatalogs {
             for (Path path : files.toList()) {
                 String name = path.getFileName().toString();
                 if (CatalogFolders.isCategoryFolder(root, name)) names.add(name);
-                else if (name.endsWith(".json") && Files.isRegularFile(path) && !names.contains(category(name))) names.add(category(name));
+                else if (name.endsWith(".json") && !TextCatalog.FILE.equals(name) && Files.isRegularFile(path) && !names.contains(category(name))) names.add(category(name));
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

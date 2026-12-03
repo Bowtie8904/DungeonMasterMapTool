@@ -110,7 +110,7 @@ final class BoneValorRules {
         List<String> parts = new java.util.ArrayList<>();
         boolean smite = false;
         for (JsonNode part : snapshot.path("breakdown")) {
-            if (List.of("Smite", "Invoke Torment", "First Strike").contains(part.path("label").asText()) && part.path("rolls").isEmpty()) smite = true;
+            if (PostedRollEdits.isDoublingEntry(part)) smite = true;
             else parts.add(part.path("expression").asText());
         }
         snapshot.put("expression", smite ? "(" + String.join("+", parts) + ")*2" : String.join("+", parts));

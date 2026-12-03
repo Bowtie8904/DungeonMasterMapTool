@@ -35,6 +35,19 @@ if (Test-Path -LiteralPath (Join-Path $AppImage 'app\dmmap-daggerheart')) {
     throw "Package must not contain app\dmmap-daggerheart (the DM's working catalog folder); ship app\dmmap-daggerheart-shipped"
 }
 $catalogFiles = 0
+# Task TX2a: the shared texts file at the catalog root ships unchanged too (hosting does not start without it).
+$texts = Join-Path $root 'dmmap-daggerheart\texts.json'
+$packagedTexts = Join-Path $AppImage 'app\dmmap-daggerheart-shipped\texts.json'
+Assert-File $texts
+Assert-File $packagedTexts
+if ((Get-FileHash -LiteralPath $texts -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $packagedTexts -Algorithm SHA256).Hash) {
+    throw "Packaged texts file differs from source: dmmap-daggerheart-shipped\texts.json"
+}
+$textsHeader = Get-Content -LiteralPath $packagedTexts -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($textsHeader.format -ne 'dmmap-daggerheart-texts') {
+    throw "Packaged texts file is invalid: dmmap-daggerheart-shipped\texts.json"
+}
+$catalogFiles += 1
 foreach ($category in $categories) {
     $folder = Join-Path $root "dmmap-daggerheart\$category"
     $packagedFolder = Join-Path $AppImage "app\dmmap-daggerheart-shipped\$category"

@@ -48,13 +48,23 @@ final class PostedRollEdits {
      * A damage roll a feature doubled carries the doubling as a dice-less breakdown entry worth the doubled part (the host
      * creates it in {@code resolveDice}). After dice edits that change the dice total by {@code delta}, that entry grows by
      * {@code delta} and the roll total by twice it; returns the change of the roll total. This is v1's check, moved here
-     * unchanged so v1 and v2 edits share it: the stored rolls identify the entry only by its label (Smite, Invoke Torment,
-     * First Strike). Marking the entry when it is created is an I4 follow-up.
+     * unchanged so v1 and v2 edits share it. Task TX2a: the host marks the entry {@code doubling: true} when it creates it; rolls
+     * posted before that are recognised by the entry's label ({@link #isDoublingEntry}).
      */
+    /** Task TX2a: the breakdown entry flag of a doubling feature's doubled part (machine marker; its label is display text). */
+    static final String DOUBLING_ENTRY = "doubling";
+    /** The labels of doubling entries in rolls posted before the {@link #DOUBLING_ENTRY} flag (stored chat history). */
+    static final List<String> LEGACY_DOUBLING_LABELS = List.of("Smite", "Invoke Torment", "First Strike");
+
+    /** Whether a breakdown entry is a doubling feature's dice-less doubled part: the flag, or the label of older rolls. */
+    static boolean isDoublingEntry(JsonNode entry) {
+        return entry.path("rolls").isEmpty() && (entry.path(DOUBLING_ENTRY).asBoolean(false)
+                || LEGACY_DOUBLING_LABELS.contains(entry.path("label").asText()));
+    }
+
     static int doubleIntoDoublingEntry(ObjectNode roll, int delta) {
         for (JsonNode raw : roll.withArray("breakdown"))
-            if (List.of("Smite", "Invoke Torment", "First Strike").contains(raw.path("label").asText())
-                    && raw.path("rolls").isEmpty() && raw instanceof ObjectNode smite) {
+            if (isDoublingEntry(raw) && raw instanceof ObjectNode smite) {
                 int bonus = Math.addExact(smite.path("total").asInt(), delta);
                 smite.put("total", bonus).put("expression", String.valueOf(bonus));
                 return Math.multiplyExact(delta, 2);

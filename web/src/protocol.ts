@@ -246,6 +246,11 @@ export interface ChatMessage {
   rollSource?: RollSource;
   /** Host announcement from the DM's End scene / New session buttons. */
   system?: 'sceneEnd' | 'newSession';
+  /**
+   * Task TX2a: the action report records a death move (the chat shows the "Death move" banner). Hosts before TX2a did not set it;
+   * their death-move titles start with "Death move - ".
+   */
+  deathMoveReport?: true;
   /** DM chat page only (task DC2): the read-only "Player actions (n)" summary of the players' chat buttons. */
   dmActions?: DmPlayerActions[];
 }

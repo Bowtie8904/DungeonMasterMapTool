@@ -226,7 +226,7 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
   try {
     const log = runSteps(c, entry, event, roll, options);
     if (log === null) return null;
-    const { lines, cost, operations } = log;
+    const { lines, leadingCost, operations } = log;
     if (operations.length) {
       if (!options.allyRuns) throw new Error(`${entry.source.name}: this rest cannot change other characters here`);
       options.allyRuns.push({ source: entry.source.key, kind: entry.source.kind, name: entry.source.name, rule: entry.rule.id,
@@ -236,7 +236,7 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
     if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
     const title = `${entry.source.name}: ${entry.rule.label ?? entry.rule.id}`;
-    const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: entry.rule.label ?? entry.rule.id }, cost);
+    const reported = applyReportLines(entry.rule.texts, lines, { actor: c.name, source: title, label: entry.rule.label ?? entry.rule.id }, leadingCost);
     return `${title}: ${reported.join(', ') || 'used'}`;
   } catch (error) {
     if (error instanceof Blocked) throw new Error(`${entry.source.name}: ${error.message}`);
@@ -252,7 +252,7 @@ function diceText(count: number, sides: number, bonus: number): string {
 
 function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
   options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean; ancestries?: CompendiumEntry[] } & RestTargets):
-  { lines: string[]; cost?: string; operations: Operation[] } | null {
+  { lines: string[]; leadingCost: boolean; operations: Operation[] } | null {
   syncAutomationState(c);
   const { rule } = entry;
   let source = entry.source;
@@ -284,12 +284,13 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   const lines: string[] = [];
   let rolls = 0;
   const spent: string[] = [];
-  let costLine: string | undefined;
+  /** Task TX2a: the first report line is a "spent ..." cost line (structural, for `applyReportLines`). */
+  let leadingCost = false;
   /** A run of `spend` steps is one "spent ..." line, as v1 reports an action's cost. */
   const flushCost = () => {
     if (!spent.length) return;
-    costLine = `spent ${spent.join(', ')}`;
-    lines.push(costLine);
+    if (!lines.length) leadingCost = true;
+    lines.push(`spent ${spent.join(', ')}`);
     spent.length = 0;
   };
   const rollDice = (dice: Dice, path: string): { total: number; text: string } => {
@@ -678,7 +679,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   });
   run(rule.steps, `${base}/steps`);
   flushCost();
-  return { lines, cost: costLine, operations };
+  return { lines, leadingCost, operations };
 }
 
 const effectKey = (effect: CharacterSheet['effects'][number]) => {

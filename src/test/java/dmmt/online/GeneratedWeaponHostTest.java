@@ -63,8 +63,11 @@ class GeneratedWeaponHostTest {
             if ("critical-melee-reward".equals(rule.path("id").asText())) reward = rule;
         assertTrue(SourceAutomation.isRollRewardRule(reward));
         assertFalse(SourceAutomation.isRollRewardRule(MAPPER.readTree(reward.toString().replace("\"automatic\"", "\"optional\""))));
+        // Task TX2a: display data (a label) does not change the classification; a presentation does.
         com.fasterxml.jackson.databind.node.ObjectNode labelled = reward.deepCopy();
         labelled.put("label", "x");
+        assertTrue(SourceAutomation.isRollRewardRule(labelled));
+        labelled.putObject("presentation").put("hidden", true);
         assertFalse(SourceAutomation.isRollRewardRule(labelled));
     }
 }

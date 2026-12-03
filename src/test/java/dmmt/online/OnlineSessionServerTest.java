@@ -1535,6 +1535,32 @@ class OnlineSessionServerTest {
                 HttpResponse.BodyHandlers.ofString()).statusCode());
     }
 
+    /** Task TX2a: the catalog folder's shared texts file is served like a catalog and required when hosting starts. */
+    @Test
+    void theSharedTextsFileIsServedLikeACatalogAndRequiredToHost() throws Exception {
+        dmCompendiumData();
+        String cookie = cookie();
+        String uri = "http://localhost:" + port + "/api/texts";
+        var first = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, first.statusCode(), first.body());
+        assertEquals(java.nio.file.Files.readString(compendiumDir.resolve(TextCatalog.FILE)), first.body());
+        assertEquals("private, no-cache", first.headers().firstValue("Cache-Control").orElseThrow());
+        assertEquals(304, http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie)
+                .header("If-None-Match", first.headers().firstValue("ETag").orElseThrow()).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        assertEquals(404, http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/compendium/texts"))
+                .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode(), "texts.json is not a catalog");
+        // An invalid file is reported by the route, and hosting does not start without a valid one.
+        java.nio.file.Files.writeString(compendiumDir.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
+        var invalid = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(500, invalid.statusCode());
+        assertTrue(MAPPER.readTree(invalid.body()).path("error").asText().endsWith("is invalid: unknown text \"stray\""), invalid.body());
+        java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
+        server.stop();
+        TextCatalog.InvalidTexts missing = assertThrows(TextCatalog.InvalidTexts.class, server::start);
+        assertTrue(missing.getMessage().contains("is missing"), missing.getMessage());
+    }
+
     @Test
     void catalogsAndSheetsActuallyCompressForGzipHttpClients() throws Exception {
         dmCompendiumData();
@@ -5811,6 +5837,8 @@ class OnlineSessionServerTest {
     private String dmCompendiumData() throws Exception {
         compendiumDir = temp.resolve("dm-compendium");
         java.nio.file.Files.createDirectories(compendiumDir);
+        // Task TX2a: hosting (re)starts only with the catalog folder's shared texts file.
+        java.nio.file.Files.copy(LiveCatalogs.LIVE.resolve(TextCatalog.FILE), compendiumDir.resolve(TextCatalog.FILE));
         java.nio.file.Files.writeString(compendiumDir.resolve("items.json"), """
                 {"category":"items","label":"Items","entries":[{"id":"torch","name":"Host torch","text":"Light.","automation":{"uses":{"max":1,"per":"session"}}}]}
                 """);

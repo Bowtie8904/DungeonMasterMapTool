@@ -134,13 +134,14 @@ export function validateCatalogTexts(file: string, value: unknown, path = ''): s
 }
 
 /**
- * Applies `texts.report` to generated action lines. "spent <cost>" stays first; empty results are dropped.
+ * Applies `texts.report` to generated action lines. With `leadingCost` the first generated line is the run's "spent <cost>" line
+ * (the caller knows it put it there; task TX2a: no comparison of the shown text) and it stays first; empty results are dropped.
  * Returns the generated lines unchanged without a configured report.
  */
-export function applyReportLines(texts: ActionTexts | undefined, generated: string[], vars: TextVars, costLine?: string): string[] {
+export function applyReportLines(texts: ActionTexts | undefined, generated: string[], vars: TextVars, leadingCost = false): string[] {
   if (!texts?.report) return generated;
-  const keepCost = !!costLine && generated[0] === costLine;
+  const keepCost = leadingCost && generated.length > 0;
   const rest = keepCost ? generated.slice(1) : generated;
   const lines = texts.report.flatMap(line => line.trim() === '{effects}' ? rest : [formatText(line, vars)]).filter(line => line.trim());
-  return keepCost ? [costLine!, ...lines] : lines;
+  return keepCost ? [generated[0], ...lines] : lines;
 }

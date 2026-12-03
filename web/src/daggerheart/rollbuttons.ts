@@ -12,7 +12,7 @@ import { rollSourceFor } from './roll-source';
 import { actionButtonText, type RollActionSection, type RollContext } from './engine';
 import type { RollRequest, SheetBus } from './view';
 import type { V2ChatAction } from './v2-sheet';
-import type { RollRewardBonus } from '../automation-v2/surfaces';
+import { DICE_RESOURCE_NOTE, type RollRewardBonus } from '../automation-v2/surfaces';
 import type { Actor } from '../protocol';
 
 export interface RollButtonSheet {
@@ -49,7 +49,7 @@ export const V2_PLAIN_ROLL_TAG = 'v2plain';
 export function rollContext(m: RollMessage): RollContext | null {
   if (m.deathMove) return null;
   const resourceOnes = (m.breakdown ?? []).filter(detail => detail.rolls.includes(1))
-    .flatMap(detail => (detail.notes ?? []).filter(note => note.label === 'Dice resource').map(note => note.impact));
+    .flatMap(detail => (detail.notes ?? []).filter(note => note.label === DICE_RESOURCE_NOTE).map(note => note.impact));
   if (m.kind !== 'duality' && m.source?.split(',').includes('damage')) {
     return { source: m.source, hope: 0, fear: 0, total: m.total, weapon: m.weapon, kind: 'damage', resourceOnes, dice: m.rolls as number[], deathrun: m.deathrun, damageSource: m.rollSource?.name };
   }

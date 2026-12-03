@@ -39,6 +39,7 @@ import java.util.logging.Logger;
  *       or of unknown origin because no manifest exists yet) is kept and reported in the log and in {@value #REPORT};</li>
  *   <li>{@code _category.json} takes the new shipped order followed by the working folder's own extra entries, and keeps the
  *       DM's envelope fields when they were changed.</li>
+ *   <li>the shared texts file {@code texts.json} at the root (task TX2a) follows the entry file rules.</li>
  * </ul>
  * Entries that are no longer shipped stay in the working folder. When the setting names a folder, that folder is used as it is
  * (the DM maintains it). A working folder that cannot be created (read-only installation) falls back to reading the shipped
@@ -106,7 +107,35 @@ public final class ShippedCatalogs {
             List<String> kept = new ArrayList<>();
             Files.createDirectories(working);
             Set<String> categories = new LinkedHashSet<>();
-            for (String relative : files.keySet()) categories.add(relative.substring(0, relative.indexOf('/')));
+            for (String relative : files.keySet()) if (relative.indexOf('/') > 0) categories.add(relative.substring(0, relative.indexOf('/')));
+            // Task TX2a: the shared texts file at the root updates by the same rules as an entry file.
+            Path shippedTexts = files.get(TextCatalog.FILE);
+            if (shippedTexts != null) {
+                String relative = TextCatalog.FILE;
+                byte[] bytes = Files.readAllBytes(shippedTexts);
+                String hash = CampaignStore.sha256(bytes);
+                Path target = working.resolve(relative);
+                String conflict = relative + " changed while the catalogs were being updated.";
+                if (!Files.exists(target)) {
+                    if (base.has(relative)) nextFiles.put(relative, hash);
+                    else {
+                        CatalogFiles.createFile(target, bytes, conflict);
+                        nextFiles.put(relative, hash);
+                        added.add(relative);
+                    }
+                } else {
+                    String current = CampaignStore.sha256(Files.readAllBytes(target));
+                    if (current.equals(hash)) nextFiles.put(relative, hash);
+                    else if (current.equals(base.path(relative).asText(null))) {
+                        CatalogFiles.replaceFile(target, current, bytes, conflict, null);
+                        nextFiles.put(relative, hash);
+                        updated.add(relative);
+                    } else {
+                        kept.add(relative + ": kept your version, it differs from the shipped one");
+                        if (base.has(relative)) nextFiles.set(relative, base.get(relative));
+                    }
+                }
+            }
             for (String category : categories) {
                 Path folder = working.resolve(category);
                 if (!Files.isDirectory(folder) && Files.isRegularFile(working.resolve(category + ".json"))) {
@@ -234,9 +263,13 @@ public final class ShippedCatalogs {
         return copy;
     }
 
-    /** The shipped catalog files ({@code <category>/<file>.json}, entry files and {@code _category.json}) by relative path. */
+    /**
+     * The shipped catalog files ({@code <category>/<file>.json}, entry files and {@code _category.json}, and the root
+     * {@code texts.json}) by relative path.
+     */
     private static Map<String, Path> shippedFiles(Path shipped) throws IOException {
         Map<String, Path> files = new TreeMap<>();
+        if (Files.isRegularFile(shipped.resolve(TextCatalog.FILE))) files.put(TextCatalog.FILE, shipped.resolve(TextCatalog.FILE));
         try (DirectoryStream<Path> categories = Files.newDirectoryStream(shipped)) {
             for (Path folder : categories) {
                 String category = folder.getFileName().toString();

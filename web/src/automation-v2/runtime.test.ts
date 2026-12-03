@@ -120,8 +120,9 @@ describe('v2 runtime: conditions, ordering and named outputs', () => {
     ])] });
     const ctx = context();
     const before = structuredClone(ctx.state);
+    // Task TX2a: the amount is a structured field; the message is display text that no code parses.
     expect(failed(await runRule(ctx, src, 'act'))).toMatchObject({ path: '/rules/0/steps/1', code: 'unpayable', source: 'src-1',
-      message: 'Cannot pay 4 hope: only 3 available' });
+      message: 'Cannot pay 4 hope: only 3 available', amount: 4 });
     expect(ctx.state).toEqual(before);
   });
 
