@@ -77,7 +77,7 @@ class ChatCardsTest {
     @Test
     void companionAttackCanBeSharedFromSavedStateButNotTransferredOrSpoofed() throws Exception {
         ObjectNode source = sheet("""
-                {"features":[{"automation":{"companion":{}}}],
+                {"features":[{"automation":{"rules":[{"id":"companion","trigger":{"type":"passive"},"steps":[{"type":"companion"}]}]}}],
                 "traits":[{"name":"Instinct","spellcast":true}],
                 "companion":{"name":"Ash","attack":"Bite","damageType":"magic","range":"Close","damage":"d8"},
                 "activeWeapons":[],"carriedWeapons":[]}

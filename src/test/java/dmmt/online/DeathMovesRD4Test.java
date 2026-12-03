@@ -100,60 +100,6 @@ class DeathMovesRD4Test {
         }
     }
 
-    @Test
-    void theLiveSourcesAreV2AndOfferTheSameDeathMoveOptionsAsV1() throws Exception {
-        ObjectNode v1 = sheet(V1Catalogs.directory());
-        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-        assertTrue(v2.path("loadout").path(0).path("automation").has("rules"), "Battle-Hardened ships as v2");
-        assertFalse(v1.path("loadout").path(0).path("automation").has("rules"));
-        assertEquals(9, sources(v1).size());
-        assertEquals(sources(v1).stream().map(DeathMoves.Source::key).toList(), sources(v2).stream().map(DeathMoves.Source::key).toList());
-        assertEquals(DeathMoves.options(v1, sources(v1)), DeathMoves.options(v2, sources(v2)));
-        assertTrue(DeathMoves.options(v2, sources(v2)).path("undying").asBoolean());
-    }
-
-    @Test
-    void everyMoveResolvesAsV1WithTheSameDiceAndSpendsTheSameUses() throws Exception {
-        List<ObjectNode> requests = List.of(request("avoid"), request("avoid").put("mask", true).put("wearingMask", true),
-                request("risk"), request("risk").put("blessedHope", 2), request("risk").put("blessedHope", 1).put("mask", true).put("wearingMask", true),
-                request("risk").put("mask", true), request("spectral"), request("egg"), request("battleHardened"), request("unbreakable"),
-                request("blaze"));
-        for (ObjectNode request : requests)
-            for (long seed = 0; seed < 4; seed++) {
-                ObjectNode v1 = sheet(V1Catalogs.directory());
-                ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-                Outcome expected = take(v1, request, seed);
-                Outcome actual = take(v2, request, seed);
-                assertEquals(expected, actual, request + " seed " + seed);
-                assertEquals(uses(v1, "armor:Hallowed Heroplate", "armor-1"), uses(v2, "armor:Hallowed Heroplate", "armor-1"), request.toString());
-                assertEquals(uses(v1, "card:Battle-Hardened", "card-1"), uses(v2, "card:Battle-Hardened", "card-1"), request.toString());
-                // v2 keeps them in the source's counter, never in v1's usage.
-                assertFalse(v2.has("usage") && v2.path("usage").size() > 0, request.toString());
-            }
-    }
-
-    @Test
-    void aSpentUseBlocksTheMoveAgainAsV1sUsageDoes() throws Exception {
-        for (String move : List.of("battleHardened")) {
-            ObjectNode v1 = sheet(V1Catalogs.directory());
-            ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-            assertEquals(take(v1, request(move), 1), take(v2, request(move), 1));
-            for (ObjectNode sheet : List.of(v1, v2)) ((ObjectNode) sheet.path("hp")).put("on", 6);
-            Outcome again = take(v2, request(move), 2);
-            assertEquals(take(v1, request(move), 2), again);
-            assertEquals("No uses remaining until your next long rest.", again.error());
-            assertEquals(1, v2.path("automationState").path("sources").path("card-1").path("counters").path("source").path("used").asInt());
-            assertEquals("longRest", v2.path("automationState").path("sources").path("card-1").path("counters").path("source").path("per").asText());
-            assertEquals(DeathMoves.options(v1, sources(v1)), DeathMoves.options(v2, sources(v2)));
-        }
-        ObjectNode v1 = sheet(V1Catalogs.directory());
-        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
-        assertEquals(take(v1, request("risk").put("blessedHope", 1), 3), take(v2, request("risk").put("blessedHope", 1), 3));
-        assertEquals(1, uses(v2, "armor:Hallowed Heroplate", "armor-1"));
-        assertEquals(DeathMoves.options(v1, sources(v1)), DeathMoves.options(v2, sources(v2)));
-        assertEquals(take(v1, request("risk").put("blessedHope", 1), 4), take(v2, request("risk").put("blessedHope", 1), 4));
-    }
-
     /**
      * Hydrate, then save: a character saved while Battle-Hardened was v1 keeps its spent use in v1's usage (and the browser's legacy
      * mirror). Once its row holds the v2 copy the host reads that use until the browser's next sync seeds the v2 record, and a use the

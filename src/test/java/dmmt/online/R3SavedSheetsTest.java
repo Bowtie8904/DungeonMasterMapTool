@@ -78,8 +78,6 @@ class R3SavedSheetsTest {
         assertEquals(expected, actual);
         assertEquals(nextExpected, sheet.path("nextInstanceId").asLong());
         assertFalse(dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet));
-        JsonNode browser = fixture.get("browser");
-        assertEquals(browser.get("evasion").intValue(), hostOutcome(sheet).path("derived").path("evasion").intValue());
     }
 
     @Test
@@ -114,58 +112,4 @@ class R3SavedSheetsTest {
                 assertFalse(SourceAutomation.of(entry.get("automation")).isV2(), entry.path("name").asText());
     }
 
-    @Test
-    void aPreR3SheetHydratesToTheV2CatalogCopiesWithItsStateAndTotals() throws Exception {
-        JsonNode fixture = fixture();
-        ObjectNode sheet = (ObjectNode) fixture.get("sheet").deepCopy();
-        for (String[] row : ROWS)
-            for (JsonNode entry : rows(sheet, row[0]))
-                assertFalse(SourceAutomation.of(entry.get("automation")).isV2(), entry.path("name").asText() + " is saved as v1");
-        // The pre-R3 host saved it: CatalogSheets linked every row to its (then v1) catalog entry.
-        new HostCatalog().snapshot(V1Catalogs.directory()).refresh(sheet);
-        for (String[] row : ROWS)
-            for (JsonNode entry : rows(sheet, row[0])) assertTrue(entry.path("catalog").isObject(), entry.path("name").asText());
-        JsonNode before = hostOutcome(sheet.deepCopy());
-
-        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(Path.of("dmmap-daggerheart"));
-        snapshot.refresh(sheet);
-        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> {
-            try {
-                return snapshot.automation(key, name, null);
-            } catch (IOException e) {
-                throw new AssertionError(e);
-            }
-        });
-
-        // Every row of a rewritten source now holds the catalog's v2 copy.
-        int v2 = 0;
-        for (String[] row : ROWS)
-            for (JsonNode entry : rows(sheet, row[0])) {
-                String name = entry.path("name").asText();
-                JsonNode catalog = snapshot.automation(row[1] + ":" + name, name, null);
-                assertNotNull(catalog, name);
-                assertTrue(SourceAutomation.of(entry.get("automation")).isV2(), name + " hydrates to v2");
-                assertEquals(catalog, entry.get("automation"), name);
-                v2++;
-            }
-        assertEquals(7, v2);
-
-        // The saved v1 state stays as it was; the browser seeds the v2 records from it (task B, r3-saved-sheets.test.ts).
-        JsonNode saved = fixture.get("sheet");
-        assertEquals(saved.get("usage"), sheet.get("usage"));
-        assertEquals(saved.get("resources"), sheet.get("resources"));
-        assertEquals(saved.get("effects"), sheet.get("effects"));
-        assertEquals(saved.get("automationState"), sheet.get("automationState"));
-
-        // Host stat totals are unchanged by the switch to v2 and match the browser's derived values.
-        JsonNode after = hostOutcome(sheet);
-        assertEquals(before, after);
-        JsonNode browser = fixture.get("browser");
-        for (String field : List.of("evasion", "armorScore", "majorThreshold", "severeThreshold"))
-            assertEquals(browser.get(field).intValue(), after.path("derived").path(field).intValue(), field);
-        assertEquals(browser.get("proficiency").intValue(), after.path("proficiency").intValue());
-        List<String> traits = List.of("Agility", "Strength", "Knowledge");
-        for (int i = 0; i < traits.size(); i++)
-            assertEquals(browser.get("traits").get(i).intValue(), after.path("traits").path(traits.get(i)).intValue(), traits.get(i));
-    }
 }

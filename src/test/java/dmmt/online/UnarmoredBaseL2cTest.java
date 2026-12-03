@@ -38,27 +38,4 @@ class UnarmoredBaseL2cTest {
         return sheet;
     }
 
-    @Test
-    void armorScoreAndThresholdsMatchTheV1Card() throws Exception {
-        JsonNode v1 = card(V1Catalogs.directory()), v2 = card(Path.of("dmmap-daggerheart"));
-        assertTrue(v2.path("automation").has("rules"), "the live Bare Bones ships as v2");
-        int compared = 0;
-        for (int level = 1; level <= 10; level++)
-            for (int strength = -1; strength <= 3; strength++)
-                for (boolean armored : new boolean[] { false, true }) {
-                    BrowserStatRules one = CharacterSheetRules.browserRules(sheet(v1, level, strength, armored), 0, Set.of());
-                    BrowserStatRules two = CharacterSheetRules.browserRules(sheet(v2, level, strength, armored), 0, Set.of());
-                    String at = "level " + level + ", Strength " + strength + (armored ? ", armored" : "");
-                    assertEquals(one.armorScore(), two.armorScore(), at);
-                    assertEquals(one.majorThreshold(), two.majorThreshold(), at);
-                    assertEquals(one.severeThreshold(), two.severeThreshold(), at);
-                    compared++;
-                }
-        assertEquals(100, compared);
-        // Tier 1 without armor: Armor Score 3 + Strength, thresholds 9 and 19 plus the level.
-        BrowserStatRules tier1 = CharacterSheetRules.browserRules(sheet(v2, 1, 2, false), 0, Set.of());
-        assertEquals(5, tier1.armorScore());
-        assertEquals(10, tier1.majorThreshold());
-        assertEquals(20, tier1.severeThreshold());
-    }
 }

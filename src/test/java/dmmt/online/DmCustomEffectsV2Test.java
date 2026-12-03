@@ -55,12 +55,13 @@ class DmCustomEffectsV2Test {
             String label = entry.path("name").asText();
             ObjectNode v1 = DmCustomEffects.createV1(entry.path("definition"));
             assertEquals(entry.path("v1"), normalized(v1), label);
-            ObjectNode created = DmCustomEffects.create(entry.path("definition"));
             if (entry.path("v2").isNull()) {
                 assertEquals(entry.path("v2Blocker").asText(), DmCustomEffects.v2Blocker(v1), label);
-                assertEquals(entry.path("v1"), normalized(created), label + ": stays a v1 instance");
+                // Task M3: the host no longer stores a v1 instance; the definition is refused visibly.
+                assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(entry.path("definition")), label);
                 assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.toV2(v1));
             } else {
+                ObjectNode created = DmCustomEffects.create(entry.path("definition"));
                 assertNull(DmCustomEffects.v2Blocker(v1), label);
                 assertEquals(entry.path("v2"), normalized(created), label);
                 assertEquals(entry.path("v2"), DmCustomEffects.toV2((ObjectNode) entry.path("v1")), label + ": from the stored v1 instance");
@@ -72,29 +73,14 @@ class DmCustomEffectsV2Test {
         }
     }
 
-    /** The shared roll-matching table is v1's host rule (the browser test runs the v2 dm-use-on-roll rule on the same table). */
     @Test
-    void theRollMatchingTableIsTheHostsV1Rule() throws Exception {
-        JsonNode table = fixture().path("rollMatching");
-        assertTrue(table.size() > 10);
-        for (JsonNode row : table) {
-            ObjectNode sheet = MAPPER.createObjectNode();
-            sheet.putArray("effects").addObject().put("id", FIXTURE_ID).put("dmManaged", true).put("dmUsesRemaining", 1)
-                    .put("dmConsumeOnRoll", row.path("consumeOn").asText());
-            List<String> tags = new java.util.ArrayList<>();
-            row.path("tags").forEach(tag -> tags.add(tag.asText()));
-            assertEquals(row.path("spends").asBoolean(),
-                    DmCustomEffects.matchingRolls(sheet, tags, row.path("duality").asBoolean()).contains(FIXTURE_ID), row.toString());
-        }
-    }
-
-    @Test
-    void usesAreReadFromV1FieldsOrTheV2UseState() throws Exception {
+    void usesAreReadFromTheV2UseStateAndNeverFromV1Fields() throws Exception {
         ObjectNode sheet = sheet();
         ObjectNode v1 = (ObjectNode) fixtureCase("Blessing").path("v1").deepCopy();
         ObjectNode v2 = (ObjectNode) fixtureCase("Blessing").path("v2").deepCopy();
-        assertEquals(2, DmCustomEffects.usesRemaining(sheet, v1));
-        assertEquals(2, DmCustomEffects.usesMax(v1));
+        // Task M3: a v1 instance's dmUsesRemaining/dmUsesMax are no longer read.
+        assertNull(DmCustomEffects.usesRemaining(sheet, v1));
+        assertNull(DmCustomEffects.usesMax(v1));
         assertEquals(2, DmCustomEffects.usesRemaining(sheet, v2), "the declared initial uses until one is spent");
         assertEquals(2, DmCustomEffects.usesMax(v2));
         sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("effect:" + FIXTURE_ID)
@@ -114,46 +100,6 @@ class DmCustomEffectsV2Test {
         request.putArray("operations").addObject().put("type", "setState").put("source", "effect:" + FIXTURE_ID)
                 .put("state", DmCustomEffects.USES_STATE).put("value", before - 1);
         return request;
-    }
-
-    /**
-     * v1's host spent a use of the selected option and removed the effect with its last use ({@code DmCustomEffects.consume}). v2:
-     * the option's batch writes the use state (the protected instance itself is unchanged, so DmEffectProtection accepts it), and
-     * the host's effect lifecycle ends the effect once no use is left; a player batch still cannot remove it.
-     */
-    @Test
-    void spendingTheLastUseEndsTheEffectOnTheHostLikeV1() throws Exception {
-        ObjectNode v1Sheet = sheet();
-        ((ArrayNode) v1Sheet.path("effects")).add(fixtureCase("Blessing").path("v1").deepCopy());
-        ObjectNode v2Sheet = sheet();
-        ((ArrayNode) v2Sheet.path("effects")).add(fixtureCase("Blessing").path("v2").deepCopy());
-        Map<String, ObjectNode> sheets = new LinkedHashMap<>();
-        sheets.put("hero", v2Sheet);
-        for (int before = 2; before >= 1; before--) {
-            DmCustomEffects.consume(v1Sheet, Set.of(FIXTURE_ID));
-            AutomationBatch.apply(spendUse(v2Sheet, before), "hero", sheets, 0);
-            EffectLifecycle.Result settled = EffectLifecycle.settle(v2Sheet, "hero", FOLDS);
-            assertTrue(settled.problems().isEmpty(), settled.problems().toString());
-            assertEquals(v1Sheet.path("effects").size(), v2Sheet.path("effects").size(), "uses left: " + (before - 1));
-            if (before == 2) assertEquals(1, DmCustomEffects.usesRemaining(v2Sheet, v2Sheet.path("effects").get(0)));
-        }
-        assertTrue(v2Sheet.path("effects").isEmpty());
-
-        ObjectNode kept = sheet();
-        ((ArrayNode) kept.path("effects")).add(fixtureCase("Blessing").path("v2").deepCopy());
-        ObjectNode remove = spendUse(kept, 2);
-        remove.putArray("operations").addObject().put("type", "removeEffect").put("holder", "hero").put("id", FIXTURE_ID)
-                .put("key", "Blessing").put("reason", "removed");
-        Map<String, ObjectNode> keptSheets = new LinkedHashMap<>();
-        keptSheets.put("hero", kept);
-        assertEquals(403, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(remove, "hero", keptSheets, 0)).status());
-        ObjectNode changed = spendUse(kept, 2);
-        ObjectNode apply = changed.putArray("operations").addObject().put("type", "applyEffect").put("holder", "hero").put("id", "own")
-                .put("source", "effect:" + FIXTURE_ID);
-        apply.putObject("effect").put("key", "Blessing").put("name", "Blessing").put("kind", "buff").put("duration", "manual").put("stacking", "replaceKey");
-        apply.putObject("params");
-        assertEquals(403, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(changed, "hero", keptSheets, 0)).status(),
-                "a rule cannot replace the protected effect");
     }
 
     /** A saved player sheet that changes or drops a v2 DM effect is refused as for v1 (DmEffectProtection), except at its rest expiry. */

@@ -77,31 +77,6 @@ class K9HostTest {
         assertFalse(SourceAutomation.isHostWatch(browser));
     }
 
-    /** Every pair of armor slots, Hope (0 to 2) and Armor marks (0 to 3), and a first save: the watch rule clears as v1 does. */
-    @Test
-    void lastLightEngineMatchesArmorFeatureRules() {
-        for (Slot from : Slot.values())
-            for (Slot to : Slot.values())
-                for (int fromHope = 0; fromHope <= 2; fromHope++)
-                    for (int toHope = 0; toHope <= 2; toHope++)
-                        for (int on = 0; on <= 3; on++) {
-                            String at = from + "/" + fromHope + " -> " + to + "/" + toHope + " armor " + on;
-                            ObjectNode v1Before = state(from, fromHope, on, false);
-                            ObjectNode v2Before = state(from, fromHope, on, true);
-                            ObjectNode v1 = state(to, toHope, on, false);
-                            ObjectNode v2 = state(to, toHope, on, true);
-                            ArmorFeatureRules.normalize(v1Before, v1);
-                            ArmorFeatureRules.normalize(v2Before, v2);
-                            EffectLifecycle.Result result = EffectLifecycle.watch(v2, v2Before, "a1", FOLDS);
-                            assertEquals(List.of(), result.problems(), at);
-                            assertEquals(v1.path("armorTrack").path("on").asInt(), v2.path("armorTrack").path("on").asInt(), at);
-                        }
-        // A new sheet (no stored previous) never clears, as v1.
-        ObjectNode fresh = state(Slot.WORN, 0, 2, true);
-        EffectLifecycle.watch(fresh, null, "a1", FOLDS);
-        assertEquals(2, fresh.path("armorTrack").path("on").asInt());
-    }
-
     // ---- Lunar Phases: the host stores the phase the browser's run applies ----
 
     @Test
@@ -176,17 +151,6 @@ class K9HostTest {
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> invite(invited("use", 101))).status());
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> invite(invited("fixed", 3))).status());
         assertEquals(2, invite(invited("fixed", null)).messages().getFirst().invite().invite().path("maxClaims").asInt());
-    }
-
-    @Test
-    void conjuredSteedsLimitMatchesV1ArcanaSageRules() {
-        ObjectNode definition = json("{'selectAmount':{'resource':'hope'},'benefitsPerAmount':true}");
-        for (int amount = 1; amount <= 3; amount++) {
-            ObjectNode sheet = json("{'hope':{'on':3,'slots':6}}");
-            ObjectNode resolved = ArcanaSageRules.selectAmount(definition, json("{'amount':" + amount + "}"), sheet);
-            // The v2 rule's limit for the same amount (the browser evaluates it; k9-witch-linked.test.ts runs it).
-            assertEquals(Math.max(0, amount - 1), resolved.path("chatBenefitLimit").asInt());
-        }
     }
 
     // ---- requiresSourceEffect (v1 activationId) ----

@@ -110,90 +110,9 @@ class AutomationBatchI4bTest {
         return copy;
     }
 
-    /** v1's host edit of a damageDice trigger, run through its own code. */
-    private static ObjectNode v1Edit(ObjectNode roll, String definition, List<Integer> dice, long seed, List<String> lines) {
-        ObjectNode request = MAPPER.createObjectNode();
-        request.set("expectedDice", roll.path("rolls").deepCopy());
-        ArrayNode selection = request.putArray("dice");
-        dice.forEach(selection::add);
-        OnlineSessionServer.editDamageDice(roll, json(definition), request, lines, MAX_DICE, new Random(seed));
-        return roll;
-    }
-
     private static String editOp(String operation, List<Integer> dice, boolean anyPool) {
         return "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"" + operation + "\",\"dice\":"
                 + dice + (anyPool ? ",\"anyPool\":true" : "") + "}";
-    }
-
-    @Test
-    void notGoodEnoughRerollsThePickedDamageDiceAsV1() {
-        SourceAutomation.V2 rules = rules(catalogAutomation("domain-cards.json", "not-good-enough", null));
-        String label = "Not Good Enough: reroll 1s and 2s";
-        for (long seed = 1; seed <= 20; seed++) {
-            List<String> v1Lines = new ArrayList<>();
-            ObjectNode v1 = v1Edit(damageRoll(), "{\"label\":\"" + label + "\",\"damageDice\":\"reroll\",\"damageDiceBelow\":3}", List.of(0, 2), seed, v1Lines);
-            AutomationBatch.Result v2 = apply(request(damageRoll(), "trigger-reroll", label, editOp("reroll", List.of(0, 2), false)),
-                    damageRoll(), rules, seed);
-            assertEquals(v1, withoutClaims(v2.postedRoll()), "seed " + seed);
-            // Documented wording difference: v1 "Rerolled damage die N" and "Damage total", v2 the generic "die" and "Roll total".
-            assertEquals(v1Lines.stream().map(line -> line.replace("damage die", "die").replace("Damage total", "Roll total")).toList(), v2.reports());
-        }
-    }
-
-    @Test
-    void manipulateMagicDoublesThePickedDieAsV1() {
-        SourceAutomation.V2 rules = rules(catalogAutomation("classes.json", "sorcerer-primal-origin-foundation", "Manipulate Magic"));
-        String label = "Manipulate Magic: double a die";
-        ObjectNode v1 = v1Edit(damageRoll(), "{\"label\":\"" + label + "\",\"damageDice\":\"double\"}", List.of(1), 1, new ArrayList<>());
-        AutomationBatch.Result v2 = apply(request(damageRoll(), "trigger-damage", label,
-                "{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"hero\",\"track\":\"stress\"}},\"amount\":1,\"before\":0,\"after\":1}",
-                editOp("double", List.of(1), false)), damageRoll(), rules, 1);
-        assertEquals(v1, withoutClaims(v2.postedRoll()));
-        assertEquals(24, v2.postedRoll().path("total").asInt());
-    }
-
-    @Test
-    void theLuckCharmRerollsAnyOtherDieAsV1AndRoutesTheHopeDieToADualityReroll() {
-        SourceAutomation.V2 rules = rules(charmAutomation());
-        String label = "Use foraged luck charm: reroll a die";
-        String definition = "{\"label\":\"" + label + "\",\"damageDice\":\"reroll\",\"rerollAnyDie\":true}";
-        // A subtracted die, a Combo Strike die and a damage die: v1's luck charm takes any of them.
-        for (var pick : List.of(Map.entry(attackRoll(), 2), Map.entry(damageRoll(), 4), Map.entry(damageRoll(), 0)))
-            for (long seed = 1; seed <= 10; seed++) {
-                ObjectNode roll = pick.getKey();
-                List<String> v1Lines = new ArrayList<>();
-                ObjectNode v1 = v1Edit(roll.deepCopy(), definition, List.of(pick.getValue()), seed, v1Lines);
-                AutomationBatch.Result v2 = apply(request(roll, "trigger-reroll", label, editOp("reroll", List.of(pick.getValue()), true)), roll, rules, seed);
-                assertEquals(v1, withoutClaims(v2.postedRoll()), roll.path("source").asText() + " die " + pick.getValue() + " seed " + seed);
-                assertEquals(v1Lines, v2.reports());
-            }
-        // The Hope die: v1 rerolls it as a die of the roll and recomputes the outcome; v2's Duality reroll ends with the same dice,
-        // total and outcome (only the breakdown note and report wording differ).
-        for (long seed = 1; seed <= 10; seed++) {
-            ObjectNode v1 = v1Edit(attackRoll(), definition, List.of(0), seed, new ArrayList<>());
-            AutomationBatch.Result v2 = apply(request(attackRoll(), "trigger-reroll", label,
-                    "{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"hope\"}"), attackRoll(), rules, seed);
-            assertEquals(v1.path("rolls"), v2.postedRoll().path("rolls"), "seed " + seed);
-            assertEquals(v1.path("total"), v2.postedRoll().path("total"));
-            assertEquals(v1.path("outcome"), v2.postedRoll().path("outcome"));
-        }
-    }
-
-    @Test
-    void weaponSpecialistRerollsThePoolsOnesAsV1() {
-        SourceAutomation.V2 rules = rules(catalogAutomation("classes.json", "warrior-call-of-the-slayer-specialization", "Weapon Specialist"));
-        for (long seed = 1; seed <= 20; seed++) {
-            ObjectNode v1 = attackRoll();
-            WarriorAutomation.rerollOnes(v1, "slayer-dice", MAX_DICE, new Random(seed), new ArrayList<>());
-            AutomationBatch.Result v2 = apply(request(attackRoll(), "trigger-reroll", "Reroll Slayer Dice showing 1",
-                    "{\"type\":\"use\",\"source\":\"f1\",\"counter\":\"source\",\"used\":1,\"max\":1,\"per\":\"longRest\"}",
-                    editOp("reroll", List.of(3, 5), false)), attackRoll(), rules, seed);
-            ObjectNode edited = withoutClaims(v2.postedRoll());
-            assertEquals(v1.path("rolls"), edited.path("rolls"), "seed " + seed);
-            assertEquals(v1.path("total"), edited.path("total"));
-            assertEquals(v1.path("breakdown").get(3).path("rolls"), edited.path("breakdown").get(3).path("rolls"));
-            assertEquals(v1.path("breakdown").get(3).path("total"), edited.path("breakdown").get(3).path("total"));
-        }
     }
 
     @Test

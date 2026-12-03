@@ -12,51 +12,9 @@ import java.util.UUID;
 final class SplendorActions {
     private SplendorActions() {}
 
-    static int heal(ObjectNode sheet, String resource, int amount) {
-        ObjectNode track = (ObjectNode) sheet.path(resource);
-        int before = track.path("on").asInt();
-        int floor = "hp".equals(resource) ? DeathMoves.hpHealingFloor(sheet) : 0;
-        track.put("on", Math.max(floor, before - amount));
-        return before - track.path("on").asInt();
-    }
-
     static boolean critical(JsonNode roll) {
         return roll != null && roll.path("rolls").path(0).asInt() > 0
                 && roll.path("rolls").path(0).equals(roll.path("rolls").path(1));
-    }
-
-    static boolean hopeful(JsonNode roll) {
-        return critical(roll) || roll != null && roll.path("rolls").path(0).asInt() > roll.path("rolls").path(1).asInt();
-    }
-
-    static Map<String, Integer> allocations(JsonNode input, String caster, Map<String, ObjectNode> eligible, int capacity) {
-        if (!input.isArray()) throw new IllegalArgumentException("Choose healing allocations.");
-        Map<String, Integer> result = new LinkedHashMap<>();
-        int total = 0;
-        for (JsonNode entry : input) {
-            String id = entry.path("actorId").asText();
-            JsonNode amount = entry.path("amount");
-            if (id.equals(caster) || !eligible.containsKey(id) || !amount.isInt() || amount.asInt() < 0
-                    || result.containsKey(id) || amount.asInt() > DeathMoves.recoverableHp(eligible.get(id)))
-                throw new IllegalArgumentException("Healing must target wounded allies and cannot exceed their recoverable HP.");
-            total = Math.addExact(total, amount.asInt());
-            if (total > capacity) throw new IllegalArgumentException("Not enough unmarked Stress for this healing.");
-            result.put(id, amount.asInt());
-        }
-        if (total < 1) throw new IllegalArgumentException("Allocate at least one HP of healing.");
-        return result;
-    }
-
-    static ObjectNode zoneEffect(ObjectNode sheet, String caster, String activation, int value) {
-        ObjectNode effect = sheet.objectNode().put("id", "zone-" + UUID.randomUUID())
-                .put("name", "Zone of Protection").put("kind", "buff").put("until", "manual")
-                .put("sourceActorId", caster).put("sourceKey", "card:Zone of Protection")
-                .put("protectionZone", true).put("activationId", activation)
-                .put("requiresSourceEffect", "Zone of Protection source")
-                .put("text", "Reduce damage by the shared Protection value; each use increases it.");
-        effect.putArray("mitigation").addObject().put("id", "protection").put("label", "Zone of Protection")
-                .put("reduce", value).put("defaultOn", true).put("protectionZone", true);
-        return effect;
     }
 
     static void preserveSave(ObjectNode saved, ObjectNode previous) {

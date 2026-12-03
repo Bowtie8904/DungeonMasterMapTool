@@ -240,41 +240,6 @@ class Z1HostTest {
     }
 
     @Test
-    void invisibilityGivesTheTargetTheCastersTokensAndTheLastSpentTokenEndsIt() throws Exception {
-        JsonNode cast = scenario("cast Invisibility on an ally");
-        Map<String, ObjectNode> sheets = start(cast);
-        commit(cast, sheets);
-        int tokens = cast.path("spellcast").asInt();
-        // v1 InvisibilityEffects.prepareCast: the caster's pool is its Spellcast total.
-        ObjectNode v1Caster = ally();
-        InvisibilityEffects.prepareCast(v1Caster, tokens);
-        assertEquals(v1Caster.path("resources").path("invisibility").asInt(), sheets.get("pc-1").path("resources").path("invisibility").asInt());
-        assertEquals(1, sheets.get("pc-1").path("stress").path("on").asInt());
-        ObjectNode target = sheets.get("pc-2");
-        assertEquals(List.of("Invisibility"), effectNames(target));
-        assertEquals("pc-1", target.path("effects").get(0).path("sourceActorId").asText());
-        assertEquals(tokens, target.path("resources").path("source:pc-1:invisibility").asInt());
-
-        JsonNode spend = scenario("spend the last Invisibility token");
-        Map<String, ObjectNode> recipient = start(spend);
-        commit(spend, recipient);
-        assertEquals(0, recipient.get("pc-1").path("resources").path("invisibility").asInt());
-        assertTrue(effectNames(recipient.get("pc-2")).isEmpty());
-        assertFalse(recipient.get("pc-2").path("resources").has("source:pc-1:invisibility"));
-        // A spend staged from a mirror the host has since lowered is refused.
-        Map<String, ObjectNode> stale = start(spend);
-        stale.get("pc-2").withObject("/resources").put("source:pc-1:invisibility", 0);
-        assertEquals(409, assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(spend.path("request"), "pc-2", stale, 0)).status());
-        // v1's roll transaction leaves the v2 option's tag alone (its batch spends the token).
-        Map<String, ObjectNode> v1Party = start(spend);
-        ObjectNode roll = MAPPER.createObjectNode().put("kind", "duality")
-                .put("source", "trait:Agility,action,option:effect:invisible:spend-token");
-        assertFalse(InvisibilityEffects.spendSelected(v1Party, "pc-2", roll));
-        assertEquals(1, v1Party.get("pc-1").path("resources").path("invisibility").asInt());
-    }
-
-    @Test
     void aSaveCannotAddRemoveOrChangeALinkedItem() throws Exception {
         JsonNode scenario = scenario("imbue the Enchanted Talisman");
         Map<String, ObjectNode> sheets = start(scenario);

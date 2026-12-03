@@ -59,33 +59,6 @@ class AutomationBatchJ1Test {
     }
 
     @Test
-    void batchesOfTheV2RuntimeLeaveTheSheetTheHostReadsAsV1sTransformation() throws Exception {
-        JsonNode scenarios = scenarios();
-        assertEquals(5, scenarios.size());
-        for (JsonNode scenario : scenarios) {
-            String name = scenario.path("name").asText();
-            ObjectNode sheet = (ObjectNode) scenario.path("start").deepCopy();
-            AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
-            assertEquals(scenario.path("expected").path("stressOn").asInt(), sheet.path("stress").path("on").asInt(), name + ": marked Stress");
-            assertEquals(scenario.path("expected").path("hopeOn").asInt(), sheet.path("hope").path("on").asInt(), name + ": Hope");
-            JsonNode stored = form(sheet);
-            assertTrue(stored != null, name + ": the form effect is stored");
-            assertEquals(scenario.path("expected").path("effectName").asText(), stored.path("name").asText(), name);
-            assertEquals("beastform", stored.path("group").asText(), name);
-            assertEquals("Beastform", stored.path("transformation").path("label").asText(), name);
-            // The replacement weapon is generated: not unequipped, no attachments, the character's own (RollIdentity).
-            assertEquals("effect", stored.path("weapon").path("generated").asText(), name + ": generated weapon");
-            assertEquals(form(scenario.path("v1")).path("weapon").path("damage").asText(), stored.path("weapon").path("damage").asText(), name);
-            List<String> v1Features = new java.util.ArrayList<>();
-            List<String> v2Features = new java.util.ArrayList<>();
-            form(scenario.path("v1")).path("features").forEach(feature -> v1Features.add(feature.path("name").asText()));
-            stored.path("features").forEach(feature -> v2Features.add(feature.path("name").asText()));
-            assertEquals(v1Features, v2Features, name + ": granted features");
-            assertEquals(totals(scenario.path("v1")), totals(sheet), name + ": host stat totals");
-        }
-    }
-
-    @Test
     void theHostDropsAV2FormAtTheLastHitPointAsItDropsAV1Beastform() throws Exception {
         JsonNode scenario = scenarios().get(0);
         ObjectNode sheet = (ObjectNode) scenario.path("start").deepCopy();

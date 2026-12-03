@@ -73,30 +73,6 @@ class Q3DataMigrationTest {
     }
 
     @Test
-    void migratedCharactersKeepTheirHostTotalsAndMatchTheBrowser(@TempDir Path folder) throws Exception {
-        JsonNode fixture = fixture();
-        HostCatalog.Snapshot snapshot = catalogs(folder, fixture.get("weaponCopy"));
-        assertTrue(SourceAutomation.of(fixture.get("weaponCopy").get("automation")).isV2());
-        int characters = 0;
-        for (JsonNode character : fixture.get("characters")) {
-            String name = character.get("name").asText();
-            JsonNode before = hostOutcome(hydrate(character.get("stored"), snapshot));
-            JsonNode after = hostOutcome(hydrate(character.get("migrated"), snapshot));
-            assertEquals(before, after, name + ": host totals before and after the migration");
-            assertEquals(0, after.path("problems").size(), name + ": " + after.path("problems"));
-            JsonNode browser = character.get("browser");
-            for (String field : List.of("evasion", "armorScore", "majorThreshold", "severeThreshold"))
-                assertEquals(browser.get(field).intValue(), after.path("derived").path(field).intValue(), name + " " + field);
-            assertEquals(browser.get("proficiency").intValue(), after.path("proficiency").intValue(), name + " proficiency");
-            assertEquals(browser.get("loadoutMax").intValue(), after.path("loadoutMax").intValue(), name + " loadoutMax");
-            for (var trait : (Iterable<java.util.Map.Entry<String, JsonNode>>) after.path("traits")::fields)
-                assertEquals(browser.get("trait." + trait.getKey()).intValue(), trait.getValue().intValue(), name + " " + trait.getKey());
-            characters++;
-        }
-        assertEquals(3, characters);
-    }
-
-    @Test
     void theHostKeepsEveryConvertedEffectInstance(@TempDir Path folder) throws Exception {
         JsonNode fixture = fixture();
         HostCatalog.Snapshot snapshot = catalogs(folder, fixture.get("weaponCopy"));
@@ -121,26 +97,5 @@ class Q3DataMigrationTest {
         assertNotNull(manual);
         assertFalse(manual.has("modifiers"), "a converted Manual override has no v1 modifiers");
         assertEquals(1, manual.path("manualChanges").path("evasion").intValue());
-    }
-    /**
-     * Task Z3: a Seraph with held v1 Prayer Dice: the host keeps the migrated v2 die effects as migrated, each a valid v2 source with its
-     * saved bindings, and the migration leaves the host totals unchanged.
-     */
-    @Test
-    void theHostKeepsMigratedPrayerDiceAsValidV2Dice(@TempDir Path folder) throws Exception {
-        JsonNode fixture = fixture();
-        HostCatalog.Snapshot snapshot = catalogs(folder, fixture.get("weaponCopy"));
-        JsonNode seraph = fixture.get("seraph");
-        ObjectNode sheet = hydrate(seraph.get("migrated"), snapshot);
-        assertEquals(seraph.get("migrated").get("effects"), sheet.get("effects"));
-        assertEquals(hostOutcome(hydrate(seraph.get("stored"), snapshot)), hostOutcome(sheet));
-        int dice = 0;
-        for (JsonNode effect : sheet.get("effects")) {
-            assertEquals("Prayer Dice", effect.path("key").asText(), effect.toString());
-            assertTrue(SourceAutomation.of(effect.get("automation")).validate("classes", effect.path("name").asText(),
-                    SourceAutomation.paramTypes(effect)).valid(), effect.toString());
-            dice++;
-        }
-        assertEquals(2, dice);
     }
 }

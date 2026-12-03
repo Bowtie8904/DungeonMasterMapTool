@@ -121,43 +121,8 @@ class CompanionLifecycleJ2Test {
     }
 
     @Test
-    void theHostReadsAV2CompanionDeclarationAsTheV1One() throws Exception {
-        ObjectNode v1 = v1Sheet(), v2 = v2Sheet();
-        JsonNode one = CompanionDeclarations.rules(v1), two = CompanionDeclarations.rules(v2);
-        assertFalse(CompanionDeclarations.isV2(one));
-        assertTrue(CompanionDeclarations.isV2(two));
-        for (String field : List.of("evasion", "stress", "maxStress", "damage", "range", "dice", "ranges"))
-            assertEquals(one.get(field), two.get(field), field);
-        for (int i = 0; i < 2; i++) {
-            ObjectNode sheet = i == 0 ? v1 : v2;
-            assertTrue(CompanionDeclarations.available(sheet));
-            assertEquals(0, CompanionDeclarations.training(sheet, "armored"));
-            assertFalse(CompanionDeclarations.trainedCapability(sheet, "armored"));
-            ArrayNode training = sheet.withObject("/companion").withArray("training");
-            training.removeAll();
-            training.addObject().put("id", "armored");
-            training.addObject().put("id", "bonded");
-            training.addObject().put("id", "aware");
-            training.addObject().put("id", "aware");
-            assertEquals(2, CompanionDeclarations.training(sheet, "aware"));
-            assertTrue(CompanionDeclarations.trainedCapability(sheet, "armored"));
-            assertTrue(CompanionDeclarations.trainedCapability(sheet, "rescue"));
-            sheet.withObject("/companion/stress").put("on", 3);
-            assertFalse(CompanionDeclarations.available(sheet));
-        }
-        // Expert and Advanced Training count the same whichever version declares them.
-        assertEquals(CompanionDeclarations.trainingCount(MAPPER.readTree("{\"companionTraining\":2}")),
-                CompanionDeclarations.trainingCount(MAPPER.readTree("""
-                        {"rules":[{"id":"companion-training","trigger":{"type":"passive"},"steps":[{"type":"companionTraining","count":2}]}]}
-                        """)));
-        assertNull(CompanionDeclarations.of(MAPPER.readTree("""
-                {"rules":[{"id":"c","trigger":{"type":"passive"},"condition":true,"steps":[{"type":"companion"}]}]}
-                """)));
-    }
-
-    @Test
     void theSharedCompanionWeaponAndTheBondedDamageCheckReadAV2Companion() throws Exception {
-        for (ObjectNode sheet : List.of(v1Sheet(), v2Sheet())) {
+        for (ObjectNode sheet : List.of(v2Sheet())) {
             List<JsonNode> weapons = ChatCards.entries(sheet, "weapon");
             assertEquals(1, weapons.stream().filter(weapon -> "companion".equals(weapon.path("generated").asText())).count());
             ObjectNode before = sheet.deepCopy();
@@ -175,23 +140,4 @@ class CompanionLifecycleJ2Test {
         }
     }
 
-    @Test
-    void aTrainedV2OptionFoldsItsModifiersOnTheHostAsTheV1OptionDoes() throws Exception {
-        ObjectNode v1 = v1Sheet(), v2 = v2Sheet();
-        // The same Evasion bonus on a trained option: a v1 modifier, or a v2 modify step of the option's own source.
-        ((ObjectNode) CompanionDeclarations.rules(v1).path("options").get(0)).set("automation",
-                MAPPER.readTree("{\"modifiers\":[{\"stat\":\"evasion\",\"value\":1}]}"));
-        ((ObjectNode) CompanionDeclarations.rules(v2).path("options").get(0)).set("automation", MAPPER.readTree("""
-                {"rules":[{"id":"sharp","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]}]}
-                """));
-        double untrained = CharacterSheetRules.browserRules(v1, 0, Set.of()).evasion();
-        assertEquals(untrained, CharacterSheetRules.browserRules(v2, 0, Set.of()).evasion());
-        for (ObjectNode sheet : List.of(v1, v2)) {
-            ArrayNode training = sheet.withObject("/companion").withArray("training");
-            training.removeAll();
-            training.addObject().put("id", "intelligent").put("experience", 0);
-        }
-        assertEquals(untrained + 1, CharacterSheetRules.browserRules(v1, 0, Set.of()).evasion());
-        assertEquals(untrained + 1, CharacterSheetRules.browserRules(v2, 0, Set.of()).evasion());
-    }
 }

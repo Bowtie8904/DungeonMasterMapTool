@@ -56,16 +56,9 @@ final class RollIdentity {
                 String range = found.path("range").asText("");
                 String damageType = found.path("damageType").asText("");
                 SourceAutomation automation = SourceAutomation.of(found.path("automation"));
-                if (profile != null && automation.isV1())
-                    for (JsonNode alternate : automation.v1().path("alternateProfiles"))
-                        if (profile.equals(alternate.path("label").asText())) {
-                            range = alternate.path("range").asText(range);
-                            if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
-                            break;
-                        }
                 // Task R2: a v2 weapon's alternate profiles are its passive weaponProfile steps (read on the stored copy, which
                 // hydration keeps equal to a v2 catalog copy). A profile whose source cannot run (no instance ID yet, invalid)
-                // leaves the base statistics, as the browser does.
+                // leaves the base statistics, as the browser does; so does a v1 weapon (task M3: its profiles are no longer read).
                 if (profile != null && automation.isV2() && found.path("instanceId").isTextual()) {
                     PassiveStatFold fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
                     String key = fold.sourceKey(found.get("automation"));

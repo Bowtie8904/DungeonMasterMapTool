@@ -49,17 +49,14 @@ final class PairedEquipment {
                 for (ObjectNode row : rows(sheet, field)) {
                     if (!matches(row, weapon, "weapons") || row.has("generated")) continue;
                     row.set("pairedItem", weapon.get("pairedItem"));
-                    // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
-                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2()) {
-                        if (dmmt.online.automation.SourceAutomation.of(weapon.path("automation")).isV2()) {
-                            // Task G3g: a v2 catalog weapon carries its own rules (the tokenLight rule included), never the v1 keys.
-                            if (carriesOnlyCatalogLight(row.path("automation"), weapon.path("automation")))
-                                row.set("automation", weapon.path("automation").deepCopy());
-                        } else
-                            for (String key : List.of("tokenLight", "tokenLightSettings"))
-                                if (weapon.path("automation").has(key) && !row.path("automation").has(key))
-                                    row.withObject("/automation").set(key, weapon.path("automation").get(key).deepCopy());
-                    }
+                    // Task G3g: a v2 catalog weapon carries its own rules (the tokenLight rule included). A paired row still
+                    // holding only v1 light keys the catalog's step repeats takes the catalog copy (its one-time conversion);
+                    // task M3: a v1 catalog weapon's light keys are no longer copied, and any other v1 row stays as it is (the
+                    // light code reports it).
+                    if (!dmmt.online.automation.SourceAutomation.of(row.path("automation")).isV2()
+                            && dmmt.online.automation.SourceAutomation.of(weapon.path("automation")).isV2()
+                            && carriesOnlyCatalogLight(row.path("automation"), weapon.path("automation")))
+                        row.set("automation", weapon.path("automation").deepCopy());
                     if (left > 0) { remove(sheet, field, row); left--; }
                 }
             }

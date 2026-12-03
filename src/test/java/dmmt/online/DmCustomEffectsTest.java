@@ -21,25 +21,6 @@ class DmCustomEffectsTest {
     }
 
     @Test
-    void buildsIndependentManagedInstancesAndConsumesOnlyTheSelectedInstance() {
-        // The v1 instance (still loaded from saves; the host creates v2 ones since task K6, DmCustomEffectsV2Test).
-        ObjectNode first = DmCustomEffects.createV1(definition());
-        ObjectNode second = DmCustomEffects.createV1(definition());
-        assertNotEquals(DmCustomEffects.create(definition()).path("id"), DmCustomEffects.create(definition()).path("id"));
-        assertNotEquals(first.path("id"), second.path("id"));
-        assertTrue(first.path("rollOptions").get(0).path("hostOwned").asBoolean());
-        ObjectNode sheet = mapper.createObjectNode();
-        sheet.putArray("effects").add(first).add(second);
-        DmCustomEffects.consume(sheet, Set.of(first.path("id").asText()));
-        assertEquals(1, first.path("dmUsesRemaining").asInt());
-        assertEquals(2, second.path("dmUsesRemaining").asInt());
-        DmCustomEffects.consume(sheet, Set.of(first.path("id").asText()));
-        assertEquals(1, sheet.path("effects").size());
-        assertEquals(second.path("id"), sheet.path("effects").get(0).path("id"));
-        assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.consume(sheet, Set.of(first.path("id").asText())));
-    }
-
-    @Test
     void rejectsUnsupportedOrInvalidDefinitions() {
         ObjectNode badDice = definition();
         ((ObjectNode) badDice.path("parts").get(0)).put("dice", "1d999");
@@ -84,26 +65,17 @@ class DmCustomEffectsTest {
     }
 
     @Test
-    void createsPassivePenaltyDiceAndRejectsMalformedDice() {
+    void refusesPenaltyDiceVisiblyAndRejectsMalformedDice() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Hex").put("kind", "debuff");
         ObjectNode part = definition.putArray("parts").addObject().put("type", "roll")
                 .put("target", "attack").put("value", -1).put("dice", "-d6");
-        var modifier = DmCustomEffects.create(definition).path("modifiers").get(0);
+        // The v1 instance still reads the preset; task M3: the host no longer stores it, and v2 has no subtracted dice.
+        var modifier = DmCustomEffects.createV1(definition).path("modifiers").get(0);
         assertEquals(-1, modifier.path("value").asInt());
         assertEquals("-1d6", modifier.path("dice").asText());
+        IllegalArgumentException refused = assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
+        org.junit.jupiter.api.Assertions.assertTrue(refused.getMessage().contains("penalty dice"), refused.getMessage());
         part.put("dice", "1d6+100");
         assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
-    }
-
-    @Test
-    void matchesRollTriggersOnlyForTheRightRollKind() {
-        ObjectNode sheet = mapper.createObjectNode();
-        sheet.putArray("effects").addObject().put("id", "action").put("dmManaged", true)
-                .put("dmUsesRemaining", 1).put("dmConsumeOnRoll", "action");
-        sheet.withArray("effects").addObject().put("id", "damage").put("dmManaged", true)
-                .put("dmUsesRemaining", 1).put("dmConsumeOnRoll", "damage");
-        assertEquals(Set.of("action"), DmCustomEffects.matchingRolls(sheet, List.of("action", "damage"), true));
-        assertEquals(Set.of("damage"), DmCustomEffects.matchingRolls(sheet, List.of("action", "damage"), false));
-        assertTrue(DmCustomEffects.matchingRolls(sheet, List.of("action"), false).isEmpty());
     }
 }

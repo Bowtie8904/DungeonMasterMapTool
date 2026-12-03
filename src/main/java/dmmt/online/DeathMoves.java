@@ -37,8 +37,7 @@ final class DeathMoves {
     record Counter(String instance, String sourceKind, String sourceName, String id, int max, String per) { }
 
     /**
-     * Task RD4: the death-move source of a row, read from its automation copy: v1's {@code automation.deathMove}, or a v2 source's
-     * death-move declaration ({@code deathMove {kind, moves?, bonus?, counter?}} in an unconditional passive rule), or null. A v2 copy
+     * Task RD4: the death-move source of a row, read from its automation copy: a v2 source's death-move declaration ({@code deathMove {kind, moves?, bonus?, counter?}} in an unconditional passive rule), or null. A v2 copy
      * the host cannot validate is left out (death is never blocked by one source): its problem is added to {@code problems}, which
      * the death-move options show. {@code instance} and {@code sourceKind} identify the source's saved automation state for its
      * counter; a row without an instance ID (a sheet saved before it had one) keeps its use in v1's {@code usage}.
@@ -46,7 +45,11 @@ final class DeathMoves {
     static Source source(String key, String name, JsonNode copy, JsonNode entry, String category, String instance, String sourceKind,
                          List<String> problems) {
         SourceAutomation automation = SourceAutomation.of(copy);
-        if (automation.isV1()) return automation.v1().path("deathMove").isObject() ? new Source(key, name, automation.v1(), entry) : null;
+        // Task M3: a v1 copy is no longer read; like an invalid v2 copy it is left out with its problem (death is never blocked).
+        if (automation.isLegacy() && automation.raw().has("deathMove")) {
+            problems.add(name + " is left out of the death moves: " + SourceAutomation.legacyProblem(name));
+            return null;
+        }
         if (!automation.isV2() || !declaresDeathMove(automation.raw())) return null;
         SourceAutomation.V2 v2;
         try {
