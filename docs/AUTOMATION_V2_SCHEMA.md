@@ -22,9 +22,13 @@ The product-level design decisions and dependency-ordered backlog remain in
 - JSON text loading rejects duplicate keys, including escaped spellings of the same key. Errors throw `CatalogValidationError` with `diagnostics[] {path, code, message, category?, entryId?, entryName?}`. `path` is an RFC 6901 JSON Pointer; expression errors additionally identify a 1-based column. No coercion, automatic defaults, dropped properties or partial converted result are returned.
 - The envelope is `{format: "dmmap-daggerheart", version: 2, category, label?, entries, templates?}`. Categories remain the nine existing categories; subclasses remain entries in `classes`. Entry `id` and `name`, nested `features[]`/`spells[]` names, and all their explicit `automation` positions are checked.
 - Automation, steps, triggers, templates, expressions and handler signatures are closed shapes: unknown fields are errors. Non-automation catalog/entry metadata remains opaque JSON and is preserved, including artwork, category statistics, legacy `_catalogFeatureId` identities and `_editorOriginal` snapshots written by the removed catalog editor. Arbitrary metadata containing an `automation` key is **not** an executable source. This schema is not a replacement for all category-specific content validation.
-- Do not feed the result to the legacy `engine.ts`, sheet persistence or host catalog loader. v2 sources run only through the task C runtime ([Runtime](#runtime)); D1's sheet surfaces ([Sheet UI surfaces](#sheet-ui-surfaces)) hand staged results to an injected commit callback, while host commits use the G1 batch contract below. Saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E).
+- v2 sources run only through the task C runtime ([Runtime](#runtime)); D1's sheet surfaces ([Sheet UI surfaces](#sheet-ui-surfaces)) hand staged results to an injected commit callback, while host commits use the G1 batch contract below. Saved generic state is described under [Persisted automation state](#persisted-automation-state); the legacy catalog editor has been removed (task E).
 
 ### Incremental v1/v2 coexistence
+
+> **Status after task M.** Coexistence was the migration mechanism. Every maintained envelope is now `version: 2`; a
+> version-1 envelope can only come from an external catalog and is converted on load (see the status note under
+> [Live catalog loading](#live-catalog-loading-r1)).
 
 The envelope version identifies the catalog migration boundary; automation is discriminated per
 explicit source. An automation object with its own `rules` property is v2. Any other automation
@@ -45,6 +49,14 @@ after the final source has migrated. Task C's runtime runs v2 sources on a sheet
 the G1 batch path.
 
 ### Live catalog loading (R1)
+
+> **Status after task M.** This section records the R1 mixed loader. Since M2/M3 the maintained catalogs are `version: 2`,
+> `engine.ts` and every other v1 interpreter are gone, and on-load conversion is live in both the browser and the host: a
+> v1 source of an external catalog or saved sheet is converted when it loads (`loadCompendiumFile` converts by default),
+> and a source that cannot convert is kept verbatim, **runs nowhere** and reports a `v1-source` diagnostic (the sheet row
+> shows `UNCONVERTED_AUTOMATION`; the host throws `SourceAutomation.legacyProblem`). The "routing", "no on-load conversion"
+> and "v1 engine" statements below describe R1 and no longer apply. User-facing description:
+> [Old (version-1) catalogs and saved data](DAGGERHEART_DATA.md#old-version-1-catalogs-and-saved-data).
 
 Since task R1 the browser reads every compendium category through the mixed loader:
 `fetchCompendiumCategory` (`web\src\daggerheart\compendium.ts`) passes each downloaded file to
@@ -107,7 +119,7 @@ save, a render or a roll.
 
 **Browser/host decision: the converted copy is persisted, and only where the host reads the stored copy.** The host has
 no v1 converter. A conversion the host never sees would run one source as v2 in the browser and as v1 on the host, which
-is why R1 kept on-load conversion off. Q1 therefore converts only rows the host reads through the stored copy in every
+is why R1 kept on-load conversion off until the v1 host paths were retired. Q1 therefore converts only rows the host reads through the stored copy in every
 scope. For such a row, its totals read the row (`SourceAutomation.of`), and its action-scope lookup
 (`HostCatalog.Snapshot.automation`, `SourceAutomation.resolve`) falls back to the row, because no catalog indexes the name.
 The converted row is saved with the sheet by the load's own first save: a loaded sheet that differs from the stored one
@@ -1278,7 +1290,7 @@ domain card and takes no declared cost (v1 pays only the source's uses).
 **Differences from v1.** Mass Disguise reports "spent 1 Stress", "started the countdown Mass Disguise — <name> (8)" and the guidance line
 instead of v1's one combined line. Night Terror's amount dialog shows a prompt instead of v1's guidance paragraph and does not poll the
 live Fear pool (the host checks the live pool, as v1's); with no Fear stolen its "remaining" line shows the Fear the sheet read. The v1 special card paths (host
-`SpecialCardActions`, browser `special-card-view.ts`) are kept for v1 sources until task M.
+`SpecialCardActions`, browser `special-card-view.ts`) were retired with the v1 interpreter in task M.
 
 ### Chat claims (G3b2)
 
@@ -1475,7 +1487,7 @@ exactly one roll option with `deathrun: true` (`roll: "damage"`, `weapon: "any"`
 v1 Deathrun sources (homebrew v1 catalogs, stored v1 copies, Copycat borrows, and effects active when a sheet updates)
 keep running on the v1 browser and host paths (`BoneValorRules`, the `deathrun` branches of the host-owned card roll and
 the save guard, the dialog die selector, the chat "Continue Deathrun", `deathrunProficiency`), which read only v1 fields
-and never run for a v2 source; task M retires them with the rest of v1.
+and never ran for a v2 source, were retired with the rest of v1 in task M.
 
 **Differences from v1.** The continuation is a chat button on the latest result with a die choice, instead of reopening
 the weapon damage dialog with a die selector (that dialog no longer offers the run once it has rolled; the choice has no
@@ -1654,8 +1666,8 @@ Copycat and Witch fields instead of it), else `v1-ambiguous`. v1 never summons f
 only blocks the row), so it rejects there. The Summoner subclass entries convert but stay v1 in the maintained catalogs
 (`HELD_BACK` in `rewrite-catalogs.ts`): they bind the circle pools, which only the `summoner` class entry shares, and that entry
 stays v1 until its `distributeHope` converts (K); a v2 binder of a pool no v2 source shares cannot spend or gain it (N1). Task K7 converted
-it and released them (see [Host-linked actors (K7)](#host-linked-actors-k7)). v1
-Summoner sources keep running on the v1 engine (`summonCircles`, `summonEntities`, the view's summon dialog) until task M.
+it and released them (see [Host-linked actors (K7)](#host-linked-actors-k7)). the v1
+Summoner paths (`summonCircles`, `summonEntities`, the view's summon dialog) were retired in task M.
 
 **Differences from v1.** The summon's pool changes and the entity reactions commit as runs of the sources that count the
 entities (one atomic batch), where v1 wrote the circles from the summoning action. On a mixed sheet v1's own summon dialog counts
@@ -1806,7 +1818,7 @@ Vitality marks its card `permanentlyVaulted` (v1 recognized a used Vitality by t
 effect to a sheet that has the benefits but no marked effect (double thresholds, double slot removal). The v2 effect carries no `vitality` marker, so
 v1's Vitality save checks and removal markers do not apply to it; removing it in edit mode reverses its recorded grants (`removePermanentEffect`) and,
 as nothing records the benefits, the card stays vaulted and its action is available again only to a fixed testing loadout. The v1 paths (`sorcerer.ts`, `view.ts`'s Codex swap, the host's `vaultSource` and
-`SpecialCardActions`) stay for v1 sources until task M.
+`SpecialCardActions`) were retired in task M.
 
 **Pilot pattern.** A workflow that moves a card is one `moveCard` step with the primitives around it, not a handler. Reuse fixtures in
 `j4-card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
@@ -1900,8 +1912,7 @@ summon and special-card fields...) reject beside them, as does `assumeBeastform`
 path). Without steps of the action's own, the rule has `presentation.explicitReport` (v1 logs no line for the form effect it adds or
 replaces). An authored effect converts `beastform` to `transformation {label: "Beastform"}`, `weapon` (no automation; `generated` is
 dropped) and `features` (each its own source; their `damage`/`damageTypeChoice` reject, as v1 reads damage rules only from weapons
-and effects; on a Beastform effect, what a feature's action applies is linked to the effect as above). v1 sources keep running on
-druid.ts until task M; `freeBeastformItem` also reads a v2 item's `formWaiver`, and `catalogBeastforms` a v2 class catalog's forms.
+and effects; on a Beastform effect, what a feature's action applies is linked to the effect as above). the v1 druid.ts paths were retired in task M; `freeBeastformItem` also reads a v2 item's `formWaiver`, and `catalogBeastforms` a v2 class catalog's forms.
 
 **Parity.** `j1-transform.test.ts` runs v1's `buildBeastform`, `transformBeastform`, `assumeBeastform`, `freeBeastformItem` and
 `actionBlocker` on the same Druid sheets: the composed effect equals `convertV1Effect` of v1's effect plus its converted weapon and
@@ -1999,8 +2010,8 @@ transaction of the change) is what `LinkedGrants` reads. The browser half is spe
   (Conjured Steeds).
 - `EffectDef.earthAuraGrant` (never authored): a host-applied watch rule of the Earth aura feature could apply and remove a
   grant whose `linked` is the Earth - Strength effect, but `DruidEffects.synchronizeEarth` already serves the v2 aura and
-  channel effects (I7) by name and would grant twice; it converts with that catalog change when the host's v1 reads are retired
-  (M).
+  channel effects (I7) by name and would grant twice; it converts with that catalog change now that the host's v1 reads are retired
+  (M3).
 
 ### Splendor workflow (K3)
 
@@ -2658,7 +2669,7 @@ action) with a "Familiar Bond" that grants training and intercepts.
 **Differences from v1.** None in mechanics or reports for the maintained entries. A v2 option's `stat: "hope"` adds `value` slots
 (v1 always one, and only for its ID). An `effect` requiring the companion also ends on the host (v1's host did not read the field).
 `OnlineSessionServer`'s weapon-range read of a v2 companion skips a source whose v2 automation is invalid. The v1 companion page,
-creation and level-up code stays (it now reads either declaration) until task M.
+creation and level-up code was retired in task M.
 ### Remaining mitigation options (L2b)
 
 Built on L1's declarations and L2a's consequences: the damage resolution still reads a `damage.before` rule's steps itself, nothing
@@ -3005,7 +3016,7 @@ duality roll with a claim marker, not a reaction, with valid Hope and Fear dice,
 not yet claimed, with Hope and not critical (a critical's Stress clearing has no alternative, as in v1). It sets `rewardClaimed` on
 the roll, which the batch's transaction saves and broadcasts with the rule's other changes, so the claim and the reward commit or
 fail together, and a standard claim afterwards (or another alternative) is refused (400, "already claimed"). The rule's condition
-stays with the client, under the roll trust boundary. `/api/roll-reward` keeps its v1 `reward` values for v1 sources until task M.
+stays with the client, under the roll trust boundary. `/api/roll-reward` reads v2 sources only (task M3).
 
 **Converter.** `hopeReward {removeFear | favor | resource, amount, roll}` becomes one alternative reward rule. Its trigger is
 `on: <roll>` (`rollTarget`), its condition v1's gate (`!event.roll.critical`, and for Favor and Fear also `!event.roll.successKnown
@@ -3270,7 +3281,7 @@ name (`convertV1Automation`'s `sourceName`) and rejects another category, a non-
 `partyDowntimeGrant` in a definition is `v1-unsupported` (the host-written copy). Parity: `j5-mutagens.test.ts` and
 `k4-party-downtime.test.ts` against the v1 originals (the rest, its order, the host copy), `AutomationBatchJ5Test`,
 `OnlineSessionServerTest.aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest` and `K4HostTest` (grant, copies, removal, v1's
-`synchronizeDowntime` leaving a v2 sheet alone; it retires with v1 in task M).
+`synchronizeDowntime` leaving a v2 sheet alone; it was retired with v1 in task M).
 
 **Accepted differences.** The Mutagens report line lists each step (`spent 1 HP, gained Mutagens, gained Ironskin, ...`) where v1 gave
 one line; the dialog asks for the traits and benefits without v1's default Agility/Strength (nothing is pre-selected); the benefits
@@ -3414,7 +3425,7 @@ source or rule that does not declare the step, a v2 creation declaration);
 `OnlineSessionServerTest.shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave` commits the batch over HTTP,
 then hydrates and saves the sheet back unchanged and keeps the replaced ancestry. Reuse fixture: "Mask of Many Faces" (an item that wears
 the first feature of any other served ancestry). No v1 test is pinned (no v1 endpoint serves the Shapeshifter). The v1 paths (view.ts's
-ancestry button, rest.ts's `ancestryChoice` pick, `ancestry-choice.ts`) stay for v1 sources until task M.
+ancestry button, rest.ts's `ancestryChoice` pick, `ancestry-choice.ts`) were retired in task M.
 
 ### Resets and rest-coupled state (RD3)
 
@@ -3481,7 +3492,7 @@ line, and only a local resource whose value changes is saved.
   own, and a v2 source's saved counters of those periods. **Proposed reusable extension:** a step `refreshUses {through: "short" | "long"}` whose
   operation resets the counters of those periods of every source (v2 `counters`, the legacy `usage` map while it exists, the acting source's own
   counters kept), applied by the browser commit and by `AutomationBatch` (`SavedAutomationState.resetCounters` is the host's twin), with its
-  report line "refreshed N limited feature uses as if after a <long|short> rest". The v1 path stays until then.
+  report line "refreshed N limited feature uses as if after a <long|short> rest". The v1 path was retired in task M.
 - `Automation.restReroll` (Duneborne's Oasis). The reroll is an after-rest chat button (v1 `/api/feature-action {restDie}`) that rewrites a posted
   public short-rest report (the die's value, the line of the report, the resting ally's track) and spends the use. **Proposed extension:** a
   rest report is a chat card with rule-visible dice (`restDice`), and a chat-triggered rule `{type: "event", event: "rest.reported"}` (optional,
