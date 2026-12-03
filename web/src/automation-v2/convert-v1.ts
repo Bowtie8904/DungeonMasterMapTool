@@ -1,5 +1,5 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
-import { CATEGORIES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
+import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
   type EffectFeature, type EffectWeapon, type FormFeature, type FormStep,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
@@ -235,6 +235,8 @@ class SourceConverter {
   private readonly counters: Step[] = [];
   private readonly ids = new Set<string>();
   private sourceLimit = false;
+  /** Task RD4: the kind of the source's v1 `deathMove` (its death-move actions and Life Ward's ward read it). */
+  private deathKind?: string;
   /** Task K1: the source gives Evasion when its character helps with Hope (v1 `helpAllyEvasion`), which spends its source use. */
   private helpEvasion = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
@@ -307,7 +309,9 @@ class SourceConverter {
       // Task RD1.
       'rest',
       // Task K9: the Lunar Phases effects the witchAction lunarRoll/lunarAdvance actions apply.
-      'lunarPhases']);
+      'lunarPhases',
+      // Task RD4.
+      'deathMove']);
     const result: Automation = { rules: [] };
     if (input.lunarPhases !== undefined) this.lunarPhases = this.lunarPhaseList(input.lunarPhases, `${path}/lunarPhases`);
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
@@ -555,6 +559,10 @@ class SourceConverter {
     if (input.uses !== undefined) {
       this.limit(input.uses, `${path}/uses`, 'source');
       this.sourceLimit = true;
+    }
+    if (input.deathMove !== undefined) {
+      const declaration = this.deathMoveDeclaration(input, `${path}/deathMove`);
+      if (declaration) result.rules.push(declaration);
     }
     if (input.usesOverrides !== undefined) result.rules.push(usesOverrides(input.usesOverrides, `${path}/usesOverrides`));
     result.rules.push(...this.helpDeclarations(input, path));
@@ -1782,14 +1790,26 @@ class SourceConverter {
     // recorded deltas); never authored. A stored instance converts with convertV1EffectInstance.
     if (isObject(value)) for (const field of INSTANCE_FIELDS) if (value[field] !== undefined)
       reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
+    // Task RD4: v1's host writes these on the Unconscious and Spectral Form effects its death moves create (DeathMoves), which stay
+    // code-owned core state; a source never authors them.
+    if (isObject(value)) for (const field of ['unconsciousHp', 'spectralHp', 'phaseMovement']) if (value[field] !== undefined)
+      reject(pointer(path, field), 'v1-unsupported', `${field} is written by the host on the effect its death move creates; a source never authors it, so remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource',
-      'requiresSourceEffect', ...LIFECYCLE_FIELDS]);
+      'requiresSourceEffect', 'lifeWard', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
+    // Task RD4: a Life Ward (v1 `lifeWard`), which v1's host gives only from its Life Ward source's targeted action.
+    const ward = input.lifeWard !== undefined && flag(input.lifeWard, `${path}/lifeWard`);
+    if (input.lifeWard !== undefined && !ward) reject(`${path}/lifeWard`, 'v1-ambiguous', 'lifeWard is only read when true; remove it');
+    if (ward && (this.deathKind !== 'lifeWard' || !this.hostRun))
+      reject(`${path}/lifeWard`, 'v1-ambiguous', 'v1\'s host gives a Life Ward only from the targeted action of a source whose deathMove kind is lifeWard; remove lifeWard');
+    if (ward && (input.unique !== undefined || input.group !== undefined || input.exclusiveSource !== undefined))
+      reject(`${path}/lifeWard`, 'v1-ambiguous', 'v1\'s host replaces a Life Ward by its caster, whatever unique, group or exclusiveSource say; remove them');
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
-      stacking: this.exclusive(input, path) ? 'replaceSourceEverywhere' : this.stacking(input, path) };
+      // v1's host removes the caster's Life Wards from every character before it gives one (removeLifeWards).
+      stacking: ward || this.exclusive(input, path) ? 'replaceSourceEverywhere' : this.stacking(input, path) };
     // Task K9: v1's host reads requiresSourceEffect only on a chat benefit's effect (it stamps the caster's current effect of that
     // name when it posts the invitation, and removes the claimed effect once that instance is gone). Elsewhere the effect would carry
     // no activation and v1 would remove it on the next save.
@@ -1865,6 +1885,11 @@ class SourceConverter {
     if (input.blocksMovement !== undefined && flag(input.blocksMovement, `${path}/blocksMovement`)) {
       converted ??= { rules: [] };
       converted.rules.push({ id: 'blocks-movement', trigger: { type: 'passive' }, steps: [{ type: 'tokenMovement', blocked: true }] });
+    }
+    // Task RD4: the ward's death-move declaration, which the host's death resolution reads from the held instance.
+    if (ward) {
+      converted ??= { rules: [] };
+      converted.rules.push({ id: 'life-ward', trigger: { type: 'passive' }, steps: [{ type: 'deathMove', kind: 'lifeWard' }] });
     }
     if (converted) effect.automation = converted;
     // Task J1: a replacement weapon, granted features and the transformation marker (v1 `weapon`, `features`, `beastform`).
@@ -2848,6 +2873,10 @@ class SourceConverter {
     if (kind === 'action' && isObject(value) && value.helpAlly !== undefined) return this.helpAction(value, path);
     if (kind === 'action' && isObject(value) && (value.witchAction === 'lunarRoll' || value.witchAction === 'lunarAdvance'))
       return this.lunarAction(value, path);
+    // Task RD4: v1's sheet routes a death-move action to the death-move dialog before it reads any other field.
+    if (kind === 'action' && isObject(value) && value.deathMove !== undefined) return this.deathMoveAction(value, path);
+    if (kind !== 'action' && isObject(value) && value.deathMove !== undefined)
+      reject(`${path}/deathMove`, 'v1-ambiguous', 'v1 reads deathMove only on a sheet action; remove it');
     const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges', 'downtime',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
@@ -2874,7 +2903,9 @@ class SourceConverter {
       // Task J1: Beastform, Evolution and an item's fixed Beastform.
       'beastform', 'evolution', 'assumeBeastform',
       // Task K7: another party member as the action's target, and Hope given to other characters.
-      'target', 'transferHope', 'distributeHope']
+      'target', 'transferHope', 'distributeHope',
+      // Task RD4: the Doomsday Potion's rolls.
+      'doomsday']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -3105,6 +3136,13 @@ class SourceConverter {
     if (kind === 'action') this.hostActionChecks(input, path, hostAction);
     if (kind === 'action' && input.confirm !== undefined)
       rule.presentation = { ...rule.presentation, confirm: text(input.confirm, `${path}/confirm`, true) };
+    // Task RD4: v1's sheet asks the player of a Mask death move's token gain to confirm it at the table (view.ts actionButton).
+    if (kind === 'action' && this.deathKind === 'mask' && Array.isArray(input.steps)
+        && input.steps.some(step => isObject(step) && step.op === 'gain' && step.resource === 'death-mask')) {
+      if (input.confirm !== undefined)
+        reject(`${path}/confirm`, 'v1-ambiguous', 'v1 asks this confirmation and then the Mask token confirmation; remove confirm');
+      rule.presentation = { ...rule.presentation, confirm: 'Confirm at the table that you have earned this Mask token.' };
+    }
     if (kind === 'option') {
       rule.presentation = { ...rule.presentation, mergeRollModifier: true, optionId: legacyId,
         ...(input.uses !== undefined && { optionOwnUses: true }) };
@@ -3495,6 +3533,11 @@ class SourceConverter {
     else if (chosen) rule.steps.push(...chosen.effects(actionSteps));
     else rule.steps.push(...actionSteps);
     if (ended && !(kind === 'action' && this.hostRun)) rule.steps.push(ended);
+    // Task RD4: v1's runActionDetailed rolls the Doomsday Potion after the action's steps and reports its own lines.
+    if (kind === 'action' && input.doomsday !== undefined) {
+      rule.steps.push(...this.doomsday(input, path));
+      rule.presentation = { ...rule.presentation, explicitReport: true };
+    }
     if (kind === 'trigger') this.triggerFear(input, path, rule);
     if (input.bloodAutomation !== undefined) flag(input.bloodAutomation, `${path}/bloodAutomation`);
     if (report) rule.steps.push({ type: 'report', text: text(report.text, `${path}/report/text`, true),
@@ -3548,6 +3591,119 @@ class SourceConverter {
     if (kind !== 'option') this.chatInvite(input, path, rule);
     if (kind === 'option' && !active) this.optionConsequences(input, path, rule, legacyId);
     return rule;
+  }
+
+  /**
+   * Task RD4: v1 `Automation.deathMove`, read by the host's death resolution (`DeathMoves`, `deathSources`) from the source's row,
+   * becomes a death-move declaration in an unconditional passive rule (`death-move`); the resolution stays code-owned. The source's
+   * `uses` become the declaration's `counter` for the kinds whose use the host spends (`DeathMoves.use`). A `lifeWard` source declares
+   * nothing itself: v1 reads its kind only to run its targeted action's ward (the ward effect declares it, see `effect`).
+   */
+  private deathMoveDeclaration(input: LegacyObject, path: string): Rule | undefined {
+    if (this.effectContext || this.attached)
+      reject(path, 'v1-ambiguous', 'v1 reads a death move only from a character\'s feature, heritage, card, armor or item row; remove deathMove');
+    if (this.category === 'weapons')
+      reject(path, 'v1-ambiguous', 'v1 reads no death move from a weapon; remove deathMove');
+    const definition = object(input.deathMove, path, ['kind', 'moves', 'bonus']);
+    const kind = oneOf(definition.kind, DEATH_MOVE_KINDS, `${path}/kind`);
+    this.deathKind = kind;
+    const step: Extract<Step, { type: 'deathMove' }> = { type: 'deathMove', kind };
+    if (definition.moves !== undefined) {
+      const moves = array(definition.moves, `${path}/moves`).map((move, i) => oneOf(move, ['risk', 'avoid'] as const, `${path}/moves/${i}`));
+      if (!moves.length || new Set(moves).size !== moves.length) reject(`${path}/moves`, 'v1-shape', 'moves lists risk and/or avoid once each');
+      step.moves = moves;
+    }
+    if (definition.bonus !== undefined) {
+      const bonus = numeric(definition.bonus, `${path}/bonus`);
+      if (!Number.isInteger(bonus) || bonus < -100 || bonus > 100) reject(`${path}/bonus`, 'v1-bounds', 'bonus must be a whole number from -100 to 100');
+      step.bonus = bonus;
+    }
+    if (input.uses !== undefined) {
+      // v1's host checks and spends the source's use for these kinds only; for the others it shows a spent use without honoring it.
+      if (!['hopeSpend', 'mask', 'spectral', 'egg', 'battleHardened', 'unbreakable'].includes(kind))
+        reject(`${path}/kind`, 'v1-ambiguous', `v1's host never spends a use of a ${kind} death move but shows it as blocked once the source's uses are spent; remove uses`);
+      step.counter = 'source';
+    }
+    if (kind === 'lifeWard') {
+      if (step.moves !== undefined || step.bonus !== undefined)
+        reject(path, 'v1-ambiguous', 'v1 reads neither moves nor bonus of a Life Ward; remove them');
+      return undefined;
+    }
+    return { id: 'death-move', trigger: { type: 'passive' }, steps: [step] };
+  }
+
+  /**
+   * Task RD4: a v1 action with `deathMove` is a button that opens the death-move dialog with that move chosen (view.ts
+   * `routeDeathAction`), resolved by the host: a `deathMove {move}` action. v1's button is blocked by the death state checks of
+   * `actionBlocker` (the sheet's `deathMoveAvailability`) and then the source's spent uses, which a deferred use reads without
+   * spending (the host spends it when the dialog's move is confirmed).
+   */
+  private deathMoveAction(input: LegacyObject, path: string): Rule {
+    for (const key of Object.keys(input))
+      if (!['id', 'label', 'description', 'texts', 'deathMove', 'usesSource'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 opens the death-move dialog for this action and ignores ${key}; remove it`);
+    const legacyId = identifier(input.id, `${path}/id`);
+    const id = `action-${legacyId}`;
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate action ID "${legacyId}", including conditional entries`);
+    this.ids.add(id);
+    const move = oneOf(input.deathMove, DEATH_MOVES, `${path}/deathMove`);
+    const usesSource = input.usesSource === undefined || flag(input.usesSource, `${path}/usesSource`);
+    const rule: Rule = { id, label: text(input.label, `${path}/label`), trigger: { type: 'action', timing: 'action', visibility: 'sheet' }, steps: [
+      ...usesSource && this.sourceLimit ? [{ type: 'use', counter: 'source', deferred: true } as const] : [],
+      { type: 'deathMove', move }] };
+    if (input.description !== undefined) rule.description = text(input.description, `${path}/description`, true);
+    if (input.texts !== undefined) rule.texts = texts(input.texts, `${path}/texts`);
+    return rule;
+  }
+
+  /**
+   * Task RD4: v1 `doomsday` (rollDoomsday): a d12 per Hope slot in turn (2d12 keep the higher while the slot is marked); below 12 the slot
+   * is crossed out, a 12 stops the rolls, clears every recoverable HP and all Stress and adds the effect; the scars are marked at the end.
+   * Without a repeat-until step the slots' dice are rolled at once (each slot reads only its own dice, so the results before the first 12
+   * are what v1 rolls one at a time) and the run reports and applies the slots up to the first 12, as v1 does.
+   */
+  private doomsday(input: LegacyObject, path: string): Step[] {
+    for (const key of Object.keys(input))
+      if (!['id', 'label', 'description', 'texts', 'doomsday', 'cost', 'uses', 'usesSource', 'keepItem', 'confirm'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 reports the Doomsday rolls in its own lines, which v2 keeps only without ${key}; keep ${key} in another action`);
+    const definition = object(input.doomsday, `${path}/doomsday`, ['effect']);
+    const effect = this.effect(definition.effect, `${path}/doomsday/effect`);
+    const index = 'locals.doomDie.index';
+    const result = `coalesce(at(results.doomResults, ${index}), 0)`;
+    return [
+      { type: 'let', as: 'doomSlots', value: formula('actor.tracks.hope.max') },
+      { type: 'let', as: 'doomMarked', value: formula('actor.tracks.hope.current') },
+      { type: 'branch', condition: formula('results.doomSlots > 0'), else: [{ type: 'report', text: 'no Hope slots to roll' }], then: [
+        { type: 'roll', dice: { count: formula('results.doomSlots'), sides: 12 }, as: 'doomFirst' },
+        { type: 'roll', dice: { count: formula('results.doomSlots'), sides: 12 }, as: 'doomSecond' },
+        { type: 'forEach', collection: formula('results.doomFirst.dice'), item: 'doomDie', maxIterations: 100, steps: [],
+          collect: formula(`${index} < results.doomMarked ? max(locals.doomDie.face, coalesce(at(results.doomSecond.faces, ${index}), 0)) : locals.doomDie.face`),
+          as: 'doomResults' },
+        { type: 'forEach', collection: formula('results.doomFirst.dice'), item: 'doomDie', maxIterations: 100, steps: [],
+          collect: formula(`${result} >= 12 ? ${index} : results.doomSlots`), as: 'doomStops' },
+        { type: 'let', as: 'doomStop', value: formula('minOf(results.doomStops, results.doomSlots)') },
+        { type: 'forEach', collection: formula('results.doomFirst.dice'), item: 'doomDie', maxIterations: 100, steps: [
+          { type: 'branch', condition: formula(`${index} <= results.doomStop`), then: [
+            { type: 'report', text: 'Hope slot {slot}{marked}: {result}: {outcome}', values: {
+              slot: formula(`${index} + 1`),
+              marked: formula(`${index} < results.doomMarked ? " (marked, 2d12 keep highest)" : ""`),
+              result: formula(result),
+              outcome: formula(`${index} == results.doomStop ? "stopped rolling" : "crossed out (scar)"`) } },
+            { type: 'branch', condition: formula(`${index} == results.doomStop`), then: [
+              { type: 'change', resource: { track: 'hp' }, operation: 'clear', amount: 'all', as: 'doomHp' },
+              { type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 'all', as: 'doomStress' },
+              { type: 'report', text: 'cleared {hp} HP and {stress} Stress', values: { hp: formula('results.doomHp'), stress: formula('results.doomStress') } },
+              { type: 'applyEffect', effect },
+              { type: 'report', text: `gained ${effect.name.replace(/[{}]/g, brace => brace + brace)}` },
+            ] },
+          ] },
+        ] },
+        { type: 'branch', condition: formula('results.doomStop > 0'), then: [
+          { type: 'change', resource: { track: 'scars' }, operation: 'mark', amount: formula('results.doomStop') },
+          { type: 'report', text: 'gained {count} scar{plural}', values: { count: formula('results.doomStop'), plural: formula('results.doomStop == 1 ? "" : "s"') } },
+        ] },
+      ] },
+    ];
   }
 
   /**
@@ -3645,6 +3801,17 @@ class SourceConverter {
       if (isObject(step) && typeof step.amount === 'string' && step.amount.includes('@'))
         reject(`${path}/steps/${i}/amount`, 'v1-ambiguous', "v1's host reads a targeted step's amount from the target's sheet; use a number or dice");
     });
+    // Task RD4: v1's host resolves a Life Ward source's target itself: another player's character, offline ones included, never the
+    // caster (its lifeWard branch of the feature action), which is a character with a saved sheet other than the caster.
+    if (this.deathKind === 'lifeWard') {
+      if (mode !== 'actor' || transfer || exclude || kind !== 'action')
+        reject(`${path}/target`, 'v1-ambiguous', 'v1\'s host gives a Life Ward to one chosen ally, whatever the target mode; use target "actor"');
+      return {
+        select: [{ type: 'selectTargets', prompt: 'Choose an ally', from: 'allActors', includeSelf: false, min: 1, max: 1, as: 'targets' }],
+        wrap: steps => [{ type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 1,
+          steps: this.retarget(steps, formula('locals.target'), `${path}/steps`) }],
+      };
+    }
     // Task K8: `party` (every character of a connected player, v1 `resolveFeatureTargets`) and `allActors` (every active character
     // with a saved sheet), the acting character included, without a prompt: the steps run on each of them.
     if (mode === 'party' || mode === 'allActors') return {

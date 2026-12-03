@@ -115,6 +115,12 @@ export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requ
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
+/** Task RD4: a death-move declaration (`kind`), read by the code-owned death resolution, and a death-move action (`move`). */
+export const DEATH_MOVE_CONTEXT = 'A death-move declaration (kind) must be directly in an unconditional passive rule';
+export const DEATH_MOVE_ACTION_CONTEXT = 'A death-move action (move) must be directly in an action rule';
+export const LIFE_WARD_CONTEXT = 'A lifeWard death move is declared by an effect, every other death-move kind by a source';
+export const DEATH_MOVE_SHAPE = 'deathMove needs a kind (a death-move declaration) or a move (a death-move action)';
+export const DEATH_MOVE_FIELDS = 'A death-move action (move) has no kind, moves, bonus or counter';
 export const EXPIRY_CONTEXT = 'An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, '
   + 'stress, hope, armor or a resource of the source, and report steps without values';
 const CONSEQUENCE_TRACKS = ['hp', 'stress', 'hope', 'armor'];
@@ -384,6 +390,8 @@ class Validator {
     const entityPools: { resource: string; path: string }[] = [];
     /** Task J1: the forms this source declares, as `<group>/<name>`. */
     const forms = new Set<string>();
+    /** Task RD4: a source declares at most one death move. */
+    let deathMoveDeclared = false;
     for (const [i, rule] of automation.rules.entries()) {
       // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
       for (const [j, step] of rule.steps.entries()) {
@@ -421,6 +429,30 @@ class Validator {
           if (!counter) reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
           if (typeof counter.max !== 'number')
             reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}/counter`, 'value', 'The counter of helpEvasion needs a literal maximum');
+        }
+        if (step.type === 'deathMove') {
+          // Task RD4: a death-move action opens the core dialog; a declaration is read by the code-owned death resolution.
+          const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
+          if (step.move !== undefined) {
+            if (step.kind !== undefined || step.moves !== undefined || step.bonus !== undefined || step.counter !== undefined)
+              reject(at, 'value', DEATH_MOVE_FIELDS);
+            if (rule.trigger.type !== 'action' || (rule.trigger.timing ?? 'action') !== 'action')
+              reject(at, 'context', DEATH_MOVE_ACTION_CONTEXT);
+          } else {
+            if (step.kind === undefined) reject(at, 'value', DEATH_MOVE_SHAPE);
+            if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', DEATH_MOVE_CONTEXT);
+            if ((step.kind === 'lifeWard') !== (this.effectDepth > 0)) reject(at, 'context', LIFE_WARD_CONTEXT);
+            if (deathMoveDeclared) reject(at, 'duplicate', 'A source declares at most one death move');
+            deathMoveDeclared = true;
+            if (step.counter !== undefined) {
+              if (step.kind === 'hopeBonus' || step.kind === 'undying' || step.kind === 'lifeWard')
+                reject(`${at}/counter`, 'value', `A ${step.kind} death move spends no use; remove counter`);
+              const counter = automation.rules.flatMap(item => item.steps)
+                .find((item): item is Extract<Step, { type: 'counter' }> => item.type === 'counter' && item.id === step.counter);
+              if (!counter) reject(`${at}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
+              if (typeof counter.max !== 'number') reject(`${at}/counter`, 'value', 'The counter of a death move needs a literal maximum');
+            }
+          }
         }
         if (step.type === 'entityPool') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
@@ -898,7 +930,9 @@ class Validator {
     }
     const passive = trigger.type === 'passive';
     // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig` too.
-    if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger)))
+    // Task RD4: a death-move action (`move`) is a step of an action rule.
+    if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
+        && !(step.type === 'deathMove' && step.move !== undefined))
       reject(path, 'context', `${step.type} requires a passive rule`);
     if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
       reject(`${path}/lifetime`, 'context', 'Source-lifetime grants require a passive rule; permanent grants require an event or action');
@@ -1322,7 +1356,9 @@ class Validator {
           if (step.automation) this.automation(step.automation, `${at}/automation`, false);
           break;
         case 'restConfig': this.restConfig(step, at, context, topLevel); break;
-        case 'deathMove': break;
+        case 'deathMove':
+          if (!topLevel) reject(at, 'context', step.move !== undefined ? DEATH_MOVE_ACTION_CONTEXT : DEATH_MOVE_CONTEXT);
+          break;
         case 'tokenLight':
         case 'tokenMovement':
           if (!topLevel || context.trigger?.type !== 'passive')

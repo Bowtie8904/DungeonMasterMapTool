@@ -490,6 +490,12 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
     if (await probe(ctx, source, step.when, { trigger: rule.trigger, event }) === false)
       return step.unavailable.replaceAll('{source}', source.name);
   }
+  // Task RD4: v1 reports a death-move action's death-state checks before its uses.
+  for (const step of rule.steps) {
+    if (step.type !== 'deathMove' || step.move === undefined) continue;
+    const blocker = ctx.deathMoveAvailability?.(step.move);
+    if (blocker) return blocker;
+  }
   for (const step of rule.steps) {
     if (step.type !== 'requestRoll') continue;
     if (typeof step.trait === 'object') continue;

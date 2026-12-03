@@ -1212,13 +1212,24 @@
    "rarity": "Uncommon",
    "text": "If you have at least one Phoenix Feather on you when you fall unconscious, you gain a +1 bonus to the roll you make to determine whether you gain a scar.",
    "automation": {
-    "deathMove": {
-     "kind": "hopeBonus",
-     "moves": [
-      "avoid"
-     ],
-     "bonus": 1
-    }
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "hopeBonus",
+        "moves": [
+         "avoid"
+        ],
+        "bonus": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -5849,13 +5860,24 @@
    "rarity": "Uncommon",
    "text": "You gain a +1 bonus to your Hope Die when you make the Risk It All death move.",
    "automation": {
-    "deathMove": {
-     "kind": "hopeBonus",
-     "moves": [
-      "risk"
-     ],
-     "bonus": 1
-    }
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "hopeBonus",
+        "moves": [
+         "risk"
+        ],
+        "bonus": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -7171,42 +7193,70 @@
    "rarity": "Rare",
    "text": "The mask gains a token when a living creature dies within Melee range of the mask (maximum four tokens). Spend a token while wearing the mask to gain a +1 to your Hope die on a Death Move, or on a roll to prevent or remove an affliction, contagion, or condition related to you health.",
    "automation": {
-    "deathMove": {
-     "kind": "mask",
-     "moves": [
-      "risk",
-      "avoid"
-     ],
-     "bonus": 1
-    },
-    "resources": [
+    "rules": [
      {
-      "id": "death-mask",
-      "label": "Mask tokens",
-      "initial": 0,
-      "max": 4
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "death-mask",
+        "label": "Mask tokens",
+        "initial": 0,
+        "pool": "death-mask",
+        "max": 4
+       }
+      ]
+     },
      {
-      "id": "gain-token",
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "mask",
+        "moves": [
+         "risk",
+         "avoid"
+        ],
+        "bonus": 1
+       }
+      ]
+     },
+     {
+      "id": "action-gain-token",
       "label": "Gain Mask token (confirm nearby death)",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "death-mask"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Gain Mask token (confirm nearby death)",
        "chatButton": "Gain Mask token (confirm nearby death)",
        "roll": "Gain Mask token (confirm nearby death)",
        "reportTitle": "{source} - Gain Mask token (confirm nearby death)"
       },
-      "steps": [
-       {
-        "op": "gain",
-        "resource": "death-mask",
-        "amount": 1
-       }
-      ]
+      "presentation": {
+       "confirm": "Confirm at the table that you have earned this Mask token."
+      }
      }
     ],
-    "manual": [
+    "notes": [
      "Confirm that a living creature died within Melee range before gaining a token; adjust Mask tokens manually with GM approval to correct the counter (0–4).",
      "Confirm the mask is worn before spending one token for the optional death-move Hope bonus. Other health-related rolls and their token spending remain manual; ordinary action rolls do not spend Mask tokens automatically."
     ]

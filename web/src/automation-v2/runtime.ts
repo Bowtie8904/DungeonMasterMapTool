@@ -336,6 +336,11 @@ export interface RuntimeContext {
   generatedWeapon?: string;
   rollAvailability?(request: RollRequest): string | undefined;
   /**
+   * Task RD4: why the core death-move dialog cannot be opened for `move` now (v1 `actionBlocker`'s death-move checks), read as the
+   * availability of a death-move action (`deathMove {move}`) before its uses.
+   */
+  deathMoveAvailability?(move: string): string | undefined;
+  /**
    * The `option:` roll tag the roll owner writes for a before-roll option of `source` (its `presentation.optionId`), which
    * `optionTag("<id>")` reads (task G2e); undefined where the owner writes none. Without it, `optionTag` fails the run.
    */
@@ -528,7 +533,9 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   }
   const passive = trigger.type === 'passive';
   // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
-  if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))) return `${step.type} requires a passive rule`;
+  // Task RD4: a death-move action (`move`) is a step of an action rule.
+  if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
+    && !(step.type === 'deathMove' && step.move !== undefined)) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
   if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
     return 'Source-lifetime grants require a passive rule; permanent grants require an event or action';
@@ -1039,6 +1046,10 @@ class Execution {
         if (frame.depth !== 1) this.fail(frame, path, 'context', 'helpAlly must be directly in an action rule');
         this.emit({ type: 'helpAlly', source: frame.source.key, die: step.die, ...step.spellcastOnly && { spellcastOnly: true } });
         return undefined;
+      // Task RD4: a death-move action's button opens the core death-move dialog (the sheet routes it there); it never runs.
+      case 'deathMove':
+        if (step.move !== undefined) this.fail(frame, path, 'interaction', 'Use the Death move dialog to resolve this feature and its costs.');
+        return this.declarative(frame, step, path);
       default: return this.declarative(frame, step, path);
     }
   }

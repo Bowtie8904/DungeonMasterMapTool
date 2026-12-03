@@ -454,7 +454,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?}` / `tokenMovement {blocked}` | Host-read markers (task G3f), directly in an unconditional passive rule (validation code `context`); the settings carry the bounds of v1's `tokenLightSettings` in the JSON Schema. The host reads them from the stored copy through `SourceAutomation`: `ActorEquipmentLights` lights the actor's tokens from the first `activeWeapons` row with a `tokenLight` step (v1: `automation.tokenLight` and `tokenLightSettings`), and `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step (v1: `EffectDef.blocksMovement`). An invalid v2 weapon light is reported like invalid v1 settings; an invalid v2 effect marker is logged and does not block. Other host-read effect flags (RD4's `phaseMovement`) extend `tokenMovement` rather than adding steps. |
 | `generatedWeapon {name, slot, range, damage, damageType, hands, tier, trait, steps?}` | Task F4. A weapon the source grants: while the character has no other active weapon it is the only active weapon (the sheet row is marked `generated: "brawler"`, a saved value kept from before F4 that marks any source-granted weapon), and it is removed once another weapon is equipped. The first active source in sheet order that grants one (v1 `unarmedWeapon` or this step) wins. Only a top-level step of an unconditional passive rule, at most one per source (validation codes `context`, `duplicate`). `damage` is weapon damage text such as `d8+d6` (every die scales with Proficiency, as any weapon's). `trait` is a fixed trait, or `{state}` naming a declared `string` state, or an enum state of trait names, of the same source that holds the player's choice: the weapon row offers a trait select (`<name> trait`) that commits a silent `setState` of that state through the v2 commit path; while the state holds no saved trait the weapon keeps the trait it was generated with before, else takes the highest trait total (the first in trait order wins a tie), as v1 kept its first default. `steps` (1-16 `modify` steps only) are the weapon's own modifiers: they apply while it is the character's only active weapon (`RuntimeContext.generatedWeapon`, and on the host `PassiveStatFold`), never otherwise. |
 | `rollReward {hope?, stress?}` | Task F4. A bonus on the roll's one reward claim (the Hope, and on a critical the Stress, the roller claims from a successful roll with Hope); each amount is a whole number from 1 to 100. Only in a roll reward rule (`isRollRewardRule`): an automatic after-roll rule for the roller's own roll (audience `self`, no `repeatable`, `group`, `groupScope` or `section`, no label, description, texts or presentation) whose steps are all `rollReward` (validation code `context`). Such a rule is never shown or run as a trigger: when the roll's reward button is painted, the roller's sheet adds the amounts of every reward rule whose trigger (`on`, `scope`) matches the posted roll and whose condition holds (`rollRewardBonus`), shows them on the button and names the rules in the claim (`/api/roll-reward` `bonuses: [{source, rule}]`). A rule whose condition cannot be evaluated adds nothing; the player is told once per source and session, not on every repaint. The host reads each named rule of the roller's sheet through the P4 accessor, requires it to be a roll reward rule and adds its literal amounts (Stress only on a critical); the client decides which rules apply, as for posted-roll changes. A named rule the host cannot resolve rejects the claim (400). Task I8: `instead: true` (no amounts) instead makes an alternative reward rule that closes the claim, see "Hope reward alternatives (I8)". |
-| `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. `restConfig` is also the declaration of a rest choice or downtime action (task RD1, [Rest and downtime actions (RD1)](#rest-and-downtime-actions-rd1)). |
+| `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. `restConfig` is also the declaration of a rest choice or downtime action (task RD1, [Rest and downtime actions (RD1)](#rest-and-downtime-actions-rd1)). `deathMove {kind}` declares a death-move option and `deathMove {move}` is a death-move action (task RD4, [Death moves (RD4)](#death-moves-rd4)). |
 | `repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}` | Task H1, after-roll rules only (their own steps, not a template). The player picks `count` (1-100) of the event roll's kept dice that `where` (with `die` in scope) selects, and the host posts the roll again as a new roll without them; at least one selected die must remain. See [Multi-target dice (H1)](#multi-target-dice-h1). |
 | `editDice {roll, operation, where, value?, as?, anyPool?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler. An edit of `event.roll` after a roll is applied by the host and binds no `as` ([Posted-roll changes](#posted-roll-changes-g2a)). `anyPool: true` (task I4b) lets a posted-roll edit select Combo Strike and subtracted dice too ([Dice selection](#dice-selection-dice-of-a-pool-and-damage-rerolls-i4b)). |
 | `selectDice {prompt, roll, where?, min, max, maxLimit?, as}` | Task I4b. A dice picker over the dice of `roll` for which `where` holds (`die` in scope; every die without it). Binds the picked positions in `roll.dice` (`die.index`), ascending, as a number array of at most `max`. See [Dice selection](#dice-selection-dice-of-a-pool-and-damage-rerolls-i4b). |
@@ -2993,6 +2993,63 @@ does not on hand-built sources, and the placement of `consumeItem`, `minHope` an
 same committed rest for the v1 original and the live entry and expects the same status and stored tracks and inventory counts, and a
 refusal of a Hope gain no picked move grants for both. No v1 test is pinned: no v1 endpoint is driven by these entries, whose rest runs in the
 browser.
+### Death moves (RD4)
+
+Task RD4 converts the death rows: `Automation.deathMove`, `ActionDef.deathMove`, `ActionDef.doomsday` and `EffectDef.unconsciousHp`,
+`spectralHp`, `phaseMovement` and `lifeWard`. The death resolution stays code-owned (browser `death.ts`/`death-view.ts`, host
+`DeathMoves`, `handleDeathMove`, `normalizeDeathChanges`): sources configure it with one reusable step, and the Doomsday Potion runs on
+primitives. No handler and no feature name is involved. Floor **955/994** (944 before RD4, after RD2).
+
+**`deathMove`, two forms** (`schema.ts`, the JSON Schema, both validators, conformance fixtures `RD4: ...`):
+
+| Form | Contract |
+|---|---|
+| `deathMove {kind, moves?, bonus?, counter?}` | A death-move declaration, directly in an unconditional passive rule, at most one per source (codes `context`, `duplicate`). `kind` is v1's (`hopeBonus`, `hopeSpend`, `mask`, `undying`, `spectral`, `egg`, `battleHardened`, `unbreakable`, `lifeWard`); `lifeWard` is declared only by an effect, every other kind only by a source (code `context`). `counter` names a counter of the same source with a literal maximum (codes `reference`, `value`) whose use the host spends when the option is used; a `hopeBonus`, `undying` or `lifeWard` declaration has none (code `value`). The host's death resolution reads it where it reads v1's `automation.deathMove`: `OnlineSessionServer.deathSources` (the catalog copy when a compendium folder is set, else the row's stored copy; Copycat's borrowed card too) builds the same `DeathMoves.Source` from it (`DeathMoves.source`), so the options, bonuses, alternatives, rolls and recovery are v1's. A v2 copy the host cannot validate refuses the death move with the validation problem. |
+| `deathMove {move}` | A death-move action, directly in an action rule of timing `action` (code `context`), without the declaration fields (code `value`). Its button opens the core death-move dialog with `move` chosen (`V2SheetOptions.deathMove`, as v1's `routeDeathAction`); the run itself never executes it (the runtime fails it with code `interaction`). The button's availability is v1's: `RuntimeContext.deathMoveAvailability` (the sheet's `deathActionBlocker`: every HP permanently marked, or not every HP marked or a Risk It All recovery pending) before the uses, then a `use {deferred: true}` of the source's limit (blocked while it is spent, spending nothing). |
+
+**Uses.** A v1 death-move source with `uses` (Blessed, Battle-Hardened) declares counter `source` and names it in its declaration.
+`DeathMoves` checks and spends it in the source's saved automation state (`automationState.sources[<instance>].counters.source`), where
+v1 used `usage[<key>]`. A source that has no v2 record yet (a sheet saved while it was v1: no record, or v1's legacy mirror) reads v1's
+`usage` entry, which the browser seeds the record from on its next sync, and a use the host spends seeds the record the same way.
+
+**Host-written death state.** `unconsciousHp`, `spectralHp` and `phaseMovement` are written by the host on the Unconscious and Spectral
+Form effects its death moves create (`DeathMoves.take`) and read by `DeathMoves.sync`, `normalizeDeathChanges` and
+`MoveValidator.phaseMovement`. They stay code-owned core state: the host keeps creating those effects, and an authored effect carrying
+one rejects (`v1-unsupported`), as K6 and H1 reject other host-written fields.
+
+**Life Ward.** A v1 `lifeWard` source declares nothing itself (v1 read its kind only to run the host's Life Ward branch of its targeted
+action). Its action converts to `selectTargets {from: allActors, includeSelf: false, max: 1}` (another character with a saved sheet,
+offline ones included) and its ward effect gets stacking `replaceSourceEverywhere` (v1's host removed the caster's wards from every
+character before giving one) and a passive `deathMove {kind: "lifeWard"}`. `DeathMoves.isLifeWard` reads v1's flag or that declaration
+of a held v2 instance, so the host's `normalizeDeathChanges` consumes either ward at the holder's full-HP death trigger (1 recoverable
+HP cleared instead of a death move) and `removeLifeWards` ends them on the caster's long rest (by `sourceActorId`).
+
+**Doomsday Potion** (`doomsday {effect}`, v1 `rollDoomsday`): `let` the Hope slots (`actor.tracks.hope.max`) and the marked Hope;
+`roll` the slots' d12s twice (a slot reads its own first die and, while marked, its second: 2d12 keep the higher); `forEach` finds the
+first 12 (`minOf`); a second `forEach` reports each slot up to it in v1's words and, at the first 12, clears every recoverable HP
+(`change clear hp all`, the healing floor kept) and all Stress and applies the converted effect; then one scar per slot before it is
+marked on the `scars` core track (which crosses out Hope slots and lowers Hope above them; the host's `DeathMoves.sync` runs after the
+batch's scar change). The report is explicit (v1's lines); beside `doomsday` only `cost`, `uses`, `usesSource`, `confirm` and `keepItem`
+convert. The dice past the first 12 are rolled but never read or shown; each slot's result is independent, so the outcome is v1's.
+
+**Other conversions.** A Mask kind's token gain action keeps v1's table confirmation as `presentation.confirm` (a `confirm` of its own
+beside it rejects, since v1 asked both). Fields v1 ignores beside a death-move action, a death move on a weapon, an effect or an
+attachment, `uses` beside a kind whose use v1's host never spends, and a Life Ward target other than `actor` reject.
+
+**Entries.** 11 entries run live: Hallowed Heroplate (Blessed), Battle-Hardened, Unbreakable, Life Ward, Cathartoid Egg, Doomsday
+Potion, Phoenix Feather, Reliquary of the Sightless Saint, Mask of the Dance Master, the Order of the Ghost Slayer mastery (Spectral
+Form) and Reanimated (Won't Stay Dead). Browser parity: `rd4-death.test.ts` (Doomsday against `rollDoomsday` with the same dice, the
+death-move buttons, blockers and dialog move on the rendered sheet against v1's, the declarations against v1's metadata, the Mask
+confirmation, Life Ward's targets and ward, the conversion's rejections) and the batches it pins in `rd4-death-batches.json`, replayed
+by `AutomationBatchRD4Test`. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
+the source was v1, a refused invalid copy, `isLifeWard`) and the live `OnlineSessionServerTest` death tests;
+`liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp` is the v2 counterpart of the v1 Life Ward test, pinned to the
+v1 catalog (`V1_ENGINE_TESTS`).
+
+**Accepted differences.** Life Ward is offered for a character with a saved sheet (v1's host also accepted another player's character
+without one, giving it a sheet holding only the ward); a recast replaces only the same source's ward of the caster (v1 removed every ward
+of that caster, so a Copycat-borrowed Life Ward and the caster's own one replace each other there); its report lines follow the v2
+runtime. The Doomsday Potion rolls one die per Hope slot twice at once instead of rolling until the first 12.
 
 ### Persisted automation state
 
@@ -3221,7 +3278,7 @@ the other tracks. The browser runtime and the G1 host batch apply the same coupl
 `change` operation itself carries only the track's own before/after values. After any batch change of HP, permanent HP
 or scars the host runs its death-state follow-up (`DeathMoves.sync`, the counterpart of v1's `syncDeathState`): the HP
 floor holds, scars cross out Hope slots, and unconscious and spectral effects end (setting `spectralBlocked`) when the HP
-they need is gone. Doomsday's rolls, healing floor and terminal outcomes stay with RD4.
+they need is gone. Task RD4 runs the Doomsday Potion's rolls, healing floor and terminal outcomes on these tracks ([Death moves (RD4)](#death-moves-rd4)).
 
 **Unusable saved values.** A value in the sheet's `resources` map that is present but neither a finite number nor `null`
 (`null` is what a NaN saves as, and v1 reads it as absent) cannot be read. It is kept unchanged, and
@@ -4137,8 +4194,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **944/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **955/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
@@ -4146,7 +4203,7 @@ and are never silently approximated.
 Remaining D2 work: trait selection waits for task O to fold v2 passive modifiers into derived values; the other items are
 effect-owned option/counter integration (including `EffectDef.counter`), outgoing feature/weapon damage requests (`ActionDef.damage`).They need generic UI/runtime contracts, not Brawler-specific ownership or edits to an already-posted attack. G2 retains
 posted-roll transactions, host claims and host-generated chat follow-ups; G3 the host effect/resource lifecycle;
-J Sorcerer/Mutagen effect-choice work; L2 Doomsday's scar/core-state integration. The converter's `v1-reference`
+J Sorcerer/Mutagen effect-choice work (RD4 delivered L2's Doomsday scar/core-state integration). The converter's `v1-reference`
 rejections (cross-source or undeclared resource pools, external `@value` bindings and source-tag roll selectors)
 have no field of their own; the coverage test assigns them to task N. N1 defines the v2 targets for the pools and
 bindings ([Shared and cross-source pools](#shared-and-cross-source-pools)); N2 converts them, so `v1-reference` remains
