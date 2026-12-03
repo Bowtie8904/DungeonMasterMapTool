@@ -1,0 +1,5437 @@
+{
+ "description": "Written by web/src/automation-v2/i-am-the-weapon.test.ts (I_AM_THE_WEAPON_FIXTURE=1) from a copy of an affected character (i-am-the-weapon-v1-sheet.json) migrated with the shipped catalogs: the sheet the host holds and the browser's Evasion. Asserted by IAmTheWeaponHostTest.",
+ "cases": [
+  {
+   "name": "migrated, as written (not opened in the browser since)",
+   "sheet": {
+    "mancer": {
+     "done": true,
+     "choices": {
+      "className": "Brawler",
+      "subclass": "Brawler: Juggernaut",
+      "ancestry": "Faun",
+      "community": "Frostborne",
+      "traits": {
+       "Agility": 1,
+       "Strength": 2,
+       "Finesse": 0,
+       "Instinct": 1,
+       "Presence": 0,
+       "Knowledge": -1
+      },
+      "primary": "",
+      "armor": "",
+      "potion": "health",
+      "classItem": "",
+      "experiences": [
+       "Brawler",
+       "Alcoholic"
+      ],
+      "cards": [
+       "Bare Bones",
+       "I See It Coming"
+      ],
+      "background": [
+       {
+        "question": "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+        "answer": ""
+       },
+       {
+        "question": "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+        "answer": ""
+       },
+       {
+        "question": "Who did you recently lose a fight to that you're desperate for a rematch against?",
+        "answer": ""
+       }
+      ],
+      "connections": [
+       {
+        "question": "What is one thing we're both afraid of?",
+        "answer": ""
+       },
+       {
+        "question": "What do I rely on you for during our travels? How do you feel about it?",
+        "answer": ""
+       },
+       {
+        "question": "I still haven't forgiven you for something you said to me. What was it, and why did you say it?",
+        "answer": ""
+       }
+      ],
+      "name": "Bram",
+      "pronouns": "",
+      "description": "",
+      "backgroundDetails": {
+       "Name": "Bram",
+       "Pronouns": "",
+       "Age": "",
+       "Height": "",
+       "Physique": "",
+       "Eyes": "",
+       "Hair": "",
+       "Skin / Fur": "",
+       "Attire": "",
+       "Attitude": ""
+      }
+     }
+    },
+    "levelUps": [
+     {
+      "level": 2,
+      "advancements": [],
+      "experience": "Unstoppable",
+      "card": "Body Basher"
+     },
+     {
+      "level": 3,
+      "advancements": [
+       {
+        "type": "traits",
+        "traits": [
+         "Strength",
+         "Agility"
+        ]
+       }
+      ],
+      "card": "Critical Inspiration"
+     }
+    ],
+    "name": "Bram",
+    "pronouns": "",
+    "className": "Brawler",
+    "subclass": "Juggernaut",
+    "domains": [
+     "Valor",
+     "Bone"
+    ],
+    "ancestry": "Faun",
+    "community": "Frostborne",
+    "player": "",
+    "level": 3,
+    "evasion": 10,
+    "effects": [
+     {
+      "key": "I Am The Weapon",
+      "name": "I Am The Weapon",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "text": "+1 Evasion while Brawler's Strike is your only active weapon.",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "evasion",
+           "value": 1
+          }
+         ]
+        }
+       ]
+      },
+      "id": "emwz363cr0",
+      "until": "manual",
+      "source": "Brawler unarmed weapon"
+     },
+     {
+      "key": "Drunk",
+      "name": "Drunk",
+      "kind": "debuff",
+      "stacking": "replaceKey",
+      "text": "",
+      "id": "online-condition:649be51b-b462-4cb6-8fc9-a1e541746ff4:custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+      "until": "manual",
+      "onlineCondition": {
+       "id": "custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+       "iconId": "cond_grappled",
+       "tokenId": "649be51b-b462-4cb6-8fc9-a1e541746ff4"
+      }
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 2,
+      "marked": true
+     },
+     {
+      "name": "Strength",
+      "mod": 3,
+      "marked": true
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 1,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": -1,
+      "marked": false
+     }
+    ],
+    "experiences": [
+     {
+      "name": "Brawler",
+      "mod": 2
+     },
+     {
+      "name": "Alcoholic",
+      "mod": 2
+     },
+     {
+      "name": "Unstoppable",
+      "mod": 2
+     }
+    ],
+    "features": [
+     {
+      "source": "Hope feature",
+      "name": "Square Up",
+      "hope": true,
+      "cost": 3,
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Square Up",
+        "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Square Up",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 3
+            }
+           ],
+           "texts": {
+            "button": "Square Up",
+            "chatButton": "Square Up",
+            "roll": "Square Up"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
+      },
+      "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Square Up",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 3
+          }
+         ],
+         "texts": {
+          "button": "Square Up",
+          "chatButton": "Square Up",
+          "roll": "Square Up"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "I Am The Weapon",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "I Am The Weapon",
+        "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmed-weapon",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "state",
+             "id": "unarmedTrait",
+             "valueType": "string",
+             "initial": {
+              "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+             }
+            },
+            {
+             "type": "generatedWeapon",
+             "name": "Brawler's Strike",
+             "slot": "Primary",
+             "range": "Melee",
+             "damage": "d8+d6",
+             "damageType": "phys",
+             "hands": 2,
+             "tier": 1,
+             "trait": {
+              "state": "unarmedTrait"
+             },
+             "steps": [
+              {
+               "type": "modify",
+               "stat": "evasion",
+               "value": 1
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmed-weapon",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "state",
+           "id": "unarmedTrait",
+           "valueType": "string",
+           "initial": {
+            "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+           }
+          },
+          {
+           "type": "generatedWeapon",
+           "name": "Brawler's Strike",
+           "slot": "Primary",
+           "range": "Melee",
+           "damage": "d8+d6",
+           "damageType": "phys",
+           "hands": 2,
+           "tier": 1,
+           "trait": {
+            "state": "unarmedTrait"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "evasion",
+             "value": 1
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "Combo Strike",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Combo Strike",
+        "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+        "automation": {
+         "rules": [
+          {
+           "id": "pool-bindings",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "bindPool",
+             "id": "focus",
+             "pool": "focus",
+             "access": "write"
+            }
+           ]
+          },
+          {
+           "id": "option-stress",
+           "label": "Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike after damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "stress"
+           },
+           "condition": {
+            "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          },
+          {
+           "id": "option-focus",
+           "label": "Flow State: Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "resource": "focus"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike by spending Focus"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "focus"
+           },
+           "condition": {
+            "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
+      },
+      "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+      "automation": {
+       "rules": [
+        {
+         "id": "pool-bindings",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "bindPool",
+           "id": "focus",
+           "pool": "focus",
+           "access": "write"
+          }
+         ]
+        },
+        {
+         "id": "option-stress",
+         "label": "Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike after damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "stress"
+         },
+         "condition": {
+          "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        },
+        {
+         "id": "option-focus",
+         "label": "Flow State: Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "resource": "focus"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike by spending Focus"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "focus"
+         },
+         "condition": {
+          "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Rugged",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Rugged",
+        "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+        "automation": {
+         "rules": [
+          {
+           "id": "modifiers-0",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "severeThreshold",
+             "value": 3
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
+      },
+      "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "severeThreshold",
+           "value": 3
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Overwhelm",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Overwhelm",
+        "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Overwhelm",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Overwhelm",
+            "chatButton": "Overwhelm",
+            "roll": "Overwhelm"
+           }
+          },
+          {
+           "id": "trigger-overwhelm",
+           "label": "Overwhelm: throw or mark Stress",
+           "trigger": {
+            "type": "roll",
+            "phase": "after",
+            "on": "attack",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+           "texts": {
+            "chatButton": "Overwhelm: throw or mark Stress"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
+      },
+      "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Overwhelm",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Overwhelm",
+          "chatButton": "Overwhelm",
+          "roll": "Overwhelm"
+         }
+        },
+        {
+         "id": "trigger-overwhelm",
+         "label": "Overwhelm: throw or mark Stress",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "attack",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+         "texts": {
+          "chatButton": "Overwhelm: throw or mark Stress"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "heritage": [
+     {
+      "source": "Ancestry - Faun (first)",
+      "name": "Caprine Leap",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Caprine Leap",
+        "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
+       },
+       "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
+      },
+      "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
+     },
+     {
+      "source": "Ancestry - Faun (second)",
+      "name": "Kick",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Kick",
+        "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-kick",
+           "label": "Kick",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "dice": {
+              "count": 2,
+              "sides": 6
+             }
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Successful Melee attack; resolve knockback manually.",
+           "texts": {
+            "option": "Kick for +2d6 damage and knock back"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "kick"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-kick",
+         "label": "Kick",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "dice": {
+            "count": 2,
+            "sides": 6
+           }
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Successful Melee attack; resolve knockback manually.",
+         "texts": {
+          "option": "Kick for +2d6 damage and knock back"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "kick"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "source": "Community - Frostborne",
+      "name": "Hardy",
+      "catalog": {
+       "category": "communities",
+       "id": "frostborne",
+       "values": {
+        "name": "Hardy",
+        "text": "When you take a rest, you clear a Hit Point.",
+        "automation": {
+         "rules": [
+          {
+           "id": "rest-recovery",
+           "label": "clear 1 HP",
+           "trigger": {
+            "type": "event",
+            "event": "rest.completed",
+            "activation": "optional",
+            "defaultOn": true
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "text": "When you take a rest, you clear a Hit Point.",
+      "automation": {
+       "rules": [
+        {
+         "id": "rest-recovery",
+         "label": "clear 1 HP",
+         "trigger": {
+          "type": "event",
+          "event": "rest.completed",
+          "activation": "optional",
+          "defaultOn": true
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "activeWeapons": [
+     {
+      "name": "Brawler's Strike",
+      "slot": "Primary",
+      "damageType": "phys",
+      "range": "Melee",
+      "damage": "d8+d6",
+      "hands": 2,
+      "tier": 1,
+      "trait": "Strength",
+      "generated": "brawler"
+     }
+    ],
+    "carriedWeapons": [
+     {
+      "name": "Brass Knuckles",
+      "image": "/item-icons/delapouite/brass-knuckles.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Strength",
+      "range": "Melee",
+      "damage": "1d8+1",
+      "hands": 1,
+      "tier": 1,
+      "catalog": {
+       "category": "weapons",
+       "id": "brass-knuckles",
+       "values": {
+        "name": "Brass Knuckles",
+        "image": "/item-icons/delapouite/brass-knuckles.svg",
+        "slot": "Primary",
+        "damageType": "phys",
+        "trait": "Strength",
+        "range": "Melee",
+        "damage": "1d8+1",
+        "hands": 1,
+        "tier": 1
+       }
+      }
+     },
+     {
+      "name": "Grappler",
+      "image": "/item-icons/lorc/grapple.svg",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Finesse",
+      "range": "Close",
+      "damage": "1d6",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Hooked",
+       "text": "On a successful attack, you can pull the target into Melee range."
+      },
+      "catalog": {
+       "category": "weapons",
+       "id": "grappler",
+       "values": {
+        "name": "Grappler",
+        "image": "/item-icons/lorc/grapple.svg",
+        "slot": "Secondary",
+        "damageType": "phys",
+        "trait": "Finesse",
+        "range": "Close",
+        "damage": "1d6",
+        "hands": 1,
+        "tier": 1,
+        "feature": {
+         "name": "Hooked",
+         "text": "On a successful attack, you can pull the target into Melee range."
+        }
+       }
+      }
+     },
+     {
+      "name": "Torch",
+      "automation": {
+       "tokenLight": "torch",
+       "tokenLightSettings": {
+        "rangeTiles": 6,
+        "color": "#FFB35C",
+        "brightness": 1,
+        "flicker": 0.22,
+        "flickerSpeed": 1.4,
+        "castsShadows": true,
+        "revealMode": "WHILE_LIT"
+       }
+      },
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedItem": "torch",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Presence",
+      "range": "Melee",
+      "damage": "1d4",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Light",
+       "text": "Grants torch light while equipped."
+      }
+     }
+    ],
+    "carriedArmor": [
+     {
+      "name": "Brigandine Armor",
+      "image": "/item-icons/lorc/layered-armor.svg",
+      "score": 3,
+      "major": 6,
+      "severe": 12,
+      "tier": 1,
+      "feature": {
+       "name": "Lined",
+       "text": "Mark a Stress to negate Minor damage."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "mitigation-lined",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "optional"
+         },
+         "label": "Lined",
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          },
+          {
+           "type": "damageGate",
+           "gate": "severity",
+           "severity": [
+            "minor"
+           ]
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "negate"
+          }
+         ],
+         "texts": {
+          "name": "Lined",
+          "option": "Negate Minor damage"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "armor",
+       "id": "brigandine-armor",
+       "values": {
+        "name": "Brigandine Armor",
+        "automation": {
+         "rules": [
+          {
+           "id": "mitigation-lined",
+           "trigger": {
+            "type": "event",
+            "event": "damage.before",
+            "activation": "optional"
+           },
+           "label": "Lined",
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            },
+            {
+             "type": "damageGate",
+             "gate": "severity",
+             "severity": [
+              "minor"
+             ]
+            },
+            {
+             "type": "adjustDamage",
+             "operation": "negate"
+            }
+           ],
+           "texts": {
+            "name": "Lined",
+            "option": "Negate Minor damage"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/lorc/layered-armor.svg",
+        "score": 3,
+        "major": 6,
+        "severe": 12,
+        "tier": 1,
+        "feature": {
+         "name": "Lined",
+         "text": "Mark a Stress to negate Minor damage."
+        }
+       }
+      }
+     }
+    ],
+    "gold": 10,
+    "inventory": [
+     {
+      "name": "Minor Health Potion",
+      "image": "/item-icons/delapouite/health-potion.svg",
+      "note": "Clear 1d4 HP.",
+      "type": "consumable",
+      "qty": 1,
+      "capped": true,
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Drink",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "roll",
+           "dice": {
+            "count": 1,
+            "sides": 4
+           },
+           "as": "stepRoll0"
+          },
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": {
+            "expr": "max(0, results.stepRoll0.total)"
+           }
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Drink",
+          "chatButton": "Drink",
+          "roll": "Drink",
+          "reportTitle": "{source} - Drink"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "consumables",
+       "id": "minor-health-potion",
+       "values": {
+        "name": "Minor Health Potion",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Drink",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "roll",
+             "dice": {
+              "count": 1,
+              "sides": 4
+             },
+             "as": "stepRoll0"
+            },
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": {
+              "expr": "max(0, results.stepRoll0.total)"
+             }
+            },
+            {
+             "type": "consumeItem",
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Drink",
+            "chatButton": "Drink",
+            "roll": "Drink",
+            "reportTitle": "{source} - Drink"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/delapouite/health-potion.svg",
+        "note": "Clear 1d4 HP."
+       }
+      }
+     },
+     {
+      "name": "50 feet of rope",
+      "image": "/item-icons/delapouite/rope-coil.svg",
+      "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "50-feet-of-rope",
+       "values": {
+        "name": "50 feet of rope",
+        "image": "/item-icons/delapouite/rope-coil.svg",
+        "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
+       }
+      }
+     },
+     {
+      "name": "Basic supplies",
+      "image": "/item-icons/delapouite/backpack.svg",
+      "note": "Everyday provisions and small necessities for adventuring.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "basic-supplies",
+       "values": {
+        "name": "Basic supplies",
+        "image": "/item-icons/delapouite/backpack.svg",
+        "note": "Everyday provisions and small necessities for adventuring."
+       }
+      }
+     },
+     {
+      "name": "a book about your secret hobby",
+      "image": "/item-icons/delapouite/secret-book.svg",
+      "note": "A book devoted to a pastime you prefer to keep to yourself.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "secret-hobby-book",
+       "values": {
+        "name": "a book about your secret hobby",
+        "image": "/item-icons/delapouite/secret-book.svg",
+        "note": "A book devoted to a pastime you prefer to keep to yourself."
+       }
+      }
+     },
+     {
+      "name": "Torch",
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedWeapon": "torch",
+      "note": "An ordinary torch for lighting your way.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "torch",
+       "values": {
+        "name": "Torch",
+        "image": "/item-icons/delapouite/torch.svg",
+        "pairedWeapon": "torch",
+        "note": "An ordinary torch for lighting your way."
+       }
+      }
+     }
+    ],
+    "loadout": [
+     {
+      "level": 1,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Bare Bones",
+      "recall": 0,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "bare-bones",
+       "values": {
+        "name": "Bare Bones",
+        "level": 1,
+        "domain": "Valor",
+        "recall": 0,
+        "type": "Ability",
+        "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmored-base",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "unarmoredBase",
+             "score": 3,
+             "trait": "Strength",
+             "thresholdsByTier": {
+              "1": [
+               9,
+               19
+              ],
+              "2": [
+               11,
+               24
+              ],
+              "3": [
+               13,
+               31
+              ],
+              "4": [
+               15,
+               38
+              ]
+             }
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmored-base",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "unarmoredBase",
+           "score": 3,
+           "trait": "Strength",
+           "thresholdsByTier": {
+            "1": [
+             9,
+             19
+            ],
+            "2": [
+             11,
+             24
+            ],
+            "3": [
+             13,
+             31
+            ],
+            "4": [
+             15,
+             38
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "level": 1,
+      "domain": "Bone",
+      "type": "Ability",
+      "name": "I See It Coming",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "i-see-it-coming",
+       "values": {
+        "name": "I See It Coming",
+        "level": 1,
+        "domain": "Bone",
+        "recall": 1,
+        "type": "Ability",
+        "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Roll d4 against this attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "requestChatRoll",
+             "label": "Roll d4 against this attack",
+             "count": 1,
+             "sides": 4,
+             "consequence": "+{result} Evasion against this attack.",
+             "action": "use"
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Roll d4 against this attack",
+            "chatButton": "Roll d4 against this attack",
+            "roll": "Roll d4 against this attack",
+            "reportTitle": "{source} - Roll d4 against this attack"
+           },
+           "presentation": {
+            "noReport": true
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Roll d4 against this attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "requestChatRoll",
+           "label": "Roll d4 against this attack",
+           "count": 1,
+           "sides": 4,
+           "consequence": "+{result} Evasion against this attack.",
+           "action": "use"
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Roll d4 against this attack",
+          "chatButton": "Roll d4 against this attack",
+          "roll": "Roll d4 against this attack",
+          "reportTitle": "{source} - Roll d4 against this attack"
+         },
+         "presentation": {
+          "noReport": true
+         }
+        }
+       ]
+      }
+     },
+     {
+      "level": 2,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Body Basher",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "body-basher",
+       "values": {
+        "name": "Body Basher",
+        "level": 2,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-basher",
+           "label": "Body Basher",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": {
+              "expr": "actor.stats.traits.Strength"
+             }
+            }
+           ],
+           "description": "Successful attack with a Melee weapon.",
+           "texts": {
+            "option": "Add your Strength to damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "basher",
+            "optionValue": 0
+           },
+           "condition": {
+            "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-basher",
+         "label": "Body Basher",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": {
+            "expr": "actor.stats.traits.Strength"
+           }
+          }
+         ],
+         "description": "Successful attack with a Melee weapon.",
+         "texts": {
+          "option": "Add your Strength to damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "basher",
+          "optionValue": 0
+         },
+         "condition": {
+          "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "level": 3,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Critical Inspiration",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "critical-inspiration",
+       "values": {
+        "name": "Critical Inspiration",
+        "level": 3,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "source",
+             "max": 1,
+             "per": "rest"
+            }
+           ]
+          },
+          {
+           "id": "action-use",
+           "label": "Critical Inspiration: critical attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "use",
+             "counter": "source"
+            }
+           ],
+           "texts": {
+            "button": "Critical attack",
+            "chatButton": "Critical Inspiration: critical attack",
+            "roll": "Critical Inspiration: critical attack"
+           },
+           "invite": {
+            "rules": [
+             "action-use-claim-stress",
+             "action-use-claim-hope"
+            ]
+           }
+          },
+          {
+           "id": "action-use-claim-stress",
+           "label": "Within Very Close range: clear 1 Stress",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ]
+          },
+          {
+           "id": "action-use-claim-hope",
+           "label": "Within Very Close range: gain 1 Hope",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "gain",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "rest"
+          }
+         ]
+        },
+        {
+         "id": "action-use",
+         "label": "Critical Inspiration: critical attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "use",
+           "counter": "source"
+          }
+         ],
+         "texts": {
+          "button": "Critical attack",
+          "chatButton": "Critical Inspiration: critical attack",
+          "roll": "Critical Inspiration: critical attack"
+         },
+         "invite": {
+          "rules": [
+           "action-use-claim-stress",
+           "action-use-claim-hope"
+          ]
+         }
+        },
+        {
+         "id": "action-use-claim-stress",
+         "label": "Within Very Close range: clear 1 Stress",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ]
+        },
+        {
+         "id": "action-use-claim-hope",
+         "label": "Within Very Close range: gain 1 Hope",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "gain",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Bram",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [
+     "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+     "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+     "Who did you recently lose a fight to that you're desperate for a rematch against?"
+    ],
+    "connections": [
+     "What is one thing we're both afraid of?",
+     "What do I rely on you for during our travels? How do you feel about it?",
+     "I still haven't forgiven you for something you said to me. What was it, and why did you say it?"
+    ],
+    "testingCharacter": false,
+    "permanentHp": 0,
+    "scars": 0,
+    "resources": {},
+    "spectralBlocked": false,
+    "brawlerTrait": "Strength",
+    "inventoryRevision": 1
+   },
+   "evasion": 11
+  },
+  {
+   "name": "as the browser saves it (with the display-only buff)",
+   "sheet": {
+    "mancer": {
+     "done": true,
+     "choices": {
+      "className": "Brawler",
+      "subclass": "Brawler: Juggernaut",
+      "ancestry": "Faun",
+      "community": "Frostborne",
+      "traits": {
+       "Agility": 1,
+       "Strength": 2,
+       "Finesse": 0,
+       "Instinct": 1,
+       "Presence": 0,
+       "Knowledge": -1
+      },
+      "primary": "",
+      "armor": "",
+      "potion": "health",
+      "classItem": "",
+      "experiences": [
+       "Brawler",
+       "Alcoholic"
+      ],
+      "cards": [
+       "Bare Bones",
+       "I See It Coming"
+      ],
+      "background": [
+       {
+        "question": "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+        "answer": ""
+       },
+       {
+        "question": "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+        "answer": ""
+       },
+       {
+        "question": "Who did you recently lose a fight to that you're desperate for a rematch against?",
+        "answer": ""
+       }
+      ],
+      "connections": [
+       {
+        "question": "What is one thing we're both afraid of?",
+        "answer": ""
+       },
+       {
+        "question": "What do I rely on you for during our travels? How do you feel about it?",
+        "answer": ""
+       },
+       {
+        "question": "I still haven't forgiven you for something you said to me. What was it, and why did you say it?",
+        "answer": ""
+       }
+      ],
+      "name": "Bram",
+      "pronouns": "",
+      "description": "",
+      "backgroundDetails": {
+       "Name": "Bram",
+       "Pronouns": "",
+       "Age": "",
+       "Height": "",
+       "Physique": "",
+       "Eyes": "",
+       "Hair": "",
+       "Skin / Fur": "",
+       "Attire": "",
+       "Attitude": ""
+      }
+     }
+    },
+    "levelUps": [
+     {
+      "level": 2,
+      "advancements": [],
+      "experience": "Unstoppable",
+      "card": "Body Basher"
+     },
+     {
+      "level": 3,
+      "advancements": [
+       {
+        "type": "traits",
+        "traits": [
+         "Strength",
+         "Agility"
+        ]
+       }
+      ],
+      "card": "Critical Inspiration"
+     }
+    ],
+    "name": "Bram",
+    "pronouns": "",
+    "className": "Brawler",
+    "subclass": "Juggernaut",
+    "domains": [
+     "Valor",
+     "Bone"
+    ],
+    "ancestry": "Faun",
+    "community": "Frostborne",
+    "player": "",
+    "level": 3,
+    "evasion": 10,
+    "effects": [
+     {
+      "key": "Drunk",
+      "name": "Drunk",
+      "kind": "debuff",
+      "stacking": "replaceKey",
+      "text": "",
+      "id": "online-condition:649be51b-b462-4cb6-8fc9-a1e541746ff4:custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+      "until": "manual",
+      "onlineCondition": {
+       "id": "custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+       "iconId": "cond_grappled",
+       "tokenId": "649be51b-b462-4cb6-8fc9-a1e541746ff4"
+      }
+     },
+     {
+      "id": "generated-weapon",
+      "key": "generated-weapon",
+      "name": "I Am The Weapon",
+      "kind": "buff",
+      "stacking": "replaceKey",
+      "text": "+1 Evasion while Brawler's Strike is your only active weapon.",
+      "until": "manual",
+      "source": "Brawler's Strike"
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 2,
+      "marked": true
+     },
+     {
+      "name": "Strength",
+      "mod": 3,
+      "marked": true
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 1,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": -1,
+      "marked": false
+     }
+    ],
+    "experiences": [
+     {
+      "name": "Brawler",
+      "mod": 2
+     },
+     {
+      "name": "Alcoholic",
+      "mod": 2
+     },
+     {
+      "name": "Unstoppable",
+      "mod": 2
+     }
+    ],
+    "features": [
+     {
+      "source": "Hope feature",
+      "name": "Square Up",
+      "hope": true,
+      "cost": 3,
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Square Up",
+        "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Square Up",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 3
+            }
+           ],
+           "texts": {
+            "button": "Square Up",
+            "chatButton": "Square Up",
+            "roll": "Square Up"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
+      },
+      "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Square Up",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 3
+          }
+         ],
+         "texts": {
+          "button": "Square Up",
+          "chatButton": "Square Up",
+          "roll": "Square Up"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-1"
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "I Am The Weapon",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "I Am The Weapon",
+        "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmed-weapon",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "state",
+             "id": "unarmedTrait",
+             "valueType": "string",
+             "initial": {
+              "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+             }
+            },
+            {
+             "type": "generatedWeapon",
+             "name": "Brawler's Strike",
+             "slot": "Primary",
+             "range": "Melee",
+             "damage": "d8+d6",
+             "damageType": "phys",
+             "hands": 2,
+             "tier": 1,
+             "trait": {
+              "state": "unarmedTrait"
+             },
+             "steps": [
+              {
+               "type": "modify",
+               "stat": "evasion",
+               "value": 1
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmed-weapon",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "state",
+           "id": "unarmedTrait",
+           "valueType": "string",
+           "initial": {
+            "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+           }
+          },
+          {
+           "type": "generatedWeapon",
+           "name": "Brawler's Strike",
+           "slot": "Primary",
+           "range": "Melee",
+           "damage": "d8+d6",
+           "damageType": "phys",
+           "hands": 2,
+           "tier": 1,
+           "trait": {
+            "state": "unarmedTrait"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "evasion",
+             "value": 1
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "feat-2"
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "Combo Strike",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Combo Strike",
+        "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+        "automation": {
+         "rules": [
+          {
+           "id": "pool-bindings",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "bindPool",
+             "id": "focus",
+             "pool": "focus",
+             "access": "write"
+            }
+           ]
+          },
+          {
+           "id": "option-stress",
+           "label": "Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike after damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "stress"
+           },
+           "condition": {
+            "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          },
+          {
+           "id": "option-focus",
+           "label": "Flow State: Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "resource": "focus"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike by spending Focus"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "focus"
+           },
+           "condition": {
+            "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
+      },
+      "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+      "automation": {
+       "rules": [
+        {
+         "id": "pool-bindings",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "bindPool",
+           "id": "focus",
+           "pool": "focus",
+           "access": "write"
+          }
+         ]
+        },
+        {
+         "id": "option-stress",
+         "label": "Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike after damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "stress"
+         },
+         "condition": {
+          "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        },
+        {
+         "id": "option-focus",
+         "label": "Flow State: Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "resource": "focus"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike by spending Focus"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "focus"
+         },
+         "condition": {
+          "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-3"
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Rugged",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Rugged",
+        "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+        "automation": {
+         "rules": [
+          {
+           "id": "modifiers-0",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "severeThreshold",
+             "value": 3
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
+      },
+      "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "severeThreshold",
+           "value": 3
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "feat-4"
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Overwhelm",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Overwhelm",
+        "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Overwhelm",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Overwhelm",
+            "chatButton": "Overwhelm",
+            "roll": "Overwhelm"
+           }
+          },
+          {
+           "id": "trigger-overwhelm",
+           "label": "Overwhelm: throw or mark Stress",
+           "trigger": {
+            "type": "roll",
+            "phase": "after",
+            "on": "attack",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+           "texts": {
+            "chatButton": "Overwhelm: throw or mark Stress"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
+      },
+      "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Overwhelm",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Overwhelm",
+          "chatButton": "Overwhelm",
+          "roll": "Overwhelm"
+         }
+        },
+        {
+         "id": "trigger-overwhelm",
+         "label": "Overwhelm: throw or mark Stress",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "attack",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+         "texts": {
+          "chatButton": "Overwhelm: throw or mark Stress"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-5"
+     }
+    ],
+    "heritage": [
+     {
+      "source": "Ancestry - Faun (first)",
+      "name": "Caprine Leap",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Caprine Leap",
+        "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
+       },
+       "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
+      },
+      "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease.",
+      "instanceId": "heritage-6"
+     },
+     {
+      "source": "Ancestry - Faun (second)",
+      "name": "Kick",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Kick",
+        "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-kick",
+           "label": "Kick",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "dice": {
+              "count": 2,
+              "sides": 6
+             }
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Successful Melee attack; resolve knockback manually.",
+           "texts": {
+            "option": "Kick for +2d6 damage and knock back"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "kick"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-kick",
+         "label": "Kick",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "dice": {
+            "count": 2,
+            "sides": 6
+           }
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Successful Melee attack; resolve knockback manually.",
+         "texts": {
+          "option": "Kick for +2d6 damage and knock back"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "kick"
+         }
+        }
+       ]
+      },
+      "instanceId": "heritage-7"
+     },
+     {
+      "source": "Community - Frostborne",
+      "name": "Hardy",
+      "catalog": {
+       "category": "communities",
+       "id": "frostborne",
+       "values": {
+        "name": "Hardy",
+        "text": "When you take a rest, you clear a Hit Point.",
+        "automation": {
+         "rules": [
+          {
+           "id": "rest-recovery",
+           "label": "clear 1 HP",
+           "trigger": {
+            "type": "event",
+            "event": "rest.completed",
+            "activation": "optional",
+            "defaultOn": true
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "text": "When you take a rest, you clear a Hit Point.",
+      "automation": {
+       "rules": [
+        {
+         "id": "rest-recovery",
+         "label": "clear 1 HP",
+         "trigger": {
+          "type": "event",
+          "event": "rest.completed",
+          "activation": "optional",
+          "defaultOn": true
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "heritage-8"
+     }
+    ],
+    "activeWeapons": [
+     {
+      "name": "Brawler's Strike",
+      "slot": "Primary",
+      "range": "Melee",
+      "damage": "d8+d6",
+      "damageType": "phys",
+      "hands": 2,
+      "tier": 1,
+      "trait": "Strength",
+      "generated": "brawler",
+      "instanceId": "weapon-13"
+     }
+    ],
+    "carriedWeapons": [
+     {
+      "name": "Brass Knuckles",
+      "image": "/item-icons/delapouite/brass-knuckles.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Strength",
+      "range": "Melee",
+      "damage": "1d8+1",
+      "hands": 1,
+      "tier": 1,
+      "catalog": {
+       "category": "weapons",
+       "id": "brass-knuckles",
+       "values": {
+        "name": "Brass Knuckles",
+        "image": "/item-icons/delapouite/brass-knuckles.svg",
+        "slot": "Primary",
+        "damageType": "phys",
+        "trait": "Strength",
+        "range": "Melee",
+        "damage": "1d8+1",
+        "hands": 1,
+        "tier": 1
+       }
+      },
+      "instanceId": "weapon-14"
+     },
+     {
+      "name": "Grappler",
+      "image": "/item-icons/lorc/grapple.svg",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Finesse",
+      "range": "Close",
+      "damage": "1d6",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Hooked",
+       "text": "On a successful attack, you can pull the target into Melee range."
+      },
+      "catalog": {
+       "category": "weapons",
+       "id": "grappler",
+       "values": {
+        "name": "Grappler",
+        "image": "/item-icons/lorc/grapple.svg",
+        "slot": "Secondary",
+        "damageType": "phys",
+        "trait": "Finesse",
+        "range": "Close",
+        "damage": "1d6",
+        "hands": 1,
+        "tier": 1,
+        "feature": {
+         "name": "Hooked",
+         "text": "On a successful attack, you can pull the target into Melee range."
+        }
+       }
+      },
+      "instanceId": "weapon-15"
+     },
+     {
+      "name": "Torch",
+      "automation": {
+       "rules": [
+        {
+         "id": "token-light",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "tokenLight",
+           "preset": "torch",
+           "rangeTiles": 6,
+           "brightness": 1,
+           "flicker": 0.22,
+           "flickerSpeed": 1.4,
+           "color": "#FFB35C",
+           "castsShadows": true,
+           "revealMode": "WHILE_LIT"
+          }
+         ]
+        }
+       ]
+      },
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedItem": "torch",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Presence",
+      "range": "Melee",
+      "damage": "1d4",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Light",
+       "text": "Grants torch light while equipped."
+      },
+      "instanceId": "weapon-16"
+     }
+    ],
+    "carriedArmor": [
+     {
+      "name": "Brigandine Armor",
+      "image": "/item-icons/lorc/layered-armor.svg",
+      "score": 3,
+      "major": 6,
+      "severe": 12,
+      "tier": 1,
+      "feature": {
+       "name": "Lined",
+       "text": "Mark a Stress to negate Minor damage."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "mitigation-lined",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "optional"
+         },
+         "label": "Lined",
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          },
+          {
+           "type": "damageGate",
+           "gate": "severity",
+           "severity": [
+            "minor"
+           ]
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "negate"
+          }
+         ],
+         "texts": {
+          "name": "Lined",
+          "option": "Negate Minor damage"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "armor",
+       "id": "brigandine-armor",
+       "values": {
+        "name": "Brigandine Armor",
+        "automation": {
+         "rules": [
+          {
+           "id": "mitigation-lined",
+           "trigger": {
+            "type": "event",
+            "event": "damage.before",
+            "activation": "optional"
+           },
+           "label": "Lined",
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            },
+            {
+             "type": "damageGate",
+             "gate": "severity",
+             "severity": [
+              "minor"
+             ]
+            },
+            {
+             "type": "adjustDamage",
+             "operation": "negate"
+            }
+           ],
+           "texts": {
+            "name": "Lined",
+            "option": "Negate Minor damage"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/lorc/layered-armor.svg",
+        "score": 3,
+        "major": 6,
+        "severe": 12,
+        "tier": 1,
+        "feature": {
+         "name": "Lined",
+         "text": "Mark a Stress to negate Minor damage."
+        }
+       }
+      },
+      "instanceId": "armor-17"
+     }
+    ],
+    "gold": 10,
+    "inventory": [
+     {
+      "name": "Minor Health Potion",
+      "image": "/item-icons/delapouite/health-potion.svg",
+      "note": "Clear 1d4 HP.",
+      "type": "consumable",
+      "qty": 1,
+      "capped": true,
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Drink",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "roll",
+           "dice": {
+            "count": 1,
+            "sides": 4
+           },
+           "as": "stepRoll0"
+          },
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": {
+            "expr": "max(0, results.stepRoll0.total)"
+           }
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Drink",
+          "chatButton": "Drink",
+          "roll": "Drink",
+          "reportTitle": "{source} - Drink"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "consumables",
+       "id": "minor-health-potion",
+       "values": {
+        "name": "Minor Health Potion",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Drink",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "roll",
+             "dice": {
+              "count": 1,
+              "sides": 4
+             },
+             "as": "stepRoll0"
+            },
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": {
+              "expr": "max(0, results.stepRoll0.total)"
+             }
+            },
+            {
+             "type": "consumeItem",
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Drink",
+            "chatButton": "Drink",
+            "roll": "Drink",
+            "reportTitle": "{source} - Drink"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/delapouite/health-potion.svg",
+        "note": "Clear 1d4 HP."
+       }
+      },
+      "instanceId": "item-18"
+     },
+     {
+      "name": "50 feet of rope",
+      "image": "/item-icons/delapouite/rope-coil.svg",
+      "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "50-feet-of-rope",
+       "values": {
+        "name": "50 feet of rope",
+        "image": "/item-icons/delapouite/rope-coil.svg",
+        "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
+       }
+      },
+      "instanceId": "item-19"
+     },
+     {
+      "name": "Basic supplies",
+      "image": "/item-icons/delapouite/backpack.svg",
+      "note": "Everyday provisions and small necessities for adventuring.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "basic-supplies",
+       "values": {
+        "name": "Basic supplies",
+        "image": "/item-icons/delapouite/backpack.svg",
+        "note": "Everyday provisions and small necessities for adventuring."
+       }
+      },
+      "instanceId": "item-20"
+     },
+     {
+      "name": "a book about your secret hobby",
+      "image": "/item-icons/delapouite/secret-book.svg",
+      "note": "A book devoted to a pastime you prefer to keep to yourself.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "secret-hobby-book",
+       "values": {
+        "name": "a book about your secret hobby",
+        "image": "/item-icons/delapouite/secret-book.svg",
+        "note": "A book devoted to a pastime you prefer to keep to yourself."
+       }
+      },
+      "instanceId": "item-21"
+     },
+     {
+      "name": "Torch",
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedWeapon": "torch",
+      "note": "An ordinary torch for lighting your way.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "torch",
+       "values": {
+        "name": "Torch",
+        "image": "/item-icons/delapouite/torch.svg",
+        "pairedWeapon": "torch",
+        "note": "An ordinary torch for lighting your way."
+       }
+      },
+      "instanceId": "item-22"
+     }
+    ],
+    "loadout": [
+     {
+      "level": 1,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Bare Bones",
+      "recall": 0,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "bare-bones",
+       "values": {
+        "name": "Bare Bones",
+        "level": 1,
+        "domain": "Valor",
+        "recall": 0,
+        "type": "Ability",
+        "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmored-base",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "unarmoredBase",
+             "score": 3,
+             "trait": "Strength",
+             "thresholdsByTier": {
+              "1": [
+               9,
+               19
+              ],
+              "2": [
+               11,
+               24
+              ],
+              "3": [
+               13,
+               31
+              ],
+              "4": [
+               15,
+               38
+              ]
+             }
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmored-base",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "unarmoredBase",
+           "score": 3,
+           "trait": "Strength",
+           "thresholdsByTier": {
+            "1": [
+             9,
+             19
+            ],
+            "2": [
+             11,
+             24
+            ],
+            "3": [
+             13,
+             31
+            ],
+            "4": [
+             15,
+             38
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "card-9"
+     },
+     {
+      "level": 1,
+      "domain": "Bone",
+      "type": "Ability",
+      "name": "I See It Coming",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "i-see-it-coming",
+       "values": {
+        "name": "I See It Coming",
+        "level": 1,
+        "domain": "Bone",
+        "recall": 1,
+        "type": "Ability",
+        "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Roll d4 against this attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "requestChatRoll",
+             "label": "Roll d4 against this attack",
+             "count": 1,
+             "sides": 4,
+             "consequence": "+{result} Evasion against this attack.",
+             "action": "use"
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Roll d4 against this attack",
+            "chatButton": "Roll d4 against this attack",
+            "roll": "Roll d4 against this attack",
+            "reportTitle": "{source} - Roll d4 against this attack"
+           },
+           "presentation": {
+            "noReport": true
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Roll d4 against this attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "requestChatRoll",
+           "label": "Roll d4 against this attack",
+           "count": 1,
+           "sides": 4,
+           "consequence": "+{result} Evasion against this attack.",
+           "action": "use"
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Roll d4 against this attack",
+          "chatButton": "Roll d4 against this attack",
+          "roll": "Roll d4 against this attack",
+          "reportTitle": "{source} - Roll d4 against this attack"
+         },
+         "presentation": {
+          "noReport": true
+         }
+        }
+       ]
+      },
+      "instanceId": "card-10"
+     },
+     {
+      "level": 2,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Body Basher",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "body-basher",
+       "values": {
+        "name": "Body Basher",
+        "level": 2,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-basher",
+           "label": "Body Basher",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": {
+              "expr": "actor.stats.traits.Strength"
+             }
+            }
+           ],
+           "description": "Successful attack with a Melee weapon.",
+           "texts": {
+            "option": "Add your Strength to damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "basher",
+            "optionValue": 0
+           },
+           "condition": {
+            "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-basher",
+         "label": "Body Basher",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": {
+            "expr": "actor.stats.traits.Strength"
+           }
+          }
+         ],
+         "description": "Successful attack with a Melee weapon.",
+         "texts": {
+          "option": "Add your Strength to damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "basher",
+          "optionValue": 0
+         },
+         "condition": {
+          "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      },
+      "instanceId": "card-11"
+     },
+     {
+      "level": 3,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Critical Inspiration",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "critical-inspiration",
+       "values": {
+        "name": "Critical Inspiration",
+        "level": 3,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "source",
+             "max": 1,
+             "per": "rest"
+            }
+           ]
+          },
+          {
+           "id": "action-use",
+           "label": "Critical Inspiration: critical attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "use",
+             "counter": "source"
+            }
+           ],
+           "texts": {
+            "button": "Critical attack",
+            "chatButton": "Critical Inspiration: critical attack",
+            "roll": "Critical Inspiration: critical attack"
+           },
+           "invite": {
+            "rules": [
+             "action-use-claim-stress",
+             "action-use-claim-hope"
+            ]
+           }
+          },
+          {
+           "id": "action-use-claim-stress",
+           "label": "Within Very Close range: clear 1 Stress",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ]
+          },
+          {
+           "id": "action-use-claim-hope",
+           "label": "Within Very Close range: gain 1 Hope",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "gain",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "rest"
+          }
+         ]
+        },
+        {
+         "id": "action-use",
+         "label": "Critical Inspiration: critical attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "use",
+           "counter": "source"
+          }
+         ],
+         "texts": {
+          "button": "Critical attack",
+          "chatButton": "Critical Inspiration: critical attack",
+          "roll": "Critical Inspiration: critical attack"
+         },
+         "invite": {
+          "rules": [
+           "action-use-claim-stress",
+           "action-use-claim-hope"
+          ]
+         }
+        },
+        {
+         "id": "action-use-claim-stress",
+         "label": "Within Very Close range: clear 1 Stress",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ]
+        },
+        {
+         "id": "action-use-claim-hope",
+         "label": "Within Very Close range: gain 1 Hope",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "gain",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "card-12"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Bram",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [
+     "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+     "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+     "Who did you recently lose a fight to that you're desperate for a rematch against?"
+    ],
+    "connections": [
+     "What is one thing we're both afraid of?",
+     "What do I rely on you for during our travels? How do you feel about it?",
+     "I still haven't forgiven you for something you said to me. What was it, and why did you say it?"
+    ],
+    "testingCharacter": false,
+    "permanentHp": 0,
+    "scars": 0,
+    "resources": {},
+    "spectralBlocked": false,
+    "brawlerTrait": "Strength",
+    "inventoryRevision": 1,
+    "nextInstanceId": 23,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "feat-2": {
+       "source": {
+        "kind": "feature",
+        "name": "I Am The Weapon"
+       },
+       "state": {
+        "unarmedTrait": "Strength"
+       }
+      }
+     }
+    }
+   },
+   "evasion": 11
+  },
+  {
+   "name": "a real weapon is active",
+   "sheet": {
+    "mancer": {
+     "done": true,
+     "choices": {
+      "className": "Brawler",
+      "subclass": "Brawler: Juggernaut",
+      "ancestry": "Faun",
+      "community": "Frostborne",
+      "traits": {
+       "Agility": 1,
+       "Strength": 2,
+       "Finesse": 0,
+       "Instinct": 1,
+       "Presence": 0,
+       "Knowledge": -1
+      },
+      "primary": "",
+      "armor": "",
+      "potion": "health",
+      "classItem": "",
+      "experiences": [
+       "Brawler",
+       "Alcoholic"
+      ],
+      "cards": [
+       "Bare Bones",
+       "I See It Coming"
+      ],
+      "background": [
+       {
+        "question": "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+        "answer": ""
+       },
+       {
+        "question": "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+        "answer": ""
+       },
+       {
+        "question": "Who did you recently lose a fight to that you're desperate for a rematch against?",
+        "answer": ""
+       }
+      ],
+      "connections": [
+       {
+        "question": "What is one thing we're both afraid of?",
+        "answer": ""
+       },
+       {
+        "question": "What do I rely on you for during our travels? How do you feel about it?",
+        "answer": ""
+       },
+       {
+        "question": "I still haven't forgiven you for something you said to me. What was it, and why did you say it?",
+        "answer": ""
+       }
+      ],
+      "name": "Bram",
+      "pronouns": "",
+      "description": "",
+      "backgroundDetails": {
+       "Name": "Bram",
+       "Pronouns": "",
+       "Age": "",
+       "Height": "",
+       "Physique": "",
+       "Eyes": "",
+       "Hair": "",
+       "Skin / Fur": "",
+       "Attire": "",
+       "Attitude": ""
+      }
+     }
+    },
+    "levelUps": [
+     {
+      "level": 2,
+      "advancements": [],
+      "experience": "Unstoppable",
+      "card": "Body Basher"
+     },
+     {
+      "level": 3,
+      "advancements": [
+       {
+        "type": "traits",
+        "traits": [
+         "Strength",
+         "Agility"
+        ]
+       }
+      ],
+      "card": "Critical Inspiration"
+     }
+    ],
+    "name": "Bram",
+    "pronouns": "",
+    "className": "Brawler",
+    "subclass": "Juggernaut",
+    "domains": [
+     "Valor",
+     "Bone"
+    ],
+    "ancestry": "Faun",
+    "community": "Frostborne",
+    "player": "",
+    "level": 3,
+    "evasion": 10,
+    "effects": [
+     {
+      "key": "Drunk",
+      "name": "Drunk",
+      "kind": "debuff",
+      "stacking": "replaceKey",
+      "text": "",
+      "id": "online-condition:649be51b-b462-4cb6-8fc9-a1e541746ff4:custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+      "until": "manual",
+      "onlineCondition": {
+       "id": "custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+       "iconId": "cond_grappled",
+       "tokenId": "649be51b-b462-4cb6-8fc9-a1e541746ff4"
+      }
+     }
+    ],
+    "usage": {},
+    "armorTrack": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hp": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "stress": {
+     "slots": 6,
+     "total": 12,
+     "on": 0
+    },
+    "hope": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "proficiency": {
+     "slots": 6,
+     "total": 6,
+     "on": 2
+    },
+    "traits": [
+     {
+      "name": "Agility",
+      "mod": 2,
+      "marked": true
+     },
+     {
+      "name": "Strength",
+      "mod": 3,
+      "marked": true
+     },
+     {
+      "name": "Finesse",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Instinct",
+      "mod": 1,
+      "marked": false
+     },
+     {
+      "name": "Presence",
+      "mod": 0,
+      "marked": false
+     },
+     {
+      "name": "Knowledge",
+      "mod": -1,
+      "marked": false
+     }
+    ],
+    "experiences": [
+     {
+      "name": "Brawler",
+      "mod": 2
+     },
+     {
+      "name": "Alcoholic",
+      "mod": 2
+     },
+     {
+      "name": "Unstoppable",
+      "mod": 2
+     }
+    ],
+    "features": [
+     {
+      "source": "Hope feature",
+      "name": "Square Up",
+      "hope": true,
+      "cost": 3,
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Square Up",
+        "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Square Up",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 3
+            }
+           ],
+           "texts": {
+            "button": "Square Up",
+            "chatButton": "Square Up",
+            "roll": "Square Up"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "20f8a36e-7b84-3b81-b990-d1a61dbb5768"
+      },
+      "text": "**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Square Up",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 3
+          }
+         ],
+         "texts": {
+          "button": "Square Up",
+          "chatButton": "Square Up",
+          "roll": "Square Up"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-1"
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "I Am The Weapon",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "I Am The Weapon",
+        "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmed-weapon",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "state",
+             "id": "unarmedTrait",
+             "valueType": "string",
+             "initial": {
+              "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+             }
+            },
+            {
+             "type": "generatedWeapon",
+             "name": "Brawler's Strike",
+             "slot": "Primary",
+             "range": "Melee",
+             "damage": "d8+d6",
+             "damageType": "phys",
+             "hands": 2,
+             "tier": 1,
+             "trait": {
+              "state": "unarmedTrait"
+             },
+             "steps": [
+              {
+               "type": "modify",
+               "stat": "evasion",
+               "value": 1
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691"
+      },
+      "text": "Your barehanded attacks are as strong as any blade. You have a primary weapon called Brawler’s Strike equipped while you have no other Active Weapons. It uses a trait of your choice, has Melee range, and deals **d8+d6** physical damage using your Proficiency (both the d8 and d6 scale off your Proficiency). While this weapon is active, you gain a +1 bonus to your Evasion.",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmed-weapon",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "state",
+           "id": "unarmedTrait",
+           "valueType": "string",
+           "initial": {
+            "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+           }
+          },
+          {
+           "type": "generatedWeapon",
+           "name": "Brawler's Strike",
+           "slot": "Primary",
+           "range": "Melee",
+           "damage": "d8+d6",
+           "damageType": "phys",
+           "hands": 2,
+           "tier": 1,
+           "trait": {
+            "state": "unarmedTrait"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "evasion",
+             "value": 1
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "feat-2"
+     },
+     {
+      "source": "Class feature - Brawler",
+      "name": "Combo Strike",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler",
+       "values": {
+        "name": "Combo Strike",
+        "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+        "automation": {
+         "rules": [
+          {
+           "id": "pool-bindings",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "bindPool",
+             "id": "focus",
+             "pool": "focus",
+             "access": "write"
+            }
+           ]
+          },
+          {
+           "id": "option-stress",
+           "label": "Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike after damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "stress"
+           },
+           "condition": {
+            "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          },
+          {
+           "id": "option-focus",
+           "label": "Flow State: Combo Strike",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": 0
+            },
+            {
+             "type": "outgoingDamage",
+             "combo": true
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "resource": "focus"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "After a successful Melee weapon attack.",
+           "texts": {
+            "option": "Start a combo strike by spending Focus"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "focus"
+           },
+           "condition": {
+            "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "02bd9617-d5a6-36e2-b4f7-efe60e79c731"
+      },
+      "text": "After rolling damage on a successful attack with a Melee weapon, you can **mark a Stress** to start a combo strike. When you do, roll your Combo Die and note the result, then continue rolling your Combo Die until the result of your latest roll is lower than the roll that preceded it. You deal extra damage equal to the total of all rolled Combo Die results on this attack. The results can’t be modified by any means.\nYour Combo Die starts as a **d4**. Once per tier, you can increase your Combo Die by one step as a level advancement option.",
+      "automation": {
+       "rules": [
+        {
+         "id": "pool-bindings",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "bindPool",
+           "id": "focus",
+           "pool": "focus",
+           "access": "write"
+          }
+         ]
+        },
+        {
+         "id": "option-stress",
+         "label": "Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike after damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "stress"
+         },
+         "condition": {
+          "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        },
+        {
+         "id": "option-focus",
+         "label": "Flow State: Combo Strike",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "combo": true
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "resource": "focus"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "After a successful Melee weapon attack.",
+         "texts": {
+          "option": "Start a combo strike by spending Focus"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "focus"
+         },
+         "condition": {
+          "expr": "(hasFeature(\"Flow State\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-3"
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Rugged",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Rugged",
+        "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+        "automation": {
+         "rules": [
+          {
+           "id": "modifiers-0",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "modify",
+             "stat": "severeThreshold",
+             "value": 3
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "b480738c-27f8-3b99-873c-03d9d8076ace"
+      },
+      "text": "Gain a permanent +3 bonus to your Severe damage threshold.",
+      "automation": {
+       "rules": [
+        {
+         "id": "modifiers-0",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "modify",
+           "stat": "severeThreshold",
+           "value": 3
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "feat-4"
+     },
+     {
+      "source": "Subclass foundation - Juggernaut",
+      "name": "Overwhelm",
+      "catalog": {
+       "category": "classes",
+       "id": "brawler-juggernaut-foundation",
+       "values": {
+        "name": "Overwhelm",
+        "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Overwhelm",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Overwhelm",
+            "chatButton": "Overwhelm",
+            "roll": "Overwhelm"
+           }
+          },
+          {
+           "id": "trigger-overwhelm",
+           "label": "Overwhelm: throw or mark Stress",
+           "trigger": {
+            "type": "roll",
+            "phase": "after",
+            "on": "attack",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+           "texts": {
+            "chatButton": "Overwhelm: throw or mark Stress"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "4765da0d-0d75-3356-8030-4541b335bbf0"
+      },
+      "text": "When you succeed on an attack against a target, you can ** spend a Hope **to throw the target within Close range or to force them to mark a Stress.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Overwhelm",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Overwhelm",
+          "chatButton": "Overwhelm",
+          "roll": "Overwhelm"
+         }
+        },
+        {
+         "id": "trigger-overwhelm",
+         "label": "Overwhelm: throw or mark Stress",
+         "trigger": {
+          "type": "roll",
+          "phase": "after",
+          "on": "attack",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
+         "texts": {
+          "chatButton": "Overwhelm: throw or mark Stress"
+         }
+        }
+       ]
+      },
+      "instanceId": "feat-5"
+     }
+    ],
+    "heritage": [
+     {
+      "source": "Ancestry - Faun (first)",
+      "name": "Caprine Leap",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Caprine Leap",
+        "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
+       },
+       "featureId": "38c04764-e2be-3bc9-8024-56b87cfb7b2d"
+      },
+      "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease.",
+      "instanceId": "heritage-6"
+     },
+     {
+      "source": "Ancestry - Faun (second)",
+      "name": "Kick",
+      "catalog": {
+       "category": "ancestries",
+       "id": "faun",
+       "values": {
+        "name": "Kick",
+        "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-kick",
+           "label": "Kick",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "dice": {
+              "count": 2,
+              "sides": 6
+             }
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "description": "Successful Melee attack; resolve knockback manually.",
+           "texts": {
+            "option": "Kick for +2d6 damage and knock back"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "kick"
+           }
+          }
+         ]
+        }
+       },
+       "featureId": "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94"
+      },
+      "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-kick",
+         "label": "Kick",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "dice": {
+            "count": 2,
+            "sides": 6
+           }
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "description": "Successful Melee attack; resolve knockback manually.",
+         "texts": {
+          "option": "Kick for +2d6 damage and knock back"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "kick"
+         }
+        }
+       ]
+      },
+      "instanceId": "heritage-7"
+     },
+     {
+      "source": "Community - Frostborne",
+      "name": "Hardy",
+      "catalog": {
+       "category": "communities",
+       "id": "frostborne",
+       "values": {
+        "name": "Hardy",
+        "text": "When you take a rest, you clear a Hit Point.",
+        "automation": {
+         "rules": [
+          {
+           "id": "rest-recovery",
+           "label": "clear 1 HP",
+           "trigger": {
+            "type": "event",
+            "event": "rest.completed",
+            "activation": "optional",
+            "defaultOn": true
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       },
+       "featureId": "bb7534dd-d0ba-3c36-a0a4-ded69f77070a"
+      },
+      "text": "When you take a rest, you clear a Hit Point.",
+      "automation": {
+       "rules": [
+        {
+         "id": "rest-recovery",
+         "label": "clear 1 HP",
+         "trigger": {
+          "type": "event",
+          "event": "rest.completed",
+          "activation": "optional",
+          "defaultOn": true
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "heritage-8"
+     }
+    ],
+    "activeWeapons": [
+     {
+      "name": "Dagger",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Finesse",
+      "range": "Melee",
+      "damage": "d8+1",
+      "hands": 1,
+      "tier": 1
+     }
+    ],
+    "carriedWeapons": [
+     {
+      "name": "Brass Knuckles",
+      "image": "/item-icons/delapouite/brass-knuckles.svg",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Strength",
+      "range": "Melee",
+      "damage": "1d8+1",
+      "hands": 1,
+      "tier": 1,
+      "catalog": {
+       "category": "weapons",
+       "id": "brass-knuckles",
+       "values": {
+        "name": "Brass Knuckles",
+        "image": "/item-icons/delapouite/brass-knuckles.svg",
+        "slot": "Primary",
+        "damageType": "phys",
+        "trait": "Strength",
+        "range": "Melee",
+        "damage": "1d8+1",
+        "hands": 1,
+        "tier": 1
+       }
+      },
+      "instanceId": "weapon-14"
+     },
+     {
+      "name": "Grappler",
+      "image": "/item-icons/lorc/grapple.svg",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Finesse",
+      "range": "Close",
+      "damage": "1d6",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Hooked",
+       "text": "On a successful attack, you can pull the target into Melee range."
+      },
+      "catalog": {
+       "category": "weapons",
+       "id": "grappler",
+       "values": {
+        "name": "Grappler",
+        "image": "/item-icons/lorc/grapple.svg",
+        "slot": "Secondary",
+        "damageType": "phys",
+        "trait": "Finesse",
+        "range": "Close",
+        "damage": "1d6",
+        "hands": 1,
+        "tier": 1,
+        "feature": {
+         "name": "Hooked",
+         "text": "On a successful attack, you can pull the target into Melee range."
+        }
+       }
+      },
+      "instanceId": "weapon-15"
+     },
+     {
+      "name": "Torch",
+      "automation": {
+       "rules": [
+        {
+         "id": "token-light",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "tokenLight",
+           "preset": "torch",
+           "rangeTiles": 6,
+           "brightness": 1,
+           "flicker": 0.22,
+           "flickerSpeed": 1.4,
+           "color": "#FFB35C",
+           "castsShadows": true,
+           "revealMode": "WHILE_LIT"
+          }
+         ]
+        }
+       ]
+      },
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedItem": "torch",
+      "slot": "Secondary",
+      "damageType": "phys",
+      "trait": "Presence",
+      "range": "Melee",
+      "damage": "1d4",
+      "hands": 1,
+      "tier": 1,
+      "feature": {
+       "name": "Light",
+       "text": "Grants torch light while equipped."
+      },
+      "instanceId": "weapon-16"
+     }
+    ],
+    "carriedArmor": [
+     {
+      "name": "Brigandine Armor",
+      "image": "/item-icons/lorc/layered-armor.svg",
+      "score": 3,
+      "major": 6,
+      "severe": 12,
+      "tier": 1,
+      "feature": {
+       "name": "Lined",
+       "text": "Mark a Stress to negate Minor damage."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "mitigation-lined",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "optional"
+         },
+         "label": "Lined",
+         "steps": [
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          },
+          {
+           "type": "damageGate",
+           "gate": "severity",
+           "severity": [
+            "minor"
+           ]
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "negate"
+          }
+         ],
+         "texts": {
+          "name": "Lined",
+          "option": "Negate Minor damage"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "armor",
+       "id": "brigandine-armor",
+       "values": {
+        "name": "Brigandine Armor",
+        "automation": {
+         "rules": [
+          {
+           "id": "mitigation-lined",
+           "trigger": {
+            "type": "event",
+            "event": "damage.before",
+            "activation": "optional"
+           },
+           "label": "Lined",
+           "steps": [
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            },
+            {
+             "type": "damageGate",
+             "gate": "severity",
+             "severity": [
+              "minor"
+             ]
+            },
+            {
+             "type": "adjustDamage",
+             "operation": "negate"
+            }
+           ],
+           "texts": {
+            "name": "Lined",
+            "option": "Negate Minor damage"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/lorc/layered-armor.svg",
+        "score": 3,
+        "major": 6,
+        "severe": 12,
+        "tier": 1,
+        "feature": {
+         "name": "Lined",
+         "text": "Mark a Stress to negate Minor damage."
+        }
+       }
+      },
+      "instanceId": "armor-17"
+     }
+    ],
+    "gold": 10,
+    "inventory": [
+     {
+      "name": "Minor Health Potion",
+      "image": "/item-icons/delapouite/health-potion.svg",
+      "note": "Clear 1d4 HP.",
+      "type": "consumable",
+      "qty": 1,
+      "capped": true,
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Drink",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "roll",
+           "dice": {
+            "count": 1,
+            "sides": 4
+           },
+           "as": "stepRoll0"
+          },
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "hp"
+           },
+           "amount": {
+            "expr": "max(0, results.stepRoll0.total)"
+           }
+          },
+          {
+           "type": "consumeItem",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Drink",
+          "chatButton": "Drink",
+          "roll": "Drink",
+          "reportTitle": "{source} - Drink"
+         }
+        }
+       ]
+      },
+      "catalog": {
+       "category": "consumables",
+       "id": "minor-health-potion",
+       "values": {
+        "name": "Minor Health Potion",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Drink",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "roll",
+             "dice": {
+              "count": 1,
+              "sides": 4
+             },
+             "as": "stepRoll0"
+            },
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "hp"
+             },
+             "amount": {
+              "expr": "max(0, results.stepRoll0.total)"
+             }
+            },
+            {
+             "type": "consumeItem",
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Drink",
+            "chatButton": "Drink",
+            "roll": "Drink",
+            "reportTitle": "{source} - Drink"
+           }
+          }
+         ]
+        },
+        "image": "/item-icons/delapouite/health-potion.svg",
+        "note": "Clear 1d4 HP."
+       }
+      },
+      "instanceId": "item-18"
+     },
+     {
+      "name": "50 feet of rope",
+      "image": "/item-icons/delapouite/rope-coil.svg",
+      "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "50-feet-of-rope",
+       "values": {
+        "name": "50 feet of rope",
+        "image": "/item-icons/delapouite/rope-coil.svg",
+        "note": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
+       }
+      },
+      "instanceId": "item-19"
+     },
+     {
+      "name": "Basic supplies",
+      "image": "/item-icons/delapouite/backpack.svg",
+      "note": "Everyday provisions and small necessities for adventuring.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "basic-supplies",
+       "values": {
+        "name": "Basic supplies",
+        "image": "/item-icons/delapouite/backpack.svg",
+        "note": "Everyday provisions and small necessities for adventuring."
+       }
+      },
+      "instanceId": "item-20"
+     },
+     {
+      "name": "a book about your secret hobby",
+      "image": "/item-icons/delapouite/secret-book.svg",
+      "note": "A book devoted to a pastime you prefer to keep to yourself.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "secret-hobby-book",
+       "values": {
+        "name": "a book about your secret hobby",
+        "image": "/item-icons/delapouite/secret-book.svg",
+        "note": "A book devoted to a pastime you prefer to keep to yourself."
+       }
+      },
+      "instanceId": "item-21"
+     },
+     {
+      "name": "Torch",
+      "image": "/item-icons/delapouite/torch.svg",
+      "pairedWeapon": "torch",
+      "note": "An ordinary torch for lighting your way.",
+      "type": "gear",
+      "qty": 1,
+      "capped": false,
+      "catalog": {
+       "category": "items",
+       "id": "torch",
+       "values": {
+        "name": "Torch",
+        "image": "/item-icons/delapouite/torch.svg",
+        "pairedWeapon": "torch",
+        "note": "An ordinary torch for lighting your way."
+       }
+      },
+      "instanceId": "item-22"
+     }
+    ],
+    "loadout": [
+     {
+      "level": 1,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Bare Bones",
+      "recall": 0,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "bare-bones",
+       "values": {
+        "name": "Bare Bones",
+        "level": 1,
+        "domain": "Valor",
+        "recall": 0,
+        "type": "Ability",
+        "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+        "automation": {
+         "rules": [
+          {
+           "id": "unarmored-base",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "unarmoredBase",
+             "score": 3,
+             "trait": "Strength",
+             "thresholdsByTier": {
+              "1": [
+               9,
+               19
+              ],
+              "2": [
+               11,
+               24
+              ],
+              "3": [
+               13,
+               31
+              ],
+              "4": [
+               15,
+               38
+              ]
+             }
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+      "automation": {
+       "rules": [
+        {
+         "id": "unarmored-base",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "unarmoredBase",
+           "score": 3,
+           "trait": "Strength",
+           "thresholdsByTier": {
+            "1": [
+             9,
+             19
+            ],
+            "2": [
+             11,
+             24
+            ],
+            "3": [
+             13,
+             31
+            ],
+            "4": [
+             15,
+             38
+            ]
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "card-9"
+     },
+     {
+      "level": 1,
+      "domain": "Bone",
+      "type": "Ability",
+      "name": "I See It Coming",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "i-see-it-coming",
+       "values": {
+        "name": "I See It Coming",
+        "level": 1,
+        "domain": "Bone",
+        "recall": 1,
+        "type": "Ability",
+        "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+        "automation": {
+         "rules": [
+          {
+           "id": "action-use",
+           "label": "Roll d4 against this attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "requestChatRoll",
+             "label": "Roll d4 against this attack",
+             "count": 1,
+             "sides": 4,
+             "consequence": "+{result} Evasion against this attack.",
+             "action": "use"
+            },
+            {
+             "type": "spend",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ],
+           "texts": {
+            "button": "Roll d4 against this attack",
+            "chatButton": "Roll d4 against this attack",
+            "roll": "Roll d4 against this attack",
+            "reportTitle": "{source} - Roll d4 against this attack"
+           },
+           "presentation": {
+            "noReport": true
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "When you’re targeted by an attack made from beyond Melee range, you can **mark a Stress** to roll a **d4** and gain a bonus to your Evasion equal to the result against the attack.",
+      "automation": {
+       "rules": [
+        {
+         "id": "action-use",
+         "label": "Roll d4 against this attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "requestChatRoll",
+           "label": "Roll d4 against this attack",
+           "count": 1,
+           "sides": 4,
+           "consequence": "+{result} Evasion against this attack.",
+           "action": "use"
+          },
+          {
+           "type": "spend",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "button": "Roll d4 against this attack",
+          "chatButton": "Roll d4 against this attack",
+          "roll": "Roll d4 against this attack",
+          "reportTitle": "{source} - Roll d4 against this attack"
+         },
+         "presentation": {
+          "noReport": true
+         }
+        }
+       ]
+      },
+      "instanceId": "card-10"
+     },
+     {
+      "level": 2,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Body Basher",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "body-basher",
+       "values": {
+        "name": "Body Basher",
+        "level": 2,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+        "automation": {
+         "rules": [
+          {
+           "id": "option-basher",
+           "label": "Body Basher",
+           "trigger": {
+            "type": "roll",
+            "phase": "before",
+            "on": "damage",
+            "activation": "optional",
+            "audience": "self",
+            "scope": "any"
+           },
+           "steps": [
+            {
+             "type": "rollModifier",
+             "value": {
+              "expr": "actor.stats.traits.Strength"
+             }
+            }
+           ],
+           "description": "Successful attack with a Melee weapon.",
+           "texts": {
+            "option": "Add your Strength to damage"
+           },
+           "presentation": {
+            "mergeRollModifier": true,
+            "optionId": "basher",
+            "optionValue": 0
+           },
+           "condition": {
+            "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+           }
+          }
+         ]
+        }
+       }
+      },
+      "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+      "automation": {
+       "rules": [
+        {
+         "id": "option-basher",
+         "label": "Body Basher",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": {
+            "expr": "actor.stats.traits.Strength"
+           }
+          }
+         ],
+         "description": "Successful attack with a Melee weapon.",
+         "texts": {
+          "option": "Add your Strength to damage"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "basher",
+          "optionValue": 0
+         },
+         "condition": {
+          "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+         }
+        }
+       ]
+      },
+      "instanceId": "card-11"
+     },
+     {
+      "level": 3,
+      "domain": "Valor",
+      "type": "Ability",
+      "name": "Critical Inspiration",
+      "recall": 1,
+      "catalog": {
+       "category": "domain-cards",
+       "id": "critical-inspiration",
+       "values": {
+        "name": "Critical Inspiration",
+        "level": 3,
+        "domain": "Valor",
+        "recall": 1,
+        "type": "Ability",
+        "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+        "automation": {
+         "rules": [
+          {
+           "id": "limits",
+           "trigger": {
+            "type": "passive"
+           },
+           "steps": [
+            {
+             "type": "counter",
+             "id": "source",
+             "max": 1,
+             "per": "rest"
+            }
+           ]
+          },
+          {
+           "id": "action-use",
+           "label": "Critical Inspiration: critical attack",
+           "trigger": {
+            "type": "action"
+           },
+           "steps": [
+            {
+             "type": "use",
+             "counter": "source"
+            }
+           ],
+           "texts": {
+            "button": "Critical attack",
+            "chatButton": "Critical Inspiration: critical attack",
+            "roll": "Critical Inspiration: critical attack"
+           },
+           "invite": {
+            "rules": [
+             "action-use-claim-stress",
+             "action-use-claim-hope"
+            ]
+           }
+          },
+          {
+           "id": "action-use-claim-stress",
+           "label": "Within Very Close range: clear 1 Stress",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "clear",
+             "resource": {
+              "track": "stress"
+             },
+             "amount": 1
+            }
+           ]
+          },
+          {
+           "id": "action-use-claim-hope",
+           "label": "Within Very Close range: gain 1 Hope",
+           "trigger": {
+            "type": "claim"
+           },
+           "steps": [
+            {
+             "type": "change",
+             "operation": "gain",
+             "resource": {
+              "track": "hope"
+             },
+             "amount": 1
+            }
+           ]
+          }
+         ]
+        }
+       }
+      },
+      "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "source",
+           "max": 1,
+           "per": "rest"
+          }
+         ]
+        },
+        {
+         "id": "action-use",
+         "label": "Critical Inspiration: critical attack",
+         "trigger": {
+          "type": "action"
+         },
+         "steps": [
+          {
+           "type": "use",
+           "counter": "source"
+          }
+         ],
+         "texts": {
+          "button": "Critical attack",
+          "chatButton": "Critical Inspiration: critical attack",
+          "roll": "Critical Inspiration: critical attack"
+         },
+         "invite": {
+          "rules": [
+           "action-use-claim-stress",
+           "action-use-claim-hope"
+          ]
+         }
+        },
+        {
+         "id": "action-use-claim-stress",
+         "label": "Within Very Close range: clear 1 Stress",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "clear",
+           "resource": {
+            "track": "stress"
+           },
+           "amount": 1
+          }
+         ]
+        },
+        {
+         "id": "action-use-claim-hope",
+         "label": "Within Very Close range: gain 1 Hope",
+         "trigger": {
+          "type": "claim"
+         },
+         "steps": [
+          {
+           "type": "change",
+           "operation": "gain",
+           "resource": {
+            "track": "hope"
+           },
+           "amount": 1
+          }
+         ]
+        }
+       ]
+      },
+      "instanceId": "card-12"
+     }
+    ],
+    "vault": [],
+    "description": {
+     "Name": "Bram",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
+    },
+    "otherDetails": "",
+    "notes": "",
+    "backgroundQuestions": [
+     "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+     "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+     "Who did you recently lose a fight to that you're desperate for a rematch against?"
+    ],
+    "connections": [
+     "What is one thing we're both afraid of?",
+     "What do I rely on you for during our travels? How do you feel about it?",
+     "I still haven't forgiven you for something you said to me. What was it, and why did you say it?"
+    ],
+    "testingCharacter": false,
+    "permanentHp": 0,
+    "scars": 0,
+    "resources": {},
+    "spectralBlocked": false,
+    "brawlerTrait": "Strength",
+    "inventoryRevision": 1,
+    "nextInstanceId": 23,
+    "automationState": {
+     "version": 1,
+     "sources": {
+      "feat-2": {
+       "source": {
+        "kind": "feature",
+        "name": "I Am The Weapon"
+       },
+       "state": {
+        "unarmedTrait": "Strength"
+       }
+      }
+     }
+    }
+   },
+   "evasion": 10
+  }
+ ]
+}

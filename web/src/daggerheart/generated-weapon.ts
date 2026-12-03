@@ -1,7 +1,7 @@
 import type { Step, Trait } from '../automation-v2/schema';
 import { readAutomationState, sourceInstances } from './automation-state';
 import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName, type Weapon } from './data';
-import { addEffect, automationSources, traitTotal } from './engine';
+import { addEffect, automationSources, traitTotal, type ActiveEffect } from './engine';
 
 type GeneratedWeaponStep = Extract<Step, { type: 'generatedWeapon' }>;
 
@@ -14,7 +14,21 @@ export type GeneratedWeaponSpec =
   | { kind: 'v2'; automation: object; step: GeneratedWeaponStep };
 
 /** The v1 effect that gave the v1 weapon its +1 Evasion; a v2 source declares its own modifiers on the step instead. */
-const V1_EFFECT_SOURCE = 'Brawler unarmed weapon';
+export const V1_EFFECT_SOURCE = 'Brawler unarmed weapon';
+
+/**
+ * The ID and key of the buff that shows a v2 generated weapon's own modifiers while it is the only active weapon. It is
+ * display only (no modifiers, no automation): the stats come from the step itself, on the browser and the host fold alike.
+ */
+export const GENERATED_WEAPON_EFFECT = 'generated-weapon';
+
+const STAT_LABELS: Record<string, string> = {
+  evasion: 'Evasion', armorScore: 'Armor Score', armor: 'Armor Score', proficiency: 'Proficiency', majorThreshold: 'Major threshold',
+  severeThreshold: 'Severe threshold', thresholds: 'damage thresholds', spellcast: 'Spellcast', loadoutMax: 'loadout size',
+  hp: 'Hit Point slots', stress: 'Stress slots',
+};
+const statLabel = (stat: string) => STAT_LABELS[stat] ?? (stat.startsWith('trait.') ? stat.slice(6) : stat);
+const signedNumber = (value: number) => value < 0 ? `${value}` : `+${value}`;
 
 /** A v2 source's generated weapon: a top-level step of an unconditional passive rule (the only place validation allows it). */
 function v2Step(automation: unknown): GeneratedWeaponStep | undefined {
@@ -68,6 +82,7 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
   if (spec?.kind !== 'v1' || real.length) c.effects = c.effects.filter(e => e.source !== V1_EFFECT_SOURCE);
   if (!spec || real.length) {
     c.activeWeapons = real;
+    syncGeneratedWeaponEffect(c, undefined);
     return;
   }
   const previous = c.activeWeapons.find(isSourceWeapon);
@@ -80,11 +95,53 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
       name: 'I Am The Weapon', kind: 'buff', text: '+1 Evasion while Brawler\'s Strike is your only active weapon.',
       modifiers: [{ stat: 'evasion', value: 1 }],
     }, V1_EFFECT_SOURCE);
+    syncGeneratedWeaponEffect(c, undefined);
     return;
   }
   const { name, slot, range, damage, damageType, hands, tier } = spec.step;
   c.activeWeapons = [{ name, slot, range, damage, damageType, hands, tier, trait: v2Trait(c, spec, previous?.trait),
     generated: SOURCE_WEAPON, ...(instanceId ? { instanceId } : {}) }];
+  syncGeneratedWeaponEffect(c, spec);
+}
+
+/**
+ * The modifiers the generated weapon's buff lists (its own modify steps with a number value), as the effects page shows a v1
+ * effect's modifiers. Display only: the stat folds read the step.
+ */
+export function generatedWeaponEffectModifiers(c: CharacterSheet, effect: Pick<ActiveEffect, 'id'>): Array<{ stat: string; value: number }> {
+  if (effect.id !== GENERATED_WEAPON_EFFECT) return [];
+  const spec = generatedWeaponSpec(c);
+  return spec?.kind !== 'v2' ? [] : (spec.step.steps ?? [])
+    .flatMap(item => item.type === 'modify' && typeof item.value === 'number' ? [{ stat: item.stat, value: item.value }] : []);
+}
+
+/** The name of the source that declares a v2 generated weapon (its buff's name), else the weapon's name. */
+function grantingSourceName(c: CharacterSheet, automation: object, fallback: string): string {
+  const row = [...c.features, ...c.heritage, ...c.loadout].find(item => item.automation === automation);
+  return row?.name ?? sourceInstances(c).find(instance => instance.automation === automation)?.name ?? fallback;
+}
+
+/**
+ * Keeps the buff that shows a v2 generated weapon's own modifiers (v1 showed its hard-coded +1 Evasion as the effect "I Am The
+ * Weapon"): present while the weapon is the only active weapon and declares own modify steps, named after the granting source,
+ * with v1's text. It carries no modifiers, so neither stat fold counts it twice; an unchanged buff keeps its place in the list.
+ */
+function syncGeneratedWeaponEffect(c: CharacterSheet, spec: Extract<GeneratedWeaponSpec, { kind: 'v2' }> | undefined): void {
+  const index = c.effects.findIndex(e => e.id === GENERATED_WEAPON_EFFECT);
+  const modify = spec ? (spec.step.steps ?? []).filter(item => item.type === 'modify') : [];
+  if (!spec || !modify.length) {
+    if (index >= 0) c.effects.splice(index, 1);
+    return;
+  }
+  const weapon = spec.step.name;
+  const parts = modify.map(item => typeof item.value === 'number' ? `${signedNumber(item.value)} ${statLabel(item.stat)}` : `${statLabel(item.stat)} modifier`);
+  const numbers = modify.map(item => item.value).filter((value): value is number => typeof value === 'number');
+  // A v2 effect instance (key, stacking) without automation: the data migration and the host treat it as plain v2 data.
+  const effect = { id: GENERATED_WEAPON_EFFECT, key: GENERATED_WEAPON_EFFECT, name: grantingSourceName(c, spec.automation, weapon),
+    kind: numbers.length === modify.length && numbers.every(value => value < 0) ? 'debuff' : 'buff', stacking: 'replaceKey',
+    text: `${parts.join(', ')} while ${weapon} is your only active weapon.`, until: 'manual', source: weapon } as ActiveEffect;
+  if (index < 0) c.effects.push(effect);
+  else if (JSON.stringify(c.effects[index]) !== JSON.stringify(effect)) c.effects[index] = effect;
 }
 
 /**
