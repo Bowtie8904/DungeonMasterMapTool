@@ -1610,3 +1610,24 @@ describe('F1 with G2a and N1: posted-roll changes and shared pools through the h
     expect(batch.reports).toEqual([]);
   });
 });
+
+describe('v2 chat action buttons show their source on hover, like v1', () => {
+  it('previews the source feature on an after-roll v2 trigger button', async () => {
+    installFakeDom();
+    const afterAction: Rule = { id: 'wind', label: 'Second Wind', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' },
+      steps: [{ type: 'report', text: 'Caught a breath.' }] };
+    const c = customSheet([afterAction]);
+    c.features[0].text = 'Drills text: catch your breath.';
+    const bus = new SheetBus();
+    renderSheetView({ character: c, bus, onRoll: () => true, onV2Commit: applyingCommit(c) });
+    await settle();
+    const actions = await bus.v2RollActions!(postedMessage({ source: 'trait:Agility,action,feat:Drills' }));
+    expect(actions).toHaveLength(1);
+    const element = actions[0].element as unknown as FakeElement;
+    const anchor = element.querySelectorAll('div').find(node => node.className.includes('action-source-anchor'))!;
+    const preview = anchor.querySelectorAll('div').find(node => node.className.includes('roll-source-preview'))!;
+    expect(anchor.buttons()[0].text()).toContain('Second Wind');
+    expect(preview.text()).toContain('Drills');
+    expect(preview.text()).toContain('catch your breath');
+  });
+});

@@ -5,7 +5,7 @@
 // applies nothing. Changes to a roll already in chat go to the commit with that roll, for the host to apply (G2a).
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
-import { keptRolls } from '../chat';
+import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { el } from '../login';
@@ -1852,7 +1852,8 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
         running.delete(key);
       }
     });
-    wrapper.append(button, message);
+    // The source hover every v1 chat action button has (the rule's source card or feature).
+    wrapper.append(actionPreview(button, v2RollSource(c, view.source)), message);
     const action = { section: view.section, element: wrapper };
     manualActions.set(key, action);
     if (manualActions.size > REMEMBERED) manualActions.delete(manualActions.keys().next().value!);

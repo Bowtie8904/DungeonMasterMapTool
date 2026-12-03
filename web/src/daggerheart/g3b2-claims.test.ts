@@ -235,6 +235,21 @@ describe('G3b2 chat buttons', () => {
     expect(box.buttons()).toHaveLength(0);
   });
 
+  it('shows the inviting source on hover of a v2 claim button, like v1', async () => {
+    installFakeDom();
+    const card = fixture.converted.find(item => item.id === 'battle-cry')!;
+    const message = { ...hostReport('cry-hover', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']),
+      rollSource: { name: 'Battle Cry', text: 'Roll a d6 and rally your allies.', source: 'Valor - Level 1 Ability' } };
+    const { host: claimHost } = host({ run: vi.fn(async () => ({ claimed: true })) });
+    const box = rollButtons(message, claimHost) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const anchor = box.querySelectorAll('div').find(node => node.className.includes('action-source-anchor'))!;
+    const preview = anchor.querySelectorAll('div').find(node => node.className.includes('roll-source-preview'))!;
+    expect(anchor.buttons()).toHaveLength(1);
+    expect(preview.text()).toContain('Battle Cry');
+    expect(preview.text()).toContain('rally your allies');
+  });
+
   it('keeps the claim open and shows why when it was not applied, and shows a blocked claim disabled', async () => {
     installFakeDom();
     const card = fixture.converted.find(item => item.id === 'battle-cry')!;
