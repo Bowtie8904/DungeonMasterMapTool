@@ -2213,12 +2213,12 @@ class OnlineSessionServerTest {
     @Test
     void compactSavesBoundReconstructedSizeAndDetectIndependentSameRevisionWrites() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
-        ObjectNode initial = performanceSheet().put("largeNotes", "a".repeat(280_000));
+        ObjectNode initial = performanceSheet().put("largeNotes", "a".repeat(560_000));
         store.saveSheet(campaign.getId(), "performance", initial.toString());
         String cookie = cookie();
         JsonNode baseline = MAPPER.readTree(sheetRead(cookie, "performance").body());
         ObjectNode patch = MAPPER.createObjectNode();
-        patch.putObject("fields").put("otherNotes", "b".repeat(280_000));
+        patch.putObject("fields").put("otherNotes", "b".repeat(560_000));
         patch.putArray("removed");
         var oversized = patchSheet(cookie, "performance", patch, baseline.path("version").asText());
         assertEquals(413, oversized.statusCode(), oversized.body());

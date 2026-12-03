@@ -220,7 +220,8 @@ describe('Z4 Hideous Retribution: the incomingDamage selector is the action\'s a
   it('converts the reaction trigger into the action\'s offer and keeps the damage rule', () => {
     const live = entryOf(liveCatalogText('domain-cards'), 'hideous-retribution').automation as unknown as V2Automation;
     expect(live.rules.map(rule => rule.id)).toEqual(['action-reaction', 'trigger-damage']);
-    expect(live.rules[0].trigger).toEqual({ type: 'action', timing: 'action', visibility: 'sheet', offer: 'allyDamage' });
+    // Task Z1: the live catalog leaves out an action trigger's default timing and visibility.
+    expect(live.rules[0].trigger).toEqual({ type: 'action', offer: 'allyDamage' });
     const convert = (trigger: Record<string, unknown>, action: Record<string, unknown> = { id: 'react', label: 'React', actionRoll: { trait: 'spellcast', reaction: true } }) =>
       () => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
         automation: { actions: [action], conditionalRollTriggers: [{ id: 'react', label: 'React', on: 'incomingDamage', audience: 'ally',

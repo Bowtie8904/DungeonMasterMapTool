@@ -320,8 +320,6 @@
                 "label": "Hideous Retribution reaction",
                 "trigger": {
                   "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet",
                   "offer": "allyDamage"
                 },
                 "steps": [
@@ -528,9 +526,7 @@
                 "id": "action-cast",
                 "label": "Spellcast Roll",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
@@ -583,9 +579,7 @@
                 "id": "action-replenish",
                 "label": "Replenish chaos",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "action"
                 },
                 "steps": [
                   {
