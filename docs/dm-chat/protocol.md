@@ -104,3 +104,14 @@ Host to page: `window.dmChat` (exists once the page script ran):
 | `focusInput()` | Focus the message input. |
 
 The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` with the Java secret setting); the page shows them as normal `roll` events.
+
+## The DM window (task DC4)
+
+`ui/DmChatView.java` is the chat in the DM window: a WebView (context menu off) plus a "Not hosting" placeholder. `DungeonMasterMapToolApplication` uses it in place of the native `ChatPanel` (DC5 deletes that).
+
+- Loading: `syncDmChat()` (run by `applySectionVisibility`, so on every hosting change and settings change) loads `dmChatUrl()` while a campaign is hosted and `online.chat` is shown, otherwise it unloads to the placeholder. The same URL does not reload. A new hosting session has a new token and so a new URL, which loads the new page. A page that got `kicked` is replaced the same way.
+- Bridge: on `SUCCEEDED` the view sets `window.dmChatHost` (a strong Java reference) and calls `pageReady()` once `window.dmChat` exists. WebKit can report `SUCCEEDED` before the module script ran, so it waits for the window `load` event then. `pageReady` mirrors `ui.chat.secretRoll` (`setSecretRoll`) and the shown state (`setVisible`, `markRead`). `unreadChanged` drives the dot on the rail button, and `secretRollChanged` saves the setting.
+- Rail flyout: the view stays in the chat section's body, so the page stays loaded while the flyout shows another section. Opening the chat flyout calls `setVisible(true)` and `markRead()`, and closing it calls `setVisible(false)`.
+- Pop-out: the same view (and WebView) is re-parented into a 380 x 640 Stage. WebKit keeps the page alive (same JS state, socket and log) and draws it in the new scene, which `DmChatViewTest` checks. "Bring it back" re-parents it again. Focusing the pop-out calls `markRead()`.
+- Focus guard: `embeddedContentHasFocus(scene)` (compendium, character sheets, chat) gates the pause key, the PartyDock number keys and the scene key handler (save, undo/redo, tools). `DmChatView.containsFocus(scene)` is true when the scene's focus owner is inside the chat.
+- Adversary statblock rolls call `OnlineSessionController.rollDice(expression, null, ui.chat.secretRoll)` directly.

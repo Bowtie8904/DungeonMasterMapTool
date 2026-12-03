@@ -382,13 +382,17 @@ public class DungeonMasterMapToolApplication extends Application {
     private dmmt.ui.FearOverlay fearOverlay;
     private dmmt.ui.ConnectedPlayersOverlay connectedPlayersOverlay;
     private dmmt.ui.CountdownOverlay countdownOverlay;
-    private dmmt.ui.ChatPanel chatPanel;
+    /** The DM chat: the browser chat page (DC3) in a WebView; the native ChatPanel is no longer wired (DC4). */
+    private dmmt.ui.DmChatView chatView;
     private final Map<String, dmmt.ui.AdversaryStatblockWindow> adversaryWindows = new java.util.HashMap<>();
     private Runnable flyoutRelayout;
     private ControlSection chatSection;
     private Stage chatStage;
 
-    /** Moves the chat out of the DM controls into a separate window; closing that window docks it again. */
+    /**
+     * Moves the chat out of the DM controls into a separate window; closing that window docks it again.
+     * The same WebView is re-parented: WebKit keeps the page (log, socket, input) alive and renders it in the new scene.
+     */
     private void popOutChat() {
         if (chatStage != null) {
             chatStage.toFront();
@@ -405,8 +409,7 @@ public class DungeonMasterMapToolApplication extends Application {
         chatStage.initOwner(primaryStage);
         chatStage.setTitle("Chat");
         chatStage.getIcons().setAll(appIcons());
-        VBox.setVgrow(chatPanel, Priority.ALWAYS);
-        Scene scene = new Scene(chatPanel, 380, 640);
+        Scene scene = new Scene(chatView, 380, 640);
         scene.getStylesheets().add(Icons.STYLESHEET);
         chatStage.setScene(scene);
         chatStage.setMinWidth(300);
@@ -414,13 +417,41 @@ public class DungeonMasterMapToolApplication extends Application {
         chatStage.setOnHidden(event -> {
             chatStage = null;
             scene.setRoot(new javafx.scene.layout.Region());
-            chatSection.body().getChildren().setAll(chatPanel);
+            chatSection.body().getChildren().setAll(chatView);
+            chatView.setShown(chatSection.railButton().isSelected());
         });
         chatStage.focusedProperty().addListener((observable, was, focused) -> {
-            if (focused) chatPanel.markRead();
+            if (focused) chatView.markRead();
         });
         chatStage.show();
-        chatPanel.markRead();
+        chatView.setShown(true);
+    }
+
+    /** Loads the chat page for the current hosting session (new token = new URL), or the placeholder when not hosting or hidden. */
+    private void syncDmChat() {
+        if (chatView == null) return;
+        String url = null;
+        boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
+        if (hosting && !preferences.hiddenControls().contains("online.chat") && onlineController.server() != null) {
+            try {
+                url = onlineController.server().dmChatUrl();
+            } catch (IllegalStateException notHosting) {
+                url = null;
+            }
+        }
+        chatView.syncUrl(url);
+        if (url == null && chatStage != null && preferences.hiddenControls().contains("online.chat")) chatStage.close();
+    }
+
+    /** The chat's secret-roll toggle, shared with adversary statblock rolls. */
+    private boolean adversaryRollsSecret() {
+        return preferences.getBoolean("ui.chat.secretRoll", false);
+    }
+
+    /** Typing goes to embedded browser content (compendium, sheets, chat): map shortcuts must not react. */
+    private boolean embeddedContentHasFocus(Scene scene) {
+        return compendiumWindow.containsFocus() || characterSheetHasFocus()
+                || chatView != null && chatView.containsFocus(scene);
     }
     private ToggleButton compendiumButton;
     private ToggleButton customEffectsButton;
@@ -461,7 +492,6 @@ public class DungeonMasterMapToolApplication extends Application {
             status(e.getMessage());
         }
     }
-    private boolean chatHosted;
     private Label onlinePausedHint;
     private ToggleButton playerWindowToggle;
     private ToggleButton playerGridToggle;
@@ -944,7 +974,7 @@ public class DungeonMasterMapToolApplication extends Application {
             hideLightMenu();
         });
         scene.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
-            if (compendiumWindow.containsFocus() || characterSheetHasFocus()) return;
+            if (embeddedContentHasFocus(scene)) return;
             if (onlineController == null || !onlineController.running()) return;
             KeyCode key = onlinePauseKey();
             if (key == null || event.getCode() != key || event.isControlDown() || event.isAltDown()
@@ -959,7 +989,7 @@ public class DungeonMasterMapToolApplication extends Application {
             int number = dmmt.ui.PartyDock.shortcutNumber(event.getCode());
             if (number == 0 || event.isControlDown() || event.isAltDown()
                     || event.isShiftDown() || event.isMetaDown()) return;
-            if (compendiumWindow.containsFocus() || characterSheetHasFocus()
+            if (embeddedContentHasFocus(scene)
                     || scene.getFocusOwner() instanceof TextInputControl || textEditor.isFocused()) return;
             if (activeTool != EditorTool.SELECT || laserToolActive || interactionInProgress()) return;
             if (onlinePanel == null) return;
@@ -968,7 +998,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (onlinePanel.partyDock().activateNumberShortcut(number)) event.consume();
         });
         scene.setOnKeyPressed(event -> {
-            if (compendiumWindow.containsFocus() || characterSheetHasFocus()) return;
+            if (embeddedContentHasFocus(scene)) return;
             if (event.isControlDown() && event.getCode() == KeyCode.S) {
                 handleSave();
                 event.consume();
@@ -1859,54 +1889,16 @@ public class DungeonMasterMapToolApplication extends Application {
             audioControls.setApiControlsChangedHandler(this::registerAudioApiControls);
         }
 
-        chatPanel = new dmmt.ui.ChatPanel(new dmmt.ui.ChatPanel.Backend() {
-            @Override public List<com.fasterxml.jackson.databind.JsonNode> history() {
-                return onlineController == null || !onlineController.running() ? List.of() : onlineController.chatHistory(200);
-            }
-            @Override public void send(String text, String toPlayerId) {
-                if (onlineController != null) onlineController.sendChat(text, toPlayerId);
-            }
-            @Override public String roll(String expression, String toPlayerId, boolean secret) {
-                return onlineController == null ? "Not hosting." : onlineController.rollDice(expression, toPlayerId, secret);
-            }
-            @Override public String delete(long id, long timestamp) {
-                return onlineController == null ? "Not hosting." : onlineController.deleteChatMessage(id, timestamp);
-            }
-            @Override public int remaining(com.fasterxml.jackson.databind.JsonNode sharedCard) {
-                return onlineController == null ? 0 : onlineController.cardRemaining(sharedCard);
-            }
-            @Override public String artwork(String url) {
-                if (onlineController == null || onlineController.campaign() == null
-                        || !url.matches("/a/[a-zA-Z0-9_-]+\\.img")) return null;
-                var path = onlineController.store().artworkPath(onlineController.campaign().getId(),
-                        url.substring(3, url.length() - 4));
-                return java.nio.file.Files.isRegularFile(path) ? path.toUri().toString() : null;
-            }
-            @Override public String offerGold(int amount, String toPlayerId) {
-                return onlineController == null ? "Not hosting." : onlineController.offerGold(amount, toPlayerId);
-            }
-            @Override public String requestReactionRoll(String trait) {
-                if (onlineController == null || !onlineController.running()) {
-                    return "Start an online session to request a reaction roll.";
-                }
-                onlineController.sendReactionPrompt(trait);
-                return null;
-            }
-            @Override public List<dmmt.ui.ChatPanel.Recipient> recipients() {
-                if (onlineController == null) return List.of();
-                return onlineController.roster().stream().filter(r -> r.connections() > 0)
-                        .map(r -> new dmmt.ui.ChatPanel.Recipient(r.playerId(), r.playerName())).toList();
-            }
-        }, preferences);
-        VBox.setVgrow(chatPanel, Priority.ALWAYS);
-        chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", chatPanel);
+        chatView = new dmmt.ui.DmChatView(preferences.getBoolean("ui.chat.secretRoll", false),
+                secret -> preferences.putBoolean("ui.chat.secretRoll", secret));
+        chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", chatView);
         chatSection.addHeaderAction(Icons.button(org.kordamp.ikonli.materialdesign2.MaterialDesignO.OPEN_IN_NEW,
                 "Pop the chat out into its own window", this::popOutChat));
         var chatIcon = Icons.icon(MaterialDesignC.CHAT_OUTLINE);
         var unreadDot = new javafx.scene.shape.Circle(4);
-        unreadDot.getStyleClass().add("chat-unread-dot");
+        unreadDot.getStyleClass().add("rail-unread-dot");
         unreadDot.setMouseTransparent(true);
-        unreadDot.visibleProperty().bind(chatPanel.unreadProperty());
+        unreadDot.visibleProperty().bind(chatView.unreadProperty());
         StackPane chatGraphic = new StackPane(chatIcon, unreadDot);
         StackPane.setAlignment(unreadDot, Pos.TOP_RIGHT);
         chatSection.railButton().setGraphic(chatGraphic);
@@ -2047,7 +2039,8 @@ public class DungeonMasterMapToolApplication extends Application {
                 VBox.setVgrow(dmSections.get("chat"), javafx.scene.layout.Priority.ALWAYS);
             }
             scroll.requestLayout();
-            if (chatOpen) chatPanel.markRead();
+            // The page stays loaded while the flyout is closed; it only learns whether it is on screen.
+            if (chatStage == null) chatView.setShown(chatOpen);
             scroll.setVisible(open);
             scroll.setManaged(open);
             flyout.setVisible(open);
@@ -2515,6 +2508,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 }
             }
         });
+        syncDmChat();
         if (compendiumButton != null) {
             boolean hosting = onlineController != null && onlineController.running() && onlineController.campaign() != null;
             boolean visible = hosting && !preferences.hiddenControls().contains("online.compendium");
@@ -6497,11 +6491,6 @@ public class DungeonMasterMapToolApplication extends Application {
         boolean hosted = onlineController != null && onlineController.running() && onlineController.campaign() != null;
         fearOverlay.setHosted(hosted);
         if (hosted) fearOverlay.setFear(onlineController.fear());
-        if (chatPanel != null && hosted != chatHosted) {
-            chatHosted = hosted;
-            if (hosted) chatPanel.reload();
-            else chatPanel.clear();
-        }
     }
 
     private void updateCountdownOverlay() {
@@ -10194,15 +10183,17 @@ public class DungeonMasterMapToolApplication extends Application {
                 },
                 (label, mutation) -> changeToken(id, label, mutation),
                 (label, expression, attack, experiences) -> {
-                    if (chatPanel == null) {
-                        status("The DM chat is not available for this roll.");
+                    if (onlineController == null || !onlineController.running()) {
+                        status("Start an online session to roll into the chat.");
                         return;
                     }
                     java.util.Optional<String> roll = attack
                             ? dmmt.ui.AdversaryRollWindow.show(primaryStage, label, expression, experiences)
                             : java.util.Optional.of(expression);
                     roll.ifPresent(value -> {
-                        String error = chatPanel.rollFromAdversary(value);
+                        // Public roll, secret when the chat's secret-roll toggle (ui.chat.secretRoll) is on.
+                        String error = value == null || value.isBlank() ? "Enter dice to roll."
+                                : onlineController.rollDice(value, null, adversaryRollsSecret());
                         if (error != null) status(error);
                     });
                 },
@@ -12311,12 +12302,7 @@ public class DungeonMasterMapToolApplication extends Application {
         onlinePanel.setCampaignCloseHandler(() ->
                 preferences.putBoolean(PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
         onlineScroll = onlinePanel;
-        onlineController.addChatListener(message -> {
-            if (chatPanel != null) chatPanel.onMessage(message);
-        });
-        onlineController.addCardStockListener(actorId -> {
-            if (chatPanel != null) chatPanel.refreshStock(actorId);
-        });
+        // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
     }
 
     private static boolean isForeignActorToken(DmProject.TokenInstance token, dmmt.online.Campaign campaign) {
