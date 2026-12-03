@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ActorSnapshot, RollData } from './evaluate';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, type Operation, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
+import { evaluateExpression, runRule, type Operation, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Category, Rule, Step } from './schema';
 import {
   actionReport, applyAfterRoll, commitRun, emptyBeforeRollFold, foldAfterRoll, foldBeforeRoll, FOLDED_OPERATIONS,
   isPostedRollChange, needsCommit, passiveDamagePools, postedRollChange, resourceViews, rollOptionViews, rollTriggerViews, rollVotes, ruleRollTitle,
-  runAndCommit, type Completed, type V2CommitRequest,
+  probe, runAndCommit, type Completed, type V2CommitRequest,
 } from './surfaces';
 import { validateCatalog } from './validate';
 
@@ -391,5 +391,38 @@ describe('v2 surfaces: resources and passive damage pools', () => {
       ['src-1', { extraDice: 1, dropLowest: 0, maximumOnes: true, label: 'Brutal' }],
       ['weapon-1', { extraDice: 0, dropLowest: 0, proficiencyOnly: true, onesAs: 2, explode: 'once', label: 'Axe' }],
     ]);
+  });
+});
+
+describe('runtime expression evaluation API', () => {
+  const src = () => source({ rules: [passive([{ type: 'resource', id: 'charge', label: 'Charge', initial: 2, max: 4 }])] });
+
+  it('evaluates expressions, literals and records against the actor and source scope without changing the state', () => {
+    const ctx = context();
+    const frozen = JSON.stringify(ctx.state);
+    expect(evaluateExpression(ctx, src(), { expr: 'actor.level + 2' })).toEqual({ ok: true, value: 5 });
+    expect(evaluateExpression(ctx, src(), { expr: 'resources.charge' })).toEqual({ ok: true, value: 2 });
+    expect(evaluateExpression(ctx, src(), { count: 2, sides: { expr: 'actor.tier + 4' } } as never)).toEqual({ ok: true, value: { count: 2, sides: 6 } });
+    expect(evaluateExpression(ctx, src(), 'text')).toEqual({ ok: true, value: 'text' });
+    expect(JSON.stringify(ctx.state)).toBe(frozen);
+  });
+
+  it('reads the results of earlier let steps and the event of the given trigger', () => {
+    const lets: Step[] = [{ type: 'let', as: 'extra', value: 3 }, { type: 'let', as: 'more', value: { expr: 'results.extra * 2' } }];
+    expect(evaluateExpression(context(), src(), { expr: 'results.more + 1' }, { lets })).toEqual({ ok: true, value: 7 });
+    const trigger = { type: 'roll', phase: 'before', on: 'any', activation: 'optional' } as const;
+    expect(evaluateExpression(context(), src(), { expr: 'event.roll.kind' }, { trigger, event: { roll: actionRoll() } })).toEqual({ ok: true, value: 'action' });
+  });
+
+  it('returns the diagnostic instead of throwing when a value cannot be evaluated', () => {
+    const result = evaluateExpression(context(), src(), { expr: 'results.missing + 1' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.diagnostic.source).toBe('src-1');
+    expect(evaluateExpression(context(), src(), { expr: 'actor.level +' }).ok).toBe(false);
+  });
+
+  it('is what the surfaces probe uses: a value or undefined', async () => {
+    expect(await probe(context(), src(), { expr: 'resources.charge' })).toBe(2);
+    expect(await probe(context(), src(), { expr: 'results.missing' })).toBeUndefined();
   });
 });

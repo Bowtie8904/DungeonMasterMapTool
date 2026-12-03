@@ -3610,6 +3610,15 @@ surfaces pass them to an injected commit callback; they are not connected to the
   most 5000 sources (`MAX_STATE_SOURCES`) with keys of 1-300 characters. When a refresh would need more
   records, including retained ones, the whole saved state is kept unchanged and an actionable problem
   names the count and the limit; nothing is truncated.
+- **Per-source map overflow (M1).** A source's `resources`, `counters`, `state` and `modes` maps hold at most
+  `MAX_STATE_ITEMS` (1000) entries, exactly as validation allows (1000 is valid, 1001 is not). When a refresh would write
+  more (a v1 mirror with more slots, or a v2 source whose absent declared slots would push the record's map past the limit),
+  `syncAutomationState` writes nothing: the whole saved state is kept unchanged and it returns a problem naming the source,
+  the section, the needed count and the limit (`Automation state was not updated: <source> would need <n> saved <section>
+  entries, more than the limit of 1000. ...`). Nothing is truncated or silently skipped. The caller shows it like the source-limit
+  problem. The host validates the same bounds in `SavedAutomationState.valid` (maps and entity lists of 1000, 5000 sources),
+  so it too preserves such state unchanged; both sides have boundary tests (`automation-state.test.ts`,
+  `SavedAutomationStateLimitsTest`).
 - Invalid state, or state with a newer `version`, is preserved unchanged and no longer refreshed.
   `automationStateProblem` returns an actionable message: the JSON Pointer path and a repair hint for
   invalid state, both versions and an update hint for a newer version. `readAutomationState` returns
@@ -4474,9 +4483,24 @@ host-linked actor data, which K owns. F2 delivered mode display and item-use/mod
 J0 delivered entity display and entity-change reports ([Entities (J0)](#entities-j0)). G2a added host-applied posted-roll
 changes and decided the `RollDetail` kept/dropped semantics; G2b added host per-roll claims, the scope check and ally/any
 audiences; G2 must assess `RemoteCompatibility.VERSION` for any further protocol change. L owns rest/downtime actions and `adjustDamage`.
-M owns a public expression-evaluation API to replace the current trial-run probe. D2/G2 retain their
+Task M1 delivered the public expression-evaluation API ([Public expression evaluation (M1)](#public-expression-evaluation-m1)) that replaced the D1 trial-run probe. D2/G2 retain their
 converter inventory scopes. The schema permits `activation: required` only on before-roll triggers, so
 after-roll required activation is not a gap.
+
+### Public expression evaluation (M1)
+
+Two functions evaluate a v2 value (a literal, an `{expr}` or a record of them) without running a rule:
+
+- `evaluateToJson(value, env)` in `evaluate.ts` evaluates it in an `EvalEnv` and returns JSON (handles as tagged identities). It
+  throws `EvaluationError`.
+- `evaluateExpression(ctx, source, value, {trigger?, event?, lets?})` in `runtime.ts` builds the environment of `source` on the
+  sheet `ctx` describes (the scope a step of that source sees, including `results` bound by earlier `let` steps passed as `lets`
+  and `event` of the given `trigger`; default an `action` trigger without event) and returns `{ok: true, value}` or
+  `{ok: false, diagnostic}`. It is synchronous and read-only: nothing is staged, committed or asked.
+
+D1's `probe` in `surfaces.ts` (costs, previews, resource views, trait and amount bounds) is a thin wrapper that returns the value or
+`undefined`; it no longer runs a one-step rule on a staged copy. One difference follows: a row with no quantity left (an inventory
+item at 0) no longer makes a probe fail with "None left"; the run itself still refuses.
 
 ### v1 conversion subset and parity fixtures
 

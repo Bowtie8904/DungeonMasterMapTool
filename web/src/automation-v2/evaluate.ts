@@ -707,6 +707,15 @@ export function toJson(value: RuntimeValue): JsonValue {
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, toJson(child)]));
 }
 
+/**
+ * Public expression-evaluation API: evaluates catalog step data (a literal, an `{expr}` or a record of them) in `env` and returns
+ * it as JSON, the form operations and results use (handles are tagged identities). Throws `EvaluationError`. To evaluate against
+ * a sheet and source, build the environment with `evaluateExpression` in runtime.ts.
+ */
+export function evaluateToJson(value: Value, env: EvalEnv): JsonValue {
+  return toJson(evaluateValue(value, env));
+}
+
 /** Rejects a malformed `event.roll` context; omitted identity fields default to `""` or false. */
 export function checkRollContext(roll: unknown, where: string): RollContextData {
   const fail = (detail: string): never => { throw new EvaluationError('value', `${where}: ${detail}`); };

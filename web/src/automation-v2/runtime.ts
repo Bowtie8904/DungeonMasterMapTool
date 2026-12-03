@@ -7,7 +7,7 @@ import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_ST
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
 import { formatText, templatePlaceholders } from '../daggerheart/texts';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
-  evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
+  evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
@@ -2810,6 +2810,24 @@ export function ruleValue(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   return ruleDeclaration(ctx, source, rule, event, results, (exec, frame) =>
     type === 'number' ? exec.number(frame, value as NumberValue, path)
       : type === 'string' ? exec.value(frame, value, path, 'string') as string : exec.boolean(frame, value, path));
+}
+
+/**
+ * Public expression-evaluation API: evaluates a v2 value (a literal, an `{expr}` or a record of them) in the scope of `source` on
+ * the sheet `ctx` describes, as a step of that source would, and returns it as JSON (handles are tagged identities). Synchronous and
+ * read-only: nothing is staged or committed and no interaction runs. `trigger` and `event` give the scope of a rule (default: an
+ * `action` trigger without event); `lets` are earlier `let` steps whose results the value may read. A value that cannot be
+ * evaluated now returns the diagnostic.
+ */
+export function evaluateExpression(ctx: RuntimeContext, source: RuntimeSource, value: Value,
+  options: { trigger?: Trigger; event?: RuntimeEvent; lets?: readonly Step[] } = {}):
+  { ok: true; value: JsonValue } | { ok: false; diagnostic: RuntimeDiagnostic } {
+  const rule: Rule = { id: '__evaluate', trigger: options.trigger ?? { type: 'action' }, steps: [] };
+  return ruleDeclaration(ctx, source, rule, options.trigger ? options.event : undefined, undefined, (exec, frame) => {
+    for (const [index, step] of (options.lets ?? []).entries())
+      if (step.type === 'let') frame.results.set(step.as, exec.value(frame, step.value, `/lets/${index}/value`));
+    return evaluateToJson(value, exec.env(frame));
+  });
 }
 
 /**
