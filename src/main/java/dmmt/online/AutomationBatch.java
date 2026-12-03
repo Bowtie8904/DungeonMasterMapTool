@@ -129,7 +129,24 @@ final class AutomationBatch {
      */
     record PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
                       java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
-                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity) {
+                      Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity,
+                      boolean otherPlayer) {
+        /**
+         * {@code otherPlayer} (task K8, audience {@code otherPlayer}): the roll's poster ({@code fromId}) is not the acting character's
+         * owner, as the caller decides from the campaign; false where the caller does not know.
+         */
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others,
+                   Map<String, java.util.Optional<dmmt.online.automation.SourceAutomation.V2>> read, String rollerId, JsonNode identity) {
+            this(roll, rules, maxDice, random, others, read, rollerId, identity, false);
+        }
+
+        PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random,
+                   java.util.function.Function<String, dmmt.online.automation.SourceAutomation.V2> others, String rollerId, JsonNode identity,
+                   boolean otherPlayer) {
+            this(roll, rules, maxDice, random, others, new java.util.HashMap<>(), rollerId, identity, otherPlayer);
+        }
+
         PostedRoll(ObjectNode roll, dmmt.online.automation.SourceAutomation.V2 rules, int maxDice, java.util.Random random) {
             this(roll, rules, maxDice, random, key -> null);
         }
@@ -289,6 +306,9 @@ final class AutomationBatch {
         }
 
         Set<String> changed = new java.util.LinkedHashSet<>();
+        // Task K8: effects this batch applied; a replaceSourceEverywhere sweep removes only effects held before the batch, so one
+        // batch can apply the caster's effect to several characters (v1 swept once before applying to every target).
+        Set<String> appliedEffects = new java.util.HashSet<>();
         Set<String> stockChanged = new java.util.LinkedHashSet<>();
         // Inventory rows a consumeItem emptied: like v1's useConsumableUnit they leave the sheet once the whole batch applied.
         List<Object[]> emptied = new ArrayList<>();
@@ -454,8 +474,21 @@ final class AutomationBatch {
                             reject(400, "Effect parameters must be an object with at most 1000 entries.", actorId);
                         validateBoundedJson(op.path("params"), 0, actorId);
                         effect.set("params", op.path("params").deepCopy());
+                        // Task K8: the caster's earlier effect leaves the holder too, also where the sheet could not see it (an
+                        // NPC token is known by identity only), as v1's sweep included the target.
+                        if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
+                            removeCasterEffects(target, effect.path("key").asText(), key, effect.path("sourceActorId").asText(), appliedEffects);
                         rejectStackConflict(effects, effect, actorId);
                         effects.add(effect);
+                        appliedEffects.add(id);
+                        // Task K8 (v1 exclusiveSource): the caster's effect of this key and source leaves every other character
+                        // the batch holds (the caller loads every active character's saved sheet that holds one); the runtime
+                        // replaced it on the holder only (as replaceSource), so the other characters' copies are the host's.
+                        if ("replaceSourceEverywhere".equals(effect.path("stacking").asText()))
+                            for (Map.Entry<String, ObjectNode> other : sheets.entrySet())
+                                if (!other.getKey().equals(targetId)
+                                        && removeCasterEffects(other.getValue(), effect.path("key").asText(), key, effect.path("sourceActorId").asText(), appliedEffects))
+                                    changed.add(other.getKey());
                     } else {
                         closed(op, Set.of("type", "holder", "id", "key", "reason"),
                                 Set.of("type", "holder", "id", "key", "reason"));
@@ -473,7 +506,10 @@ final class AutomationBatch {
                             reject(403, "Only the DM can remove this managed effect.", actorId);
                         if (PERMANENT.equals(effect.path("until").asText()))
                             reject(403, "A permanent effect can only be removed in sheet edit mode.", actorId);
-                        if (!actorId.equals(targetId) && !actorId.equals(effect.path("sourceActorId").asText()))
+                        // Task K8: another character's effect may also go when this batch replaces it, putting an effect of the same
+                        // key on the same character (v1's host replaced a unique effect of any caster by name).
+                        if (!actorId.equals(targetId) && !actorId.equals(effect.path("sourceActorId").asText())
+                                && !replacedLater(operations, i, targetId, key))
                             reject(403, "You can remove only effects created by this character from another character.", actorId);
                         effects.remove(index);
                     }
@@ -1461,6 +1497,9 @@ final class AutomationBatch {
             reject(403, "This feature only applies to your own character's roll.", actorId);
         if ("ally".equals(audience) && actorId.equals(posted.rollerId()))
             reject(403, "This feature only applies to another character's roll.", actorId);
+        // Task K8: v1 otherPlayerOnly ("This feature only applies to another player's roll.").
+        if ("otherPlayer".equals(audience) && (actorId.equals(posted.rollerId()) || !posted.otherPlayer()))
+            reject(403, "This feature only applies to another player's roll.", actorId);
         if (!rollOn(trigger.path("on").asText(""), posted.roll()))
             reject(403, "This rule does not react to this kind of roll.", actorId);
         return rule;
@@ -1782,7 +1821,7 @@ final class AutomationBatch {
         oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session", PERMANENT), actorId);
         if (PERMANENT.equals(effect.path("duration").asText()) && (effect.has("ends") || effect.has("while")))
             reject(400, "A permanent effect ends only in sheet edit mode.", actorId);
-        oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey"), actorId);
+        oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey", "replaceSourceEverywhere"), actorId);
         if (effect.has("text")) text(effect.path("text"), "effect text", 0, 16000);
         if (effect.has("ends")) {
             if (!effect.path("ends").isArray() || effect.path("ends").size() > 16)
@@ -1890,7 +1929,7 @@ final class AutomationBatch {
      * {@code permanent} marks the vaulted card permanently vaulted; a fixed testing loadout keeps it in place, marked, and cannot swap.
      */
     private static void applyCardMove(JsonNode op, Map<String, ObjectNode> sheets, Map<String, SourceMeta> metadata, String actorId) {
-        closed(op, Set.of("type", "source", "operation", "card", "at", "own", "permanent", "take", "takeAt"),
+        closed(op, Set.of("type", "source", "operation", "card", "at", "own", "permanent", "locked", "take", "takeAt"),
                 Set.of("type", "source", "operation", "card", "at"));
         String key = sourceKey(op, metadata, actorId);
         ObjectNode sheet = sheetForSource(sheets, key, actorId);
@@ -1920,16 +1959,57 @@ final class AutomationBatch {
         } else {
             if (op.has("take") || op.has("takeAt")) reject(400, "Only a swap takes a vault card.", actorId);
             boolean permanent = op.path("permanent").asBoolean(false);
+            // Task K8: a locked card (v1 Resurrection's resurrectionVaulted) stays vaulted against any later save (preserveSave).
+            boolean locked = op.path("locked").asBoolean(false);
+            if (locked && !permanent) reject(400, "Only a permanently vaulted card can be locked.", actorId);
             if (permanent && testing) {
                 if (!(loadout.get(at) instanceof ObjectNode card)) reject(400, "The saved loadout is invalid.", actorId);
-                else card.put("permanentlyVaulted", true);
+                else {
+                    card.put("permanentlyVaulted", true);
+                    if (locked) card.put("vaultLocked", true);
+                }
             } else {
                 JsonNode moved = loadout.remove(at);
                 if (permanent && moved instanceof ObjectNode flagged) flagged.put("permanentlyVaulted", true);
+                if (locked && moved instanceof ObjectNode flagged) flagged.put("vaultLocked", true);
                 vault.add(moved);
             }
         }
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
+    }
+
+    /** Task K8: whether an operation after {@code index} applies an effect of {@code key} to {@code holder}. */
+    private static boolean replacedLater(JsonNode operations, int index, String holder, String key) {
+        for (int j = index + 1; j < operations.size(); j++) {
+            JsonNode later = operations.get(j);
+            if ("applyEffect".equals(later.path("type").asText()) && holder.equals(later.path("holder").asText())
+                    && key.equals(later.path("effect").path("key").asText())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Task K8: removes the effects of {@code key} that {@code caster} applied from {@code source} (stored {@code sourceKey}) from a
+     * sheet, as v1's {@code removeSevereEffectsFromSource} does for an {@code exclusiveSource} effect; DM-managed and permanent effects
+     * stay. Returns whether one was removed.
+     */
+    static boolean removeCasterEffects(ObjectNode sheet, String key, String source, String caster) {
+        return removeCasterEffects(sheet, key, source, caster, Set.of());
+    }
+
+    /** As above, keeping the effects whose IDs are in {@code keep} (the ones the current batch applied). */
+    static boolean removeCasterEffects(ObjectNode sheet, String key, String source, String caster, Set<String> keep) {
+        if (!(sheet.get("effects") instanceof ArrayNode effects)) return false;
+        boolean removed = false;
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            JsonNode effect = effects.get(i);
+            if (!key.equals(effectKey(effect)) || !source.equals(effect.path("sourceKey").asText())
+                    || !caster.equals(effect.path("sourceActorId").asText()) || effect.path("dmManaged").asBoolean(false)
+                    || PERMANENT.equals(effect.path("until").asText()) || keep.contains(effect.path("id").asText())) continue;
+            effects.remove(i);
+            removed = true;
+        }
+        return removed;
     }
 
     private static void rejectStackConflict(ArrayNode effects, ObjectNode added, String actorId) {
@@ -1945,7 +2025,7 @@ final class AutomationBatch {
         for (JsonNode existing : effects) {
             boolean sameKey = added.path("key").asText().equals(effectKey(existing));
             boolean sameSource = added.path("sourceKey").asText().equals(existing.path("sourceKey").asText());
-            if (sameKey && (stacking.equals("replaceKey") || stacking.equals("replaceSource") && sameSource)) {
+            if (sameKey && (stacking.equals("replaceKey") || (stacking.equals("replaceSource") || stacking.equals("replaceSourceEverywhere")) && sameSource)) {
                 if (existing.path("dmManaged").asBoolean(false))
                     reject(403, "Only the DM can replace a managed effect.", actorId);
                 if (PERMANENT.equals(existing.path("until").asText()))

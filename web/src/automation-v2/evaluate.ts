@@ -97,6 +97,21 @@ export interface ActorSnapshot {
      */ tags?: readonly string[] }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
+  /**
+   * Task K8: an active actor the sheet knows by identity only (an NPC token, or a character without a saved sheet), offered by
+   * `selectTargets from: "anyActor"` alone. Effects can be applied to it; reading its level, stats or tracks, or changing a track,
+   * fails (`reference`). Its other fields are placeholders.
+   */
+  sheetless?: true;
+}
+
+/** Task K8: an identity-only actor snapshot (`sheetless`). */
+export function sheetlessActor(id: string, name: string): ActorSnapshot {
+  const traits = Object.fromEntries(TRAITS.map(trait => [trait, 0])) as Record<Trait, number>;
+  const none = { marked: 0, max: 0 };
+  return { id, name, level: 0, tier: 0, sheetless: true, base: { proficiency: 0, spellcast: 0, traits },
+    stats: { proficiency: 0, spellcast: 0, evasion: 0, armorScore: 0, majorThreshold: 0, severeThreshold: 0, traits },
+    tracks: { hp: none, stress: none, armor: none, hope: { current: 0, max: 0 } }, effects: [] };
 }
 
 /** Task J4: a domain card of the sheet as `moveCard` reads it. `permanent`: permanently vaulted. */
@@ -229,6 +244,12 @@ function lazyFields(fields: Record<string, () => RuntimeValue>): RuntimeRecord {
 }
 
 export function actorRecord(actor: ActorSnapshot): RuntimeRecord {
+  if (actor.sheetless) {
+    // Task K8: only the identity of an actor without a character sheet is known.
+    const missing = (): never => { throw new EvaluationError('reference', `${actor.name} has no character sheet`); };
+    return lazyFields({ id: () => actor.id, name: () => actor.name, level: missing, tier: missing, hasSpellcast: missing, base: missing,
+      stats: missing, tracks: missing, effectKeys: () => Object.freeze(actor.effects.map(effect => effect.key)) });
+  }
   const stats = actor.stats;
   return record({
     id: actor.id, name: actor.name, level: actor.level, tier: actor.tier, hasSpellcast: actor.hasSpellcast ?? false,

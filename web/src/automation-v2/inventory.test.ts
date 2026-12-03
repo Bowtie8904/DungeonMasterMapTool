@@ -276,7 +276,9 @@ describe('v1 inventory vocabulary', () => {
         // Task K2 (source ends).
         'EffectDef.endOnSourceSevere', 'EffectDef.helpAlly', 'RollOption.helpAllyDie',
         // Task K7 (host-linked actors).
-        'ActionDef.distributeHope', 'ActionDef.excludeSourceActor', 'ActionDef.target', 'ActionDef.transferHope'].sort());
+        'ActionDef.distributeHope', 'ActionDef.excludeSourceActor', 'ActionDef.target', 'ActionDef.transferHope',
+        // Task K8 (remaining host-linked workflows).
+        'ActionDef.otherPlayerOnly', 'EffectDef.exclusiveSource'].sort());
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'N').map(([key]) => key).sort())
       .toEqual(['Automation.banishDifficulty', 'RollTrigger.banishDifficulty']);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([

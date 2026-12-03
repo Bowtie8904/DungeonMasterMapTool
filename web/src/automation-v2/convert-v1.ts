@@ -64,8 +64,7 @@ export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 
 /** Task K3/K7: why a `splendorAction` kind does not convert (code `v1-splendor`, owner K). */
 const SPLENDOR_BLOCKERS: Record<string, string> = {
   invigoration: "Invigoration restores a spent use of a feature of any character, listed by the host from their saved counters; that needs a cross-actor use restore (a batch operation restoring another character's v1 usage or v2 counter, with the host-linked copies listing them) and its action's Hope dice, which v1's host rolls as a plain roll by the card's name (resourceRoll on a hostOwned action)",
-  zone: 'Zone of Protection pairs an effect of the allies with the caster\'s source effect and protection mitigation; that needs hasSourceEffect (requiresSourceEffect) and task L',
-  resurrection: 'Resurrection vaults its card permanently on a d6 of 5 or lower; J4 moveCard exists now, but v1 also sets the resurrectionVaulted flag that preserveSave uses against stale saves (see the K3 schema section)',
+  zone: 'Zone of Protection pairs an effect of the allies with the caster\'s source effect (requiresSourceEffect: hasSourceEffect with the activation a claim records) and protection mitigation (task L2c)',
 };
 
 function array(value: unknown, path: string): unknown[] {
@@ -240,6 +239,12 @@ class SourceConverter {
   private helpEvasion = false;
   /** The action being converted runs on the host (`target`, `check` or `chatBenefits`) rather than as a browser self action. */
   private hostRun = false;
+  /**
+   * Task K8: the steps being converted are applied by v1's host feature action (an action it runs, or a roll trigger with a target),
+   * which sweeps an `exclusiveSource`/`endOnSourceSevere` effect of the caster off every character before applying it. A claimed
+   * benefit, a Spellcast success, a mitigation option or a channel benefit is applied elsewhere and never swept.
+   */
+  private sweep = false;
   /** The source declares the optional number state `banishDifficulty` (v1 `Automation.banishDifficulty`, task N2). */
   private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
@@ -1066,10 +1071,10 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((value, i) => {
         const at = `${path}/${key}/${i}`;
         // Task L2a: an option's effects apply on the damaged character's own sheet, as v1's addEffect (not a host-run action's stacking).
-        const hostRun = this.hostRun;
-        this.hostRun = false;
+        const hostRun = this.hostRun, sweep = this.sweep;
+        this.hostRun = false; this.sweep = false;
         const rule = this.mitigation(value, at, input);
-        this.hostRun = hostRun;
+        this.hostRun = hostRun; this.sweep = sweep;
         if (ids.has(rule.id)) reject(`${at}/id`, 'v1-ambiguous', `Mitigation "${rule.id.slice('mitigation-'.length)}" is listed twice; v1 shares one use counter and selection for both`);
         ids.add(rule.id);
         rules.push(rule);
@@ -1706,11 +1711,11 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
-      stacking: this.stacking(input, path) };
+      stacking: this.exclusive(input, path) ? 'replaceSourceEverywhere' : this.stacking(input, path) };
     if (input.witchGrant !== undefined) {
       const grant = linkedGrant(input, path);
       // v1's host keeps the grant effect for the duration of its kind, whatever the definition says (WitchEffects.synchronize).
@@ -2108,6 +2113,26 @@ class SourceConverter {
    * `unique`; host-run actions (`applyFeatureSteps`) replace by name only for `unique` effects and otherwise only
    * those of the same source actor and source.
    */
+  /**
+   * Task K8: v1's host removes, before a host-run action applies an `exclusiveSource` or `endOnSourceSevere` effect, every effect of
+   * that caster and source from every character (`removeSevereEffectsFromSource`): stacking `replaceSourceEverywhere`. v1's browser
+   * reads neither field, so outside a host-run action `exclusiveSource` does nothing.
+   */
+  private exclusive(input: LegacyObject, path: string): boolean {
+    const exclusive = input.exclusiveSource !== undefined && flag(input.exclusiveSource, `${path}/exclusiveSource`);
+    if (input.exclusiveSource !== undefined && !exclusive)
+      reject(`${path}/exclusiveSource`, 'v1-ambiguous', 'exclusiveSource is only read when true; remove it');
+    if (exclusive && !this.sweep)
+      reject(`${path}/exclusiveSource`, 'v1-ambiguous', "v1 reads exclusiveSource only on an effect its host's feature action applies (a host-run action or a roll trigger with a target); remove it");
+    if (exclusive && input.group !== undefined)
+      reject(`${path}/exclusiveSource`, 'v1-host-stacking', "v1's host applies an effect step without its group; a grouped exclusiveSource effect is not converted");
+    const severe = input.endOnSourceSevere !== undefined && flag(input.endOnSourceSevere, `${path}/endOnSourceSevere`);
+    // A claimed benefit or Spellcast success the host applies without its feature action's sweep keeps holder-only stacking.
+    if (severe && this.hostRun && !this.sweep)
+      reject(`${path}/endOnSourceSevere`, 'v1-host-stacking', "v1's host applies this endOnSourceSevere effect with holder-only stacking outside its feature action, which v2 does not distinguish; it is not converted");
+    return exclusive || this.sweep && severe;
+  }
+
   private stacking(input: LegacyObject, path: string): Effect['stacking'] {
     const unique = input.unique !== undefined && flag(input.unique, `${path}/unique`);
     return !this.hostRun || unique ? 'replaceKey' : 'replaceSource';
@@ -2176,9 +2201,7 @@ class SourceConverter {
     // damage.after event carries only the severity: the browser notifies the host of Severe or worse hits only.
     if (input.endOnSourceSevere !== undefined && flag(input.endOnSourceSevere, `${path}/endOnSourceSevere`)) {
       // v1's host also removes, before a host-run action applies the effect again, every effect of that source and caster
-      // on any character (exclusiveSource's replacement), which no v2 stacking expresses.
-      if (this.hostRun)
-        reject(`${path}/endOnSourceSevere`, 'v1-host-stacking', "v1's host replaces a host-run action's endOnSourceSevere effect on every character; v2 stacking replaces it on the holder only");
+      // on any character: the effect's stacking is replaceSourceEverywhere (task K8, `exclusive`).
       ends.push({ event: 'damage.after', actor: 'source', when: formula('event.damage.severity >= 3') });
     }
     if (input.endOnAttack !== undefined && flag(input.endOnAttack, `${path}/endOnAttack`)) ends.push({ event: 'attack.made' });
@@ -2310,7 +2333,12 @@ class SourceConverter {
       if (op === 'effect') {
         for (const field of ['resource', 'amount', 'minimumAmount'])
           if (input[field] !== undefined) reject(pointer(at, field), 'v1-ambiguous', 'Effect steps cannot also change a resource');
-        return [{ type: 'applyEffect', effect: this.effect(input.effect, `${at}/effect`) }];
+        const effect = this.effect(input.effect, `${at}/effect`);
+        // Task K8: a unique exclusiveSource effect also replaces any caster's effect of that name on the holder (v1 removes it by
+        // name before applying), besides this caster's everywhere (the stacking).
+        if (effect.stacking === 'replaceSourceEverywhere' && isObject(input.effect) && input.effect.unique === true)
+          return [{ type: 'removeEffect', key: effect.key }, { type: 'applyEffect', effect }];
+        return [{ type: 'applyEffect', effect }];
       }
       if (input.effect !== undefined) reject(`${at}/effect`, 'v1-ambiguous', 'Resource steps cannot also apply an effect');
       const resource = this.resource(input.resource, `${at}/resource`, true, ['scars', 'permanentHp']);
@@ -2516,7 +2544,9 @@ class SourceConverter {
           // Task J2: the companion's availability check (v1 actionBlocker).
           'requiresCompanion',
           // Task K7: another party member as the trigger's target.
-          'target'];
+          'target',
+          // Task K8: a roll another player posted (audience otherPlayer).
+          'otherPlayerOnly'];
     // A host-owned action's sendRoll is rolled by v1's host instead of the sheet (task G2c, `hostSendRoll`).
     // Task K3: a Splendor kind with a named blocker is reported as such before any other field is.
     if (isObject(value) && typeof value.splendorAction === 'string' && value.splendorAction in SPLENDOR_BLOCKERS)
@@ -2573,6 +2603,7 @@ class SourceConverter {
       || input.patronDice !== undefined || input.spendFavor !== undefined
       // Task I7: and Menacing Reach (resolveWarlockAction).
       || input.menacingReach !== undefined);
+    this.sweep = this.hostRun || kind === 'trigger' && input.target !== undefined;
     const legacyId = identifier(input.id, `${path}/id`);
     const id = `${kind}-${legacyId}${active ? '-active' : ''}`;
     if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action/option/trigger namespace in v2');
@@ -2602,6 +2633,14 @@ class SourceConverter {
         activation: automatic ? 'automatic' : required ? 'required' : 'optional',
         audience: input.audience === undefined ? 'self' : oneOf(input.audience, ['self', 'ally', 'any'], `${path}/audience`),
         scope: this.category === 'weapons' ? 'sourceWeapon' : 'any' };
+      // Task K8: v1 `otherPlayerOnly` (Reassurance) also refuses a roll that a character of the same player posted (v1's chat card
+      // compares the message's `fromId` with the viewing player; its host with the acting character's owner), which is the
+      // `otherPlayer` audience. On a roll of the character itself (audience self) v1 never offered it.
+      if (kind === 'trigger' && input.otherPlayerOnly !== undefined && flag(input.otherPlayerOnly, `${path}/otherPlayerOnly`)) {
+        if (trigger.audience === 'self')
+          reject(`${path}/otherPlayerOnly`, 'v1-ambiguous', 'v1 never offers an otherPlayerOnly trigger on the character\'s own roll; give it audience "ally"');
+        trigger.audience = 'otherPlayer';
+      }
       // Task J2: v1 offers a trigger on a companion roll only while the companion is available (triggerApplies).
       if (kind === 'trigger' && input.on === 'companion') gates.push('companionAvailable()');
       if (kind === 'option' && trigger.on === 'any')
@@ -2990,6 +3029,7 @@ class SourceConverter {
     if (hostRoll?.paid) rule.steps.push(...hostRoll.paid);
     // v1's host resolves the Patron Dice (or reports the Favor spent) after the cost and uses, before the action's own steps.
     if (favor) rule.steps.push(...favor.resolve);
+    if (favor && 'explicit' in favor && favor.explicit) rule.presentation = { ...rule.presentation, explicitReport: true };
     // Task I7: v1's host resolves Menacing Reach after the cost and uses, as it does the Patron Dice.
     if (reach) {
       rule.steps.push(...reach.resolve);
@@ -3181,7 +3221,9 @@ class SourceConverter {
    *   Hope room; v1 refuses an amount the target cannot receive), spends it and gives it to the target.
    * - `distributeHope: N` asks for 1 to N other characters with a saved sheet (`allActors`) and the Hope each gains (each at least 1
    *   and within the character's Hope room, at most N in all), as v1's host checks the allocations.
-   * `anyActor`, `party` and `allActors` keep their named blockers (`v1-target`).
+   * Task K8: `party` and `allActors` run the steps on every connected party member or every character with a saved sheet, the
+   * acting character included, without a prompt (`selectTargets {all: true}`); `anyActor` asks for any active actor, NPC tokens
+   * included (`selectTargets from: "anyActor"`, identity-only `sheetless` snapshots).
    */
   private targeting(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { select: Step[]; wrap(steps: Step[]): Step[] } | undefined {
     if (input.splendorAction !== undefined) return undefined;
@@ -3221,10 +3263,9 @@ class SourceConverter {
       return undefined;
     }
     const mode = oneOf(input.target, ['actor', 'anyActor', 'party', 'allActors'] as const, `${path}/target`);
-    if (mode === 'anyActor')
-      reject(`${path}/target`, 'v1-target', "anyActor targets any active actor, NPC tokens included, whose sheets the host-linked actor data does not carry, and every catalog user also needs exclusiveSource (the host removing the same caster's effect from every character)");
-    if (mode !== 'actor')
-      reject(`${path}/target`, 'v1-target', `${mode} applies the steps to every ${mode === 'party' ? 'connected party member' : 'active character'} without a prompt, which selectTargets cannot (it always asks); it needs an actor-collection expression iterated by forEach`);
+    if (transfer && mode !== 'actor') reject(`${path}/transferHope`, 'v1-ambiguous', 'v1 transfers Hope only to the one chosen target of target "actor"');
+    if ((mode === 'party' || mode === 'allActors') && exclude)
+      reject(`${path}/excludeSourceActor`, 'v1-ambiguous', `v1's ${mode} targets always include the acting character, so excludeSourceActor refuses every use; remove it`);
     if (transfer && kind !== 'action') reject(`${path}/transferHope`, 'v1-ambiguous', 'v1 transfers Hope only from a sheet action');
     for (const key of Object.keys(input)) if (!allowed.includes(key) && key !== 'distributeHope')
       reject(pointer(path, key), 'v1-ambiguous', `v1's host applies a target action's steps to the target and resolves ${key} on its own path; keep ${key} in another action`);
@@ -3232,8 +3273,19 @@ class SourceConverter {
       if (isObject(step) && typeof step.amount === 'string' && step.amount.includes('@'))
         reject(`${path}/steps/${i}/amount`, 'v1-ambiguous', "v1's host reads a targeted step's amount from the target's sheet; use a number or dice");
     });
+    // Task K8: `party` (every character of a connected player, v1 `resolveFeatureTargets`) and `allActors` (every active character
+    // with a saved sheet), the acting character included, without a prompt: the steps run on each of them.
+    if (mode === 'party' || mode === 'allActors') return {
+      select: [{ type: 'selectTargets', prompt: mode === 'party' ? 'The connected party' : 'Every character', all: true,
+        from: mode === 'party' ? 'connectedParty' : 'allActors', includeSelf: true, min: 0, max: 100, as: 'targets' }],
+      wrap: steps => [{ type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 100,
+        steps: this.retarget(steps, formula('locals.target'), `${path}/steps`) }],
+    };
+    // Task K8: `anyActor` asks for any active actor, NPC tokens and characters without a sheet included (known by identity only,
+    // so only effects convert for it: a track change on such an actor fails the run, as v1's host had no track to change).
     return {
-      select: [{ type: 'selectTargets', prompt: 'Choose a character', from: 'connectedParty', includeSelf: !exclude && !transfer, min: 1, max: 1, as: 'targets' }],
+      select: [{ type: 'selectTargets', prompt: 'Choose a character', from: mode === 'anyActor' ? 'anyActor' : 'connectedParty',
+        includeSelf: !exclude && !transfer, min: 1, max: 1, as: 'targets' }],
       wrap: steps => [{ type: 'forEach', collection: formula('results.targets'), item: 'target', maxIterations: 1, steps: [
         ...transfer ? [
           { type: 'require', when: formula('locals.target.tracks.hope.current < locals.target.tracks.hope.max'), unavailable: 'The ally cannot receive that much Hope.' },
@@ -3345,15 +3397,15 @@ class SourceConverter {
       if (typeof amount === 'number' && amount < 0) reject(pointer(`${path}/cost`, key), 'v1-cost', 'Costs cannot be negative');
       rule.steps.push({ type: 'spend', resource, amount });
     }
-    const hostRun = this.hostRun;
-    // v1's host applies a claimed benefit's steps (applyFeatureSteps): host effect stacking.
-    this.hostRun = true;
+    const hostRun = this.hostRun, sweep = this.sweep;
+    // v1's host applies a claimed benefit's steps (applyFeatureSteps): host effect stacking, without the feature action's sweep.
+    this.hostRun = true; this.sweep = false;
     const transfer = input.transferStress !== undefined && flag(input.transferStress, `${path}/transferStress`);
     // v1's host transfers Stress instead of applying the benefit's steps.
     if (transfer && input.steps !== undefined && array(input.steps, `${path}/steps`).length)
       reject(`${path}/steps`, 'v1-ambiguous', "v1's host applies a transferStress benefit's transfer and ignores its steps; remove them");
     const steps = transfer ? this.stressTransfer() : input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`);
-    this.hostRun = hostRun;
+    this.hostRun = hostRun; this.sweep = sweep;
     walkV2(steps, step => {
       if ((step.type === 'change' || step.type === 'spend') && !('track' in step.resource))
         reject(`${path}/steps`, 'v1-unsupported', 'A claim changes only the claimant\x27s core tracks');
@@ -3774,7 +3826,7 @@ class SourceConverter {
    *   Stress per HP cleared.
    * The other kinds keep their named blockers (code `v1-splendor`, owner K).
    */
-  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string; replacesSteps?: boolean } | undefined {
+  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string; replacesSteps?: boolean; explicit?: boolean } | undefined {
     if (input.splendorAction === undefined) return undefined;
     const at = `${path}/splendorAction`;
     const action = oneOf(input.splendorAction,
@@ -3808,6 +3860,19 @@ class SourceConverter {
             values: { faces: formula('results.sunFailureFaces'), total: formula('results.sunFailure.total') } },
         ] };
     }
+    // Task K8: after the card's Spellcast roll v1's host rolls a d6; on 5 or lower the card goes to the vault for good (the source's own
+    // card, the Copycat card for a borrowed Resurrection: `moveCard` vaults the row the source lives on), which the move reports
+    // ("moved Resurrection to the vault permanently" for v1's "Resurrection is permanently vaulted."). A permanently vaulted card
+    // leaves the loadout, so the rule is no longer offered, and the host keeps it vaulted against a stale save by its
+    // `permanentlyVaulted` mark (`SplendorActions.preserveSave`).
+    if (action === 'resurrection')
+      return { pays: false, resource: 'hope', gate: spellcast, replacesSteps: true, ask: [], resolve: [
+        { type: 'roll', dice: { count: 1, sides: 6 }, as: 'resurrectionDie' },
+        { type: 'report', text: 'Resurrection d6: {die}.', values: { die: formula('results.resurrectionDie.total') } },
+        { type: 'branch', condition: formula('results.resurrectionDie.total <= 5'),
+          then: [{ type: 'moveCard', operation: 'vault', permanent: true, locked: true }],
+          else: [{ type: 'report', text: 'Resurrection remains available.' }] },
+      ] };
     const track = (resource: string): ResourceRef => ({ track: resource as 'hp' | 'stress' });
     if (action === 'healingHands') {
       if (input.target !== 'actor') reject(`${path}/target`, 'v1-ambiguous', 'v1 heals the chosen target of Healing Hands; give it target "actor"');
@@ -3963,10 +4028,10 @@ class SourceConverter {
     const element = aura ? identifier(input.auraElement, `${path}/auraElement`) : identifier(input.element, `${path}/element`);
     // v1 always overrides the benefit's own requiresEffect with the live channel effect's name, and an aura's group with "aura".
     const { requiresEffect: _overridden, ...definition } = object(input.effect, `${path}/effect`);
-    const hostRun = this.hostRun;
-    this.hostRun = false;
+    const hostRun = this.hostRun, sweep = this.sweep;
+    this.hostRun = false; this.sweep = false;
     const effect = this.effect(aura ? { ...definition, group: 'aura' } : definition, `${path}/effect`);
-    this.hostRun = hostRun;
+    this.hostRun = hostRun; this.sweep = sweep;
     // A watch rule whose effect has bindings is browser-run, not host-applied: the benefit would miss host-made channels and an
     // aura request would stay visible. No catalog benefit has a die, so that shape is not converted.
     if (effect.bindings)
@@ -4066,10 +4131,10 @@ class SourceConverter {
     // v1's host refuses the roll itself when the card has no whole difficulty.
     const difficulty = input.spellcastDifficulty === undefined ? NaN : numeric(input.spellcastDifficulty, `${path}/spellcastDifficulty`);
     if (!Number.isInteger(difficulty)) reject(at, 'v1-ambiguous', "v1's host refuses the card's Spellcast roll without a whole spellcastDifficulty; add one");
-    const hostRun = this.hostRun;
-    this.hostRun = true;
+    const hostRun = this.hostRun, sweep = this.sweep;
+    this.hostRun = true; this.sweep = false;
     const steps = this.steps(input.spellcastSuccessSteps, at);
-    this.hostRun = hostRun;
+    this.hostRun = hostRun; this.sweep = sweep;
     return { id: 'spellcast-success', label: this.entryName,
       trigger: { type: 'roll', phase: 'after', on: this.rollTarget(`card:${this.entryName}`, at), activation: 'automatic', audience: 'self', scope: 'any' },
       condition: formula(`event.roll.hasDuality && contains(event.roll.tags, "spellcast") && !contains(event.roll.tags, "reaction") && (event.roll.critical || event.roll.total >= ${difficulty})`),
@@ -4938,7 +5003,7 @@ function linkedGrant(input: LegacyObject, path: string): { duration: Effect['dur
   const kind = oneOf(input.witchGrant, WITCH_GRANTS, at);
   const grant = LINKED_GRANTS[kind];
   if (!grant)
-    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient, and its effect carries incoming-damage mitigation (task L); no lossless conversion is defined`);
+    reject(at, 'v1-unsupported', `v1's "${kind}" grant gives its linked effect to the holder of a transferable item or spends the caster's token pool from every recipient (talisman-tokens mirrors); that needs an item-held linked recipient (a host-created transferable item row) and a recipient pool binding to the caster's pool, which no v2 primitive expresses (its effect mitigation converts since L2c)`);
   // v1 ends a token-bound grant when the kind's own pool is empty, whichever pool the definition names.
   if (grant.tokens !== undefined && input.tokenResource !== grant.tokens)
     reject(at, 'v1-ambiguous', `v1 ends a "${kind}" grant when the pool "${grant.tokens}" is empty; set tokenResource to "${grant.tokens}"`);

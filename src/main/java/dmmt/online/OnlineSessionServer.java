@@ -2129,7 +2129,9 @@ public final class OnlineSessionServer {
                 if (stored == null) return null;
                 sheet = MAPPER.readTree(stored);
             }
-            return sheet.isObject() ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
+            // Task K8: a sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
+            // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
+            return LinkedActors.hasCharacter(sheet) ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
         } catch (IOException e) {
             return null;
         }
@@ -2810,10 +2812,32 @@ public final class OnlineSessionServer {
                 if (target == null || target.isDisabled())
                     throw new AutomationBatch.Rejection(403, "Choose an active character as the workflow target.", actorId);
                 String stored = store.loadSheet(c.getId(), targetId);
+                // Task K8: an actor without a saved sheet (an NPC token, a selectTargets "anyActor" target) can receive effects, which
+                // start its sheet as v1's host did (storedSheet); nothing else can change it.
+                if (stored == null && effectsOnly(request, targetId)) {
+                    changedSheets.put(targetId, MAPPER.createObjectNode());
+                    continue;
+                }
                 if (stored == null)
                     throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
                 changedSheets.put(targetId, hydrateSheet(targetId, stored));
             }
+            // Task K8: an effect the caster holds on one character at a time (stacking replaceSourceEverywhere, v1 exclusiveSource)
+            // leaves every active character's saved sheet, as v1's host swept every actor: the sheets that hold one join the batch,
+            // which removes it there (AutomationBatch.removeCasterEffects).
+            List<String[]> everywhere = replacedEverywhere(request);
+            if (!everywhere.isEmpty())
+                for (Campaign.Actor other : c.getActors()) {
+                    if (other.isDisabled() || changedSheets.containsKey(other.getId())) continue;
+                    String stored = store.loadSheet(c.getId(), other.getId());
+                    if (stored == null) continue;
+                    ObjectNode sheet = hydrateSheet(other.getId(), stored);
+                    ObjectNode probe = sheet.deepCopy();
+                    boolean holds = false;
+                    String caster = claim == null ? actorId : claim.claim().sourceActorId();
+                    for (String[] replaced : everywhere) holds |= AutomationBatch.removeCasterEffects(probe, replaced[0], replaced[1], caster);
+                    if (holds) changedSheets.put(other.getId(), sheet);
+                }
 
             // The workflow source's v2 rules, and another declared source's (the other runs of a batch, F1): an after-roll rule's
             // run must name its roll, which it claims and whose audience and scope it is checked against (G2b).
@@ -2829,8 +2853,10 @@ public final class OnlineSessionServer {
             if (request.has("roll")) {
                 ObjectNode roll = findSessionRoll(request.path("roll"));
                 requireVisibleRoll(sourceActor, roll);
+                // Task K8: audience otherPlayer, as v1's otherPlayerOnly compares the poster with the acting character's owner.
+                boolean otherPlayer = sourceActor.getOwnerId() == null || !sourceActor.getOwnerId().equals(roll.path("fromId").asText(""));
                 posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), diceRandom, others,
-                        roll.path("actorId").asText(""), rollIdentity(roll));
+                        roll.path("actorId").asText(""), rollIdentity(roll), otherPlayer);
             }
             // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
             // batch found it (a consumable's last use removes its row, G3d).
@@ -3074,6 +3100,26 @@ public final class OnlineSessionServer {
             }
         }
         return null;
+    }
+
+    /** Task K8: whether every operation of the batch that names {@code actorId} applies or removes one of its effects. */
+    private static boolean effectsOnly(JsonNode request, String actorId) {
+        for (JsonNode operation : request.path("operations")) {
+            String type = operation.path("type").asText();
+            boolean effect = "applyEffect".equals(type) || "removeEffect".equals(type);
+            if (!effect && operation.toString().contains("\"" + actorId + "\"")) return false;
+        }
+        return true;
+    }
+
+    /** Task K8: the {key, source} of each effect a batch applies with stacking replaceSourceEverywhere. */
+    private static List<String[]> replacedEverywhere(JsonNode request) {
+        List<String[]> out = new ArrayList<>();
+        for (JsonNode operation : request.path("operations"))
+            if ("applyEffect".equals(operation.path("type").asText())
+                    && "replaceSourceEverywhere".equals(operation.path("effect").path("stacking").asText()))
+                out.add(new String[] {operation.path("effect").path("key").asText(), operation.path("source").asText()});
+        return out;
     }
 
     private Set<String> automationBatchTargetIds(JsonNode request) {

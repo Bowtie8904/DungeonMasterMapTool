@@ -1624,15 +1624,38 @@
      "name": "Power Push",
      "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
      "automation": {
-      "conditionalRollTriggers": [
+      "rules": [
        {
-        "id": "damage",
+        "id": "trigger-damage",
         "label": "Successful Power Push",
-        "on": "card:Power Push",
-        "successIfKnown": true,
-        "damage": {
-         "dice": "d10+2",
-         "type": "magic"
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Power Push",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 10,
+           "bonus": 2
+          },
+          "damageType": "magic",
+          "spell": true,
+          "critical": {
+           "expr": "event.roll.critical"
+          }
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        },
+        "condition": {
+         "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
         }
        }
       ]
@@ -1641,41 +1664,100 @@
     {
      "name": "Tava’s Armor",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "armor",
+        "id": "action-armor",
         "label": "Tava's Armor",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "let",
+          "as": "reportAmount",
+          "value": 0
+         },
+         {
+          "type": "selectTargets",
+          "prompt": "Choose a character",
+          "from": "anyActor",
+          "includeSelf": true,
+          "min": 1,
+          "max": 1,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 1,
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Tava's Armor",
+            "target": {
+             "expr": "locals.target"
+            }
+           },
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Tava's Armor",
+             "name": "Tava's Armor",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceSourceEverywhere",
+             "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "armorScore",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            },
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         },
+         {
+          "type": "report",
+          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+          "values": {
+           "amount": {
+            "expr": "max(0, results.reportAmount)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Tava's Armor",
          "chatButton": "Tava's Armor",
          "roll": "Tava's Armor",
          "reportTitle": "{source} - Tava's Armor"
-        },
-        "target": "anyActor",
-        "cost": {
-         "hope": 1
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Tava's Armor",
-           "kind": "buff",
-           "until": "rest",
-           "exclusiveSource": true,
-           "unique": true,
-           "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
-           "modifiers": [
-            {
-             "stat": "armorScore",
-             "value": 1
-            }
-           ]
-          }
-         }
-        ],
-        "report": {
-         "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
         }
        }
       ]
@@ -1686,15 +1768,37 @@
      "name": "Ice Spike",
      "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
      "automation": {
-      "conditionalRollTriggers": [
+      "rules": [
        {
-        "id": "damage",
+        "id": "trigger-damage",
         "label": "Successful Ice Spike",
-        "on": "card:Ice Spike",
-        "successIfKnown": true,
-        "damage": {
-         "dice": "d6",
-         "type": "physical"
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:card:Ice Spike",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "requestDamage",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          },
+          "damageType": "physical",
+          "spell": true,
+          "critical": {
+           "expr": "event.roll.critical"
+          }
+         }
+        ],
+        "presentation": {
+         "noReport": true
+        },
+        "condition": {
+         "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
         }
        }
       ]
@@ -2535,49 +2639,122 @@
     {
      "name": "Parallela",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Parallela",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 2
+         },
+         {
+          "type": "let",
+          "as": "reportAmount",
+          "value": 0
+         },
+         {
+          "type": "selectTargets",
+          "prompt": "Choose a character",
+          "from": "anyActor",
+          "includeSelf": true,
+          "min": 1,
+          "max": 1,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 1,
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Parallela",
+            "target": {
+             "expr": "locals.target"
+            }
+           },
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Parallela",
+             "name": "Parallela",
+             "kind": "buff",
+             "duration": "manual",
+             "stacking": "replaceSourceEverywhere",
+             "text": "On the target's next attack, they may hit one additional target within range whose Difficulty the attack roll meets.",
+             "automation": {
+              "rules": [
+               {
+                "id": "option-attack",
+                "label": "Parallela: next attack may hit another target",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "attack",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any",
+                 "defaultOn": true
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 0
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Parallela"
+                 }
+                ],
+                "description": "Within range, whose Difficulty the attack meets; no numerical bonus.",
+                "texts": {
+                 "option": "Next attack may hit one additional target",
+                 "applied": "{source} - Parallela: next attack may hit another target"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "attack"
+                },
+                "condition": {
+                 "expr": "contains(event.roll.tags, \"attack\")"
+                }
+               }
+              ]
+             }
+            },
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         },
+         {
+          "type": "report",
+          "text": "The chosen actor's next attack may hit one additional target within range whose Difficulty the attack roll meets.",
+          "values": {
+           "amount": {
+            "expr": "max(0, results.reportAmount)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Parallela",
          "chatButton": "Parallela",
          "roll": "Parallela",
          "reportTitle": "{source} - Parallela"
-        },
-        "target": "anyActor",
-        "cost": {
-         "hope": 2
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Parallela",
-           "kind": "buff",
-           "until": "manual",
-           "exclusiveSource": true,
-           "unique": true,
-           "text": "On the target's next attack, they may hit one additional target within range whose Difficulty the attack roll meets.",
-           "rollOptions": [
-            {
-             "id": "attack",
-             "label": "Parallela: next attack may hit another target",
-             "texts": {
-              "option": "Next attack may hit one additional target",
-              "applied": "{source} - Parallela: next attack may hit another target"
-             },
-             "roll": "attack",
-             "defaultOn": true,
-             "endEffect": "Parallela",
-             "description": "Within range, whose Difficulty the attack meets; no numerical bonus."
-            }
-           ]
-          }
-         }
-        ],
-        "report": {
-         "text": "The chosen actor's next attack may hit one additional target within range whose Difficulty the attack roll meets."
         }
        }
       ]
@@ -2588,7 +2765,10 @@
      "name": "Illusion",
      "text": "Make a **Spellcast Roll (14)**. On a success, create a temporary visual illusion no larger than you within Close range that lasts for as long as you look at it. It holds up to scrutiny until an observer is within Melee range.",
      "automation": {
-      "spellcastDifficulty": 14
+      "rules": [],
+      "presentation": {
+       "spellcastDifficulty": 14
+      }
      }
     }
    ]
@@ -11879,23 +12059,53 @@
    "recall": 0,
    "text": "Once per rest, after an ally attempts an action roll but before the consequences take place, you can offer assistance or words of support. When you do, your ally can reroll their dice.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "rest"
-    },
-    "rollTriggers": [
+    "rules": [
      {
-      "id": "use",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "trigger-use",
       "label": "Reassurance",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "otherPlayer",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "dualityDice",
+        "operation": "reroll",
+        "die": "duality"
+       }
+      ],
       "texts": {
        "chatButton": "Reassurance"
-      },
-      "on": "action",
-      "audience": "ally",
-      "when": "always",
-      "reroll": "duality",
-      "hostRollAction": true,
-      "otherPlayerOnly": true
+      }
      }
     ]
    }
@@ -12234,18 +12444,65 @@
    "recall": 2,
    "text": "Make a **Spellcast Roll (20)**. On a success, restore one creature who has been dead no longer than 100 years to full strength. Then roll a **d6**. On a result of 5 or lower, place this card in your vault permanently.\n\nOn a failure, you can’t cast Resurrection again for a week.",
    "automation": {
-    "spellcastDifficulty": 20,
-    "conditionalRollTriggers": [
+    "rules": [
      {
-      "id": "resurrect",
+      "id": "trigger-resurrect",
       "label": "Resurrection: roll consequence",
-      "on": "card:Resurrection",
-      "when": "success",
-      "difficulty": 20,
-      "splendorAction": "resurrection",
-      "hostOwned": true
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Resurrection",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "as": "resurrectionDie"
+       },
+       {
+        "type": "report",
+        "text": "Resurrection d6: {die}.",
+        "values": {
+         "die": {
+          "expr": "results.resurrectionDie.total"
+         }
+        }
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.resurrectionDie.total <= 5"
+        },
+        "then": [
+         {
+          "type": "moveCard",
+          "operation": "vault",
+          "permanent": true,
+          "locked": true
+         }
+        ],
+        "else": [
+         {
+          "type": "report",
+          "text": "Resurrection remains available."
+         }
+        ]
+       }
+      ],
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+      }
      }
-    ]
+    ],
+    "presentation": {
+     "spellcastDifficulty": 20
+    }
    }
   },
   {
@@ -18382,31 +18639,62 @@
    "recall": 1,
    "text": "**Spend a Hope** to allow a creature you can touch to climb on walls and ceilings as easily as walking on the ground. This lasts until the end of the scene or you cast Wall Walk again.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Wall Walk",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "anyActor",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Wall Walk",
+           "name": "Wall Walk",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceSourceEverywhere",
+           "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Wall Walk",
        "chatButton": "Wall Walk",
        "roll": "Wall Walk"
-      },
-      "cost": {
-       "hope": 1
-      },
-      "target": "anyActor",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Wall Walk",
-         "kind": "buff",
-         "until": "scene",
-         "exclusiveSource": true,
-         "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
-        }
-       }
-      ]
+      }
      }
     ]
    }

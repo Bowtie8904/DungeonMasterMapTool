@@ -178,11 +178,20 @@ describe('K2 endOnSourceSevere -> an end on the applying actor', () => {
     expect(c.effects.map(effect => effect.name)).toEqual(['Blood Maledict']);
   });
 
-  it('rejects it on a host-run action, where v1 replaces it on every character', () => {
-    const automation = { actions: [{ id: 'use', label: 'Use', target: 'actor', steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', endOnSourceSevere: true } }] }] };
-    expect(() => convertV1Automation(automation, 'classes', '/automation')).toThrow(CatalogValidationError);
-    const hostOwned = { actions: [{ id: 'use', label: 'Use', hostOwned: true, steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', endOnSourceSevere: true } }] }] };
-    expect(problem(() => convertV1Automation(hostOwned, 'classes', '/automation')))
-      .toMatchObject({ path: '/automation/actions/0/steps/0/effect/endOnSourceSevere', code: 'v1-host-stacking' });
+  it('replaces it on every character on a host-run action, as v1\'s host does (task K8: replaceSourceEverywhere)', () => {
+    const stacking = (action: Record<string, unknown>) => {
+      const converted = convertV1Automation({ actions: [{ id: 'use', label: 'Use', ...action,
+        steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', endOnSourceSevere: true } }] }] }, 'classes', '/automation');
+      let found: string | undefined;
+      JSON.stringify(converted, (key, value) => { if (key === 'stacking') found = value; return value; });
+      return found;
+    };
+    expect(stacking({ target: 'actor' })).toBe('replaceSourceEverywhere');
+    expect(stacking({ hostOwned: true })).toBe('replaceSourceEverywhere');
+    // A claimed benefit is applied by the claim, without the feature action's sweep: still not converted.
+    const claim = { actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B',
+      steps: [{ op: 'effect', effect: { name: 'X', kind: 'buff', endOnSourceSevere: true } }] }] }] };
+    expect(problem(() => convertV1Automation(claim, 'classes', '/automation')))
+      .toMatchObject({ path: '/automation/actions/0/chatBenefits/0/steps/0/effect/endOnSourceSevere', code: 'v1-host-stacking' });
   });
 });

@@ -855,8 +855,10 @@ describe('D2 effect stacking follows the v1 path that applies the effect', () =>
       return (step as { effect: { stacking: string } }).effect.stacking;
     };
     expect(stacking(effect('self', {}))).toBe('replaceKey');
-    for (const shape of [{ target: 'allActors' }, { check: {} }])
-      expect(() => stacking(effect('host', shape))).toThrow(CatalogValidationError);
+    // Task K8 converts every character as a target (allActors): v1's host applies the effect with the host rules.
+    const everyone = convertedSource('host', 'Host', 'classes', { actions: [effect('host', { target: 'allActors' })] });
+    expect(JSON.stringify(everyone.automation.rules[0].steps)).toContain('"stacking":"replaceSource"');
+    expect(() => stacking(effect('host', { check: {} }))).toThrow(CatalogValidationError);
     // Task G3b2 converts chatBenefits: v1's host applies the action's own effect, with the host rules.
     expect(stacking(effect('host', { chatBenefits: [] }))).toBe('replaceSource');
   });

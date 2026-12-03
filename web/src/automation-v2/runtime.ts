@@ -558,6 +558,8 @@ class Execution {
   private evaluationState?: WorkflowState;
   readonly operations: Operation[] = [];
   readonly reports: string[] = [];
+  /** Task K8: effects this run applied; a replaceSourceEverywhere replacement removes only effects held before the run. */
+  private readonly appliedEffects = new Set<string>();
   /** Task J0: finished parts of the run that ran as another source (see `RunSegment`), and where the current part starts. */
   readonly segments: RunSegment[] = [];
   private segment?: { source: string; start: number };
@@ -1144,6 +1146,7 @@ class Execution {
     const target = handle.target;
     if ('track' in target) {
       const actor = this.actorSnapshot(frame, handle.actor, path);
+      if (actor.sheetless) this.fail(frame, path, 'reference', `${actor.name} has no character sheet`);
       if (target.track === 'hope') return { current: actor.tracks.hope.current, max: actor.tracks.hope.max, marks: false };
       // Gold (task N2) holds coins and has no maximum.
       if (target.track === 'gold') return { current: this.at(frame, path, () => optionalGold(actor)).current, marks: false };
@@ -1561,6 +1564,8 @@ class Execution {
     // (host-linked actor data, task K). The party tells whether a snapshot actor's player is connected.
     const connected = new Map((this.ctx.party ?? []).map(member => [member.id, member.connected]));
     for (const actor of Object.values(this.staged.actors)) {
+      // Task K8: an actor known by identity only is offered to `anyActor` alone (v1 anyActor: any active actor, NPC tokens included).
+      if (actor.sheetless && step.from !== 'anyActor') continue;
       if (step.from === 'connectedParty' && (actor.connected ?? connected.get(actor.id)) !== true && actor.id !== this.ctx.actor) continue;
       if (actor.id === this.ctx.actor && !step.includeSelf) continue;
       if (step.filter !== undefined) {
@@ -1572,6 +1577,12 @@ class Execution {
     }
     const { min, max } = this.bounds(frame, step, path);
     this.available(frame, candidates.length, min, 'targets are', path);
+    // Task K8: every candidate, without a prompt (v1's party and allActors targets).
+    if (step.all) {
+      if (candidates.length > max)
+        this.fail(frame, `${path}/max`, 'choice', `${candidates.length} targets are available, more than the ${max} this step allows`);
+      return Object.freeze(candidates.map(actor => new ActorRef(actor.id)));
+    }
     const limit = Math.min(max, candidates.length);
     if (limit === 0) return Object.freeze([]);
     const answer = await this.answer(path, this.provider(frame, 'selectTargets', path)({ prompt: step.prompt,
@@ -1958,11 +1969,15 @@ class Execution {
     if (effect.group !== undefined)
       this.removeEffects(holder, list, other => (other as { group?: string }).group === effect.group && !(other as { protected?: boolean }).protected, 'replaced');
     if (effect.stacking === 'replaceKey') this.removeEffects(holder, list, other => other.key === effect.key && !(other as { protected?: boolean }).protected, 'replaced');
-    else if (effect.stacking === 'replaceSource')
+    // Task K8: replaceSourceEverywhere replaces on the holder as replaceSource; the host's batch removes the caster's effect of that
+    // key and source from every other character (AutomationBatch.removeCasterEffects, v1 exclusiveSource), which only the host knows.
+    else if (effect.stacking === 'replaceSource' || effect.stacking === 'replaceSourceEverywhere')
       this.removeEffects(holder, list, other => other.key === effect.key && other.source === frame.source.key
-        && !(other as { protected?: boolean }).protected, 'replaced');
+        && !(other as { protected?: boolean }).protected
+        && !(effect.stacking === 'replaceSourceEverywhere' && this.appliedEffects.has(other.id)), 'replaced');
     if (list.length >= MAX_RUNTIME_ITEMS) this.fail(frame, path, 'limit', `A holder carries at most ${MAX_RUNTIME_ITEMS} effects`);
     const id = this.newId(frame, path);
+    this.appliedEffects.add(id);
     list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
       ...effect.tags !== undefined && { tags: [...effect.tags] } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
@@ -2359,7 +2374,7 @@ class Execution {
     } else if (own < 0) this.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
     const card = zones.loadout[index];
     this.emit({ type: 'moveCard', source: frame.source.key, operation: 'vault', card: card.name, at: index,
-      ...step.prompt === undefined && { own: true }, ...step.permanent && { permanent: true } });
+      ...step.prompt === undefined && { own: true }, ...step.permanent && { permanent: true }, ...step.locked && { locked: true } });
     return summary(card);
   }
 
@@ -2422,6 +2437,11 @@ export interface RollMeta {
   actor: string;
   /** Weapon used, when the roll is a weapon attack or weapon damage roll. */
   weapon?: { slot: 'primary' | 'secondary'; source?: string };
+  /**
+   * Task K8: the roll was posted by another player than the one the holder belongs to (audience `otherPlayer`). The sheet sets it
+   * from the message's `fromId` and the viewing player; absent, no `otherPlayer` rule matches.
+   */
+  otherPlayer?: boolean;
 }
 
 /** Whether a roll trigger applies to a roll made by `meta.actor`, for a source held by `holder`. */
@@ -2439,6 +2459,7 @@ export function rollMatches(trigger: Trigger, roll: Pick<RollContextData, 'kind'
   if (!target) return false;
   const audience = trigger.audience ?? 'self';
   if (audience === 'self' && meta.actor !== holder || audience === 'ally' && meta.actor === holder) return false;
+  if (audience === 'otherPlayer' && (meta.actor === holder || meta.otherPlayer !== true)) return false;
   switch (trigger.scope ?? 'any') {
     case 'any': return true;
     case 'anyWeapon': return meta.weapon !== undefined;

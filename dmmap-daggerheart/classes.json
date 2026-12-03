@@ -13298,17 +13298,28 @@
      "text": "**Spend 3 Hope** to temporarily *Distract* a target within Close range, giving them a -2 penalty to their Difficulty.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Make a Scene",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Make a Scene",
          "chatButton": "Make a Scene",
          "roll": "Make a Scene"
-        },
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -13319,95 +13330,259 @@
      "text": "Once per session, describe how you rally the party and give yourself and each of your allies a Rally Die. At level 1, your Rally Die is a **d6**. A PC can spend their Rally Die to roll it, adding the result to their action roll, reaction roll, damage roll, or to clear a number of Stress equal to the result. At the end of each session, clear all unspent Rally Dice.\nAt level 5, your Rally Die increases to a **d8**.",
      "type": "class",
      "automation": {
-      "uses": {
-       "max": 1,
-       "per": "session"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "session"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Rally",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "selectTargets",
+          "prompt": "Every character",
+          "all": true,
+          "from": "allActors",
+          "includeSelf": true,
+          "min": 0,
+          "max": 100,
+          "as": "targets"
+         },
+         {
+          "type": "forEach",
+          "collection": {
+           "expr": "results.targets"
+          },
+          "item": "target",
+          "maxIterations": 100,
+          "steps": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Rally Die",
+             "name": "Rally Die",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+             "bindings": {
+              "dieCount": 1,
+              "dieSides": {
+               "expr": "hasFeature(\"Epic Poetry\") ? (10) : (actor.level >= 5 ? (8) : (6))"
+              },
+              "dieBonus": 0
+             },
+             "automation": {
+              "rules": [
+               {
+                "id": "action-stress",
+                "label": "Spend Rally Die: clear Stress",
+                "trigger": {
+                 "type": "action",
+                 "timing": "action",
+                 "visibility": "sheet"
+                },
+                "steps": [
+                 {
+                  "type": "roll",
+                  "dice": {
+                   "count": {
+                    "expr": "params.dieCount"
+                   },
+                   "sides": {
+                    "expr": "params.dieSides"
+                   },
+                   "bonus": {
+                    "expr": "params.dieBonus"
+                   }
+                  },
+                  "as": "stepRoll0"
+                 },
+                 {
+                  "type": "change",
+                  "operation": "clear",
+                  "resource": {
+                   "track": "stress"
+                  },
+                  "amount": {
+                   "expr": "max(0, results.stepRoll0.total)"
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Rally Die"
+                 }
+                ],
+                "texts": {
+                 "button": "Spend die: clear Stress",
+                 "chatButton": "Spend Rally Die: clear Stress",
+                 "roll": "Spend Rally Die: clear Stress"
+                }
+               },
+               {
+                "id": "option-action",
+                "label": "Spend Rally Die",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "action",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "dice": {
+                   "count": {
+                    "expr": "params.dieCount"
+                   },
+                   "sides": {
+                    "expr": "params.dieSides"
+                   },
+                   "bonus": {
+                    "expr": "params.dieBonus"
+                   }
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Rally Die"
+                 }
+                ],
+                "description": "One action, reaction or damage roll.",
+                "texts": {
+                 "option": "Add the Rally Die to the roll"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "action"
+                },
+                "condition": {
+                 "expr": "contains(event.roll.tags, \"action\")"
+                }
+               },
+               {
+                "id": "option-reaction",
+                "label": "Spend Rally Die",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "reaction",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "dice": {
+                   "count": {
+                    "expr": "params.dieCount"
+                   },
+                   "sides": {
+                    "expr": "params.dieSides"
+                   },
+                   "bonus": {
+                    "expr": "params.dieBonus"
+                   }
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Rally Die"
+                 }
+                ],
+                "description": "One action, reaction or damage roll.",
+                "texts": {
+                 "option": "Add the Rally Die to the roll"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "reaction"
+                },
+                "condition": {
+                 "expr": "contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"action\")"
+                }
+               },
+               {
+                "id": "option-damage",
+                "label": "Spend Rally Die",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "dice": {
+                   "count": {
+                    "expr": "params.dieCount"
+                   },
+                   "sides": {
+                    "expr": "params.dieSides"
+                   },
+                   "bonus": {
+                    "expr": "params.dieBonus"
+                   }
+                  }
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Rally Die"
+                 }
+                ],
+                "description": "One action, reaction or damage roll.",
+                "texts": {
+                 "option": "Add the Rally Die to the roll"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "damage"
+                },
+                "condition": {
+                 "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"action\") && !contains(event.roll.tags, \"reaction\")"
+                }
+               }
+              ]
+             }
+            },
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Rally",
          "chatButton": "Rally",
          "roll": "Rally"
-        },
-        "target": "allActors",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Rally Die",
-           "kind": "buff",
-           "until": "session",
-           "unique": true,
-           "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
-           "die": {
-            "dice": "1d6",
-            "diceByLevel": {
-             "5": "1d8"
-            },
-            "diceByFeature": {
-             "Epic Poetry": "1d10"
-            }
-           },
-           "rollOptions": [
-            {
-             "id": "action",
-             "label": "Spend Rally Die",
-             "roll": "action",
-             "dice": "@die",
-             "endEffect": "Rally Die",
-             "texts": {
-              "option": "Add the Rally Die to the roll"
-             },
-             "description": "One action, reaction or damage roll."
-            },
-            {
-             "id": "reaction",
-             "label": "Spend Rally Die",
-             "roll": "reaction",
-             "dice": "@die",
-             "endEffect": "Rally Die",
-             "texts": {
-              "option": "Add the Rally Die to the roll"
-             },
-             "description": "One action, reaction or damage roll."
-            },
-            {
-             "id": "damage",
-             "label": "Spend Rally Die",
-             "roll": "damage",
-             "dice": "@die",
-             "endEffect": "Rally Die",
-             "texts": {
-              "option": "Add the Rally Die to the roll"
-             },
-             "description": "One action, reaction or damage roll."
-            }
-           ],
-           "actions": [
-            {
-             "id": "stress",
-             "label": "Spend Rally Die: clear Stress",
-             "texts": {
-              "button": "Spend die: clear Stress",
-              "chatButton": "Spend Rally Die: clear Stress",
-              "roll": "Spend Rally Die: clear Stress"
-             },
-             "endEffect": "Rally Die",
-             "steps": [
-              {
-               "op": "clear",
-               "resource": "stress",
-               "amount": "@die"
-              }
-             ]
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ]
      }

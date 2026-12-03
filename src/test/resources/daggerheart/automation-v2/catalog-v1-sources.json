@@ -625,6 +625,48 @@
      ]
     }
    },
+   "halfling": {
+    "/features/name=Luckbringer/automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Luckbringer",
+       "texts": {
+        "button": "Luckbringer",
+        "chatButton": "Luckbringer",
+        "roll": "Luckbringer"
+       },
+       "target": "party",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "hope",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    },
+    "/features/name=Internal Compass/automation": {
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Internal Compass: reroll Hope Die",
+       "texts": {
+        "chatButton": "Internal Compass: reroll Hope Die"
+       },
+       "on": "duality",
+       "when": "hopeDie",
+       "die": 1,
+       "reroll": "hope"
+      }
+     ]
+    }
+   },
    "infernis": {
     "/features/name=Fearless/automation": {
      "rollTriggers": [
@@ -743,6 +785,59 @@
         "dice": "d12",
         "type": "physical"
        }
+      }
+     ]
+    }
+   },
+   "skykin": {
+    "/features/name=Gale Force/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Gale Force",
+       "texts": {
+        "button": "Gale Force",
+        "chatButton": "Gale Force",
+        "roll": "Gale Force"
+       },
+       "cost": {
+        "stress": 1
+       }
+      }
+     ]
+    },
+    "/features/name=Eye of the Storm/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Eye of the Storm",
+       "texts": {
+        "button": "Eye of the Storm",
+        "chatButton": "Eye of the Storm",
+        "roll": "Eye of the Storm"
+       },
+       "target": "actor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Eye of the Storm",
+          "kind": "buff",
+          "until": "manual",
+          "endOnSourceSevere": true,
+          "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+          "modifiers": [
+           {
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        }
+       ]
       }
      ]
     }
@@ -2804,6 +2899,117 @@
        "texts": {
         "option": "Afflict with Fear Leaf poison"
        }
+      }
+     ]
+    }
+   },
+   "bard": {
+    "/features/name=Make a Scene/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Make a Scene",
+       "texts": {
+        "button": "Make a Scene",
+        "chatButton": "Make a Scene",
+        "roll": "Make a Scene"
+       },
+       "cost": {
+        "hope": 3
+       }
+      }
+     ]
+    },
+    "/features/name=Rally/automation": {
+     "uses": {
+      "max": 1,
+      "per": "session"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Rally",
+       "texts": {
+        "button": "Rally",
+        "chatButton": "Rally",
+        "roll": "Rally"
+       },
+       "target": "allActors",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Rally Die",
+          "kind": "buff",
+          "until": "session",
+          "unique": true,
+          "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+          "die": {
+           "dice": "1d6",
+           "diceByLevel": {
+            "5": "1d8"
+           },
+           "diceByFeature": {
+            "Epic Poetry": "1d10"
+           }
+          },
+          "rollOptions": [
+           {
+            "id": "action",
+            "label": "Spend Rally Die",
+            "roll": "action",
+            "dice": "@die",
+            "endEffect": "Rally Die",
+            "texts": {
+             "option": "Add the Rally Die to the roll"
+            },
+            "description": "One action, reaction or damage roll."
+           },
+           {
+            "id": "reaction",
+            "label": "Spend Rally Die",
+            "roll": "reaction",
+            "dice": "@die",
+            "endEffect": "Rally Die",
+            "texts": {
+             "option": "Add the Rally Die to the roll"
+            },
+            "description": "One action, reaction or damage roll."
+           },
+           {
+            "id": "damage",
+            "label": "Spend Rally Die",
+            "roll": "damage",
+            "dice": "@die",
+            "endEffect": "Rally Die",
+            "texts": {
+             "option": "Add the Rally Die to the roll"
+            },
+            "description": "One action, reaction or damage roll."
+           }
+          ],
+          "actions": [
+           {
+            "id": "stress",
+            "label": "Spend Rally Die: clear Stress",
+            "texts": {
+             "button": "Spend die: clear Stress",
+             "chatButton": "Spend Rally Die: clear Stress",
+             "roll": "Spend Rally Die: clear Stress"
+            },
+            "endEffect": "Rally Die",
+            "steps": [
+             {
+              "op": "clear",
+              "resource": "stress",
+              "amount": "@die"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       ]
       }
      ]
     }
@@ -13293,6 +13499,76 @@
      ]
     }
    },
+   "book-of-ava": {
+    "/spells/name=Power Push/automation": {
+     "conditionalRollTriggers": [
+      {
+       "id": "damage",
+       "label": "Successful Power Push",
+       "on": "card:Power Push",
+       "successIfKnown": true,
+       "damage": {
+        "dice": "d10+2",
+        "type": "magic"
+       }
+      }
+     ]
+    },
+    "/spells/name=Tava’s Armor/automation": {
+     "actions": [
+      {
+       "id": "armor",
+       "label": "Tava's Armor",
+       "texts": {
+        "button": "Tava's Armor",
+        "chatButton": "Tava's Armor",
+        "roll": "Tava's Armor",
+        "reportTitle": "{source} - Tava's Armor"
+       },
+       "target": "anyActor",
+       "cost": {
+        "hope": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Tava's Armor",
+          "kind": "buff",
+          "until": "rest",
+          "exclusiveSource": true,
+          "unique": true,
+          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+          "modifiers": [
+           {
+            "stat": "armorScore",
+            "value": 1
+           }
+          ]
+         }
+        }
+       ],
+       "report": {
+        "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
+       }
+      }
+     ]
+    },
+    "/spells/name=Ice Spike/automation": {
+     "conditionalRollTriggers": [
+      {
+       "id": "damage",
+       "label": "Successful Ice Spike",
+       "on": "card:Ice Spike",
+       "successIfKnown": true,
+       "damage": {
+        "dice": "d6",
+        "type": "physical"
+       }
+      }
+     ]
+    }
+   },
    "book-of-exota": {
     "/spells/name=Repudiate/automation": {
      "uses": {
@@ -13594,6 +13870,59 @@
        }
       }
      ]
+    }
+   },
+   "book-of-sitil": {
+    "/spells/name=Parallela/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Parallela",
+       "texts": {
+        "button": "Parallela",
+        "chatButton": "Parallela",
+        "roll": "Parallela",
+        "reportTitle": "{source} - Parallela"
+       },
+       "target": "anyActor",
+       "cost": {
+        "hope": 2
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Parallela",
+          "kind": "buff",
+          "until": "manual",
+          "exclusiveSource": true,
+          "unique": true,
+          "text": "On the target's next attack, they may hit one additional target within range whose Difficulty the attack roll meets.",
+          "rollOptions": [
+           {
+            "id": "attack",
+            "label": "Parallela: next attack may hit another target",
+            "texts": {
+             "option": "Next attack may hit one additional target",
+             "applied": "{source} - Parallela: next attack may hit another target"
+            },
+            "roll": "attack",
+            "defaultOn": true,
+            "endEffect": "Parallela",
+            "description": "Within range, whose Difficulty the attack meets; no numerical bonus."
+           }
+          ]
+         }
+        }
+       ],
+       "report": {
+        "text": "The chosen actor's next attack may hit one additional target within range whose Difficulty the attack roll meets."
+       }
+      }
+     ]
+    },
+    "/spells/name=Illusion/automation": {
+     "spellcastDifficulty": 14
     }
    },
    "book-of-tyfar": {
@@ -17146,6 +17475,29 @@
      ]
     }
    },
+   "reassurance": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "rollTriggers": [
+      {
+       "id": "use",
+       "label": "Reassurance",
+       "texts": {
+        "chatButton": "Reassurance"
+       },
+       "on": "action",
+       "audience": "ally",
+       "when": "always",
+       "reroll": "duality",
+       "hostRollAction": true,
+       "otherPlayerOnly": true
+      }
+     ]
+    }
+   },
    "reckless": {
     "/automation": {
      "rollOptions": [
@@ -17194,6 +17546,22 @@
        "cost": {
         "stress": 1
        }
+      }
+     ]
+    }
+   },
+   "resurrection": {
+    "/automation": {
+     "spellcastDifficulty": 20,
+     "conditionalRollTriggers": [
+      {
+       "id": "resurrect",
+       "label": "Resurrection: roll consequence",
+       "on": "card:Resurrection",
+       "when": "success",
+       "difficulty": 20,
+       "splendorAction": "resurrection",
+       "hostOwned": true
       }
      ]
     }
@@ -19267,6 +19635,37 @@
        "cost": {
         "hope": 1
        }
+      }
+     ]
+    }
+   },
+   "wall-walk": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Wall Walk",
+       "texts": {
+        "button": "Wall Walk",
+        "chatButton": "Wall Walk",
+        "roll": "Wall Walk"
+       },
+       "cost": {
+        "hope": 1
+       },
+       "target": "anyActor",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Wall Walk",
+          "kind": "buff",
+          "until": "scene",
+          "exclusiveSource": true,
+          "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+         }
+        }
+       ]
       }
      ]
     }

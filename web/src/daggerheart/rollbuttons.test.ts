@@ -141,7 +141,8 @@ describe('automation v2 chat-card triggers', () => {
 
     const own = rollButtons(original, { ...host, playerId: 'player-b' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).toHaveBeenCalledWith(original);
+    // Task K8: the viewing player decides the otherPlayer audience.
+    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-b');
     const group = own.queryAll('div').find(node => node.className === 'roll-action-group feature')!;
     expect(group.children).toContain(control);
     expect(own.hidden).toBe(false);
@@ -152,7 +153,7 @@ describe('automation v2 chat-card triggers', () => {
     v2RollActions.mockResolvedValueOnce([]);
     const other = rollButtons(original, { ...host, playerId: 'player-a' }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(v2RollActions).toHaveBeenCalledWith(original);
+    expect(v2RollActions).toHaveBeenCalledWith(original, 'player-a');
     expect(other.queryAll('span')).not.toContain(control);
     // A client without sheets asks nothing.
     v2RollActions.mockClear();

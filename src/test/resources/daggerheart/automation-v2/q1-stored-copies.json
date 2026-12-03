@@ -258,64 +258,45 @@
     "instanceId": "card-3"
    },
    {
-    "level": 4,
+    "level": 1,
     "domain": "Codex",
     "type": "Grimoire",
     "name": "Homebrew Grimoire",
-    "text": "***Repudiate:*** You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided.\n\n***Create Construct:*** **Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage.",
-    "recall": 3,
+    "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+    "recall": 2,
     "spells": [
      {
       "name": "Homebrew Spell 1",
+      "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
       "automation": {
-       "uses": {
-        "max": 1,
-        "per": "rest"
-       },
-       "actions": [
-        {
-         "id": "reaction",
-         "label": "Repudiate: Spellcast Reaction",
-         "texts": {
-          "button": "Spellcast Reaction",
-          "chatButton": "Repudiate: Spellcast Reaction",
-          "roll": "Repudiate: Spellcast Reaction",
-          "reportTitle": "{source} - Repudiate: Spellcast Reaction"
-         },
-         "usesSource": false,
-         "actionRoll": {
-          "trait": "spellcast",
-          "reaction": true
-         }
-        }
-       ],
        "conditionalRollTriggers": [
         {
-         "id": "stop",
-         "label": "Successful Repudiate: stop effect",
-         "on": "featureAction:card:Book of Exota/Repudiate:reaction",
+         "id": "damage",
+         "label": "Successful Power Push",
+         "on": "card:Power Push",
          "successIfKnown": true,
-         "report": {
-          "text": "Stop the magical effect and avoid its consequences; the GM applies the interruption."
+         "damage": {
+          "dice": "d10+2",
+          "type": "magic"
          }
         }
        ]
-      },
-      "text": "You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided."
+      }
      },
      {
       "name": "Homebrew Spell 2",
       "automation": {
        "actions": [
         {
-         "id": "summon",
-         "label": "Create Construct",
+         "id": "armor",
+         "label": "Tava's Armor",
          "texts": {
-          "button": "Create Construct",
-          "chatButton": "Create Construct",
-          "roll": "Create Construct",
-          "reportTitle": "{source} - Create Construct"
+          "button": "Tava's Armor",
+          "chatButton": "Tava's Armor",
+          "roll": "Tava's Armor",
+          "reportTitle": "{source} - Tava's Armor"
          },
+         "target": "anyActor",
          "cost": {
           "hope": 1
          },
@@ -323,58 +304,46 @@
           {
            "op": "effect",
            "effect": {
-            "name": "Create Construct",
+            "name": "Tava's Armor",
             "kind": "buff",
-            "until": "manual",
-            "text": "Shares your current Evasion and traits. Dismiss it when the construct takes any damage."
+            "until": "rest",
+            "exclusiveSource": true,
+            "unique": true,
+            "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+            "modifiers": [
+             {
+              "stat": "armorScore",
+              "value": 1
+             }
+            ]
            }
           }
-         ]
-        },
-        {
-         "id": "command",
-         "label": "Construct command: Spellcast",
-         "texts": {
-          "button": "Construct command: Spellcast",
-          "chatButton": "Construct command: Spellcast",
-          "roll": "Construct command: Spellcast",
-          "reportTitle": "{source} - Construct command: Spellcast"
-         },
-         "requiresEffect": "Create Construct",
-         "actionRoll": {
-          "trait": "spellcast"
+         ],
+         "report": {
+          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
          }
-        },
-        {
-         "id": "end",
-         "label": "Construct damaged or dismissed",
-         "texts": {
-          "button": "Construct damaged or dismissed",
-          "chatButton": "Construct damaged or dismissed",
-          "roll": "Construct damaged or dismissed",
-          "reportTitle": "{source} - Construct damaged or dismissed"
-         },
-         "requiresEffect": "Create Construct",
-         "endEffect": "Create Construct"
-        }
-       ],
-       "conditionalRollTriggers": [
-        {
-         "id": "damage",
-         "label": "Construct attack damage",
-         "on": "featureAction:card:Book of Exota/Create Construct:command",
-         "successIfKnown": true,
-         "requiresEffect": "Create Construct",
-         "damage": {
-          "dice": "2d10+3",
-          "fixed": true,
-          "type": "physical"
-         },
-         "description": "Only when this command makes the construct attack."
         }
        ]
       },
-      "text": "**Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage."
+      "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again."
+     },
+     {
+      "name": "Homebrew Spell 3",
+      "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+      "automation": {
+       "conditionalRollTriggers": [
+        {
+         "id": "damage",
+         "label": "Successful Ice Spike",
+         "on": "card:Ice Spike",
+         "successIfKnown": true,
+         "damage": {
+          "dice": "d6",
+          "type": "physical"
+         }
+        }
+       ]
+      }
      }
     ],
     "instanceId": "card-4"
@@ -873,104 +842,61 @@
     "instanceId": "card-3"
    },
    {
-    "level": 4,
+    "level": 1,
     "domain": "Codex",
     "type": "Grimoire",
     "name": "Homebrew Grimoire",
-    "text": "***Repudiate:*** You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided.\n\n***Create Construct:*** **Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage.",
-    "recall": 3,
+    "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+    "recall": 2,
     "spells": [
      {
       "name": "Homebrew Spell 1",
+      "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
       "automation": {
        "rules": [
         {
-         "id": "limits",
-         "trigger": {
-          "type": "passive"
-         },
-         "steps": [
-          {
-           "type": "counter",
-           "id": "source",
-           "max": 1,
-           "per": "rest"
-          }
-         ]
-        },
-        {
-         "id": "action-reaction",
-         "label": "Repudiate: Spellcast Reaction",
-         "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
-         },
-         "steps": [
-          {
-           "type": "requestRoll",
-           "action": "reaction",
-           "trait": "spellcast",
-           "reaction": true,
-           "as": "actionRoll"
-          }
-         ],
-         "texts": {
-          "button": "Spellcast Reaction",
-          "chatButton": "Repudiate: Spellcast Reaction",
-          "roll": "Repudiate: Spellcast Reaction",
-          "reportTitle": "{source} - Repudiate: Spellcast Reaction"
-         }
-        },
-        {
-         "id": "trigger-stop",
-         "label": "Successful Repudiate: stop effect",
+         "id": "trigger-damage",
+         "label": "Successful Power Push",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:featureAction:card:Book of Exota/Repudiate:reaction",
+          "on": "source:card:Power Push",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
          },
          "steps": [
           {
-           "type": "use",
-           "counter": "source"
-          },
-          {
-           "type": "let",
-           "as": "reportAmount",
-           "value": 0
-          },
-          {
-           "type": "report",
-           "text": "Stop the magical effect and avoid its consequences; the GM applies the interruption.",
-           "values": {
-            "amount": {
-             "expr": "max(0, results.reportAmount)"
-            }
+           "type": "requestDamage",
+           "dice": {
+            "count": 1,
+            "sides": 10,
+            "bonus": 2
+           },
+           "damageType": "magic",
+           "spell": true,
+           "critical": {
+            "expr": "event.roll.critical"
            }
           }
          ],
+         "presentation": {
+          "noReport": true
+         },
          "condition": {
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          }
         }
-       ],
-       "presentation": {
-        "hideProseControls": true
-       }
-      },
-      "text": "You can interrupt a magical effect taking place. Make a reaction roll using your Spellcast trait. Once per rest on a success, the effect stops and any consequences are avoided."
+       ]
+      }
      },
      {
       "name": "Homebrew Spell 2",
       "automation": {
        "rules": [
         {
-         "id": "action-summon",
-         "label": "Create Construct",
+         "id": "action-armor",
+         "label": "Tava's Armor",
          "trigger": {
           "type": "action",
           "timing": "action",
@@ -985,119 +911,127 @@
            "amount": 1
           },
           {
-           "type": "applyEffect",
-           "effect": {
-            "key": "Create Construct",
-            "name": "Create Construct",
-            "kind": "buff",
-            "duration": "manual",
-            "stacking": "replaceKey",
-            "text": "Shares your current Evasion and traits. Dismiss it when the construct takes any damage."
+           "type": "let",
+           "as": "reportAmount",
+           "value": 0
+          },
+          {
+           "type": "selectTargets",
+           "prompt": "Choose a character",
+           "from": "anyActor",
+           "includeSelf": true,
+           "min": 1,
+           "max": 1,
+           "as": "targets"
+          },
+          {
+           "type": "forEach",
+           "collection": {
+            "expr": "results.targets"
+           },
+           "item": "target",
+           "maxIterations": 1,
+           "steps": [
+            {
+             "type": "removeEffect",
+             "key": "Tava's Armor",
+             "target": {
+              "expr": "locals.target"
+             }
+            },
+            {
+             "type": "applyEffect",
+             "effect": {
+              "key": "Tava's Armor",
+              "name": "Tava's Armor",
+              "kind": "buff",
+              "duration": "rest",
+              "stacking": "replaceSourceEverywhere",
+              "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+              "automation": {
+               "rules": [
+                {
+                 "id": "modifiers-0",
+                 "trigger": {
+                  "type": "passive"
+                 },
+                 "steps": [
+                  {
+                   "type": "modify",
+                   "stat": "armorScore",
+                   "value": 1
+                  }
+                 ]
+                }
+               ]
+              }
+             },
+             "target": {
+              "expr": "locals.target"
+             }
+            }
+           ]
+          },
+          {
+           "type": "report",
+           "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+           "values": {
+            "amount": {
+             "expr": "max(0, results.reportAmount)"
+            }
            }
           }
          ],
          "texts": {
-          "button": "Create Construct",
-          "chatButton": "Create Construct",
-          "roll": "Create Construct",
-          "reportTitle": "{source} - Create Construct"
+          "button": "Tava's Armor",
+          "chatButton": "Tava's Armor",
+          "roll": "Tava's Armor",
+          "reportTitle": "{source} - Tava's Armor"
          }
-        },
-        {
-         "id": "action-command",
-         "label": "Construct command: Spellcast",
-         "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
-         },
-         "steps": [
-          {
-           "type": "require",
-           "when": {
-            "expr": "hasEffect(\"Create Construct\")"
-           },
-           "unavailable": "Required effect is not active"
-          },
-          {
-           "type": "requestRoll",
-           "action": "command",
-           "trait": "spellcast",
-           "as": "actionRoll"
-          }
-         ],
-         "texts": {
-          "button": "Construct command: Spellcast",
-          "chatButton": "Construct command: Spellcast",
-          "roll": "Construct command: Spellcast",
-          "reportTitle": "{source} - Construct command: Spellcast"
-         }
-        },
-        {
-         "id": "action-end",
-         "label": "Construct damaged or dismissed",
-         "trigger": {
-          "type": "action",
-          "timing": "action",
-          "visibility": "sheet"
-         },
-         "steps": [
-          {
-           "type": "require",
-           "when": {
-            "expr": "hasEffect(\"Create Construct\")"
-           },
-           "unavailable": "Required effect is not active"
-          },
-          {
-           "type": "removeEffect",
-           "key": "Create Construct"
-          }
-         ],
-         "texts": {
-          "button": "Construct damaged or dismissed",
-          "chatButton": "Construct damaged or dismissed",
-          "roll": "Construct damaged or dismissed",
-          "reportTitle": "{source} - Construct damaged or dismissed"
-         }
-        },
+        }
+       ]
+      },
+      "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again."
+     },
+     {
+      "name": "Homebrew Spell 3",
+      "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+      "automation": {
+       "rules": [
         {
          "id": "trigger-damage",
-         "label": "Construct attack damage",
+         "label": "Successful Ice Spike",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:featureAction:card:Book of Exota/Create Construct:command",
+          "on": "source:card:Ice Spike",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
          },
          "steps": [
           {
-           "type": "requestChatRoll",
-           "label": "Construct attack damage",
-           "count": 2,
-           "sides": 10,
-           "bonus": 3,
-           "damage": "physical",
-           "consequence": "physical damage. Only when this command makes the construct attack.",
-           "action": "damage"
+           "type": "requestDamage",
+           "dice": {
+            "count": 1,
+            "sides": 6
+           },
+           "damageType": "physical",
+           "spell": true,
+           "critical": {
+            "expr": "event.roll.critical"
+           }
           }
          ],
-         "description": "Only when this command makes the construct attack.",
          "presentation": {
           "noReport": true
          },
          "condition": {
-          "expr": "(hasEffect(\"Create Construct\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+          "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          }
         }
-       ],
-       "presentation": {
-        "hideProseControls": true
-       }
-      },
-      "text": "**Spend a Hope** to choose a group of objects around you and create an animated construct from them that obeys basic commands. Make a **Spellcast Roll** to command them to take action. When necessary, they share your Evasion and traits and their attacks deal **2d10+3** physical damage. You can only maintain one construct at a time, and they fall apart when they take any amount of damage."
+       ]
+      }
      }
     ],
     "instanceId": "card-4"
