@@ -64,7 +64,7 @@ import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } fr
 import { automationKind } from '../automation-v2/catalog';
 import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
-import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
+import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField, resourceGroupField } from '../automation-v2/widgets';
 import type { RollRewardBonus, V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
@@ -1806,8 +1806,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
             return { source, resources: await resourceViews(ctx, source),
               counters: featureAutomations.has(source.automation) ? await effectCounterViews(ctx, source) : [] };
           })).then(rows => {
-            const resources = rows.flatMap(row => row.resources.filter(resource => !resource.cardOnly && !hidden.has(resource.id))
-              .map(resource => ({ source: row.source, resource })));
+            // v1's placement: a card's or item's resources show on that card, class and other resources here.
+            const resources = headerResources(rows).filter(entry => !hidden.has(entry.resource.id));
             const groups = new Map<string, typeof resources>();
             for (const entry of resources) if (entry.resource.group) {
               const key = `${entry.source.key}:${entry.resource.group}`;
