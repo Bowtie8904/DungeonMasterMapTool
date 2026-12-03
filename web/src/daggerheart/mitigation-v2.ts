@@ -3,6 +3,7 @@
 // a converted option resolves through exactly the arithmetic of its v1 original. Contract: "Incoming damage and
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
 
+import { randomId } from '../random-id';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
@@ -346,7 +347,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
         c.effects = c.effects.filter(effect => !replaced(effect));
         // The instance the host's batch stores for an applied effect (AutomationBatch.apply), without an applying actor ID, as
         // v1 stores a locally added effect.
-        c.effects.push({ ...definition, id: globalThis.crypto.randomUUID(), until: duration, source: source.name, sourceKey: source.key,
+        c.effects.push({ ...definition, id: randomId(), until: duration, source: source.name, sourceKey: source.key,
           params } as unknown as CharacterSheet['effects'][number]);
         syncEffectDependencies(c);
         changed();
