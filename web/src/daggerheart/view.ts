@@ -307,6 +307,16 @@ function armorBadges(a: Armor): HTMLElement {
   return el('div', { class: 'badges' }, tag(`Score ${a.score}`), ...base, tag(`T${a.tier}`));
 }
 
+/**
+ * Whether a feature's automation offers its own actions, which replace the plain Hope "Use" button: v1 `actions`, or (its v2
+ * conversion) an action rule, which the feature's v2 row renders.
+ */
+function offersActions(automation: Automation | undefined): boolean {
+  if (automationKind(automation) !== 'v2') return !!automation?.actions;
+  const rules = (automation as { rules?: unknown }).rules;
+  return Array.isArray(rules) && rules.some(rule => (rule as { trigger?: { type?: unknown } } | null)?.trigger?.type === 'action');
+}
+
 function featureCard(f: Feature, onUse?: () => void): HTMLElement {
   const name = el('div', { class: 'ft' }, el('span', { class: 'feature-name' }, f.name));
   if (onUse) {
@@ -2306,7 +2316,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function characterFeatureCard(f: Feature, children: Feature[] = [], quick = false): HTMLElement {
-    const use = f.hope && !f.automation?.actions ? () => {
+    const use = f.hope && !offersActions(f.automation) ? () => {
       if (c.hope.on < (f.cost ?? 0)) return;
       c.hope.on -= f.cost ?? 0;
       render();
