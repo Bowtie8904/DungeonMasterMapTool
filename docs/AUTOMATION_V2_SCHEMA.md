@@ -1663,13 +1663,9 @@ they become two optional fields of `Automation.presentation` (JSON Schema, both 
 block with `rules`), so a converted feature groups and hydrates exactly as before; a stored v1 copy keeps working. The host never
 reads either field. Parity: `k4-feature-grants.test.ts` compares v1 and v2 grouping and on-load hydration for every maintained source.
 
-**Still held, with their blockers.** `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant` need RD1 (v2 downtime actions in the
-rest dialog): Martial Preparation is a `downtime` action that `WarriorAutomation.synchronizeDowntime` copies, as a host-written
-`partyDowntimeGrant` effect, onto every other party sheet, and `HOLD_BACK_RULES` holds any non-`action` timing until the dialog lists v2
-downtime actions. Plan after RD1: the feature declares the action as `downtime`, and the grant is a host-applied `Effect.linked
-{to: party}` (K2 `LinkedGrants`) whose effect carries the same rest-dialog action; `synchronizeDowntime` retires with v1 (M).
+**Party downtime.** `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant` converted after RD1 (see [J5 and party downtime](#j5-and-party-downtime)): the grant is a host-applied `Effect.linked {to: party}` (K2 `LinkedGrants`) whose effect carries the downtime action; `synchronizeDowntime` retires with v1 (M).
 The Troubadour songs run on the host as v2 (`OnlineSessionServerTest.v2SongsApplyOwnerBenefitsAndPersistOneClaimPerPlayerLikeV1`, `interruptedV2SongClaimRecoversTheSheetAndMarkerBeforeRetrying`: invitation, one claim per player, Virtuoso's second use, recovery of an interrupted claim); v1's host-run song tests are `V1_ENGINE_TESTS`. The Slayer
-mastery entry (I4b) stays on v1 until then. Stance Fighter (Brawler foundation) and the Earth Dominion entry (Warden mastery) still carry
+mastery entry stays on v1 until the Slayer foundation converts (RD3). Stance Fighter (Brawler foundation) and the Earth Dominion entry (Warden mastery) still carry
 stance and channel-benefit `mitigation` (L), so their entries stay v1 though `grantsFeatures` no longer blocks them.
 
 ### Card borrowing (J3)
@@ -2877,10 +2873,11 @@ so no host round trip comes before the rest's dice. No handler and no feature na
    post-rest brews (Mutagens), as v1 runs its `noRecovery` benefits.
 
 A downtime action's `restConfig.additional` gives it a slot of its own that uses neither of the two moves (v1 `downtime.additional`,
-J5's Mutagens), offered only that action. A K4 party grant needs no hook of its own: the rest dialog lists the downtime actions and rest
+J5's Mutagens), offered only that action; `afterRefresh` runs its steps after the rest's own changes (J5). A K4 party grant needs no hook of its own: the rest dialog lists the downtime actions and rest
 choices of every active v2 source, effects included, so an `Effect.linked {to: party}` effect that carries the action offers it to each
-member. A post-rest brew (J5) runs as a v1 brew does today; a v2 brew can use `rest.ended` or an `additional` move, whichever keeps its
-order (its HP cost is marked after the resets either way).
+member. A post-rest brew (J5) is a downtime action with `additional` and `afterRefresh`: it takes its own slot and runs after step 5 (the
+rest's loss, expiry and resets), where v1 brews, so its effects and costs are not refreshed and its HP cost is no recovery change (see
+[J5 and party downtime](#j5-and-party-downtime)).
 
 **Rest choices.** A rule on a rest event with `activation: "optional"` is a switch of the rest dialog (v1's "passive benefits"), on by
 `defaultOn`; an `automatic` one always applies and is not offered; `required` is rejected (code `trigger`). The dialog offers a choice
@@ -2924,8 +2921,7 @@ v2 sources, the v2 moves, switches and extra slots follow the v1 ones (each in v
 Gyre Cap, Martyr's Grass, Mucin of Slipperiness, Paragon's Chain, the two Alconite Crystals, Croakroot Pad, Quill of Memory, Tome of
 Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entry with its Favor tribute), and 16 that now convert
 (the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
-Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Still v1, with their owners: Mutagens (J5, `mutagens`), Martial
-Preparation (K4, `partyDowntime`), Shapeshifter (I6, `ancestryChoice`), Clank (RD5, `creation`), Duneborne (RD3, `restReroll`), and the
+Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (I6, `ancestryChoice`), Clank (RD5, `creation`), Duneborne (RD3, `restReroll`), and the
 benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket and Soothing Speech
 converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven and Armorer keep named blockers there. Browser
 parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
@@ -3050,6 +3046,74 @@ v1 catalog (`V1_ENGINE_TESTS`).
 without one, giving it a sheet holding only the ward); a recast replaces only the same source's ward of the caster (v1 removed every ward
 of that caster, so a Copycat-borrowed Life Ward and the caster's own one replace each other there); its report lines follow the v2
 runtime. The Doomsday Potion rolls one die per Hope slot twice at once instead of rolling until the first 12.
+
+### J5 and party downtime
+
+Task J5 converts Blood Hunter's Mutagens (`ActionDef.mutagens`, `EffectDef.lockedHp`; `blood-hunter-order-of-the-mutant-foundation` is
+live as v2) and task K4's remainder converts `Automation.partyDowntime` and `EffectDef.partyDowntimeGrant`. Neither adds a handler:
+
+**`Effect.lockedHp`** (a whole number from 1 to 1000, or an expression evaluated as the effect is applied; only with `duration: "rest"`,
+code `effect`; a linked effect carries a literal, code `context`; JSON Schema, both validators, conformance fixtures `J5: ...`). It is v1's
+`EffectDef.lockedHp` as a generic field: the instance stores the evaluated number (browser runtime, rest and damage resolutions; the
+host's batch refuses anything but a whole number from 1 to 1000 on an effect that lasts until rest), the HP it keeps marked joins
+permanently marked HP as the healing floor every clear of HP stops at (`hpHealingFloor`, `DeathMoves.hpHealingFloor`; unchanged
+reads), the sheet does not let the holder dismiss the effect and the host refuses a save that drops it before a rest (unchanged v1
+rules), and the next rest releases it before its healing (rest hook 1: `resolveRestOnSheet` removes `lockedHp` effects of duration
+`rest`). A host-applied watch rule admits a literal `lockedHp` only (`isHostWatch`).
+
+**`restConfig.afterRefresh`** (a downtime action rule only, code `context` elsewhere): the move's steps run after the rest's own
+changes (hook 5: the long-rest loss, effect expiry, resets and counter refreshes) and after v1's post-rest brews, before the
+`rest.ended` choices, in the order the moves were picked. This is where v1 brews Mutagens, so the brew's effects are not expired by the
+rest, its costs are not refreshed by it and its HP cost does not count as the rest's recovery (`noRecovery` reads HP and Stress as the
+moves left them). With `additional` the move has a slot of its own; together they are v1's `downtime.additional` brew.
+
+**Rest questions.** A downtime action rule's top-level `choose` steps (explicit `options` only) are asked by the rest dialog before the
+rest (`v2RestQuestions`; `RestPick.choices` holds the chosen option IDs by the step's `as`) and bind `results.<as>` as the runtime's
+`choose` does. An option is offered while its `condition` holds, and the answer must be `min` to `max` (capped by the options offered)
+distinct available IDs, else the rest fails with `<source>: <prompt>: choose <min>-<max> distinct available options` and changes
+nothing. While the moves are listed an unanswered `choose` stops the check, so it never hides a move. A rest choice (a rule on a rest
+event) cannot ask a question.
+
+**Effect instances read their `params`.** The Mutagens trait effect reads `params.increase`, `params.decrease` and `params.bonus` of its
+instance, which task L3's typed held-effect params make a valid source (browser `ValidationOptions.params`, host `SourceAutomation.paramTypes`).
+
+**Mutagens.** The action converts to one downtime rule (`restConfig {additional, afterRefresh}`; only an action with nothing but id,
+label, texts, `timing: "downtime"` and `downtime` `rest`/`additional` converts: v1 runs its own cost, uses and steps around the brew, so
+any other field is `v1-ambiguous`): `choose` the trait to raise (`increase`) and a different trait to lower (`decrease`), `choose` the
+benefits (1 to the maximum `maxBenefitsByFeature` allows, an option's `requiresFeature` its `hasFeature` condition), a `require` that the
+traits differ, a `branch` that pays `extraBenefitCost` when more than one benefit was chosen, `applyEffect` of the trait effect
+`Mutagens` (bindings `increase`, `decrease` and `bonus`, the base `traitBonus` raised by `traitBonusByFeature`; its passive rule `modify`s
+each trait by `params`), one `branch` + `applyEffect` per benefit (each `benefits[].effect` converts as any effect, stacking `replaceKey`
+as v1's `addEffect` replaced by name) and, when more than one benefit was chosen, the debuff `Volatile Toxins` with `lockedHp` of the
+HP cost. v1's rest order is kept: the previous lock is released before the healing, the brew is after the refresh and has a slot of its
+own, and a failure (a pick, or no free HP) changes nothing.
+
+**Party downtime.** A class or subclass feature whose actions are all `timing: "downtime"` and that declares `partyDowntime` keeps no
+action of its own. Its rules are two host-applied watch rules (K5's convention: the transition decides): `party-downtime-grant` (enter
+of the source, rule condition `!hasEffect("<name> (party)")`) applies the manual grant effect `<name> (party)` whose `linked {to:
+"party"}` effect, named after the source, carries the actions (their downtime rules, with their pool bindings), and
+`party-downtime-revoke` (exit) removes the grant (`fromSource`). K2's `LinkedGrants` gives every party sheet the linked effect, the
+holder's own included, so each member (the owner too) takes the move once from the rest dialog (RD1 lists the downtime actions of
+active v2 effects; the label is `<name>: <button>` as in v1), and drops the copies with the grant. The converter needs the source's
+name (`convertV1Automation`'s `sourceName`) and rejects another category, a non-downtime action or `conditionalActions` (`v1-ambiguous`);
+`partyDowntimeGrant` in a definition is `v1-unsupported` (the host-written copy). Parity: `j5-mutagens.test.ts` and
+`k4-party-downtime.test.ts` against the v1 originals (the rest, its order, the host copy), `AutomationBatchJ5Test`,
+`OnlineSessionServerTest.aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest` and `K4HostTest` (grant, copies, removal, v1's
+`synchronizeDowntime` leaving a v2 sheet alone; it retires with v1 in task M).
+
+**Accepted differences.** The Mutagens report line lists each step (`spent 1 HP, gained Mutagens, gained Ironskin, ...`) where v1 gave
+one line; the dialog asks for the traits and benefits without v1's default Agility/Strength (nothing is pre-selected); the benefits
+are applied in the catalog's order, not the pick order; the lock effect names the Mutagens feature as its source (v1 named Volatile
+Toxins) and carries v1's fallback text rather than the feature's. A removed party grant is not re-applied while the feature stays
+(v1's host re-added it on every save), a recipient that removed its copy is not given it again (K2), and a sheet that already holds the
+feature when the entry is released gets the grant when the feature is next gained (the one-time migration must add it); the holder
+sees the grant effect beside its own copy.
+
+**Entries and floor.** The Mutagens entry converts and is live (the Blood Hunter Mutant foundation, +1). The Slayer mastery
+(`warrior-call-of-the-slayer-mastery`, Martial Preparation) converts (+1) but stays v1 by a `HOLD_BACK_RULES` rule (so stored and
+customized copies stay v1 too): its shared move gains Slayer Dice, a pool the Slayer foundation defines, and a v2 step on a pool only a
+v1 source defines fails on a mixed sheet; the foundation stays v1 until `ResourceDef.session` and `sessionHope` convert (task RD3, with
+I8's `hopeReward`), and releasing the mastery then needs only removing the rule. Coverage floor 957/994 (955 before J5, after RD4).
 
 ### Persisted automation state
 
@@ -4194,8 +4258,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **955/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **957/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

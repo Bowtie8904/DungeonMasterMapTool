@@ -227,10 +227,10 @@ describe('v1 inventory vocabulary', () => {
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
       .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'L2', 'Q'].includes(mapping.convertedBy!))).toBe(true);
-    // Task J0 (entities and summons), J1 (transformation forms) and J4 (card vaulting, chosen effects) rows.
+    // Task J0 (entities and summons), J1 (transformation forms), J4 (card vaulting, chosen effects) and J5 (paired mutagens, locked HP) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
-      .toEqual(['ActionDef.assumeBeastform', 'ActionDef.beastform', 'ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.evolution', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.beastformFree', 'Automation.beastforms', 'Automation.companion',
-        'Automation.companionTraining', 'Automation.entity', 'EffectDef.beastform', 'EffectDef.features', 'EffectDef.requiresCompanion', 'EffectDef.weapon',
+      .toEqual(['ActionDef.assumeBeastform', 'ActionDef.beastform', 'ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.evolution', 'ActionDef.mutagens', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.beastformFree', 'Automation.beastforms', 'Automation.companion',
+        'Automation.companionTraining', 'Automation.entity', 'EffectDef.beastform', 'EffectDef.features', 'EffectDef.lockedHp', 'EffectDef.requiresCompanion', 'EffectDef.weapon',
         ...['advantages', 'bonus', 'damage', 'evasion', 'evolved', 'examples', 'features', 'hybrid', 'name', 'range', 'tier', 'trait']
           .map(key => `BeastformDef.${key}`),
         // Task J2 (companion lifecycle) rows.
@@ -276,7 +276,7 @@ describe('v1 inventory vocabulary', () => {
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'K').map(([key]) => key).sort())
       .toEqual(['ActionDef.helpAlly', 'ActionDef.splendorAction', 'Automation.armorFullEffect', 'Automation.armorFullHeldEffect', 'Automation.armorHalfEffect',
         // Task K4 (feature grants).
-        'Automation.grantsFeatures', 'Automation.groupGrantedFeatures',
+        'Automation.grantsFeatures', 'Automation.groupGrantedFeatures', 'Automation.partyDowntime', 'EffectDef.partyDowntimeGrant',
         // Task K1 (Help an Ally).
         'Automation.helpAllyDie', 'Automation.helpAllyEvasion', 'Automation.helpAllyExperience',
         'EffectDef.dmConsumeOnRoll', 'EffectDef.dmManaged', 'EffectDef.dmUsesMax', 'EffectDef.dmUsesRemaining',

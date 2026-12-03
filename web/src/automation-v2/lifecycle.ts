@@ -243,12 +243,12 @@ function mightSettle(c: CharacterSheet): boolean {
 
 /**
  * Task G3h: a watch rule the host applies itself (`HostEffectLifecycle.afterChange`, `SourceAutomation.isHostWatch`): every step
- * is an `applyEffect` without `target` or effect `bindings`, or a `removeEffect` without `target`. The browser runs every other
+ * is an `applyEffect` without `target`, effect `bindings` or an expression `lockedHp` (nothing is evaluated on the host), or a `removeEffect` without `target`. The browser runs every other
  * watch rule (`watchRuns`), so no watch rule runs on both.
  */
 export function isHostWatch(rule: Rule): boolean {
   return rule.trigger.type === 'watch' && rule.steps.length > 0 && rule.steps.every(step => step?.type === 'applyEffect'
-    ? step.target === undefined && isObject(step.effect) && step.effect.bindings === undefined
+    ? step.target === undefined && isObject(step.effect) && step.effect.bindings === undefined && !isObject(step.effect.lockedHp)
     : step?.type === 'removeEffect' ? step.target === undefined : isLiteralTrackChange(step));
 }
 

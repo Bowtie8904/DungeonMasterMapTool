@@ -1777,11 +1777,17 @@ final class AutomationBatch {
 
     private static void validateEffect(JsonNode effect, String actorId, boolean linkable) {
         closed(effect, Set.of("key", "name", "kind", "duration", "stacking", "group", "tags", "text", "ends", "while", "onlineCondition", "automation", "linked",
-                        "weapon", "features", "transformation", "requiresSourceEffect"),
+                        "weapon", "features", "transformation", "requiresSourceEffect", "lockedHp"),
                 Set.of("key", "name", "kind", "duration", "stacking"));
         // Task K9: the key of the applier's effect this effect lasts with (LinkedGrants.reconcileSourceEffects).
         if (effect.has("requiresSourceEffect") && text(effect.path("requiresSourceEffect"), "required source effect", 1, 240).isBlank())
             reject(400, "The required source effect cannot be blank.", actorId);
+        // Task J5: the HP a rest-long effect keeps marked, already evaluated by the browser (a whole number, as in the catalog schema).
+        if (effect.has("lockedHp")) {
+            boundedInt(effect.path("lockedHp"), "effect locked HP", 1, 1000, actorId);
+            if (!"rest".equals(effect.path("duration").asText()))
+                reject(400, "Locked HP is released by the next rest; the effect must last until rest.", actorId);
+        }
         // Task J1: a transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
         // catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
         if (effect.has("weapon")) {

@@ -7081,212 +7081,689 @@
      "text": "You employ mutagenic toxins created to enhance your abilities. When you finish a rest, you can drink one such toxin to gain its effects, which last until you finish your next rest. These effects include a +1 bonus to one trait of your choice, a −1 penalty to a different trait of your choice, and your choice of one of the following benefits:\n\n- **Celerity. **If you are Restrained or Vulnerable, you can **mark a Stress** to end the condition on yourself.\n\n- **Durable.** Your Armor Score increases by 2.\n\n- **Hunter’s Senses.** You have advantage on any action roll you make to track a creature, and you can see in complete darkness.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Mutagens",
-        "texts": {
-         "button": "Mutagens",
-         "chatButton": "Mutagens",
-         "roll": "Mutagens"
+        "trigger": {
+         "type": "action",
+         "timing": "downtime",
+         "visibility": "sheet"
         },
-        "timing": "downtime",
-        "downtime": {
-         "additional": true
-        },
-        "mutagens": {
-         "traitBonus": 1,
-         "traitBonusByFeature": {
-          "Mastered Mutagens": 2
+        "steps": [
+         {
+          "type": "restConfig",
+          "additional": true,
+          "afterRefresh": true
          },
-         "maxBenefitsByFeature": {
-          "Volatile Toxins": 2
+         {
+          "type": "choose",
+          "prompt": "Trait to increase",
+          "options": [
+           {
+            "id": "Agility",
+            "label": "Agility"
+           },
+           {
+            "id": "Strength",
+            "label": "Strength"
+           },
+           {
+            "id": "Finesse",
+            "label": "Finesse"
+           },
+           {
+            "id": "Instinct",
+            "label": "Instinct"
+           },
+           {
+            "id": "Presence",
+            "label": "Presence"
+           },
+           {
+            "id": "Knowledge",
+            "label": "Knowledge"
+           }
+          ],
+          "min": 1,
+          "max": 1,
+          "as": "increase"
          },
-         "extraBenefitCost": {
-          "hp": 1
+         {
+          "type": "choose",
+          "prompt": "Trait to decrease",
+          "options": [
+           {
+            "id": "Agility",
+            "label": "Agility"
+           },
+           {
+            "id": "Strength",
+            "label": "Strength"
+           },
+           {
+            "id": "Finesse",
+            "label": "Finesse"
+           },
+           {
+            "id": "Instinct",
+            "label": "Instinct"
+           },
+           {
+            "id": "Presence",
+            "label": "Presence"
+           },
+           {
+            "id": "Knowledge",
+            "label": "Knowledge"
+           }
+          ],
+          "min": 1,
+          "max": 1,
+          "as": "decrease"
          },
-         "benefits": [
-          {
-           "id": "celerity",
-           "effect": {
-            "name": "Celerity",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Mark a Stress to end Restrained or Vulnerable on yourself.",
-            "actions": [
+         {
+          "type": "choose",
+          "prompt": "Mutagen benefits",
+          "min": 1,
+          "max": {
+           "expr": "hasFeature(\"Volatile Toxins\") ? 2 : (1)"
+          },
+          "maxLimit": 9,
+          "as": "benefits",
+          "options": [
+           {
+            "id": "celerity",
+            "label": "Celerity"
+           },
+           {
+            "id": "durable",
+            "label": "Durable"
+           },
+           {
+            "id": "hunter-senses",
+            "label": "Hunter's Senses"
+           },
+           {
+            "id": "nerves-of-steel",
+            "label": "Nerves of Steel",
+            "condition": {
+             "expr": "hasFeature(\"Improved Mutagens\")"
+            }
+           },
+           {
+            "id": "rapidity",
+            "label": "Rapidity",
+            "condition": {
+             "expr": "hasFeature(\"Improved Mutagens\")"
+            }
+           },
+           {
+            "id": "ironskin",
+            "label": "Ironskin",
+            "condition": {
+             "expr": "hasFeature(\"Improved Mutagens\")"
+            }
+           },
+           {
+            "id": "aetherblood",
+            "label": "Aetherblood",
+            "condition": {
+             "expr": "hasFeature(\"Mastered Mutagens\")"
+            }
+           },
+           {
+            "id": "fury",
+            "label": "Fury",
+            "condition": {
+             "expr": "hasFeature(\"Mastered Mutagens\")"
+            }
+           },
+           {
+            "id": "steelflesh",
+            "label": "Steelflesh",
+            "condition": {
+             "expr": "hasFeature(\"Mastered Mutagens\")"
+            }
+           }
+          ]
+         },
+         {
+          "type": "require",
+          "when": {
+           "expr": "coalesce(first(results.increase), \"\") != coalesce(first(results.decrease), \"\")"
+          },
+          "unavailable": "Mutagens: choose two different traits to increase and decrease."
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "count(results.benefits) > 1"
+          },
+          "then": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hp"
+            },
+            "amount": 1
+           }
+          ]
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Mutagens",
+           "name": "Mutagens",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "+{bonus} {increase}, -{bonus} {decrease}.",
+           "bindings": {
+            "increase": {
+             "expr": "coalesce(first(results.increase), \"\")"
+            },
+            "decrease": {
+             "expr": "coalesce(first(results.decrease), \"\")"
+            },
+            "bonus": {
+             "expr": "hasFeature(\"Mastered Mutagens\") ? 2 : (1)"
+            }
+           },
+           "automation": {
+            "rules": [
              {
-              "id": "restrained",
-              "label": "End Restrained",
-              "texts": {
-               "button": "End Restrained",
-               "chatButton": "End Restrained",
-               "roll": "End Restrained"
+              "id": "mutagen-traits",
+              "trigger": {
+               "type": "passive"
               },
-              "requiresEffect": "Restrained",
-              "cost": {
-               "stress": 1
-              },
-              "endEffect": "Restrained"
-             },
-             {
-              "id": "vulnerable",
-              "label": "End Vulnerable",
-              "texts": {
-               "button": "End Vulnerable",
-               "chatButton": "End Vulnerable",
-               "roll": "End Vulnerable"
-              },
-              "requiresEffect": "Vulnerable",
-              "cost": {
-               "stress": 1
-              },
-              "endEffect": "Vulnerable"
-             }
-            ]
-           }
-          },
-          {
-           "id": "durable",
-           "effect": {
-            "name": "Durable",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Your Armor Score increases by 2.",
-            "modifiers": [
-             {
-              "stat": "armorScore",
-              "value": 2
-             }
-            ]
-           }
-          },
-          {
-           "id": "hunter-senses",
-           "effect": {
-            "name": "Hunter's Senses",
-            "kind": "buff",
-            "until": "rest",
-            "text": "See in complete darkness; advantage when tracking a creature.",
-            "rollOptions": [
-             {
-              "id": "track",
-              "label": "Tracking advantage",
-              "roll": "action",
-              "advantage": "advantage",
-              "texts": {
-               "option": "Advantage when tracking a creature"
-              }
-             }
-            ]
-           }
-          },
-          {
-           "id": "nerves-of-steel",
-           "requiresFeature": "Improved Mutagens",
-           "effect": {
-            "name": "Nerves of Steel",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Spend 2 Hope instead of marking a Stress.",
-            "actions": [
-             {
-              "id": "hope",
-              "label": "Spend Hope instead of Stress",
-              "texts": {
-               "button": "Spend Hope instead of Stress",
-               "chatButton": "Spend Hope instead of Stress",
-               "roll": "Spend Hope instead of Stress"
-              },
-              "cost": {
-               "hope": 2
-              }
-             }
-            ]
-           }
-          },
-          {
-           "id": "rapidity",
-           "requiresFeature": "Improved Mutagens",
-           "effect": {
-            "name": "Rapidity",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Your Evasion increases by 1.",
-            "modifiers": [
-             {
-              "stat": "evasion",
-              "value": 1
-             }
-            ]
-           }
-          },
-          {
-           "id": "ironskin",
-           "requiresFeature": "Improved Mutagens",
-           "effect": {
-            "name": "Ironskin",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Your Severe damage threshold increases by your Proficiency.",
-            "modifiers": [
-             {
-              "stat": "severeThreshold",
-              "value": "@proficiency"
-             }
-            ]
-           }
-          },
-          {
-           "id": "aetherblood",
-           "requiresFeature": "Mastered Mutagens",
-           "effect": {
-            "name": "Aetherblood",
-            "kind": "buff",
-            "until": "rest",
-            "text": "See invisible creatures and objects, transparent visual illusions, and the true form of magically transformed creatures and objects within line of sight."
-           }
-          },
-          {
-           "id": "fury",
-           "requiresFeature": "Mastered Mutagens",
-           "effect": {
-            "name": "Fury",
-            "kind": "buff",
-            "until": "rest",
-            "text": "When you make an attack roll, mark a Stress to add your Proficiency to the roll.",
-            "rollOptions": [
-             {
-              "id": "attack",
-              "label": "Fury",
-              "roll": "attack",
-              "value": "@proficiency",
-              "cost": {
-               "stress": 1
-              },
-              "texts": {
-               "option": "Add your Proficiency to the attack roll"
-              }
-             }
-            ]
-           }
-          },
-          {
-           "id": "steelflesh",
-           "requiresFeature": "Mastered Mutagens",
-           "effect": {
-            "name": "Steelflesh",
-            "kind": "buff",
-            "until": "rest",
-            "text": "Your Major damage threshold increases by your Proficiency.",
-            "modifiers": [
-             {
-              "stat": "majorThreshold",
-              "value": "@proficiency"
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "trait.Agility",
+                "value": {
+                 "expr": "params.increase == \"Agility\" ? params.bonus : (params.decrease == \"Agility\" ? -params.bonus : 0)"
+                }
+               },
+               {
+                "type": "modify",
+                "stat": "trait.Strength",
+                "value": {
+                 "expr": "params.increase == \"Strength\" ? params.bonus : (params.decrease == \"Strength\" ? -params.bonus : 0)"
+                }
+               },
+               {
+                "type": "modify",
+                "stat": "trait.Finesse",
+                "value": {
+                 "expr": "params.increase == \"Finesse\" ? params.bonus : (params.decrease == \"Finesse\" ? -params.bonus : 0)"
+                }
+               },
+               {
+                "type": "modify",
+                "stat": "trait.Instinct",
+                "value": {
+                 "expr": "params.increase == \"Instinct\" ? params.bonus : (params.decrease == \"Instinct\" ? -params.bonus : 0)"
+                }
+               },
+               {
+                "type": "modify",
+                "stat": "trait.Presence",
+                "value": {
+                 "expr": "params.increase == \"Presence\" ? params.bonus : (params.decrease == \"Presence\" ? -params.bonus : 0)"
+                }
+               },
+               {
+                "type": "modify",
+                "stat": "trait.Knowledge",
+                "value": {
+                 "expr": "params.increase == \"Knowledge\" ? params.bonus : (params.decrease == \"Knowledge\" ? -params.bonus : 0)"
+                }
+               }
+              ]
              }
             ]
            }
           }
-         ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"celerity\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Celerity",
+             "name": "Celerity",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Mark a Stress to end Restrained or Vulnerable on yourself.",
+             "automation": {
+              "rules": [
+               {
+                "id": "action-restrained",
+                "label": "End Restrained",
+                "trigger": {
+                 "type": "action",
+                 "timing": "action",
+                 "visibility": "sheet"
+                },
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "hasEffect(\"Restrained\")"
+                  },
+                  "unavailable": "Required effect is not active"
+                 },
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "stress"
+                  },
+                  "amount": 1
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Restrained"
+                 }
+                ],
+                "texts": {
+                 "button": "End Restrained",
+                 "chatButton": "End Restrained",
+                 "roll": "End Restrained"
+                }
+               },
+               {
+                "id": "action-vulnerable",
+                "label": "End Vulnerable",
+                "trigger": {
+                 "type": "action",
+                 "timing": "action",
+                 "visibility": "sheet"
+                },
+                "steps": [
+                 {
+                  "type": "require",
+                  "when": {
+                   "expr": "hasEffect(\"Vulnerable\")"
+                  },
+                  "unavailable": "Required effect is not active"
+                 },
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "stress"
+                  },
+                  "amount": 1
+                 },
+                 {
+                  "type": "removeEffect",
+                  "key": "Vulnerable"
+                 }
+                ],
+                "texts": {
+                 "button": "End Vulnerable",
+                 "chatButton": "End Vulnerable",
+                 "roll": "End Vulnerable"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"durable\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Durable",
+             "name": "Durable",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Your Armor Score increases by 2.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "armorScore",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"hunter-senses\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Hunter's Senses",
+             "name": "Hunter's Senses",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "See in complete darkness; advantage when tracking a creature.",
+             "automation": {
+              "rules": [
+               {
+                "id": "option-track",
+                "label": "Tracking advantage",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "action",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 0
+                 },
+                 {
+                  "type": "dualityDice",
+                  "operation": "advantage"
+                 }
+                ],
+                "texts": {
+                 "option": "Advantage when tracking a creature"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "track"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"nerves-of-steel\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Nerves of Steel",
+             "name": "Nerves of Steel",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Spend 2 Hope instead of marking a Stress.",
+             "automation": {
+              "rules": [
+               {
+                "id": "action-hope",
+                "label": "Spend Hope instead of Stress",
+                "trigger": {
+                 "type": "action",
+                 "timing": "action",
+                 "visibility": "sheet"
+                },
+                "steps": [
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "hope"
+                  },
+                  "amount": 2
+                 }
+                ],
+                "texts": {
+                 "button": "Spend Hope instead of Stress",
+                 "chatButton": "Spend Hope instead of Stress",
+                 "roll": "Spend Hope instead of Stress"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"rapidity\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Rapidity",
+             "name": "Rapidity",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Your Evasion increases by 1.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"ironskin\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Ironskin",
+             "name": "Ironskin",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Your Severe damage threshold increases by your Proficiency.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "severeThreshold",
+                  "value": {
+                   "expr": "actor.base.proficiency"
+                  }
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"aetherblood\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Aetherblood",
+             "name": "Aetherblood",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "See invisible creatures and objects, transparent visual illusions, and the true form of magically transformed creatures and objects within line of sight."
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"fury\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Fury",
+             "name": "Fury",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "When you make an attack roll, mark a Stress to add your Proficiency to the roll.",
+             "automation": {
+              "rules": [
+               {
+                "id": "option-attack",
+                "label": "Fury",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "attack",
+                 "activation": "optional",
+                 "audience": "self",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "actor.base.proficiency"
+                  }
+                 },
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "stress"
+                  },
+                  "amount": 1
+                 }
+                ],
+                "texts": {
+                 "option": "Add your Proficiency to the attack roll"
+                },
+                "presentation": {
+                 "mergeRollModifier": true,
+                 "optionId": "attack"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefits, \"steelflesh\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Steelflesh",
+             "name": "Steelflesh",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "text": "Your Major damage threshold increases by your Proficiency.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "majorThreshold",
+                  "value": {
+                   "expr": "actor.base.proficiency"
+                  }
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "count(results.benefits) > 1"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Volatile Toxins",
+             "name": "Volatile Toxins",
+             "kind": "debuff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "lockedHp": 1,
+             "text": "This marked HP cannot be cleared until your next rest."
+            }
+           }
+          ]
+         }
+        ],
+        "texts": {
+         "button": "Mutagens",
+         "chatButton": "Mutagens",
+         "roll": "Mutagens"
         }
        }
       ]

@@ -133,7 +133,7 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
       }
       try {
         source.automation = convertV1Automation(automation, value.category as Category, identity.path, resourceOwners,
-          entry ? identity.name : undefined);
+          entry ? identity.name : undefined, identity.name);
         sources.push({ ...identity, status: 'converted' });
       } catch (error) {
         if (!(error instanceof CatalogValidationError)) throw error;

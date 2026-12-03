@@ -486,7 +486,7 @@ describe('lossless v1 conversion boundaries', () => {
   });
 
   it.each([
-    [{ partyDowntime: true }, '/partyDowntime', 'v1-unsupported'],
+    [{ partyDowntime: true }, '/partyDowntime', 'v1-ambiguous'],
     [{ creation: { hp: 1 } }, '/creation', 'v1-unsupported'],
     [{ resources: [{ id: 'favor', label: 'Favor', initial: 0, session: true }] }, '/resources/0/session', 'v1-unsupported'],
     [{ resources: [{ id: 'hp', label: 'HP', initial: 0 }] }, '/resources/0/id', 'v1-ambiguous'],
@@ -497,7 +497,7 @@ describe('lossless v1 conversion boundaries', () => {
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'permanentHp', amount: 1 }] }] }, '/actions/0/steps/0/op', 'v1-ambiguous'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:feat:Signature Move:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'option:card:Move:roll:other:signature' }] }, '/rollTriggers/0/on', 'v1-reference'],
-    [{ actions: [{ id: 'a', label: 'A', mutagens: [] }] }, '/actions/0/mutagens', 'v1-unsupported'],
+    [{ actions: [{ id: 'a', label: 'A', mutagens: [] }] }, '/actions/0/timing', 'v1-ambiguous'],
     [{ actions: [{ id: 'a', label: 'A', steps: [{ op: 'clear', resource: 'hp', amount: '1d4+1d6' }] }] }, '/actions/0/steps/0/amount', 'v1-dice'],
     [{ rollOptions: [{ id: 'a', label: 'A', roll: 'action', diceByLevel: { '5': 'd8' } }] }, '/rollOptions/0/dice', 'v1-ambiguous'],
     [{ rollTriggers: [{ id: 'a', label: 'A', on: 'unmapped:A' }] }, '/rollTriggers/0/on', 'v1-reference'],

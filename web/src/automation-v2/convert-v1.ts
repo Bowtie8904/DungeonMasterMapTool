@@ -288,7 +288,9 @@ class SourceConverter {
     /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
     name?: string; counterMax?: NumberValue },
   /** The name of the catalog entry whose own automation this is, when known (its `card:<name>` roll tag, task G2c). */
-  private readonly entryName?: string) {}
+  private readonly entryName?: string,
+  /** The name of the source (a feature, card, item, ...) being converted, when known (task K4: a party downtime grant is named by it). */
+  private readonly sourceName?: string) {}
 
   /** Source roll triggers that advance an effect of this source (v1 `advanceEffect`); each moves into that effect's automation (task F3). */
   private readonly advancing = new Map<string, { trigger: unknown; path: string; consumed: boolean }[]>();
@@ -311,7 +313,9 @@ class SourceConverter {
       // Task K9: the Lunar Phases effects the witchAction lunarRoll/lunarAdvance actions apply.
       'lunarPhases',
       // Task RD4.
-      'deathMove']);
+      'deathMove',
+      // Task K4.
+      'partyDowntime']);
     const result: Automation = { rules: [] };
     if (input.lunarPhases !== undefined) this.lunarPhases = this.lunarPhaseList(input.lunarPhases, `${path}/lunarPhases`);
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
@@ -636,8 +640,10 @@ class SourceConverter {
         this.runEnders.push({ trigger, path: `${path}/rollTriggers/${i}`, consumed: false });
     });
     this.actionsInput = Array.isArray(input.actions) ? input.actions : [];
+    // Task K4: the shared downtime actions live in the effect the grant links to the party, not in the source.
+    if (input.partyDowntime !== undefined) result.rules.push(...this.partyDowntime(input, path));
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
-      if (input[key] === undefined) continue;
+      if (input[key] === undefined || key === 'actions' && input.partyDowntime !== undefined) continue;
       const kind = key.endsWith('Actions') || key === 'actions' ? 'action'
         : key.endsWith('Options') ? 'option' : 'trigger';
       array(input[key], `${path}/${key}`).forEach((action, i) => {
@@ -1782,6 +1788,10 @@ class SourceConverter {
     // Task H1: v1's host writes the pool of a Deathrun in progress onto the stored effect; a source never authors it.
     if (isObject(value)) for (const field of ['deathrunRoll', 'deathrunRemaining']) if (value[field] !== undefined)
       reject(pointer(path, field), 'v1-unsupported', `${field} is the pool of a run in progress that v1's host writes on a stored effect; a converted run keeps its dice in its chat rolls, so remove it`);
+    // Task K4: only the host writes this on the copy of a shared downtime move (WarriorAutomation.synchronizeDowntime); the v2 grant is
+    // an effect that links the move to the party (`Automation.partyDowntime`), so an authored effect never carries it.
+    if (isObject(value) && value.partyDowntimeGrant !== undefined)
+      reject(pointer(path, 'partyDowntimeGrant'), 'v1-unsupported', 'partyDowntimeGrant is the copy v1\'s host writes of a shared downtime move; declare partyDowntime on the source instead, so remove it');
     // Task I5: only Vitality's card action writes these on the stored effect (convertV1VitalityEffect converts it); v1's host refuses a
     // save that adds the effect ("Use Vitality's card action"), so an effect a source applies never carries them.
     if (isObject(value)) for (const field of ['vitality', 'vitalityTotalChanges']) if (value[field] !== undefined)
@@ -1797,7 +1807,7 @@ class SourceConverter {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource',
-      'requiresSourceEffect', 'lifeWard', ...LIFECYCLE_FIELDS]);
+      'requiresSourceEffect', 'lifeWard', 'lockedHp', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     // Task RD4: a Life Ward (v1 `lifeWard`), which v1's host gives only from its Life Ward source's targeted action.
     const ward = input.lifeWard !== undefined && flag(input.lifeWard, `${path}/lifeWard`);
@@ -1826,6 +1836,16 @@ class SourceConverter {
     }
     if (input.group !== undefined) effect.group = this.effectGroup(input.group, `${path}/group`);
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
+    // Task J5: v1 counts the locked HP in the healing floor while the effect is held and releases it at the next rest, but only from an
+    // effect that lasts until "rest" (resolveRestOnSheet), and never lets the holder dismiss it.
+    if (input.lockedHp !== undefined) {
+      const locked = numeric(input.lockedHp, `${path}/lockedHp`);
+      if (!Number.isInteger(locked) || locked < 1 || locked > 1000)
+        reject(`${path}/lockedHp`, 'v1-bounds', 'lockedHp must be a whole number from 1 to 1000 (v1 reads 0 as no lock)');
+      if (effect.duration !== 'rest')
+        reject(`${path}/lockedHp`, 'v1-ambiguous', 'v1 releases locked HP only at a rest and only from an effect that lasts until "rest"; set until to "rest"');
+      effect.lockedHp = locked;
+    }
     const automation: LegacyObject = {};
     // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
     // Task L2c: the effect's mitigation options (v1 `EffectDef.mitigation`) become its own damage.before rules, which the damage
@@ -2610,13 +2630,15 @@ class SourceConverter {
    * item becomes a trailing `consumeItem` step (a consumable already consumes one: v1 consumes once). See "Rest and downtime
    * actions (RD1)" in docs/AUTOMATION_V2_SCHEMA.md.
    */
-  private downtime(value: unknown, path: string, rule: Rule): void {
+  private downtime(value: unknown, path: string, rule: Rule, afterRefresh = false): void {
     if (rule.trigger.type !== 'action' || rule.trigger.timing !== 'downtime')
       reject(path, 'v1-ambiguous', 'v1 reads downtime only on an action with downtime timing (the rest dialog lists no other); remove it');
     const input = object(value, path, ['rest', 'additional', 'consumeItem', 'craft', 'table']);
     const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
     if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
     if (input.additional !== undefined && flag(input.additional, `${path}/additional`)) config.additional = true;
+    // Task J5: v1 brews the mutagens of the rest after its changes (rest.ts), which the declaration `afterRefresh` keeps.
+    if (afterRefresh) config.afterRefresh = true;
     if (input.craft !== undefined) {
       config.craft = identifier(input.craft, `${path}/craft`);
       if (this.category !== 'items' && this.category !== 'consumables')
@@ -2902,6 +2924,8 @@ class SourceConverter {
       'splendorAction',
       // Task J1: Beastform, Evolution and an item's fixed Beastform.
       'beastform', 'evolution', 'assumeBeastform',
+      // Task J5: Blood Hunter's paired mutagen downtime action.
+      'mutagens',
       // Task K7: another party member as the action's target, and Hope given to other characters.
       'target', 'transferHope', 'distributeHope',
       // Task RD4: the Doomsday Potion's rolls.
@@ -2984,6 +3008,7 @@ class SourceConverter {
     const special = kind === 'action' && input.specialAction !== undefined ? this.specialAction(input, path) : undefined;
     const copycat = kind === 'action' && input.copycat !== undefined ? this.copycatAction(input, path) : undefined;
     const modeAction = kind === 'action' ? this.modeAction(input, path) : undefined;
+    const mutagens = kind === 'action' && input.mutagens !== undefined ? this.mutagens(input, path) : undefined;
     if (kind === 'action') for (const key of ['weaponRange', 'weaponRanges', 'magicOnly'])
       if (input[key] !== undefined)
         reject(pointer(path, key), 'v1-ambiguous', `${key} is only read by roll options and triggers; v1 actions ignore it, so remove it`);
@@ -3496,7 +3521,7 @@ class SourceConverter {
         { type: 'report', text: 'Banish difficulty: {amount}.', values: { amount: formula('maxOf(results.banishFaces, 0)') } });
     }
     // Task K7: a Splendor healing kind's host workflow replaces the steps (v1's host reads only their resource).
-    let actionSteps = special ? special.steps : copycat ? copycat.steps : input.steps === undefined || favor && 'replacesSteps' in favor && favor.replacesSteps ? []
+    let actionSteps = special ? special.steps : copycat ? copycat.steps : mutagens ? mutagens : input.steps === undefined || favor && 'replacesSteps' in favor && favor.replacesSteps ? []
       : this.steps(input.steps, `${path}/steps`, selectedAmount);
     // Night Terror's damage roll card carries its lines; only the branch without Fear stolen reports (task I5).
     if (special?.kind === 'nightTerror') rule.presentation = { ...rule.presentation, explicitReport: true };
@@ -3585,7 +3610,7 @@ class SourceConverter {
     if (kind === 'action' && this.category === 'consumables' && !keepItem && this.restPath !== path) rule.steps.push(...this.consumeUnit(portions));
     else if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
       rule.steps.push({ type: 'consumeItem', amount: 1 });
-    if (kind === 'action' && input.downtime !== undefined) this.downtime(input.downtime, `${path}/downtime`, rule);
+    if (kind === 'action' && (input.downtime !== undefined || mutagens)) this.downtime(input.downtime ?? {}, `${path}/downtime`, rule, !!mutagens);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     if (kind !== 'option' && (input.followUpAction !== undefined || input.chatDamage !== undefined)) this.chatFollowUp(input, path, kind, rule);
     if (kind !== 'option') this.chatInvite(input, path, rule);
@@ -3703,6 +3728,120 @@ class SourceConverter {
           { type: 'report', text: 'gained {count} scar{plural}', values: { count: formula('results.doomStop'), plural: formula('results.doomStop == 1 ? "" : "s"') } },
         ] },
       ] },
+    ];
+  }
+
+  /**
+   * Task J5: v1 `ActionDef.mutagens` (Blood Hunter's Mutagens, a downtime move whose brew the rest adds after its refresh). The player
+   * picks a trait to raise, a different trait to lower and the benefits (`choose` steps the rest dialog asks); the rule applies the
+   * trait effect `Mutagens` (modifiers of `traitBonus`, raised by `traitBonusByFeature`), each picked benefit's effect and, when
+   * more than one benefit was picked, pays `extraBenefitCost` and applies the HP lock `Volatile Toxins` (`lockedHp` of that HP cost). v1
+   * runs the action's cost, uses and steps around its brew; a rule without the fields v1 would run there is the only form converted.
+   */
+  private mutagens(input: LegacyObject, path: string): Step[] {
+    const at = `${path}/mutagens`;
+    if (input.timing !== 'downtime') reject(`${path}/timing`, 'v1-ambiguous', 'v1 brews mutagens only as a downtime move of the rest; set timing to "downtime"');
+    for (const key of Object.keys(input))
+      if (!['id', 'label', 'description', 'texts', 'timing', 'downtime', 'mutagens'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1 pays its own cost around the brew and runs ${key} beside it; keep ${key} out of a mutagens action`);
+    if (isObject(input.downtime)) for (const key of Object.keys(input.downtime))
+      if (!['rest', 'additional'].includes(key)) reject(`${path}/downtime/${key}`, 'v1-ambiguous', `v1 brews mutagens after the rest and never reads downtime.${key} for it`);
+    const definition = object(input.mutagens, at, ['traitBonus', 'traitBonusByFeature', 'maxBenefitsByFeature', 'extraBenefitCost', 'benefits']);
+    const whole = (value: unknown, where: string, min: number, max: number) => {
+      const n = numeric(value, where);
+      if (!Number.isInteger(n) || n < min || n > max) reject(where, 'v1-bounds', `Expected a whole number from ${min} to ${max}`);
+      return n;
+    };
+    // v1 starts from the base value and lets each feature it holds override it in the declared order (mutagenChoices).
+    const byFeature = (field: 'traitBonusByFeature' | 'maxBenefitsByFeature', base: number, max: number): NumberValue => {
+      if (definition[field] === undefined) return base;
+      const entries = Object.entries(object(definition[field], `${at}/${field}`));
+      if (entries.length > 16) reject(`${at}/${field}`, 'v1-bounds', 'At most 16 features can override a mutagen value');
+      return formula(entries.reduce((otherwise, [feature, value]) =>
+        `hasFeature(${JSON.stringify(text(feature, `${at}/${field}`))}) ? ${whole(value, `${at}/${field}/${feature}`, 1, max)} : (${otherwise})`, String(base)));
+    };
+    const bonus = byFeature('traitBonusByFeature', whole(definition.traitBonus, `${at}/traitBonus`, 1, 100), 100);
+    const maxBenefits = byFeature('maxBenefitsByFeature', 1, 64);
+    const benefitList = array(definition.benefits, `${at}/benefits`);
+    if (!benefitList.length || benefitList.length > 64) reject(`${at}/benefits`, 'v1-bounds', 'A mutagen action offers 1-64 benefits');
+    const ids = new Set<string>();
+    const names = new Set<string>(['Mutagens', 'Volatile Toxins']);
+    const benefits = benefitList.map((value, i) => {
+      const where = `${at}/benefits/${i}`;
+      const item = object(value, where, ['id', 'requiresFeature', 'effect']);
+      const id = identifier(item.id, `${where}/id`);
+      if (ids.has(id)) reject(`${where}/id`, 'v1-ambiguous', `Duplicate mutagen benefit "${id}"`);
+      ids.add(id);
+      const effect = this.effect(item.effect, `${where}/effect`);
+      if (names.has(effect.name)) reject(`${where}/effect/name`, 'v1-ambiguous', `v1 replaces an effect of the same name, so "${effect.name}" cannot be offered twice or as the trait effect`);
+      names.add(effect.name);
+      if (effect.duration !== 'rest') reject(`${where}/effect/until`, 'v1-ambiguous', 'A mutagen effect lasts until the next rest');
+      return { id, effect, ...item.requiresFeature !== undefined && { requiresFeature: text(item.requiresFeature, `${where}/requiresFeature`) } };
+    });
+    const traitEffect: Effect = { key: 'Mutagens', name: 'Mutagens', kind: 'buff', duration: 'rest', stacking: 'replaceKey',
+      text: '+{bonus} {increase}, -{bonus} {decrease}.',
+      bindings: { increase: formula('coalesce(first(results.increase), "")'), decrease: formula('coalesce(first(results.decrease), "")'), bonus },
+      automation: { rules: [{ id: 'mutagen-traits', trigger: { type: 'passive' }, steps: TRAITS.map(trait => ({ type: 'modify' as const,
+        stat: `trait.${trait}` as Stat,
+        value: formula(`params.increase == ${JSON.stringify(trait)} ? params.bonus : (params.decrease == ${JSON.stringify(trait)} ? -params.bonus : 0)`) })) }] } };
+    const picks = (as: string, prompt: string): Step => ({ type: 'choose', prompt, options: TRAITS.map(trait => ({ id: trait, label: trait })), min: 1, max: 1, as });
+    const steps: Step[] = [picks('increase', 'Trait to increase'), picks('decrease', 'Trait to decrease'),
+      { type: 'choose', prompt: 'Mutagen benefits', min: 1, max: maxBenefits, ...typeof maxBenefits === 'object' && { maxLimit: benefits.length }, as: 'benefits',
+        options: benefits.map(({ id, effect, requiresFeature }) => ({ id, label: effect.name,
+          ...requiresFeature !== undefined && { condition: formula(`hasFeature(${JSON.stringify(requiresFeature)})`) } })) },
+      { type: 'require', when: formula('coalesce(first(results.increase), "") != coalesce(first(results.decrease), "")'), unavailable: 'Mutagens: choose two different traits to increase and decrease.' }];
+    // v1 pays the extra cost when more than one benefit is picked, and then locks the HP that cost marked until the next rest.
+    const extra = definition.extraBenefitCost === undefined ? [] : Object.entries(object(definition.extraBenefitCost, `${at}/extraBenefitCost`));
+    const spends: Step[] = extra.map(([key, value]) => {
+      const amount = this.amount(value, `${at}/extraBenefitCost/${key}`);
+      if (typeof amount === 'number' && amount < 0) reject(`${at}/extraBenefitCost/${key}`, 'v1-cost', 'Costs cannot be negative');
+      return { type: 'spend', resource: this.resource(key, `${at}/extraBenefitCost/${key}`, true), amount };
+    });
+    const hp = extra.find(([key]) => key === 'hp')?.[1];
+    if (hp !== undefined && typeof hp !== 'number') reject(`${at}/extraBenefitCost/hp`, 'v1-ambiguous', 'The HP an extra benefit locks is a whole number');
+    const manyBenefits = formula('count(results.benefits) > 1');
+    if (spends.length) steps.push({ type: 'branch', condition: manyBenefits, then: spends });
+    steps.push({ type: 'applyEffect', effect: traitEffect });
+    for (const { id, effect } of benefits)
+      steps.push({ type: 'branch', condition: formula(`contains(results.benefits, ${JSON.stringify(id)})`), then: [{ type: 'applyEffect', effect }] });
+    if (typeof hp === 'number' && hp > 0)
+      steps.push({ type: 'branch', condition: manyBenefits, then: [{ type: 'applyEffect', effect: { key: 'Volatile Toxins', name: 'Volatile Toxins',
+        kind: 'debuff', duration: 'rest', stacking: 'replaceKey', lockedHp: whole(hp, `${at}/extraBenefitCost/hp`, 1, 1000),
+        text: 'This marked HP cannot be cleared until your next rest.' } }] });
+    return steps;
+  }
+
+  /**
+   * Task K4: v1 `Automation.partyDowntime` (Martial Preparation: v1's host, `WarriorAutomation.synchronizeDowntime`, gives every other
+   * party sheet an effect carrying a copy of the source's downtime actions). The source keeps only two host-applied watch rules: while
+   * it is held, a manual grant effect (applied when the source appears, unless one is held) that links an effect named after the source to the whole party (`Effect.linked {to: party}`,
+   * K2's `LinkedGrants`), and the removal of the grant when the source leaves. The linked effect carries
+   * the source's actions, so each member (the source's owner too) takes the move from the rest dialog (RD1 lists the downtime actions
+   * of active v2 effects).
+   */
+  private partyDowntime(input: LegacyObject, path: string): Rule[] {
+    const at = `${path}/partyDowntime`;
+    if (!flag(input.partyDowntime, at)) reject(at, 'v1-ambiguous', 'partyDowntime is only read when true; remove it');
+    if (this.category !== undefined && this.category !== 'classes')
+      reject(at, 'v1-ambiguous', 'v1\'s host reads partyDowntime from the features of a character only (a class or subclass feature)');
+    const name = this.sourceName;
+    if (!name) reject(at, 'v1-ambiguous', 'The shared move is named after its source, which is not known here');
+    const actions = Array.isArray(input.actions) ? input.actions : [];
+    if (!actions.length || actions.some(action => !isObject(action) || action.timing !== 'downtime'))
+      reject(`${path}/actions`, 'v1-ambiguous', 'partyDowntime shares the downtime actions of the source with the party; every action of the source must have timing "downtime"');
+    if (input.conditionalActions !== undefined)
+      reject(`${path}/conditionalActions`, 'v1-ambiguous', 'v1\'s host shares the actions of the source only, not its conditional actions');
+    const shared = new SourceConverter(undefined, { counter: false, die: false, name }).convert({ actions }, path);
+    const link: Effect = { key: name, name, kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+      text: `Your party can take the ${name} downtime move.`, automation: shared };
+    const grantKey = `${name} (party)`;
+    const grant: Effect = { key: grantKey, name: grantKey, kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+      text: `The ${name} downtime move is shared with the party.`, linked: { to: 'party', effect: link } };
+    return [
+      { id: 'party-downtime-grant', trigger: { type: 'watch', condition: formula('true'), edge: 'enter' },
+        condition: formula(`!hasEffect(${JSON.stringify(grantKey)})`), steps: [{ type: 'applyEffect', effect: grant }] },
+      { id: 'party-downtime-revoke', trigger: { type: 'watch', condition: formula('true'), edge: 'exit' },
+        steps: [{ type: 'removeEffect', key: grantKey, fromSource: true }] },
     ];
   }
 
@@ -5958,7 +6097,7 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
 
 /** Converts one legacy source while preserving the catalog-wide identity check for v1 pools. */
 export function convertV1Automation(value: unknown, category: Category | undefined, path: string,
-  resourceOwners = new Map<string, string>(), entryName?: string): Automation {
+  resourceOwners = new Map<string, string>(), entryName?: string, sourceName?: string): Automation {
   const input = object(value, path);
   if (Array.isArray(input.resources)) input.resources.forEach((resource: unknown, i: number) => {
     if (!isObject(resource) || typeof resource.id !== 'string') return;
@@ -5968,7 +6107,7 @@ export function convertV1Automation(value: unknown, category: Category | undefin
       reject(`${path}/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
     resourceOwners.set(id, path);
   });
-  return new SourceConverter(category, undefined, entryName).convert(input, path);
+  return new SourceConverter(category, undefined, entryName, sourceName).convert(input, path);
 }
 
 /** Converts only the documented, losslessly representable subset. Never wraps legacy payloads in a handler. */
@@ -5994,7 +6133,7 @@ export function convertV1Catalog(value: unknown, options: ValidationOptions = {}
             reject(`${path}/automation/resources/${i}/id`, 'v1-ambiguous', `Global v1 resource "${resource.id}" is also declared at ${owner}; choose an explicit shared-source binding`);
           resourceOwners.set(id, path);
         });
-        source.automation = new SourceConverter(category, undefined, entry ? source.name as string : undefined).convert(automation, `${path}/automation`);
+        source.automation = new SourceConverter(category, undefined, entry ? source.name as string : undefined, source.name as string).convert(automation, `${path}/automation`);
       }
       for (const key of ['features', 'spells'] as const) if (source[key] !== undefined)
         source[key] = array(source[key], `${path}/${key}`).map((child, i) => visit(child, `${path}/${key}/${i}`));

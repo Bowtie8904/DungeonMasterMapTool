@@ -256,6 +256,13 @@ export interface Effect {
    */
   linked?: EffectLink;
   /**
+   * Task J5 (v1 `EffectDef.lockedHp`): the Hit Points this effect keeps marked (a whole number from 1 to 1000, or an expression
+   * evaluated as the effect is applied). Together with permanently marked HP they are the floor every clear of HP stops at (the
+   * healing floor), and the sheet does not let the holder dismiss the effect. Only with `duration: "rest"`: the next rest
+   * releases it before its healing. A linked effect carries a literal (nothing is evaluated for a recipient).
+   */
+  lockedHp?: NumberValue;
+  /**
    * Task J1 (v1 `EffectDef.weapon`): while the holder carries the effect, this weapon replaces the holder's active weapons (a
    * transformation's attack). The host stores it with `generated: "effect"`.
    */
@@ -595,11 +602,12 @@ export type Step =
    * choice (an optional rule on a `rest.*` event): `extraMoves` while it is on, `rest` (offered only in that rest), `move` with
    * `bonus` (a `rest.move` choice: runs only after that move, which recovers `bonus` more) and `reroll` (every rest die is rolled
    * twice, the higher kept). In a downtime action rule: `rest`, `additional` (its own slot that uses none of the two moves),
+   * `afterRefresh` (task J5: the move runs after the rest's own changes, loss, expiry and resets, as v1's post-rest brew),
    * `table` (rolled by the rest after the rule's steps), `craft` (the host adds that catalog consumable) and `forage` (the host
    * rolls the foraged consumable).
    */
   | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean; rest?: 'short' | 'long'; move?: string; bonus?: number;
-      reroll?: true; additional?: true; table?: RestTable; craft?: string; forage?: true }
+      reroll?: true; additional?: true; afterRefresh?: true; table?: RestTable; craft?: string; forage?: true }
   /**
    * A death-move declaration (`kind`, directly in an unconditional passive rule; `lifeWard` only in an effect) the code-owned death
    * resolution reads, with the source's `counter` a use of the option spends (task RD4); or a death-move action (`move`, directly in
