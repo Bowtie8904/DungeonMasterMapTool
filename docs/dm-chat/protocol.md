@@ -70,3 +70,37 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 - Adversary statblock rolls keep calling `OnlineSessionController.rollDice` directly. The page sees them as normal `roll` events.
 - Reconnect: open a new socket with the same token. The page then gets the hello, roster and full history again. After hosting restarts, the old token is invalid: reload with the new `dmChatUrl()`.
 - The native panel keeps working unchanged until DC5. Both views get the same `Host.dmMessage` events.
+
+## The page (task DC3)
+
+`web/src/dm-chat.ts`, routed by `main.ts` for `?dm-chat=1`. It reads the token from `location.hash`, strips it from the URL (`history.replaceState`), opens `/ws?dm-chat=<token>` and configures `hostFetch` with the same bearer (`credentials: 'omit'`) for the shared-card stock. The log, composer, recipient picker, scroll and unread logic are `web/src/chat-panel.ts` (`ChatPanel`), shared with the player app; cards come from `renderLogEntry` (chat.ts) in both.
+
+- History and live events as above; the log keeps at most 300 entries. `dmHistory` replaces the log and follows the latest message.
+- Role gates: no roll/rest/action buttons, no Grab or Grab all (a shared card shows only its live stock), no drag and drop, no `chatActions` reports, no "Gamemaster" recipient. Every card has a "Delete for everyone" button (`dmDelete`). Cards with `dmActions` get the read-only "Player actions (n)" footer (`details.dm-actions`), replaced by `chatActions`; `chatUpdate` keeps the previous summary. The roll breakdown and the footer keep their open state across `chatActions`, `chatUpdate` and `rollUpdate`.
+- Composer (Enter or Send): `/reaction <Trait>`, `/gold <n>` (checked locally: 1 to 999,999,999), `/secret`, `/sr`, `/roll`, `/r` (`secret` is the command or the secret-roll toggle), `/em <action>`, otherwise `dmChat`. Each command carries a `reqId` (`randomId()`); an ok `dmResult` clears the input (if unchanged) and the status line, an error shows in the status line and keeps the input.
+- States: "Connecting...", "Connection lost. Reconnecting..." (reconnects with `backoffDelay`, the log stays until the new `dmHistory`), close 1008 means "expired" (no reconnect), `kicked` clears the log, disables the composer and stops (the host reloads the page with the new `dmChatUrl()`). Without a token in the hash the page shows "Not hosting" and does not connect.
+- Layout: `.dm-chat` fills the WebView; it fits the 320 px rail flyout and the 380 x 640 pop-out. Source previews have no `.sidebar` ancestor there, so they open above or below the row inside the window.
+
+## Bridge for the DM app (DC4)
+
+Page to host: the page looks up `window.dmChatHost` on every call, so the host can inject it after the load (`JSObject.setMember("dmChatHost", bridge)`; keep a strong Java reference to the bridge object). Both methods are optional:
+
+| Method | When |
+|---|---|
+| `unreadChanged(boolean unread)` | The unread state changed: `true` when a live `chat`/`roll` arrives while the page is not visible, `false` on `markRead()`, `setVisible(true)` or when hosting ends. History never marks unread. |
+| `secretRollChanged(boolean secret)` | The DM clicked the secret-roll toggle in the page. Store it as `ui.chat.secretRoll`. Not called for `setSecretRoll`. |
+
+Host to page: `window.dmChat` (exists once the page script ran):
+
+| Call | Meaning |
+|---|---|
+| `setSecretRoll(boolean)` | Mirror `ui.chat.secretRoll` into the toggle (no echo to `secretRollChanged`). Call after load and whenever the setting changes elsewhere. |
+| `secretRoll()` | The toggle state. |
+| `onSecretRollChanged(callback)` | In-page listener (same events as `secretRollChanged`). |
+| `setVisible(boolean)` | The flyout or pop-out is shown (`true`) or hidden (`false`). The page starts visible; call `setVisible(false)` after load while the flyout is closed. Showing marks the chat read and restores the scroll position. |
+| `markRead()` | Clear unread and jump to the latest message (flyout opened, pop-out focused). |
+| `isUnread()` | The unread state. |
+| `onUnreadChanged(callback)` | In-page listener (same events as `unreadChanged`). |
+| `focusInput()` | Focus the message input. |
+
+The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` with the Java secret setting); the page shows them as normal `roll` events.

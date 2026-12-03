@@ -6,6 +6,7 @@ import { emoteCommand } from './chat-command';
 import { iconButton } from './icons';
 import { noticeDialog } from './dialogs';
 import { LogEntry, renderLogEntry } from './chat';
+import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from './chat-panel';
 import { applyFeatureState, applyInventory, autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { applyImportedPortrait } from './token-artwork';
 import { basicDeathOptions } from './daggerheart/death';
@@ -159,15 +160,29 @@ export class App {
   private batchingState = false;
   private deferredAfterState: boolean | null = null;
   private batchedChanges = new Set<string>();
-  private log: LogEntry[] = [];
-  private logEl = el('div', { class: 'log' });
-  private logContent = el('div', { class: 'log-content' });
-  private followChat = true;
-  private chatScrollTop = 0;
-  private chatResize?: ResizeObserver;
-  private latestButton = el('button', { type: 'button', class: 'chat-latest hidden' }, 'Jump to latest');
-  private chatRecipient = el('select', { id: 'chat-recipient' },
-    el('option', { value: '' }, 'Everyone'), el('option', { value: 'dm' }, 'Gamemaster'));
+  /**
+   * Log, composer, recipients, scroll and unread state, shared with the DM chat page (chat-panel.ts). The accessors below make
+   * the App itself a `ChatLogState`, so `renderLog` and `handle` keep working on the panel's state.
+   */
+  private chat = new ChatPanel({
+    // The player log renders through renderLog (which also starts the action reports); this serves the panel's own helpers.
+    renderCard: e => renderLogEntry(e, this.playerId,
+      (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m)),
+    submit: text => this.submitChat(text),
+    placeholder: 'Message, /em action or /roll 2d6+3',
+    fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
+    onUnreadChanged: unread => this.setChatUnread(unread),
+  });
+  get log(): LogEntry[] { return this.chat.log; }
+  set log(log: LogEntry[]) { this.chat.log = log; }
+  get logCards(): WeakMap<LogEntry, HTMLElement> { return this.chat.logCards; }
+  get logEl(): HTMLElement { return this.chat.logEl; }
+  get logContent(): HTMLElement { return this.chat.logContent; }
+  get followChat(): boolean { return this.chat.followChat; }
+  set followChat(follow: boolean) { this.chat.followChat = follow; }
+  get chatScrollTop(): number { return this.chat.chatScrollTop; }
+  set chatScrollTop(top: number) { this.chat.chatScrollTop = top; }
+  private get chatRecipient(): HTMLSelectElement { return this.chat.recipient; }
   private actorsEl = el('div', { class: 'actors' });
   private notes = new NotesPanel(element => this.stageEl.append(element), text => this.toast(text));
   private handouts = new HandoutsPanel(element => this.stageEl.append(element));
@@ -473,67 +488,47 @@ export class App {
     this.soundToggle.checked = !settings.muted;
   }
 
+  private chatSubmitting = false;
+
+  private async submitChat(text: string): Promise<void> {
+    const input = this.chat.input;
+    if (this.chatSubmitting) return;
+    if (this.chatRecipient.selectedOptions[0]?.disabled) {
+      this.toast('That player is offline. Choose a recipient before sending.');
+      return;
+    }
+    const toId = this.chatRecipient.value || undefined;
+    if (toId && toId !== 'dm' && !this.playerWhispers) {
+      this.toast('This host does not support player whispers. Choose Everyone or Gamemaster.');
+      return;
+    }
+    const whisper = toId === 'dm';
+    const identity = this.myActors.find(actor => !actor.disabled);
+    const emote = emoteCommand(text, this.myActors);
+    if (emote && 'error' in emote) {
+      this.toast(emote.error);
+      return;
+    }
+    const handle = identity && this.sheetHandles.get(identity.id);
+    if (handle && handle.character.name !== identity.name) {
+      this.chatSubmitting = true;
+      try {
+        await handle.save.flush();
+      } catch {
+        return;
+      } finally {
+        this.chatSubmitting = false;
+      }
+    }
+    const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
+    const sent = roll ? this.conn.send({ type: 'roll', expression: roll[1], toId, whisper })
+      : this.conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
+    if (sent && input.value.trim() === text) input.value = '';
+    else this.toast('Not connected. Your message was not sent.');
+  }
+
   private buildChat(): HTMLElement {
-    this.logEl.append(this.logContent);
-    this.logEl.addEventListener('scroll', () => this.captureChatScroll());
-    this.latestButton.addEventListener('click', () => {
-      this.followChat = true;
-      this.restoreChatScroll();
-    });
-    this.chatResize = new ResizeObserver(() => this.restoreChatScroll());
-    this.chatResize.observe(this.logEl);
-    this.chatResize.observe(this.logContent);
-    this.chatRecipient.setAttribute('aria-label', 'Message recipient');
-    const input = el('input', { type: 'text', placeholder: 'Message, /em action or /roll 2d6+3', maxLength: 500 });
-    const send = el('button', { class: 'primary' }, 'Send');
-    let submitting = false;
-    const submit = async () => {
-      if (submitting) return;
-      const text = input.value.trim();
-      if (!text) return;
-      if (this.chatRecipient.selectedOptions[0]?.disabled) {
-        this.toast('That player is offline. Choose a recipient before sending.');
-        return;
-      }
-      const toId = this.chatRecipient.value || undefined;
-      if (toId && toId !== 'dm' && !this.playerWhispers) {
-        this.toast('This host does not support player whispers. Choose Everyone or Gamemaster.');
-        return;
-      }
-      const whisper = toId === 'dm';
-      const identity = this.myActors.find(actor => !actor.disabled);
-      const emote = emoteCommand(text, this.myActors);
-      if (emote && 'error' in emote) {
-        this.toast(emote.error);
-        return;
-      }
-      const handle = identity && this.sheetHandles.get(identity.id);
-      if (handle && handle.character.name !== identity.name) {
-        submitting = true;
-        try {
-          await handle.save.flush();
-        } catch {
-          return;
-        } finally {
-          submitting = false;
-        }
-      }
-      const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
-      const sent = roll ? this.conn.send({ type: 'roll', expression: roll[1], toId, whisper })
-        : this.conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
-      if (sent && input.value.trim() === text) input.value = '';
-      else this.toast('Not connected. Your message was not sent.');
-    };
-    send.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => e.key === 'Enter' && submit());
-    const section = el(
-      'div',
-      { class: 'chat-section' },
-      el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
-      el('div', { class: 'composer' },
-      el('label', { class: 'recipient' }, 'To', this.chatRecipient),
-      el('div', { class: 'row' }, input, send)),
-    );
+    const section = this.chat.element;
     section.addEventListener('dragover', (e) => {
       if (!e.dataTransfer?.types.includes(INVENTORY_DRAG)) return;
       e.preventDefault();
@@ -590,10 +585,7 @@ export class App {
   }
 
   private refreshCardStock(actorId?: string): void {
-    for (const entry of this.log) {
-      if (entry.kind !== 'chat' || !entry.m.sharedCard || actorId && entry.m.sharedCard.actorId !== actorId) continue;
-      this.logCards.get(entry)?.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
-    }
+    this.chat.refreshCardStock(actorId || undefined);
   }
 
   private buildSidebar(): HTMLElement {
@@ -639,10 +631,7 @@ export class App {
       this.sections.get(id)!.classList.toggle('hidden', id !== section);
       if (id === section) this.sectionTitle.textContent = button.title;
     }
-    if (section === 'chat') {
-      this.setChatUnread(false);
-      this.restoreChatScroll();
-    }
+    this.chat.setVisible(section === 'chat');
     if (section === 'notes') void this.notes.open();
   }
 
@@ -652,23 +641,9 @@ export class App {
     button?.setAttribute('aria-label', unread ? 'Chat (new messages)' : 'Chat');
   }
 
-  private updateLatestButton(): void {
-    this.latestButton.classList.toggle('hidden', this.followChat);
-  }
+  captureChatScroll(): void { this.chat.captureChatScroll(); }
 
-  private captureChatScroll(): void {
-    if (this.section !== 'chat' || !this.logEl.clientHeight || this.logEl.scrollTop === this.chatScrollTop) return;
-    this.followChat = this.logEl.scrollHeight - this.logEl.scrollTop - this.logEl.clientHeight <= 8;
-    this.chatScrollTop = this.logEl.scrollTop;
-    this.updateLatestButton();
-  }
-
-  private restoreChatScroll(): void {
-    if (this.section !== 'chat' || !this.logEl.clientHeight) return;
-    this.logEl.scrollTop = this.followChat ? this.logEl.scrollHeight : this.chatScrollTop;
-    this.chatScrollTop = this.logEl.scrollTop;
-    this.updateLatestButton();
-  }
+  restoreChatScroll(): void { this.chat.restoreChatScroll(); }
 
   private buildTools(): HTMLElement {
     const rail = el('nav', { class: 'tool-rail' });
@@ -977,7 +952,7 @@ export class App {
 
   private dispose(): void {
     this.notes.dispose();
-    this.chatResize?.disconnect();
+    this.chat.dispose();
     if (this.colorTimer !== null) clearTimeout(this.colorTimer);
     this.conn.stop();
     this.view.destroy();
@@ -1536,13 +1511,12 @@ export class App {
   }
 
   private addLog(e: LogEntry): void {
-    if (this.section !== 'chat') this.setChatUnread(true);
+    this.chat.noteNewMessage();
     this.log.push(e);
-    if (this.log.length > 300) this.log.shift();
+    if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
     this.renderLog();
   }
 
-  private logCards = new WeakMap<LogEntry, HTMLElement>();
   private actionReports?: ChatActionReports;
 
   private rollActions(m: RollMessage | import('./protocol').ChatMessage): HTMLElement | null {
@@ -1573,54 +1547,14 @@ export class App {
   private renderLog(updatedEntry?: LogEntry): void {
     this.actionReports ??= new ChatActionReports(this.logContent,
       report => this.conn.chatActionReports && this.conn.send(report));
-    this.captureChatScroll();
-    const anchor = Array.from(this.logContent.children).find(child =>
-      child.getBoundingClientRect().bottom > this.logEl.getBoundingClientRect().top);
-    const anchorTop = anchor?.getBoundingClientRect().top;
-    const cards = this.log.map((e) => {
-      let card = this.logCards.get(e);
-      if (!card || e === updatedEntry) {
-        const previous = card;
-        card = renderLogEntry(e, this.playerId, (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m));
-        if (previous) {
-          const oldDetails = previous.querySelector<HTMLDetailsElement>('details.roll-breakdown');
-          const newDetails = card.querySelector<HTMLDetailsElement>('details.roll-breakdown');
-          if (oldDetails && newDetails) newDetails.open = oldDetails.open;
-        }
-        this.logCards.set(e, card);
-        card.dataset.messageId = String(e.m.id);
-        card.dataset.messageTs = String(e.m.ts);
-        card.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
-      }
-      return card;
-    });
-    const keep = new Set<Element>(cards);
-    for (const child of Array.from(this.logContent.children)) if (!keep.has(child)) child.remove();
-    cards.forEach((card, index) => {
-      const current = this.logContent.children[index];
-      if (current !== card) this.logContent.insertBefore(card, current ?? null);
-    });
-    if (!this.followChat && anchor?.isConnected && anchorTop !== undefined && this.section === 'chat') {
-      this.chatScrollTop = this.logEl.scrollTop + anchor.getBoundingClientRect().top - anchorTop;
-    }
-    this.restoreChatScroll();
+    renderChatLog(this, this.section === 'chat', updatedEntry, e => renderLogEntry(e, this.playerId,
+      (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m)));
   }
 
   private updateRecipients(players: Array<{ playerId: string; playerName: string }>): void {
-    const selected = this.chatRecipient.value;
-    const previousLabel = this.chatRecipient.selectedOptions[0]?.textContent ?? selected;
-    const options = [
-      el('option', { value: '' }, 'Everyone'),
-      el('option', { value: 'dm' }, 'Gamemaster'),
-      ...players.filter(p => this.playerWhispers && p.playerId !== this.playerId)
-        .sort((a, b) => a.playerName.localeCompare(b.playerName))
-        .map(p => el('option', { value: p.playerId }, p.playerName)),
-    ];
-    if (!options.some(o => o.value === selected)) {
-      options.push(el('option', { value: selected, disabled: true }, `${previousLabel.replace(/ \(offline\)$/, '')} (offline)`));
-    }
-    this.chatRecipient.replaceChildren(...options);
-    this.chatRecipient.value = selected;
+    this.chat.setRecipients(players.filter(p => this.playerWhispers && p.playerId !== this.playerId)
+      .sort((a, b) => a.playerName.localeCompare(b.playerName))
+      .map(p => ({ value: p.playerId, label: p.playerName })));
   }
 
   private sheetLoads = new Map<string, Promise<SheetHandle>>();

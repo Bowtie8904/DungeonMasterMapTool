@@ -246,6 +246,15 @@ export interface ChatMessage {
   rollSource?: RollSource;
   /** Host announcement from the DM's End scene / New session buttons. */
   system?: 'sceneEnd' | 'newSession';
+  /** DM chat page only (task DC2): the read-only "Player actions (n)" summary of the players' chat buttons. */
+  dmActions?: DmPlayerActions[];
+}
+
+/** One player's chat action buttons on one message, as reported by `chatActions` (DM chat page only). */
+export interface DmPlayerActions {
+  playerId: string;
+  name: string;
+  actions: Array<{ label: string; disabled: boolean; detail?: string }>;
 }
 
 /** Description at roll time, independent of mechanics and the current sheet. */
@@ -298,6 +307,9 @@ export interface RollMessage {
   breakdown?: RollDetail[];
   rollSource?: RollSource;
   secret?: boolean;
+  /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */
+  secretReal?: { expression: string; rolls: number[]; total: number };
+  dmActions?: DmPlayerActions[];
   /** Hints echoed from the roller's sheet; only the roller's client acts on them. */
   ref?: string;
   actorId?: string;
