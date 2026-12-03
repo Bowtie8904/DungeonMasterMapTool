@@ -68,6 +68,8 @@ final class AutomationValidator {
     static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
     static final String SUMMON_REQUESTED_ROLL = "summonEntities cannot run in a rule that requests a roll";
     static final String BORROW_CONTEXT = "borrowCard must be directly in an action rule";
+    /** Task I6: the core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
+    static final String REPLACE_ANCESTRY_CONTEXT = "replaceAncestry requires an action rule";
     /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
     static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
             + "stress, hope, armor or a resource of the source, and report steps without values";
@@ -280,7 +282,8 @@ final class AutomationValidator {
         ObjectType modes = new ObjectType();
         declared.modes.forEach(group -> modes.fields().put(group, STRING));
         scope.put("modes", modes);
-        scope.put("character", object("class", STRING, "subclass", STRING, "ancestries", new ArrayType(STRING, 2), "community", STRING));
+        scope.put("character", object("class", STRING, "subclass", STRING, "ancestries", new ArrayType(STRING, 2), "community", STRING,
+                "ancestry", STRING, "ancestryFeature", new OptionalType(STRING)));
         ObjectType params = new ObjectType();
         parameters.forEach((key, value) -> params.fields().put(key, ValueType.copy(value)));
         scope.put("params", params);
@@ -1157,6 +1160,7 @@ final class AutomationValidator {
             throw reject(path, "context", "repostRoll requires an after-roll trigger");
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
+        if ("replaceAncestry".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", REPLACE_ANCESTRY_CONTEXT);
         if ("helpAlly".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", HELP_ALLY_CONTEXT);
         if ("transform".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", TRANSFORM_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))
@@ -1815,6 +1819,11 @@ final class AutomationValidator {
                         text(step, "text"), at + "/text", at, context, List.of("source"));
                 // Task J4: a card move binds the card that went to the vault.
                 case "moveCard" -> output = ValueType.object("name", STRING, "level", NUMBER, "domain", STRING);
+                // Task I6: the ancestry (possibly a mixed "A / B") and the one feature of it the character keeps.
+                case "replaceAncestry" -> {
+                    value(step.get("ancestry"), at + "/ancestry", context, STRING);
+                    value(step.get("feature"), at + "/feature", context, STRING);
+                }
                 default -> { }
             }
             if (Js.truthy(step.get("as"))) {

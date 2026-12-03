@@ -942,6 +942,8 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'moveCard':
       return op.operation === 'swap' ? `replaced ${String(op.card)} with ${String(op.take)} without Recall cost`
         : `moved ${String(op.card)} to the vault${op.permanent ? ' permanently' : ''}`;
+    // Task I6: the character's ancestry replaced, keeping one of its features.
+    case 'replaceAncestry': return `changed ancestry to ${String(op.ancestry)} - ${String(op.feature)}`;
     case 'grant':
       if (op.lifetime !== 'permanent' || (op.stat !== 'hp' && op.stat !== 'stress')) return undefined;
       return `permanently gained ${amount} ${op.stat === 'hp' ? 'Hit Point' : 'Stress'} slot${amount === 1 ? '' : 's'}`;

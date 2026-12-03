@@ -133,6 +133,8 @@ const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffec
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
   'inLoadout', 'hasFeature', 'hasEffect', 'hasPool', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower', 'optionTag',
+  // Task I6: the ancestry catalog collections.
+  'ancestries', 'ancestryFeatures',
 ]);
 const TYPES = new Set(['enum', 'optional', 'definition', 'catalog']);
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -264,9 +266,9 @@ describe('v1 inventory vocabulary', () => {
     // Tasks I3 (Druid and effect groups), I4b (dice selection, dice of a pool and damage rerolls), I8 (hopeReward), I5 (special card actions and
     // Vitality) and I7 (effect tags, weapon expressions).
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'I').map(([key]) => key).sort())
-      .toEqual(['ActionDef.aura', 'ActionDef.channel', 'ActionDef.menacingReach', 'ActionDef.specialAction', 'Automation.channelBenefit',
+      .toEqual(['ActionDef.ancestryChoice', 'ActionDef.aura', 'ActionDef.channel', 'ActionDef.menacingReach', 'ActionDef.specialAction', 'Automation.channelBenefit',
         'Automation.elementChoice', 'Automation.hopeReward', 'EffectDef.group', 'EffectDef.vitality', 'EffectDef.vitalityTotalChanges',
-        'RollOption.diceResource', 'RollOption.rerollBelow', 'RollOption.rerollBelowProficiency', 'RollTrigger.damageDice',
+        'RestBenefit.ancestryChoice', 'RollOption.diceResource', 'RollOption.rerollBelow', 'RollOption.rerollBelowProficiency', 'RollTrigger.damageDice',
         'RollTrigger.damageDiceBelow', 'RollTrigger.rerollAnyDie', 'RollTrigger.rerollResourceDice']);
     // Task H1 (multi-target dice) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'H').map(([key]) => key).sort())

@@ -431,6 +431,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `modify {stat, value}` | Passive additive stat modifier, including `trait.<Trait>`, all `traits`, `thresholds`, Evasion, Armor Score and Proficiency. |
 | `grant {stat, amount, lifetime, record?}` | Capacity/stat grant. `lifetime: "source"` is passive and reversed on removal; `"permanent"` is an explicit non-passive grant. A permanent HP/Stress slot grant with a `record` (an effect handle of a `permanent` effect the run applied) is a host batch operation (task I5, see [Special card actions and permanent effects (I5)](#special-card-actions-and-permanent-effects-i5)); without one it declares intent only and the host refuses it. |
 | `borrowCard {prompt, maxLevel, as}` | Task J3 ([Card borrowing](#card-borrowing-j3)): the player picks a domain card of another active character's loadout of printed level 1 to `maxLevel` (1-12); binds `{name, level, from}` (the card, its level and its lender's name) to `as`. A top-level step of an action rule (code `context`). A host batch operation. |
+| `replaceAncestry {ancestry, feature}` | Task I6: replace the acting character's ancestry keeping one of its features (core-owned, a host batch operation); see [I6: ancestry choice](#i6-ancestry-choice). |
 | `moveCard {operation, prompt?, permanent?, as?}` | Task J4: move a domain card between the loadout and the vault, or swap the source's own card with a vault card; see [Card vaulting (J4)](#card-vaulting-j4). A host batch operation; binds the vaulted card as `{name, level, domain}`. |
 | `startCountdown {name, start, values?}` | Task I5: start a GM countdown of the session at `start` (1-100), named by `name` formatted with `values` like a report (at most 100 characters; the host clips a longer formatted name and replaces control characters). A host batch operation. |
 | `spend {resource, amount, preview?}` | Pay a nonnegative cost: mark HP/Stress/Armor; subtract Hope/custom points. Unpayable costs fail, never clamp to a partial payment. Optional `preview` is a nonnegative number or expression that roll-option row text shows instead of `amount` (availability checks, combined-cost blocking and payment always use `amount`); v1 converts a roll option's `costConditions` with it because the v1 row keeps previewing the unconditioned base cost. Only a top-level spend of a before-roll rule honors it, so validation rejects it anywhere else (diagnostic code `preview`); a negative preview value shows as 0. v1 rolls an option table once after the send and applies its outcome silently. v2 cuts a roll option's rule before its first top-level `table` step (task F1): the steps before it (roll changes, costs, uses) stage, fold into the roll and commit (after the send, task F1b) or join like any option; the steps from the table onward are dry-run for their roll changes only (nothing shown, chained or committed), then run again after a successful send from the then-current state, seeing the literal results the first part bound, and commit with no report after the option stage, or join the requesting workflow while it still waits for its roll (a requested roll's or damage action's run, which then commits them with its own operations). So a before-roll rule's first `table` step must be a top-level step: a table nested in a `branch` or `forEach` before it is rejected (validation code `context`; the v1 converter always emits the option table as the rule's last top-level step). The roll dialog replays the first faces each part drew on every re-stage and in the post-send run, so a retried send or a retried declined commit never produces a new outcome. The part after the table may ask for nothing beyond the option's inline controls. |
@@ -2921,7 +2922,7 @@ v2 sources, the v2 moves, switches and extra slots follow the v1 ones (each in v
 Gyre Cap, Martyr's Grass, Mucin of Slipperiness, Paragon's Chain, the two Alconite Crystals, Croakroot Pad, Quill of Memory, Tome of
 Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entry with its Favor tribute), and 16 that now convert
 (the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
-Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (RD3, `restReroll`), and the
+Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (converted by I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (RD3, `restReroll`), and the
 benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket and Soothing Speech
 converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven and Armorer keep named blockers there. Browser
 parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
@@ -3174,6 +3175,76 @@ creation-granting ancestry built from v1 and from the live catalogs, the subclas
 and v2, creation and level-up validation and results, the v2 state, the known-stance list) and the Demiplane parity and alias tests in
 `demiplane.test.ts`. Host: the shared conformance fixtures `RD5: ...` (`CatalogSourcesConformanceTest`). No v1 test is pinned: no v1
 endpoint is driven by these entries.
+
+### I6: ancestry choice
+
+Task I6 converts v1 `ActionDef.ancestryChoice` (the Shapeshifter transformation's Change Shape and Only Skin Deep) with **primitives, not a
+handler**: `choose` steps over two new ancestry catalog collections and one new core-owned step. Floor **966/994** (965 before I6, after
+RD5): the Shapeshifter entry is released (its downtime moves also needed RD1's rest dialog).
+
+**`replaceAncestry {ancestry, feature}`** (strings or string expressions; action rules only, code `context`, `replaceAncestry requires an
+action rule`; it binds nothing) replaces the acting character's ancestry with `ancestry` (a served ancestry name, or the character's own
+`character.ancestry`, which may be a mixed "A / B") keeping only its feature `feature`. It is v1's `replaceAncestry` (rules.ts), code-owned:
+the heritage rows whose source starts with "Ancestry - " become the kept feature's row (`toFeature`; a row of the same name keeps its
+instance ID), the effects whose source is a feature the character loses (or starts with "<feature> - ") end, the HP, Stress and Evasion
+creation grants of the old rows (RD5's `creationGrant`, creation-declarations.ts, on the host `AncestryReplacement.grant`: v1
+`automation.creation` or the v2 `creation` declaration) are reversed and those of the new row applied (slots clamped to 1..total, marks to
+the slots), and `ancestry`, `ancestryFeature` and a testing build follow. The runtime refuses a feature the served catalog does not offer
+for the ancestry (`value`, v1's "Choose a valid ancestry and feature.") and a second replacement in one run, and emits the batch operation
+`{type: "replaceAncestry", source, ancestry, feature, from: {ancestry, feature?}}` (`from`: the ancestry and kept feature the run read).
+The host (`AutomationBatch`) accepts it only from an action rule of the run's own source that declares a `replaceAncestry` step
+(the source's v2 rules as the host reads them, as for a `helpAlly` step; otherwise 403 "This rule cannot replace the ancestry.", so no
+other source sidesteps the testing-character save check of `CharacterSheetRules`), refuses it in a claim, twice in a batch and when
+`from` no longer matches the saved sheet (409, "The character's ancestry changed while this workflow was running."), and `handleAutomationBatch` replaces the rows from its own served ancestry
+catalog in the batch's transaction (`AncestryReplacement`, the same rules; a new v2 row gets its instance ID as a hydration assigns it).
+The report line is "changed ancestry to <ancestry> - <feature>". Additive wire change: `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged (an older host refuses the unknown operation visibly).
+
+**Expressions.** `ancestries()` (the served ancestry catalog's entry names, at most 1000) and `ancestryFeatures(ancestry)` (the features a
+character may keep, v1's `ancestryFeatureChoices`: every feature of one ancestry, the first of A and the second of B for a mixed "A / B";
+empty when not served; at most 64) are bounded string collections for `choose.optionsFrom`. The sheet supplies the served catalog
+(`sheetContext` option `ancestries`; the sheet loads it before it runs a rule that reads it, `readsAncestryCatalog`); elsewhere they fail
+`reference` ("The ancestry catalog is not available here"). Both are outside the host evaluation subset (`HostSubset.EXCLUDED_FUNCTIONS`).
+`character` gains `ancestry` (the sheet's ancestry text) and `ancestryFeature` (an optional string, absent while every feature is kept),
+in both validators, `evaluate.ts` and `SheetQueries.characterOf`. Conformance fixtures: the `I6: ...` cases of validation-conformance.json
+and the `character.ancestry`, `character.ancestryFeature`, `ancestries` and `ancestryFeatures` cases of evaluation-conformance.json.
+
+**Rest choices.** The rest dialog asks a v2 downtime move's choices with J5's questions (`v2RestQuestions`, `RestPick.choices` by each
+step's `as`), which now read a `choose` as the runtime reads it (`ruleChoice` in runtime.ts): explicit options or `optionsFrom`, each
+question read with the answers before it, so Change Shape asks the features of the ancestry its first answer chose. The questions of a
+later move are read on the sheet as the earlier moves of the rest leave it (Only Skin Deep after Change Shape). A move that reads the
+ancestry catalog asks once the dialog loaded it (`RestOptions.ancestries`), which the rest passes to `runV2Move` for `replaceAncestry`
+on its copy of the sheet, as v1's rest ran `replaceAncestry` with the pick's ancestry. A rest that changes the ancestry is committed
+through the host's rest request (`restChangesAncestry`), so the host's save check refuses it in the dialog, visibly and changing
+nothing, instead of a background save that would leave the refused change on the open sheet.
+
+**v1 conversion.** An action with `ancestryChoice` becomes a sheet action rule `action-<id>` and, with downtime timing, the same steps as
+the downtime rule `action-<id>-downtime` (v1's sheet offers the button whatever the timing, since `actionBlocker` exempts `ancestryChoice`
+from the rest-only block, and its rest lists the downtime move). `ancestry`: a `choose` "Ancestry" of `ancestries()` and a `choose`
+"Retained ancestry feature" of `ancestryFeatures(<chosen>)`; `feature`: one `choose` "Retained ancestry feature" of
+`ancestryFeatures(character.ancestry)` without `character.ancestryFeature`. Then `replaceAncestry` and v1's sheet line "Used a downtime
+move: <ancestry> - <feature>" (`explicitReport`). Every other action field rejects (`v1-ambiguous`: v1's sheet ignores it, its rest runs
+it). `setTransformation` keeps one ancestry feature for a transformation whose feature replaces the ancestry, by v1 `ancestryChoice` or a
+v2 `replaceAncestry` step (`replacesAncestry`, rules.ts). The rest hold-back rule (RD1) accepts `ancestryChoice`.
+
+**Differences from v1.** The ancestry and its feature are asked one after the other with the generic selection dialog (v1: one dialog
+titled "Change Shape - downtime move" with two linked selects). The rest reports one line, "Change Shape: Change ancestry and choose a
+feature: Used a downtime move: <ancestry> - <feature>" (v1: "Change Shape: <ancestry> - <feature>" and the action's own line). In Online
+Play the sheet action commits through the batch, which the host applies; v1's sheet button changed the ancestry with a plain sheet save,
+which the host's save check refuses for a character that is not a testing character ("Free class and heritage changes require a
+DM-marked testing character."). A downtime move in the rest is still checked that way (the rest request), as in v1, but the refusal is
+shown in the rest dialog and nothing changes.
+
+**Parity.** `i6-ancestry-choice.test.ts` runs v1's real code (`replaceAncestry`, `resolveRest` with v1's `ancestry` pick, `sheetActions`,
+`availableMoves`) and the v2 runtime and rest on the same Shapeshifters (single and mixed ancestries, HP, Stress and Evasion grants, a lost
+feature's effect, Only Skin Deep after Change Shape in one rest) and compares the options offered, the report lines, the batch operations
+and the sheets. The batches are pinned with the sheet v1's `replaceAncestry` leaves in `i6-ancestry-batches.json`, which
+`AncestryReplacementTest` replays on the host (`AutomationBatch` and `AncestryReplacement`; stale, repeated and unknown choices, a
+source or rule that does not declare the step, a v2 creation declaration);
+`OnlineSessionServerTest.shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave` commits the batch over HTTP,
+then hydrates and saves the sheet back unchanged and keeps the replaced ancestry. Reuse fixture: "Mask of Many Faces" (an item that wears
+the first feature of any other served ancestry). No v1 test is pinned (no v1 endpoint serves the Shapeshifter). The v1 paths (view.ts's
+ancestry button, rest.ts's `ancestryChoice` pick, `ancestry-choice.ts`) stay for v1 sources until task M.
 
 ### Persisted automation state
 
@@ -3620,6 +3691,8 @@ Functions are `min`/`max` (2-16 numbers), `floor`/`ceil`/`abs` (one number), `cl
 Task I7: `weaponName(slot)` and `weaponRange(slot)` are the name and the saved range text of that same weapon, as optional
 strings (absent while the slot is empty; the slot is a literal as for `weaponDie`). `hasEffectTag(tag)` is true while the actor
 holds an effect carrying the tag (`Effect.tags`, see [Effect tags and weapon expressions (I7)](#effect-tags-and-weapon-expressions-i7)).
+Task I6: `ancestries()` and `ancestryFeatures(ancestry)` list the served ancestry catalog for `choose.optionsFrom`, and `character` also has
+`ancestry` and the optional `ancestryFeature` ([I6: ancestry choice](#i6-ancestry-choice)).
 Task J2: `companionAvailable()` and `companionTraining(id)` read the companion lifecycle ([Companion lifecycle (J2)](#companion-lifecycle-j2)).
 `optionTag("<option ID>")` (task G2e) is the `option:` roll tag the roll owner writes for one of the running source's own
 before-roll options (its `presentation.optionId`, a literal): `option:<legacy key>[:roll:<id>]:<id>`, as in the roll's tags
@@ -3660,6 +3733,7 @@ the transaction boundary in `AUTOMATION_V2.md`), so it supports a subset of the 
   `anyOf`, `allOf`, `minOf`, `maxOf`, `first`, `at`, `present`, `coalesce` and the sheet queries `hasFeature`, `hasSheetFeature`,
   `hasEffect`, `hasCard`, `inLoadout`, `equipped`, `weaponDie`, `loadoutCount`, `cardCount`, `hasPool` (task G3h, `PassiveStatFold.poolKeys`),
   `hasEffectTag`, `weaponName` and `weaponRange` (task I7, `SheetQueries`), `companionAvailable` and `companionTraining` (task J2).
+  Task I6's `ancestries` and `ancestryFeatures` are outside the subset (`unsupported`): only the sheet's choices read them.
 - The roots `actor` (field reads only), `source`, `gm`, `character`, `params`, `resources`, `state`, `modes`,
   `results` and `locals`. Values are numbers, booleans, strings, arrays, records and optionals; the caller supplies
   every root except `actor`, whose read model (`HostActor`) takes the derived `stats` from the caller.
@@ -4318,8 +4392,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **965/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **966/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

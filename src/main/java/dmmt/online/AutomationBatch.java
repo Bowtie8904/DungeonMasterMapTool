@@ -31,7 +31,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "helpAlly");
+            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "helpAlly");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -62,12 +62,19 @@ final class AutomationBatch {
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
                   List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
-                  List<Borrowing> borrowings, List<Help> helps) {
+                  List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
+
+    /**
+     * Task I6 ({@code replaceAncestry}): the acting character's ancestry becomes {@code ancestry}, keeping only its feature
+     * {@code feature}. The batch checks that the ancestry and kept feature the run read are still the saved sheet's; the caller,
+     * which holds the served ancestry catalog, replaces the heritage rows in the batch's transaction ({@code AncestryReplacement}).
+     */
+    record AncestryChange(String source, String ancestry, String feature) { }
 
     /**
      * Task K1: the help a batch gives (the {@code helpAlly} operation of a help rule): the rule's source, the ally, the rule's own
@@ -327,6 +334,7 @@ final class AutomationBatch {
         List<HostRoll> hostRolls = new ArrayList<>();
         List<Borrowing> borrowings = new ArrayList<>();
         List<Help> helps = new ArrayList<>();
+        List<AncestryChange> ancestries = new ArrayList<>();
         int runIndex = 0;
         int runStart = 0;
         int runEnd = runs.getFirst().operations();
@@ -528,6 +536,32 @@ final class AutomationBatch {
                     applyCardMove(op, sheets, sourceMetadata, actorId);
                     changed.add(actorId);
                 }
+                case "replaceAncestry" -> {
+                    // Task I6: checked here against the saved sheet; the caller replaces the rows from its ancestry catalog.
+                    if (claim != null) reject(400, "A claim cannot replace the ancestry.", actorId);
+                    closed(op, Set.of("type", "source", "ancestry", "feature", "from"), Set.of("type", "source", "ancestry", "feature", "from"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    // Only an action rule of the run's own source that declares the step may replace the ancestry (as a help step's):
+                    // the host's save check keeps free ancestry changes to testing characters (CharacterSheetRules).
+                    if (!key.equals(run.source())) reject(400, "An ancestry replacement must come from the source of its rule.", actorId);
+                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                            : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+                    if (!declaresStep(runRules, run.rule(), "replaceAncestry"))
+                        reject(403, "This rule cannot replace the ancestry.", actorId);
+                    String ancestry = text(op.path("ancestry"), "ancestry", 1, 500);
+                    String feature = text(op.path("feature"), "ancestry feature", 1, 240);
+                    ObjectNode from = object(op.path("from"), "from");
+                    closed(from, Set.of("ancestry", "feature"), Set.of("ancestry"));
+                    if (!ancestries.isEmpty()) reject(400, "A batch replaces the ancestry once.", actorId);
+                    ObjectNode sheet = sheets.get(actorId);
+                    JsonNode kept = sheet.get("ancestryFeature");
+                    boolean keptNone = kept == null || kept.isNull();
+                    if (!text(from.path("ancestry"), "previous ancestry", 0, 500).equals(sheet.path("ancestry").asText(""))
+                            || from.has("feature") == keptNone || from.has("feature") && !from.get("feature").equals(kept))
+                        reject(409, "The character's ancestry changed while this workflow was running. Reopen the action and try again.", actorId);
+                    ancestries.add(new AncestryChange(key, ancestry, feature));
+                    changed.add(actorId);
+                }
                 case "startCountdown" -> {
                     // Task I5: a GM countdown of the session, added by the caller with a new ID in the batch's transaction.
                     if (claim != null) reject(400, "A claim cannot start a countdown.", actorId);
@@ -614,7 +648,7 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
-                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps));
+                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps), List.copyOf(ancestries));
     }
 
     /**
@@ -2004,6 +2038,25 @@ final class AutomationBatch {
             }
         }
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
+    }
+
+    /** Task I6: whether the action rule {@code ruleId} of {@code rules} has a step of {@code type} (at any depth of its steps). */
+    private static boolean declaresStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+            if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
+        return false;
+    }
+
+    private static boolean hasStep(JsonNode steps, String type) {
+        for (JsonNode step : steps) {
+            if (type.equals(step.path("type").asText())) return true;
+            for (String nested : List.of("then", "else", "steps"))
+                if (step.path(nested).isArray() && hasStep(step.path(nested), type)) return true;
+            for (JsonNode outcome : step.path("outcomes"))
+                if (hasStep(outcome.path("steps"), type)) return true;
+        }
+        return false;
     }
 
     /** Task K8: whether an operation after {@code index} applies an effect of {@code key} to {@code holder}. */

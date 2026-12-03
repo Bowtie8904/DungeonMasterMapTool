@@ -363,6 +363,10 @@ public interface SheetQueries {
         out.put("subclass", text(sheet.get("subclass"), "subclass"));
         out.put("ancestries", List.copyOf(ancestries));
         out.put("community", text(sheet.get("community"), "community"));
+        // Task I6: the ancestry text (a mixed "A / B") and the one ancestry feature the character keeps, absent while it keeps all.
+        out.put("ancestry", text(sheet.get("ancestry"), "ancestry"));
+        JsonNode feature = sheet.get("ancestryFeature");
+        out.put("ancestryFeature", feature == null || feature.isNull() ? HostValues.Opt.ABSENT : HostValues.Opt.of(text(feature, "ancestryFeature")));
         return HostValues.record(out);
     }
 }

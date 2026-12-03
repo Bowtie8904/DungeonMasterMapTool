@@ -11,9 +11,11 @@ import { hpHealingFloor } from './death';
 import { formatText, applyReportLines } from './texts';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleCondition, ruleReport,
+import { counterUses, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
   ruleValue, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
+import type { CompendiumEntry } from './compendium';
+import { replaceAncestry } from './rules';
 import { REST_EVENTS, type Dice, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
 
 /** The character as the rest started (after the previous rest's locks were released): `event.rest.start`. */
@@ -115,26 +117,13 @@ export interface RestQuestion { as: string; prompt: string; options: Array<{ id:
 /** Reads one `choose` step of a rest rule: its available options and its bounds (the most it allows is the options there are). */
 function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'choose' }>, at: string,
   event: Record<string, unknown> | undefined, results: Readonly<Record<string, RuntimeValue>>): RestQuestion {
-  const fail = (result: { ok: false; diagnostic: { message: string } }): never => { throw new Error(`${source.name}: ${result.diagnostic.message}`); };
-  if (!step.options || step.optionsFrom || step.inline)
-    throw new Error(`${source.name}: the rest asks a choice with explicit options only (${step.prompt})`);
-  const options: RestQuestion['options'] = [];
-  step.options.forEach((option, i) => {
-    if (option.condition !== undefined) {
-      const held = ruleValue(ctx, source, rule, option.condition, `${at}/options/${i}/condition`, 'boolean', event, results);
-      if (!held.ok) fail(held);
-      if (!(held as { value: boolean }).value) return;
-    }
-    options.push({ id: option.id, label: option.label });
-  });
-  const bound = (value: NumberValue, field: string): number => {
-    if (typeof value === 'number') return value;
-    const result = ruleValue(ctx, source, rule, value, `${at}/${field}`, 'number', event, results);
-    if (!result.ok) fail(result);
-    return (result as { value: number }).value;
-  };
-  const min = bound(step.min, 'min');
-  const max = Math.min(bound(step.max, 'max'), options.length);
+  if (step.inline) throw new Error(`${source.name}: the rest asks no inline choice (${step.prompt})`);
+  // Task I6: read as the runtime reads a choice (explicit or data-driven options, `optionsFrom`, with the answers before it), so a
+  // question whose options depend on an earlier answer (an ancestry's features) lists them; fewer options than `min` are kept
+  // for the rest to report, as before.
+  const result = ruleChoice(ctx, source, rule, step, at, event, results, undefined, false);
+  if (!result.ok) throw new Error(`${source.name}: ${result.diagnostic.message}`);
+  const { options, min, max } = (result as { value: { options: RestQuestion['options']; min: number; max: number } }).value;
   return { as: step.as, prompt: step.prompt, options, min, max };
 }
 
@@ -142,13 +131,13 @@ function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, st
  * Task J5: the questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
  * to the ones before it. Nothing else of the rule runs. A question another step's answer made impossible is reported by the rest.
  */
-export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: RestAnswers = {}): RestQuestion[] {
+export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: RestAnswers = {}, ancestries?: CompendiumEntry[]): RestQuestion[] {
   if (!entry.rule.steps.some(step => step?.type === 'choose')) return [];
   const copy = structuredClone(c);
   syncAutomationState(copy);
   const { sources } = sheetSources(copy);
   const source = sources.find(item => item.key === entry.source.key) ?? entry.source;
-  const ctx = sheetContext(copy, { sources });
+  const ctx = sheetContext(copy, { sources, ...ancestries && { ancestries } });
   const index = entry.source.automation.rules.indexOf(entry.rule);
   const results: Record<string, RuntimeValue> = {};
   const out: RestQuestion[] = [];
@@ -188,7 +177,7 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
  * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
 export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers } = { skipCondition: false }): string | null {
+  options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers; ancestries?: CompendiumEntry[] } = { skipCondition: false }): string | null {
   try {
     const log = runSteps(c, entry, event, roll, options);
     if (log === null) return null;
@@ -214,7 +203,7 @@ function diceText(count: number, sides: number, bonus: number): string {
 }
 
 function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean }): { lines: string[]; cost?: string } | null {
+  options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean; ancestries?: CompendiumEntry[] }): { lines: string[]; cost?: string } | null {
   syncAutomationState(c);
   const { rule } = entry;
   let source = entry.source;
@@ -222,7 +211,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   const current = () => {
     if (!scope) {
       const { sources } = sheetSources(c);
-      scope = { ctx: sheetContext(c, { sources }), sources };
+      scope = { ctx: sheetContext(c, { sources, ...options.ancestries && { ancestries: options.ancestries } }), sources };
       source = sources.find(item => item.key === entry.source.key) ?? entry.source;
     }
     return scope;
@@ -458,6 +447,22 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         const row = source.inventory ? c.inventory.find(item => (item as { instanceId?: string }).instanceId === source.key) : undefined;
         if (!row || row.qty < amount) throw new Blocked('None left');
         row.qty -= amount;
+        changed();
+        return;
+      }
+      case 'replaceAncestry': {
+        // Task I6: the core-owned ancestry replacement on the rest's copy of the sheet, as v1's rest replaces it.
+        const text = (value: typeof step.ancestry, at: string): string => {
+          if (typeof value === 'string') return value;
+          const result = ruleValue(current().ctx, source, rule, value, at, 'string', event, results);
+          if (!result.ok) fail(result);
+          return (result as { value: string }).value;
+        };
+        const ancestry = text(step.ancestry, `${path}/ancestry`);
+        const feature = text(step.feature, `${path}/feature`);
+        if (!options.ancestries) throw new Error(`${entry.source.name}: the ancestry catalog is not loaded; reopen the rest`);
+        replaceAncestry(options.ancestries, c, ancestry, feature);
+        if (!rule.presentation?.explicitReport) lines.push(`changed ancestry to ${ancestry} - ${feature}`);
         changed();
         return;
       }

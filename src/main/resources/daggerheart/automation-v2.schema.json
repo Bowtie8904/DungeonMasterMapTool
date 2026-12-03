@@ -347,7 +347,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -405,6 +405,7 @@
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
         { "if": { "properties": { "type": { "const": "borrowCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/borrowCardStep" } },
         { "if": { "properties": { "type": { "const": "moveCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/moveCardStep" } },
+        { "if": { "properties": { "type": { "const": "replaceAncestry" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/replaceAncestryStep" } },
         { "if": { "properties": { "type": { "const": "helpAlly" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpAllyStep" } },
         { "if": { "properties": { "type": { "const": "helpDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpDieStep" } },
         { "if": { "properties": { "type": { "const": "helpExperiences" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpExperiencesStep" } },
@@ -1029,6 +1030,12 @@
         { "if": { "properties": { "operation": { "const": "swap" } }, "required": ["operation"] }, "then": { "required": ["prompt"], "not": { "required": ["permanent"] } } },
         { "if": { "required": ["locked"] }, "then": { "required": ["permanent"] } }
       ]
+    },
+    "replaceAncestryStep": {
+      "type": "object", "required": ["type", "ancestry", "feature"], "additionalProperties": false,
+      "properties": { "type": { "const": "replaceAncestry" },
+        "ancestry": { "anyOf": [{ "$ref": "#/$defs/label" }, { "$ref": "#/$defs/expression" }] },
+        "feature": { "anyOf": [{ "$ref": "#/$defs/label" }, { "$ref": "#/$defs/expression" }] } }
     },
     "reportStep": {
       "type": "object", "required": ["type", "text"], "additionalProperties": false,

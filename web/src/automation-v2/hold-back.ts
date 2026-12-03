@@ -17,7 +17,9 @@ const REST_ACTION_FIELDS = new Set(['id', 'label', 'texts', 'timing', 'downtime'
   // Rest benefit fields (RestBenefit) the converter reads as declarations or conditions.
   'rest', 'move', 'bonus', 'condition', 'defaultOn', 'extraMoves', 'reroll',
   // Task RD2: the item a benefit uses up and the Hope it needs as the rest starts (run by the rest dialog).
-  'consumeItem', 'minHope']);
+  'consumeItem', 'minHope',
+  // Task I6: the ancestry choice, whose choices the rest dialog asks before the rest and whose replacement it applies.
+  'ancestryChoice']);
 /** v1 step operations and resources the rest dialog applies (`change`, `applyEffect` of the resting character). */
 const REST_STEP_OPS = new Set(['gain', 'clear', 'mark', 'effect']);
 const REST_STEP_RESOURCES = new Set(['scars', 'permanentHp', 'gold']);

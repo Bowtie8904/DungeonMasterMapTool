@@ -26718,6 +26718,38 @@
      }
     }
    },
+   "shapeshifter": {
+    "/features/name=Change Shape/automation": {
+     "actions": [
+      {
+       "id": "change-ancestry",
+       "label": "Change ancestry and choose a feature",
+       "texts": {
+        "button": "Change ancestry and choose a feature",
+        "chatButton": "Change ancestry and choose a feature",
+        "roll": "Change ancestry and choose a feature"
+       },
+       "timing": "downtime",
+       "ancestryChoice": "ancestry"
+      }
+     ]
+    },
+    "/features/name=Only Skin Deep/automation": {
+     "actions": [
+      {
+       "id": "change-feature",
+       "label": "Choose a different ancestry feature",
+       "texts": {
+        "button": "Choose a different ancestry feature",
+        "chatButton": "Choose a different ancestry feature",
+        "roll": "Choose a different ancestry feature"
+       },
+       "timing": "downtime",
+       "ancestryChoice": "feature"
+      }
+     ]
+    }
+   },
    "vampire": {
     "/features/name=Fangs/automation": {
      "actions": [

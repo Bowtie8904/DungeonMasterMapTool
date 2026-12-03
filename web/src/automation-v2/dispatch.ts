@@ -7,6 +7,7 @@ import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_ITEMS,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
 import { companionAvailable, companionRules } from '../daggerheart/companion';
+import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/ancestry-catalog';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
@@ -411,6 +412,8 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   createId?: RuntimeContext['createId'];
   /** The party `selectTargets` offers; members also given in `actors` are offered with their snapshot. */
   party?: RuntimeContext['party'];
+  /** Task I6: the served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
+  ancestries?: readonly AncestryCatalogEntry[];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
   return contextFor(c, sheetActor(c, actor), options);
@@ -434,7 +437,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
   return {
     actor,
     character: { class: c.className, subclass: c.subclass, ancestries: c.ancestry.split(' / ').filter(Boolean),
-      community: c.community },
+      community: c.community, ancestry: c.ancestry, ...c.ancestryFeature !== undefined && { ancestryFeature: c.ancestryFeature } },
     queries: {
       hasFeature: name => hasFeature(c, name),
       hasSheetFeature: name => c.features.some(feature => feature.name === name),
@@ -458,6 +461,11 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       },
       // Task J2: the companion lifecycle's availability and training picks (v1 companionAvailable, hasCompanionTraining).
       companionAvailable: () => companionAvailable(c),
+      // Task I6: the ancestry catalog collections, where the caller supplies the served catalog.
+      ...options.ancestries && {
+        ancestries: () => options.ancestries!.map(entry => entry.name),
+        ancestryFeatures: (ancestry: string) => ancestryFeatureNames(options.ancestries!, ancestry),
+      },
       effectParam: (key, name) => {
         // The first held effect with the key (its name without one), as hasEffect reads it.
         const held = c.effects.find(effect => {

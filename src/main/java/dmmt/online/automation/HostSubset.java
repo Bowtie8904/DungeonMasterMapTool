@@ -35,8 +35,11 @@ public final class HostSubset {
             "hasFeature", "hasSheetFeature", "hasEffect", "hasCard", "inLoadout", "equipped", "weaponDie", "loadoutCount", "cardCount",
             "track", "resource", "entityStat", "optionTag", "hasPool", "hasEffectTag", "weaponName", "weaponRange",
             "companionAvailable", "companionTraining", "effectState", "effectParam");
-    /** Functions of evaluate.ts outside the subset (none since task R2). */
-    public static final List<String> EXCLUDED_FUNCTIONS = List.of();
+    /**
+     * Functions of evaluate.ts outside the subset: task I6's ancestry catalog collections, which only the sheet's choices read (the
+     * host holds no served-catalog query in its evaluator).
+     */
+    public static final List<String> EXCLUDED_FUNCTIONS = List.of("ancestries", "ancestryFeatures");
     /** Operators of evaluate.ts; all are in the subset. */
     public static final List<String> OPERATORS = List.of("!", "unary -", "unary +", "&&", "||", "==", "!=", "+", "-", "*",
             "/", "%", "<", "<=", ">", ">=", "?:");

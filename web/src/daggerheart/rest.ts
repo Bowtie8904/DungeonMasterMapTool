@@ -280,7 +280,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   };
   /** Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order). */
   const runV2Move = (p: RestPick, v2Move: V2RestRule): void => {
-    const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false, answers: p.choices });
+    const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false, answers: p.choices, ancestries: o.ancestries });
     if (line === null) throw new Error('Downtime move no longer available');
     lines.push(line);
     if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
@@ -446,6 +446,15 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   for (const choice of ended) v2Run(choice, restEvent(), true);
   syncDerived(c);
   return { lines, dice: rolledDice };
+}
+
+/**
+ * Task I6: whether the rest changed the character's ancestry (a Shapeshifter downtime move). Such a rest is committed through the
+ * host's rest request, which checks it as a save and refuses it visibly in the dialog (for example for a character that is not a
+ * testing character), instead of a background sheet save that would leave the refused change on the open sheet.
+ */
+export function restChangesAncestry(before: CharacterSheet, after: CharacterSheet): boolean {
+  return before.ancestry !== after.ancestry || before.ancestryFeature !== after.ancestryFeature;
 }
 
 /** One chat message; the host clips chat text at 1000 characters, so keep it compact. */

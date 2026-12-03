@@ -293,6 +293,16 @@ Adrenaline: `actor.tracks.hp.marked >= 1`), offer the ally the helper's Experien
 Tactician) or give both characters Evasion once per counter use (`{ "type": "helpEvasion", "amount": 1, "counter": "source" }`,
 Love Guard; the armor's own help action marks its use `"deferred": true`, since the Evasion spends it).
 
+A change of the character's ancestry (Shapeshifter's Change Shape) is an action rule, and with `"timing": "downtime"` a downtime
+move, that chooses from the served ancestry catalog and ends in `replaceAncestry`: a `choose` with
+`"optionsFrom": { "collection": { "expr": "ancestries()" }, "item": "a", "id": { "expr": "locals.a" }, "label": { "expr": "locals.a" } }`,
+a `choose` of `ancestryFeatures(coalesce(first(results.ancestry), ""))` (the features a character may keep of that ancestry) and
+`{ "type": "replaceAncestry", "ancestry": { "expr": "coalesce(first(results.ancestry), \"\")" }, "feature": { "expr": "coalesce(first(results.feature), \"\")" } }`.
+The character then keeps only that feature of the new ancestry (its heritage rows, HP/Stress/Evasion creation grants and the effects
+of the features it lost change as they do at creation). `character.ancestry` and `character.ancestryFeature` (absent while every
+feature is kept) read the current choice (Only Skin Deep offers the other features of `character.ancestry`). The rest dialog asks a
+downtime move's choices before the rest.
+
 An incoming-damage mitigation option is a `damage.before` rule; the Take damage dialog reads its steps as declarations and
 resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate Minor damage"):
 

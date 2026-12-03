@@ -3561,6 +3561,73 @@ class OnlineSessionServerTest {
         assertEquals(900003, entity.path("stats").path("hp").asInt());
     }
 
+    /**
+     * Task I6: Shapeshifter's Change Shape commits through the automation batch (the browser's v2 run, pinned in
+     * i6-ancestry-batches.json): the host replaces the ancestry from its served catalog as v1's replaceAncestry does, and the
+     * replaced ancestry survives a hydrate-then-save of the sheet. A plain save that changes the ancestry (v1's sheet path) is still
+     * refused for a character that is not a testing character, as before.
+     */
+    @Test
+    void shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("shifter").name("Shifter").ownerId(playerId()).build());
+        JsonNode scenario = MAPPER.readTree(MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/i6-ancestry-batches.json")
+                .toFile()).get(0).toString().replace("\"ACTOR\"", "\"shifter\""));
+        store.saveSheet(campaign.getId(), "shifter", scenario.path("start").toString());
+        String cookie = cookie();
+        var committed = automationBatchHttp(cookie, (ObjectNode) scenario.path("request").deepCopy());
+        assertEquals(200, committed.statusCode(), committed.body());
+        JsonNode stored = MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter"));
+        JsonNode expected = scenario.path("expected");
+        for (String field : List.of("ancestry", "ancestryFeature", "hp", "stress", "evasion"))
+            assertEquals(expected.path(field), stored.path(field), field);
+        List<String> rows = new ArrayList<>();
+        for (JsonNode row : stored.path("heritage")) rows.add(row.path("source").asText() + ": " + row.path("name").asText());
+        List<String> v1Rows = new ArrayList<>();
+        for (JsonNode row : expected.path("heritage")) v1Rows.add(row.path("source").asText() + ": " + row.path("name").asText());
+        assertEquals(v1Rows, rows);
+        // A stale replay (the ancestry the run read is gone) changes nothing.
+        var stale = automationBatchHttp(cookie, (ObjectNode) scenario.path("request").deepCopy());
+        assertEquals(409, stale.statusCode(), stale.body());
+
+        // Hydrate, then save the sheet unchanged: the replaced ancestry and its rows are kept.
+        URI uri = URI.create("http://localhost:" + port + "/api/sheet/shifter");
+        JsonNode loaded = MAPPER.readTree(sheetRead(cookie, "shifter").body());
+        ObjectNode sheet = (ObjectNode) loaded.path("sheet").deepCopy();
+        assertEquals("Giant", sheet.path("ancestry").asText());
+        var save = HttpRequest.newBuilder(uri).header("Cookie", cookie).header("Content-Type", "application/json")
+                .header("If-Match", loaded.path("version").asText());
+        var saved = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, saved.statusCode(), saved.body());
+        JsonNode resaved = MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter"));
+        for (String field : List.of("ancestry", "ancestryFeature", "hp", "stress", "evasion"))
+            assertEquals(expected.path(field), resaved.path(field), "after a hydrate-then-save: " + field);
+        rows.clear();
+        for (JsonNode row : resaved.path("heritage")) rows.add(row.path("source").asText() + ": " + row.path("name").asText());
+        assertEquals(v1Rows, rows);
+
+        // v1's sheet path changed the ancestry with a plain save, which the save check refuses for a character that is not a testing one.
+        loaded = MAPPER.readTree(sheetRead(cookie, "shifter").body());
+        ObjectNode changed = ((ObjectNode) loaded.path("sheet").deepCopy()).put("ancestry", "Human");
+        var refused = http.send(HttpRequest.newBuilder(uri).header("Cookie", cookie).header("Content-Type", "application/json")
+                .header("If-Match", loaded.path("version").asText()).PUT(HttpRequest.BodyPublishers.ofString(changed.toString())).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, refused.statusCode(), refused.body());
+        assertTrue(refused.body().contains("Free class and heritage changes require a DM-marked testing character."), refused.body());
+
+        // A rest whose downtime move changed the ancestry is committed through the rest request (rest-view.ts restChangesAncestry),
+        // which refuses it visibly for this character and changes nothing.
+        ObjectNode before = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter"));
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", "shifter");
+        ObjectNode rest = request.putObject("rest").put("kind", "long").put("report", "Long rest.");
+        rest.set("sheet", before.deepCopy().put("shortRestsInRow", 0).put("ancestry", "Human"));
+        rest.putArray("picks");
+        var restRefused = featureHttp(cookie, request);
+        assertEquals(400, restRefused.statusCode(), restRefused.body());
+        assertTrue(restRefused.body().contains("Free class and heritage changes require a DM-marked testing character."), restRefused.body());
+        assertEquals(before, MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter")));
+    }
+
     private HttpResponse<String> automationBatchHttp(String cookie, ObjectNode body) throws Exception {
         return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/automation/batch"))
                 .header("Cookie", cookie).header("Content-Type", "application/json")

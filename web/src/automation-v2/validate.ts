@@ -113,6 +113,8 @@ export const COMPANION_CONTEXT = 'companion and companionTraining must be direct
 export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
 export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
+/** Task I6: the core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
+export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
 /** Task K8: where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
@@ -219,7 +221,7 @@ function scopeFor(declared: Declarations, parameters: Record<string, ValueType>,
     state: { object: Object.fromEntries(declared.states) },
     entities: { object: Object.fromEntries([...declared.entities.keys()].map(kind => [kind, { array: 'entity' as const, maxItems: 1000 }])) },
     modes: { object: Object.fromEntries([...declared.modes].map(group => [group, 'string' as const])) },
-    character: { object: { class: 'string', subclass: 'string', ancestries: { array: 'string', maxItems: 2 }, community: 'string' } },
+    character: { object: { class: 'string', subclass: 'string', ancestries: { array: 'string', maxItems: 2 }, community: 'string', ancestry: 'string', ancestryFeature: { optional: 'string' } } },
     params: { object: parameters }, results: { object: {} }, locals: { object: {} },
   };
   if (trigger?.type === 'roll') scope.event = { object: { roll: trigger.phase === 'before' ? ROLL_CONTEXT : 'roll' } };
@@ -956,6 +958,7 @@ class Validator {
       reject(path, 'context', 'repostRoll requires an after-roll trigger');
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
+    if (step.type === 'replaceAncestry' && trigger.type !== 'action') reject(path, 'context', REPLACE_ANCESTRY_CONTEXT);
     if (step.type === 'helpAlly' && trigger.type !== 'action') reject(path, 'context', HELP_ALLY_CONTEXT);
     if (step.type === 'transform' && trigger.type !== 'action') reject(path, 'context', TRANSFORM_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))
@@ -1604,6 +1607,11 @@ class Validator {
         case 'report': this.substitutions(step.values ?? {}, step.text, `${at}/text`, at, context, ['source']); break;
         // Task J4: a card move binds the card that went to the vault.
         case 'moveCard': output = MOVED_CARD; break;
+        // Task I6: the ancestry (possibly a mixed "A / B") and the one feature of it the character keeps.
+        case 'replaceAncestry':
+          this.value(step.ancestry, `${at}/ancestry`, context, 'string');
+          this.value(step.feature, `${at}/feature`, context, 'string');
+          break;
       }
       if ('as' in step && step.as) {
         if (!output) reject(`${at}/as`, 'output', 'This operation does not return a value');

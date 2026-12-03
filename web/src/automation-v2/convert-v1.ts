@@ -653,6 +653,11 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((action, i) => {
         if (kind === 'trigger' && isObject(action) && action.advanceEffect !== undefined && action.advanceEffect !== this.effectContext?.name) return;
         if (this.runEnders.some(entry => entry.trigger === action)) return;
+        // Task I6: an ancestry choice is a sheet action and, with downtime timing, a downtime move of its own.
+        if (kind === 'action' && isObject(action) && action.ancestryChoice !== undefined) {
+          result.rules.push(...this.ancestryChoiceAction(action, `${path}/${key}/${i}`));
+          return;
+        }
         result.rules.push(this.action(action, `${path}/${key}/${i}`, kind));
         if (kind === 'option' && isObject(action) && action.effect !== undefined) {
           const applied = [...result.rules[result.rules.length - 1].steps].reverse().find(step => step.type === 'applyEffect');
@@ -2638,6 +2643,45 @@ class SourceConverter {
    * with a `helpAlly` step; `helpAlly.description` (shown nowhere by v1) is kept as the rule's description. A source with
    * `helpAllyEvasion` defers the source use (the host spends it when it gives the Evasion, as v1 marks the armor use then).
    */
+  /**
+   * Task I6: v1 `ancestryChoice` (Shapeshifter). v1's sheet button (offered whatever the action's timing, as `actionBlocker` exempts
+   * it) and its rest move (downtime timing only) ask an ancestry and one of its features (`ancestry`), or another feature of the
+   * current ancestry (`feature`), and replace the ancestry keeping that feature (rules.ts `replaceAncestry`). v2: `choose` steps over
+   * the ancestry catalog collections (`ancestries()`, `ancestryFeatures()`), the core-owned `replaceAncestry` step and v1's sheet
+   * line "Used a downtime move: <ancestry> - <feature>" (`explicitReport`), as a sheet action rule and, with downtime timing, the
+   * same steps as a downtime rule `<id>-downtime`. v1's sheet ignores every other action field while its rest runs them, so they reject.
+   */
+  private ancestryChoiceAction(value: LegacyObject, path: string): Rule[] {
+    const { ancestryChoice, timing, ...rest } = value;
+    for (const key of Object.keys(rest))
+      if (!['id', 'label', 'description', 'texts'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1's sheet replaces the ancestry and ignores ${key}, which its rest runs; remove it`);
+    const choice = oneOf(ancestryChoice, ['ancestry', 'feature'], `${path}/ancestryChoice`);
+    const when = timing === undefined ? 'action' : oneOf(timing, ['action', 'downtime', 'rest'], `${path}/timing`);
+    const sheet = this.action(rest, path, 'action');
+    const chosen = (as: string) => formula(`coalesce(first(results.${as}), "")`);
+    const ancestry = choice === 'ancestry' ? chosen('ancestry') : formula('character.ancestry');
+    const steps: Step[] = [
+      ...choice === 'ancestry' ? [{ type: 'choose' as const, prompt: 'Ancestry', as: 'ancestry', min: 1, max: 1,
+        optionsFrom: { collection: formula('ancestries()'), item: 'ancestry', id: formula('locals.ancestry'), label: formula('locals.ancestry') } }] : [],
+      { type: 'choose', prompt: 'Retained ancestry feature', as: 'feature', min: 1, max: 1,
+        optionsFrom: { collection: formula(`ancestryFeatures(${ancestry.expr})`), item: 'feature', id: formula('locals.feature'),
+          label: formula('locals.feature'),
+          // v1's Only Skin Deep offers the features of the current ancestry but the one the character keeps.
+          ...choice === 'feature' && { condition: formula('locals.feature != coalesce(character.ancestryFeature, "")') } } },
+      { type: 'replaceAncestry', ancestry, feature: chosen('feature') },
+      { type: 'report', text: 'Used a downtime move: {ancestry} - {feature}', values: { ancestry, feature: chosen('feature') } },
+    ];
+    const action: Rule = { ...sheet, trigger: { type: 'action', timing: 'action', visibility: 'sheet' }, steps: [...sheet.steps, ...steps],
+      presentation: { ...sheet.presentation, explicitReport: true } };
+    if (when !== 'downtime') return [action];
+    const id = `${sheet.id}-downtime`;
+    if (id.length > 128) reject(`${path}/id`, 'v1-id', 'ID is too long to retain its action namespace in v2');
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate action ID "${id}"`);
+    this.ids.add(id);
+    return [action, { ...structuredClone(action), id, trigger: { type: 'action', timing: 'downtime', visibility: 'sheet' } }];
+  }
+
   private helpAction(value: LegacyObject, path: string): Rule {
     const { helpAlly, sendRoll: _sendRoll, report: _report, steps: _steps, ...rest } = value;
     for (const key of Object.keys(rest))
@@ -2785,7 +2829,10 @@ class SourceConverter {
       // Task RD2: gates, item use and the fields with a named blocker.
       'minHope', 'consumeItem', 'keepItem', 'usesSource', 'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect',
       'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'weaponRange', 'weaponRanges',
-      'chooseAlly', 'castBeforeRest']);
+      'chooseAlly', 'castBeforeRest', 'ancestryChoice']);
+    // Task I6: only a downtime action's move and the sheet button read an ancestry choice; v1's rest ignores a benefit's (inert).
+    if (input.ancestryChoice !== undefined)
+      reject(`${path}/ancestryChoice`, 'v1-ambiguous', 'v1\'s rest neither offers nor runs the ancestry choice of a rest benefit; remove it');
     // Task RD2: the host pays and grants an ally's benefit, and casts a spell before the rest, in v1's rest request; neither fits the
     // rest's run on the resting character's own sheet (named blockers, proposed extensions in docs/AUTOMATION_V2_SCHEMA.md).
     if (input.chooseAlly !== undefined && flag(input.chooseAlly, `${path}/chooseAlly`))
