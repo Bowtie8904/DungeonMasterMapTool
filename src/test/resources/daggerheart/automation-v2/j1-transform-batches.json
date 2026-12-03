@@ -568,6 +568,409 @@
                   {
                     "type": "form",
                     "group": "beastform",
+                    "name": "Armored Sentry",
+                    "tier": 2,
+                    "examples": "Armadillo, Pangolin, Turtle",
+                    "trait": "Strength",
+                    "bonus": 1,
+                    "evasion": 1,
+                    "damage": "d8+2",
+                    "advantages": [
+                      "dig",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Armored Shell",
+                        "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-retract",
+                              "label": "Retract into shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "armor"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Retracted Shell",
+                                    "name": "Retracted Shell",
+                                    "kind": "buff",
+                                    "duration": "manual",
+                                    "stacking": "replaceKey",
+                                    "text": "Leave the shell before performing other actions.",
+                                    "automation": {
+                                      "rules": [
+                                        {
+                                          "id": "mitigation-shell",
+                                          "trigger": {
+                                            "type": "event",
+                                            "event": "damage.before",
+                                            "activation": "automatic"
+                                          },
+                                          "label": "Retracted Shell",
+                                          "steps": [
+                                            {
+                                              "type": "require",
+                                              "when": {
+                                                "expr": "event.damage.type == \"physical\""
+                                              },
+                                              "unavailable": "Physical damage only"
+                                            },
+                                            {
+                                              "type": "adjustDamage",
+                                              "operation": "reduce",
+                                              "amount": {
+                                                "expr": "actor.stats.armorScore"
+                                              }
+                                            }
+                                          ],
+                                          "description": "Leave the shell before performing other actions.",
+                                          "texts": {
+                                            "option": "Stay retracted in your shell"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Retract into shell",
+                                "chatButton": "Retract into shell",
+                                "roll": "Retract into shell"
+                              }
+                            },
+                            {
+                              "id": "action-leave",
+                              "label": "Leave shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "hasEffect(\"Retracted Shell\")"
+                                  },
+                                  "unavailable": "Required effect is not active"
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Retracted Shell"
+                                }
+                              ],
+                              "texts": {
+                                "button": "Leave shell",
+                                "chatButton": "Leave shell",
+                                "roll": "Leave shell"
+                              }
+                            },
+                            {
+                              "id": "mitigation-resist",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Armored Shell resistance",
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "event.damage.type == \"physical\""
+                                  },
+                                  "unavailable": "Physical damage only"
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "halve"
+                                }
+                              ],
+                              "description": "While retracted; leave the shell before other actions.",
+                              "texts": {
+                                "option": "Resist physical damage"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Cannonball",
+                        "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-launch",
+                              "label": "Cannonball (invite ally to throw)",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "amount": 1
+                                }
+                              ],
+                              "texts": {
+                                "button": "Invite ally to throw",
+                                "chatButton": "Cannonball (invite ally to throw)",
+                                "roll": "Cannonball (invite ally to throw)"
+                              },
+                              "invite": {
+                                "rules": [
+                                  "action-launch-claim-agility",
+                                  "action-launch-claim-strength"
+                                ],
+                                "allowSourceOwner": true
+                              }
+                            },
+                            {
+                              "id": "action-second",
+                              "label": "Cannonball: second target",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Hit second target",
+                                "chatButton": "Cannonball: second target",
+                                "roll": "Cannonball: second target"
+                              }
+                            },
+                            {
+                              "id": "action-launch-claim-agility",
+                              "label": "Cannonball: throw with Agility",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Agility",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-launch-claim-strength",
+                              "label": "Cannonball: throw with Strength",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Strength",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
                     "name": "Powerful Beast",
                     "tier": 2,
                     "examples": "Bear, Bull, Moose",
@@ -2675,6 +3078,245 @@
                 ]
               },
               {
+                "name": "Armored Sentry",
+                "tier": 2,
+                "examples": "Armadillo, Pangolin, Turtle",
+                "trait": "Strength",
+                "bonus": 1,
+                "evasion": 1,
+                "damage": "d8+2",
+                "advantages": [
+                  "dig",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Armored Shell",
+                    "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "resist",
+                          "label": "Armored Shell resistance",
+                          "passive": true,
+                          "when": {
+                            "type": "physical"
+                          },
+                          "halve": true,
+                          "texts": {
+                            "option": "Resist physical damage"
+                          },
+                          "description": "While retracted; leave the shell before other actions."
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "retract",
+                          "label": "Retract into shell",
+                          "texts": {
+                            "button": "Retract into shell",
+                            "chatButton": "Retract into shell",
+                            "roll": "Retract into shell"
+                          },
+                          "cost": {
+                            "armor": 1
+                          },
+                          "steps": [
+                            {
+                              "op": "effect",
+                              "effect": {
+                                "name": "Retracted Shell",
+                                "kind": "buff",
+                                "text": "Leave the shell before performing other actions.",
+                                "mitigation": [
+                                  {
+                                    "id": "shell",
+                                    "label": "Retracted Shell",
+                                    "passive": true,
+                                    "when": {
+                                      "type": "physical"
+                                    },
+                                    "reduce": "@armorscore",
+                                    "texts": {
+                                      "option": "Stay retracted in your shell"
+                                    },
+                                    "description": "Leave the shell before performing other actions."
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "leave",
+                          "label": "Leave shell",
+                          "texts": {
+                            "button": "Leave shell",
+                            "chatButton": "Leave shell",
+                            "roll": "Leave shell"
+                          },
+                          "requiresEffect": "Retracted Shell",
+                          "endEffect": "Retracted Shell"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Cannonball",
+                    "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                    "automation": {
+                      "actions": [
+                        {
+                          "id": "launch",
+                          "label": "Cannonball (invite ally to throw)",
+                          "texts": {
+                            "button": "Invite ally to throw",
+                            "chatButton": "Cannonball (invite ally to throw)",
+                            "roll": "Cannonball (invite ally to throw)"
+                          },
+                          "cost": {
+                            "stress": 1
+                          },
+                          "allowSourceOwner": true,
+                          "chatBenefits": [
+                            {
+                              "id": "agility",
+                              "label": "Cannonball: throw with Agility",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Agility",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "strength",
+                              "label": "Cannonball: throw with Strength",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Strength",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "second",
+                          "label": "Cannonball: second target",
+                          "texts": {
+                            "button": "Hit second target",
+                            "chatButton": "Cannonball: second target",
+                            "roll": "Cannonball: second target"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "report": {
+                            "text": "A second adversary within Very Close range of the first takes half the first target's damage."
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
                 "name": "Powerful Beast",
                 "tier": 2,
                 "examples": "Bear, Bull, Moose",
@@ -4100,6 +4742,409 @@
                                 "chatButton": "Webslinger",
                                 "roll": "Webslinger"
                               }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Armored Sentry",
+                    "tier": 2,
+                    "examples": "Armadillo, Pangolin, Turtle",
+                    "trait": "Strength",
+                    "bonus": 1,
+                    "evasion": 1,
+                    "damage": "d8+2",
+                    "advantages": [
+                      "dig",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Armored Shell",
+                        "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-retract",
+                              "label": "Retract into shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "armor"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Retracted Shell",
+                                    "name": "Retracted Shell",
+                                    "kind": "buff",
+                                    "duration": "manual",
+                                    "stacking": "replaceKey",
+                                    "text": "Leave the shell before performing other actions.",
+                                    "automation": {
+                                      "rules": [
+                                        {
+                                          "id": "mitigation-shell",
+                                          "trigger": {
+                                            "type": "event",
+                                            "event": "damage.before",
+                                            "activation": "automatic"
+                                          },
+                                          "label": "Retracted Shell",
+                                          "steps": [
+                                            {
+                                              "type": "require",
+                                              "when": {
+                                                "expr": "event.damage.type == \"physical\""
+                                              },
+                                              "unavailable": "Physical damage only"
+                                            },
+                                            {
+                                              "type": "adjustDamage",
+                                              "operation": "reduce",
+                                              "amount": {
+                                                "expr": "actor.stats.armorScore"
+                                              }
+                                            }
+                                          ],
+                                          "description": "Leave the shell before performing other actions.",
+                                          "texts": {
+                                            "option": "Stay retracted in your shell"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Retract into shell",
+                                "chatButton": "Retract into shell",
+                                "roll": "Retract into shell"
+                              }
+                            },
+                            {
+                              "id": "action-leave",
+                              "label": "Leave shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "hasEffect(\"Retracted Shell\")"
+                                  },
+                                  "unavailable": "Required effect is not active"
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Retracted Shell"
+                                }
+                              ],
+                              "texts": {
+                                "button": "Leave shell",
+                                "chatButton": "Leave shell",
+                                "roll": "Leave shell"
+                              }
+                            },
+                            {
+                              "id": "mitigation-resist",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Armored Shell resistance",
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "event.damage.type == \"physical\""
+                                  },
+                                  "unavailable": "Physical damage only"
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "halve"
+                                }
+                              ],
+                              "description": "While retracted; leave the shell before other actions.",
+                              "texts": {
+                                "option": "Resist physical damage"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Cannonball",
+                        "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-launch",
+                              "label": "Cannonball (invite ally to throw)",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "amount": 1
+                                }
+                              ],
+                              "texts": {
+                                "button": "Invite ally to throw",
+                                "chatButton": "Cannonball (invite ally to throw)",
+                                "roll": "Cannonball (invite ally to throw)"
+                              },
+                              "invite": {
+                                "rules": [
+                                  "action-launch-claim-agility",
+                                  "action-launch-claim-strength"
+                                ],
+                                "allowSourceOwner": true
+                              }
+                            },
+                            {
+                              "id": "action-second",
+                              "label": "Cannonball: second target",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Hit second target",
+                                "chatButton": "Cannonball: second target",
+                                "roll": "Cannonball: second target"
+                              }
+                            },
+                            {
+                              "id": "action-launch-claim-agility",
+                              "label": "Cannonball: throw with Agility",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Agility",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-launch-claim-strength",
+                              "label": "Cannonball: throw with Strength",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Strength",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
                             }
                           ]
                         }
@@ -6214,6 +7259,245 @@
                 ]
               },
               {
+                "name": "Armored Sentry",
+                "tier": 2,
+                "examples": "Armadillo, Pangolin, Turtle",
+                "trait": "Strength",
+                "bonus": 1,
+                "evasion": 1,
+                "damage": "d8+2",
+                "advantages": [
+                  "dig",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Armored Shell",
+                    "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "resist",
+                          "label": "Armored Shell resistance",
+                          "passive": true,
+                          "when": {
+                            "type": "physical"
+                          },
+                          "halve": true,
+                          "texts": {
+                            "option": "Resist physical damage"
+                          },
+                          "description": "While retracted; leave the shell before other actions."
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "retract",
+                          "label": "Retract into shell",
+                          "texts": {
+                            "button": "Retract into shell",
+                            "chatButton": "Retract into shell",
+                            "roll": "Retract into shell"
+                          },
+                          "cost": {
+                            "armor": 1
+                          },
+                          "steps": [
+                            {
+                              "op": "effect",
+                              "effect": {
+                                "name": "Retracted Shell",
+                                "kind": "buff",
+                                "text": "Leave the shell before performing other actions.",
+                                "mitigation": [
+                                  {
+                                    "id": "shell",
+                                    "label": "Retracted Shell",
+                                    "passive": true,
+                                    "when": {
+                                      "type": "physical"
+                                    },
+                                    "reduce": "@armorscore",
+                                    "texts": {
+                                      "option": "Stay retracted in your shell"
+                                    },
+                                    "description": "Leave the shell before performing other actions."
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "leave",
+                          "label": "Leave shell",
+                          "texts": {
+                            "button": "Leave shell",
+                            "chatButton": "Leave shell",
+                            "roll": "Leave shell"
+                          },
+                          "requiresEffect": "Retracted Shell",
+                          "endEffect": "Retracted Shell"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Cannonball",
+                    "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                    "automation": {
+                      "actions": [
+                        {
+                          "id": "launch",
+                          "label": "Cannonball (invite ally to throw)",
+                          "texts": {
+                            "button": "Invite ally to throw",
+                            "chatButton": "Cannonball (invite ally to throw)",
+                            "roll": "Cannonball (invite ally to throw)"
+                          },
+                          "cost": {
+                            "stress": 1
+                          },
+                          "allowSourceOwner": true,
+                          "chatBenefits": [
+                            {
+                              "id": "agility",
+                              "label": "Cannonball: throw with Agility",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Agility",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "strength",
+                              "label": "Cannonball: throw with Strength",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Strength",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "second",
+                          "label": "Cannonball: second target",
+                          "texts": {
+                            "button": "Hit second target",
+                            "chatButton": "Cannonball: second target",
+                            "roll": "Cannonball: second target"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "report": {
+                            "text": "A second adversary within Very Close range of the first takes half the first target's damage."
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
                 "name": "Powerful Beast",
                 "tier": 2,
                 "examples": "Bear, Bull, Moose",
@@ -7639,6 +8923,409 @@
                                 "chatButton": "Webslinger",
                                 "roll": "Webslinger"
                               }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Armored Sentry",
+                    "tier": 2,
+                    "examples": "Armadillo, Pangolin, Turtle",
+                    "trait": "Strength",
+                    "bonus": 1,
+                    "evasion": 1,
+                    "damage": "d8+2",
+                    "advantages": [
+                      "dig",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Armored Shell",
+                        "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-retract",
+                              "label": "Retract into shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "armor"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Retracted Shell",
+                                    "name": "Retracted Shell",
+                                    "kind": "buff",
+                                    "duration": "manual",
+                                    "stacking": "replaceKey",
+                                    "text": "Leave the shell before performing other actions.",
+                                    "automation": {
+                                      "rules": [
+                                        {
+                                          "id": "mitigation-shell",
+                                          "trigger": {
+                                            "type": "event",
+                                            "event": "damage.before",
+                                            "activation": "automatic"
+                                          },
+                                          "label": "Retracted Shell",
+                                          "steps": [
+                                            {
+                                              "type": "require",
+                                              "when": {
+                                                "expr": "event.damage.type == \"physical\""
+                                              },
+                                              "unavailable": "Physical damage only"
+                                            },
+                                            {
+                                              "type": "adjustDamage",
+                                              "operation": "reduce",
+                                              "amount": {
+                                                "expr": "actor.stats.armorScore"
+                                              }
+                                            }
+                                          ],
+                                          "description": "Leave the shell before performing other actions.",
+                                          "texts": {
+                                            "option": "Stay retracted in your shell"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Retract into shell",
+                                "chatButton": "Retract into shell",
+                                "roll": "Retract into shell"
+                              }
+                            },
+                            {
+                              "id": "action-leave",
+                              "label": "Leave shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "hasEffect(\"Retracted Shell\")"
+                                  },
+                                  "unavailable": "Required effect is not active"
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Retracted Shell"
+                                }
+                              ],
+                              "texts": {
+                                "button": "Leave shell",
+                                "chatButton": "Leave shell",
+                                "roll": "Leave shell"
+                              }
+                            },
+                            {
+                              "id": "mitigation-resist",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Armored Shell resistance",
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "event.damage.type == \"physical\""
+                                  },
+                                  "unavailable": "Physical damage only"
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "halve"
+                                }
+                              ],
+                              "description": "While retracted; leave the shell before other actions.",
+                              "texts": {
+                                "option": "Resist physical damage"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Cannonball",
+                        "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-launch",
+                              "label": "Cannonball (invite ally to throw)",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "amount": 1
+                                }
+                              ],
+                              "texts": {
+                                "button": "Invite ally to throw",
+                                "chatButton": "Cannonball (invite ally to throw)",
+                                "roll": "Cannonball (invite ally to throw)"
+                              },
+                              "invite": {
+                                "rules": [
+                                  "action-launch-claim-agility",
+                                  "action-launch-claim-strength"
+                                ],
+                                "allowSourceOwner": true
+                              }
+                            },
+                            {
+                              "id": "action-second",
+                              "label": "Cannonball: second target",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Hit second target",
+                                "chatButton": "Cannonball: second target",
+                                "roll": "Cannonball: second target"
+                              }
+                            },
+                            {
+                              "id": "action-launch-claim-agility",
+                              "label": "Cannonball: throw with Agility",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Agility",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-launch-claim-strength",
+                              "label": "Cannonball: throw with Strength",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Strength",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
                             }
                           ]
                         }
@@ -9695,6 +11382,245 @@
                 ]
               },
               {
+                "name": "Armored Sentry",
+                "tier": 2,
+                "examples": "Armadillo, Pangolin, Turtle",
+                "trait": "Strength",
+                "bonus": 1,
+                "evasion": 1,
+                "damage": "d8+2",
+                "advantages": [
+                  "dig",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Armored Shell",
+                    "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "resist",
+                          "label": "Armored Shell resistance",
+                          "passive": true,
+                          "when": {
+                            "type": "physical"
+                          },
+                          "halve": true,
+                          "texts": {
+                            "option": "Resist physical damage"
+                          },
+                          "description": "While retracted; leave the shell before other actions."
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "retract",
+                          "label": "Retract into shell",
+                          "texts": {
+                            "button": "Retract into shell",
+                            "chatButton": "Retract into shell",
+                            "roll": "Retract into shell"
+                          },
+                          "cost": {
+                            "armor": 1
+                          },
+                          "steps": [
+                            {
+                              "op": "effect",
+                              "effect": {
+                                "name": "Retracted Shell",
+                                "kind": "buff",
+                                "text": "Leave the shell before performing other actions.",
+                                "mitigation": [
+                                  {
+                                    "id": "shell",
+                                    "label": "Retracted Shell",
+                                    "passive": true,
+                                    "when": {
+                                      "type": "physical"
+                                    },
+                                    "reduce": "@armorscore",
+                                    "texts": {
+                                      "option": "Stay retracted in your shell"
+                                    },
+                                    "description": "Leave the shell before performing other actions."
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "leave",
+                          "label": "Leave shell",
+                          "texts": {
+                            "button": "Leave shell",
+                            "chatButton": "Leave shell",
+                            "roll": "Leave shell"
+                          },
+                          "requiresEffect": "Retracted Shell",
+                          "endEffect": "Retracted Shell"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Cannonball",
+                    "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                    "automation": {
+                      "actions": [
+                        {
+                          "id": "launch",
+                          "label": "Cannonball (invite ally to throw)",
+                          "texts": {
+                            "button": "Invite ally to throw",
+                            "chatButton": "Cannonball (invite ally to throw)",
+                            "roll": "Cannonball (invite ally to throw)"
+                          },
+                          "cost": {
+                            "stress": 1
+                          },
+                          "allowSourceOwner": true,
+                          "chatBenefits": [
+                            {
+                              "id": "agility",
+                              "label": "Cannonball: throw with Agility",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Agility",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "strength",
+                              "label": "Cannonball: throw with Strength",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Strength",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "second",
+                          "label": "Cannonball: second target",
+                          "texts": {
+                            "button": "Hit second target",
+                            "chatButton": "Cannonball: second target",
+                            "roll": "Cannonball: second target"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "report": {
+                            "text": "A second adversary within Very Close range of the first takes half the first target's damage."
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
                 "name": "Powerful Beast",
                 "tier": 2,
                 "examples": "Bear, Bull, Moose",
@@ -11147,6 +13073,409 @@
                                 "chatButton": "Webslinger",
                                 "roll": "Webslinger"
                               }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Armored Sentry",
+                    "tier": 2,
+                    "examples": "Armadillo, Pangolin, Turtle",
+                    "trait": "Strength",
+                    "bonus": 1,
+                    "evasion": 1,
+                    "damage": "d8+2",
+                    "advantages": [
+                      "dig",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Armored Shell",
+                        "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-retract",
+                              "label": "Retract into shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "armor"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Retracted Shell",
+                                    "name": "Retracted Shell",
+                                    "kind": "buff",
+                                    "duration": "manual",
+                                    "stacking": "replaceKey",
+                                    "text": "Leave the shell before performing other actions.",
+                                    "automation": {
+                                      "rules": [
+                                        {
+                                          "id": "mitigation-shell",
+                                          "trigger": {
+                                            "type": "event",
+                                            "event": "damage.before",
+                                            "activation": "automatic"
+                                          },
+                                          "label": "Retracted Shell",
+                                          "steps": [
+                                            {
+                                              "type": "require",
+                                              "when": {
+                                                "expr": "event.damage.type == \"physical\""
+                                              },
+                                              "unavailable": "Physical damage only"
+                                            },
+                                            {
+                                              "type": "adjustDamage",
+                                              "operation": "reduce",
+                                              "amount": {
+                                                "expr": "actor.stats.armorScore"
+                                              }
+                                            }
+                                          ],
+                                          "description": "Leave the shell before performing other actions.",
+                                          "texts": {
+                                            "option": "Stay retracted in your shell"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Retract into shell",
+                                "chatButton": "Retract into shell",
+                                "roll": "Retract into shell"
+                              }
+                            },
+                            {
+                              "id": "action-leave",
+                              "label": "Leave shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "hasEffect(\"Retracted Shell\")"
+                                  },
+                                  "unavailable": "Required effect is not active"
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Retracted Shell"
+                                }
+                              ],
+                              "texts": {
+                                "button": "Leave shell",
+                                "chatButton": "Leave shell",
+                                "roll": "Leave shell"
+                              }
+                            },
+                            {
+                              "id": "mitigation-resist",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Armored Shell resistance",
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "event.damage.type == \"physical\""
+                                  },
+                                  "unavailable": "Physical damage only"
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "halve"
+                                }
+                              ],
+                              "description": "While retracted; leave the shell before other actions.",
+                              "texts": {
+                                "option": "Resist physical damage"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Cannonball",
+                        "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-launch",
+                              "label": "Cannonball (invite ally to throw)",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "amount": 1
+                                }
+                              ],
+                              "texts": {
+                                "button": "Invite ally to throw",
+                                "chatButton": "Cannonball (invite ally to throw)",
+                                "roll": "Cannonball (invite ally to throw)"
+                              },
+                              "invite": {
+                                "rules": [
+                                  "action-launch-claim-agility",
+                                  "action-launch-claim-strength"
+                                ],
+                                "allowSourceOwner": true
+                              }
+                            },
+                            {
+                              "id": "action-second",
+                              "label": "Cannonball: second target",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Hit second target",
+                                "chatButton": "Cannonball: second target",
+                                "roll": "Cannonball: second target"
+                              }
+                            },
+                            {
+                              "id": "action-launch-claim-agility",
+                              "label": "Cannonball: throw with Agility",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Agility",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-launch-claim-strength",
+                              "label": "Cannonball: throw with Strength",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Strength",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
                             }
                           ]
                         }
@@ -13257,6 +15586,245 @@
                 ]
               },
               {
+                "name": "Armored Sentry",
+                "tier": 2,
+                "examples": "Armadillo, Pangolin, Turtle",
+                "trait": "Strength",
+                "bonus": 1,
+                "evasion": 1,
+                "damage": "d8+2",
+                "advantages": [
+                  "dig",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Armored Shell",
+                    "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "resist",
+                          "label": "Armored Shell resistance",
+                          "passive": true,
+                          "when": {
+                            "type": "physical"
+                          },
+                          "halve": true,
+                          "texts": {
+                            "option": "Resist physical damage"
+                          },
+                          "description": "While retracted; leave the shell before other actions."
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "retract",
+                          "label": "Retract into shell",
+                          "texts": {
+                            "button": "Retract into shell",
+                            "chatButton": "Retract into shell",
+                            "roll": "Retract into shell"
+                          },
+                          "cost": {
+                            "armor": 1
+                          },
+                          "steps": [
+                            {
+                              "op": "effect",
+                              "effect": {
+                                "name": "Retracted Shell",
+                                "kind": "buff",
+                                "text": "Leave the shell before performing other actions.",
+                                "mitigation": [
+                                  {
+                                    "id": "shell",
+                                    "label": "Retracted Shell",
+                                    "passive": true,
+                                    "when": {
+                                      "type": "physical"
+                                    },
+                                    "reduce": "@armorscore",
+                                    "texts": {
+                                      "option": "Stay retracted in your shell"
+                                    },
+                                    "description": "Leave the shell before performing other actions."
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "leave",
+                          "label": "Leave shell",
+                          "texts": {
+                            "button": "Leave shell",
+                            "chatButton": "Leave shell",
+                            "roll": "Leave shell"
+                          },
+                          "requiresEffect": "Retracted Shell",
+                          "endEffect": "Retracted Shell"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Cannonball",
+                    "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                    "automation": {
+                      "actions": [
+                        {
+                          "id": "launch",
+                          "label": "Cannonball (invite ally to throw)",
+                          "texts": {
+                            "button": "Invite ally to throw",
+                            "chatButton": "Cannonball (invite ally to throw)",
+                            "roll": "Cannonball (invite ally to throw)"
+                          },
+                          "cost": {
+                            "stress": 1
+                          },
+                          "allowSourceOwner": true,
+                          "chatBenefits": [
+                            {
+                              "id": "agility",
+                              "label": "Cannonball: throw with Agility",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Agility",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "strength",
+                              "label": "Cannonball: throw with Strength",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Strength",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "second",
+                          "label": "Cannonball: second target",
+                          "texts": {
+                            "button": "Hit second target",
+                            "chatButton": "Cannonball: second target",
+                            "roll": "Cannonball: second target"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "report": {
+                            "text": "A second adversary within Very Close range of the first takes half the first target's damage."
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
                 "name": "Powerful Beast",
                 "tier": 2,
                 "examples": "Bear, Bull, Moose",
@@ -14682,6 +17250,409 @@
                                 "chatButton": "Webslinger",
                                 "roll": "Webslinger"
                               }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "form",
+                    "group": "beastform",
+                    "name": "Armored Sentry",
+                    "tier": 2,
+                    "examples": "Armadillo, Pangolin, Turtle",
+                    "trait": "Strength",
+                    "bonus": 1,
+                    "evasion": 1,
+                    "damage": "d8+2",
+                    "advantages": [
+                      "dig",
+                      "locate",
+                      "protect"
+                    ],
+                    "features": [
+                      {
+                        "name": "Armored Shell",
+                        "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-retract",
+                              "label": "Retract into shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "armor"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Retracted Shell",
+                                    "name": "Retracted Shell",
+                                    "kind": "buff",
+                                    "duration": "manual",
+                                    "stacking": "replaceKey",
+                                    "text": "Leave the shell before performing other actions.",
+                                    "automation": {
+                                      "rules": [
+                                        {
+                                          "id": "mitigation-shell",
+                                          "trigger": {
+                                            "type": "event",
+                                            "event": "damage.before",
+                                            "activation": "automatic"
+                                          },
+                                          "label": "Retracted Shell",
+                                          "steps": [
+                                            {
+                                              "type": "require",
+                                              "when": {
+                                                "expr": "event.damage.type == \"physical\""
+                                              },
+                                              "unavailable": "Physical damage only"
+                                            },
+                                            {
+                                              "type": "adjustDamage",
+                                              "operation": "reduce",
+                                              "amount": {
+                                                "expr": "actor.stats.armorScore"
+                                              }
+                                            }
+                                          ],
+                                          "description": "Leave the shell before performing other actions.",
+                                          "texts": {
+                                            "option": "Stay retracted in your shell"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Retract into shell",
+                                "chatButton": "Retract into shell",
+                                "roll": "Retract into shell"
+                              }
+                            },
+                            {
+                              "id": "action-leave",
+                              "label": "Leave shell",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "hasEffect(\"Retracted Shell\")"
+                                  },
+                                  "unavailable": "Required effect is not active"
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Retracted Shell"
+                                }
+                              ],
+                              "texts": {
+                                "button": "Leave shell",
+                                "chatButton": "Leave shell",
+                                "roll": "Leave shell"
+                              }
+                            },
+                            {
+                              "id": "mitigation-resist",
+                              "trigger": {
+                                "type": "event",
+                                "event": "damage.before",
+                                "activation": "automatic"
+                              },
+                              "label": "Armored Shell resistance",
+                              "steps": [
+                                {
+                                  "type": "require",
+                                  "when": {
+                                    "expr": "event.damage.type == \"physical\""
+                                  },
+                                  "unavailable": "Physical damage only"
+                                },
+                                {
+                                  "type": "adjustDamage",
+                                  "operation": "halve"
+                                }
+                              ],
+                              "description": "While retracted; leave the shell before other actions.",
+                              "texts": {
+                                "option": "Resist physical damage"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "name": "Cannonball",
+                        "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "action-launch",
+                              "label": "Cannonball (invite ally to throw)",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "amount": 1
+                                }
+                              ],
+                              "texts": {
+                                "button": "Invite ally to throw",
+                                "chatButton": "Cannonball (invite ally to throw)",
+                                "roll": "Cannonball (invite ally to throw)"
+                              },
+                              "invite": {
+                                "rules": [
+                                  "action-launch-claim-agility",
+                                  "action-launch-claim-strength"
+                                ],
+                                "allowSourceOwner": true
+                              }
+                            },
+                            {
+                              "id": "action-second",
+                              "label": "Cannonball: second target",
+                              "trigger": {
+                                "type": "action",
+                                "timing": "action",
+                                "visibility": "sheet"
+                              },
+                              "steps": [
+                                {
+                                  "type": "spend",
+                                  "resource": {
+                                    "track": "hope"
+                                  },
+                                  "amount": 1
+                                },
+                                {
+                                  "type": "let",
+                                  "as": "reportAmount",
+                                  "value": 0
+                                },
+                                {
+                                  "type": "report",
+                                  "text": "A second adversary within Very Close range of the first takes half the first target's damage.",
+                                  "values": {
+                                    "amount": {
+                                      "expr": "max(0, results.reportAmount)"
+                                    }
+                                  }
+                                }
+                              ],
+                              "texts": {
+                                "button": "Hit second target",
+                                "chatButton": "Cannonball: second target",
+                                "roll": "Cannonball: second target"
+                              }
+                            },
+                            {
+                              "id": "action-launch-claim-agility",
+                              "label": "Cannonball: throw with Agility",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Agility",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "action-launch-claim-strength",
+                              "label": "Cannonball: throw with Strength",
+                              "trigger": {
+                                "type": "claim",
+                                "exclusive": true,
+                                "opens": {
+                                  "effect": "Cannonball Throw",
+                                  "feature": 0,
+                                  "rule": "action-attack"
+                                }
+                              },
+                              "steps": [
+                                {
+                                  "type": "applyEffect",
+                                  "effect": {
+                                    "key": "Cannonball Throw",
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "duration": "scene",
+                                    "stacking": "replaceSource",
+                                    "features": [
+                                      {
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "action-attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestRoll",
+                                                  "action": "attack",
+                                                  "trait": "Strength",
+                                                  "attack": true,
+                                                  "weapon": "action-damage",
+                                                  "as": "actionRoll"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              }
+                                            },
+                                            {
+                                              "id": "action-damage",
+                                              "label": "Cannonball damage",
+                                              "trigger": {
+                                                "type": "action",
+                                                "timing": "action",
+                                                "visibility": "sheet"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "requestDamage",
+                                                  "dice": {
+                                                    "count": 1,
+                                                    "sides": 12,
+                                                    "bonus": 2
+                                                  },
+                                                  "damageType": "physical"
+                                                },
+                                                {
+                                                  "type": "removeEffect",
+                                                  "key": "Cannonball Throw"
+                                                }
+                                              ],
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "presentation": {
+                                                "noReport": true
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
                             }
                           ]
                         }
@@ -16763,6 +19734,245 @@
                           },
                           "actionRoll": {
                             "trait": "Finesse"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "Armored Sentry",
+                "tier": 2,
+                "examples": "Armadillo, Pangolin, Turtle",
+                "trait": "Strength",
+                "bonus": 1,
+                "evasion": 1,
+                "damage": "d8+2",
+                "advantages": [
+                  "dig",
+                  "locate",
+                  "protect"
+                ],
+                "features": [
+                  {
+                    "name": "Armored Shell",
+                    "text": "Resist physical damage. Mark an Armor Slot to retract; after resistance, reduce physical damage by Armor Score. Leave the shell before other actions.",
+                    "automation": {
+                      "mitigation": [
+                        {
+                          "id": "resist",
+                          "label": "Armored Shell resistance",
+                          "passive": true,
+                          "when": {
+                            "type": "physical"
+                          },
+                          "halve": true,
+                          "texts": {
+                            "option": "Resist physical damage"
+                          },
+                          "description": "While retracted; leave the shell before other actions."
+                        }
+                      ],
+                      "actions": [
+                        {
+                          "id": "retract",
+                          "label": "Retract into shell",
+                          "texts": {
+                            "button": "Retract into shell",
+                            "chatButton": "Retract into shell",
+                            "roll": "Retract into shell"
+                          },
+                          "cost": {
+                            "armor": 1
+                          },
+                          "steps": [
+                            {
+                              "op": "effect",
+                              "effect": {
+                                "name": "Retracted Shell",
+                                "kind": "buff",
+                                "text": "Leave the shell before performing other actions.",
+                                "mitigation": [
+                                  {
+                                    "id": "shell",
+                                    "label": "Retracted Shell",
+                                    "passive": true,
+                                    "when": {
+                                      "type": "physical"
+                                    },
+                                    "reduce": "@armorscore",
+                                    "texts": {
+                                      "option": "Stay retracted in your shell"
+                                    },
+                                    "description": "Leave the shell before performing other actions."
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "leave",
+                          "label": "Leave shell",
+                          "texts": {
+                            "button": "Leave shell",
+                            "chatButton": "Leave shell",
+                            "roll": "Leave shell"
+                          },
+                          "requiresEffect": "Retracted Shell",
+                          "endEffect": "Retracted Shell"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "Cannonball",
+                    "text": "Mark a Stress: an ally throws you at a Close adversary with an Agility or Strength attack, dealing d12+2 physical damage using their Proficiency. Spend a Hope for a second Very Close target taking half damage.",
+                    "automation": {
+                      "actions": [
+                        {
+                          "id": "launch",
+                          "label": "Cannonball (invite ally to throw)",
+                          "texts": {
+                            "button": "Invite ally to throw",
+                            "chatButton": "Cannonball (invite ally to throw)",
+                            "roll": "Cannonball (invite ally to throw)"
+                          },
+                          "cost": {
+                            "stress": 1
+                          },
+                          "allowSourceOwner": true,
+                          "chatBenefits": [
+                            {
+                              "id": "agility",
+                              "label": "Cannonball: throw with Agility",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Agility)",
+                                              "texts": {
+                                                "button": "Throw (Agility)",
+                                                "chatButton": "Cannonball throw (Agility)",
+                                                "roll": "Cannonball throw (Agility)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Agility",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "strength",
+                              "label": "Cannonball: throw with Strength",
+                              "exclusiveClaim": true,
+                              "featureAction": {
+                                "name": "Cannonball Throw",
+                                "id": "attack"
+                              },
+                              "steps": [
+                                {
+                                  "op": "effect",
+                                  "effect": {
+                                    "name": "Cannonball Throw",
+                                    "kind": "buff",
+                                    "until": "scene",
+                                    "features": [
+                                      {
+                                        "source": "Cannonball",
+                                        "name": "Cannonball Throw",
+                                        "text": "Throw your ally at a target within Close range. On success, deal d12+2 physical damage using your Proficiency.",
+                                        "automation": {
+                                          "actions": [
+                                            {
+                                              "id": "attack",
+                                              "label": "Cannonball throw (Strength)",
+                                              "texts": {
+                                                "button": "Throw (Strength)",
+                                                "chatButton": "Cannonball throw (Strength)",
+                                                "roll": "Cannonball throw (Strength)"
+                                              },
+                                              "actionRoll": {
+                                                "trait": "Strength",
+                                                "attack": true
+                                              }
+                                            },
+                                            {
+                                              "id": "damage",
+                                              "label": "Cannonball damage",
+                                              "texts": {
+                                                "button": "Damage",
+                                                "chatButton": "Cannonball damage",
+                                                "roll": "Cannonball damage"
+                                              },
+                                              "damage": {
+                                                "dice": "d12+2",
+                                                "type": "physical"
+                                              },
+                                              "endEffect": "Cannonball Throw"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "second",
+                          "label": "Cannonball: second target",
+                          "texts": {
+                            "button": "Hit second target",
+                            "chatButton": "Cannonball: second target",
+                            "roll": "Cannonball: second target"
+                          },
+                          "cost": {
+                            "hope": 1
+                          },
+                          "report": {
+                            "text": "A second adversary within Very Close range of the first takes half the first target's damage."
                           }
                         }
                       ]

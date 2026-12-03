@@ -103,10 +103,10 @@ describe('G3b2 conversion', () => {
       { type: 'change', operation: 'clear', resource: { track: 'hp' }, amount: 1, as: 'claimedHp' },
       { type: 'require', when: { expr: 'results.claimedHp > 0' }, unavailable: 'There is no recoverable HP to clear. No Stress was marked.' },
       { type: 'spend', resource: { track: 'stress' }, amount: 1 }]);
-    // D2-b: v1 keeps an effect a benefit applies apart from the same effect the source's own action applies.
+    // D2-b (G3x): an effect a benefit and the source's own action both apply converts; a claim's effect is per inviting character.
     const ward = { name: 'Ward', kind: 'buff' };
     expect(reject({ actions: [{ id: 'use', label: 'Use', steps: [{ op: 'effect', effect: ward }],
-      chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'effect', effect: ward }] }] }] })).toThrow(/apart/);
+      chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'effect', effect: ward }] }] }] })).not.toThrow();
     expect(reject({ actions: [{ id: 'use', label: 'Use', allowSourceOwner: true }] })).toThrow(/only beside chatBenefits/);
     expect(reject({ actionBenefits: { 'feat:Rally': [{ id: 'b', label: 'B', steps: [] }] } })).toThrow(/class features/);
     expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { hp: 1 },

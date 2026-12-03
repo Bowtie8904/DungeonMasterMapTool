@@ -304,6 +304,8 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
                 if (outcome.message) host.toast(outcome.message);
                 if (!outcome.claimed) return;
                 if (!claims.claimedBy.includes(host.playerId!)) claims.claimedBy.push(host.playerId!);
+                // Task G3x: the action the claim opens (v1's featureAction) starts on the sheet without holding up this card.
+                if (outcome.open) void outcome.open().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
                 return;
               }
               let amount: number | undefined;

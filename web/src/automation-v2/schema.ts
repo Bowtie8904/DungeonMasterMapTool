@@ -95,9 +95,17 @@ export type Trigger =
    * (`Rule.invite`), and the claimant's sheet runs it for the claimant. `exclusive`: the first claim of the report closes every
    * other one (v1 `exclusiveClaim`); `sourceOnly`: only the character whose rule posted the report may claim it (v1 `sourceOnly`).
    * `invitedBy` (an exact source tag such as `feat:Rally`, v1 `Automation.actionBenefits`) also offers the rule on the reports of
-   * that other source of the same character.
+   * that other source of the same character. `opens` (task G3x, v1 `ChatBenefit.featureAction`): once the claim is applied the
+   * claimant's sheet opens an action rule of a feature the claim's own `applyEffect` granted.
    */
-  | { type: 'claim'; exclusive?: true; sourceOnly?: true; invitedBy?: string };
+  | { type: 'claim'; exclusive?: true; sourceOnly?: true; invitedBy?: string; opens?: ClaimOpens };
+
+/**
+ * The action a claim opens for the claimant once it was applied (task G3x): `effect` is the key of an effect the claim rule applies,
+ * `feature` the index in that effect's `features`, and `rule` an action rule of that feature's automation. The claimant's sheet
+ * runs it as if its row's button was pressed; when the sheet does not hold it (yet), the claimant is told to open it on the sheet.
+ */
+export interface ClaimOpens { effect: string; feature: number; rule: string }
 
 /**
  * The claims a rule's chat report offers (task G3b2, v1 `chatBenefits`): `rules` names claim rules of the same source, in order.

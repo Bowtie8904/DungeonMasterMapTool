@@ -1310,8 +1310,8 @@ from the run's report, which follows the roll (v1 shows them on the roll's own c
 (Bloodbath) clears it first (`change ... as: claimedHp`) and then `require`s that something was cleared, with v1's message "There
 is no recoverable HP to clear. No Stress was marked.", before the spends, so v1's refusal before paying holds; it is rejected when
 the clear is not the benefit's first step, its amount is not a fixed number, or the cost is HP. Rejected: a rule without a report,
-custom resources, `actionBenefits` outside class features, and an effect that both a claim rule and another rule of the source
-apply (v1 keeps them apart: carried item D2-b). `transferStress` converts as below (G3c); `featureAction` stays unconverted.
+custom resources and `actionBenefits` outside class features (an effect both a claim rule and another rule of the source apply converts since G3x).
+`transferStress` converts as below (G3c); `featureAction` converts as `trigger.opens` (G3x, below).
 
 **Changing the inviting character (G3c).** A claim rule's `change` step may carry `target: {expr: "event.claim.source"}` when it
 `mark`s `hp`, `stress` or `armor`, or `gain`s `hope` (a cost or a reward of the inviting character, never a clear, a set, scars,
@@ -1804,7 +1804,7 @@ every `BeastformDef` field; `EffectDef.beastform`, `weapon`, `features`) with **
 did: the backlog's `wildshape-transformation` behavior is a form declaration and a transformation step whose family, label, forms,
 costs and durations are data, and the composed effect is an ordinary effect with three new fields. Nothing is keyed to the Druid,
 Beastform or a feature name in the runtime, the sheet or the host. Floor 846 (844 before J1, after K1): Puddleduck's Fins and the Yeti Coat.
-The Druid class entry converts its Beastform and Evolution features but stays v1 for one category whose features wait on other
+The Druid class entry converts its Beastform and Evolution features (since G3x every category converts; historical:) one category whose features waited on other
 owners (Armored Sentry's Cannonball `featureAction`, G3, and Armored Shell's effect `mitigation`, L). Epic Aquatic Beast converts
 since L2a and Household Friend since K1. Deadly Raptor converts with the Mythic Aerial Hunter form.
 
@@ -2576,8 +2576,8 @@ Vial of Featherfall, Bare Bones, Blood-Touched, Book of Yarrow, Conjure Swarm, F
 Soulweave Cloak and the Two-Faced Aegis Brooch. Stance Fighter (`brawler-martial-artist-foundation`) converts but stays v1
 (`HELD_BACK`): character creation, level-up, the Demiplane import and the known-stance dialog read the stance list from v1
 `stances` only (carried items F2/R1, RD5). The Druid class entry's Retracted Shell converts; the entry stays v1 for Cannonball's
-`featureAction` (G3). Rejuvenation Barrier and Spectral Mist convert their effects' mitigation but stay v1 for the effect a claim
-and the source's own action both apply (carried item D2-b, now owned by G3 in the coverage report).
+`featureAction` (G3, converted by G3x). Rejuvenation Barrier and Spectral Mist convert their effects mitigation (and since G3x the effect a claim
+and the source's own action both apply, carried item D2-b).
 
 **Effect options (`EffectDef.mitigation`).** An effect's options become its own `damage.before` rules (`mitigation-<id>`, the
 converter's `Automation.mitigation` mapping in the effect's source). The dialog reads them from a held v2 instance's `automation`
@@ -3915,8 +3915,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **928/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **931/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
@@ -3934,6 +3934,45 @@ only for selectors no identity mapping covers and for an effect counter shown fo
 ### F3 completion
 
 F3's two open rows, `Automation.unarmedWeapon` and `Automation.criticalMelee`, were delivered by F4 (generated weapons, `rollReward`, critical-only `outgoingDamage`; see the F4 paragraph above). F3's verification found no catalog entry still carrying either field (the coverage test names no entry owned by F), the host reads of `criticalMeleeReward` and the critical Proficiency already go through the P4 accessor, and the F4 browser parity tests (`f4-parity.test.ts`) and host tests (`GeneratedWeaponHostTest`) cover both live. The host's `check`/`advanceEffect` reads stay on the v1 feature-action path only for legacy v1 sheet rows, because no maintained catalog entry carries either field any more; converted sources run through the v2 batch path (R1/R2). The floor sentence below is unchanged: the measured count stays 875/994.
+
+### G3x: remaining claim and feature-action rows
+
+Delivered after G3b2/G3c/G3h: three entries convert (floor **931/994**, 928 before, after RD1): the Druid class entry, Rejuvenation Barrier and
+Spectral Mist.
+
+**`trigger.opens` (v1 `ChatBenefit.featureAction`).** A claim trigger may carry `opens: {effect, feature, rule}`: `effect` is the key of
+an effect the claim rule's own `applyEffect` applies, `feature` the index in that effect's `features` (0-31) and `rule` an action rule
+of that feature's automation that is offered on the sheet (`visibility` not `chat`); the validators (TS `opens`, Java `opens`, shared
+conformance fixtures `G3x: ...`) reject any other reference with code `reference`. Once the claim was applied (`V2Claim.run` resolves
+`claimed` with an `open` callback), the card's button handler starts it without holding up the card: the claimant's sheet takes its
+newest instance of that effect, the nested source `effect:<id>/feature:<index>`, and runs the rule as its row's button does
+(`v2RunAction`), so its action roll, costs and `endEffect` are the feature's own. A sheet that does not hold the effect yet (the
+host's answer is still on its way) shows "<effect> is ready. Open its effect on your sheet to use its action." (v1 said "Cannonball is
+prepared... to make the throw"; the wording is generic). The host does nothing with `opens`: it validates and stores the claim rule
+with the report, as for any claim rule. v1 finds the feature by name among all active features of the sheet; v2 only in the effect the
+benefit applies (Cannonball is the only catalog use). The converter rejects (`v1-reference`) a `featureAction` that names a feature or
+action the benefit's own effect does not grant. A feature's own effects are linked to a Beastform only for its action rules
+(`linkFormFeatures`), never for claim rules, so Cannonball's effect on the ally does not require the ally to hold the form.
+Consequently every Druid Beastform category converts, including Armored Sentry.
+
+**Claim stacking (carried item D2-b).** The converter no longer rejects an effect that both a claim rule and another rule of the source
+apply. A claim's effect is already keyed per inviting character (`sourceKey` `claim:<actor>:<key>`, G3b2), which is exactly v1's
+separation: v1's host removes, before a claim applies an effect, the claimant's effects of that name with the caster's `sourceActorId`
+and an empty source key (the same caster's earlier claim only), the source's own host-run action removes by its own key (`replaceSource`),
+and a browser action or trigger replaces by name (`replaceKey`). So the three stackings need no new primitive: the claim keeps
+`replaceSource`, the own host-run action `replaceSource` with its own key, the browser trigger `replaceKey` (which also removes a
+claimed effect of that name, as `addEffect` does). Tests: `g3x-claims.test.ts` (conversion, runtime operations against v1's
+`addEffect`) and `AutomationBatchG3xTest` (host path: the claim stays beside the claimant's own cast, replaces only the same caster's
+claim, another caster's stays; a skipped removal is a 409). Accepted difference: v1's `addEffect` removes only the first same-named
+effect, v2's `replaceKey` every one of that key.
+
+**Still open (named blockers).** `requestRoll {record}` / `castTokens` / `spentTokenDamage` (Unleash Chaos): not built here; the
+entry is also held by `ResourceDef.session` (rest files, RD1/RD5), so no catalog row would move. Proposed design: a step field
+`requestRoll.record {name: NumberValue}` carried on the roll as tags (`v2record:<name>:<n>`, the transport `v2weapon:` already uses,
+no host change), read by after-roll rules of the same source as the typed `event.roll.recorded.<name>` (names typed from the source's own
+`requestRoll` records in both validators). `unloadedWeapon`: no catalog user, needs a generic weapon block read by both attack
+blockers (unchanged). `RollOption.chatBenefits`/`allowSourceOwner`: v1 never reads them; no catalog user, still rejected. Rows owned
+by G3/D2 that remain `no` are exactly these.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

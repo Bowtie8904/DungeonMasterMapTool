@@ -13,7 +13,7 @@ The same data is the `INVENTORY` table in `web/src/automation-v2/inventory.ts`; 
 | Owner | `A2` for fields the converter already converts; otherwise the backlog task that must finish converting or migrating the field with parity tests (see [AUTOMATION_V2.md](AUTOMATION_V2.md)). `A2 (converted in D2)` marks a field that converts because backlog task D2 delivered it; it is not deferred work for the finished A2 task. |
 | Converts | `yes` when `convert-v1.ts` converts the field losslessly today; `no` otherwise. `unconverted()` and `owningTasks()` in `inventory.ts` list the open fields of a catalog entry and the tasks that own them. |
 
-Totals: 497 fields in 20 interfaces; 474 primitive, 15 handler, 8 core; 438 convert today, 59 do not (owners: G3, I, J, K, L, L2).
+Totals: 497 fields in 20 interfaces; 474 primitive, 15 handler, 8 core; 439 convert today, 58 do not (owners: G3, I, J, K, L, L2).
 
 Nested anonymous object types (for example `Automation.damage` or `ActionDef.selectAmount`) are mapped by their parent property. Map-shaped properties such as `Automation.actionBenefits` (`Record<string, ChatBenefit[]>`) are walked with `*` for the key.
 
@@ -125,7 +125,7 @@ Nested anonymous object types (for example `Automation.damage` or `ActionDef.sel
 | `id` | primitive | rule.id | A2 (converted in G3) | yes | The claim rule ID &lt;inviting rule&gt;-claim-&lt;id&gt; (actionBenefits: claim-&lt;source tag&gt;-&lt;id&gt;), which is also the chat option ID. |
 | `label` | primitive | rule.label | A2 (converted in G3) | yes | The claim button and report title. |
 | `steps` | primitive | trigger:claim + rule.steps | A2 (converted in G3) | yes | Run by the claimant's sheet for the claimant (host effect stacking: replaceSource unless unique). An effect the source's own rules also apply rejects (v1 keeps the two apart). |
-| `featureAction` | primitive | rule.id + expr:source | G3 | no | Source tag featureAction:&lt;key&gt;:&lt;id&gt;; becomes the originating rule reference. Its only catalog user (Cannonball) opens the action of an effect-granted feature (EffectDef.features, I) inside a druid Beastform (J1), so G3b2 left it unconverted. |
+| `featureAction` | primitive | trigger:claim | A2 (converted in G3) | yes | Delivered by G3x: `trigger.opens {effect, feature, rule}` of the claim rule names an action rule of a feature the claim's own `applyEffect` grants (EffectDef.features, J1); the claimant's sheet runs it once the claim was applied, as v1's `bus.featureAction` presses the action's button (a sheet that does not hold the effect yet is told to open it). v1 finds the feature by name among the sheet's active features; v2 only a feature of the effect the benefit applies (the only catalog use, Cannonball). The "make the throw" wording of v1's fallback toast is generic. |
 | `exclusiveClaim` | primitive | trigger:claim | A2 (converted in G3) | yes | trigger.exclusive: the first claim of the report closes the others; the host checks it with the claims (G3b2). |
 
 ## Step

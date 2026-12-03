@@ -3061,10 +3061,20 @@ public final class OnlineSessionServer {
      */
     private SourceAutomation.V2 batchSourceRules(ObjectNode sheet, String key, String name) {
         if (key.startsWith("effect:")) {
+            // Task G3x: a feature an effect grants is the nested source "effect:<id>/feature:<index>" (task J1); its after-roll
+            // rules claim a roll, and its claim rules and invitations are read, like any other v2 source's.
+            int nested = key.indexOf("/feature:");
+            String id = key.substring("effect:".length(), nested < 0 ? key.length() : nested);
             for (JsonNode effect : sheet.path("effects"))
-                if (key.equals("effect:" + effect.path("id").asText())) {
-                    SourceAutomation stored = SourceAutomation.of(effect.path("automation"));
-                    return stored.isV2() ? stored.v2("classes", effect.path("name").asText(name)) : null;
+                if (id.equals(effect.path("id").asText())) {
+                    JsonNode row = effect;
+                    if (nested >= 0) {
+                        try { row = effect.path("features").get(Integer.parseInt(key.substring(nested + "/feature:".length()))); }
+                        catch (NumberFormatException e) { row = null; }
+                        if (row == null) return null;
+                    }
+                    SourceAutomation stored = SourceAutomation.of(row.path("automation"));
+                    return stored.isV2() ? stored.v2("classes", row.path("name").asText(name)) : null;
                 }
             return null;
         }

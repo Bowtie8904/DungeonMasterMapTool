@@ -23,7 +23,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { CANCELLED, runRule, type Operation, type RuntimeContext } from './runtime';
 import type { Automation, Effect, FormStep } from './schema';
 import { actionReport, commitRuns, ruleBlocker, ruleCost } from './surfaces';
-import { composeForm, type TransformChoice, type TransformRequest } from './transform';
+import { composeForm, linkFormFeatures, type TransformChoice, type TransformRequest } from './transform';
 import { validateCatalog } from './validate';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
@@ -39,7 +39,7 @@ const converts = (form: BeastformDef): boolean => {
   try { convertV1Automation({ beastforms: [form] }, 'classes', '/automation'); return true; }
   catch (error) { if (error instanceof CatalogValidationError) return false; throw error; }
 };
-/** The Druid's Beastform categories whose features convert today (Armored Sentry waits on G3 and L). */
+/** The Druid's Beastform categories whose features convert today (all of them since G3x converted Cannonball's featureAction). */
 const forms = v1Beastform.automation!.beastforms!.filter(converts);
 const formNames = (filter: (form: BeastformDef) => boolean) => forms.filter(filter).map(form => form.name);
 
@@ -118,9 +118,10 @@ function expectedEffect(v1: ActiveEffect | ReturnType<typeof buildBeastform>['ef
     = structuredClone(v1) as typeof v1 & { damage?: unknown; id?: string; source?: string };
   const converted = convertV1Effect(rest, false);
   const { generated: _generated, ...ownWeapon } = weapon!;
+  // v1 links what a feature's sheet action applies (Retracted Shell) to the form (`requiresEffect`), which `linkFormFeatures` does.
   return { ...converted, duration, weapon: ownWeapon as Effect['weapon'],
-    features: features!.map(feature => ({ name: feature.name, text: feature.text,
-      ...feature.automation && { automation: convertV1Automation(feature.automation, 'classes', '/automation') } })),
+    features: linkFormFeatures(features!.map(feature => ({ name: feature.name, text: feature.text,
+      ...feature.automation && { automation: convertV1Automation(feature.automation, 'classes', '/automation') } })), converted.key),
     transformation: { label: 'Beastform' } };
 }
 
@@ -170,9 +171,8 @@ describe('J1 conversion', () => {
       expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'x', name, automation }] })).not.toThrow();
   });
 
-  it('keeps the whole Druid class v1 only for the other owners\' fields of one category', () => {
-    expect(v1Beastform.automation!.beastforms!.filter(form => !converts(form)).map(form => form.name))
-      .toEqual(['Armored Sentry']);
+  it('converts every Druid Beastform category (G3x: Cannonball\'s featureAction was the last blocker)', () => {
+    expect(v1Beastform.automation!.beastforms!.filter(form => !converts(form)).map(form => form.name)).toEqual([]);
   });
 
   it('rejects what v1 never reaches beside a transformation, and inert or ambiguous Beastform data', () => {
