@@ -127,11 +127,11 @@ describe('RD4 death-move actions (v1 routeDeathAction)', () => {
 
   it.each(DEATH_ACTIONS.flatMap(item => STATES.filter(state => !state.spent || item.uses).map(state => [item.id, state.name, item, state] as const)))(
     '%s with %s: the same button, blocker and dialog move as v1', async (_id, _state, item, state) => {
-      const v1 = await press(sheet(item, false, state), item.button);
+      // Task M2: the v1 engine is gone; the v2 result, which equalled v1's (task RD4), is pinned as a snapshot.
       const v2 = await press(sheet(item, true, state), item.button);
-      expect(v2).toEqual(v1);
-      expect(v1.disabled).toBe(state.name !== 'every HP marked');
-      if (!v1.disabled) expect(v1.chosen).toBe(item.move);
+      expect(v2).toMatchSnapshot();
+      expect(v2.disabled).toBe(state.name !== 'every HP marked');
+      if (!v2.disabled) expect(v2.chosen).toBe(item.move);
     });
 
   it('converts each v1 death action to a deathMove step of that move, after a deferred use of the source\'s limit', () => {

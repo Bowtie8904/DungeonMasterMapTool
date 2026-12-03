@@ -5,7 +5,7 @@ import { sheetSources, v2Actions } from '../automation-v2/dispatch';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { TRAITS } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
-import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile } from './catalog-loader';
+import { loadCompendiumFile } from './catalog-loader';
 import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { derivedStats, rollBonus, sheetActions, statBreakdown, syncDerived, traitTotal, type Automation } from './engine';
@@ -83,25 +83,23 @@ function routedOnce(c: CharacterSheet) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); invalidateCompendium(); });
 
-describe('live catalog loading (task R1)', () => {
-  it('does not convert maintained catalogs on load, so every category reaches the sheet exactly as the host serves it', async () => {
-    expect(LIVE_ON_LOAD_CONVERSION).toBe(false);
+describe('live catalog loading (tasks R1 and M2)', () => {
+  it('serves the maintained catalogs unchanged, and converts a v1 catalog on load to exactly the maintained v2 sources', async () => {
     serve(Object.fromEntries(CATEGORIES.map(category => [category, live(category)])));
     for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(live(category));
     expect(await loadRulesData()).toEqual(v2Data);
-    // A v1 catalog (external, or the pre-R3 maintained files) is served unchanged too.
+    // A v1 catalog (external, or the pre-R3 maintained files) is converted on load (task M2): every source as R3 wrote it.
     serve(Object.fromEntries(CATEGORIES.map(category => [category, raw(category)])));
-    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(raw(category));
-    expect(await loadRulesData()).toEqual(v1Data);
+    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual({ ...live(category), version: 1 });
+    expect(compendiumProblems('classes')).toEqual([]);
   });
 
-  it('refreshes a saved sheet from the live catalogs exactly as before', async () => {
+  it('refreshes a saved sheet from a v1 catalog as from its on-load conversion', async () => {
     const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
     applyTestingBuild(v1Data, c, { className: 'Guardian', subclass: subclassesOf(v1Data, 'Guardian')[0], stage: 'mastery', level: 7,
       ancestry: v1Data.ancestries[1].name, community: v1Data.communities[2].name, multiclasses: [] });
-    // The pre-R1 refresh: the host's files as they were parsed.
     const before = structuredClone(c);
-    updateCharacterAutomation(before, CATEGORIES.map(raw));
+    updateCharacterAutomation(before, CATEGORIES.map(category => loadCompendiumFile(raw(category), category).file));
     serve(Object.fromEntries(CATEGORIES.map(category => [category, raw(category)])));
     await refreshCharacterAutomation(c);
     expect(c).toEqual(before);
@@ -109,10 +107,10 @@ describe('live catalog loading (task R1)', () => {
 
   it('isolates an invalid v2 source to that source: the category, sheet refresh and Mancer data still load', async () => {
     const bad = { rules: [{ id: 'bad', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: { expr: 'nope.value' } }] }] };
-    const cards = raw('domain-cards');
+    const cards = live('domain-cards');
     const index = cards.entries.findIndex(entry => entry.domain === 'Valor' && entry.level === 1 && !entry.spells);
     cards.entries[index].automation = bad as unknown as Automation;
-    const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, raw(category)]));
+    const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, live(category)]));
     files['domain-cards'] = cards;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     serve(files);
@@ -123,12 +121,12 @@ describe('live catalog loading (task R1)', () => {
       `entry "${cards.entries[index].id}" (${cards.entries[index].name}) /entries/${index}/automation/rules/0/steps/0/value/expr`));
     // The Mancer and import data load; only that card differs from the served files.
     const rules = await loadRulesData();
-    expect(rules).toEqual({ ...v1Data, cards: cards.entries });
+    expect(rules).toEqual({ ...v2Data, cards: cards.entries });
 
     // A saved sheet holding the card refreshes from every category; the card runs in neither runtime and the sheet says why.
     const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
-    applyTestingBuild(v1Data, c, { className: 'Guardian', subclass: subclassesOf(v1Data, 'Guardian')[0], stage: 'mastery', level: 7,
-      ancestry: v1Data.ancestries[1].name, community: v1Data.communities[2].name, multiclasses: [] });
+    applyTestingBuild(v2Data, c, { className: 'Guardian', subclass: subclassesOf(v2Data, 'Guardian')[0], stage: 'mastery', level: 7,
+      ancestry: v2Data.ancestries[1].name, community: v2Data.communities[2].name, multiclasses: [] });
     expect(c.domains).toContain('Valor');
     // The derived values without that card's automation: an invalid source contributes nothing.
     delete c.loadout.find(item => item.name === cards.entries[index].name)!.automation;
@@ -266,7 +264,9 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
   async function sheet() {
     serve({ 'domain-cards': catalog });
     const file = await fetchCompendiumCategory('domain-cards');
-    expect(file).toEqual(catalog);
+    // Task M2: the v1 card is converted on load; the v2 card is served as authored.
+    expect(file.entries[1]).toEqual(v2Card);
+    expect(isV2(file.entries[0].automation)).toBe(true);
     const c = emptyCharacter('Hero');
     c.mancer = { done: true };
     c.hope.on = 3;
@@ -276,13 +276,13 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
     return c;
   }
 
-  it('routes the v2 card to the v2 runtime and the v1 card to the v1 engine, and folds both into the sheet totals', async () => {
+  it('runs the v2 card and the converted v1 card in the v2 runtime, and folds both into the sheet totals', async () => {
     const c = await sheet();
     expect(loadCompendiumFile(catalog, 'domain-cards').sources.map(source => [source.name, source.status, source.route]))
-      .toEqual([['Loud Ward', 'v1', 'v1'], ['Quiet Ward', 'v2', 'v2']]);
-    expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Quiet Ward']);
-    expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Mend']);
-    expect(sheetActions(c.loadout[0].automation).map(action => action.label)).toEqual(['Shout']);
+      .toEqual([['Loud Ward', 'converted', 'v2'], ['Quiet Ward', 'v2', 'v2']]);
+    expect(sheetSources(c).sources.map(source => source.name)).toEqual(['Loud Ward', 'Quiet Ward']);
+    expect(v2Actions(c).actions.map(action => action.rule.label)).toEqual(['Shout', 'Mend']);
+    expect(sheetActions(c.loadout[0].automation)).toEqual([]);
     expect(sheetActions(c.loadout[1].automation)).toEqual([]);
     expect(derivedStats(c).evasion).toBe(c.evasion + 2);
     expect(statBreakdown(c).evasion.filter(row => row.value).map(row => [row.label, row.value, row.problem]))

@@ -55,19 +55,18 @@ describe('v2 card actions render once, where v1 rendered them', () => {
   it('gives a converted Hope feature one spend control: its action row, without the plain Use button', async () => {
     installFakeDom();
     const controls: Record<Version, string[]> = { v1: [], v2: [] };
-    for (const version of ['v1', 'v2'] as const) {
+    for (const version of ['v2'] as Version[]) {
       const root = renderSheetView({ character: hopeSheet(version), onRoll: () => true }) as unknown as FakeElement;
       await settle();
       controls[version] = buttonTexts(featureCard(root)).filter(text => /Square Up|Use|Hope/.test(text));
     }
-    expect(controls.v1).toEqual(['Square Up (3 Hope)']);
-    expect(controls.v2).toEqual(controls.v1);
+    expect(controls.v2).toEqual(['Square Up (3 Hope)']);
   });
 
   it('gives the Hope feature one spend control on the quick-access card too', async () => {
     installFakeDom();
     const controls: Record<Version, string[]> = { v1: [], v2: [] };
-    for (const version of ['v1', 'v2'] as const) {
+    for (const version of ['v2'] as Version[]) {
       const c = hopeSheet(version);
       c.quickAccessFavorites = [favoriteKey('feature', c.features[0])];
       let content: FakeElement | undefined;
@@ -76,8 +75,7 @@ describe('v2 card actions render once, where v1 rendered them', () => {
       await settle();
       controls[version] = buttonTexts(content!).filter(text => /Square Up|Use|Hope/.test(text));
     }
-    expect(controls.v1).toEqual(['Square Up (3 Hope)']);
-    expect(controls.v2).toEqual(controls.v1);
+    expect(controls.v2).toEqual(['Square Up (3 Hope)']);
   });
 
   it('keeps one plain Use button for a Hope feature without actions', async () => {
@@ -93,7 +91,7 @@ describe('v2 card actions render once, where v1 rendered them', () => {
   it('gives a converted Spellcast domain card one Spellcast control: its action, without the prose button', async () => {
     installFakeDom();
     const controls: Record<Version, string[]> = { v1: [], v2: [] };
-    for (const version of ['v1', 'v2'] as const) {
+    for (const version of ['v2'] as Version[]) {
       const root = renderSheetView({ character: spellSheet(version), onRoll: () => true,
         supportsDomainCardAutomation: () => true }) as unknown as FakeElement;
       await settle();
@@ -101,7 +99,6 @@ describe('v2 card actions render once, where v1 rendered them', () => {
       await settle();
       controls[version] = buttonTexts(root).filter(text => /Spellcast|Cast/.test(text));
     }
-    expect(controls.v1).toHaveLength(1);
-    expect(controls.v2).toEqual(controls.v1);
+    expect(controls.v2).toHaveLength(1);
   });
 });

@@ -83,7 +83,7 @@ const withAction = (fields: Record<string, unknown>, extra: Partial<Automation> 
 describe('D2-a gates on sheet actions: disabled with the same message', () => {
   it.each(GATES.flatMap(gate => gate.states.map(state => [gate.name, state.label, gate, state] as const)))('%s: %s', async (_n, _l, gate, state) => {
     const seen: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       installFakeDom();
       const c = sheet(withAction(gate.fields, gate.extra), version, state.apply);
       const ui = render(c);
@@ -94,13 +94,13 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
       expect(button!.disabled, `v${version}`).toBe(state.message !== null);
       if (state.message !== null) expect(button!.title, `v${version}`).toContain(state.message);
     }
-    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0]).toMatchSnapshot();
   });
 
   it('keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes', async () => {
     for (const [hope, message] of [[0, 'Not enough Hope'], [2, 'Not enough free STRESS']] as const) {
       const seen: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         installFakeDom();
         const c = sheet(withAction({ minimumHope: 2, cost: { stress: 3 } }), version, sheetCharacter => {
           sheetCharacter.hope.on = hope === 0 ? 1 : hope; sheetCharacter.stress.slots = 6; sheetCharacter.stress.on = 6;
@@ -111,13 +111,13 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
         seen.push({ disabled: button.disabled, title: button.title });
         expect(button.title).toContain(message);
       }
-      expect(seen[1]).toEqual(seen[0]);
+      expect(seen[0]).toMatchSnapshot();
     }
   });
 
   it('keeps v1 order against a used-up source limit', async () => {
     const seen: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       installFakeDom();
       const auto = { ...withAction({ requiresZeroHope: true }), uses: { max: 1, per: 'longRest' as const } } as Automation;
       const c = sheet(auto, version, sheetCharacter => { sheetCharacter.hope.on = 3; });
@@ -127,13 +127,13 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
       seen.push({ disabled: button.disabled, title: button.title });
       expect(button.title).toContain('Requires zero Hope');
     }
-    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0]).toMatchSnapshot();
   });
 
   it('hides an action whose requiresFeature is only a heritage feature, as v1 reads the sheet feature list alone', async () => {
     for (const where of ['heritage', 'features', 'both'] as const) {
       const seen: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         installFakeDom();
         const c = sheet(withAction({ requiresFeature: 'Lineage' }), version, sheetCharacter => {
           if (where !== 'features') sheetCharacter.heritage = [{ source: 'Ancestry', name: 'Lineage', text: '' }];
@@ -143,7 +143,7 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
         await settle();
         seen.push(ui.root.buttons().some(candidate => candidate.text().startsWith('Use Ward')));
       }
-      expect(seen[1], where).toEqual(seen[0]);
+      expect(seen[0], where).toMatchSnapshot();
       expect(seen[0], where).toBe(where !== 'heritage');
     }
   });
@@ -170,24 +170,24 @@ describe('D2-a gates on roll options', () => {
     // v1 filters most gates out of an option list (no row); the Hope gates leave a disabled row.
     const disables = !gate.hides.includes('option');
     const seen: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { rows } = await optionRows(withOption(gate.fields, gate.extra), version, state.apply);
       seen.push(rows);
       if (state.message === null) expect(rows.map(row => row.disabled)).toEqual([false]);
       else if (disables) expect(rows.map(row => [row.disabled, row.message])).toEqual([[true, state.message]]);
       else expect(rows).toEqual([]);
     }
-    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0]).toMatchSnapshot();
   });
 
   it('shows a Hope-blocked option behind a unpayable Stress cost with the Hope message first', async () => {
     const seen: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { rows } = await optionRows(withOption({ minimumHope: 3, cost: { stress: 9 } }), version, c => { c.hope.on = 1; });
       seen.push(rows);
       expect(rows[0].message).toBe('Not enough Hope');
     }
-    expect(seen[1]).toEqual(seen[0]);
+    expect(seen[0]).toMatchSnapshot();
   });
 });
 
@@ -265,24 +265,24 @@ describe('D2-a gate order against uses and costs', () => {
   it('options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes', async () => {
     for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'No uses left until a rest']] as const) {
       const seen: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(withOption({ minimumHope: 2 }, SOURCE_USES), version, c => { c.hope.on = hope; used(c); });
         seen.push(rows);
         expect(rows[0].message, `v${version}`).toBe(message);
       }
-      expect(seen[1]).toEqual(seen[0]);
+      expect(seen[0]).toMatchSnapshot();
     }
   });
 
   it('options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes', async () => {
     for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'Not enough free STRESS']] as const) {
       const seen: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(withOption({ ...hope === 1 ? { requiresZeroHope: true } : { minimumHope: 2 }, cost: { stress: 9 } }), version, c => { c.hope.on = hope === 1 ? 1 : 3; });
         seen.push(rows);
         expect(rows[0].message, `v${version}`).toBe(hope === 1 ? 'Requires zero Hope' : message);
       }
-      expect(seen[1]).toEqual(seen[0]);
+      expect(seen[0]).toMatchSnapshot();
     }
   });
 

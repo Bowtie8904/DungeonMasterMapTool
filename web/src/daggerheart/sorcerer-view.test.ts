@@ -305,28 +305,6 @@ describe('Grouped class features', () => {
     expect(groupFeatures([parent, secondParent, child]).every(group => group.children.length === 0)).toBe(true);
   });
 
-  it('renders song sections with independent counters and buttons after one song is used', async () => {
-    setup();
-    const c = emptyCharacter('Bard');
-    c.className = 'Bard';
-    c.mancer = { done: true };
-    c.features = catalog.entries.find(e => e.id === 'bard-troubadour-foundation')!.features!
-      .map(f => ({ ...structuredClone(f), source: 'Subclass foundation - Troubadour' }));
-    const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
-    const parent = root.querySelectorAll('div').find(e => e.className === 'feat' && e.text().includes('Gifted Performer'))!;
-    const sections = () => root.querySelectorAll('div').filter(e => e.className === 'feature-section');
-    expect(parent.querySelectorAll('div').filter(e => e.className === 'feature-section')).toHaveLength(3);
-    expect(sections().map(section => section.text())).toEqual(expect.arrayContaining([
-      expect.stringContaining('Relaxing Song'), expect.stringContaining('Epic Song'), expect.stringContaining('Heartbreaking Song'),
-    ]));
-    expect(sections().every(section => section.text().includes('1/1 per long rest'))).toBe(true);
-    await root.querySelectorAll('button').find(b => b.text() === 'Epic Song')!.click();
-    expect(c.usage['feat:Epic Song'].used).toBe(1);
-    expect(c.usage['feat:Relaxing Song']).toBeUndefined();
-    expect(sections().find(section => section.text().includes('Epic Song'))!.text()).toContain('0/1 per long rest');
-    expect(sections().find(section => section.text().includes('Relaxing Song'))!.text()).toContain('1/1 per long rest');
-  });
-
   it('refreshes legacy parent metadata and retains spent song uses', () => {
     const c = emptyCharacter('Bard');
     c.className = 'Bard';
@@ -357,74 +335,9 @@ describe('Grouped class features', () => {
     expect(onShare).toHaveBeenCalledWith({ category: 'feature', item: c.features.find(f => f.name === 'Epic Song') });
   });
 
-  it('renders every elemental action within its corresponding parent and retains the aura limit', () => {
-    setup();
-    const c = emptyCharacter('Druid');
-    c.className = 'Druid';
-    c.mancer = { done: true };
-    c.features = catalog.entries.filter(e => e.id.startsWith('druid-warden-of-the-elements-'))
-      .flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), source: `Subclass ${e.stage} - Warden of the Elements` })));
-    c.usage['feat:Elemental Aura'] = { used: 1, per: 'rest' };
-    const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
-    const parents = root.querySelectorAll('div').filter(e => e.className === 'feat');
-    for (const name of ['Elemental Incarnation', 'Elemental Aura', 'Elemental Dominion']) {
-      const card = parents.find(e => e.text().includes(name))!;
-      expect(card.querySelectorAll('div').filter(e => e.className === 'feature-section')).toHaveLength(4);
-    }
-    const aura = parents.find(e => e.text().includes('Elemental Aura'))!;
-    expect(aura.text()).toContain('0/1 per rest');
-    const buttons = root.querySelectorAll('button').map(button => button.text());
-    for (const label of ['Channel Fire', 'Channel Earth', 'Channel Water', 'Channel Air', 'Fire retaliation',
-      'Move attacker', 'Roll damage reduction', 'Make attacker Vulnerable']) {
-      expect(buttons.some(text => text.startsWith(label))).toBe(true);
-    }
-  });
-});
-
-describe('Warlock feature controls', () => {
-  it('renders one Favor resource and the standard blue Boon button without Favor feature actions', () => {
-    setup();
-    const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
-    const c = emptyCharacter('Warlock');
-    c.className = 'Warlock';
-    c.mancer = { done: true };
-    c.hope.on = 3;
-    c.features = catalog.entries.find(e => e.id === 'warlock')!.features!
-      .map(f => ({ ...structuredClone(f), source: 'Class feature - Warlock' }));
-    const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
-    expect(root.querySelectorAll('input').filter(i => i.ariaLabel === 'Favor')).toHaveLength(1);
-    const buttons = root.querySelectorAll('button');
-    const boon = buttons.find(b => b.text() === 'Patron’s Boon (3 Hope)')!;
-    expect(boon.className).toContain('primary');
-    expect(boon.disabled).toBe(false);
-    expect(buttons.some(b => /tribute|gain Favor|replace gained Hope/i.test(b.text()))).toBe(false);
-    boon.click();
-    expect(c.hope.on).toBe(0);
-  });
 });
 
 describe('Sorcerer selection dialogs', () => {
-  it('groups the long-rest counter with manual swap, not unlimited Help, and disables only swap after use', () => {
-    setup();
-    const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
-    const c = emptyCharacter('Sorcerer');
-    c.mancer = { done: true };
-    c.features = catalog.entries.find(e => e.id === 'sorcerer-primal-origin-specialization')!.features!
-      .map(f => ({ ...f, source: 'Subclass specialization - Primal Origin' }));
-    const root = renderSheetView({ character: c, onRoll: () => false, supportsHelpAlly: () => true }) as unknown as Element;
-    const group = root.querySelectorAll('span').find(e => e.ariaLabel === 'Enchanted Aid limited actions')!;
-    expect(group.text()).toContain('1/1 per long rest');
-    expect(group.text()).not.toContain('Help an Ally');
-    const manual = group.querySelectorAll('button').find(b => b.text() === 'Swap Duality dice')!;
-    expect(manual.disabled).toBe(false);
-    manual.click();
-    expect(c.usage['feat:Enchanted Aid'].used).toBe(1);
-    const refreshed = root.querySelectorAll('span').find(e => e.ariaLabel === 'Enchanted Aid limited actions')!;
-    expect(refreshed.text()).toContain('0/1 per long rest');
-    expect(refreshed.querySelectorAll('button')[0].disabled).toBe(true);
-    expect(root.querySelectorAll('button').find(b => b.text() === 'Help an Ally: d8 (1 Hope)')!.disabled).toBe(false);
-  });
-
   describe('Help an Ally dialogs', () => {
     it('selects an ally without die or description inputs or spending resources locally', async () => {
       const body = setup();

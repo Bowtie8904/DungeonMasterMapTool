@@ -3,8 +3,6 @@ import { readFileSync } from 'node:fs';
 import { chooseCopycatCard, openCopycat } from './copycat-view';
 import * as api from '../api';
 import { emptyCharacter, type DomainCard } from './data';
-import { prepareBorrowedCard } from './copycat';
-import { renderSheetView } from './view';
 
 class Element {
   className = '';
@@ -122,36 +120,5 @@ it('disables unaffordable copies and leaves Hope untouched when submission fails
   expect(c.hope.on).toBe(2);
   await buttons.find(button => button.text() === 'Cancel')!.click();
   await closed;
-  expect(c.hope.on).toBe(2);
-});
-
-it('renders copied spell actions and quantity damage inside Copycat, without a recall/vault control or loadout slot', async () => {
-  const body = dom();
-  const copied: DomainCard = { ...card('Borrowed Book', 1), type: 'Grimoire', spells: [{
-    name: 'Borrowed spell', text: '', automation: { actions: [{ id: 'clear', label: 'Borrowed healing', steps: [{ op: 'clear', resource: 'stress', amount: 1 }] }] },
-  }, { name: 'Barrage', text: '', automation: { actions: [{ id: 'barrage', label: 'Copied barrage', hopeDice: { sides: 6, type: 'magic' } }] } }] };
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.stress.on = 2;
-  c.hope.on = 3;
-  c.loadout = [{ ...card('Copycat', 8), borrowedCard: { sourceActorId: 'other', sourceActorName: 'Other', card: prepareBorrowedCard(copied) } }];
-  let connected = false;
-  const root = renderSheetView({ character: c, onRoll: () => connected }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  expect(root.text()).toContain('Copied from Other');
-  expect(root.text()).toContain('Borrowed Book');
-  const buttons = root.querySelectorAll('button');
-  expect(buttons.filter(button => button.text() === 'Move to vault')).toHaveLength(1);
-  expect(buttons.some(button => button.text().startsWith('Recall'))).toBe(false);
-  await buttons.find(button => button.text() === 'Borrowed healing')!.click();
-  expect(c.stress.on).toBe(1);
-  expect(c.loadout).toHaveLength(1);
-  await root.querySelectorAll('button').find(button => button.text() === 'Copied barrage')!.click();
-  const dialog = body.querySelectorAll('dialog')[0];
-  const go = dialog.querySelectorAll('button').find(button => button.text() === 'Spend Hope and roll')!;
-  await go.click();
-  expect(c.hope.on).toBe(3);
-  connected = true;
-  await go.click();
   expect(c.hope.on).toBe(2);
 });

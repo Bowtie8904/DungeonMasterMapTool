@@ -79,6 +79,18 @@ export interface CatalogSources {
   legacy: LegacySource[];
 }
 
+/**
+ * Task M2: what a sheet row says when its automation is still in the retired version-1 format (it could not be converted on
+ * load). The stored data is kept as it is; the v2 runtime never runs it.
+ */
+export const UNCONVERTED_AUTOMATION = 'Its automation is in the retired version-1 format and could not be converted to v2, so its actions are '
+  + 'unavailable. Re-add it from the compendium, or update its catalog entry.';
+
+/** Whether a source's automation is non-empty version-1 automation (an empty object or no automation carries nothing). */
+export function unconvertedAutomation(automation: unknown): boolean {
+  return isObject(automation) && !Object.hasOwn(automation, 'rules') && Object.keys(automation).length > 0;
+}
+
 /** Rules is a reserved v2 discriminator; an empty object remains a v1 source. */
 export function automationKind(automation: unknown): AutomationKind {
   if (!isObject(automation)) return 'v1';

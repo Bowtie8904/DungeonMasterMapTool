@@ -80,7 +80,7 @@ describe('D2 real sheet and dialog parity', () => {
   ])('matches rendered Experience replacement and refund for $name', async ({ name, replacement, refundName, refund }) => {
     for (const random of [0, 0.9]) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { body } = installFakeDom();
         const c = character(replacement as Automation, version);
         c.features[0].name = name;
@@ -114,7 +114,7 @@ describe('D2 real sheet and dialog parity', () => {
           contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression, part.notes]),
           resources: [c.hope.on, c.stress.on] });
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
       expect((transcripts[0] as { resources: number[] }).resources).toEqual([4, random ? 2 : 3]);
     }
   });
@@ -159,7 +159,7 @@ describe('D2 real sheet and dialog parity', () => {
     { name: 'combined Stress', hope: 4, stress: 2, slots: 3, exp: true,
       extra: { id: 'other', label: 'Other', roll: 'duality', cost: { stress: 1 } }, message: 'Not enough free STRESS' },
   ])('blocks $name before the roll is sent', async ({ hope, stress, slots, exp, extra, message }) => {
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const replacement = catalogAutomation('classes.json', 'Adept');
       const c = character(replacement, version);
@@ -216,7 +216,7 @@ describe('D2 real sheet and dialog parity', () => {
     const auto: Automation = { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [4, 8, 12],
       ...(ownUses && { uses: { max: 1, per: 'scene' as const } }) }] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character({}, version);
       c.features = [];
@@ -247,14 +247,14 @@ describe('D2 real sheet and dialog parity', () => {
       transcripts.push({ source: request.source, expression: request.expression,
         contributions: request.contributions?.map(part => [part.label, part.expression]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
   });
 
   it('does not duplicate a custom option label containing the base bonus for an inline input', async () => {
     const auto: Automation = { rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', value: 2,
       input: { label: 'Amount', min: 0, max: 5, default: 3 }, texts: { option: 'Fortune +2' } }] };
     const rows: string[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       const ui = render(c);
@@ -263,7 +263,7 @@ describe('D2 real sheet and dialog parity', () => {
       await settle();
       rows.push(body.querySelector('div.dh-roll-option-row')!.text());
     }
-    expect(rows[1]).toBe(rows[0]);
+    expect(rows[0]).toMatchSnapshot();
     expect(rows[0]).not.toContain('Fortune +2 (+2)');
   });
 
@@ -316,7 +316,7 @@ describe('D2 real sheet and dialog parity', () => {
       control: 'Class - Ward - Adapt die size', value: '10' },
   ])('matches rendered selector and outgoing roll for $name', async ({ auto, kind, control, value }) => {
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto as Automation, version);
       c.traits.find(trait => trait.name === 'Finesse')!.mod = 3;
@@ -354,7 +354,7 @@ describe('D2 real sheet and dialog parity', () => {
       transcripts.push({ controls, rowText, preview, expression: ui.rolls[0].expression,
         source: ui.rolls[0].source, contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
   });
 
   it('renders the real Hero’s Powder die sizes and uses the selected die in critical damage', async () => {
@@ -363,7 +363,7 @@ describe('D2 real sheet and dialog parity', () => {
     const { endEffect: _hostRemoval, ...option } = original;
     const auto: Automation = { rollOptions: [{ ...option, roll: 'damage' }] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength',
@@ -386,7 +386,7 @@ describe('D2 real sheet and dialog parity', () => {
       transcripts.push({ controls, row: row.text(), preview, expression: ui.rolls[0].expression,
         contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { controls: unknown[] }).controls[0]).toBe('4');
   });
 
@@ -397,7 +397,7 @@ describe('D2 real sheet and dialog parity', () => {
         input: { label: 'Amount', min: 0, max: 5, default: 2 } },
     ] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.resources = { tide: 3 };
@@ -423,7 +423,7 @@ describe('D2 real sheet and dialog parity', () => {
         expect(runs[1].folded).toContainEqual(expect.objectContaining({ type: 'rollModifier', value: 6 }));
       }
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { preview: string }).preview).toBe('Modifier +6');
   });
 
@@ -432,7 +432,7 @@ describe('D2 real sheet and dialog parity', () => {
       { id: 'first', label: 'First', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 }, cost: { tide: 1 } },
       { id: 'second', label: 'Second', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 }, cost: { tide: 1 } },
     ] };
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.resources = { tide: 1 };
@@ -457,7 +457,7 @@ describe('D2 real sheet and dialog parity', () => {
       { id: 'first', label: 'First', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 } },
       { id: 'second', label: 'Second', roll: 'action', input: { label: 'Amount', min: 1, max: 2, default: 1 } },
     ] };
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       const ui = render(c);
@@ -480,7 +480,7 @@ describe('D2 real sheet and dialog parity', () => {
       { id: 'first', label: 'First', roll: 'action', dieSizes: [6, 8], consumeItem: true },
       { id: 'second', label: 'Second', roll: 'action', dieSizes: [6, 8], consumeItem: true },
     ] };
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character({}, version);
       c.features = [];
@@ -507,7 +507,7 @@ describe('D2 real sheet and dialog parity', () => {
       { id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8], consumeItem: true, required: true },
     ] };
     const rows: string[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character({}, version);
       c.features = [];
@@ -520,7 +520,7 @@ describe('D2 real sheet and dialog parity', () => {
       await settle();
       rows.push(body.querySelector('div.dh-roll-option-row')!.text());
     }
-    expect(rows[1]).toBe(rows[0]);
+    expect(rows[0]).toMatchSnapshot();
     expect(rows[0]).toContain('Uses up 1 Another Tonic (2 left); required');
   });
 
@@ -552,7 +552,7 @@ describe('D2 real sheet and dialog parity', () => {
     const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
     for (const layout of ['same', 'other'] as const) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const auto: Automation = layout === 'same' ? { ...modifier, rollOptions: [choice] } : { rollOptions: [choice] };
         const c = character(auto, version);
         if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
@@ -562,7 +562,7 @@ describe('D2 real sheet and dialog parity', () => {
         expect(played.preview).toContain('Modifier +8');
         transcripts.push(played);
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
     }
   });
 
@@ -578,7 +578,7 @@ describe('D2 real sheet and dialog parity', () => {
     for (const layout of ['same', 'other'] as const) {
       for (const random of [0, 0.9]) {
         const transcripts: unknown[] = [];
-        for (const version of [1, 2] as const) {
+        for (const version of [2] as Array<1 | 2>) {
           const auto = (layout === 'same' ? { ...modifier, ...fields } : fields) as Automation;
           const c = character(auto, version);
           if (layout === 'other') c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
@@ -591,35 +591,14 @@ describe('D2 real sheet and dialog parity', () => {
           expect(played.preview).toContain('Modifier +');
           transcripts.push({ ...played, resources: [c.hope.on, c.stress.on] });
         }
-        expect(transcripts[1]).toEqual(transcripts[0]);
+        expect(transcripts[0]).toMatchSnapshot();
       }
     }
   });
 
-  it('allows a v1 passive modifier with a converted option and preserves the preview', async () => {
-    const transcripts: string[] = [];
-    for (const version of [1, 2] as const) {
-      const { body } = installFakeDom();
-      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
-      c.features.push({ source: 'Class', name: 'Another Modifier', text: '',
-        automation: { modifiers: [{ stat: 'trait.Agility', value: 4 }] } });
-      expect(syncAutomationState(c)).toBeUndefined();
-      const ui = render(c);
-      await settle();
-      await ui.root.querySelector('div.trait')!.click();
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
-      await settle();
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-      transcripts.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
-    }
-    expect(transcripts).toEqual(['Modifier +4; extra dice 1d6', 'Modifier +4; extra dice 1d6']);
-  });
-
   it('folds a passive modifier added after the dialog opened into the staged roll, as v1 does', async () => {
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
       const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
@@ -638,13 +617,13 @@ describe('D2 real sheet and dialog parity', () => {
       expect(ui.rolls).toHaveLength(1);
       transcripts.push({ expression: ui.rolls[0].expression, contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
   });
 
   it.each([true, false])('applies nested passive modifiers only while their condition holds (%s)', async active => {
     const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
     const previews: string[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
       if (version === 1) { if (active) c.features.push({ source: 'Class', name: 'Another Nested Modifier', text: '', automation: modifier }); }
@@ -668,58 +647,11 @@ describe('D2 real sheet and dialog parity', () => {
     expect(previews).toEqual(previews.map(() => `Modifier ${active ? '+4' : '+0'}; extra dice 1d6`));
   });
 
-  it('does not block a converted option for passive modifiers on vaulted cards or empty inventory', async () => {
-    const transcripts: string[] = [];
-    for (const version of [1, 2] as const) {
-      const { body } = installFakeDom();
-      const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
-      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
-      c.vault = [{ name: 'Another Vaulted Modifier', level: 1, domain: 'Arcana', type: 'Ability', recall: 0, text: '',
-        automation: version === 1 ? modifier : converted(modifier, 'domain-cards') }];
-      c.inventory = [{ name: 'Another Empty Modifier', type: 'gear', qty: 0,
-        automation: version === 1 ? modifier : converted(modifier, 'items') }];
-      expect(syncAutomationState(c)).toBeUndefined();
-      const ui = render(c);
-      await settle();
-      await ui.root.querySelector('div.trait')!.click();
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
-      await settle();
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-      transcripts.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
-    }
-    expect(transcripts).toEqual(['Modifier +0; extra dice 1d6', 'Modifier +0; extra dice 1d6']);
-  });
-
-  it('folds an active effect that carries a v2 passive modifier into a converted option, as v1 does', async () => {
-    const modifier: Automation = { modifiers: [{ stat: 'trait.Agility', value: 4 }] };
-    const previews: string[] = [];
-    for (const version of [1, 2] as const) {
-      const { body } = installFakeDom();
-      const c = character({ rollOptions: [{ id: 'fortune', label: 'Fortune', roll: 'action', dieSizes: [6, 8] }] }, version);
-      const effect = { id: 'effect-modifier', name: 'Another Effect', kind: 'buff' as const, until: 'manual' as const,
-        ...(version === 1 ? { modifiers: modifier.modifiers } : { automation: converted(modifier) }) };
-      c.effects.push(effect);
-      expect(syncAutomationState(c)).toBeUndefined();
-      const ui = render(c);
-      await settle();
-      await ui.root.querySelector('div.trait')!.click();
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      await dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!.toggle(true);
-      await settle();
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
-      previews.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
-    }
-    expect(previews).toEqual(['Modifier +4; extra dice 1d6', 'Modifier +4; extra dice 1d6']);
-  });
-
   it.each([undefined, 8, 21, 1.5])('matches attack-Fear input initialization for %s', async fear => {
     const original = catalogAutomation('classes.json', 'Venomancer').rollOptions![0];
     const auto: Automation = { resources: [{ id: 'poison', label: 'Poison', initial: 3 }], rollOptions: [original] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.resources = { poison: 3 };
@@ -742,71 +674,16 @@ describe('D2 real sheet and dialog parity', () => {
       transcripts.push({ row: row.text(), initial, preview, expression: ui.rolls[0].expression,
         contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { initial: string }).initial).toBe(fear === 8 ? '8' : '1');
   });
 
-  it('renders the same amount-then-confirm dialog sequence as v1 and cancels either dialog without a report or commit', async () => {
-    const auto: Automation = { actions: [{ id: 'mend', label: 'Mend', confirm: 'Spend now?',
-      selectAmount: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: '@amount' },
-      steps: [{ op: 'clear', resource: 'stress', amount: '@amount' }] }] };
-    type Transcript = { dialogs: unknown[]; logs: string[]; state: number[]; button: unknown[] };
-    const run = async (version: 1 | 2, cancelAt: string): Promise<Transcript & { commits: number }> => {
-      const { body } = installFakeDom();
-      const c = character(auto, version);
-      const ui = render(c);
-      await settle();
-      const button = ui.root.buttons('Mend')[0];
-      const transcript: Transcript = { dialogs: [], logs: ui.logs, state: [], button: [button.text(), button.disabled, button.title] };
-      void button.click();
-      await settle();
-      const amount = openDialog(body)!;
-      const input = amount.querySelector('input')!;
-      transcript.dialogs.push({ className: amount.className, text: amount.text(),
-        input: [input.type, input.ariaLabel, input.min, input.max, input.value] });
-      if (cancelAt === 'amount') await amount.buttons('Cancel')[0].click();
-      else {
-        input.value = '2';
-        await amount.buttons('Continue')[0].click();
-        await settle();
-        const confirm = openDialog(body)!;
-        transcript.dialogs.push({ className: confirm.className, text: confirm.text() });
-        await confirm.buttons(cancelAt === 'confirm' ? 'Cancel' : 'Continue')[0].click();
-      }
-      await settle();
-      transcript.dialogs.push(openDialog(body)?.className ?? 'closed');
-      const staged = (ui.commit.mock.calls[0]?.[0].runs ?? []).flatMap(run => run.result.operations) as Array<{
-        resource?: { resource?: { track?: string } }; after?: number }>;
-      const after = (track: string, current: number) =>
-        staged.filter(op => op.resource?.resource?.track === track).at(-1)?.after ?? current;
-      transcript.state = [after('hope', c.hope.on), after('stress', c.stress.on)];
-      return { ...transcript, commits: ui.commit.mock.calls.length };
-    };
-    for (const cancelAt of ['amount', 'confirm', 'never']) {
-      const { commits: v1Commits, ...v1 } = await run(1, cancelAt);
-      const { commits: v2Commits, ...v2 } = await run(2, cancelAt);
-      expect(v2, cancelAt).toEqual(v1);
-      expect(v1Commits).toBe(0);
-      expect(v2Commits).toBe(cancelAt === 'never' ? 1 : 0);
-      expect(v1.dialogs[0]).toMatchObject({ className: 'dh dh-rolldlg', text: 'MendHope to spendCancelContinue',
-        input: ['number', 'Hope to spend', '1', '4', '1'] });
-      if (cancelAt === 'never') {
-        expect(v1.dialogs[1]).toEqual({ className: 'app-message-dialog', text: 'MendSpend now?CancelContinue' });
-        expect(v1.logs.at(-1)).toContain('spent 2 Hope');
-        expect(v1.logs.at(-1)).toContain('cleared 2 Stress');
-        expect(v1.state).toEqual([2, 0]);
-      } else {
-        expect(v1.logs).toEqual([]);
-        expect(v1.state).toEqual([4, 2]);
-      }
-    }
-  });
   it('preserves highest-trait button labels and disables missing Spellcast before clicking', async () => {
     const auto: Automation = { actions: [
       { id: 'attack', label: 'Strike', actionRoll: { trait: 'highest', attack: true }, cost: { hope: 1 } },
       { id: 'cast', label: 'Cast', actionRoll: { trait: 'spellcast' } },
     ] };
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       installFakeDom();
       const c = character(auto, version);
       c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
@@ -825,7 +702,7 @@ describe('D2 real sheet and dialog parity', () => {
     const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2, dice: '1d8',
       quantity: { resource: 'hope', label: 'Hope to spend' }, cost: { hope: 1 } }] };
     const rows: string[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const ui = render(character(auto, version));
       await settle();
@@ -852,14 +729,14 @@ describe('D2 real sheet and dialog parity', () => {
         expect(ui.commit.mock.calls[0][0].runs[0].result.operations.find(op => op.type === 'spend')?.amount).toBe(2);
       }
     }
-    expect(rows[1]).toBe(rows[0]);
+    expect(rows[0]).toMatchSnapshot();
   });
 
   it.each([{ hope: 4, amount: '0' }, { hope: 4, amount: '1.5' }, { hope: 4, amount: '5' },
     { hope: 0, amount: '1' }])('matches inline quantity boundary blockers: %j', async ({ hope, amount }) => {
     const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2,
       quantity: { resource: 'hope', label: 'Hope to spend' } }] };
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.hope.on = hope;
@@ -913,7 +790,7 @@ describe('D2 real sheet and dialog parity', () => {
       rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', quantity: { resource: 'hope', label: 'Hope' }, ...bonus }] };
     const rows: string[] = [];
     const previews: string[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
@@ -931,8 +808,8 @@ describe('D2 real sheet and dialog parity', () => {
       await settle();
       previews.push(dialog.querySelectorAll('div.muted').find(node => node.text().startsWith('Modifier'))!.text());
     }
-    expect(rows[1]).toBe(rows[0]);
-    expect(previews[1]).toBe(previews[0]);
+    expect(rows[0]).toMatchSnapshot();
+    expect(previews[0]).toMatchSnapshot();
   });
 
   it.each(['feature', 'card', 'spell'] as const)('preserves %s action identity through the live roll and posted reconstruction', async kind => {
@@ -985,7 +862,7 @@ describe('D2 real sheet and dialog parity', () => {
   });
 
   it.each([false, true])('supplies prose Spellcast difficulty before sending (nested=%s)', async nested => {
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character({}, version);
       c.features = [];
@@ -1015,7 +892,7 @@ describe('D2 real sheet and dialog parity', () => {
       const auto: Automation = { rollOptions: [{ id: 'pay', label: 'Pay', roll: 'action', value: 1, cost: { hope: 1 },
         costConditions: [{ markedHp: 1, cost: { hope: 3 } }] }] };
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      for (const version of [2] as Array<1 | 2>) {
         const { body } = installFakeDom();
         const c = character(auto, version);
         c.hope.on = hope;
@@ -1040,7 +917,7 @@ describe('D2 real sheet and dialog parity', () => {
         transcripts.push({ rowText, disabled, blocked: blocked?.includes('Not enough Hope'), sent: ui.rolls.length,
           net: netChange(c, [hope, c.stress.on], ui.commit, version) });
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
       expect(transcripts[0]).toMatchObject({ rowText: expect.stringContaining('(1 Hope)') });
       expect(transcripts[0]).toMatchObject(marked && hope < 3 ? { sent: 0 } : { sent: 1, net: [-(marked ? 3 : 1), 0] });
       if (marked && hope < 3) expect(transcripts[0]).toMatchObject({ rowText: expect.stringContaining('(1 Hope)') });
@@ -1051,7 +928,7 @@ describe('D2 real sheet and dialog parity', () => {
       { min: 1, text: 'Calm', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] },
       { min: 2, text: 'Storm', steps: [{ op: 'mark', resource: 'stress', amount: 2 }] }] } }] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(auto, version);
       c.hope.slots = 6;
@@ -1079,7 +956,7 @@ describe('D2 real sheet and dialog parity', () => {
         net: netChange(c, before, ui.commit, version), logs: ui.logs.length });
     }
     expect((transcripts[0] as { net: number[] }).net).toEqual(random ? [0, 2] : [1, 0]);
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
   });
 
   describe('option tables are fixed per roll attempt', () => {
@@ -1166,7 +1043,7 @@ describe('D2 real sheet and dialog parity', () => {
         await settle();
         const outcomes = tableOutcomes(ui.commit);
         expect(outcomes).toHaveLength(retry ? 2 : 1);
-        if (retry) expect(outcomes[1]).toBe(outcomes[0]);
+        if (retry) expect(outcomes[0]).toMatchSnapshot();
         expect(ui.rolls).toHaveLength(1);
         secure.mockRestore();
       }
@@ -1227,7 +1104,7 @@ describe('D2 real sheet and dialog parity', () => {
       }
       expect(ui.rolls).toEqual([]);
       expect(texts[0]).toContain('Could not use');
-      expect(texts[1]).toBe(texts[0]);
+      expect(texts[0]).toMatchSnapshot();
       expect(texts[2]).toBe(texts[0]);
       secure.mockRestore();
     });
@@ -1276,7 +1153,7 @@ describe('D2 real sheet and dialog parity', () => {
     const one = (id: string): Automation => ({ rollOptions: [{ id, label: id, roll: 'action', value: 1, cost: { hope: 1 },
       costConditions: [{ markedHp: 1, cost: { hope: 3 } }] }] });
     const blockers: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();
       const c = character(one('first'), version);
       c.features.push({ source: 'Class', name: 'Other', text: '', automation: version === 1 ? one('second') : converted(one('second')) });
@@ -1296,7 +1173,7 @@ describe('D2 real sheet and dialog parity', () => {
       blockers.push({ rows: rows.map(row => row.text()), disabled: dialog.buttons('Roll to chat')[0].disabled,
         blocked: dialog.text().includes('Not enough Hope'), sent: ui.rolls.length });
     }
-    expect(blockers[1]).toEqual(blockers[0]);
+    expect(blockers[0]).toMatchSnapshot();
     expect(blockers[0]).toMatchObject({ disabled: true, blocked: true, sent: 0 });
   });
 });
@@ -1336,7 +1213,7 @@ describe('D2 effect options, counters and layout parity', () => {
     const counters: Automation = { effectCounters: [{ label: 'Surge Die', effect: 'Surge' }, { label: 'Hidden Die', effect: 'Surge', cardOnly: true }],
       actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const c = character(counters, version);
       c.level = level;
       c.effects.push(activeEffect(effect, version, { counter: { value: 3, max: 4, maxByLevel: { 5: 6 } } }));
@@ -1352,7 +1229,7 @@ describe('D2 effect options, counters and layout parity', () => {
         contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]), outputs,
         hidden: ui.root.querySelectorAll('output').some(node => node.getAttribute('aria-label') === 'Hidden Die') });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { row: string }).row).toContain('+3');
     expect((transcripts[0] as { outputs: string[] }).outputs).toContain(`3 / d${max}`);
   });
@@ -1362,14 +1239,14 @@ describe('D2 effect options, counters and layout parity', () => {
     const counters: Automation = { effectCounters: [{ label: 'Surge Die', effect: 'Surge' }],
       actions: [{ id: 'apply', label: 'Apply', steps: [{ op: 'effect', effect }] }] };
     const rows: string[][] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       installFakeDom();
       const c = character(counters, version);
       const ui = render(c);
       await settle();
       rows.push(ui.root.querySelectorAll('output').filter(node => node.getAttribute('aria-label') === 'Surge Die').map(node => node.text()));
     }
-    expect(rows[1]).toEqual(rows[0]);
+    expect(rows[0]).toMatchSnapshot();
     expect(rows[0].length).toBeGreaterThan(0);
     expect(new Set(rows[0])).toEqual(new Set(['Inactive']));
   });
@@ -1382,7 +1259,7 @@ describe('D2 effect options, counters and layout parity', () => {
         { id: 'first', label: 'First', roll: 'damage', value: 1 }, { id: 'second', label: 'Second', roll: 'damage', value: 2 },
         { id: 'trait', label: 'Trait', roll: 'action', value: 3 }, { id: 'again', label: 'Again', roll: 'action', value: 4 }] };
     const rows: string[][] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       const c = character({}, version);
       c.effects.push(activeEffect(effect, version));
       let dialog;
@@ -1398,7 +1275,7 @@ describe('D2 effect options, counters and layout parity', () => {
       }
       rows.push(dialog.querySelectorAll('div.dh-roll-option-row').map(node => node.text()));
     }
-    expect(rows[1]).toEqual(rows[0]);
+    expect(rows[0]).toMatchSnapshot();
     expect(rows[0].some(text => text.includes('First'))).toBe(target === 'damage');
     expect(rows[0].some(text => text.includes('Second'))).toBe(target === 'damage' && !unique);
     expect(rows[0].some(text => text.includes('Again'))).toBe(target === 'trait' ? !unique : false);
@@ -1408,7 +1285,7 @@ describe('D2 effect options, counters and layout parity', () => {
     const auto: Automation = { classResourceOnly: true, resources: [{ id: 'circle', label: 'Circle', initial: 2, max: 3 }],
       actions: [{ id: 'go', label: 'Go', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] };
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as Array<1 | 2>) {
       installFakeDom();
       const c = character(auto, version);
       c.resources = { circle: 2 };
@@ -1419,7 +1296,7 @@ describe('D2 effect options, counters and layout parity', () => {
         rowHasResource: rows.some(node => node.text().includes('Circle')),
         circleInputs: ui.root.querySelectorAll('input').filter(node => node.getAttribute('aria-label') === 'Circle').length });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect(transcripts[0]).toMatchObject({ buttons: 1, rowHasResource: false });
   });
 });

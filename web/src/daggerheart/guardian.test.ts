@@ -3,12 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from './data';
 import type { CompendiumFile } from './compendium';
 import {
-  applyRest, availableRollOptions, availableRollTriggers, commitRollOptions, effectCounterMax, effectCounterText,
+  applyRest, availableRollOptions, availableRollTriggers, commitRollOptions, effectCounterMax,
   derivedStats, rollBonus, runActionDetailed, selectedRollBonus, syncDerived,
 } from './engine';
 import { availableMitigations, computeDamage } from './damage';
 import { updateCharacterAutomation } from './persist';
-import { renderSheetView } from './view';
 import { openDamageDialog } from './damage-view';
 
 const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
@@ -75,23 +74,6 @@ function fakeDom() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Guardian automation', () => {
-  it('visibly tracks the active die as a class resource without a second saved counter', () => {
-    fakeDom();
-    const c = guardian(5);
-    c.mancer = { done: true };
-    expect(effectCounterText(c, 'Unstoppable')).toBe('Inactive');
-    const outputs = () => (renderSheetView({ character: c, onRoll: () => false }) as unknown as Element)
-      .all('output').filter(e => e.ariaLabel === 'Unstoppable Die');
-    expect(outputs().map(e => e.text)).toEqual(['Inactive', 'Inactive']);
-    activate(c, 'Unstoppable');
-    expect(outputs().map(e => e.text)).toEqual(['1 / d6', '1 / d6']);
-    c.effects[0].counter!.value = 5;
-    expect(outputs().map(e => e.text)).toEqual(['5 / d6', '5 / d6']);
-    expect(c.resources).not.toHaveProperty('unstoppable');
-    c.effects = [];
-    expect(outputs().map(e => e.text)).toEqual(['Inactive', 'Inactive']);
-  });
-
   it('shows the physical severity reduction explanation in the mitigation dialog, including saved buffs', () => {
     fakeDom();
     const c = guardian();

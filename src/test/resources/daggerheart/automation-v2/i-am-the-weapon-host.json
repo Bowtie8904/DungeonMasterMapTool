@@ -1008,16 +1008,27 @@
      {
       "name": "Torch",
       "automation": {
-       "tokenLight": "torch",
-       "tokenLightSettings": {
-        "rangeTiles": 6,
-        "color": "#FFB35C",
-        "brightness": 1,
-        "flicker": 0.22,
-        "flickerSpeed": 1.4,
-        "castsShadows": true,
-        "revealMode": "WHILE_LIT"
-       }
+       "rules": [
+        {
+         "id": "token-light",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "tokenLight",
+           "preset": "torch",
+           "rangeTiles": 6,
+           "brightness": 1,
+           "flicker": 0.22,
+           "flickerSpeed": 1.4,
+           "color": "#FFB35C",
+           "castsShadows": true,
+           "revealMode": "WHILE_LIT"
+          }
+         ]
+        }
+       ]
       },
       "image": "/item-icons/delapouite/torch.svg",
       "pairedItem": "torch",

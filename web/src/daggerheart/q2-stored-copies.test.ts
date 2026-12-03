@@ -61,7 +61,8 @@ describe('customized copies (Q2)', () => {
     const rewritten = structuredClone(file);
     (rewritten.entries as CatalogObject[])[1].automation = conversions[0].automation as CatalogObject;
     const live = loadCompendiumFile(rewritten, 'items');
-    expect(live.problems).toEqual([]);
+    // Task M2: only the copy left v1 (unconvertible) is reported; it runs nowhere. The held copy converts on load.
+    expect(live.problems.map(problem => [problem.entryId, problem.diagnostics[0].code])).toEqual([['warded', 'v1-source']]);
     expect(live.sources.find(source => source.entryId === 'red-potion')?.status).toBe('v2');
     // Idempotent: the rewritten file has nothing left to convert.
     expect(customizedCopyConversions(rewritten, 'items').conversions).toEqual([]);

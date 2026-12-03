@@ -12,26 +12,25 @@ const v2 = (value: unknown = 1) => ({ rules: [{ id: 'ward', trigger: { type: 'pa
 const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>
   ({ format: 'dmmap-daggerheart', version: 1, category: 'classes', label: 'Classes', entries, ...extra });
 
-describe('live compendium loader (task R1)', () => {
-  it('returns every maintained catalog unchanged, rewritten (R3) sources on the v2 runtime and the rest on the v1 engine', () => {
+describe('live compendium loader (tasks R1 and M2)', () => {
+  it('returns every maintained catalog unchanged: a version-2 envelope whose sources all run on the v2 runtime', () => {
     let v2Sources = 0;
     for (const file of files) {
       const input = raw(file);
       const before = structuredClone(input);
       const loaded = loadCompendiumFile(input, input.category);
+      expect((input as { version?: unknown }).version, file).toBe(2);
       expect(loaded.file, file).toEqual(before);
       expect(input).toEqual(before);
       expect(loaded.legacy).toEqual([]);
       expect(loaded.problems, file).toEqual([]);
       expect(loaded.sources.length, file).toBeGreaterThan(0);
       for (const source of loaded.sources) {
-        const automation = source.path.split('/').slice(1).reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], input);
-        const v2 = typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-        expect([source.status, source.route], `${file} ${source.path}`).toEqual(v2 ? ['v2', 'v2'] : ['v1', 'v1']);
-        if (v2) v2Sources++;
+        expect([source.status, source.route], `${file} ${source.path}`).toEqual(['v2', 'v2']);
+        v2Sources++;
       }
     }
-    expect(v2Sources).toBeGreaterThan(700);
+    expect(v2Sources).toBe(1107);
   });
 
   it('serves each rewritten (R3) source as the loader conversion mode converts its v1 original', () => {
@@ -51,18 +50,26 @@ describe('live compendium loader (task R1)', () => {
     expect(compared).toBeGreaterThan(700);
   });
 
-  it('validates a v2 source in a version-1 envelope and routes it to the v2 runtime, beside v1 sources', () => {
+  it('validates a v2 source in a version-1 envelope and converts the v1 sources beside it on load (task M2)', () => {
     const input = envelope([
       { id: 'warden', name: 'Warden', automation: { modifiers: [{ stat: 'evasion', value: 1 }] },
         features: [{ name: 'Ward', text: '', automation: v2() }, { name: 'Old', text: '', automation: { uses: { max: 1, per: 'rest' } } }] },
     ]);
     const loaded = loadCompendiumFile(input, 'classes');
-    expect(loaded.file).toEqual(input);
     expect(loaded.sources).toEqual([
-      { path: '/entries/0/automation', entryId: 'warden', name: 'Warden', status: 'v1', route: 'v1' },
+      { path: '/entries/0/automation', entryId: 'warden', name: 'Warden', status: 'converted', route: 'v2' },
       { path: '/entries/0/features/0/automation', name: 'Ward', status: 'v2', route: 'v2' },
-      { path: '/entries/0/features/1/automation', name: 'Old', status: 'v1', route: 'v1' },
+      { path: '/entries/0/features/1/automation', name: 'Old', status: 'converted', route: 'v2' },
     ]);
+    expect(loaded.problems).toEqual([]);
+    expect(Object.hasOwn(loaded.file.entries[0].automation as object, 'rules')).toBe(true);
+    // Turned off (tests only), the v1 sources stay verbatim, run nowhere and are reported.
+    const unconverted = loadCompendiumFile(input, 'classes', { convert: false });
+    expect(unconverted.file).toEqual(input);
+    expect(unconverted.sources.map(source => [source.name, source.status, source.route]))
+      .toEqual([['Warden', 'v1', 'none'], ['Ward', 'v2', 'v2'], ['Old', 'v1', 'none']]);
+    expect(unconverted.problems.map(item => [item.path, item.diagnostics[0].code])).toEqual([
+      ['/entries/0/automation', 'v1-source'], ['/entries/0/features/1/automation', 'v1-source']]);
   });
 
   it('isolates an invalid v2 source: it runs nowhere and is reported with the real entry, name and JSON Pointer', () => {
@@ -97,8 +104,10 @@ describe('live compendium loader (task R1)', () => {
     ] };
     const loaded = loadCompendiumFile(input, 'classes');
     expect(loaded.file).toEqual(input);
-    expect(loaded.sources.map(source => [source.path, source.route])).toEqual([
-      ['/entries/2/automation', 'v1'], ['/entries/3/features/1/automation', 'v2']]);
+    // The malformed v1 source cannot convert: it stays verbatim, runs nowhere and is reported.
+    expect(loaded.sources.map(source => [source.path, source.status, source.route])).toEqual([
+      ['/entries/2/automation', 'legacy', 'none'], ['/entries/3/features/1/automation', 'v2', 'v2']]);
+    expect(loaded.problems.map(item => [item.path, item.diagnostics[0].code])).toEqual([['/entries/2/automation', 'v1-source']]);
     expect(loadCompendiumFile({ ...input, version: '1' }, 'classes').file).toEqual({ ...input, version: '1' });
   });
 
@@ -120,7 +129,7 @@ describe('live compendium loader (task R1)', () => {
     expect(noId.problems).toEqual([expect.objectContaining({ path: '/entries/0/id' })]);
   });
 
-  it('converts on load only whole entries, keeping every v1 source of an entry with an unconvertible source', () => {
+  it('converts on load only whole entries, keeping every v1 source of an entry with an unconvertible source verbatim and reported', () => {
     const input = envelope([
       { id: 'all', name: 'All', features: [{ name: 'A', automation: { modifiers: [{ stat: 'evasion', value: 1 }] } },
         { name: 'B', automation: { uses: { max: 1, per: 'rest' }, actions: [{ id: 'go', label: 'Go' }] } }] },
@@ -129,7 +138,10 @@ describe('live compendium loader (task R1)', () => {
     ]);
     const loaded = loadCompendiumFile(input, 'classes', { convert: true });
     expect(loaded.sources.map(source => [source.name, source.status, source.route])).toEqual([
-      ['A', 'converted', 'v2'], ['B', 'converted', 'v2'], ['C', 'v1', 'v1'], ['D', 'legacy', 'v1'], ['E', 'v2', 'v2']]);
+      ['A', 'converted', 'v2'], ['B', 'converted', 'v2'], ['C', 'v1', 'none'], ['D', 'legacy', 'none'], ['E', 'v2', 'v2']]);
+    expect(loaded.problems.map(item => [item.name, item.diagnostics.map(d => d.code)])).toEqual([
+      ['C', ['v1-source']], ['D', ['v1-source', expect.any(String)]]]);
+    expect(loaded.problems[1].message).toContain('cannot convert to v2; it does not run');
     const features = (i: number) => loaded.file.entries[i].features!.map(feature => feature.automation as unknown);
     expect(features(0).every(automation => Object.hasOwn(automation as object, 'rules'))).toBe(true);
     expect(features(1)).toEqual(structuredClone(input.entries[1] as { features: Array<{ automation: unknown }> }).features.map(feature => feature.automation));

@@ -1,8 +1,10 @@
-// Live browser catalog loader (automation v2 task R1). Every compendium category the sheet, the Mancer and the compendium
-// read goes through `loadCompendiumFile`, which runs the mixed loader `loadCatalogSources` and routes each explicit
-// automation source to exactly one interpreter: a source with `rules` runs in the v2 runtime (dispatch.ts, the D1
-// surfaces and F1's commit path) and every other source stays verbatim on the v1 engine (engine.ts).
-// Contract: docs/AUTOMATION_V2.md (task R), docs/AUTOMATION_V2_SCHEMA.md "Live catalog loading (R1)".
+// Live browser catalog loader (automation v2 tasks R1 and M2). Every compendium category the sheet, the Mancer and the
+// compendium read goes through `loadCompendiumFile`, which runs the mixed loader `loadCatalogSources`: a source with `rules`
+// runs in the v2 runtime (dispatch.ts, the D1 surfaces and F1's commit path), and a v1 source of an external or old catalog
+// is converted on load (whole entries only). There is no v1 interpreter: a v1 source that cannot convert runs nowhere. It
+// stays verbatim in the served file (no data is dropped), is reported in `problems`, and the sheet reports it on the row
+// that copies it (v2 dispatch, `sheetSources`).
+// Contract: docs/AUTOMATION_V2.md (tasks R and M), docs/AUTOMATION_V2_SCHEMA.md "Live catalog loading (R1)".
 
 import { loadCatalogSources, automationKind, type LegacySource, type SourceReport } from '../automation-v2/catalog';
 import { CatalogValidationError, isObject, type Diagnostic } from '../automation-v2/diagnostics';
@@ -10,29 +12,19 @@ import type { Automation as V2Automation } from '../automation-v2/schema';
 import type { CompendiumFile } from './compendium';
 
 /**
- * Whether the live loader converts v1 sources on load (R1 routing decision: no). The host has no v1 converter, so it
- * keeps running every v1 source as v1 (host reads, stored copies, host-owned actions) until its JSON is rewritten as v2
- * (task R3). Converting in the browser alone would run one source as v2 in the browser and as v1 on the host. The
- * maintained catalogs therefore go live as v2 when R3 rewrites them; until then only sources that are already v2 run
- * in the v2 runtime. `loadCompendiumFile(..., {convert: true})` applies the contract's on-load conversion (whole
- * entries only) for tests and for the later switch.
- */
-export const LIVE_ON_LOAD_CONVERSION = false;
-
-/**
  * How one explicit automation source was routed:
  * - `v2`: already a v2 block, validated, runs in the v2 runtime;
- * - `converted`: a v1 source converted on load (only with `convert`), runs in the v2 runtime;
- * - `legacy`: a v1 source that cannot convert (see `legacy`), runs verbatim on the v1 engine;
- * - `v1`: a v1 source that runs verbatim on the v1 engine because conversion is off, or because another source of the
- *   same entry cannot convert (an entry is v2 only when its whole entry converts, as the coverage test counts it);
- * - `invalid`: runs nowhere (see `problems`). An invalid v2 block stays in the file, where the sheet's v2 dispatch
- *   reports it on that source and refuses to run it (the v1 engine reads no v2 key); a v1 source in a version-2 envelope
- *   loses its automation, so the v1 engine cannot run it either.
+ * - `converted`: a v1 source converted on load, runs in the v2 runtime;
+ * - `legacy`: a v1 source that cannot convert (see `legacy` and `problems`): kept verbatim, runs nowhere;
+ * - `v1`: a v1 source kept verbatim because conversion was turned off (`convert: false`, tests only) or because another
+ *   source of the same entry cannot convert (an entry is v2 only when its whole entry converts, as the coverage test counts
+ *   it); it runs nowhere and is reported in `problems`;
+ * - `invalid`: runs nowhere (see `problems`). An invalid v2 block stays in the file, where the sheet's v2 dispatch reports it
+ *   on that source and refuses to run it; a v1 source in a version-2 envelope loses its automation.
  */
 export interface SourceRoute extends Omit<SourceReport, 'status'> {
   status: 'v2' | 'converted' | 'legacy' | 'v1' | 'invalid';
-  route: 'v1' | 'v2' | 'none';
+  route: 'v2' | 'none';
 }
 
 /** A problem of the file: one invalid source (`path` its automation), or the envelope itself (no `name`). */
@@ -51,7 +43,7 @@ export interface CompendiumLoad {
   file: CompendiumFile;
   /** Every explicit automation source in document order. */
   sources: SourceRoute[];
-  /** v1 sources that could not convert (only with `convert`), with diagnostics and owning backlog tasks. */
+  /** v1 sources that could not convert, with diagnostics and owning backlog tasks. */
   legacy: LegacySource[];
   /** Invalid sources and envelope problems. They never fail the rest of the file. */
   problems: CatalogProblem[];
@@ -102,9 +94,11 @@ const problem = (error: CatalogValidationError, source?: Located): CatalogProble
  * is validated in full; any other envelope is a version-1 envelope, which the host has already checked with its historical
  * v1 rules. In either, explicit sources are passed to the mixed loader each at its own position (catalog templates only in
  * a version-2 envelope), as on the host (`CatalogSources.validateV2Sources`), so v1 metadata and entries keep loading
- * exactly as before. A source that fails validation is reported in `problems` with the category, entry and JSON Pointer of
- * the served file and runs in neither runtime (see `SourceRoute`), while every other source loads; problems of the
- * version-2 envelope itself are reported without failing its sources. The input is not changed.
+ * exactly as before. v1 sources are converted on load (`convert`, on unless a test turns it off); one that cannot convert, or
+ * whose entry has another source that cannot, runs nowhere and is reported in `problems`. A source that fails validation is
+ * reported in `problems` with the category, entry and JSON Pointer of the served file and runs nowhere (see `SourceRoute`),
+ * while every other source loads; problems of the version-2 envelope itself are reported without failing its sources. The
+ * input is not changed.
  */
 export function loadCompendiumFile(input: unknown, category: string, options: { convert?: boolean } = {}): CompendiumLoad {
   const file = structuredClone(isObject(input) ? input : { entries: [] }) as unknown as CompendiumFile & Record<string, unknown>;
@@ -113,7 +107,7 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
   const entries: unknown[] = Array.isArray(file.entries) ? file.entries : [];
   const located = locate(entries);
   const routes: SourceRoute[] = located.map(({ path, name, entryId }) => ({ path, ...entryId !== undefined && { entryId },
-    ...name !== undefined && { name }, status: 'v1', route: 'v1' }));
+    ...name !== undefined && { name }, status: 'v1', route: 'none' }));
   const v2Envelope = isObject(input) && input.version === 2;
   if (v2Envelope) {
     try {
@@ -128,7 +122,7 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
       if (own.length) problems.push(problem(new CatalogValidationError(own, input)));
     }
   }
-  const convert = options.convert === true || v2Envelope;
+  const convert = options.convert !== false || v2Envelope;
   const catalogCategory = typeof file.category === 'string' ? file.category : category;
   const templates = v2Envelope && file.templates !== undefined ? { templates: file.templates } : {};
   const invalid = new Set<Located>();
@@ -169,8 +163,6 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
       result = undefined;
     }
   }
-  // Sources fail across retries in any order; report them in document order after the envelope's own problems.
-  problems.push(...located.flatMap(source => failures.has(source) ? [failures.get(source)!] : []));
   const status = new Map(result?.sources.map(source => [realPath(source.path, map), source.status]) ?? []);
   const legacy = (result?.legacy ?? []).map(({ entryId: _synthetic, name: _name, ...source }): LegacySource => {
     const path = realPath(source.path, map);
@@ -178,15 +170,22 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
     return { ...source, path, ...real?.entryId !== undefined && { entryId: real.entryId }, ...real?.name !== undefined && { name: real.name },
       diagnostics: attributed(source.diagnostics, map, input).diagnostics };
   });
+  /** Validation diagnostics of v1 sources whose conversion failed: unconvertible, reported with the other v1 sources below. */
+  const unconverted = new Map<Located, readonly Diagnostic[]>();
   for (const source of invalid) {
     const route = routes[located.indexOf(source)];
-    // A v1 source whose conversion fails validation is unconvertible: it stays on v1 like any other legacy source.
-    if (!v2Envelope && automationKind(source.holder.automation) === 'v1') { route.status = 'legacy'; continue; }
+    if (!v2Envelope && automationKind(source.holder.automation) === 'v1') {
+      route.status = 'legacy';
+      unconverted.set(source, failures.get(source)!.diagnostics);
+      failures.delete(source);
+      continue;
+    }
     route.status = 'invalid';
-    route.route = 'none';
     if (automationKind(source.holder.automation) === 'v1') delete source.holder.automation;
   }
-  // An entry is v2 only when every one of its sources converts; otherwise all of its v1 sources stay v1.
+  // Sources fail across retries in any order; report them in document order after the envelope's own problems.
+  problems.push(...located.flatMap(source => failures.has(source) ? [failures.get(source)!] : []));
+  // An entry is v2 only when every one of its sources converts; otherwise all of its v1 sources stay verbatim and run nowhere.
   const blocked = new Set(located.filter(source => status.get(source.path) === 'legacy' || routes[located.indexOf(source)].status === 'legacy')
     .map(source => source.entry));
   pending.forEach((source, i) => {
@@ -200,5 +199,20 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
     route.status = 'converted';
     route.route = 'v2';
   });
+  // Task M2: there is no v1 interpreter, so every v1 source left verbatim is a visible problem (in document order, after the
+  // envelope's and the invalid sources'): its own conversion diagnostics, or why its entry stayed unconverted.
+  const reasons = new Map<string, readonly Diagnostic[]>(legacy.map(source => [source.path, source.diagnostics]));
+  for (const source of located) {
+    const route = routes[located.indexOf(source)];
+    if (route.status !== 'legacy' && route.status !== 'v1') continue;
+    const own = reasons.get(source.path) ?? unconverted.get(source);
+    const message = route.status === 'legacy' ? 'Version-1 automation that cannot convert to v2; it does not run'
+      : convert ? 'Version-1 automation of an entry with another source that cannot convert to v2; it does not run'
+        : 'Version-1 automation (not converted); it does not run';
+    const diagnostics: Diagnostic[] = [{ path: source.path, code: 'v1-source', message,
+      ...source.entryId !== undefined && { entryId: source.entryId }, ...source.name !== undefined && { entryName: source.name } },
+      ...own ?? []];
+    problems.push(problem(new CatalogValidationError(diagnostics, input), source));
+  }
   return { file, sources: routes, legacy, problems };
 }

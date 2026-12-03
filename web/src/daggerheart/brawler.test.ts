@@ -261,17 +261,6 @@ describe('Brawler automation', () => {
     expect(martialStances(copy)).toHaveLength(16);
   });
 
-  it('gives an Otherworldly stance saved before the catalog flag its damage type choice on load', () => {
-    const c = brawler();
-    shift(c, 'Otherworldly');
-    expect(c.effects.find(e => e.stance)?.damageTypeChoice).toBe(true);
-    delete c.effects.find(e => e.stance)!.damageTypeChoice;
-    updateCharacterAutomation(c, [catalog]);
-    expect(c.effects.find(e => e.stance)?.damageTypeChoice).toBe(true);
-    shift(c, 'Reliable');
-    expect(c.effects.find(e => e.stance)?.damageTypeChoice).toBeUndefined();
-  });
-
   it('upgrades old stance sheets to a separate Focus feature without restoring spent uses or changing bonuses', () => {
     const c = brawler();
     shift(c, 'Favored');

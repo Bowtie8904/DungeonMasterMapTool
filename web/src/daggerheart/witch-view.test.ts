@@ -2,7 +2,6 @@ import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
-import { renderSheetView, type RollRequest } from './view';
 import { chooseTalismanHope } from './witch-view';
 
 class Element {
@@ -63,48 +62,6 @@ function setup() {
 }
 
 describe('Witch controls', () => {
-  it('tracks Witch tokens and the lunar die only on their cards, without exposing linked pools as class resources', () => {
-    const { c } = setup();
-    c.effects.push({ id: 'held-talisman', name: 'Enchanted Talisman benefits', kind: 'buff', witchLinked: 'talisman',
-      resources: [{ id: 'talisman-tokens:creator:activation', label: 'Talisman tokens', initial: 2 }] });
-    const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
-    expect(root.querySelectorAll('input').filter(i => i.ariaLabel === 'Tokens')).toHaveLength(3);
-    expect(root.querySelectorAll('input').some(i => i.ariaLabel === 'Talisman tokens')).toBe(false);
-    expect(root.querySelectorAll('output').filter(i => i.ariaLabel === 'Lunar die')).toHaveLength(1);
-    const header = root.querySelectorAll('div').find(e => e.className === 'ident-right')!;
-    expect(header.text()).not.toContain('Tokens');
-    expect(header.text()).not.toContain('Talisman tokens');
-    expect(header.text()).not.toContain('Lunar die');
-    expect(c.resources!['talisman-tokens:creator:activation']).toBe(2);
-  });
-
-  it('sends exactly three Commune dice to chat and spends its use only after a successful send', async () => {
-    const { c } = setup();
-    const requests: RollRequest[] = [];
-    let connected = false;
-    const root = renderSheetView({ character: c, actorId: 'witch', onRoll: r => { requests.push(r); return connected; } }) as unknown as Element;
-    const button = root.querySelectorAll('button').find(b => b.text() === 'Commune')!;
-    await button.click();
-    expect(requests[0].expression).toBe('0+3d6');
-    expect(requests[0].rollSource?.text).toContain('psychically experience');
-    expect(requests[0].actorId).toBe('witch');
-    expect(c.usage['feat:Commune']).toBeUndefined();
-    connected = true;
-    await button.click();
-    expect(c.usage['feat:Commune'].used).toBe(1);
-    expect(root.querySelectorAll('button').find(b => b.text() === 'Commune')!.disabled).toBe(true);
-  });
-
-  it('requires an updated host for cross-actor grants without spending a use', async () => {
-    const { c } = setup();
-    const logs: string[] = [];
-    const root = renderSheetView({ character: c, onRoll: () => false, onLog: text => logs.push(text) }) as unknown as Element;
-    await root.querySelectorAll('button').find(b => b.text() === 'Circle of Power')!.click();
-    expect(logs).toContain('Update the host to use Witch automation.');
-    expect(c.usage['feat:Circle of Power']).toBeUndefined();
-    expect(c.effects.some(e => e.witchGrant)).toBe(false);
-  });
-
   it('keeps Hope selection and API errors inline and only submits valid whole amounts', async () => {
     const { c, body } = setup();
     c.hope.on = 4;

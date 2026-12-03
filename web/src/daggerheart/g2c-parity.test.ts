@@ -245,8 +245,8 @@ describe('G2c chat damage on the rendered sheet', () => {
       await settle();
       await backdrop(body)!.buttons('Roll to chat')[0].click();
       await settle();
-      // Tagged: exactly the v2 item's rule (d4); an untagged roll keeps v1's lookup, which finds the v1 feature (d12) first.
-      expect(rolls[0].expression).toMatch(tagged ? /d4/ : /d12/);
+      // Tagged: exactly the v2 item's rule (d4). Task M2: untagged, the v1 feature no longer runs, so the name finds the v2 rule too.
+      expect(rolls[0].expression).toMatch(/d4/);
     }
     // Two v2 sources of one name: the key picks the second, the name alone the first.
     const c = sheet();

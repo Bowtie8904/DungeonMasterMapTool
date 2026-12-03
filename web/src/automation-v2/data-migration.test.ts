@@ -156,8 +156,10 @@ function buildDataFolder(): Fixture {
   const addCopies = (category: string, copies: Entry[]) => {
     const file = join(catalogs, `${category}.json`);
     const text = readFileSync(file, 'utf8');
-    const json = JSON.parse(text) as { entries: Entry[] };
+    const json = JSON.parse(text) as { version: number; entries: Entry[] };
     json.entries.push(...copies);
+    // A DM file saved before task M2 holds v1 entries, so it still has the version-1 envelope.
+    json.version = 1;
     writeFileSync(file, JSON.stringify(json, null, 1));
   };
   addCopies('weapons', [{ ...copyBase, id: 'dm-copy-blade', name: `${copyBase.name} of Embers`, variantOf: copyBase.id }]);
@@ -166,7 +168,8 @@ function buildDataFolder(): Fixture {
     { ...structuredClone(staleItem), id: 'homebrew-trinket', name: 'Homebrew Trinket' }]);
   // An outdated copy of a maintained file: one entry still holds its pre-R3 v1 automation.
   const items = join(catalogs, 'items.json');
-  const json = JSON.parse(readFileSync(items, 'utf8')) as { entries: Entry[] };
+  const json = JSON.parse(readFileSync(items, 'utf8')) as { version: number; entries: Entry[] };
+  json.version = 1;
   json.entries = json.entries.map(entry => entry.id === staleItem.id ? structuredClone(staleItem) : entry);
   writeFileSync(items, JSON.stringify(json, null, 1));
   const campaigns = join(root, 'dmmap-campaigns');
@@ -666,6 +669,58 @@ describe('an active v1 Zone of Protection (task Z5)', () => {
     expect(isV2(storedCaster.loadout[0].automation ?? live('domain-cards', 'zone-of-protection').automation)).toBe(true);
     // A second run changes nothing.
     expect(planMigration(f.options).characters.filter(item => item.after && ['Zed', 'Yan'].includes(item.name))).toEqual([]);
+  });
+});
+
+/**
+ * Task M2: paired Torch weapons saved with v1 automation (the shape the user's data held after the Q3 run): an unlinked torch whose
+ * v1 copy only repeats the catalog's light, as the paired-equipment sync generated it from the v1 item, and one with its own light.
+ */
+function withTorches(): { f: Fixture; path: string } {
+  const f = fixture();
+  const tess = played('Tess', 'Ranger');
+  const torch = live('weapons', 'torch');
+  const v1Light = v1('weapons', 'torch').automation as Record<string, any>;
+  const { catalog: _link, ...generated } = weaponFrom(torch);
+  tess.inventory.push(link({ name: 'Torch', note: 'An ordinary torch for lighting your way.', type: 'gear', qty: 2, capped: false,
+    pairedWeapon: 'torch' } as never, 'items', 'torch'));
+  tess.carriedWeapons.push({ ...structuredClone(generated), automation: structuredClone(v1Light) } as never,
+    { ...structuredClone(generated), automation: { ...structuredClone(v1Light), tokenLightSettings: { ...v1Light.tokenLightSettings, rangeTiles: 3 } } } as never);
+  const path = join(f.options.campaigns, 'westmarch', 'sheets', 'tess.json');
+  writeFileSync(path, `${JSON.stringify(saved(tess), null, 2)}\n`);
+  const campaign = join(f.options.campaigns, 'westmarch', 'campaign.json');
+  const json = JSON.parse(readFileSync(campaign, 'utf8')) as { actors: Array<{ id: string; name: string }> };
+  json.actors.push({ id: 'tess', name: 'Tess' });
+  writeFileSync(campaign, JSON.stringify(json, null, 2));
+  return { f, path };
+}
+
+describe('paired Torch weapons saved with v1 automation (task M2)', () => {
+  it('come out v2 in a dry run: the catalog copy for a plain torch, its own converted copy for an overridden light', () => {
+    const { f, path } = withTorches();
+    const before = readFileSync(path, 'utf8');
+    const plan = planMigration({ ...f.options, dryRun: true });
+    expect(plan.blockers).toEqual([]);
+    const tess = plan.characters.find(item => item.name === 'Tess')!;
+    expect(tess.verified).toBe(true);
+    expect(tess.differences).toEqual([]);
+    expect(tess.findings.filter(item => item.where.includes('"Torch"')).map(item => [item.where, item.status])).toEqual([
+      ['carriedWeapons "Torch"', 'followed-catalog'], ['carriedWeapons "Torch"', 'converted']]);
+    expect(tess.findings.some(item => item.status === 'stays-v1')).toBe(false);
+    const after = JSON.parse(tess.after!) as Record<string, any>;
+    const [plain, own] = after.carriedWeapons as Array<Record<string, any>>;
+    expect(plain.automation).toEqual(live('weapons', 'torch').automation);
+    expect(isV2(own.automation)).toBe(true);
+    expect(JSON.stringify(own.automation)).toContain('"rangeTiles":3');
+    // A dry run writes nothing.
+    expect(readFileSync(path, 'utf8')).toBe(before);
+  });
+
+  it('come out v2 when the browser loads the sheet (paired-equipment sync), whatever light the row carries', () => {
+    const { path } = withTorches();
+    const c = normalizeSheet(JSON.parse(readFileSync(path, 'utf8')) as never, 'Tess');
+    updateCharacterAutomation(c, CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile));
+    expect(c.carriedWeapons.filter(weapon => weapon.name === 'Torch').map(weapon => isV2(weapon.automation))).toEqual([true, true]);
   });
 });
 

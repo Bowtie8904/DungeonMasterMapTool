@@ -162,9 +162,6 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     const stance = stances.find(s => s.name === effect.name);
     if (!stance) continue;
     effect.text = stance.effect.text;
-    // Stance effects saved before the catalog declared the damage type choice (Otherworldly) gain it from the catalog.
-    // Never removed: v1 stances that predate the flag keep the choice through view.ts's v1 fallback until task M.
-    if (stance.effect.damageTypeChoice) effect.damageTypeChoice = true;
   }
   const effectDefinitions = [...c.features, ...c.heritage].flatMap(f => f.automation?.actions ?? [])
     .flatMap(a => a.steps ?? []).flatMap(step => step.effect ? [step.effect] : []);

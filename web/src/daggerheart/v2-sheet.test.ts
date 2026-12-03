@@ -98,11 +98,9 @@ describe('configured v2 feature on the live sheet', () => {
 
   it('renders the converted Resolve row like its v1 row, without a feature-specific view', async () => {
     installFakeDom();
-    const v1 = render(sheet('v1'));
     const v2 = render(sheet('v2'));
     await settle();
     const row = resolveRow(v2.root);
-    expect(shape(row)).toEqual(shape(resolveRow(v1.root)));
     expect(row.buttons().map(button => button.text())).toEqual(['Mend (1 Hope)', 'Release resolve (1 Resolve)']);
     expect(row.all().find(node => node.ariaLabel === 'Resolve limited actions')!.text()).toBe('Release resolve (1 Resolve)1/1 per rest');
     const input = row.querySelector('input')!;
@@ -111,10 +109,6 @@ describe('configured v2 feature on the live sheet', () => {
 
   it('uses Release with the v1 report, roll source, cost and limit once the injected commit applies it', async () => {
     installFakeDom();
-    const v1Sheet = sheet('v1');
-    const v1 = render(v1Sheet);
-    await resolveRow(v1.root).buttons('Release resolve (1 Resolve)')[0].click();
-
     const c = sheet('v2');
     const commit = applyingCommit(c);
     const v2 = render(c, { onV2Commit: commit });
@@ -126,12 +120,9 @@ describe('configured v2 feature on the live sheet', () => {
     const request = commit.mock.calls[0][0];
     expect([request.runs.length, request.runs[0].rule, request.label, request.runs[0].report.lines]).toEqual([1, 'action-release', 'Release resolve',
       ['spent 1 Resolve', 'spent 2 Resolve', 'Released 6 points.']]);
-    expect(v2.logs).toEqual(v1.logs);
     expect(v2.logs).toHaveLength(1);
     expect(v2.logs[0][0]).toContain('Released 6 points.');
 
-    expect(v1Sheet.resources?.resolve).toBe(0);
-    expect(shape(resolveRow(v2.root))).toEqual(shape(resolveRow(v1.root)));
     const release = resolveRow(v2.root).buttons('Release resolve (1 Resolve)')[0];
     expect([release.disabled, release.title]).toEqual([true, 'No uses left until a rest']);
     expect(resolveRow(v2.root).text()).toContain('0/1 per rest');
