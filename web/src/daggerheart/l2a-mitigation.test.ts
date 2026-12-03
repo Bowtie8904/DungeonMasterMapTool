@@ -226,12 +226,12 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
     expect(fail({ negate: true, storeDamage: 'pool' })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/storeDamage' });
     expect(fail({ negate: true, storeDamage: 'pool' }, [{ id: 'pool', label: 'Pool', initial: 0, max: 9 }])).toMatchObject({ code: 'v1-unsupported' });
     expect(fail({ roll: { sides: 1 } })).toMatchObject({ code: 'v1-bounds', path: '/automation/mitigation/0/roll/sides' });
-    // Not delivered by L2a (see the inventory): the counterfactual end, effect preservation, and stored rolls and halved damage.
-    expect(fail({ endEffectIfNoHp: 'X' })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/endEffectIfNoHp' });
+    // Effect preservation outside the effect itself (L2c). The counterfactual end and stored rolls and halved damage convert since L3
+    // (l3-mitigation.test.ts).
     expect(fail({ preserveEffect: 'X' })).toMatchObject({ code: 'v1-unsupported' });
     expect(fail({ preserveAfterIncomingDamage: 'X' })).toMatchObject({ code: 'v1-unsupported' });
-    expect(fail({ roll: { sides: 8 }, storeRoll: STORED })).toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/storeRoll' });
-    expect(fail({ halve: true, storeHalvedDamage: STORED })).toMatchObject({ code: 'v1-unsupported' });
+    expect(fail({ roll: { sides: 8 }, storeRoll: STORED })).toBeUndefined();
+    expect(fail({ halve: true, storeHalvedDamage: STORED })).toBeUndefined();
   });
 
   it('resolves every converting field exactly like v1 over randomized damage, sheets, held effects and dice', () => {

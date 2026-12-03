@@ -631,6 +631,11 @@ class Execution {
                 return typeof step.initial === 'number' && Number.isFinite(step.initial) ? step.initial : undefined;
           }
           return undefined;
+        },
+        // Task L3: answered from the staged actor effects too, so an effect applied earlier in the run is read with its bindings.
+        effectParam: (key, name) => {
+          const params = actor(this.ctx.actor).effects.find(effect => effect.key === key)?.params;
+          return params && Object.hasOwn(params, name) ? params[name] : undefined;
         } },
       track: (name: Track) => new ResourceHandle(this.ctx.actor, { track: name }),
       resource: id => {
@@ -2007,7 +2012,7 @@ class Execution {
     const id = this.newId(frame, path);
     this.appliedEffects.add(id);
     list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
-      ...effect.tags !== undefined && { tags: [...effect.tags] } });
+      ...effect.tags !== undefined && { tags: [...effect.tags] }, ...Object.keys(bindings).length && { params: scalarParams(bindings) } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
     // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars).
     if (effect.bindings !== undefined && definition.text !== undefined)
@@ -2432,6 +2437,12 @@ function fromJson(value: unknown, type: ValueType, where: string): RuntimeValue 
     })));
   }
   return adapt(value as RuntimeValue, type, where);
+}
+
+/** Task L3: the scalar values of evaluated effect bindings, as a held instance's `params` (`effectParam`). */
+function scalarParams(values: Readonly<Record<string, unknown>>): Record<string, number | string | boolean> {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === 'number' && Number.isFinite(value)
+    || typeof value === 'string' || typeof value === 'boolean')) as Record<string, number | string | boolean>;
 }
 
 /** The typed `event` scope of a rule, or undefined when the trigger has none. */

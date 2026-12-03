@@ -94,7 +94,9 @@ export interface ActorSnapshot {
     /**
      * The effect's tags (task I7): `effectTags` of the held instance (stored `tags`, or the v1 channel derivation), or the
      * definition's `tags` for an effect applied in the run.
-     */ tags?: readonly string[] }[];
+     */ tags?: readonly string[];
+    /** Task L3: the instance's saved bindings (`params`, scalars only), which `effectParam` reads. */
+    params?: Readonly<Record<string, number | string | boolean>> }[];
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
   /**
@@ -169,6 +171,11 @@ export interface CharacterQueries {
    * active source declares a companion (v1 `hasCompanionTraining` is this above 0). Optional like `hasPool`.
    */
   companionTraining?(id: string): number;
+  /**
+   * Task L3: the saved binding (`params`) `name` of the first held effect with the key, or undefined when none is held or it has no
+   * scalar value of that name. Optional like `hasPool`.
+   */
+  effectParam?(key: string, name: string): number | string | boolean | undefined;
 }
 
 /**
@@ -500,6 +507,18 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           return env.queries.companionTraining ? env.queries.companionTraining(id) : fail('reference', 'companionTraining is not available here');
         }
         case 'cardCount': arity(1); return env.queries.cardCount(string(args[0]));
+        case 'effectParam': {
+          // Task L3: the saved binding `name` of the first held effect with the key, or the default when no held effect of that
+          // key has a value of the default's type under that name.
+          arity(3);
+          const key = string(args[0]);
+          const name = string(args[1]);
+          const fallback = value(args[2]);
+          if (typeof fallback !== 'number' && typeof fallback !== 'string' && typeof fallback !== 'boolean')
+            return fail('value', 'effectParam requires a number, string or boolean default', args[2]);
+          const held = env.queries.effectParam ? env.queries.effectParam(key, name) : fail('reference', 'effectParam is not available here');
+          return typeof held === typeof fallback ? held as number | string | boolean : fallback;
+        }
         case 'optionTag': {
           arity(1);
           const tag = env.optionTag?.(string(args[0]));

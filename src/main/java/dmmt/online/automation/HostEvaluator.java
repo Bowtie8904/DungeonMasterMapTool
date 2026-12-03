@@ -420,6 +420,17 @@ public final class HostEvaluator {
                     arity(node, 1, 1);
                     return queries.companionTraining(string(args.get(0)));
                 }
+                case "effectParam" -> {
+                    // Task L3: the held effect's saved binding when it has the default's type, else the default.
+                    arity(node, 3, 3);
+                    String key = string(args.get(0));
+                    String name = string(args.get(1));
+                    Object fallback = value(args.get(2));
+                    if (!(fallback instanceof Double || fallback instanceof String || fallback instanceof Boolean))
+                        throw fail("value", "effectParam requires a number, string or boolean default", args.get(2));
+                    Object held = queries.effectParam(key, name);
+                    return held != null && held.getClass() == fallback.getClass() ? held : fallback;
+                }
                 case "cardCount" -> {
                     arity(node, 1, 1);
                     return queries.cardCount(string(args.get(0)));

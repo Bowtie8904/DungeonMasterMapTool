@@ -696,7 +696,8 @@ public final class PassiveStatFold {
                 out.problems.putIfAbsent(instance.key(), "Saved automation state is invalid or from a newer version, so v2 sources cannot run");
                 continue;
             }
-            SourceAutomation.Validation checked = validation(instance.automation(), category, instance.name());
+            SourceAutomation.Validation checked = validation(instance.automation(), category, instance.name(),
+                    SourceAutomation.paramTypes(instance.effect()));
             if (!checked.valid()) {
                 out.problems.putIfAbsent(instance.key(), "Invalid v2 automation: " + checked.problem());
                 continue;
@@ -796,9 +797,12 @@ public final class PassiveStatFold {
                 : KIND_CATEGORY.get(instance.kind());
     }
 
-    /** {@code validationProblem} through {@link SourceAutomation#validate}, cached per automation object. */
-    private SourceAutomation.Validation validation(JsonNode automation, String category, String name) {
-        return validation.computeIfAbsent(automation, ignored -> SourceAutomation.of(automation).validate(category, name));
+    /**
+     * {@code validationProblem} through {@link SourceAutomation#validate}, cached per automation object (an effect instance's
+     * automation, validated with its typed saved bindings, belongs to that instance alone).
+     */
+    private SourceAutomation.Validation validation(JsonNode automation, String category, String name, Map<String, String> params) {
+        return validation.computeIfAbsent(automation, ignored -> SourceAutomation.of(automation).validate(category, name, params));
     }
 
     /** {@code effectParams}: plain scalars of a v2 effect instance's saved {@code params}. */

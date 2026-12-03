@@ -1,5 +1,5 @@
 {
-  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
+  "description": "Task K6: DM dialog definitions, the v1 instance DmCustomEffects.createV1 builds (id \"dm-fixture\"), and the v2 instance DmCustomEffects.create and convertV1DmEffect build from it (null with v2Blocker when a preset stays v1; mitigation presets convert since task L3). rollMatching: whether a posted roll (its source tags, Duality or not) spends a use of an effect expiring on consumeOn, as the host's v1 DmCustomEffects.matchingRolls decides and the v2 dm-use-on-roll rule must.",
   "rollMatching": [
     {"consumeOn": "action", "tags": ["action"], "duality": true, "spends": true},
     {"consumeOn": "action", "tags": ["reaction"], "duality": true, "spends": false},
@@ -899,7 +899,7 @@
       }
     },
     {
-      "name": "mitigation stays v1",
+      "name": "mitigation presets become the effect's damage.before rules",
       "definition": {
         "name": "Aegis",
         "kind": "buff",
@@ -930,8 +930,301 @@
           }
         ]
       },
-      "v2Blocker": "damage mitigation presets stay on the v1 path until incoming-damage mitigation converts (task L)",
-      "v2": null
+      "v2": {
+        "key": "Aegis",
+        "name": "Aegis",
+        "kind": "buff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "mitigation-part-0",
+              "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+              },
+              "label": "Aegis",
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "event.damage.type == \"magic\""
+                  },
+                  "unavailable": "Magic damage only"
+                },
+                {
+                  "type": "adjustDamage",
+                  "operation": "halve"
+                }
+              ]
+            }
+          ]
+        },
+        "id": "dm-fixture",
+        "until": "manual",
+        "dmManaged": true
+      }
+    },
+    {
+      "name": "every mitigation preset beside use-limited presets",
+      "definition": {
+        "name": "Bulwark",
+        "kind": "buff",
+        "until": "scene",
+        "uses": 2,
+        "parts": [
+          {
+            "type": "stat",
+            "target": "evasion",
+            "value": 1
+          },
+          {
+            "type": "mitigation",
+            "target": "physical",
+            "mode": "reduce",
+            "value": 3
+          },
+          {
+            "type": "mitigation",
+            "target": "any",
+            "mode": "severity",
+            "value": 1
+          },
+          {
+            "type": "mitigation",
+            "target": "any",
+            "mode": "negate"
+          },
+          {
+            "type": "mitigation",
+            "target": "magic",
+            "mode": "double"
+          },
+          {
+            "type": "option",
+            "target": "attack",
+            "value": 1
+          }
+        ]
+      },
+      "v1": {
+        "id": "dm-fixture",
+        "name": "Bulwark",
+        "kind": "buff",
+        "until": "scene",
+        "dmManaged": true,
+        "text": "",
+        "dmUsesRemaining": 2,
+        "dmUsesMax": 2,
+        "modifiers": [
+          {
+            "stat": "evasion",
+            "value": 1
+          }
+        ],
+        "rollOptions": [
+          {
+            "id": "part-5",
+            "label": "Bulwark",
+            "roll": "attack",
+            "value": 1,
+            "hostOwned": true,
+            "exclusive": "dm-effect:dm-fixture"
+          }
+        ],
+        "mitigation": [
+          {
+            "id": "part-1",
+            "label": "Bulwark",
+            "passive": true,
+            "when": {
+              "type": "physical"
+            },
+            "reduce": 3
+          },
+          {
+            "id": "part-2",
+            "label": "Bulwark",
+            "passive": true,
+            "severity": 1
+          },
+          {
+            "id": "part-3",
+            "label": "Bulwark",
+            "passive": true,
+            "negate": true
+          },
+          {
+            "id": "part-4",
+            "label": "Bulwark",
+            "passive": true,
+            "when": {
+              "type": "magic"
+            },
+            "double": true
+          }
+        ]
+      },
+      "v2": {
+        "key": "Bulwark",
+        "name": "Bulwark",
+        "kind": "buff",
+        "stacking": "stack",
+        "text": "",
+        "automation": {
+          "rules": [
+            {
+              "id": "dm-uses",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "state",
+                  "id": "dmUses",
+                  "valueType": "number",
+                  "initial": 2,
+                  "max": 2
+                }
+              ]
+            },
+            {
+              "id": "modifiers-0",
+              "trigger": {
+                "type": "passive"
+              },
+              "steps": [
+                {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "id": "option-part-5",
+              "label": "Bulwark",
+              "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+              },
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "state.dmUses > 0"
+                  },
+                  "unavailable": "This effect has no uses remaining."
+                },
+                {
+                  "type": "rollModifier",
+                  "value": 1
+                },
+                {
+                  "type": "setState",
+                  "state": "dmUses",
+                  "value": {
+                    "expr": "state.dmUses - 1"
+                  }
+                }
+              ],
+              "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "part-5",
+                "selectionGroup": "dm-effect:dm-fixture"
+              }
+            },
+            {
+              "id": "mitigation-part-1",
+              "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+              },
+              "label": "Bulwark",
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "event.damage.type == \"physical\""
+                  },
+                  "unavailable": "Physical damage only"
+                },
+                {
+                  "type": "adjustDamage",
+                  "operation": "reduce",
+                  "amount": 3
+                }
+              ]
+            },
+            {
+              "id": "mitigation-part-2",
+              "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+              },
+              "label": "Bulwark",
+              "steps": [
+                {
+                  "type": "adjustDamage",
+                  "operation": "severity",
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "id": "mitigation-part-3",
+              "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+              },
+              "label": "Bulwark",
+              "steps": [
+                {
+                  "type": "adjustDamage",
+                  "operation": "negate"
+                }
+              ]
+            },
+            {
+              "id": "mitigation-part-4",
+              "trigger": {
+                "type": "event",
+                "event": "damage.before",
+                "activation": "automatic"
+              },
+              "label": "Bulwark",
+              "steps": [
+                {
+                  "type": "require",
+                  "when": {
+                    "expr": "event.damage.type == \"magic\""
+                  },
+                  "unavailable": "Magic damage only"
+                },
+                {
+                  "type": "adjustDamage",
+                  "operation": "double"
+                }
+              ]
+            }
+          ]
+        },
+        "while": {
+          "expr": "state.dmUses > 0"
+        },
+        "id": "dm-fixture",
+        "until": "scene",
+        "dmManaged": true
+      }
     },
     {
       "name": "penalty dice stay v1",

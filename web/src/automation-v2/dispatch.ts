@@ -50,7 +50,7 @@ const KIND_CATEGORY: Record<SourceInstance['kind'], Category> = {
   weapon: 'weapons', armor: 'armor', item: 'items', training: 'classes', effect: 'classes', effectFeature: 'classes',
 };
 
-const validated = new WeakMap<object, string | true>();
+const validated = new WeakMap<object, { signature: string; result: string | true }>();
 
 function rowsOf(c: CharacterSheet, field: typeof ROW_FIELDS[number]): Row[] {
   const value = (c as unknown as Record<string, unknown>)[field];
@@ -64,13 +64,20 @@ function categoryOf(instance: SourceInstance, row: Row | undefined): Category {
     : KIND_CATEGORY[instance.kind];
 }
 
-/** Validates one source's automation as a single-entry catalog; the result is cached per automation object. */
-function validationProblem(automation: object, category: Category, name: string, options: DispatchOptions): string | undefined {
+/**
+ * Validates one source's automation as a single-entry catalog; the result is cached per automation object. Task L3: a held effect
+ * instance's automation reads its saved bindings as `params`, typed from their values (`effectParams`).
+ */
+function validationProblem(automation: object, category: Category, name: string, options: DispatchOptions,
+  params: Readonly<Record<string, number | boolean | string>> = {}): string | undefined {
+  const types = Object.fromEntries(Object.entries(params).map(([key, value]) => [key, typeof value as 'number' | 'boolean' | 'string']));
+  const signature = JSON.stringify(types);
   const cached = options.templates || options.handlers ? undefined : validated.get(automation);
-  if (cached !== undefined) return cached === true ? undefined : cached;
+  if (cached !== undefined && cached.signature === signature) return cached.result === true ? undefined : cached.result;
   let result: string | true = true;
   try {
     validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'source', name: name || 'source', automation }] }, {
+      ...Object.keys(types).length && { params: types },
       templates: options.templates,
       handlers: Object.fromEntries(Object.entries(options.handlers ?? {}).map(([id, handler]) => [id, handler.signature])),
     });
@@ -79,7 +86,7 @@ function validationProblem(automation: object, category: Category, name: string,
     result = error.diagnostics.slice(0, 5).map(d => `${d.path.replace(/^\/entries\/0\/automation/, '') || '/'}: ${d.message}`).join('; ')
       + (error.diagnostics.length > 5 ? ` (and ${error.diagnostics.length - 5} more)` : '');
   }
-  if (!options.templates && !options.handlers) validated.set(automation, result);
+  if (!options.templates && !options.handlers) validated.set(automation, { signature, result });
   return result === true ? undefined : result;
 }
 
@@ -118,7 +125,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
         message: 'Saved automation state is invalid or from a newer version, so v2 sources cannot run' });
       continue;
     }
-    const problem = validationProblem(instance.automation as object, category, instance.name, options);
+    const problem = validationProblem(instance.automation as object, category, instance.name, options, effectParams(instance.effect).params);
     if (problem) {
       problems.push({ source: instance.key, name: instance.name, message: `Invalid v2 automation: ${problem}` });
       continue;
@@ -339,6 +346,8 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
         ...typeof effect.group === 'string' && effect.group && { group: effect.group },
         // Task I7: the tags `hasEffectTag` reads in a run, through the same derivation as the committed sheet (`effectTags`).
         ...effectTags(effect).length && { tags: effectTags(effect) },
+        // Task L3: the saved bindings `effectParam` reads.
+        ...effectParams(effect as unknown as Record<string, unknown>),
         ...(typeof effect.sourceKey === 'string' ? { source: effect.sourceKey }
           : effect.source !== undefined ? { source: effect.source } : {}) };
     }),
@@ -449,6 +458,15 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       },
       // Task J2: the companion lifecycle's availability and training picks (v1 companionAvailable, hasCompanionTraining).
       companionAvailable: () => companionAvailable(c),
+      effectParam: (key, name) => {
+        // The first held effect with the key (its name without one), as hasEffect reads it.
+        const held = c.effects.find(effect => {
+          const own = (effect as { key?: unknown }).key;
+          return (typeof own === 'string' && own ? own : effect.name) === key;
+        });
+        const params = effectParams(held as unknown as Record<string, unknown> | undefined).params;
+        return params && Object.hasOwn(params, name) ? params[name] : undefined;
+      },
       companionTraining: id => companionRules(c) && c.companion ? c.companion.training.filter(training => training.id === id).length : 0,
       loadoutCount: domain => c.loadout.filter(card => sameDomain(card.domain, domain)).length,
       cardCount: domain => cards().filter(card => sameDomain(card.domain, domain)).length,

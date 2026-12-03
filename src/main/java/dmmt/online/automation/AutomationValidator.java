@@ -149,12 +149,16 @@ final class AutomationValidator {
     private final Set<String> templateContexts = new HashSet<>();
     private final JsonNode handlers;
     private final Map<String, List<String>> catalogs;
+    /** Task L3: the typed saved bindings of the effect instance being validated ({@code Options.params}). */
+    private final Map<String, ValueType> params = new LinkedHashMap<>();
     private final SchemaShape shapes = SchemaShape.shared();
 
     AutomationValidator(String category, JsonNode ownTemplates, CatalogSources.Options options) {
         this.category = category;
         this.handlers = options.handlers();
         this.catalogs = options.catalogs();
+        options.params().forEach((name, type) -> params.put(name,
+                "number".equals(type) ? NUMBER : "boolean".equals(type) ? BOOLEAN : STRING));
         int i = 0;
         for (JsonNode template : options.templates()) {
             String id = template.get("id").textValue();
@@ -230,7 +234,9 @@ final class AutomationValidator {
             // Task RD1: every rest event also reads the character as the rest started (`event.rest.start`).
             case "rest.started", "rest.completed", "rest.ended" -> object("rest", object("kind", STRING, "start", restStart()));
             case "rest.move" -> object("rest", object("kind", STRING, "move", STRING, "ally", BOOLEAN, "start", restStart()));
-            case "damage.before" -> object("damage", damageScope());
+            // Task L3: a mitigation's consequences also read the HP the damage would have marked without the option.
+            case "damage.before" -> object("damage", object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING,
+                    "markedHpWithout", NUMBER));
             // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 noArmorMarked).
             case "damage.after" -> object("damage", object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING,
                     "armorMarked", NUMBER));
@@ -390,7 +396,7 @@ final class AutomationValidator {
 
     private void source(JsonNode source, String path) {
         if (Js.truthy(source.get("automation"))) automation(source.get("automation"), path + "/automation",
-                "items".equals(category) || "consumables".equals(category), Map.of(), null);
+                "items".equals(category) || "consumables".equals(category), params, null);
         for (String key : List.of("features", "spells")) {
             List<JsonNode> children = list(source, key);
             for (int i = 0; i < children.size(); i++) source(children.get(i), path + "/" + key + "/" + i);

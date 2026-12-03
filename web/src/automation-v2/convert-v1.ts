@@ -265,6 +265,8 @@ class SourceConverter {
   private readonly extraRules: Rule[] = [];
   /** Task J4: the effect being converted is a `channelRawPower` effect (see `channelRawPower`). */
   private cardLevelEffect = false;
+  /** Task L3: the effect being converted is a stored-value effect (see `storedEffect`); its `@stored` reads `params.stored`. */
+  private storedValueEffect = false;
   /** The converted initial value of every resource this source declares (task G3d, the refill value of a portion pool). */
   private readonly resourceInitial = new Map<string, NumberValue>();
   /**
@@ -277,6 +279,8 @@ class SourceConverter {
   constructor(private readonly category?: Category, private readonly effectContext?: { counter: boolean; die: boolean;
     /** Task J4: the effect Channel Raw Power applies; its `@cardLevel` reads the twice-the-level bonus binding `bonus`. */
     cardLevel?: boolean;
+    /** Task L3: a stored-value effect; its `@stored` reads the binding `stored`. */
+    stored?: boolean;
     /** The effect being converted: its name and, when it declares a counter, the counter's maximum (task F3, `advanceEffect`). */
     name?: string; counterMax?: NumberValue },
   /** The name of the catalog entry whose own automation this is, when known (its `card:<name>` roll tag, task G2c). */
@@ -766,6 +770,7 @@ class SourceConverter {
     let expr: string;
     const trait = TRAITS.find(trait => trait.toLowerCase() === key.replace(/^total_/, ''));
     if (key === 'cardlevel' && this.effectContext?.cardLevel) expr = 'params.bonus';
+    else if (key === 'stored' && this.effectContext?.stored) expr = 'params.stored';
     else if (Object.hasOwn(values, key)) expr = values[key];
     else if (trait) expr = `actor.${key.startsWith('total_') || report && input === `@${trait}` ? 'stats' : 'base'}.traits.${trait}`;
     else if (key.startsWith('cards_') && key.length > 6) expr = `cardCount(${JSON.stringify(key.slice(6))})`;
@@ -1187,7 +1192,9 @@ class SourceConverter {
       'report', 'reportRoll', 'hiddenRoll', 'protectionZone', 'destroyResourceOnMax', 'giveFear', 'clearStress', 'gainTokens',
       'gainHope', 'markStress', 'loadoutDomain', 'patronDice', 'reflectHp', 'recoveryChoice', 'consumeItem', 'quantity',
       // Task L2c.
-      'preserveEffect', 'preserveAfterIncomingDamage']);
+      'preserveEffect', 'preserveAfterIncomingDamage',
+      // Task L3.
+      'storeRoll', 'storeHalvedDamage', 'endEffectIfNoHp']);
     const id = `mitigation-${identifier(input.id, `${path}/id`)}`;
     const isSet = (key: string, at = path, from: LegacyObject = input) => from[key] !== undefined && flag(from[key], `${at}/${key}`);
     const passive = isSet('passive');
@@ -1337,7 +1344,7 @@ class SourceConverter {
         dice.hidden = true;
       }
       if (post) dice.post = true;
-      if (destroyed) dice.as = 'dice';
+      if (destroyed || input.storeRoll !== undefined) dice.as = 'dice';
       steps.push(dice);
     }
     // 4. Adjustments, in the order v1 reads them in its stages.
@@ -1430,6 +1437,32 @@ class SourceConverter {
         reject(`${path}/effect/die`, 'v1-unsupported', 'The effect\'s rules would read its application-time die, which a held v2 effect instance cannot read yet');
       steps.push({ type: 'applyEffect', effect });
     }
+    // Task L3: v1 stores the damage halving removed (`storeHalvedDamage`, added to the stored value of an effect of that name
+    // the character holds) or the option's rolled reduction (`storeRoll`) as the stored roll option value of an effect it applies.
+    if (input.storeHalvedDamage !== undefined) {
+      const at = `${path}/storeHalvedDamage`;
+      // v1 stores only beside `halve`; without it the field does nothing.
+      if (!isSet('halve')) reject(at, 'v1-unsupported', 'v1 stores the damage that halving removed; an option without halve never stores it');
+      const effect = this.storedEffect(input.storeHalvedDamage, at, ' Stored: {stored} damage.');
+      const stored = 'max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))';
+      const total = `${stored} + effectParam(${JSON.stringify(effect.key)}, "stored", 0)`;
+      effect.bindings = { stored: formula(total) };
+      // The report reads the held effect's stored value before the replacing effect is applied (v1 reports one line either way).
+      steps.push({ type: 'branch', condition: formula(`${total} > 0`), then: [
+        { type: 'report', text: `${literal(effect.name)}: stored {amount} damage ({total} total) for the next damage roll with {source}.`,
+          values: { amount: formula(stored), total: formula(total) } }, { type: 'applyEffect', effect }] });
+    }
+    if (input.storeRoll !== undefined) {
+      const at = `${path}/storeRoll`;
+      // v1 stores the faces the option rolled (`r.used`); an option without a roll never stores.
+      if (input.roll === undefined) reject(at, 'v1-unsupported', 'v1 stores the result of the option\x27s roll; the option has none');
+      const effect = this.storedEffect(input.storeRoll, at, ' Stored: +{stored}.');
+      effect.bindings = { stored: formula('results.dice.total') };
+      // Mitigation dice show at least 1 each, so a positive total means the resolution rolled them.
+      steps.push({ type: 'branch', condition: formula('results.dice.total > 0'), then: [
+        { type: 'report', text: `${literal(effect.name)}: stored +{stored} for your next magic damage roll.`,
+          values: { stored: formula('results.dice.total') } }, { type: 'applyEffect', effect }] });
+    }
     if (input.gainHope !== undefined) {
       const hope = whole('gainHope', 0, 1000);
       if (hope > 0) steps.push({ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: hope, as: 'hopeGained' },
@@ -1450,6 +1483,10 @@ class SourceConverter {
     const line = input.report === undefined ? '' : text(input.report, `${path}/report`, true);
     if (line) steps.push({ type: 'report', text: `${literal(rule.label!)}: ${literal(line)}` });
     if (input.endEffect !== undefined) steps.push({ type: 'removeEffect', key: text(input.endEffect, `${path}/endEffect`) });
+    // Task L3: v1 ends the effect when the damage marks no HP but would have marked some without this option (`endEffectIfNoHp`).
+    if (input.endEffectIfNoHp !== undefined) steps.push({ type: 'branch',
+      condition: formula('event.damage.markedHp == 0 && event.damage.markedHpWithout > 0'),
+      then: [{ type: 'removeEffect', key: text(input.endEffectIfNoHp, `${path}/endEffectIfNoHp`) }] });
     if (input.followUp !== undefined) {
       const followUp = object(input.followUp, `${path}/followUp`, ['dice', 'text']);
       steps.push({ type: 'roll', dice: this.dice(followUp.dice, `${path}/followUp/dice`), as: 'followUp' },
@@ -1457,6 +1494,24 @@ class SourceConverter {
           values: { total: formula('results.followUp.total') } });
     }
     return rule;
+  }
+
+  /**
+   * Task L3: the effect a `storeRoll`/`storeHalvedDamage` option applies. v1 overwrites the value of each of its roll options with
+   * the ID `stored` by the stored amount and appends it to the text (`suffix`, a text template reading the binding `stored`); the
+   * converted options read it as `params.stored` (the instance's saved bindings). The caller sets the `stored` binding.
+   */
+  private storedEffect(value: unknown, path: string, suffix: string): Effect {
+    const input = object(value, path);
+    if (input.die !== undefined) reject(`${path}/die`, 'v1-unsupported', 'A stored-value effect cannot also read an application-time die');
+    const definition: LegacyObject = { ...input, ...Array.isArray(input.rollOptions) && {
+      rollOptions: input.rollOptions.map(option => isObject(option) && option.id === 'stored' ? { ...option, value: '@stored' } : option) } };
+    this.storedValueEffect = true;
+    let effect: Effect;
+    try { effect = this.effect(definition, path); } finally { this.storedValueEffect = false; }
+    const base = input.text === undefined ? '' : text(input.text, `${path}/text`, true).replace(/[{}]/g, brace => brace + brace);
+    effect.text = `${base}${suffix}`.trim();
+    return effect;
   }
 
   /**
@@ -1773,7 +1828,7 @@ class SourceConverter {
     let converted: Automation | undefined;
     const effectConverter = () => {
       const converter = new SourceConverter(undefined, { counter: !!counter, die: input.die !== undefined, name, counterMax: counter?.max,
-        ...this.cardLevelEffect && { cardLevel: true } });
+        ...this.cardLevelEffect && { cardLevel: true }, ...this.storedValueEffect && { stored: true } });
       // The token pool the effect lasts on is read through the effect's own scope: declared by it or bound (task G3a).
       if (lifecycle.tokenResource && !declaresResource(input, lifecycle.tokenResource.id))
         converter.bind(lifecycle.tokenResource.id, lifecycle.tokenResource.path, false);
@@ -5307,10 +5362,19 @@ export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectIns
     const input = object(value, path);
     const { id, dmManaged, dmUsesRemaining, dmUsesMax, dmConsumeOnRoll, ...definition } = input;
     if (dmManaged !== true) reject(`${path}/dmManaged`, 'v1-shape', 'Expected a DM-managed effect instance (dmManaged: true)');
-    // Task L2c: an effect's mitigation converts, but the host builds and converts DM effects itself (DmCustomEffects.toV2, which
-    // keeps a mitigation preset on v1: v2Blocker), so the browser keeps it v1 too until the host emits the same damage.before rules.
-    if (definition.mitigation !== undefined)
-      reject(`${path}/mitigation`, 'v1-unsupported', 'A DM effect\'s mitigation presets stay v1 until the host\'s DM effect conversion (DmCustomEffects.toV2) emits their damage.before rules');
+    // Task L3: a mitigation preset converts as any effect's mitigation (its own damage.before rules, L2c); the host's
+    // DmCustomEffects.toV2 emits the same rules. A preset spends no DM use (v1's damage resolution never spent one). Only the
+    // shape DmCustomEffects.createV1 writes converts (its storedV1Blocker): passive, an optional damage type and one damage rule.
+    if (definition.mitigation !== undefined) array(definition.mitigation, `${path}/mitigation`).forEach((preset, i) => {
+      const at = `${path}/mitigation/${i}`;
+      const option = object(preset, at, ['id', 'label', 'passive', 'when', 'halve', 'double', 'negate', 'reduce', 'severity']);
+      const modes = ['halve', 'double', 'negate', 'reduce', 'severity'].filter(mode => option[mode] !== undefined);
+      const when = option.when === undefined ? undefined : object(option.when, `${at}/when`, ['type']);
+      const amount = (mode: string) => Number.isInteger(option[mode]) && (option[mode] as number) >= 1 && (option[mode] as number) <= 100;
+      if (option.passive !== true || modes.length !== 1 || (when !== undefined && !['physical', 'magic'].includes(when.type as string))
+          || (['halve', 'double', 'negate'].includes(modes[0]) ? option[modes[0]] !== true : !amount(modes[0])))
+        reject(at, 'v1-ambiguous', 'A DM mitigation preset is passive, with an optional damage type and exactly one damage rule (DmCustomEffects.createV1)');
+    });
     const instanceId = identifier(id, `${path}/id`);
     const { duration, ...effect } = convertV1Effect(definition, false, path);
     effect.stacking = 'stack';
@@ -5557,7 +5621,9 @@ const MANUAL_STATS = new Set(['hp', 'stress', 'proficiency', 'evasion', ...TRAIT
 export type EffectInstance = Omit<Effect, 'duration' | 'onlineCondition'> & { id: string; until: Effect['duration'] | 'permanent';
   source?: string; sourceActorId?: string; sourceKey?: string; manualChanges?: Record<string, number>;
   onlineCondition?: NonNullable<Effect['onlineCondition']> & { tokenId?: string }; appliedByFullStress?: true;
-  dmManaged?: true; permanentGrants?: PermanentGrant[]; vitality?: true };
+  dmManaged?: true; permanentGrants?: PermanentGrant[]; vitality?: true;
+  /** Task L3: the saved bindings (`params`), seeded with a v1 stored-value effect's stored amount. */
+  params?: Record<string, number> };
 
 export interface EffectInstanceOptions {
   /**
@@ -5581,6 +5647,9 @@ export interface EffectInstanceOptions {
  *   edit mode already applied to the base fields, recorded for display and reversal and never folded as modifiers. Its Armor
  *   adjustment (an `armorScore` modifier) becomes a passive `modify` like any effect modifier.
  * - A map token condition's `onlineCondition.tokenId` and `appliedByFullStress` (written by the host, OnlineTokenConditions) stay.
+ * - Task L3: a stored-value effect (v1 `storeRoll`/`storeHalvedDamage` wrote the stored amount as the value of its roll option `stored`)
+ *   keeps that option's value and gets it as the saved binding `params.stored`, which a converted source's
+ *   `effectParam(<name>, "stored", 0)` reads, so a later stored amount adds to it as in v1.
  * Anything else the converter cannot represent rejects the instance, which then stays v1 unchanged.
  */
 export function convertV1EffectInstance(value: unknown, options: EffectInstanceOptions = {}, path = '/effect'): EffectInstance {
@@ -5624,7 +5693,11 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     if (appliedByFullStress !== undefined && appliedByFullStress !== true)
       reject(`${path}/appliedByFullStress`, 'v1-shape', 'Expected true');
     const { duration, onlineCondition: condition, ...effect } = convertV1Effect(definition, false, path);
+    const stored = Array.isArray(definition.rollOptions)
+      ? definition.rollOptions.find(option => isObject(option) && option.id === 'stored') as LegacyObject | undefined : undefined;
+    const storedValue = stored !== undefined && typeof stored.value === 'number' && Number.isFinite(stored.value) ? stored.value : undefined;
     return { ...effect, id: instanceId, until: duration,
+      ...storedValue !== undefined && { params: { stored: storedValue } },
       ...condition !== undefined && { onlineCondition: { ...condition, ...tokenId !== undefined && { tokenId } } },
       ...source !== undefined && { source: source as string },
       ...sourceActorId !== undefined && { sourceActorId: sourceActorId as string },

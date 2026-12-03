@@ -37,7 +37,7 @@ public final class MoveValidator {
                 for (JsonNode step : rule.path("steps"))
                     marked |= "tokenMovement".equals(step.path("type").asText());
             if (!marked) return false;
-            var validation = v2.validate("classes", effect.path("name").asText("effect"));
+            var validation = v2.validate("classes", effect.path("name").asText("effect"), SourceAutomation.paramTypes(effect));
             if (!validation.valid()) {
                 LOG.warning("Ignoring the movement block of an invalid v2 effect: " + validation.problem());
                 return false;

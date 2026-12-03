@@ -97,6 +97,13 @@ public interface SheetQueries {
     double companionTraining(String id);
 
     /**
+     * Task L3 ({@code effectParam} in dispatch.ts): the saved binding {@code name} of the first held effect with the key (its
+     * {@code key}, or its name without one, as {@link #hasEffect}): a finite number as a {@code Double}, a {@code Boolean} or a
+     * {@code String}; null when no such effect is held or it has no scalar value of that name.
+     */
+    Object effectParam(String key, String name);
+
+    /**
      * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them); a v1 effect (no
      * {@code key}) of group {@code channel}
      * carries {@code channel} and {@code channel:<element>}, the element read from its name as v1's druid.ts reads it
@@ -240,6 +247,22 @@ public interface SheetQueries {
             @Override
             public double companionTraining(String id) {
                 return CompanionDeclarations.training(sheet, id);
+            }
+
+            @Override
+            public Object effectParam(String key, String name) {
+                for (JsonNode effect : sheet.path("effects")) {
+                    JsonNode own = effect.get("key");
+                    JsonNode effectKey = own != null && own.isTextual() && !own.textValue().isEmpty() ? own : effect.get("name");
+                    if (effectKey == null || !effectKey.isTextual() || !effectKey.textValue().equals(key)) continue;
+                    JsonNode params = effect.get("params");
+                    JsonNode value = params != null && params.isObject() ? params.get(name) : null;
+                    if (value == null) return null;
+                    if (value.isNumber() && Double.isFinite(value.doubleValue())) return value.doubleValue();
+                    if (value.isBoolean()) return value.booleanValue();
+                    return value.isTextual() ? value.textValue() : null;
+                }
+                return null;
             }
 
             @Override

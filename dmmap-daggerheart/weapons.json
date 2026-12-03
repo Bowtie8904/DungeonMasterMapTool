@@ -7554,41 +7554,114 @@
     "text": "When you take magic damage, you can mark a Stress to halve it and store the remaining damage in the Claws until your next rest. The stored damage is added to your next damage roll with the Claws."
    },
    "automation": {
-    "mitigation": [
+    "rules": [
      {
-      "id": "channeling",
+      "id": "mitigation-channeling",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Channeling",
-      "description": "Stored damage lasts until your next rest.",
-      "when": {
-       "type": "magic"
-      },
-      "halve": true,
-      "cost": {
-       "stress": 1
-      },
-      "storeHalvedDamage": {
-       "name": "Claws of Yifang: Channeling",
-       "kind": "buff",
-       "until": "rest",
-       "text": "Damage stored in the Claws of Yifang; it is added to your next damage roll with them.",
-       "rollOptions": [
-        {
-         "id": "stored",
-         "label": "Channeling: stored damage",
-         "texts": {
-          "option": "Add the stored damage to your damage roll",
-          "applied": "{source} - Channeling: stored damage",
-          "name": "Channeling"
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0) > 0"
+        },
+        "then": [
+         {
+          "type": "report",
+          "text": "Claws of Yifang: Channeling: stored {amount} damage ({total} total) for the next damage roll with {source}.",
+          "values": {
+           "amount": {
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))"
+           },
+           "total": {
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0)"
+           }
+          }
          },
-         "roll": "damage",
-         "value": 0,
-         "weaponName": "Claws of Yifang",
-         "defaultOn": true,
-         "endEffect": "Claws of Yifang: Channeling",
-         "description": "Your next damage roll with this weapon."
-        }
-       ]
-      },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Claws of Yifang: Channeling",
+           "name": "Claws of Yifang: Channeling",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Damage stored in the Claws of Yifang; it is added to your next damage roll with them. Stored: {stored} damage.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-stored",
+              "label": "Channeling: stored damage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.stored"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Claws of Yifang: Channeling"
+               }
+              ],
+              "description": "Your next damage roll with this weapon.",
+              "texts": {
+               "name": "Channeling",
+               "option": "Add the stored damage to your damage roll",
+               "applied": "{source} - Channeling: stored damage"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "stored"
+              },
+              "condition": {
+               "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Claws of Yifang\")"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "stored": {
+             "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0)"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Stored damage lasts until your next rest.",
       "texts": {
        "name": "Channeling",
        "option": "Halve magic damage and store the rest"

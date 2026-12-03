@@ -42,9 +42,28 @@
       "staysV1": true
     },
     {
-      "name": "a mitigation preset stays v1",
+      "name": "a mitigation preset converts (task L3)",
       "v1": {"id": "dm-q2-shield", "name": "Shielded", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
         "mitigation": [{"id": "part-0", "label": "Shielded", "passive": true, "reduce": 1}]},
+      "v2": {"key":"Shielded","name":"Shielded","kind":"buff","stacking":"stack","text":"","automation":{"rules":[{"id":"mitigation-part-0","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Shielded","steps":[{"type":"adjustDamage","operation":"reduce","amount":1}]}]},"id":"dm-q2-shield","until":"scene","dmManaged":true}
+    },
+    {
+      "name": "a mitigation preset's integral amount written as 2.0 converts like 2",
+      "v1": {"id": "dm-q2-float", "name": "Float Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Float Shield", "passive": true, "reduce": 2.0}]},
+      "v2": {"key":"Float Shield","name":"Float Shield","kind":"buff","stacking":"stack","text":"","automation":{"rules":[{"id":"mitigation-part-0","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Float Shield","steps":[{"type":"adjustDamage","operation":"reduce","amount":2}]}]},"id":"dm-q2-float","until":"scene","dmManaged":true}
+    },
+    {
+      "name": "a mitigation preset with a fractional amount stays v1",
+      "v1": {"id": "dm-q2-half", "name": "Half Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Half Shield", "passive": true, "reduce": 2.5}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "a mitigation preset not in the shape the DM dialog writes stays v1",
+      "v1": {"id": "dm-q2-odd", "name": "Odd Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Odd Shield", "passive": true, "reduce": 1, "halve": true}]},
       "v2": null,
       "staysV1": true
     },

@@ -40,13 +40,25 @@ public final class CatalogSources {
     private CatalogSources() { }
 
     /** Optional validation inputs, as {@code ValidationOptions} in schema.ts. */
-    public record Options(JsonNode handlers, List<JsonNode> templates, Map<String, List<String>> catalogs) {
+    /**
+     * {@code params} (task L3, {@code ValidationOptions.params}): the scalar types ({@code number}, {@code string},
+     * {@code boolean}) of a held effect instance's saved bindings, which every source automation of the catalog reads as
+     * {@code params}.
+     */
+    public record Options(JsonNode handlers, List<JsonNode> templates, Map<String, List<String>> catalogs, Map<String, String> params) {
         public static final Options NONE = new Options(null, List.of(), null);
 
         public Options {
             handlers = handlers == null ? JsonNodeFactory.instance.objectNode() : handlers;
             templates = templates == null ? List.of() : List.copyOf(templates);
             catalogs = catalogs == null ? null : Map.copyOf(catalogs);
+            params = params == null ? Map.of() : Map.copyOf(params);
+            for (String type : params.values())
+                if (!List.of("number", "string", "boolean").contains(type)) throw new IllegalArgumentException("Unknown parameter type " + type);
+        }
+
+        public Options(JsonNode handlers, List<JsonNode> templates, Map<String, List<String>> catalogs) {
+            this(handlers, templates, catalogs, null);
         }
     }
 

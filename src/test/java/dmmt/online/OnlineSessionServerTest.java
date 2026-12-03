@@ -654,7 +654,10 @@ class OnlineSessionServerTest {
      */
     private void applyV1DmEffect(List<String> actorIds, ObjectNode definition) throws Exception {
         ObjectNode v1Only = definition.deepCopy();
-        v1Only.withArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "reduce").put("value", 1);
+        // Task L3: mitigation presets convert now, so a pair of damage modifiers differing only in their damage tag (which v2
+        // cannot keep, DmCustomEffects.v2Blocker) keeps this instance on v1; these tests roll no damage.
+        v1Only.withArray("parts").addObject().put("type", "roll").put("target", "magicdamage").put("value", 1);
+        v1Only.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
         for (String id : actorIds) {
             ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
             ObjectNode effect = DmCustomEffects.createV1(v1Only);
@@ -1875,6 +1878,55 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /**
+     * Task L3: the live Shield Aura is v2 (its endEffectIfNoHp converted); the v1 test above is pinned to the v1 catalog. Each cast
+     * marks the caster's Stress and gives the chosen character the aura (stacking replaceSourceEverywhere); recasting moves only the
+     * casting character's aura, as v1's exclusiveSource did.
+     */
+    @Test
+    void liveV2ShieldAuraRecastMovesOnlyTheCastingActorsProtection() throws Exception {
+        for (String id : List.of("caster-a", "caster-b")) {
+            ObjectNode sheet = splendorActor(id, "Shield Aura");
+            for (JsonNode card : sheet.withArray("loadout"))
+                if ("Shield Aura".equals(card.path("name").asText())) ((ObjectNode) card).put("instanceId", "aura-" + id);
+            store.saveSheet(campaign.getId(), id, sheet.toString());
+        }
+        for (String id : List.of("recipient-a", "recipient-b", "recipient-c")) splendorActor(id);
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            String[][] casts = {{"caster-a", "recipient-a"}, {"caster-b", "recipient-b"}, {"caster-a", "recipient-c"}};
+            for (int i = 0; i < casts.length; i++) {
+                String caster = casts[i][0];
+                ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), caster));
+                int stress = sheet.path("stress").path("on").asInt();
+                ObjectNode request = k8Batch(caster, "aura-" + caster, "Shield Aura", "card", "action-use", null);
+                ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 1)
+                        .put("before", stress).put("after", stress + 1);
+                spend.putObject("resource").putObject("resource").put("actor", caster).put("track", "stress");
+                ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", casts[i][1])
+                        .put("id", "aura-" + i).put("source", "aura-" + caster);
+                JsonNode aura = null;
+                for (JsonNode card : MAPPER.readTree(LIVE.resolve("domain-cards.json").toFile()).path("entries"))
+                    if ("shield-aura".equals(card.path("id").asText())) aura = card;
+                assertNotNull(aura);
+                apply.set("effect", k8Effect(aura.path("automation"), "action-use"));
+                apply.putObject("params");
+                var response = automationBatchHttp(cookie, request);
+                assertEquals(200, response.statusCode(), response.body());
+            }
+            assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "recipient-a")).path("effects").isEmpty());
+            JsonNode b = MAPPER.readTree(store.loadSheet(campaign.getId(), "recipient-b")).path("effects");
+            assertEquals("caster-b", b.path(0).path("sourceActorId").asText());
+            JsonNode c = MAPPER.readTree(store.loadSheet(campaign.getId(), "recipient-c")).path("effects");
+            assertEquals("caster-a", c.path(0).path("sourceActorId").asText());
+            // The held aura carries its damage.before option (and the counterfactual end) as the effect's own rule.
+            assertTrue(c.path(0).path("automation").toString().contains("markedHpWithout"));
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "caster-a")).path("stress").path("on").asInt());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void splendorSmiteDoublesAllDamageIncludingHostBonusesAndAttributesExtraSeparately() throws Exception {
         splendorActor("smiter", "Smite");
@@ -2732,6 +2784,9 @@ class OnlineSessionServerTest {
             // Task K9 rewrote Vital Ward as v2 (requiresSourceEffect); v1's /api/feature cast and claims. The live v2 counterpart is
             // liveV2VitalWardClaimsAreBoundToOneCircleAndExpireOnRecastOrSourceRemoval.
             "vitalWardClaimsAreBoundToOneCircleAndExpireForAlliesOnRecastOrSourceRemoval",
+            // Task L3 rewrote Shield Aura as v2 (endEffectIfNoHp converted); this tests v1's /api/feature cast. The live v2 cast is
+            // liveV2ShieldAuraRecastMovesOnlyTheCastingActorsProtection.
+            "shieldAuraRecastMovesOnlyTheCastingActorsProtection",
             // Task L2c rewrote the Guardian class entry as v2 (Unstoppable's mitigation converted); this tests v1's /api/feature advance.
             // The live v2 claim is liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd.
             "unstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd",

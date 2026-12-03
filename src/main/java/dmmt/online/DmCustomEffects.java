@@ -65,11 +65,10 @@ public final class DmCustomEffects {
     }
 
     /**
-     * Why a v1 DM effect instance cannot become a v2 instance yet, or null when it can: incoming-damage mitigation presets
-     * (task L converts {@code EffectDef.mitigation}), and penalty dice ({@code -1d6}: v2 {@code rollModifier} dice only add).
+     * Why a v1 DM effect instance cannot become a v2 instance yet, or null when it can: penalty dice ({@code -1d6}: v2
+     * {@code rollModifier} dice only add). Mitigation presets convert since task L3 ({@link #toV2}).
      */
     public static String v2Blocker(JsonNode effect) {
-        if (effect.has("mitigation")) return "damage mitigation presets stay on the v1 path until incoming-damage mitigation converts (task L)";
         for (String field : List.of("modifiers", "rollOptions"))
             for (JsonNode part : effect.path(field))
                 if (part.path("dice").asText("").startsWith("-"))
@@ -158,6 +157,25 @@ public final class DmCustomEffects {
             ObjectNode presentation = rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", id);
             if (option.has("exclusive")) presentation.put("selectionGroup", option.path("exclusive").asText());
         }
+        // Task L3: each mitigation preset becomes the effect's own automatic damage.before rule (L2c's EffectDef.mitigation, the
+        // rule convert-v1.ts's mitigation builds): the damage type as a require, then the damage rule. It spends no DM use.
+        for (JsonNode option : v1.path("mitigation")) {
+            ObjectNode rule = rules.addObject().put("id", "mitigation-" + option.path("id").asText());
+            rule.putObject("trigger").put("type", "event").put("event", "damage.before").put("activation", "automatic");
+            rule.put("label", option.path("label").asText());
+            ArrayNode steps = rule.putArray("steps");
+            String type = option.path("when").path("type").asText("");
+            if (!type.isEmpty()) {
+                ObjectNode require = steps.addObject().put("type", "require");
+                require.putObject("when").put("expr", "event.damage.type == \"" + type + "\"");
+                require.put("unavailable", "magic".equals(type) ? "Magic damage only" : "Physical damage only");
+            }
+            for (String mode : List.of("double", "halve", "reduce", "negate", "severity")) {
+                if (!option.has(mode)) continue;
+                ObjectNode step = steps.addObject().put("type", "adjustDamage").put("operation", mode);
+                if (mode.equals("reduce") || mode.equals("severity")) step.put("amount", option.path(mode).asInt());
+            }
+        }
         if (onRoll) {
             String tag = v1.path("dmConsumeOnRoll").asText();
             String matches = DAMAGE_TAGS.contains(tag)
@@ -185,6 +203,7 @@ public final class DmCustomEffects {
     private static final Set<String> V1_ACTION = Set.of("id", "label", "hostOwned", "cost", "steps");
     private static final Set<String> V1_COST = Set.of("hope", "stress");
     private static final Set<String> V1_STEP = Set.of("op", "resource", "amount");
+    private static final Set<String> V1_MITIGATION = Set.of("id", "label", "passive", "when", "halve", "double", "negate", "reduce", "severity");
     /** Converted stored instances by their v1 JSON (task Q2): each distinct saved effect converts once, not on every hydration. */
     private static final int MIGRATION_CACHE_LIMIT = 256;
     private static final java.util.Map<JsonNode, ObjectNode> MIGRATED = java.util.Collections.synchronizedMap(
@@ -253,7 +272,7 @@ public final class DmCustomEffects {
         } else if (effect.has("dmUsesMax") || effect.has("dmConsumeOnRoll")) return "use fields without remaining uses";
         String blocker = v2Blocker(effect);
         if (blocker != null) return blocker;
-        for (String list : List.of("modifiers", "rollOptions", "actions"))
+        for (String list : List.of("modifiers", "rollOptions", "actions", "mitigation"))
             if (effect.has(list) && !effect.path(list).isArray()) return list + " must be a list";
         for (JsonNode modifier : effect.path("modifiers")) {
             if (unknownField(modifier, V1_MODIFIER) != null || modifier.has("stat") == modifier.has("roll")) return "invalid modifier";
@@ -277,6 +296,28 @@ public final class DmCustomEffects {
         // v1 spends one use per roll however many of the effect's options are selected; v2 needs them in one selection group.
         if (uses && !effect.has("dmConsumeOnRoll") && effect.path("rollOptions").size() > 1 && (groups.size() > 1 || groups.contains(null)))
             return "roll options of a use-limited effect must share one exclusive group";
+        // Task L3: a mitigation preset exactly as createV1 writes it: passive, an optional damage type and one damage rule.
+        for (JsonNode option : effect.path("mitigation")) {
+            if (unknownField(option, V1_MITIGATION) != null || !option.path("id").isTextual() || !option.path("label").isTextual()
+                    || !option.path("passive").isBoolean() || !option.path("passive").asBoolean())
+                return "invalid mitigation preset";
+            if (option.has("when") && (unknownField(option.path("when"), Set.of("type")) != null
+                    || !Set.of("physical", "magic").contains(option.path("when").path("type").asText())))
+                return "invalid mitigation preset";
+            int rules = 0;
+            for (String mode : List.of("halve", "double", "negate")) if (option.has(mode)) {
+                if (!option.path(mode).isBoolean() || !option.path(mode).asBoolean()) return "invalid mitigation preset";
+                rules++;
+            }
+            for (String mode : List.of("reduce", "severity")) if (option.has(mode)) {
+                JsonNode amount = option.path(mode);
+                // Any integral JSON number (2 or 2.0), as convertV1DmEffect's Number.isInteger reads it.
+                if (!amount.isNumber() || amount.doubleValue() != Math.rint(amount.doubleValue())
+                        || amount.doubleValue() < 1 || amount.doubleValue() > 100) return "invalid mitigation preset";
+                rules++;
+            }
+            if (rules != 1) return "invalid mitigation preset";
+        }
         for (JsonNode action : effect.path("actions")) {
             if (unknownField(action, V1_ACTION) != null || !action.path("id").isTextual() || !action.path("label").isTextual()
                     || action.has("hostOwned") && !action.path("hostOwned").asBoolean() || !validCost(action)

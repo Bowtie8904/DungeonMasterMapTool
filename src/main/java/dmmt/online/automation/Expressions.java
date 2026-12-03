@@ -460,6 +460,16 @@ public final class Expressions {
                     check(node.args().get(1), optional.inner());
                     return optional.inner();
                 }
+                case "effectParam" -> {
+                    // Task L3: a saved binding (params) of the first held effect with the key, or the default of the same scalar type.
+                    arity(node, 3, 3);
+                    check(node.args().get(0), STRING);
+                    if (!literal(node, 1).matches("[A-Za-z_][A-Za-z0-9_]{0,63}")) throw error(node, "effectParam requires a literal parameter name");
+                    ValueType type = scalarOf(typeOf(node.args().get(2)));
+                    if (!type.equals(NUMBER) && !type.equals(STRING) && !type.equals(BOOLEAN))
+                        throw error(node, "effectParam requires a number, string or boolean default");
+                    return type;
+                }
                 case "entityStat" -> {
                     arity(node, 2, 2);
                     check(node.args().get(0), ENTITY);
