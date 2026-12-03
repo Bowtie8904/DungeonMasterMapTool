@@ -2545,10 +2545,16 @@ several hits in a row (options, blockers, arithmetic, kept and ended effects, re
 random loadouts, Armor Slot costs and Overflowing armor; Bare Bones' derived stats and breakdown with and without armor.
 `MitigationRulesTest` and `OnlineSessionServerTest` cover the host.
 
-**Differences from v1.** Night's Glamour: v1's host also kept the effect when HP was marked without Stress rising after a
-preserving option (its `hpMaintenance` receipt), for a damage in which another option cleared the Stress the preservation paid; a
-v2 instance has no receipt, so a host `hp.marked` of that save (Stress not raised) would end it. Only an option that clears Stress
-in the same damage as the preservation leads there.
+**The maintenance receipt.** As for v1, `applyDamage` raises the `hpMaintenance` receipt of a v2 effect its own `preserveOnHp`
+option kept while the damage marked HP. The host's `hp.marked` of the saved change (`HostEffectLifecycle`) passes the effect's
+`unlessOption` as an option tag when the receipt rose by 1 against the previous sheet (`WitchEffects.maintenancePaid`, shared with
+v1), so Night's Glamour is kept when another option of the same damage cleared the Stress its maintenance paid, as in v1
+(`HostEffectLifecycleTest`).
+
+**Differences from v1.** None in resolution or report. Like v1's host, the host reads `noArmorMarked` (`event.damage.armorMarked`)
+as the committed Armor Slots the damage marked, while the browser (v1 and v2) also counts Armor Slot costs; that difference is v1's.
+An effect's `damage.after` rule or `unarmoredBase` would never run, so both validators reject them inside an effect (code `context`,
+conformance fixtures); the host skips an inactive card's rewards as the browser does.
 
 **Not delivered by L2c** (inventory rows still owned by L, each with its blocker):
 
