@@ -3040,7 +3040,8 @@ steps nor a bonus rejects (v1 applies nothing).
 **A dice amount** (`clear 1d10 HP`, Sweet Moss) is a `roll` step and a `change clear` of `results.<as>.total`; when the roll is one die with
 no bonus the rest records the die with the track it clears, as v1 does, so the rest card shows the recovery.
 
-**Named blockers** (code, field, owner of the extension):
+**Named blockers** (code, field, owner of the extension; all converted by Z2 with these extensions, see
+[Z2: cross-actor and post-rest moves](#z2-cross-actor-and-post-rest-moves)):
 - `RestBenefit.chooseAlly` (`v1-rest-ally`, Recovery) and `RestMoveModifier.repairAllies` (`v1-rest-ally`, Armorer): v1's host pays the
   benefit and changes the *other* characters' sheets (an effect, Armor Slots with Overflowing's Hope) inside the rest request. A v2 rest runs
   on the resting character's sheet only. **Proposed reusable extension:** the rest request carries cross-actor operations (the rest run's
@@ -3411,6 +3412,99 @@ reaction rolls, the blocked button and its refresh by a long rest, grimoire spel
 sceneEndAndNewSessionMatchTheSharedPeriodResetFixture` (v1 and v2 sheets of the shared fixture, both left with the same session pools and Hope),
 `HostPeriodResetsTest` (the event producer, the period resets, the visible refusals). The shared fixture `period-resets.json` now also carries
 the Hope and pools the host leaves.
+
+**Converted later.** Z2 built the proposed extensions above and RD2's: see [Z2: cross-actor and post-rest moves](#z2-cross-actor-and-post-rest-moves).
+
+### Z2: cross-actor and post-rest moves
+
+Task Z2 converts the last rest-coupled rows with four reusable extensions and **no handler or feature name**: `RestMoveModifier.repairAllies`
+(Armorer), `RestBenefit.chooseAlly` and `EffectDef.consumeLongRestMove` (Recovery), `RestBenefit.castBeforeRest` and `EffectDef.rest`
+(Safe Haven), `Automation.restReroll` (Duneborne's Oasis) and `ActionDef.refreshUses` (Cockerel Claw Tea). **Floor 987/994** (982 before Z2,
+after Z4): the five entries are released and rewritten as v2 in the maintained catalogs.
+
+**Cross-actor rest operations.** A rest rule (a rule on a rest event or a downtime action) may act on other characters with the
+runtime's own steps: `selectTargets` (`all`, or one prompted step per rule, which the rest dialog asks while the choice is on:
+`v2RestTargetQuestion`, answered by `RestOptions.targets` keyed by the choice ID), a `forEach` over the chosen targets and, in it,
+`change` of a core track (`hp`, `stress`, `armor`, `hope`; the healing floor of the target's copy kept) and `applyEffect` with
+`target: locals.<item>`. The rest run (`rest-v2.ts`) stages them on copies of the other characters' host-linked snapshots (K7's
+`linkedActors`, passed as `RestContext.actors`; the resting character is never a target: `includeSelf` and a target filter fail the rest
+visibly) and records them as the runtime records them (`change {resource: {resource: {actor, track}}, requested, amount, before, after}`,
+`applyEffect {holder, id, source, effect, params}` with the `removeEffect`s its stacking makes on that copy). `RestResult.allies` lists them
+by rule run (`source`, `kind`, `name`, `rule`, `label`, `operations`); a later rule reads the copies as the earlier ones left them. A rest
+with such operations is committed through the host's rest request, whose `result.allies` `resolveBoneValorRest` applies
+(`applyRestAllies`) to the other characters' saved sheets in the rest's transaction through `AutomationBatch` (version 1, the resting
+character as actor, the source records `expected` as the rest's own sheet holds them), so a change staged from a stale copy answers 409
+("The resource changed while this workflow was running"), and nothing of the rest is saved. The host accepts a run only from a rest rule of
+a source of the resting character that declares the step with a `target` (403 otherwise) and refuses an operation on the resting
+character itself (400). A cleared character's armor reacts as v1's host made it for Armorer: a v2 armor's `armor.cleared` rules run in
+the batch (Z4's target armor clears, their lines join the rest report) and a v1 armor's `overflowHope` is given by the rest handler.
+`handleFeature` answers a batch rejection with its status. (The resting character's own armor clears in the rest still read only v1's
+`overflowHope`, as before Z2; a v2 armor's `armor.cleared` rules are not run by the rest dialog.)
+
+**Pre-rest cast (`restConfig.cast`).** A `rest.started` choice may name an action rule (action timing) of its own source (code
+`reference` otherwise; `context` on another rule kind; TS and Java validators, JSON Schema, conformance fixtures `Z2: ...`). While the
+choice is on, the rest dialog runs that rule and commits it as the sheet's button does (`RestDialogV2.cast`, `v2RunAction`), then
+resolves the rest on the refreshed sheet; the choice must no longer be offered then (v1: the effect it excludes is held), else the dialog
+stops with "<source> was not granted. Reopen downtime after the sheet refreshes.". `resolveRest` refuses a rest whose selected choices
+still include one ("Cast the selected <source> before resolving downtime.", v1's message). The cast is an ordinary batch, so its effect,
+costs and report (with its invitation) are the action's; no host round trip precedes a rest die.
+
+**Effects with rest declarations.** v1 reads an effect's `rest` as a source's `Automation.rest`; the converter now converts it into the
+effect's automation the same way (a passive `restConfig` for `extraMoves`/`longMovesInShort`, choices, modifiers), which the rest dialog
+(`v2RestPassives`) and the host's rest check (`BoneValorRules.longMovesInShort` of the effect's automation) already read.
+`consumeLongRestMove` is a documented no-op on an effect that lasts until `rest` (the rest that takes the long move ends it anyway);
+on any other duration it rejects (`v1-ambiguous`).
+
+**Rest report reroll.** The event `rest.reported` (scope `event.rest.kind` and `event.rest.die {index, expression, value}`; optional
+only, code `trigger`) is offered on each unused die of a public short-rest report (`ChatMessage.restDice`), for every character of the
+viewing player whose active v2 source has such a rule and can use it (`v2RestRerolls`, `rollbuttons.ts`), labelled as v1's button. Its
+step `rerollRestDie {keep: "higher"}` (only in a `rest.reported` rule, code `context`) rolls the die's dice text on the sheet and emits
+`{type: "rerollRestDie", source, die, expression, previous, rolled, kept}`; the sheet adds the report (`message {id, ts}`) and commits it
+through the batch. `AutomationBatch` accepts it only from a run of a `rest.reported` rule of that source that declares the step (403),
+once per batch and not beside a posted roll or claim; the host (`handleAutomationBatch`) loads the report (a public short-rest report of
+this hosting session), refuses a die already rerolled or no longer showing `previous` with that dice text (409), and applies the kept
+value with v1's shared `applyRestDieReroll`: the report line, the die's recovery and the resting character's track (its sheet joins the
+transaction), then posts v1's report lines after the run's report and broadcasts the edited report. The rule's `use` spends the source's
+use (the converter's `rest-reroll` rule: `use {counter: "source"}` when v1 had `uses`, then the step).
+
+**`refreshUses {through: "short" | "long"}`** (an action rule or a rest choice, code `context`; on a rest choice the rest dialog runs it on
+the rest's copy of the sheet as v1's `runAction` does there, `usage` entries included, so a rest benefit's `refreshUses` converts too): the runtime clears, in the run's staged state, every
+counter of the periods `shortRest` and `rest` (`long`: also `longRest`) on every other source of the acting character (legacy mirrors
+included), and emits `{type: "refreshUses", source, through, refreshed}`; the report line is v1's ("refreshed N limited feature uses as if
+after a long rest"). The host applies it to the v1 `usage` map and the saved counters (`SavedAutomationState.resetCounters` with the
+running source kept) only from a rule that declares the step with that period (403). The converter places it after the action's cost and
+uses and before its steps (v1's order) and rejects it beside a table or doomsday.
+
+**Hope gained in a rest.** `BoneValorRules.validateRest` bounded the Hope a committed rest may gain by Prepare only, which refused a rest
+whose own rules gain Hope. It now leaves the bound out when the resting sheet holds a rest rule (a rule on a rest event, or a downtime
+action) with a `change` that gains the character's Hope, or active armor with v1's `overflowHope` (`restGrantsHope`); other rests keep it.
+Scope of the relaxation: for such a sheet the host checks only that Hope stays within its slots (the rest's own result is trusted, as the
+user decision on anti-cheat checks allows); it does not bound the gain by the rules' declared amounts, which may be expressions or depend
+on picks and switches the host does not re-evaluate. A sheet without such a rule keeps v1's Prepare bound.
+
+**Offline.** Without host-linked copies of other characters, a rule that selects every other character finds none and its line says so
+("<source>: <label>: no other characters available"), so the player sees the allies were skipped; a prompted ally choice offers nobody and
+keeps the rest disabled while it is on.
+
+**Accepted differences.** Ally lines follow the v2 rest report (`Armorer: Rest move benefit: Bo: cleared 1 Armor Slots`, `Recovery:
+...: spent 1 Hope, Cy: gained Recovery`) where v1's host printed "Armorer: Bo cleared 1 Armor Slot." and "Recovery: Cy may choose exactly
+one long-rest move at their short rest."; an ally whose armor has no marked slot is listed with 0, as v1. The other characters are those
+with a host-linked copy (an active character with a saved sheet), and offline a v2 rest changes no other character (v1 required the host).
+Recovery's Hope is paid on the rest's own sheet before the rest's resets (v1's host took it after them); Hope is not reset by a rest. The
+ally choice is a v2 target question (one select) where v1 listed the campaign's actors. Refreshed uses count the spent uses of sources the
+sheet holds (v1 also counted `usage` entries of sources no longer on it; the host clears those entries either way). The Oasis report's
+action lines are v1's, posted with the batch's report.
+
+**Tests.** Browser: `z2-rest.test.ts` (Armorer against v1's host repair in short and long rests, the gates and sheetless actors; Recovery's
+switch, target question, operations and the ally's long move in a short rest against v1's effect; Safe Haven's switch, slots, refusal
+before the cast, the cast's operations and the extra move against v1's effect; the tea's refresh against v1's `runAction` and the counters
+it keeps; Oasis's rule and operations), `rd1-rest.test.ts`/`rd2-rest.test.ts` (converter rejections), conformance fixtures `Z2: ...`.
+Host: `OnlineSessionServerTest.boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit` (now the live v2 cards: the
+ally's armor and effect, the stale copy 409, the undeclared 403, the self 400, the duplicate commit), `liveV2OasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie`,
+`liveV2SafeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove` and `liveV2CockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch`.
+The v1 Oasis and Safe Haven tests drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`). Additive wire
+change (a batch operation, a rest result field and a trigger event, sent by the browser its host serves): `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged.
 
 ### Persisted automation state
 
@@ -4560,8 +4654,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **982/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **987/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4, 987 after Z2). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

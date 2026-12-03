@@ -96,9 +96,9 @@ describe('v1 inventory completeness', () => {
     // Task RD1 converts a rest benefit's table (as an action's); its other inherited fields wait for RD2.
     expect(resolveField('RestBenefit', 'table')?.mapping.converts).toBe(true);
     expect(resolveField('RestBenefit', 'requiresEffect')?.mapping.converts).toBe(true);
-    // Task RD2: the benefit and modifier fields that need a rest request with cross-actor operations or a pre-rest host call stay.
-    for (const key of ['chooseAlly', 'castBeforeRest']) expect(resolveField('RestBenefit', key)?.mapping.converts, key).toBe(false);
-    expect(resolveField('RestMoveModifier', 'repairAllies')?.mapping.converts).toBe(false);
+    // Task Z2: the benefit and modifier fields of a rest request with cross-actor operations and of a pre-rest cast convert.
+    for (const key of ['chooseAlly', 'castBeforeRest']) expect(resolveField('RestBenefit', key)?.mapping.converts, key).toBe(true);
+    expect(resolveField('RestMoveModifier', 'repairAllies')?.mapping.converts).toBe(true);
     expect(resolveField('RestMoveModifier', 'bonus')?.mapping.converts).toBe(true);
   });
 });

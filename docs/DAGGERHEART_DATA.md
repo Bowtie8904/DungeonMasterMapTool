@@ -303,6 +303,15 @@ of the features it lost change as they do at creation). `character.ancestry` and
 feature is kept) read the current choice (Only Skin Deep offers the other features of `character.ancestry`). The rest dialog asks a
 downtime move's choices before the rest.
 
+A rest rule can act on other characters (Armorer, Recovery): `selectTargets` (`"all": true` for every other character with a
+sheet, or one prompt the rest dialog asks while the choice is on), then a `forEach` over `results.<as>` whose `change` of a core
+track or `applyEffect` carries `"target": { "expr": "locals.<item>" }`; the host applies those changes to the other characters'
+saved sheets with the rest. A `rest.started` choice can cast an action of its source before the rest with `restConfig`
+`"cast": "<action rule ID>"` (Safe Haven); an effect may carry its own passive `restConfig` (`extraMoves`, `longMovesInShort`).
+A rule on the event `rest.reported` (`"activation": "optional"`) is offered on each die of a posted short-rest report and rerolls it
+with `{ "type": "rerollRestDie", "keep": "higher" }` (Oasis). `{ "type": "refreshUses", "through": "long" }` in an action refreshes the
+character's other rest-limited uses (Cockerel Claw Tea).
+
 An incoming-damage mitigation option is a `damage.before` rule; the Take damage dialog reads its steps as declarations and
 resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate Minor damage"):
 

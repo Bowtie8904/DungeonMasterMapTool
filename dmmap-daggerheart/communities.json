@@ -13,11 +13,41 @@
      "name": "Oasis",
      "text": "During a short rest, you or an ally can reroll a die used for a downtime move and take the higher result.",
      "automation": {
-      "restReroll": true,
-      "uses": {
-       "max": 1,
-       "per": "rest"
-      }
+      "rules": [
+       {
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
+       },
+       {
+        "id": "rest-reroll",
+        "label": "Reroll downtime die",
+        "trigger": {
+         "type": "event",
+         "event": "rest.reported",
+         "activation": "optional"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "rerollRestDie",
+          "keep": "higher"
+         }
+        ]
+       }
+      ]
      }
     }
    ]

@@ -201,6 +201,30 @@ class BoneValorRulesTest {
         assertFalse(BoneValorRules.longMovesInShort(conditional));
     }
 
+    /** Task Z2: a rest whose own v2 rules (or Overflowing armor) gain Hope is not bounded by Prepare's gain; other rests still are. */
+    @Test
+    void aRestRuleThatGainsHopeLiftsThePrepareBound() throws Exception {
+        String gain = "{\"rules\":[{\"id\":\"rest-b\",\"label\":\"B\",\"trigger\":{\"type\":\"event\",\"event\":\"rest.completed\",\"activation\":\"optional\"},"
+                + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}]}";
+        String ally = "{\"rules\":[{\"id\":\"rest-b\",\"label\":\"B\",\"trigger\":{\"type\":\"event\",\"event\":\"rest.completed\",\"activation\":\"optional\"},"
+                + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1,\"target\":{\"expr\":\"locals.ally\"}}]}]}";
+        String overflow = "{\"overflowHope\":1}";
+        for (String[] item : new String[][] {{gain, "heritage", "true"}, {ally, "heritage", "false"}, {overflow, "armor", "true"}, {"{}", "heritage", "false"}}) {
+            ObjectNode before = (ObjectNode) JSON.readTree("""
+                    {"className":"Guardian","shortRestsInRow":0,"hp":{"on":4,"slots":6},"stress":{"on":0,"slots":6},
+                     "armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6}}
+                    """);
+            if (item[1].equals("armor")) before.putObject("activeArmor").put("name", "Plate").set("automation", JSON.readTree(item[0]));
+            else before.putArray("heritage").addObject().put("name", "Source").set("automation", JSON.readTree(item[0]));
+            ObjectNode next = before.deepCopy().put("shortRestsInRow", 1);
+            next.withObject("/hope").put("on", 3);
+            ObjectNode request = (ObjectNode) JSON.readTree("{\"kind\":\"short\",\"picks\":[]}");
+            assertEquals(Boolean.parseBoolean(item[2]), BoneValorRules.restGrantsHope(before), item[0]);
+            if (Boolean.parseBoolean(item[2])) assertDoesNotThrow(() -> BoneValorRules.validateRest(before, next, request), item[0]);
+            else assertThrows(IllegalArgumentException.class, () -> BoneValorRules.validateRest(before, next, request), item[0]);
+        }
+    }
+
     @Test
     void incomingDamagePreservesBondedRescueOfTheLastHitPoint() throws Exception {
         ObjectNode before = (ObjectNode) JSON.readTree("""

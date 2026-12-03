@@ -10,7 +10,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { CLAIM_STEPS, eventScope, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
@@ -1068,6 +1068,8 @@ class Execution {
       case 'borrowCard': return this.borrowCard(frame, step, path);
       case 'moveCard': return this.moveCard(frame, step, path);
       case 'replaceAncestry': return this.replaceAncestry(frame, step, path);
+      case 'refreshUses': return this.refreshUses(frame, step);
+      case 'rerollRestDie': return this.rerollRestDie(frame, path);
       // Task K1: the help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
       case 'helpAlly':
         if (frame.depth !== 1) this.fail(frame, path, 'context', 'helpAlly must be directly in an action rule');
@@ -2538,6 +2540,55 @@ class Execution {
     const c = this.ctx.character;
     this.emit({ type: 'replaceAncestry', source: frame.source.key, ancestry, feature,
       from: { ancestry: characterAncestry(c), ...c.ancestryFeature !== undefined && { feature: c.ancestryFeature } } });
+    return undefined;
+  }
+
+  /**
+   * Task Z2 (v1 `refreshUses`): clears every spent use of the periods `through` names on every other source of the acting character
+   * (v2 counters and the legacy mirrors of v1's `usage`), as v1 refreshes them; the host applies the same reset to the saved sheet
+   * (`AutomationBatch`, `SavedAutomationState.resetCounters` and the `usage` map). The operation carries how many spent uses the run
+   * refreshed, for its report line.
+   */
+  private async refreshUses(frame: Frame, step: Extract<Step, { type: 'refreshUses' }>): Promise<undefined> {
+    const periods = new Set<string>(REFRESH_PERIODS[step.through]);
+    let refreshed = 0;
+    for (const [key, record] of Object.entries(this.staged.sources)) {
+      if (key === frame.source.key || !record?.counters) continue;
+      const kept = Object.fromEntries(Object.entries(record.counters).filter(([, counter]) => {
+        if (!periods.has(counter.per)) return true;
+        if (counter.used > 0) refreshed++;
+        return false;
+      }));
+      if (Object.keys(kept).length === Object.keys(record.counters).length) continue;
+      const { counters: _old, ...rest } = record;
+      this.staged.sources[key] = Object.keys(kept).length ? { ...rest, counters: kept } : rest;
+    }
+    this.emit({ type: 'refreshUses', source: frame.source.key, through: step.through, refreshed });
+    return undefined;
+  }
+
+  /**
+   * Task Z2 (v1 `restReroll`): rolls the rest report's die (`event.rest.die`, a dice text `NdS` with an optional `+N` or `-N`) again
+   * and keeps the higher total. The sheet rolls it, as every v2 die; the host applies the kept value to the stored report and the
+   * track the die cleared when the run commits, and refuses a die already rerolled or no longer showing `previous` (409).
+   */
+  private async rerollRestDie(frame: Frame, path: string): Promise<undefined> {
+    const event = frame.event;
+    const rest = event !== undefined && isRecord(event) ? event.rest : undefined;
+    const die = rest !== undefined && isRecord(rest) ? rest.die : undefined;
+    if (die === undefined || !isRecord(die)) return this.fail(frame, path, 'context', 'rerollRestDie needs the rest report die of its event');
+    const expression = String(die.expression);
+    const match = /^(\d*)d(\d+)(?:([+-])(\d+))?$/i.exec(expression.replace(/\s/g, ''));
+    const count = match ? Number(match[1] || 1) : 0;
+    const sides = match ? Number(match[2]) : 0;
+    if (!match || count < 1 || count > 100 || sides < 2 || sides > 1000)
+      this.fail(frame, path, 'value', `A rest die is 1-100 dice of 2-1000 sides, not "${expression}"`);
+    const bonus = match![3] === undefined ? 0 : Number(`${match![3]}${match![4]}`);
+    const faces = Array.from({ length: count }, () => (this.ctx.rollDie ?? cryptoDie)(sides));
+    const rolled = faces.reduce((sum, face) => sum + face, bonus);
+    const previous = Number(die.value);
+    this.emit({ type: 'rerollRestDie', source: frame.source.key, die: Number(die.index), expression, previous, rolled,
+      kept: Math.max(previous, rolled) });
     return undefined;
   }
 

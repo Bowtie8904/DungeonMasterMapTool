@@ -12,7 +12,8 @@ import { hpHealingFloor } from './death';
 import { syncAutomationState } from './automation-state';
 import { clearCompanionStress, companionFeatures, returnCompanion } from './companion';
 import { restStart, rollRestTable, runV2RestRule, v2ConditionHolds, v2DowntimeActions, v2RestChoices, v2RestId, v2RestPassives, v2RestRule,
-  type V2RestRule } from './rest-v2';
+  type RestAllyRun, type V2RestRule } from './rest-v2';
+import type { ActorSnapshot } from '../automation-v2/evaluate';
 
 export interface RestMove { id: string; label: string; /** the move can be aimed at an ally (chat only) */ ally?: boolean; hint?: string; ancestryChoice?: ActionDef['ancestryChoice']; mutagens?: ActionDef['mutagens'] }
 export interface RestSlot { label: string; moves: RestMove[] }
@@ -56,7 +57,12 @@ export interface RestOptions {
   /** Overrides per passive id; absent means the passive's default. */
   passives?: Record<string, boolean>;
   ancestries?: CompendiumEntry[];
+  /** Task Z2: the characters chosen for a v2 rest choice's prompted `selectTargets` step, by the choice's ID. */
+  targets?: Record<string, string[]>;
 }
+
+/** Task Z2: what a rest may read beside the sheet: the other characters' host-linked copies, which its v2 rules may act on. */
+export interface RestContext { actors?: Readonly<Record<string, ActorSnapshot>> }
 
 export const MAX_SHORT_RESTS_IN_ROW = 3;
 
@@ -188,16 +194,21 @@ export interface RestDie {
   cleared?: number;
   used?: boolean;
 }
-export interface RestResult { lines: string[]; dice?: RestDie[] }
+/**
+ * `allies` (task Z2): the operations the rest's v2 rules staged on other characters, by rule run; the rest is then committed through
+ * the host's rest request, which applies them to those characters' saved sheets in its transaction.
+ */
+export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAllyRun[] }
 
-export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = rollLocal): RestResult {
+export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = rollLocal,
+  context: RestContext = {}): RestResult {
   const next = structuredClone(c);
-  const result = resolveRestOnSheet(next, kind, picks, o, roll);
+  const result = resolveRestOnSheet(next, kind, picks, o, roll, context);
   Object.assign(c, next);
   return result;
 }
 
-function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions, roll: DiceRoll): RestResult {
+function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions, roll: DiceRoll, context: RestContext): RestResult {
   const restBlock = shortRestBlocker(c, kind);
   if (restBlock) throw new Error(restBlock);
   // Task RD1: v2 rest rules read the rest's copy through its synced automation state (instance IDs, counters).
@@ -232,9 +243,35 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   // Task RD1: the v2 rest choices of this rest, read as it starts (as v1 reads its benefits), and the start every rest event reads.
   const start = restStart(c);
   const v2Choices = v2Selected(c, kind, o);
+  // Task Z2: a choice that casts an action before the rest (restConfig cast) is cast by the dialog, which then switches it off.
+  const uncast = v2Choices.find(choice => choice.config.cast);
+  if (uncast) throw new Error(`Cast the selected ${uncast.source.name} before resolving downtime.`);
   const restEvent = (extra: Record<string, unknown> = {}) => ({ rest: { kind, start, ...extra } });
+  // Task Z2: the operations of the rest's v2 rules on other characters, staged on copies of their host-linked snapshots.
+  const allyRuns: RestAllyRun[] = [];
+  const others = (): Readonly<Record<string, ActorSnapshot>> => {
+    // Each rule reads the other characters as the earlier rules of this rest left them.
+    const staged: Record<string, ActorSnapshot> = structuredClone({ ...context.actors ?? {} }) as Record<string, ActorSnapshot>;
+    for (const op of allyRuns.flatMap(run => run.operations)) {
+      if (op.type === 'change') {
+        const ref = (op.resource as { resource: { actor: string; track: 'hp' | 'stress' | 'armor' | 'hope' } }).resource;
+        const actor = staged[ref.actor];
+        if (!actor) continue;
+        if (ref.track === 'hope') actor.tracks.hope = { ...actor.tracks.hope, current: op.after as number };
+        else actor.tracks[ref.track] = { ...actor.tracks[ref.track], marked: op.after as number };
+      } else if (op.type === 'removeEffect' && staged[op.holder as string])
+        staged[op.holder as string].effects = staged[op.holder as string].effects.filter(effect => effect.id !== op.id);
+      else if (op.type === 'applyEffect' && staged[op.holder as string]) {
+        const effect = op.effect as { key: string; group?: string };
+        staged[op.holder as string].effects = [...staged[op.holder as string].effects, { id: op.id as string, key: effect.key,
+          source: op.source as string, ...effect.group !== undefined && { group: effect.group } }];
+      }
+    }
+    return staged;
+  };
   const v2Run = (choice: V2RestRule, event: Record<string, unknown>, skipCondition = false, quiet = false) => {
-    const line = runV2RestRule(c, choice, event, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition, quiet });
+    const line = runV2RestRule(c, choice, event, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition, quiet,
+      actors: others(), targets: o.targets?.[v2RestId(choice)], allyRuns });
     if (line !== null) lines.push(line);
   };
   const reroll = selected.some(({ b }) => b.reroll) || v2Choices.some(choice => choice.config.reroll);
@@ -280,7 +317,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   };
   /** Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order). */
   const runV2Move = (p: RestPick, v2Move: V2RestRule): void => {
-    const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false, answers: p.choices, ancestries: o.ancestries });
+    const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false,
+      answers: p.choices, ancestries: o.ancestries, actors: others(), allyRuns });
     if (line === null) throw new Error('Downtime move no longer available');
     lines.push(line);
     if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
@@ -445,7 +483,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   }
   for (const choice of ended) v2Run(choice, restEvent(), true);
   syncDerived(c);
-  return { lines, dice: rolledDice };
+  return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns } };
 }
 
 /**

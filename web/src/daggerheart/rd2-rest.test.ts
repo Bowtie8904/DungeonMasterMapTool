@@ -289,7 +289,9 @@ describe('rest move modifiers (RD2) convert to automatic rest.move rules', () =>
   });
 
   it('refuses what v1\'s host does or prints and v2 cannot (named blockers)', () => {
-    expect(() => convert([{ move: 'repair', repairAllies: 1 }])).toThrow(/v1-rest-ally|cross-actor/);
+    // Task Z2: an ally repair converts (cross-actor rest operations), but not beside fields v1's browser gates differently.
+    expect(() => convert([{ move: 'repair', repairAllies: 1, target: 'ally' }])).toThrow(/target/);
+    expect(() => convert([{ move: 'repair', repairAllies: 1.5 }])).toThrow(/repairAllies/);
     expect(() => convert([{ move: 'tend', bonus: 1, note: 'Hello.' }])).toThrow(/note/);
     expect(() => convert([{ move: 'tend' }])).toThrow(/nothing/);
     expect(() => convert([{ move: 'tend', target: 'self', bonus: 1 }])).toThrow(/ally/);
@@ -327,15 +329,13 @@ describe('rest benefit fields with a named blocker or no v1 behavior (RD2)', () 
     convertV1Automation({ rest: { passives: [{ id: 'b', label: 'B', defaultOn: false, steps: [{ op: 'gain', resource: 'hope', amount: 1 }], ...extra }] } } as Automation,
       category, '/automation', new Map());
 
-  it('rejects chooseAlly and castBeforeRest, which v1\'s host and dialog resolve around the rest, with their codes', () => {
-    for (const [field, value] of [['chooseAlly', true], ['castBeforeRest', 'use']] as const) {
-      try { convert({ [field]: value }); expect.unreachable(field); } catch (error) {
-        const diagnostics = (error as { diagnostics: Array<{ code: string; path: string }> }).diagnostics;
-        expect(diagnostics[0].code).toBe(field === 'chooseAlly' ? 'v1-rest-ally' : 'v1-rest-cast');
-        expect(diagnostics[0].path).toContain(field);
-      }
-    }
+  it('converts chooseAlly and castBeforeRest only as v1\'s host and dialog read them (task Z2)', () => {
+    // An ally benefit is a short-rest one of v1's host; a cast needs the effect v1's dialog requires afterwards.
+    expect(() => convert({ chooseAlly: true })).toThrow(/long rest/);
+    expect(() => convert({ chooseAlly: true, rest: 'short', uses: { max: 1, per: 'rest' } })).toThrow(/uses/);
+    expect(() => convert({ castBeforeRest: 'use' })).toThrow(/steps|excludesEffect/);
     expect(() => convert({ chooseAlly: false })).not.toThrow();
+    expect(() => convert({ hostOwned: true })).toThrow(/hostOwned/);
   });
 
   it('rejects the weapon range fields, which neither v1\'s rest nor its blocker reads', () => {
@@ -343,8 +343,8 @@ describe('rest benefit fields with a named blocker or no v1 behavior (RD2)', () 
     expect(() => convert({ weaponRanges: ['melee'] })).toThrow(/weaponRanges/);
   });
 
-  it('keeps the Safe Haven, Recovery and Armorer entries v1 (their fields have the named blockers above and RD3\'s effect fields)', () => {
+  it('releases the Safe Haven, Recovery and Armorer entries as v2 (task Z2)', () => {
     for (const id of ['safe-haven', 'recovery', 'armorer'])
-      expect(isV2(lookup(liveFiles, { slot: 'card', category: 'domain-cards', id } as Pick).automation), id).toBe(false);
+      expect(isV2(lookup(liveFiles, { slot: 'card', category: 'domain-cards', id } as Pick).automation), id).toBe(true);
   });
 });

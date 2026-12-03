@@ -241,7 +241,8 @@ describe('the RD1 conversion of rest benefits and downtime metadata', () => {
       .toThrow(/loadout card/);
     expect(() => convert({ rest: { passives: [{ id: 'x', label: 'X', defaultOn: true, extraMoves: 1, move: 'stress' }] } })).toThrow(/different points/);
     expect(() => convert({ rest: { passives: [{ id: 'x', label: 'X', defaultOn: true, reroll: true, steps: [] }] } })).toThrow(/reroll benefit/);
-    expect(() => convert({ rest: { passives: [{ id: 'x', label: 'X', defaultOn: true, chooseAlly: true }] } })).toThrow(/chooseAlly/);
-    expect(() => convert({ rest: { modifiers: [{ move: 'repair', repairAllies: 1 }] } })).toThrow(/modifiers/);
+    // Task Z2: an ally benefit converts only as v1's host grants it (a short rest, with steps); an ally repair beside other fields rejects.
+    expect(() => convert({ rest: { passives: [{ id: 'x', label: 'X', defaultOn: true, chooseAlly: true }] } })).toThrow(/long rest/);
+    expect(() => convert({ rest: { modifiers: [{ move: 'repair', repairAllies: 1, bonus: 1 }] } })).toThrow(/bonus/);
   });
 });

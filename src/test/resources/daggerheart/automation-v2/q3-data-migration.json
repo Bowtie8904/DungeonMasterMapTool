@@ -1674,32 +1674,47 @@
     "inventory": [],
     "loadout": [
      {
-      "level": 5,
-      "domain": "Valor",
-      "type": "Ability",
+      "level": 8,
+      "domain": "Sage",
+      "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
-      "recall": 1,
+      "text": "Make a **Spellcast Roll (13)**. On a success, **spend any number of Hope** to create an equal number of small forest sprites who appear at points you choose within Far range, providing the following benefits:\n\n- Your allies gain a +3 bonus to attack rolls against adversaries within Melee range of a sprite.\n- An ally who marks an Armor Slot while within Melee range of a sprite can mark an additional Armor Slot.\nA sprite vanishes after granting a benefit or taking any damage.",
+      "recall": 2,
       "automation": {
-       "conditionalModifiers": [
+       "spellcastDifficulty": 13,
+       "resources": [
         {
-         "stat": "armorScore",
-         "value": 1,
-         "requiresArmor": true
+         "id": "sprites",
+         "label": "Forest Sprites tokens",
+         "initial": 0
         }
        ],
-       "rest": {
-        "modifiers": [
-         {
-          "move": "repair",
-          "repairAllies": 1
+       "conditionalRollTriggers": [
+        {
+         "id": "summon",
+         "label": "Summon Forest Sprites",
+         "on": "card:Forest Sprites",
+         "successIfKnown": true,
+         "selectAmount": {
+          "resource": "hope",
+          "label": "Hope to spend",
+          "store": "sprites"
          },
-         {
-          "move": "repair-all",
-          "repairAllies": 1
-         }
-        ]
-       }
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Forest Sprites source",
+            "kind": "buff",
+            "until": "manual",
+            "witchGrant": "sprites",
+            "tokenResource": "sprites",
+            "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite."
+           }
+          }
+         ]
+        }
+       ]
       },
       "instanceId": "card-1"
      }
@@ -1963,32 +1978,47 @@
     "inventory": [],
     "loadout": [
      {
-      "level": 5,
-      "domain": "Valor",
-      "type": "Ability",
+      "level": 8,
+      "domain": "Sage",
+      "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
-      "recall": 1,
+      "text": "Make a **Spellcast Roll (13)**. On a success, **spend any number of Hope** to create an equal number of small forest sprites who appear at points you choose within Far range, providing the following benefits:\n\n- Your allies gain a +3 bonus to attack rolls against adversaries within Melee range of a sprite.\n- An ally who marks an Armor Slot while within Melee range of a sprite can mark an additional Armor Slot.\nA sprite vanishes after granting a benefit or taking any damage.",
+      "recall": 2,
       "automation": {
-       "conditionalModifiers": [
+       "spellcastDifficulty": 13,
+       "resources": [
         {
-         "stat": "armorScore",
-         "value": 1,
-         "requiresArmor": true
+         "id": "sprites",
+         "label": "Forest Sprites tokens",
+         "initial": 0
         }
        ],
-       "rest": {
-        "modifiers": [
-         {
-          "move": "repair",
-          "repairAllies": 1
+       "conditionalRollTriggers": [
+        {
+         "id": "summon",
+         "label": "Summon Forest Sprites",
+         "on": "card:Forest Sprites",
+         "successIfKnown": true,
+         "selectAmount": {
+          "resource": "hope",
+          "label": "Hope to spend",
+          "store": "sprites"
          },
-         {
-          "move": "repair-all",
-          "repairAllies": 1
-         }
-        ]
-       }
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Forest Sprites source",
+            "kind": "buff",
+            "until": "manual",
+            "witchGrant": "sprites",
+            "tokenResource": "sprites",
+            "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite."
+           }
+          }
+         ]
+        }
+       ]
       },
       "instanceId": "card-1"
      }

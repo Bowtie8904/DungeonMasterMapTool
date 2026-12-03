@@ -9960,6 +9960,15 @@
    }
   },
   "communities.json": {
+   "duneborne": {
+    "/features/name=Oasis/automation": {
+     "restReroll": true,
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     }
+    }
+   },
    "freeborne": {
     "/features/name=Unbound/automation": {
      "uses": {
@@ -11358,6 +11367,23 @@
          ]
         }
        ]
+      }
+     ]
+    }
+   },
+   "cockerel-claw-tea": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "drink",
+       "label": "Drink: refresh features",
+       "texts": {
+        "button": "Drink: refresh features",
+        "chatButton": "Drink: refresh features",
+        "roll": "Drink: refresh features",
+        "reportTitle": "{source} - Drink: refresh features"
+       },
+       "refreshUses": "long"
       }
      ]
     }
@@ -16098,6 +16124,29 @@
        }
       }
      ]
+    }
+   },
+   "armorer": {
+    "/automation": {
+     "conditionalModifiers": [
+      {
+       "stat": "armorScore",
+       "value": 1,
+       "requiresArmor": true
+      }
+     ],
+     "rest": {
+      "modifiers": [
+       {
+        "move": "repair",
+        "repairAllies": 1
+       },
+       {
+        "move": "repair-all",
+        "repairAllies": 1
+       }
+      ]
+     }
     }
    },
    "astral-projection": {
@@ -21103,6 +21152,40 @@
      ]
     }
    },
+   "recovery": {
+    "/automation": {
+     "rest": {
+      "longMovesInShort": true,
+      "passives": [
+       {
+        "id": "ally",
+        "label": "Spend 1 Hope: allow an ally one long-rest move",
+        "rest": "short",
+        "defaultOn": false,
+        "chooseAlly": true,
+        "hostOwned": true,
+        "cost": {
+         "hope": 1
+        },
+        "steps": [
+         {
+          "op": "effect",
+          "effect": {
+           "name": "Recovery",
+           "kind": "buff",
+           "until": "rest",
+           "consumeLongRestMove": true,
+           "rest": {
+            "longMovesInShort": true
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "redirect": {
     "/automation": {
      "actions": [
@@ -21428,6 +21511,76 @@
        "addDice": "1d8"
       }
      ]
+    }
+   },
+   "safe-haven": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Safe Haven",
+       "texts": {
+        "button": "Safe Haven",
+        "chatButton": "Safe Haven",
+        "roll": "Safe Haven"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Safe Haven",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Resting inside Safe Haven grants one additional downtime move. Ends after your next rest.",
+          "rest": {
+           "extraMoves": 1
+          }
+         }
+        }
+       ],
+       "chatBenefits": [
+        {
+         "id": "enter",
+         "label": "Enter Safe Haven",
+         "steps": [
+          {
+           "op": "effect",
+           "effect": {
+            "name": "Safe Haven",
+            "kind": "buff",
+            "until": "rest",
+            "text": "Resting inside Safe Haven grants one additional downtime move. Ends after your next rest.",
+            "rest": {
+             "extraMoves": 1
+            }
+           }
+          }
+         ]
+        }
+       ],
+       "report": {
+        "text": "Summoned Safe Haven for 2 Hope. Eligible allies can enter using this message and gain one additional downtime move for their next rest."
+       },
+       "cost": {
+        "hope": 2
+       }
+      }
+     ],
+     "rest": {
+      "passives": [
+       {
+        "id": "shelter",
+        "label": "Cast Safe Haven (2 Hope, +1 move)",
+        "castBeforeRest": "use",
+        "excludesEffect": "Safe Haven",
+        "cost": {
+         "hope": 2
+        },
+        "defaultOn": false,
+        "extraMoves": 1
+       }
+      ]
+     }
     }
    },
    "sage-touched": {

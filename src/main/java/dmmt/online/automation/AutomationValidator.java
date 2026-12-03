@@ -73,6 +73,10 @@ final class AutomationValidator {
     static final String BORROW_CONTEXT = "borrowCard must be directly in an action rule";
     /** Task I6: the core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
     static final String REPLACE_ANCESTRY_CONTEXT = "replaceAncestry requires an action rule";
+    /** Task Z2: a use refresh (v1 {@code refreshUses}) runs from an action rule or a rest choice (run by the rest dialog). */
+    static final String REFRESH_USES_CONTEXT = "refreshUses requires an action rule or a rest choice";
+    /** Task Z2: a rest report reroll is offered on the report's dice and rerolls only there. */
+    static final String REROLL_REST_DIE_CONTEXT = "rerollRestDie must be directly in a rest.reported rule";
     /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
     static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
             + "stress, hope, armor or a resource of the source, and report steps without values";
@@ -220,7 +224,7 @@ final class AutomationValidator {
         String triggerType = trigger == null ? null : type(trigger);
         if (!topLevel || trigger == null || !"passive".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REST_CONFIG_CONTEXT);
         List<String> allowed = "passive".equals(triggerType) ? List.of("extraMoves", "longMovesInShort")
-                : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll")
+                : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll", "cast")
                         : "rest.move".equals(text(trigger, "event")) ? List.of("rest", "move", "bonus") : List.of("rest"))
                 : List.of("rest", "additional", "afterRefresh", "table", "craft", "forage");
         java.util.Iterator<String> fields = step.fieldNames();
@@ -233,6 +237,15 @@ final class AutomationValidator {
         if (present(step, "bonus") && !present(step, "move")) throw reject(path + "/bonus", "value", "A rest move bonus requires the move it applies to");
         int kinds = (present(step, "table") ? 1 : 0) + (present(step, "craft") ? 1 : 0) + (present(step, "forage") ? 1 : 0);
         if (kinds > 1) throw reject(path, "value", "A downtime move has at most one of table, craft and forage");
+        // Task Z2: the action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
+        if (present(step, "cast") && context.rules() != null) {
+            String id = text(step, "cast");
+            JsonNode target = context.rules().stream().filter(candidate -> id.equals(text(candidate, "id"))).findFirst().orElse(null);
+            if (target == null) throw reject(path + "/cast", "reference", "Unknown rule \"" + id + "\"");
+            JsonNode targetTrigger = target.path("trigger");
+            if (!"action".equals(type(targetTrigger)) || targetTrigger.has("timing") && !"action".equals(text(targetTrigger, "timing")))
+                throw reject(path + "/cast", "reference", "Rule \"" + id + "\" must be an action rule with action timing");
+        }
         if (present(step, "table")) {
             dice(step.path("table").get("dice"), path + "/table/dice", context);
             if (present(step.path("table"), "repeat")) dice(step.path("table").get("repeat"), path + "/table/repeat", context);
@@ -248,6 +261,8 @@ final class AutomationValidator {
             // Task RD1: every rest event also reads the character as the rest started (`event.rest.start`).
             case "rest.started", "rest.completed", "rest.ended" -> object("rest", object("kind", STRING, "start", restStart()));
             case "rest.move" -> object("rest", object("kind", STRING, "move", STRING, "ally", BOOLEAN, "start", restStart()));
+            // Task Z2: a die of a posted rest report (its position on the report, dice text and value).
+            case "rest.reported" -> object("rest", object("kind", STRING, "die", object("index", NUMBER, "expression", STRING, "value", NUMBER)));
             // Task L3: a mitigation's consequences also read the HP the damage would have marked without the option.
             case "damage.before" -> object("damage", object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING,
                     "markedHpWithout", NUMBER));
@@ -694,9 +709,12 @@ final class AutomationValidator {
             String event = text(trigger, "event");
             boolean activation = present(trigger, "activation");
             boolean defaultOn = present(trigger, "defaultOn");
-            if ((activation || defaultOn) && !"damage.before".equals(event) && !REST_EVENTS.contains(event))
+            if ((activation || defaultOn) && !"damage.before".equals(event) && !"rest.reported".equals(event) && !REST_EVENTS.contains(event))
                 throw reject(path + "/trigger/" + (activation ? "activation" : "defaultOn"), "trigger",
                         "Activation only applies to damage.before and rest choices");
+            // Task Z2: a rest report's die is rerolled by a button of the report.
+            if ("rest.reported".equals(event) && (!"optional".equals(text(trigger, "activation")) || defaultOn))
+                throw reject(path + "/trigger/activation", "trigger", "A rest.reported rule is optional, without defaultOn");
             if ("damage.after".equals(event) && (!"domain-cards".equals(category) || effectDepth > 0))
                 throw reject(path + "/trigger/event", "context", DAMAGE_AFTER_CONTEXT);
             // Task RD1: the rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
@@ -1191,6 +1209,9 @@ final class AutomationValidator {
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
         if ("replaceAncestry".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", REPLACE_ANCESTRY_CONTEXT);
+        if ("refreshUses".equals(type) && !"action".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REFRESH_USES_CONTEXT);
+        if ("rerollRestDie".equals(type) && (!"event".equals(triggerType) || !"rest.reported".equals(text(trigger, "event"))))
+            throw reject(path, "context", REROLL_REST_DIE_CONTEXT);
         if ("helpAlly".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", HELP_ALLY_CONTEXT);
         if ("transform".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", TRANSFORM_CONTEXT);
         if ("rollDifficulty".equals(type) && (!"roll".equals(triggerType) || !"before".equals(phase)))

@@ -248,9 +248,43 @@ final class BoneValorRules {
             if ("prepare".equals(pick.path("move").asText())) hopeGain++;
             if ("prepare-group".equals(pick.path("move").asText())) hopeGain += 2;
         }
-        if (next.path("hope").path("on").asInt() > Math.min(next.path("hope").path("slots").asInt(),
+        // Task Z2: Hope a rest rule of the sheet can grant (a v2 rest rule that gains Hope, or Overflowing armor that gives Hope for
+        // Armor Slots repaired beyond the marked ones) is the rest's own result; only Prepare's gain is bounded otherwise.
+        if (!restGrantsHope(before) && next.path("hope").path("on").asInt() > Math.min(next.path("hope").path("slots").asInt(),
                 before.path("hope").path("on").asInt() + hopeGain))
             throw new IllegalArgumentException("The selected downtime moves do not grant that much Hope.");
+    }
+
+    /**
+     * Task Z2: whether a rest of the sheet can gain Hope beyond Prepare: its active armor's v1 {@code overflowHope}, or a v2 rule of one
+     * of its rows or effects that the rest runs (a rule on a rest event, or a downtime action) with a {@code change} step that gains Hope.
+     */
+    static boolean restGrantsHope(JsonNode sheet) {
+        if (sheet.path("activeArmor").path("automation").path("overflowHope").asInt() > 0) return true;
+        List<JsonNode> automations = new ArrayList<>();
+        for (String field : List.of("loadout", "features", "heritage", "inventory", "activeWeapons", "effects"))
+            for (JsonNode row : sheet.path(field)) automations.add(row.path("automation"));
+        automations.add(sheet.path("activeArmor").path("automation"));
+        for (JsonNode automation : automations)
+            for (JsonNode rule : automation.path("rules")) {
+                JsonNode trigger = rule.path("trigger");
+                boolean rest = "event".equals(trigger.path("type").asText()) && trigger.path("event").asText().startsWith("rest.")
+                        || "action".equals(trigger.path("type").asText()) && "downtime".equals(trigger.path("timing").asText());
+                if (rest && gainsHope(rule.path("steps"))) return true;
+            }
+        return false;
+    }
+
+    private static boolean gainsHope(JsonNode steps) {
+        for (JsonNode step : steps) {
+            if ("change".equals(step.path("type").asText()) && "gain".equals(step.path("operation").asText())
+                    && "hope".equals(step.path("resource").path("track").asText()) && !step.has("target")) return true;
+            for (String nested : List.of("then", "else", "steps"))
+                if (step.path(nested).isArray() && gainsHope(step.path(nested))) return true;
+            for (JsonNode outcome : step.path("outcomes"))
+                if (gainsHope(outcome.path("steps"))) return true;
+        }
+        return false;
     }
 
     /**

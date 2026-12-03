@@ -205,25 +205,122 @@
    "recall": 1,
    "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
    "automation": {
-    "conditionalModifiers": [
+    "rules": [
      {
-      "stat": "armorScore",
-      "value": 1,
-      "requiresArmor": true
-     }
-    ],
-    "rest": {
-     "modifiers": [
-      {
-       "move": "repair",
-       "repairAllies": 1
+      "id": "conditionalModifiers-0",
+      "trigger": {
+       "type": "passive"
       },
-      {
-       "move": "repair-all",
-       "repairAllies": 1
-      }
-     ]
-    }
+      "condition": {
+       "expr": "(equipped(\"armor\"))"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "armorScore",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "rest-modifier-0",
+      "label": "Rest move benefit",
+      "trigger": {
+       "type": "event",
+       "event": "rest.move",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "!event.rest.ally"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "move": "repair"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Every other character",
+        "all": true,
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 0,
+        "max": 100,
+        "as": "allies"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.allies"
+        },
+        "item": "ally",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "armor"
+          },
+          "operation": "clear",
+          "amount": 1,
+          "target": {
+           "expr": "locals.ally"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "rest-modifier-1",
+      "label": "Rest move benefit",
+      "trigger": {
+       "type": "event",
+       "event": "rest.move",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "!event.rest.ally"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "move": "repair-all"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Every other character",
+        "all": true,
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 0,
+        "max": 100,
+        "as": "allies"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.allies"
+        },
+        "item": "ally",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "armor"
+          },
+          "operation": "clear",
+          "amount": 1,
+          "target": {
+           "expr": "locals.ally"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -12698,36 +12795,90 @@
    "recall": 1,
    "text": "During a short rest, you can choose a long rest downtime move instead. You can **spend a Hope** to let an ally do the same.",
    "automation": {
-    "rest": {
-     "longMovesInShort": true,
-     "passives": [
-      {
-       "id": "ally",
-       "label": "Spend 1 Hope: allow an ally one long-rest move",
-       "rest": "short",
-       "defaultOn": false,
-       "chooseAlly": true,
-       "hostOwned": true,
-       "cost": {
-        "hope": 1
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "longMovesInShort": true
+       }
+      ]
+     },
+     {
+      "id": "rest-ally",
+      "label": "Spend 1 Hope: allow an ally one long-rest move",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "rest": "short"
        },
-       "steps": [
-        {
-         "op": "effect",
-         "effect": {
-          "name": "Recovery",
-          "kind": "buff",
-          "until": "rest",
-          "consumeLongRestMove": true,
-          "rest": {
-           "longMovesInShort": true
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose an ally",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "allies"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.allies"
+        },
+        "item": "ally",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Recovery",
+           "name": "Recovery",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceSource",
+           "automation": {
+            "rules": [
+             {
+              "id": "rest-config",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "restConfig",
+                "longMovesInShort": true
+               }
+              ]
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.ally"
           }
          }
-        }
-       ]
-      }
-     ]
-    }
+        ]
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -13611,72 +13762,143 @@
    "recall": 3,
    "text": "When you have a few minutes of calm to focus, you can **spend 2 Hope** to summon your Safe Haven, a large interdimensional home where you and your allies can take shelter. When you do, a magical door appears somewhere within Close range. Only creatures of your choice can enter. Once inside, you can make the entrance invisible. You and anyone else inside can always exit. Once you leave, the doorway must be summoned again.\n\nWhen you take a rest within your own Safe Haven, you can choose an additional downtime move.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Safe Haven",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Safe Haven",
+         "name": "Safe Haven",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceSource",
+         "text": "Resting inside Safe Haven grants one additional downtime move. Ends after your next rest.",
+         "automation": {
+          "rules": [
+           {
+            "id": "rest-config",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "restConfig",
+              "extraMoves": 1
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Summoned Safe Haven for 2 Hope. Eligible allies can enter using this message and gain one additional downtime move for their next rest.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Safe Haven",
        "chatButton": "Safe Haven",
        "roll": "Safe Haven"
       },
+      "invite": {
+       "rules": [
+        "action-use-claim-enter"
+       ]
+      }
+     },
+     {
+      "id": "rest-shelter",
+      "label": "Cast Safe Haven (2 Hope, +1 move)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.started",
+       "activation": "optional"
+      },
       "steps": [
        {
-        "op": "effect",
+        "type": "restConfig",
+        "cast": "action-use",
+        "extraMoves": 1
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Safe Haven\")"
+        },
+        "unavailable": "Effect is already active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       }
+      ]
+     },
+     {
+      "id": "action-use-claim-enter",
+      "label": "Enter Safe Haven",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
         "effect": {
+         "key": "Safe Haven",
          "name": "Safe Haven",
          "kind": "buff",
-         "until": "rest",
+         "duration": "rest",
+         "stacking": "replaceSource",
          "text": "Resting inside Safe Haven grants one additional downtime move. Ends after your next rest.",
-         "rest": {
-          "extraMoves": 1
+         "automation": {
+          "rules": [
+           {
+            "id": "rest-config",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "restConfig",
+              "extraMoves": 1
+             }
+            ]
+           }
+          ]
          }
         }
        }
-      ],
-      "chatBenefits": [
-       {
-        "id": "enter",
-        "label": "Enter Safe Haven",
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Safe Haven",
-           "kind": "buff",
-           "until": "rest",
-           "text": "Resting inside Safe Haven grants one additional downtime move. Ends after your next rest.",
-           "rest": {
-            "extraMoves": 1
-           }
-          }
-         }
-        ]
-       }
-      ],
-      "report": {
-       "text": "Summoned Safe Haven for 2 Hope. Eligible allies can enter using this message and gain one additional downtime move for their next rest."
-      },
-      "cost": {
-       "hope": 2
-      }
+      ]
      }
-    ],
-    "rest": {
-     "passives": [
-      {
-       "id": "shelter",
-       "label": "Cast Safe Haven (2 Hope, +1 move)",
-       "castBeforeRest": "use",
-       "excludesEffect": "Safe Haven",
-       "cost": {
-        "hope": 2
-       },
-       "defaultOn": false,
-       "extraMoves": 1
-      }
-     ]
-    }
+    ]
    }
   },
   {

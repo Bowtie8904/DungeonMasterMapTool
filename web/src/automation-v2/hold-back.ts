@@ -19,13 +19,16 @@ const REST_ACTION_FIELDS = new Set(['id', 'label', 'texts', 'timing', 'downtime'
   // Task RD2: the item a benefit uses up and the Hope it needs as the rest starts (run by the rest dialog).
   'consumeItem', 'minHope',
   // Task I6: the ancestry choice, whose choices the rest dialog asks before the rest and whose replacement it applies.
-  'ancestryChoice']);
+  'ancestryChoice',
+  // Task Z2: an ally benefit (the dialog asks for the ally; the host applies its operations) and a cast before the rest.
+  'chooseAlly', 'castBeforeRest', 'refreshUses']);
 /** v1 step operations and resources the rest dialog applies (`change`, `applyEffect` of the resting character). */
 const REST_STEP_OPS = new Set(['gain', 'clear', 'mark', 'effect']);
 const REST_STEP_RESOURCES = new Set(['scars', 'permanentHp', 'gold']);
 
 function restActionHeld(action: Record<string, unknown>): boolean {
-  if (Object.keys(action).some(key => !REST_ACTION_FIELDS.has(key))) return true;
+  // Task Z2: v1's host grants an ally benefit (`hostOwned` beside `chooseAlly` only says so).
+  if (Object.keys(action).some(key => !REST_ACTION_FIELDS.has(key) && !(key === 'hostOwned' && action.chooseAlly === true))) return true;
   const steps = [...Array.isArray(action.steps) ? action.steps : [],
     ...isObject(action.table) && Array.isArray(action.table.outcomes) ? action.table.outcomes.flatMap(outcome => isObject(outcome) && Array.isArray(outcome.steps) ? outcome.steps : []) : []];
   return steps.some(step => !isObject(step) || typeof step.op !== 'string' || !REST_STEP_OPS.has(step.op)
