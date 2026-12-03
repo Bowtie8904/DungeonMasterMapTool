@@ -16,7 +16,7 @@ import type { CompendiumFile } from './compendium';
  * - `v2`: already a v2 block, validated, runs in the v2 runtime;
  * - `converted`: a v1 source converted on load, runs in the v2 runtime;
  * - `legacy`: a v1 source that cannot convert (see `legacy` and `problems`): kept verbatim, runs nowhere;
- * - `v1`: a v1 source kept verbatim because conversion was turned off (`convert: false`, tests only) or because another
+ * - `v1`: a v1 source kept verbatim because conversion was turned off (`convert: false`: the DM's served catalogs, task M5) or because another
  *   source of the same entry cannot convert (an entry is v2 only when its whole entry converts, as the coverage test counts
  *   it); it runs nowhere and is reported in `problems`;
  * - `invalid`: runs nowhere (see `problems`). An invalid v2 block stays in the file, where the sheet's v2 dispatch reports it
@@ -26,6 +26,14 @@ export interface SourceRoute extends Omit<SourceReport, 'status'> {
   status: 'v2' | 'converted' | 'legacy' | 'v1' | 'invalid';
   route: 'v2' | 'none';
 }
+
+/**
+ * Task M5: the `v1-source` message of a v1 source of a catalog the host serves (loaded with `convert: false`). The host runs only
+ * the catalog's own copy, so a v1 entry there fails on the host (SourceAutomation.requireCurrent); the browser does not convert it
+ * on load either, so both sides agree that it does not run until the DM converts the catalog once with the data migration.
+ */
+export const V1_CATALOG_SOURCE = 'Version-1 automation in the DM\'s catalog; it does not run on the host or in the browser. '
+  + 'The DM converts it once with npm run automation:migrate-data (docs/DAGGERHEART_DATA.md, "Migrating your data to v2")';
 
 /** A problem of the file: one invalid source (`path` its automation), or the envelope itself (no `name`). */
 export interface CatalogProblem {
@@ -208,7 +216,7 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
     const own = reasons.get(source.path) ?? unconverted.get(source);
     const message = route.status === 'legacy' ? 'Version-1 automation that cannot convert to v2; it does not run'
       : convert ? 'Version-1 automation of an entry with another source that cannot convert to v2; it does not run'
-        : 'Version-1 automation (not converted); it does not run';
+        : V1_CATALOG_SOURCE;
     const diagnostics: Diagnostic[] = [{ path: source.path, code: 'v1-source', message,
       ...source.entryId !== undefined && { entryId: source.entryId }, ...source.name !== undefined && { entryName: source.name } },
       ...own ?? []];

@@ -51,10 +51,13 @@ the G1 batch path.
 ### Live catalog loading (R1)
 
 > **Status after task M.** This section records the R1 mixed loader. Since M2/M3 the maintained catalogs are `version: 2`,
-> `engine.ts` and every other v1 interpreter are gone, and on-load conversion is live in both the browser and the host: a
-> v1 source of an external catalog or saved sheet is converted when it loads (`loadCompendiumFile` converts by default),
-> and a source that cannot convert is kept verbatim, **runs nowhere** and reports a `v1-source` diagnostic (the sheet row
-> shows `UNCONVERTED_AUTOMATION`; the host throws `SourceAutomation.legacyProblem`). The "routing", "no on-load conversion"
+> `engine.ts` and every other v1 interpreter are gone. A v1 row of a saved sheet that no catalog names is converted when it
+> loads (Q1). Task M5: the catalog files the host serves are **not** converted on load (`fetchCompendiumCategory` loads them
+> with `convert: false`), because the host runs only the catalog's own copy and would refuse a v1 entry the browser had
+> converted; a v1 catalog source runs nowhere on either side and reports `v1-source` with `V1_CATALOG_SOURCE` until the DM
+> runs the one-time data migration, which converts it (`loadCompendiumFile` still converts by default for the migration,
+> Customize copies and stored copies). A source that cannot convert is kept verbatim, **runs nowhere** and reports a `v1-source`
+> diagnostic (the sheet row shows `UNCONVERTED_AUTOMATION`; the host throws `SourceAutomation.legacyProblem`). The "routing", "no on-load conversion"
 > and "v1 engine" statements below describe R1 and no longer apply. User-facing description:
 > [Old (version-1) catalogs and saved data](DAGGERHEART_DATA.md#old-version-1-catalogs-and-saved-data).
 
@@ -313,7 +316,7 @@ the app closed; it never goes through the host.
 | Vitality effect | I5's `convertV1VitalityEffect` | What it rejects |
 | Other effect instances | `convertV1EffectInstance` (below) | An effect applied by a source that is still v1 on the applying sheet (found by its v1 key when exactly one source has it, else by name; any v1 source of that name counts), or whose name a v1 source of the holder contains (v1 reads it by its v1 fields: counters, stances, pools); an unmapped `sourceKey` |
 | Customize copies | Q2's `customizedCopyConversions`; only the copy's `automation` text is replaced (`replaceAutomationTexts`) | Q2's legacy and held copies |
-| Other v1 catalog entries of the DM's folder | none | Outdated maintained entries (compared with the shipped catalogs) and the DM's homebrew entries |
+| Other v1 catalog entries of the DM's folder (homebrew, external, outdated maintained entries; task M5) | As a whole entry within its whole file, exactly as the loader's conversion mode (every source of the entry, its features and spells, converts); only the converted sources' `automation` texts are replaced | An entry with a source the converter rejects (with its diagnostics), a HOLD_BACK_RULES reason, or a v1 pool a v2 entry of the file declares |
 | Any other v1 `automation` left on a sheet (custom, generated, paired, attached or borrowed gear) | none | Reported by JSON Pointer (owner M) |
 
 **Effect instances (`convertV1EffectInstance`).** A stored v1 instance (no `key`) becomes the v2 instance a host batch stores:
