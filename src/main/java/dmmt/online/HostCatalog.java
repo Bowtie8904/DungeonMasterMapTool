@@ -40,6 +40,17 @@ final class HostCatalog {
         this.validation = validation;
     }
 
+    /** The warning a catalog file with version-1 sources logs on load (task M5): which sources, and the one way to convert them. */
+    static String legacyWarning(String name, Path directory, List<String> legacy) {
+        String folder = directory == null ? "<catalog folder>" : directory.toAbsolutePath().normalize().toString();
+        return "Catalog " + name + ": " + legacy.size() + " source" + (legacy.size() == 1 ? " still uses" : "s still use")
+                + " version-1 automation, which neither this host nor the browser runs (" + String.join(", ", legacy.subList(0, Math.min(5, legacy.size())))
+                + (legacy.size() > 5 ? ", ..." : "") + "). To convert them, close the app and run from the project's web folder:"
+                + " npm run automation:migrate-data -- \"<data folder>\" --catalogs \"" + folder + "\" --dry-run, then the same command"
+                + " without --dry-run (it backs up every file it changes). Entries it cannot convert are listed in its report;"
+                + " rewrite those as v2 by hand. See docs/DAGGERHEART_DATA.md, \"Migrating your data to v2\".";
+    }
+
     synchronized Diagnostics diagnostics() {
         return new Diagnostics(fileReads, parses);
     }
@@ -56,7 +67,7 @@ final class HostCatalog {
                         fileReads++;
                         document = cached.get(key);
                         if (document == null || !Arrays.equals(document.bytes, bytes)) {
-                            document = new Document(file.getFileName().toString(), bytes, validation);
+                            document = new Document(file.getFileName().toString(), bytes, validation, directory);
                             parses++;
                             cached.put(key, document);
                         }
@@ -90,7 +101,7 @@ final class HostCatalog {
             this.error = error;
         }
 
-        Document(String name, byte[] bytes, Validation validation) {
+        Document(String name, byte[] bytes, Validation validation, Path directory) {
             this.bytes = bytes;
             this.revision = CampaignStore.sha256(bytes);
             JsonNode parsed = null;
@@ -98,7 +109,7 @@ final class HostCatalog {
             try {
                 parsed = MAPPER.readTree(bytes);
                 indexAutomation(parsed);
-                warnLegacy(name);
+                warnLegacy(name, directory);
                 if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))
                     LOG.warning("Catalog text warning: " + problem);
                 warnIfInvalid(name, parsed, bytes, validation);
@@ -153,16 +164,16 @@ final class HostCatalog {
         /**
          * Task M3: the host no longer runs v1 automation, so a catalog file whose sources are still in v1 form is reported once per
          * load (each such source fails visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems).
+         * Task M5: the browser does not convert them on load either (catalog-loader.ts V1_CATALOG_SOURCE), so the warning names the
+         * one fix: the one-time data migration, which converts every entry the converter can convert and reports the rest.
          */
-        private void warnLegacy(String name) {
+        private void warnLegacy(String name, Path directory) {
             List<String> legacy = new ArrayList<>();
             automation.forEach((owner, value) -> {
                 if (dmmt.online.automation.SourceAutomation.of(value).isLegacy()) legacy.add(owner);
             });
             if (legacy.isEmpty()) return;
-            LOG.warning("Catalog " + name + ": " + legacy.size() + " source" + (legacy.size() == 1 ? " still uses" : "s still use")
-                    + " version-1 automation, which this host no longer runs (" + String.join(", ", legacy.subList(0, Math.min(5, legacy.size())))
-                    + (legacy.size() > 5 ? ", ..." : "") + "). Convert them to automation v2 (npm run automation:migrate-data).");
+            LOG.warning(legacyWarning(name, directory, legacy));
         }
 
         void readable() throws IOException {

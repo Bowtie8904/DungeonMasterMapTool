@@ -11,20 +11,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class SplendorActionsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    @Test
-    void healingHandsLockSurvivesManualRemovalAndExpiresOnlyOnTargetsLongRest() throws Exception {
-        ObjectNode previous = (ObjectNode) JSON.readTree("""
-                {"longRestRevision":2,"effects":[{"id":"hands","healingHands":true,"until":"longRest"}]}
-                """);
-        ObjectNode saved = previous.deepCopy();
-        saved.putArray("effects");
-        SplendorActions.preserveSave(saved, previous);
-        assertEquals(previous.path("effects"), saved.path("effects"));
-        saved.put("longRestRevision", 3);
-        saved.putArray("effects");
-        SplendorActions.preserveSave(saved, previous);
-        assertTrue(saved.path("effects").isEmpty());
-    }
+    // Task M5: v1's Healing Hands lock effect (healingHands: true) is written by nothing any more (v2 Healing Hands marks the patient
+    // with a keyed effect, AutomationBatchK7Test), so its save guard and long-rest removal were removed.
 
     @Test
     void restoreDecrementsExactlyOneUseAndRejectsExhaustedCounters() throws Exception {

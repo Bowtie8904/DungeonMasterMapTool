@@ -43,6 +43,29 @@ class HostCatalogTest {
                 """);
     }
 
+    /** Task M5: a catalog with v1 sources names them and the exact migration command for this catalog folder. */
+    @Test
+    void aCatalogWithVersion1SourcesNamesTheMigrationCommandForItsFolder() throws Exception {
+        Files.writeString(directory.resolve("items.json"), items().toString());
+        List<String> warnings = new ArrayList<>();
+        Logger logger = Logger.getLogger(HostCatalog.class.getName());
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        logger.addHandler(handler);
+        try {
+            new HostCatalog().snapshot(directory);
+        } finally {
+            logger.removeHandler(handler);
+        }
+        String warning = warnings.stream().filter(text -> text.contains("version-1 automation")).findFirst().orElseThrow();
+        assertTrue(warning.contains("(Torch)"), warning);
+        assertTrue(warning.contains("npm run automation:migrate-data -- \"<data folder>\" --catalogs \""
+                + directory.toAbsolutePath().normalize() + "\" --dry-run"), warning);
+    }
+
     @Test
     void warmSnapshotsReuseParsingButDetectSameSizeSameTimestampExternalWrites() throws Exception {
         Path file = directory.resolve("items.json");
