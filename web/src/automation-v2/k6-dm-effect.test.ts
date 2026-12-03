@@ -14,6 +14,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { settleEffects } from './lifecycle';
 import { rollEventData } from './roll-event';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
+import type { Effect } from './schema';
 
 interface FixtureCase { name: string; definition: unknown; v1: Record<string, unknown>; v2: DmEffectInstance | null; v2Blocker?: string }
 interface MatchingRow { consumeOn: string; tags: string[]; duality: boolean; spends: boolean }
@@ -102,6 +103,16 @@ describe('K6 conversion of DM-managed effect instances', () => {
     const v1 = fixture('Fleeting Blessing').v1 as { rollOptions: Record<string, unknown>[] };
     const selected = { ...v1, dmConsumeOnRoll: undefined, rollOptions: v1.rollOptions.map(({ exclusive: _, ...option }) => option) };
     expect(problem(() => convertV1DmEffect(selected))).toMatchObject({ path: '/effect/rollOptions', code: 'v1-ambiguous' });
+  });
+
+  it('converts penalty dice to subtracted rollModifier dice, a bonus keeping its sign, and refuses them beside scaled dice (M3b)', () => {
+    const steps = (effect: Effect) => effect.automation!.rules.flatMap(rule => rule.steps);
+    expect(steps(convertV1Effect({ name: 'X', kind: 'debuff', modifiers: [{ roll: 'attack', value: -1, dice: '-d6' }] }, false)))
+      .toEqual([{ type: 'rollModifier', value: -1, dice: { count: 1, sides: 6, subtract: true } }]);
+    expect(steps(convertV1Effect({ name: 'X', kind: 'debuff', rollOptions: [{ id: 'o', label: 'O', roll: 'damage', dice: '-2d8+2' }] }, false))
+      .find(step => step.type === 'rollModifier')).toEqual({ type: 'rollModifier', dice: { count: 2, sides: 8, bonus: 2, subtract: true } });
+    expect(problem(() => convertV1Effect({ name: 'X', kind: 'debuff', modifiers: [{ roll: 'attack', value: 0, dice: '-1d6', diceByLevel: { 5: '-2d6' } }] }, false)))
+      .toMatchObject({ path: '/effect/modifiers/0/diceByLevel', code: 'v1-unsupported' });
   });
 
   it('rejects two damage modifiers that v1 would apply once', () => {

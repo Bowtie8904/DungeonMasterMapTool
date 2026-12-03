@@ -662,7 +662,8 @@ function diceText(json: JsonValue | undefined): string | undefined {
   const count = number(json.count), sides = number(json.sides), bonus = number(json.bonus);
   if (count === undefined || sides === undefined) return undefined;
   if (count === 0) return bonus ? signed(bonus) : undefined;
-  return signedDice(`${count}d${sides}${bonus ? signed(bonus) : ''}`);
+  // Task M3b: subtracted dice (a penalty die) are a negative dice term, as v1's `-1d6`; a bonus keeps its own sign.
+  return signedDice(`${json.subtract === true ? '-' : ''}${count}d${sides}${bonus ? signed(bonus) : ''}`);
 }
 
 /** Default after-roll section: `trigger.section`, else `feature` for source-targeted triggers, else `other`. */
@@ -679,8 +680,8 @@ export async function rollPreview(ctx: RuntimeContext, source: RuntimeSource, ru
     if (step.type !== 'rollModifier') continue;
     if (step.value !== undefined) value += number(await probe(ctx, source, step.value, options)) ?? 0;
     if (step.dice) {
-      const { count, sides, bonus } = step.dice;
-      const text = diceText(await probe(ctx, source, { count, sides, ...bonus !== undefined && { bonus } }, options));
+      const { count, sides, bonus, subtract } = step.dice;
+      const text = diceText(await probe(ctx, source, { count, sides, ...bonus !== undefined && { bonus }, ...subtract && { subtract } }, options));
       if (text) dice.push(text);
     }
   }

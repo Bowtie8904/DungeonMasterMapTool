@@ -5901,6 +5901,20 @@
    }
   },
   {
+   "name": "M3b: a subtracted penalty die of an edited roll",
+   "expr": "die.pool == \"subtracted\" && die.face < 0",
+   "roots": {
+    "die": {
+     "pool": "subtracted",
+     "face": -4
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
    "name": "dice-edit die",
    "expr": "die.face + 1",
    "roots": {

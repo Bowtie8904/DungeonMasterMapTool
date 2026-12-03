@@ -119,4 +119,37 @@ describe('K6 DM effects on the rendered sheet', () => {
     expect(ui.rolls).toHaveLength(1);
     expect(spends(ui.commit)).toEqual([1]);
   });
+
+  // Task M3b: a DM penalty die is a subtracted rollModifier die. The roll writes it as v1 did (engine.ts signedDice): a negative
+  // dice term in the expression and the contribution, which the host rolls as a subtracted die (pool "subtracted").
+  it('Curse: a -1d6 penalty die to attack rolls is subtracted from the attack roll, as v1', async () => {
+    const { body } = installFakeDom();
+    const ui = render(character(fixture('Curse').v2!));
+    const dialog = await attackDialog(ui, body);
+    expect(dialog.querySelectorAll('div.dh-roll-option-row').some(node => node.text().includes('Curse'))).toBe(false);
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(ui.rolls).toHaveLength(1);
+    const [request] = ui.rolls;
+    expect(request.expression).toMatch(/^2d12[^]*-1d6$/);
+    expect(request.contributions).toContainEqual(expect.objectContaining({ label: 'Curse', expression: '0-1d6' }));
+    expect(ui.commit).not.toHaveBeenCalled();
+  });
+
+  it('Bane: a selected -1d6 penalty option is subtracted from the roll and spends its use, as v1', async () => {
+    const { body } = installFakeDom();
+    const ui = render(character(fixture('Bane').v2!));
+    const dialog = await attackDialog(ui, body);
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Bane'))!;
+    expect(row.text()).toContain('-1d6');
+    await row.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    expect(ui.rolls).toHaveLength(1);
+    const [request] = ui.rolls;
+    expect(request.expression).toMatch(/^2d12[^]*-1d6$/);
+    expect(request.contributions?.filter(part => part.expression.endsWith('-1d6'))).toHaveLength(1);
+    expect(spends(ui.commit)).toEqual([0]);
+  });
 });

@@ -567,8 +567,9 @@ export interface PassiveRollTerm { value: number; dice?: string }
 /** A v2 source's passive roll modifiers for one roll; `problem` is set when they could not be evaluated (no terms). */
 export interface PassiveRollValue { terms: PassiveRollTerm[]; problem?: string }
 
-const diceString = (dice: { count: number; sides: number; bonus?: number }): string =>
-  `${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
+/** Task M3b: subtracted dice (a penalty die) lead with a minus, as v1's `-1d6`, which the roll writes as a negative dice term. */
+const diceString = (dice: { count: number; sides: number; bonus?: number; subtract?: true }): string =>
+  `${dice.subtract ? '-' : ''}${dice.count}d${dice.sides}${dice.bonus ? `${dice.bonus > 0 ? '+' : ''}${dice.bonus}` : ''}`;
 
 /** Dice of a roll modifier must be a positive whole count of dice with at least one side, like every v1 dice term. */
 const validDice = (dice: { count: number; sides: number; bonus?: number }): boolean =>

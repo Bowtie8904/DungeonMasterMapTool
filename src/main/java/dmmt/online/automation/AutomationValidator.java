@@ -1782,6 +1782,10 @@ final class AutomationValidator {
                     if (present(step, "diceResource") && (context.trigger() == null || !"roll".equals(type(context.trigger()))
                             || !"before".equals(text(context.trigger(), "phase")) || !Js.truthy(step.get("dice"))))
                         throw reject(at + "/diceResource", "context", "diceResource marks the dice a before-roll rule adds to the roll");
+                    // Task M3b: subtracted dice (a penalty die) are part of the roll a before-roll rule builds, never added to a roll in chat.
+                    if (Js.truthy(step.path("dice").get("subtract")) && (context.trigger() == null
+                            || !"roll".equals(type(context.trigger())) || !"before".equals(text(context.trigger(), "phase"))))
+                        throw reject(at + "/dice/subtract", "context", "Only a before-roll rule subtracts dice from the roll");
                 }
                 case "selectDice" -> {
                     // Task I4b: a dice picker over the dice of a roll, binding the chosen die indexes.

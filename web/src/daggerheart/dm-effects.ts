@@ -48,10 +48,11 @@ export function dmEffectUses(c: CharacterSheet, e: ActiveEffect): DmEffectUses |
 export function dmEffectModifierTags(e: ActiveEffect): string[] {
   const automation = e.dmManaged ? v2Automation(e) : undefined;
   if (!automation) return [];
-  const amount = (value: unknown, dice?: { count: unknown; sides: unknown }) => {
+  const amount = (value: unknown, dice?: { count: unknown; sides: unknown; subtract?: true }) => {
     const n = typeof value === 'number' ? value : 0;
+    // Task M3b: a penalty die reads `-1d6`, as v1's modifier badge.
     if (dice && typeof dice.count === 'number' && typeof dice.sides === 'number')
-      return `${n ? signed(n) : ''}${signedDice(`${dice.count}d${dice.sides}`)}`;
+      return `${n ? signed(n) : ''}${signedDice(`${dice.subtract ? '-' : ''}${dice.count}d${dice.sides}`)}`;
     return signed(n);
   };
   const tags: string[] = [];

@@ -294,6 +294,15 @@
         "bonus": { "$ref": "#/$defs/number" }
       }
     },
+    "rollModifierDice": {
+      "type": "object", "required": ["count", "sides"], "additionalProperties": false,
+      "properties": {
+        "count": { "anyOf": [{ "type": "integer", "minimum": 0, "maximum": 1000 }, { "$ref": "#/$defs/expression" }] },
+        "sides": { "anyOf": [{ "type": "integer", "minimum": 2, "maximum": 1000 }, { "$ref": "#/$defs/expression" }] },
+        "bonus": { "$ref": "#/$defs/number" },
+        "subtract": { "const": true }
+      }
+    },
     "effect": {
       "type": "object", "required": ["key", "name", "kind", "duration", "stacking"], "additionalProperties": false,
       "properties": {
@@ -941,7 +950,7 @@
     "rollModifierStep": {
       "type": "object", "required": ["type"], "anyOf": [{ "required": ["value"] }, { "required": ["dice"] }], "additionalProperties": false,
       "properties": { "type": { "const": "rollModifier" }, "value": { "$ref": "#/$defs/number" },
-        "dice": { "$ref": "#/$defs/dice" }, "diceResource": { "$ref": "#/$defs/id" } }
+        "dice": { "$ref": "#/$defs/rollModifierDice" }, "diceResource": { "$ref": "#/$defs/id" } }
     },
     "rollOutcomeStep": {
       "type": "object", "required": ["type", "outcome"], "additionalProperties": false,

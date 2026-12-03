@@ -65,14 +65,10 @@ public final class DmCustomEffects {
     }
 
     /**
-     * Why a v1 DM effect instance cannot become a v2 instance yet, or null when it can: penalty dice ({@code -1d6}: v2
-     * {@code rollModifier} dice only add). Mitigation presets convert since task L3 ({@link #toV2}).
+     * Why a v1 DM effect instance cannot become a v2 instance, or null when it can. Mitigation presets convert since task L3 and
+     * penalty dice ({@code -1d6}) as subtracted {@code rollModifier} dice since task M3b ({@link #toV2}).
      */
     public static String v2Blocker(JsonNode effect) {
-        for (String field : List.of("modifiers", "rollOptions"))
-            for (JsonNode part : effect.path(field))
-                if (part.path("dice").asText("").startsWith("-"))
-                    return "penalty dice stay on the v1 path: a v2 roll modifier has no subtracted dice";
         // v1 applies only the first of two damage modifiers that differ only in their damage tag (engine.ts damageModifiers);
         // v2 would apply both, so convert-v1.ts rejects the pair (damageDuplicates) and the effect stays v1.
         java.util.Map<JsonNode, String> seen = new java.util.HashMap<>();
@@ -343,7 +339,7 @@ public final class DmCustomEffects {
     }
 
     private static boolean validDice(JsonNode dice) {
-        return dice.isTextual() && dice.asText().matches("(?:[1-9]|[1-9][0-9])d(?:4|6|8|10|12|20|100)");
+        return dice.isTextual() && dice.asText().matches("-?(?:[1-9]|[1-9][0-9])d(?:4|6|8|10|12|20|100)");
     }
 
     private static boolean validCost(JsonNode part) {
@@ -373,8 +369,11 @@ public final class DmCustomEffects {
         ObjectNode step = steps.addObject().put("type", "rollModifier").put("value", part.path("value").asInt());
         String dice = part.path("dice").asText("");
         if (!dice.isEmpty()) {
-            String[] pieces = dice.split("d");
-            step.putObject("dice").put("count", Integer.parseInt(pieces[0])).put("sides", Integer.parseInt(pieces[1]));
+            // Task M3b: a penalty die (-1d6) is subtracted from the roll, as v1's signed dice term.
+            boolean subtract = dice.startsWith("-");
+            String[] pieces = (subtract ? dice.substring(1) : dice).split("d");
+            ObjectNode spec = step.putObject("dice").put("count", Integer.parseInt(pieces[0])).put("sides", Integer.parseInt(pieces[1]));
+            if (subtract) spec.put("subtract", true);
         }
     }
 
