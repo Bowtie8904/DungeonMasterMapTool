@@ -424,6 +424,12 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         check(node.args[1], type.optional);
         return type.optional;
       }
+      if (node.name === 'rollRecord') {
+        // Task Z4: a number a requested roll carries by name (`requestRoll.record`), 0 when the roll carries none.
+        arity(2); check(node.args[0], 'roll');
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(literal(1))) return error('rollRecord requires a literal record name');
+        return 'number';
+      }
       if (node.name === 'effectParam') {
         // Task L3: a saved binding (`params`) of the first held effect with the key, or the default of the same scalar type.
         arity(3); check(node.args[0], 'string');

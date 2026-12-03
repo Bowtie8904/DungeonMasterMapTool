@@ -2053,7 +2053,28 @@
     "text": "If you would clear Armor Slots beyond your maximum, gain 1 Hope instead."
    },
    "automation": {
-    "overflowHope": 1
+    "rules": [
+     {
+      "id": "overflow-hope",
+      "trigger": {
+       "type": "event",
+       "event": "armor.cleared"
+      },
+      "condition": {
+       "expr": "event.armor.requested > event.armor.cleared"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {

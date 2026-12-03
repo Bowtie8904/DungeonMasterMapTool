@@ -17,6 +17,74 @@ public final class ArmorFeatureRules {
     private ArmorFeatureRules() {
     }
 
+    /**
+     * Task Z4 ({@code armorCleared} in lifecycle.ts): the literal track changes of the equipped v2 armor's {@code armor.cleared}
+     * rules (v1 {@code overflowHope}) whose condition holds for one Armor clear of {@code sheet} that asked for {@code requested}
+     * slots and cleared {@code cleared}, read with {@code event.armor {requested, cleared}} in the armor's scope. Empty for a v1
+     * armor or no armor. A condition the host cannot evaluate is refused visibly.
+     */
+    static java.util.List<JsonNode> armorClearedSteps(JsonNode sheet, int requested, int cleared, int fear,
+                                                       java.util.Set<String> disabledActors) {
+        JsonNode automation = sheet.path("activeArmor").path("automation");
+        if (!SourceAutomation.of(automation).isV2()) return java.util.List.of();
+        java.util.List<JsonNode> steps = new java.util.ArrayList<>();
+        dmmt.online.automation.PassiveStatFold fold = null;
+        for (JsonNode rule : automation.path("rules")) {
+            if (!"event".equals(rule.path("trigger").path("type").asText()) || !"armor.cleared".equals(rule.path("trigger").path("event").asText()))
+                continue;
+            if (fold == null) fold = CharacterSheetRules.lifecycleFold(sheet, fear, disabledActors);
+            boolean holds;
+            try {
+                holds = fold.eventCondition(automation, rule, java.util.Map.of("armor",
+                        java.util.Map.of("requested", (double) requested, "cleared", (double) cleared)));
+            } catch (RuntimeException error) {
+                throw new IllegalArgumentException("The equipped armor's Armor-clear rule uses a value the host cannot apply.");
+            }
+            if (!holds) continue;
+            for (JsonNode step : rule.path("steps")) if (SourceAutomation.isLiteralTrackChange(step)) steps.add(step);
+        }
+        return steps;
+    }
+
+    /** Task Z4: the name a code-owned armor report line uses: the armor's feature, else the armor (v1's Overflowing line). */
+    static String reportLabel(JsonNode sheet) {
+        return sheet.path("activeArmor").path("feature").path("name").asText(sheet.path("activeArmor").path("name").asText());
+    }
+
+    /**
+     * Task Z4 ({@code applyLiteralTrackChange} in lifecycle.ts): applies a literal track change to {@code sheet} in place (capped by
+     * the slots, never below 0) and returns its report line.
+     */
+    static String applyLiteralTrackChange(ObjectNode sheet, JsonNode step, String label) {
+        String track = step.path("resource").path("track").asText();
+        ObjectNode value = sheet.withObject("/" + ("armor".equals(track) ? "armorTrack" : track));
+        int before = value.path("on").asInt();
+        int slots = value.path("slots").asInt();
+        int amount = step.path("amount").asInt();
+        String operation = step.path("operation").asText();
+        boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
+        int next = "set".equals(operation) ? Math.max(0, Math.min(slots, amount))
+                : raise ? Math.min(slots, before + amount) : Math.max(0, before - amount);
+        value.put("on", next);
+        return literalTrackLine(label, step, Math.abs(next - before));
+    }
+
+    /** Task Z4 ({@code literalTrackLine} in runtime.ts): "<label>: gained 1 Hope.", "<label>: cleared 2 Armor Slots.". */
+    static String literalTrackLine(String label, JsonNode step, int amount) {
+        String track = step.path("resource").path("track").asText();
+        String operation = step.path("operation").asText();
+        int counted = "set".equals(operation) ? step.path("amount").asInt() : amount;
+        String noun = switch (track) {
+            case "hp" -> "HP";
+            case "stress" -> "Stress";
+            case "armor" -> counted == 1 ? "Armor Slot" : "Armor Slots";
+            default -> "Hope";
+        };
+        if ("set".equals(operation)) return label + ": set " + noun + " to " + counted + ".";
+        String verb = "gain".equals(operation) ? "gained" : "mark".equals(operation) ? "marked" : "cleared";
+        return label + ": " + verb + " " + amount + " " + noun + ".";
+    }
+
     /** Normalizes {@code next} in place; {@code previous} is the stored sheet before the change, if any. */
     public static void normalize(JsonNode previous, ObjectNode next) {
         if (next == null) return;

@@ -164,9 +164,6 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // Task I7: an aura channel benefit needs its element named in the catalog data (`channelBenefit.auraElement`), a catalog
         // change awaiting approval; task I owns it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-aura-element') && !owners.includes('I')) owners.push('I');
-        // Task L2a: an attachment's mitigation options (Valorstone), which v1 merges into its gear's damage dialog, have no field of
-        // their own once their fields convert; task L (L2c, entry-level mitigation) owns carrying them into the gear.
-        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-attached-mitigation') && !owners.includes('L')) owners.push('L');
         // Task L2c: a host stacking difference v1 keeps (task G3x: a claimed effect is no longer one, see "Claim stacking") has no
         // field of its own; G3 (chat claims) owns it.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-host-stacking') && !owners.includes('G3')) owners.push('G3');

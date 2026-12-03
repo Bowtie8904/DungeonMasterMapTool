@@ -2341,6 +2341,11 @@
      ]
     }
    },
+   "reservoir-plate": {
+    "/automation": {
+     "overflowHope": 1
+    }
+   },
    "resonant-aegis": {
     "/automation": {
      "mitigation": [
@@ -19632,6 +19637,52 @@
      ]
     }
    },
+   "hideous-retribution": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "reaction",
+       "label": "Hideous Retribution reaction",
+       "texts": {
+        "button": "Reaction",
+        "chatButton": "Hideous Retribution reaction",
+        "roll": "Hideous Retribution reaction",
+        "reportTitle": "{source} - Hideous Retribution reaction"
+       },
+       "actionRoll": {
+        "trait": "spellcast",
+        "reaction": true
+       }
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "reaction",
+       "label": "Hideous Retribution reaction",
+       "on": "incomingDamage",
+       "audience": "ally",
+       "actionRoll": {
+        "trait": "spellcast",
+        "reaction": true
+       }
+      },
+      {
+       "id": "damage",
+       "label": "Successful reaction: Hideous Retribution damage",
+       "on": "featureAction:card:Hideous Retribution:reaction",
+       "successIfKnown": true,
+       "hostOwned": true,
+       "cost": {
+        "stress": 1
+       },
+       "damage": {
+        "dice": "d6",
+        "type": "magic"
+       }
+      }
+     ]
+    }
+   },
    "hold-the-line": {
     "/automation": {
      "actions": [
@@ -23284,6 +23335,77 @@
      ]
     }
    },
+   "unleash-chaos": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "chaos",
+       "label": "Unleash Chaos tokens",
+       "initial": 0,
+       "max": "@spellcast",
+       "session": true,
+       "sessionReset": "@spellcast"
+      }
+     ],
+     "actions": [
+      {
+       "id": "cast",
+       "label": "Spellcast Roll",
+       "texts": {
+        "button": "Spellcast Roll",
+        "chatButton": "Spellcast Roll",
+        "roll": "Spellcast Roll",
+        "reportTitle": "{source} - Spellcast Roll"
+       },
+       "actionRoll": {
+        "trait": "spellcast"
+       },
+       "hostRollAction": true,
+       "castTokens": {
+        "resource": "chaos",
+        "sides": 10
+       }
+      },
+      {
+       "id": "replenish",
+       "label": "Replenish chaos",
+       "texts": {
+        "button": "Replenish chaos",
+        "chatButton": "Replenish chaos",
+        "roll": "Replenish chaos",
+        "reportTitle": "{source} - Replenish chaos"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "chaos",
+         "amount": "all"
+        },
+        {
+         "op": "gain",
+         "resource": "chaos",
+         "amount": "@spellcast"
+        }
+       ]
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "damage",
+       "label": "Unleash Chaos damage",
+       "on": "card:Unleash Chaos",
+       "successIfKnown": true,
+       "spentTokenDamage": {
+        "sides": 10
+       },
+       "hostOwned": true
+      }
+     ]
+    }
+   },
    "untouchable": {
     "/automation": {
      "modifiers": [
@@ -26852,6 +26974,42 @@
        }
       }
      ]
+    }
+   },
+   "valorstone": {
+    "/automation": {
+     "attach": {
+      "to": "armor",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Resilient",
+       "text": "Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot."
+      },
+      "automation": {
+       "mitigation": [
+        {
+         "id": "resilient",
+         "label": "Resilient",
+         "passive": true,
+         "when": {
+          "lastArmor": true
+         },
+         "roll": {
+          "sides": 6,
+          "success": 6
+         },
+         "saveArmor": 1,
+         "texts": {
+          "name": "Valorstone",
+          "option": "Resilient: on a 6 on a d6, reduce severity by one threshold"
+         },
+         "description": "Roll before you mark your last Armor Slot."
+        }
+       ]
+      }
+     }
     }
    },
    "veilcloak": {

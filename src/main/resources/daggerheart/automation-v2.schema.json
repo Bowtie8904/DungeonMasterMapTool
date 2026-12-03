@@ -215,7 +215,7 @@
             "additionalProperties": false,
             "properties": {
               "type": { "const": "action" }, "timing": { "enum": ["action", "downtime", "rest"] },
-              "visibility": { "enum": ["sheet", "chat", "both"] }
+              "visibility": { "enum": ["sheet", "chat", "both"] }, "offer": { "const": "allyDamage" }
             }
           }
         },
@@ -240,7 +240,7 @@
             "required": ["event"], "additionalProperties": false,
             "properties": {
               "type": { "const": "event" },
-              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed", "entities.summoned", "rest.ended"] },
+              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed", "entities.summoned", "rest.ended", "armor.cleared"] },
               "activation": { "enum": ["automatic", "optional", "required"] }, "defaultOn": { "type": "boolean" }
             }
           }
@@ -532,6 +532,8 @@
         "trait": { "anyOf": [{ "enum": ["Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge", "highest", "spellcast", "beastform"] }, { "$ref": "#/$defs/expression" }] },
         "attack": { "type": "boolean" }, "reaction": { "type": "boolean" }, "difficulty": { "$ref": "#/$defs/number" },
         "action": { "$ref": "#/$defs/id" }, "weapon": { "$ref": "#/$defs/id" }, "weaponEffect": { "$ref": "#/$defs/label" },
+        "record": { "type": "object", "minProperties": 1, "maxProperties": 8,
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" }, "additionalProperties": { "$ref": "#/$defs/number" } },
         "as": { "$ref": "#/$defs/binding" }
       }
     },

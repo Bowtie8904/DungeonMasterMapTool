@@ -208,7 +208,9 @@ export function requestedRollTags(c: CharacterSheet, request: V2RollRequest): st
     ...(key?.startsWith('card:') && action ? [`featureAction:${key}:${action}`] : []),
     ...(trait ? [`trait:${trait}`] : []), ...(request.attack ? ['attack'] : []),
     ...(request.trait === 'spellcast' ? ['spellcast'] : []),
-    ...(key && (key.startsWith('card:') || key.startsWith('feat:')) ? [key] : [])];
+    ...(key && (key.startsWith('card:') || key.startsWith('feat:')) ? [key] : []),
+    // Task Z4: the roll's records (`requestRoll.record`), which after-roll rules read with `rollRecord`.
+    ...Object.entries(request.record ?? {}).map(([name, value]) => `v2record:${name}:${value}`)];
 }
 
 /** Text variables of a source: the character name and, for class and heritage features, their origin. */
@@ -458,6 +460,28 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
   const rollSource = v2RollSource(c, source);
   return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
     run: () => v2RunAction(c, opts, { sourceKey, ruleId, changed: rule.label ?? source.name, rowLabel: source.name }) };
+}
+
+/**
+ * Task Z4: the actions of this character's active v2 sources offered on another character's incoming-damage report (trigger
+ * `offer: "allyDamage"`, v1 roll triggers on `incomingDamage`), each titled by its chat button text, disabled by its blocker, and
+ * run as from its row (v1 `bus.featureAction`).
+ */
+export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOptions): Promise<Array<V2FollowUp & { key: string }>> {
+  const sources = sheetSources(c).sources;
+  const out: Array<V2FollowUp & { key: string }> = [];
+  for (const source of sources) {
+    if (source.inactive) continue;
+    for (const rule of source.automation.rules) {
+      if (rule.trigger.type !== 'action' || rule.trigger.offer !== 'allyDamage') continue;
+      const labels = sourceLabels(c, source);
+      const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
+      const rollSource = v2RollSource(c, source);
+      out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
+        run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: rule.label ?? source.name, rowLabel: source.name }) });
+    }
+  }
+  return out;
 }
 
 /**

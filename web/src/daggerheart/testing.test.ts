@@ -124,7 +124,8 @@ describe('DM-marked testing characters', () => {
     }));
     applyTestingBuild(data, c, b);
     expect(multiclassesOf(c)).toHaveLength(classEntries(data).length - 1);
-    expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(512 * 1024);
+    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB since the final v2 conversions; real level-10 sheets are 60-120 KB).
+    expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(1024 * 1024);
     expect(c.loadout.length).toBeGreaterThan(5);
   });
 

@@ -535,6 +535,16 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           const held = env.queries.effectParam ? env.queries.effectParam(key, name) : fail('reference', 'effectParam is not available here');
           return typeof held === typeof fallback ? held as number | string | boolean : fallback;
         }
+        case 'rollRecord': {
+          // Task Z4: the number a requested roll carries under `name` (its `v2record:<name>:<n>` source tag), 0 without one.
+          arity(2);
+          const roll = value(args[0]);
+          if (!(roll instanceof RollRef)) return fail('type', 'rollRecord requires a roll', args[0]);
+          const name = string(args[1]);
+          const tag = roll.data.tags.find(item => item.startsWith(`v2record:${name}:`));
+          const recorded = tag === undefined ? 0 : Number(tag.slice(`v2record:${name}:`.length));
+          return Number.isInteger(recorded) && recorded >= 0 ? recorded : fail('value', `The roll's "${name}" record is not a whole number`, args[1]);
+        }
         case 'optionTag': {
           arity(1);
           const tag = env.optionTag?.(string(args[0]));

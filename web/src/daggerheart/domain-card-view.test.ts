@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
@@ -455,6 +455,43 @@ it('opens the same Spellcast-trait Hideous Retribution reaction from its card an
   await submit();
   expect(bus.featureAction?.('Hideous Retribution', 'reaction')).toBe(true);
   await submit();
+});
+
+it('task Z4: offers the live v2 Hideous Retribution reaction on an ally\'s damage and rolls it like v1\'s card reaction', async () => {
+  const body = new Element('body');
+  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
+    createElementNS: (_namespace: string, tag: string) => new Element(tag),
+    addEventListener: () => {}, removeEventListener: () => {} });
+  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
+  vi.stubGlobal('requestAnimationFrame', () => {});
+  const catalog: CompendiumFile = JSON.parse(liveCatalogText('domain-cards'));
+  const automation = catalog.entries.find(card => card.id === 'hideous-retribution')!.automation;
+  expect(JSON.stringify(automation)).toContain('"offer":"allyDamage"');
+  for (const spellcast of [true, false]) {
+    const c = emptyCharacter('Caster');
+    c.mancer = { done: true };
+    c.traits.find(t => t.name === 'Instinct')!.spellcast = spellcast;
+    c.traits.find(t => t.name === 'Instinct')!.mod = 3;
+    c.loadout = [{ name: 'Hideous Retribution', level: 2, domain: 'Dread', type: 'Spell', recall: 2, text: '', automation: structuredClone(automation) }];
+    const bus = new SheetBus();
+    const roll = vi.fn((_request: RollRequest) => true);
+    renderSheetView({ character: c, bus, onRoll: roll });
+    const [reaction, ...others] = await bus.v2AllyDamageReactions!();
+    expect(others).toEqual([]);
+    // v1 titles the button like the trigger ("Hideous Retribution reaction") and disables it without a Spellcast trait.
+    expect(reaction.text).toBe('Hideous Retribution reaction');
+    expect(reaction.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
+    if (!spellcast) continue;
+    void reaction.run();
+    for (let i = 0; i < 20 && !body.querySelectorAll('button').some(b => b.text() === 'Roll to chat'); i++)
+      await new Promise(resolve => setTimeout(resolve, 0));
+    await body.querySelectorAll('button').filter(b => b.text() === 'Roll to chat').at(-1)!.click();
+    for (let i = 0; i < 20 && !roll.mock.calls.length; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    const request = roll.mock.calls.at(-1)![0] as unknown as RollRequest;
+    expect(request.source?.split(',')).toEqual(expect.arrayContaining(['reaction', 'spellcast', 'trait:Instinct', 'featureAction:card:Hideous Retribution:reaction']));
+    expect(request.source?.split(',')).not.toContain('action');
+    expect(request.contributions).toContainEqual({ label: 'Instinct trait', expression: '3' });
+  }
 });
 
 it('sends the selected Invigoration Hope amount to the host without paying or rolling locally', async () => {

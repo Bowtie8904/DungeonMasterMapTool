@@ -11,7 +11,7 @@ import { clearCompanionStress, companionAvailable, companionFeatures, companionW
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
 import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
-import { expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
+import { armorCleared, expireForRest, queueLifecycleReports, settleEffects } from '../automation-v2/lifecycle';
 import { counterMaxima } from '../automation-v2/runtime';
 import { resetAutomationCounters, resetPeriods } from './automation-state';
 import type { Automation as V2Automation } from '../automation-v2/schema';
@@ -667,6 +667,11 @@ function modifierActive(c: CharacterSheet, modifier: Modifier): boolean {
 
 /** Overflowing: clearing more Armor Slots than are marked gains Hope instead (once per clear). */
 export function armorOverflowHope(c: CharacterSheet, requested: number, cleared: number): string | null {
+  // Task Z4: a v2 armor's armor.cleared rules (the converted overflowHope), applied on the same Armor clears.
+  if (c.activeArmor?.automation && Object.hasOwn(c.activeArmor.automation, 'rules')) {
+    const lines = armorCleared(c, requested, cleared);
+    return lines.length ? lines.join('\n') : null;
+  }
   const gain = c.activeArmor?.automation?.overflowHope;
   if (!gain || requested <= cleared) return null;
   const gained = Math.min(gain, Math.max(0, c.hope.slots - c.hope.on));

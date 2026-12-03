@@ -306,7 +306,7 @@ class SourceConverter {
       'manual', 'texts', 'damage', 'damageTypeChoice', 'alternateProfiles', 'requirement', 'reloading', 'attach',
       'hideSpellcast', 'spellcastDifficulty', 'experienceRefund', 'effectCounters', 'classResourceOnly', 'banishDifficulty', 'stances',
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'hopeReward', 'actionBenefits', 'usesOverrides',
-      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'zeroHopeClearArmor', 'elementChoice', 'channelBenefit', 'entity',
+      'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'zeroHopeClearArmor', 'overflowHope', 'elementChoice', 'channelBenefit', 'entity',
       'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree',
       'grantsFeatures', 'groupGrantedFeatures',
       // Task L2c.
@@ -620,6 +620,7 @@ class SourceConverter {
     for (const key of ['armorHalfEffect', 'armorFullHeldEffect', 'armorFullEffect'] as const)
       if (input[key] !== undefined) result.rules.push(...this.armorStateEffect(key, input[key], `${path}/${key}`));
     if (input.zeroHopeClearArmor !== undefined) result.rules.push(...this.zeroHopeClearArmor(input.zeroHopeClearArmor, `${path}/zeroHopeClearArmor`));
+    if (input.overflowHope !== undefined) result.rules.push(...this.overflowHope(input.overflowHope, `${path}/overflowHope`));
     if (input.spellcastSuccessSteps !== undefined) result.rules.push(this.spellcastSuccess(input, path));
     if (input.automaticRestUse !== undefined || input.automaticRestUseOnAttempt !== undefined) {
       const rule = this.automaticRestUse(input, path);
@@ -703,9 +704,23 @@ class SourceConverter {
       array(input[key], `${path}/${key}`).forEach((action, i) => {
         if (kind === 'trigger' && isObject(action) && action.advanceEffect !== undefined && action.advanceEffect !== this.effectContext?.name) return;
         if (this.runEnders.some(entry => entry.trigger === action)) return;
+        // Task Z4: v1's `incomingDamage` selector is not a roll; it offers the action of the same ID on an ally's damage report.
+        if (kind === 'trigger' && isObject(action) && action.on === 'incomingDamage') {
+          this.allyDamageReaction(action, `${path}/${key}/${i}`, input, result.rules);
+          return;
+        }
         // Task I6: an ancestry choice is a sheet action and, with downtime timing, a downtime move of its own.
         if (kind === 'action' && isObject(action) && action.ancestryChoice !== undefined) {
           result.rules.push(...this.ancestryChoiceAction(action, `${path}/${key}/${i}`));
+          return;
+        }
+        // Task Z4: v1 `castTokens` (Unleash Chaos) records the spent tokens on the cast roll itself.
+        if (kind === 'action' && isObject(action) && action.castTokens !== undefined) {
+          result.rules.push(this.castTokens(action, `${path}/${key}/${i}`));
+          return;
+        }
+        if (kind === 'trigger' && isObject(action) && action.spentTokenDamage !== undefined) {
+          result.rules.push(this.spentTokenDamage(action, `${path}/${key}/${i}`));
           return;
         }
         result.rules.push(this.action(action, `${path}/${key}/${i}`, kind));
@@ -1154,11 +1169,8 @@ class SourceConverter {
     const ids = new Set<string>();
     for (const key of ['mitigation', 'conditionalMitigation'] as const) {
       if (input[key] === undefined) continue;
-      // v1 merges an attachment's automation into its gear, whose damage dialog then offers the option under the gear's name; a v2
-      // attachment does not carry damage.before rules into its gear yet.
-      if (this.attached)
-        // Task L2a: its own code, so the gap keeps its owner (L) once every field of the attached options converts (Valorstone).
-        reject(`${path}/${key}`, 'v1-attached-mitigation', 'v1 offers an attachment\x27s mitigation as an option of the gear it is attached to, which a v2 attachment cannot carry yet');
+      // v1 merges an attachment's automation into its gear, whose damage dialog then offers the option under the gear's name; task
+      // Z4: a v2 attachment's rules merge into its gear's v2 automation the same way (attachments.ts), so its damage.before rules do.
       array(input[key], `${path}/${key}`).forEach((value, i) => {
         const at = `${path}/${key}/${i}`;
         // Task L2a: an option's effects apply on the damaged character's own sheet, as v1's addEffect (not a host-run action's stacking).
@@ -1738,6 +1750,102 @@ class SourceConverter {
     if (option && target.length <= 505 && (option[1] === undefined || option[1] === option[2]))
       return `source:${target}`;
     return reject(path, 'v1-reference', 'Source-tag roll selectors require an explicit identity mapping; only standard roll/trait targets convert automatically');
+  }
+
+  /**
+   * Task Z4: v1 `castTokens {resource, sides}` (Unleash Chaos). v1's sheet blocks the action while the resource is empty ("Not
+   * enough <resource>"), asks "Chaos tokens to spend" (1 to the resource's value) and adds the amount to the action's cost; its host
+   * (only for a `hostRollAction`, so only that form converts) pays the cost when it posts the action roll and stores the amount on
+   * that roll (`spentTokens`), which `spentTokenDamage` reads. v2: the action rule asks the amount, spends it and requests its roll
+   * with `record {tokens: results.amount}` (the roll's `v2record:tokens:<n>` tag, read by `rollRecord(event.roll, "tokens")`).
+   * `sides` is never read by v1 (the damage dice are `spentTokenDamage.sides`).
+   */
+  private castTokens(input: LegacyObject, path: string): Rule {
+    const at = `${path}/castTokens`;
+    const tokens = object(input.castTokens, at, ['resource', 'sides']);
+    const resource = text(tokens.resource, `${at}/resource`);
+    if (tokens.sides !== undefined) {
+      const sides = numeric(tokens.sides, `${at}/sides`);
+      if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${at}/sides`, 'v1-dice', 'Dice require 2-1000 sides');
+    }
+    if (input.hostRollAction !== true || !isObject(input.actionRoll))
+      reject(at, 'v1-ambiguous', "v1 records the spent tokens only on a hostRollAction's action roll; elsewhere the damage never reads them");
+    for (const field of ['cost', 'costConditions', 'selectedAmount'])
+      if (input[field] !== undefined)
+        reject(pointer(path, field), 'v1-ambiguous', `v1 replaces the action's cost by the spent tokens; remove ${field}`);
+    const { castTokens: _tokens, ...rest } = input;
+    const rule = this.action(rest, path, 'action');
+    const index = rule.steps.findIndex(step => step.type === 'requestRoll');
+    const roll = rule.steps[index];
+    if (roll?.type !== 'requestRoll') return reject(at, 'v1-ambiguous', 'v1 records the spent tokens on the action roll; none was converted');
+    roll.record = { tokens: formula('results.amount') };
+    const available = this.available(resource, `${at}/resource`);
+    // v1's actionBlocker checks the tokens first ("Not enough <resource>"), before every other check.
+    rule.steps.unshift({ type: 'require', when: formula(`(${expression(available)}) >= 1`), unavailable: `Not enough ${resource}` });
+    rule.steps.splice(index + 1, 0,
+      { type: 'requestAmount', prompt: 'Chaos tokens to spend', min: 1, max: this.available(resource, `${at}/resource`), maxLimit: 1000,
+        as: 'amount', unavailable: `Not enough ${resource}` },
+      { type: 'spend', resource: this.resource(resource, `${at}/resource`, true), amount: formula('results.amount') });
+    return rule;
+  }
+
+  /**
+   * Task Z4: v1 `spentTokenDamage {sides}` on a roll trigger: v1's host rolls the spent tokens of exactly the triggering cast
+   * (`spentTokens` on the roll, from `castTokens`) as `<n>d<sides>` fixed magic damage, and refuses a cast without them ("This cast
+   * has no spent Chaos tokens."). It converts to v1's damage form with that count: `requestChatRoll` of `rollRecord(event.roll,
+   * "tokens")` dice, after a `require` of at least one recorded token.
+   */
+  private spentTokenDamage(input: LegacyObject, path: string): Rule {
+    const at = `${path}/spentTokenDamage`;
+    const spec = object(input.spentTokenDamage, at, ['sides']);
+    const sides = numeric(spec.sides, `${at}/sides`);
+    if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${at}/sides`, 'v1-dice', 'Dice require 2-1000 sides');
+    if (input.damage !== undefined || input.hostOwned !== true)
+      reject(at, 'v1-ambiguous', "v1's host rolls the spent tokens only for a host-owned trigger, in place of its damage; remove damage or set hostOwned");
+    const { spentTokenDamage: _damage, ...rest } = input;
+    // v1's fixed host damage of one die, whose count becomes the cast's recorded tokens.
+    const rule = this.action({ ...rest, damage: { dice: `d${sides}`, type: 'magic', fixed: true } }, path, 'trigger');
+    const index = rule.steps.findIndex(step => step.type === 'requestChatRoll' && step.damage === 'magic' && step.sides === sides);
+    const roll = rule.steps[index];
+    if (roll?.type !== 'requestChatRoll') return reject(at, 'v1-ambiguous', "v1's host rolls the spent tokens as damage; no damage roll was converted");
+    const count = 'rollRecord(event.roll, "tokens")';
+    roll.count = formula(count);
+    rule.steps.splice(index, 0, { type: 'require', when: formula(`${count} >= 1`), unavailable: 'This cast has no spent Chaos tokens.' });
+    return rule;
+  }
+
+  /**
+   * Task Z4: v1's `incomingDamage` roll-trigger selector (Hideous Retribution) is not a roll tag. v1's chat card of another character's
+   * incoming-damage report (rollbuttons.ts `incomingReactionButtons`) lists each `audience: "ally"` trigger with `actionRoll` that
+   * selects it, as a button titled like the trigger and disabled by its blocker, whose click runs the source's sheet action of the
+   * same ID (`bus.featureAction`, which reads only `actions`). The explicit identity mapping is that action rule's trigger `offer:
+   * "allyDamage"`: the same chat card offers it (titled by its chat button text) and runs it. A trigger with any other field, another
+   * audience, no `actionRoll`, no such action or another button text has no lossless form and is rejected.
+   */
+  private allyDamageReaction(input: LegacyObject, path: string, source: LegacyObject, rules: Rule[]): void {
+    const trigger = object(input, path, ['id', 'label', 'on', 'audience', 'actionRoll', 'texts']);
+    const id = text(trigger.id, `${path}/id`);
+    if (trigger.audience !== 'ally')
+      reject(`${path}/audience`, 'v1-ambiguous', 'v1 offers an incomingDamage trigger only to allies (audience "ally"); other audiences never run');
+    if (!isObject(trigger.actionRoll))
+      reject(`${path}/actionRoll`, 'v1-ambiguous', 'v1 offers an incomingDamage trigger only with an actionRoll; without one it never runs');
+    const at = `${path}/actionRoll`;
+    const spec = object(trigger.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
+    if (spec.trait !== undefined) oneOf(spec.trait, ROLL_TRAITS, `${at}/trait`);
+    const actions = Array.isArray(source.actions) ? source.actions : [];
+    const action = actions.find(item => isObject(item) && item.id === id);
+    const rule = rules.find(item => item.id === `action-${id}`);
+    if (!isObject(action) || rule?.trigger.type !== 'action')
+      return reject(`${path}/id`, 'v1-reference', `v1 runs the sheet action "${id}" of this source for an incomingDamage reaction; there is none`);
+    const button = (value: LegacyObject) => {
+      const own = isObject(value.texts) && typeof value.texts.chatButton === 'string' ? value.texts.chatButton : undefined;
+      return own ?? (typeof value.label === 'string' ? value.label : '');
+    };
+    if (trigger.label !== undefined) text(trigger.label, `${path}/label`);
+    if (trigger.texts !== undefined) texts(trigger.texts, `${path}/texts`);
+    if (button(trigger) !== button(action))
+      reject(`${path}/label`, 'v1-ambiguous', 'v1 titles the incomingDamage reaction button like the trigger, which differs from its action\x27s chat button text; make them equal');
+    rule.trigger = { ...rule.trigger, offer: 'allyDamage' };
   }
 
   /**
@@ -2336,6 +2444,24 @@ class SourceConverter {
     return [{ id: 'zero-hope-clear-armor', trigger: { type: 'watch', condition: formula('actor.tracks.hope.current == 0'), edge: 'enter',
       given: formula('equipped("armor", source.id)') },
       steps: [{ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount }] }];
+  }
+
+  /**
+   * Task Z4: v1 `overflowHope` (Overflowing): every Armor clear of the character that asks for more slots than are marked gains that
+   * much Hope (up to the Hope slots) from the equipped armor (engine.ts `armorOverflowHope`, the host's `armorOverflowHope` and its
+   * damage rewards). It becomes the armor's `armor.cleared` rule, which every Armor clear runs: `event.armor.requested >
+   * event.armor.cleared` gains the Hope. v1 reads it from the equipped armor only; 0 gains nothing.
+   */
+  private overflowHope(value: unknown, path: string): Rule[] {
+    if (this.category !== 'armor' || this.effectContext)
+      reject(path, 'v1-ambiguous', 'v1 gains Overflowing Hope only from the equipped armor; remove it');
+    const amount = numeric(value, path);
+    // The browser gains a negative amount as a loss and the host ignores it, so only whole amounts from 0 have one meaning.
+    if (!Number.isInteger(amount) || amount < 0 || amount > 100) reject(path, 'v1-bounds', 'overflowHope must be a whole number from 0 to 100');
+    if (amount === 0) return [];
+    return [{ id: 'overflow-hope', trigger: { type: 'event', event: 'armor.cleared' },
+      condition: formula('event.armor.requested > event.armor.cleared'),
+      steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount }] }];
   }
 
   /**

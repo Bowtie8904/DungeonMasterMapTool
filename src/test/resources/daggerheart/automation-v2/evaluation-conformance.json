@@ -45,7 +45,8 @@
   ],
   "excludedFunctions": [
    "ancestries",
-   "ancestryFeatures"
+   "ancestryFeatures",
+   "rollRecord"
   ],
   "operators": [
    "!",
@@ -3134,6 +3135,23 @@
     "error": {
      "code": "unsupported",
      "message": "Function \"ancestryFeatures\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "rollRecord outside the roll owner's after-roll runs",
+   "expr": "rollRecord(event.roll, \"tokens\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"event.roll\" (column 12)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"rollRecord\" is outside the host evaluation subset (column 1)"
     }
    }
   },

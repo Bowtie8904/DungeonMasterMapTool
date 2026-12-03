@@ -101,6 +101,9 @@ export const CREATION_CONTEXT = 'creation and ignoreWeaponBurden must be directl
 const CREATION_CATEGORIES: readonly (string | undefined)[] = ['classes', 'ancestries', 'communities', 'transformations'];
 /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
 export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card, not from an effect';
+/** Task Z4: the Armor clears of the equipped armor's character run its `armor.cleared` rules, which make literal track changes only. */
+export const ARMOR_CLEARED_CONTEXT = 'An armor.cleared rule runs only from armor, not from an effect';
+export const ARMOR_CLEARED_STEPS = 'An armor.cleared rule makes only literal changes of the holder\'s HP, Stress or Hope (an Armor change would clear Armor again)';
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
@@ -135,6 +138,20 @@ const CONSEQUENCE_TRACKS = ['hp', 'stress', 'hope', 'armor'];
  * automation): a `change` without `target` or `as` whose amount is a literal number or "all", on hp, stress, hope, armor or a
  * resource of the source, or a `report` without values.
  */
+/**
+ * Task K9: a `change` a host-applied watch rule may make: a core track of the holder (`hp`, `stress` or `armor` marks: `mark`,
+ * `clear`, `set`; Hope: `gain`, `clear`, `set`) by a literal whole amount, without `target` or `as`. The host applies it as the
+ * effect lifecycle applies an expiry consequence (capped by the track's slots, never below 0), so a reaction to a state the host
+ * changes too (Hope spent on the host) is never missed. Task Z4: also the only steps of an `armor.cleared` rule.
+ */
+export function isLiteralTrackChange(step: Step | undefined): boolean {
+  if (step?.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
+  if (typeof step.amount !== 'number' || !Number.isInteger(step.amount) || step.amount < 0 || step.amount > 2147483647) return false;
+  const track = isObject(step.resource) ? (step.resource as { track?: unknown }).track : undefined;
+  if (track === 'hope') return ['gain', 'clear', 'set'].includes(step.operation);
+  return (track === 'hp' || track === 'stress' || track === 'armor') && ['mark', 'clear', 'set'].includes(step.operation);
+}
+
 export function isExpiryConsequence(step: Step): boolean {
   if (step.type === 'report') return step.values === undefined;
   if (step.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
@@ -209,6 +226,8 @@ export function eventScope(event: string): ValueType | undefined {
     case 'effect.expired': return { object: { effect: { object: { key: 'string', kind: 'string', cause: 'string' } } } };
     // Task J0: entities a summonEntities step added to one of the source's entity pools (its local resource ID and how many).
     case 'entities.summoned': return { object: { entities: { object: { resource: 'string', count: 'number' } } } };
+    // Task Z4: the Armor Slots an Armor clear asked for and the ones it cleared (at most the marked ones).
+    case 'armor.cleared': return { object: { armor: { object: { requested: 'number', cleared: 'number' } } } };
     default: return undefined;
   }
 }
@@ -590,6 +609,14 @@ class Validator {
     // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
     if (rule.trigger.type === 'event' && rule.trigger.event === 'effect.expired')
       rule.steps.forEach((step, j) => { if (!isExpiryConsequence(step)) reject(`${path}/steps/${j}`, 'context', EXPIRY_CONTEXT); });
+    // Task Z4: every Armor clear applies the equipped armor's armor.cleared rules itself (browser, runtime and host alike).
+    if (rule.trigger.type === 'event' && rule.trigger.event === 'armor.cleared') {
+      if (this.category !== 'armor' || this.effectDepth > 0) reject(`${path}/trigger/event`, 'context', ARMOR_CLEARED_CONTEXT);
+      rule.steps.forEach((step, j) => {
+        if (!isLiteralTrackChange(step) || (step as { resource?: { track?: unknown } }).resource?.track === 'armor')
+          reject(`${path}/steps/${j}`, 'context', ARMOR_CLEARED_STEPS);
+      });
+    }
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');
     // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
@@ -1209,6 +1236,8 @@ class Validator {
             reject(at, 'context', 'requestRoll can only run in an action rule');
           if (typeof step.trait === 'object') this.value(step.trait, `${at}/trait`, context, 'string');
           if (step.difficulty !== undefined) this.value(step.difficulty, `${at}/difficulty`, context, 'number');
+          // Task Z4: the numbers the posted roll carries for after-roll rules (`rollRecord`).
+          for (const [name, value] of Object.entries(step.record ?? {})) this.value(value, `${pointer(`${at}/record`, name)}`, context, 'number');
           if (step.weaponEffect !== undefined && step.weapon === undefined)
             reject(`${at}/weaponEffect`, 'value', 'weaponEffect requires weapon');
           if (step.weapon !== undefined) {

@@ -220,8 +220,8 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
       .toMatchObject({ code: 'v1-ambiguous', path: '/automation/mitigation/1/id' });
     expect(fail({ mitigation: [{ id: 'a', label: 'A', protectionZone: true }] }))
       .toMatchObject({ code: 'v1-unsupported', path: '/automation/mitigation/0/protectionZone' });
-    expect(fail({ attach: { to: 'armor', automation: { mitigation: [{ id: 'a', label: 'A', halve: true }] } } }))
-      .toMatchObject({ code: 'v1-attached-mitigation', path: '/automation/attach/automation/mitigation' });
+    // Task Z4: an attachment's mitigation converts; its rules merge into the gear's v2 automation (z4-remaining.test.ts).
+    expect(fail({ attach: { to: 'armor', automation: { mitigation: [{ id: 'a', label: 'A', halve: true }] } } })).toBeUndefined();
     expect(fail({ mitigation: [{ id: 'a', label: 'A', cost: { hope: -1 } }] })).toMatchObject({ code: 'v1-cost' });
   });
 
