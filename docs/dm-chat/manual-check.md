@@ -1,6 +1,6 @@
 # DM chat in the WebView: manual check before DC5
 
-DC4 replaced the native chat panel in the DM window with the browser chat page (`DmChatView`, a WebView showing `dmChatUrl()`). `ChatPanel.java` and `ChatCards.java` are still in the code but no longer shown. DC5 deletes them after this check.
+DC4 replaced the native chat panel in the DM window with the browser chat page (`DmChatView`, a WebView showing `dmChatUrl()`); DC5 deleted the native `ChatPanel`/`ChatCards`.
 
 The automated tests cover the wiring: `DmChatViewTest` (the real page in a WebView: secret-setting mirror, unread while hidden, pop-out re-parenting without a reload, focus guard, load and unload) and `DmChatWiringTest` (the real DM controls: rail flyout, pop-out, hosting start, stop and restart, `online.chat`, the unread dot, the secret setting, adversary rolls). The page features have Vitest cases (`dm-chat.test.ts`). The items below need a person: they depend on the real window, the mouse and keyboard, a player browser, or how things look.
 

@@ -1,4 +1,4 @@
-# DC1 gap table: DM JavaFX chat -> embedded browser chat
+# DC1 gap table: DM JavaFX chat -> embedded browser chat (historical; the native chat it compares, ChatPanel/ChatCards, was deleted in DC5)
 
 Legend for "work": none | role-gate (exists, hide/adapt for DM) | port (logic exists in Java, must be written in TS) | endpoint (new server auth/route/WS path) | bridge (JS<->Java via JSObject)
 

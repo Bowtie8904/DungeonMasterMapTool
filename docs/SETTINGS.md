@@ -7,7 +7,7 @@ common synonyms to make searching easier.
 
 ## DM chat preference
 
-**`ui.chat.secretRoll`** (default `false`) remembers the desktop DM chat's eye-off toggle across restarts.
+**`ui.chat.secretRoll`** (default `false`) remembers the DM chat's eye-off toggle (the browser chat shown in a WebView in the DM window) across restarts.
 Changing the toggle saves it automatically. When enabled, chat `/roll`/`/r` commands and adversary rolls
 are secret; `/secret`/`/sr` always roll secretly without changing this preference.
 This is local to the application, not the campaign, and is excluded from DM Link settings snapshots and edits.
