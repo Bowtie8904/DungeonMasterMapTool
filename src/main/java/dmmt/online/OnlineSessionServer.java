@@ -4590,12 +4590,10 @@ public final class OnlineSessionServer {
         message.put("actorId", actor.getId());
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
-            JsonNode automation = v1Automation(key, card.path("name").asText(), card.path("automation"));
-            for (JsonNode action : automation.path("actions")) {
-                if (!action.path("downtime").path("table").path("forage").asBoolean()) continue;
+            // Task RD1: a v1 action's downtime.table.forage or a v2 downtime action's restConfig forage.
+            for (String move : hostDowntimeMoves(key, card, "domain-cards", "forage", request.path("picks")).keySet()) {
                 long picks = java.util.stream.StreamSupport.stream(request.path("picks").spliterator(), false)
-                        .filter(pick -> !pick.path("ally").asBoolean()
-                                && ("act:" + key + "|" + action.path("id").asText()).equals(pick.path("move").asText())).count();
+                        .filter(pick -> !pick.path("ally").asBoolean() && move.equals(pick.path("move").asText())).count();
                 if (picks > 1) throw new IllegalArgumentException("Forage only once per rest.");
                 if (picks == 0) continue;
                 ensureForageCapacity(next, actor.getId());
@@ -4623,6 +4621,42 @@ public final class OnlineSessionServer {
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
         for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
+    }
+
+    /**
+     * Task RD1: the downtime moves of a sheet row that the host resolves at the rest, keyed by the move ID the rest dialog sends
+     * ({@code act:<key>|<action or rule ID>}): {@code craft} (the consumable a recipe crafts) or {@code forage} (a forage roll). A v1
+     * source names them in an action's {@code downtime} ({@code craft}, {@code table.forage}); a v2 source in the top-level
+     * {@code restConfig} of a downtime action rule. Only a source one of the rest's {@code picks} names is read; an invalid v2 source
+     * named that way refuses the rest (it is not silently skipped).
+     */
+    private Map<String, JsonNode> hostDowntimeMoves(String key, JsonNode row, String defaultCategory, String field, JsonNode picks) {
+        Map<String, JsonNode> moves = new java.util.LinkedHashMap<>();
+        boolean named = false;
+        for (JsonNode pick : picks) named |= pick.path("move").asText().startsWith("act:" + key + "|");
+        if (!named) return moves;
+        String name = row.path("name").asText();
+        SourceAutomation source = sourceAutomation(key, name, row.path("automation"));
+        if (source.isV1()) {
+            for (JsonNode action : source.v1().path("actions")) {
+                JsonNode value = "craft".equals(field) ? action.path("downtime").path("craft") : action.path("downtime").path("table").path("forage");
+                if ("craft".equals(field) ? value.isTextual() : value.asBoolean()) moves.put("act:" + key + "|" + action.path("id").asText(), value);
+            }
+            return moves;
+        }
+        if (!source.isV2()) return moves;
+        JsonNode linked = row.path("catalog").path("category");
+        String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText() : defaultCategory;
+        for (SourceAutomation.Rule rule : source.v2(category, name.isBlank() ? "source" : name).rules("action")) {
+            if (!"downtime".equals(rule.node().path("trigger").path("timing").asText())) continue;
+            for (JsonNode step : rule.steps()) {
+                if (!"restConfig".equals(step.path("type").asText())) continue;
+                if (step.has(field)) moves.put("act:" + key + "|" + rule.id(), step.get(field));
+                break;
+            }
+        }
+        return moves;
     }
 
     private static final List<String> FORAGED_ITEMS = List.of("foraged-food", "foraged-relic", "foraged-rune", "foraged-vial", "foraged-charm");
@@ -4659,11 +4693,11 @@ public final class OnlineSessionServer {
             if (recipe.path("custom").asBoolean() || recipe.path("qty").asInt() < 1) continue;
             String name = recipe.path("name").asText();
             String key = "item:" + name;
-            JsonNode automation = v1Automation(key, name, recipe.path("automation"));
-            for (JsonNode action : automation.path("actions")) {
-                String craft = action.path("downtime").path("craft").asText("");
+            // Task RD1: a v1 action's downtime.craft or a v2 downtime action's restConfig craft.
+            for (Map.Entry<String, JsonNode> crafted : hostDowntimeMoves(key, recipe, "consumable".equals(recipe.path("type").asText()) ? "consumables" : "items", "craft", picks).entrySet()) {
+                String craft = crafted.getValue().asText("");
                 if (craft.isBlank()) continue;
-                String move = "act:" + key + "|" + action.path("id").asText();
+                String move = crafted.getKey();
                 for (JsonNode pick : picks) {
                     if (pick.path("ally").asBoolean() || !move.equals(pick.path("move").asText())) continue;
                     JsonNode entry = consumableEntry(craft);

@@ -5,15 +5,39 @@
 import { isObject } from './diagnostics';
 
 /**
+ * Task RD1: the fields of a v1 downtime or rest action, and of a rest benefit, whose converted v2 form the rest dialog runs
+ * (daggerheart/rest-v2.ts: requirements, costs, uses, track and pool changes, effects, item use, tables and reports). v1's rest ignores
+ * a roll, a sent roll, damage and an amount dialog of such an action; their v2 forms ask for them, so an entry using one stays v1.
+ */
+const REST_ACTION_FIELDS = new Set(['id', 'label', 'texts', 'timing', 'downtime', 'steps', 'cost', 'costConditions', 'uses', 'usesSource',
+  'deferSourceUse', 'requiresEffect', 'excludesEffect', 'requiresFeature', 'excludesFeature', 'requiresResource', 'resourceEmpty',
+  'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'endEffect', 'toggleEffect', 'report', 'table', 'keepItem', 'confirm', 'chatOnly',
+  // Rest benefit fields (RestBenefit) the converter reads as declarations or conditions.
+  'rest', 'move', 'bonus', 'condition', 'defaultOn', 'extraMoves', 'reroll']);
+/** v1 step operations and resources the rest dialog applies (`change`, `applyEffect` of the resting character). */
+const REST_STEP_OPS = new Set(['gain', 'clear', 'mark', 'effect']);
+const REST_STEP_RESOURCES = new Set(['scars', 'permanentHp', 'gold']);
+
+function restActionHeld(action: Record<string, unknown>): boolean {
+  if (Object.keys(action).some(key => !REST_ACTION_FIELDS.has(key))) return true;
+  const steps = [...Array.isArray(action.steps) ? action.steps : [],
+    ...isObject(action.table) && Array.isArray(action.table.outcomes) ? action.table.outcomes.flatMap(outcome => isObject(outcome) && Array.isArray(outcome.steps) ? outcome.steps : []) : []];
+  return steps.some(step => !isObject(step) || typeof step.op !== 'string' || !REST_STEP_OPS.has(step.op) || step.fallbackEffect !== undefined
+    || typeof step.resource === 'string' && REST_STEP_RESOURCES.has(step.resource));
+}
+
+/**
  * Converting entries that cannot run live as v2 yet, by what their v1 automation uses, each with its named reason. A rule
  * is removed by the task that makes the live path read the v2 form; the next run then rewrites the entries it held.
  */
 export const HOLD_BACK_RULES: ReadonlyArray<{ reason: string; holds: (v1Entry: unknown) => boolean }> = [
   {
-    // rest.ts `downtimeActions` lists only v1 actions with `timing: "downtime"`/`"rest"`; the v2 sheet hides rules with
-    // that timing ("Choose this move in the rest dialog"), so a rewritten entry would lose its rest-dialog move.
-    reason: 'rest/downtime action: the rest dialog lists only v1 downtime actions (task L2 adds v2 rest/downtime actions to the rest dialog)',
-    holds: entry => someObject(entry, value => typeof value.timing === 'string' && value.timing !== 'action'),
+    // Task RD1: the rest dialog lists v2 downtime actions and rest choices and runs their steps (rest-v2.ts); a downtime or rest action
+    // or rest benefit with a field the rest ignores in v1 but whose v2 form asks for something (a roll, an amount, damage) stays v1.
+    reason: 'rest/downtime action: the rest dialog runs only the requirements, costs, uses, changes, effects, tables and reports of a v2 downtime move or rest choice (a roll, sent roll, damage or amount dialog of one stays v1)',
+    holds: entry => someObject(entry, value => ['actions', 'conditionalActions'].some(key => Array.isArray(value[key])
+      && (value[key] as unknown[]).some(action => isObject(action) && typeof action.timing === 'string' && action.timing !== 'action' && restActionHeld(action)))
+      || isObject(value.rest) && Array.isArray(value.rest.passives) && value.rest.passives.some(benefit => isObject(benefit) && restActionHeld(benefit))),
   },
 ];
 

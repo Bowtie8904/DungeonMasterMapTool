@@ -15671,34 +15671,69 @@
      "text": "When you fail a roll, you can **spend 3 Hope** to reroll with advantage.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Patron’s Boon",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         }
+        ],
         "texts": {
          "button": "Patron’s Boon",
          "chatButton": "Patron’s Boon",
          "roll": "Patron’s Boon"
-        },
-        "cost": {
-         "hope": 3
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "reroll",
+        "id": "trigger-reroll",
         "label": "Patron’s Boon: reroll with advantage",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "duality",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.roll.hasDuality"
+          },
+          "unavailable": "This feature requires a Duality roll."
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "dualityDice",
+          "operation": "repeat",
+          "die": "duality",
+          "withAdvantage": true
+         }
+        ],
         "texts": {
          "chatButton": "Patron’s Boon: reroll with advantage"
         },
-        "on": "duality",
-        "when": "failure",
-        "cost": {
-         "hope": 3
-        },
-        "reroll": "duality",
-        "advantage": true
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\")"
+        }
        }
       ]
      }
@@ -15708,21 +15743,57 @@
      "text": "You have committed yourself to a supernatural entity—such as a god, fae, or demon—in exchange for power. Write their name on your character sheet, then work with your GM to determine their sphere of influence (such as Nature, Chaos, Wisdom, Mischief, Love, War, Justice, or Death). Before making an action roll that relates to your patron’s sphere of influence, you can **spend a Favor **to call upon their aid, rolling your Patron Die and adding its result to the total. Your Patron Die starts at a **d6** and increases to a **d8** at level 5.",
      "type": "class",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "patron-die",
+        "id": "pool-bindings",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "bindPool",
+          "id": "favor",
+          "pool": "favor",
+          "access": "write"
+         }
+        ]
+       },
+       {
+        "id": "option-patron-die",
         "label": "Patron Die",
-        "roll": "action",
-        "dice": "1d6",
-        "cost": {
-         "favor": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "dice": {
+           "count": 1,
+           "sides": {
+            "expr": "actor.level >= 5 ? (8) : (6)"
+           }
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Only an action related to your patron's sphere of influence.",
-        "diceByLevel": {
-         "5": "1d8"
-        },
         "texts": {
          "option": "Roll a Patron Die"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "patron-die"
         }
        }
       ]
@@ -15733,37 +15804,90 @@
      "text": "You start with 3 Favor. You can use a downtime move to show tribute to your patron. Describe how and gain Favor equal to your Spellcast trait. Additionally, when you succeed on an action roll with Hope, you can choose to gain a Favor instead of a Hope.",
      "type": "class",
      "automation": {
-      "classResourceOnly": true,
-      "hopeReward": {
-       "favor": 1,
-       "roll": "action"
-      },
-      "resources": [
+      "rules": [
        {
-        "id": "favor",
-        "label": "Favor",
-        "initial": 3
-       }
-      ],
-      "actions": [
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "favor",
+          "label": "Favor",
+          "initial": 3,
+          "pool": "favor"
+         }
+        ]
+       },
        {
-        "id": "tribute",
+        "id": "hope-reward-favor",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "action",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "section": "result"
+        },
+        "condition": {
+         "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
+        },
+        "label": "Gain 1 Favor instead of Hope",
+        "texts": {
+         "chatButton": "Gain 1 Favor instead of Hope",
+         "reportTitle": "Favor"
+        },
+        "steps": [
+         {
+          "type": "rollReward",
+          "instead": true
+         },
+         {
+          "type": "change",
+          "resource": {
+           "resource": "favor"
+          },
+          "operation": "gain",
+          "amount": 1
+         },
+         {
+          "type": "report",
+          "text": "Instead of gaining Hope from the successful action roll."
+         }
+        ]
+       },
+       {
+        "id": "action-tribute",
         "label": "Downtime tribute",
+        "trigger": {
+         "type": "action",
+         "timing": "downtime",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "resource": "favor"
+          },
+          "amount": {
+           "expr": "max(0, actor.base.spellcast)"
+          }
+         }
+        ],
         "texts": {
          "button": "Downtime tribute",
          "chatButton": "Downtime tribute",
          "roll": "Downtime tribute"
-        },
-        "steps": [
-         {
-          "op": "gain",
-          "resource": "favor",
-          "amount": "@spellcast"
-         }
-        ],
-        "timing": "downtime"
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "resourceLayout": "card"
+      }
      }
     }
    ]

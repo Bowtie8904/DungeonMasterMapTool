@@ -7173,30 +7173,26 @@
    "recall": 1,
    "text": "As an additional downtime move you can choose, roll a d6 to see what you forage. Work with the GM to describe it and add it to your inventory as a consumable. Your party can carry up to five foraged consumables at a time.\n\n- A unique food (Clear 2 Stress)\n\n- A beautiful relic (Gain 2 Hope)\n\n- An arcane rune (+2 to a Spellcast Roll)\n\n- A healing vial (Clear 2 Hit Points)\n\n- A luck charm (Reroll any die)\n\n- Choose one of the options above.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "forage",
+      "id": "action-forage",
       "label": "Forage: roll a d6",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "forage": true
+       }
+      ],
       "texts": {
        "button": "Forage: roll a d6",
        "chatButton": "Forage: roll a d6",
        "roll": "Forage: roll a d6",
        "reportTitle": "{source} - Forage: roll a d6"
-      },
-      "timing": "downtime",
-      "downtime": {
-       "table": {
-        "expression": "1d6",
-        "outcomes": [
-         "A unique food (consumable: clear 2 Stress)",
-         "A beautiful relic (consumable: gain 2 Hope)",
-         "An arcane rune (consumable: +2 to a Spellcast Roll)",
-         "A healing vial (consumable: clear 2 HP)",
-         "A luck charm (consumable: reroll any die)",
-         "Choose one of the options above"
-        ],
-        "forage": true
-       }
       }
      }
     ]

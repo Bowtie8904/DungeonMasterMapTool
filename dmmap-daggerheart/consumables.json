@@ -3694,17 +3694,27 @@
    "rarity": "Uncommon",
    "text": "When you stuff a dead creature with this magic-infused sawdust as a downtime move, it becomes an animate servant, as if by the Book of Exota “Create Construct” feature.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Narrative downtime move",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Narrative downtime move",
        "chatButton": "Narrative downtime move",
        "roll": "Narrative downtime move",
        "reportTitle": "{source} - Narrative downtime move"
-      },
-      "timing": "downtime"
+      }
      }
     ]
    }
@@ -5026,55 +5036,107 @@
    "rarity": "Uncommon",
    "text": "Brewed into a tea as a downtime move, these mushrooms give any drinker advantage on Instinct rolls and disadvantage on Presence rolls until their next rest. Craft into: Potion of Spiraling Vision.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Brew Gyre Cap tea",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Gyre Cap Tea",
+         "name": "Gyre Cap Tea",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Advantage on Instinct rolls and disadvantage on Presence rolls until your next rest.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-instinct",
+            "label": "Gyre Cap Tea",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "trait:Instinct",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             }
+            ],
+            "description": "Until your next rest.",
+            "texts": {
+             "option": "Advantage on Instinct rolls",
+             "applied": "{source} - Gyre Cap Tea"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "instinct"
+            }
+           },
+           {
+            "id": "option-presence",
+            "label": "Gyre Cap Tea: clouded presence",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "trait:Presence",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "disadvantage"
+             }
+            ],
+            "description": "Until your next rest.",
+            "texts": {
+             "name": "Gyre Cap Tea",
+             "option": "Disadvantage on Presence rolls",
+             "applied": "{source} - Gyre Cap Tea: clouded presence"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "presence"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Brew tea",
        "chatButton": "Brew Gyre Cap tea",
        "roll": "Brew Gyre Cap tea",
        "reportTitle": "{source} - Brew Gyre Cap tea"
-      },
-      "timing": "downtime",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Gyre Cap Tea",
-         "kind": "buff",
-         "until": "rest",
-         "text": "Advantage on Instinct rolls and disadvantage on Presence rolls until your next rest.",
-         "rollOptions": [
-          {
-           "id": "instinct",
-           "label": "Gyre Cap Tea",
-           "texts": {
-            "option": "Advantage on Instinct rolls",
-            "applied": "{source} - Gyre Cap Tea"
-           },
-           "roll": "trait:Instinct",
-           "advantage": "advantage",
-           "defaultOn": true,
-           "description": "Until your next rest."
-          },
-          {
-           "id": "presence",
-           "label": "Gyre Cap Tea: clouded presence",
-           "texts": {
-            "option": "Disadvantage on Presence rolls",
-            "applied": "{source} - Gyre Cap Tea: clouded presence",
-            "name": "Gyre Cap Tea"
-           },
-           "roll": "trait:Presence",
-           "advantage": "disadvantage",
-           "defaultOn": true,
-           "description": "Until your next rest."
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -5532,26 +5594,48 @@
    "rarity": "Uncommon",
    "text": "As a downtime move, you can plant a sprig of this fragrant herb in the barest soil. It gives everyone within Close range a peaceful slumber, clearing all Stress.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Plant the sprig",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": "all"
+       },
+       {
+        "type": "report",
+        "text": "Everyone within Close range falls into a peaceful slumber and clears all Stress.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Plant the sprig",
        "chatButton": "Plant the sprig",
        "roll": "Plant the sprig",
        "reportTitle": "{source} - Plant the sprig"
-      },
-      "timing": "downtime",
-      "steps": [
-       {
-        "op": "clear",
-        "resource": "stress",
-        "amount": "all"
-       }
-      ],
-      "report": {
-       "text": "Everyone within Close range falls into a peaceful slumber and clears all Stress."
       }
      }
     ]
@@ -5564,42 +5648,73 @@
    "rarity": "Uncommon",
    "text": "You can apply this slime to your body as a downtime move. Once coated, until your next rest you have advantage on Reaction Rolls to avoid being Restrained.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Use",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Restraint Resistance",
+         "name": "Restraint Resistance",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Advantage on Reaction Rolls to avoid being Restrained until your next rest.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-restrained",
+            "label": "Mucin of Slipperiness",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "reaction",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             }
+            ],
+            "description": "Until your next rest.",
+            "texts": {
+             "name": "Mucin of Slipperiness",
+             "option": "Advantage on Reaction Rolls to avoid being Restrained"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "restrained"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Use",
        "chatButton": "Use",
        "roll": "Use",
        "reportTitle": "{source} - Use"
-      },
-      "timing": "downtime",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Restraint Resistance",
-         "kind": "buff",
-         "until": "rest",
-         "text": "Advantage on Reaction Rolls to avoid being Restrained until your next rest.",
-         "modifiers": [],
-         "rollOptions": [
-          {
-           "id": "restrained",
-           "label": "Mucin of Slipperiness",
-           "roll": "reaction",
-           "advantage": "advantage",
-           "description": "Until your next rest.",
-           "texts": {
-            "name": "Mucin of Slipperiness",
-            "option": "Advantage on Reaction Rolls to avoid being Restrained"
-           }
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }

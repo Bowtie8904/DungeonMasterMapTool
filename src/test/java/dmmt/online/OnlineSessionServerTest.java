@@ -2647,6 +2647,11 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task RD1 released the Warlock class entry (Favor) and Superior Alconite Crystal as v2 (their downtime moves run in the rest
+            // dialog). These test v1's /api/roll-reward "favor" value and v1's host expendOn on a posted roll; the live v2 behaviour is
+            // v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction and v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch.
+            "warlockFavorRewardIsExclusivePersistsAtFullHopeAndRejectsOtherOutcomes",
+            "itemRollOptionsExpendTheirChargeWhenTheirOwnDieShowsTheConfiguredFace",
             // Task L2c rewrote the Guardian class entry as v2 (Unstoppable's mitigation converted); this tests v1's /api/feature advance.
             // The live v2 claim is liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd.
             "unstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd",
@@ -3711,7 +3716,7 @@ class OnlineSessionServerTest {
             ObjectNode request = MAPPER.createObjectNode().put("actorId", "gatherer");
             ObjectNode rest = request.putObject("rest").put("kind", "long");
             rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
-            rest.putArray("picks").addObject().put("move", "act:card:Forager|forage");
+            rest.putArray("picks").addObject().put("move", "act:card:Forager|action-forage");
             diceSeed(attempt == 2 ? choiceSeed : vialSeed);
             var response = featureHttp(cookie, request);
             assertEquals(200, response.statusCode(), response.body());
@@ -3801,6 +3806,54 @@ class OnlineSessionServerTest {
         rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
         rest.putArray("picks").addObject().put("move", "act:item:Minor Health Potion Recipe|downtime-narrative");
         var response = featureHttp(cookie, request);
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("already carry 5"), response.body());
+    }
+
+    /**
+     * Task RD1: the live v2 recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the same host
+     * rest as v1's downtime.craft (recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap, pinned to v1 catalogs), keyed by
+     * the v2 move ID the rest dialog sends; a v1 move ID of the v2 source crafts nothing.
+     */
+    @Test
+    void v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("v2-brewer").name("Brewer").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode recipe = (ObjectNode) deathEntry("items.json", "Minor Health Potion Recipe");
+        assertTrue(recipe.path("automation").has("rules"), "the live recipe is v2");
+        sheet.putArray("inventory").addObject().put("name", recipe.path("name").asText()).put("type", "gear").put("qty", 1)
+                .set("automation", recipe.path("automation").deepCopy());
+        sheet.putArray("effects");
+        store.saveSheet(campaign.getId(), "v2-brewer", sheet.toString());
+        String cookie = cookie();
+        java.util.function.BiFunction<ObjectNode, String, ObjectNode> restRequest = (saved, move) -> {
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "v2-brewer");
+            ObjectNode rest = request.putObject("rest").put("kind", "long").put("report", "Long rest.");
+            rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
+            rest.putArray("picks").addObject().put("move", move);
+            return request;
+        };
+        String v2Move = "act:item:Minor Health Potion Recipe|action-downtime-narrative";
+        ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+        assertEquals(200, featureHttp(cookie, restRequest.apply(saved, "act:item:Minor Health Potion Recipe|downtime-narrative")).statusCode());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer")).path("inventory").size());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+            var response = featureHttp(cookie, restRequest.apply(saved, v2Move));
+            assertEquals(200, response.statusCode(), response.body());
+        }
+        JsonNode inventory = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer")).path("inventory");
+        assertEquals(2, inventory.size(), inventory.toString());
+        JsonNode potion = inventory.get(1);
+        assertEquals("Minor Health Potion", potion.path("name").asText());
+        assertEquals("consumable", potion.path("type").asText());
+        assertEquals(2, potion.path("qty").asInt());
+        assertEquals(deathEntry("consumables.json", "Minor Health Potion").path("automation"), potion.path("automation"));
+        assertTrue(dmMessages.stream().anyMatch(m -> m.path("text").asText().contains("crafted Minor Health Potion")));
+        saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+        ((ObjectNode) saved.path("inventory").get(1)).put("qty", 5);
+        store.saveSheet(campaign.getId(), "v2-brewer", saved.toString());
+        var response = featureHttp(cookie, restRequest.apply(saved, v2Move));
         assertEquals(400, response.statusCode());
         assertTrue(response.body().contains("already carry 5"), response.body());
     }
@@ -5639,6 +5692,63 @@ class OnlineSessionServerTest {
             if (candidate.path("rolls").path(0).asInt() > candidate.path("rolls").path(1).asInt()) return candidate;
         }
         throw new AssertionError("No roll with Hope in 60 tries.");
+    }
+
+    /**
+     * Task RD1 released the Warlock class entry as v2: its Favor reward is the I8 alternative claim (rule hope-reward-favor), which gains
+     * Favor at full Hope and closes the roll's one claim in the same host transaction (v1's /api/roll-reward "favor" finds no v1 source).
+     */
+    @Test
+    void v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Warlock").ownerId(playerId()).build());
+        ObjectNode sheet = warlockSheet(3);
+        for (JsonNode feature : sheet.path("features"))
+            if ("Favor".equals(feature.path("name").asText())) {
+                assertTrue(feature.path("automation").has("rules"), "the live Favor feature is v2");
+                ((ObjectNode) feature).put("instanceId", "favor");
+            }
+        sheet.withObject("/hope").put("on", 6);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = presenceHopeRoll(ws, inbox, "reward-actor");
+            ObjectNode v1Request = MAPPER.createObjectNode().put("actorId", "reward-actor").put("reward", "favor");
+            v1Request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            var v1 = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/roll-reward"))
+                    .header("Cookie", cookie).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(v1Request.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, v1.statusCode(), v1.body());
+            var response = automationBatchHttp(cookie, favorBatch("reward-actor", roll, 12));
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+            assertEquals(13, saved.path("resources").path("favor").asInt());
+            assertEquals(6, saved.path("hope").path("on").asInt());
+            JsonNode update = inbox.next("rollUpdate");
+            assertTrue(update.path("rewardClaimed").asBoolean(), update.toString());
+            // The roll pays once: neither the Hope claim nor the Favor again.
+            assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
+            assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, favorBatch("reward-actor", roll, 13)).statusCode()));
+            assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
+        } finally { ws.abort(); }
+    }
+
+    private ObjectNode favorBatch(String actorId, JsonNode roll, int favorBefore) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId)
+                .put("rule", "hope-reward-favor").put("label", "Gain 1 Favor instead of Hope");
+        request.putObject("source").put("key", "favor").put("name", "Favor");
+        request.putObject("sources").putObject("favor").putNull("expected").put("kind", "feature").put("name", "Favor");
+        var operations = request.putArray("operations");
+        operations.addObject().put("type", "rollReward").put("source", "favor").put("instead", true);
+        ObjectNode change = operations.addObject().put("type", "change");
+        change.putObject("resource").putObject("resource").put("actor", actorId).put("pool", "favor");
+        change.put("operation", "gain").put("requested", 1).put("amount", 1).put("before", favorBefore).put("after", favorBefore + 1);
+        ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+        reference.set("rolls", roll.path("rolls").deepCopy());
+        reference.set("total", roll.path("total").deepCopy());
+        return request;
     }
 
     @Test
@@ -9657,6 +9767,57 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
         assertEquals("Superior Alconite Crystal", OnlineSessionServer.optionContributionLabel("Superior Alconite Crystal", "Superior Alconite Crystal"));
         assertEquals("Ring - Bonus", OnlineSessionServer.optionContributionLabel("Ring", "Bonus"));
+    }
+
+    /**
+     * Task RD1 released Superior Alconite Crystal as v2: its expendOn is an automatic after-roll rule of the item (option-crystal-expend)
+     * that the roll owner runs on a roll carrying its option tag and commits as a batch naming the roll; v1's host expend on the posted roll
+     * no longer runs for the v2 source.
+     */
+    @Test
+    void v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode crystal = (ObjectNode) deathEntry("items.json", "Superior Alconite Crystal");
+        assertTrue(crystal.path("automation").has("rules"), "the live crystal is v2");
+        sheet.putArray("inventory").addObject().put("name", crystal.path("name").asText()).put("type", "gear").put("qty", 1)
+                .put("instanceId", "crystal").set("automation", crystal.path("automation").deepCopy());
+        sheet.putObject("resources").put("superior_alconite", 1);
+        sheet.putArray("effects");
+        store.saveSheet(campaign.getId(), "caster", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("expression", "2d12+1d4")
+                    .put("source", "action,spellcast,trait:Knowledge,option:item:Superior Alconite Crystal:crystal").put("actorId", "caster");
+            var parts = msg.putArray("contributions");
+            parts.addObject().put("label", "Hope die").put("expression", "1d12");
+            parts.addObject().put("label", "Fear die").put("expression", "1d12");
+            parts.addObject().put("label", "Superior Alconite Crystal").put("expression", "1d4");
+            diceSeed(seedFor(random -> { random.nextInt(12); random.nextInt(12); return random.nextInt(4) == 3; }));
+            ws.sendText(msg.toString(), true).join();
+            JsonNode roll = inbox.next("roll");
+            // The host no longer expends a v2 source's charge on its own.
+            assertFalse(roll.has("featureRoll"), roll.toString());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "caster")).path("resources").path("superior_alconite").asInt());
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "caster")
+                    .put("rule", "option-crystal-expend").put("label", "Superior Alconite Crystal");
+            request.putObject("source").put("key", "crystal").put("name", "Superior Alconite Crystal");
+            request.putObject("sources").putObject("crystal").putNull("expected").put("kind", "item").put("name", "Superior Alconite Crystal");
+            ObjectNode change = request.putArray("operations").addObject().put("type", "change");
+            change.putObject("resource").putObject("resource").put("actor", "caster").put("pool", "superior_alconite");
+            change.put("operation", "set").put("requested", 0).put("amount", 1).put("before", 1).put("after", 0);
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "caster")).path("resources").path("superior_alconite").asInt());
+            // A stale second commit (the charge is already spent) changes nothing.
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+        } finally { ws.abort(); }
     }
 
     @Test

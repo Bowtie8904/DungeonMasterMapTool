@@ -456,18 +456,42 @@
      "name": "Quick Reactions",
      "text": "**Mark a Stress** to gain advantage on a reaction roll.",
      "automation": {
-      "rollOptions": [
+      "rules": [
        {
-        "id": "reaction",
+        "id": "option-reaction",
         "label": "Quick Reactions (reaction roll)",
-        "roll": "reaction",
-        "advantage": "advantage",
-        "cost": {
-         "stress": 1
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "reaction",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any"
         },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": 0
+         },
+         {
+          "type": "dualityDice",
+          "operation": "advantage"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ],
         "description": "Reaction rolls only.",
         "texts": {
          "option": "Advantage on a reaction roll"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "reaction"
         }
        }
       ]
@@ -477,9 +501,20 @@
      "name": "Celestial Trance",
      "text": "During a rest, you can drop into a trance to choose an additional downtime move.",
      "automation": {
-      "rest": {
-       "extraMoves": 1
-      }
+      "rules": [
+       {
+        "id": "rest-config",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "restConfig",
+          "extraMoves": 1
+         }
+        ]
+       }
+      ]
      }
     }
    ]

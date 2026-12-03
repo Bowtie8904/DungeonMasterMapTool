@@ -177,6 +177,30 @@ class BoneValorRulesTest {
         assertThrows(IllegalArgumentException.class, () -> BoneValorRules.validateRest(before, before.deepCopy(), request));
     }
 
+    /** Task RD1: a v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
+    @Test
+    void v2LongMovesInShortAllowsOneLongRestMoveLikeV1() throws Exception {
+        for (String automation : List.of("{\"rest\":{\"longMovesInShort\":true}}",
+                "{\"rules\":[{\"id\":\"rest-config\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"restConfig\",\"longMovesInShort\":true}]}]}")) {
+            ObjectNode before = (ObjectNode) JSON.readTree("""
+                    {"className":"Guardian","shortRestsInRow":0,"hp":{"on":4,"slots":6},"stress":{"on":0,"slots":6},
+                     "armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6},"heritage":[{"name":"Efficient","automation":%s}]}
+                    """.formatted(automation));
+            ObjectNode next = before.deepCopy().put("shortRestsInRow", 1);
+            ObjectNode request = (ObjectNode) JSON.readTree("""
+                    {"kind":"short","picks":[{"move":"tend-all"}]}
+                    """);
+            assertDoesNotThrow(() -> BoneValorRules.validateRest(before, next, request), automation);
+            request.withArray("picks").addObject().put("move", "stress-all");
+            assertThrows(IllegalArgumentException.class, () -> BoneValorRules.validateRest(before, next, request), automation);
+        }
+        // A conditional passive rule's restConfig is not read (only an unconditional passive declaration holds for every rest).
+        ObjectNode conditional = (ObjectNode) JSON.readTree("""
+                {"rules":[{"id":"rest-config","trigger":{"type":"passive"},"condition":{"expr":"true"},"steps":[{"type":"restConfig","longMovesInShort":true}]}]}
+                """);
+        assertFalse(BoneValorRules.longMovesInShort(conditional));
+    }
+
     @Test
     void incomingDamagePreservesBondedRescueOfTheLastHitPoint() throws Exception {
         ObjectNode before = (ObjectNode) JSON.readTree("""

@@ -286,6 +286,30 @@
      ]
     }
    },
+   "elf": {
+    "/features/name=Quick Reactions/automation": {
+     "rollOptions": [
+      {
+       "id": "reaction",
+       "label": "Quick Reactions (reaction roll)",
+       "roll": "reaction",
+       "advantage": "advantage",
+       "cost": {
+        "stress": 1
+       },
+       "description": "Reaction rolls only.",
+       "texts": {
+        "option": "Advantage on a reaction roll"
+       }
+      }
+     ]
+    },
+    "/features/name=Celestial Trance/automation": {
+     "rest": {
+      "extraMoves": 1
+     }
+    }
+   },
    "emberkin": {
     "/features/name=Ignition/automation": {
      "actions": [
@@ -1431,6 +1455,27 @@
      ]
     }
    },
+   "dormant-sigil-armor": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "runesleep",
+        "label": "Runesleep: clear 1 Stress (no Armor Slots marked)",
+        "defaultOn": true,
+        "condition": "noArmorMarked",
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "stress",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "dragonscale-armor": {
     "/automation": {
      "uses": {
@@ -2163,6 +2208,27 @@
      ]
     }
    },
+   "patchwork-bastion": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "recovery",
+        "label": "clear 1 more Armor Slot if any is marked",
+        "defaultOn": true,
+        "condition": "armorMarked",
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "armor",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "prismhide-armor": {
     "/automation": {
      "mitigation": [
@@ -2200,6 +2266,58 @@
         "option": "Another creature in Melee range marks a Stress"
        },
        "description": "When you mark an Armor Slot."
+      }
+     ]
+    }
+   },
+   "resonant-harness": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "repair",
+       "label": "Repair Vitreous armor",
+       "texts": {
+        "button": "Repair Vitreous armor",
+        "chatButton": "Repair Vitreous armor",
+        "roll": "Repair Vitreous armor",
+        "reportTitle": "{source} - Repair Vitreous armor"
+       },
+       "timing": "downtime",
+       "requiresEffect": "Vitreous Cracked",
+       "endEffect": "Vitreous Cracked"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "vitreous",
+       "label": "Vitreous",
+       "description": "Your damage thresholds drop by 5 until you repair the armor.",
+       "when": {
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       "negate": true,
+       "cost": {
+        "armor": 2
+       },
+       "effect": {
+        "name": "Vitreous Cracked",
+        "kind": "debuff",
+        "until": "manual",
+        "text": "-5 to your damage thresholds until you repair your armor as a downtime move.",
+        "modifiers": [
+         {
+          "stat": "thresholds",
+          "value": -5
+         }
+        ]
+       },
+       "texts": {
+        "name": "Vitreous",
+        "option": "Negate Severe or greater damage"
+       }
       }
      ]
     }
@@ -2507,6 +2625,26 @@
        }
       }
      ]
+    }
+   },
+   "trollhide-cuirass": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "recovery",
+        "label": "clear 1 Armor Slot",
+        "defaultOn": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "armor",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
     }
    },
    "tyris-soft-armor": {
@@ -6192,6 +6330,93 @@
      ]
     }
    },
+   "warlock": {
+    "/features/name=Patron’s Boon/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Patron’s Boon",
+       "texts": {
+        "button": "Patron’s Boon",
+        "chatButton": "Patron’s Boon",
+        "roll": "Patron’s Boon"
+       },
+       "cost": {
+        "hope": 3
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "reroll",
+       "label": "Patron’s Boon: reroll with advantage",
+       "texts": {
+        "chatButton": "Patron’s Boon: reroll with advantage"
+       },
+       "on": "duality",
+       "when": "failure",
+       "cost": {
+        "hope": 3
+       },
+       "reroll": "duality",
+       "advantage": true
+      }
+     ]
+    },
+    "/features/name=Patron’s Pact/automation": {
+     "rollOptions": [
+      {
+       "id": "patron-die",
+       "label": "Patron Die",
+       "roll": "action",
+       "dice": "1d6",
+       "cost": {
+        "favor": 1
+       },
+       "description": "Only an action related to your patron's sphere of influence.",
+       "diceByLevel": {
+        "5": "1d8"
+       },
+       "texts": {
+        "option": "Roll a Patron Die"
+       }
+      }
+     ]
+    },
+    "/features/name=Favor/automation": {
+     "classResourceOnly": true,
+     "hopeReward": {
+      "favor": 1,
+      "roll": "action"
+     },
+     "resources": [
+      {
+       "id": "favor",
+       "label": "Favor",
+       "initial": 3
+      }
+     ],
+     "actions": [
+      {
+       "id": "tribute",
+       "label": "Downtime tribute",
+       "texts": {
+        "button": "Downtime tribute",
+        "chatButton": "Downtime tribute",
+        "roll": "Downtime tribute"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "favor",
+         "amount": "@spellcast"
+        }
+       ],
+       "timing": "downtime"
+      }
+     ]
+    }
+   },
    "warlock-pact-of-the-endless-foundation": {
     "/features/name=Patron’s Mantle/automation": {
      "actions": [
@@ -7191,6 +7416,26 @@
      ]
     }
    },
+   "frostborne": {
+    "/features/name=Hardy/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "recovery",
+        "label": "clear 1 HP",
+        "defaultOn": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "hp",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "hearthborne": {
     "/features/name=Close-Knit/automation": {
      "uses": {
@@ -7529,6 +7774,23 @@
          }
         }
        ]
+      }
+     ]
+    }
+   },
+   "arcane-stuffing": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Narrative downtime move",
+       "texts": {
+        "button": "Narrative downtime move",
+        "chatButton": "Narrative downtime move",
+        "roll": "Narrative downtime move",
+        "reportTitle": "{source} - Narrative downtime move"
+       },
+       "timing": "downtime"
       }
      ]
     }
@@ -9649,6 +9911,61 @@
      ]
     }
    },
+   "gyre-cap": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Brew Gyre Cap tea",
+       "texts": {
+        "button": "Brew tea",
+        "chatButton": "Brew Gyre Cap tea",
+        "roll": "Brew Gyre Cap tea",
+        "reportTitle": "{source} - Brew Gyre Cap tea"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Gyre Cap Tea",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Advantage on Instinct rolls and disadvantage on Presence rolls until your next rest.",
+          "rollOptions": [
+           {
+            "id": "instinct",
+            "label": "Gyre Cap Tea",
+            "texts": {
+             "option": "Advantage on Instinct rolls",
+             "applied": "{source} - Gyre Cap Tea"
+            },
+            "roll": "trait:Instinct",
+            "advantage": "advantage",
+            "defaultOn": true,
+            "description": "Until your next rest."
+           },
+           {
+            "id": "presence",
+            "label": "Gyre Cap Tea: clouded presence",
+            "texts": {
+             "option": "Disadvantage on Presence rolls",
+             "applied": "{source} - Gyre Cap Tea: clouded presence",
+             "name": "Gyre Cap Tea"
+            },
+            "roll": "trait:Presence",
+            "advantage": "disadvantage",
+            "defaultOn": true,
+            "description": "Until your next rest."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "health-potion": {
     "/automation": {
      "actions": [
@@ -10555,6 +10872,33 @@
      ]
     }
    },
+   "martyrs-grass": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Plant the sprig",
+       "texts": {
+        "button": "Plant the sprig",
+        "chatButton": "Plant the sprig",
+        "roll": "Plant the sprig",
+        "reportTitle": "{source} - Plant the sprig"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": "all"
+        }
+       ],
+       "report": {
+        "text": "Everyone within Close range falls into a peaceful slumber and clears all Stress."
+       }
+      }
+     ]
+    }
+   },
    "mask-of-the-echoed-self": {
     "/automation": {
      "actions": [
@@ -10780,6 +11124,48 @@
           "kind": "buff",
           "until": "rest",
           "text": "You perfectly blend into natural environments until your next rest."
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "mucin-of-slipperiness": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Use",
+       "texts": {
+        "button": "Use",
+        "chatButton": "Use",
+        "roll": "Use",
+        "reportTitle": "{source} - Use"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Restraint Resistance",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Advantage on Reaction Rolls to avoid being Restrained until your next rest.",
+          "modifiers": [],
+          "rollOptions": [
+           {
+            "id": "restrained",
+            "label": "Mucin of Slipperiness",
+            "roll": "reaction",
+            "advantage": "advantage",
+            "description": "Until your next rest.",
+            "texts": {
+             "name": "Mucin of Slipperiness",
+             "option": "Advantage on Reaction Rolls to avoid being Restrained"
+            }
+           }
+          ]
          }
         }
        ]
@@ -15539,6 +15925,37 @@
      ]
     }
    },
+   "forager": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "forage",
+       "label": "Forage: roll a d6",
+       "texts": {
+        "button": "Forage: roll a d6",
+        "chatButton": "Forage: roll a d6",
+        "roll": "Forage: roll a d6",
+        "reportTitle": "{source} - Forage: roll a d6"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "table": {
+         "expression": "1d6",
+         "outcomes": [
+          "A unique food (consumable: clear 2 Stress)",
+          "A beautiful relic (consumable: gain 2 Hope)",
+          "An arcane rune (consumable: +2 to a Spellcast Roll)",
+          "A healing vial (consumable: clear 2 HP)",
+          "A luck charm (consumable: reroll any die)",
+          "Choose one of the options above"
+         ],
+         "forage": true
+        }
+       }
+      }
+     ]
+    }
+   },
    "force-of-nature": {
     "/automation": {
      "actions": [
@@ -19993,6 +20410,53 @@
      ]
     }
    },
+   "alconite-crystal": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "alconite",
+       "label": "Alconite charge",
+       "initial": 1,
+       "max": 1
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "crystal",
+       "label": "Alconite Crystal",
+       "roll": "spellcast",
+       "dice": "1d4",
+       "cost": {
+        "alconite": 1
+       },
+       "texts": {
+        "option": "+1d4 to a Spellcast Roll"
+       },
+       "description": "Recharge by immersing it in salt water as a downtime move."
+      }
+     ],
+     "actions": [
+      {
+       "id": "recharge",
+       "label": "Downtime in salt water: recharge",
+       "texts": {
+        "button": "Downtime in salt water: recharge",
+        "chatButton": "Downtime in salt water: recharge",
+        "roll": "Downtime in salt water: recharge",
+        "reportTitle": "{source} - Downtime in salt water: recharge"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "alconite",
+         "amount": 1
+        }
+       ],
+       "timing": "downtime"
+      }
+     ]
+    }
+   },
    "anchoring-hook": {
     "/automation": {
      "rollOptions": [
@@ -20582,6 +21046,50 @@
      ]
     }
    },
+   "croakroot-pad": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Meditate: ask the GM a question",
+       "texts": {
+        "button": "Meditate: ask the GM a question",
+        "chatButton": "Meditate: ask the GM a question",
+        "roll": "Meditate: ask the GM a question",
+        "reportTitle": "{source} - Meditate: ask the GM a question"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Croakroot Backlash",
+          "kind": "debuff",
+          "until": "rest",
+          "text": "Until your next rest, take 1d6 magic damage whenever you make an Insight (Instinct) roll with Fear.",
+          "actions": [
+           {
+            "id": "damage",
+            "label": "Insight roll with Fear: 1d6 magic damage",
+            "texts": {
+             "button": "Insight roll with Fear: 1d6 magic damage",
+             "chatButton": "Insight roll with Fear: 1d6 magic damage",
+             "roll": "Insight roll with Fear: 1d6 magic damage",
+             "reportTitle": "{source} - Insight roll with Fear: 1d6 magic damage"
+            },
+            "sendRoll": {
+             "dice": "1d6",
+             "label": "Croakroot Pad: magic damage you take"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "crucible-frames": {
     "/automation": {
      "uses": {
@@ -21141,6 +21649,41 @@
      ]
     }
    },
+   "insomniacs-periapt": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "vigil",
+        "label": "+2 attack/damage if no HP or Stress was cleared",
+        "defaultOn": true,
+        "condition": "noRecovery",
+        "steps": [
+         {
+          "op": "effect",
+          "effect": {
+           "name": "Attack and Damage +2",
+           "kind": "buff",
+           "until": "rest",
+           "text": "If you clear no HP or Stress during a rest, gain +2 to attack and damage rolls until the next rest.",
+           "modifiers": [
+            {
+             "roll": "attack",
+             "value": 2
+            },
+            {
+             "roll": "damage",
+             "value": 2
+            }
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "iron-dagger-pendant": {
     "/automation": {
      "uses": {
@@ -21362,6 +21905,46 @@
      ]
     }
    },
+   "minor-health-potion-recipe": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Craft a Minor Health Potion",
+       "texts": {
+        "button": "Craft a Minor Health Potion",
+        "chatButton": "Craft a Minor Health Potion",
+        "roll": "Craft a Minor Health Potion",
+        "reportTitle": "{source} - Craft a Minor Health Potion"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "craft": "minor-health-potion"
+       }
+      }
+     ]
+    }
+   },
+   "minor-stamina-potion-recipe": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Craft a Minor Stamina Potion",
+       "texts": {
+        "button": "Craft a Minor Stamina Potion",
+        "chatButton": "Craft a Minor Stamina Potion",
+        "roll": "Craft a Minor Stamina Potion",
+        "reportTitle": "{source} - Craft a Minor Stamina Potion"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "craft": "minor-stamina-potion"
+       }
+      }
+     ]
+    }
+   },
    "molepaw-mittens": {
     "/automation": {
      "actions": [
@@ -21376,6 +21959,26 @@
        },
        "cost": {
         "hope": 1
+       }
+      }
+     ]
+    }
+   },
+   "mythic-dust-recipe": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Craft Mythic Dust",
+       "texts": {
+        "button": "Craft Mythic Dust",
+        "chatButton": "Craft Mythic Dust",
+        "roll": "Craft Mythic Dust",
+        "reportTitle": "{source} - Craft Mythic Dust"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "craft": "mythic-dust"
        }
       }
      ]
@@ -21426,6 +22029,42 @@
        ],
        "cost": {
         "hope": 1
+       }
+      }
+     ]
+    }
+   },
+   "paragons-chain": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Meditate on your principle",
+       "texts": {
+        "button": "Meditate on your principle",
+        "chatButton": "Meditate on your principle",
+        "roll": "Meditate on your principle",
+        "reportTitle": "{source} - Meditate on your principle"
+       },
+       "timing": "downtime"
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "principle",
+       "label": "Paragon’s Chain (Hope d20)",
+       "roll": "duality",
+       "hopeDie": 20,
+       "cost": {
+        "hope": 1
+       },
+       "uses": {
+        "max": 1,
+        "per": "longRest"
+       },
+       "description": "Only for a roll that directly aligns with the principle focused into the chain.",
+       "texts": {
+        "option": "Hope die becomes a d20"
        }
       }
      ]
@@ -21508,6 +22147,77 @@
      ]
     }
    },
+   "potioncraft-kit": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "ingredients",
+       "label": "Forage for ingredients",
+       "texts": {
+        "button": "Forage for ingredients",
+        "chatButton": "Forage for ingredients",
+        "roll": "Forage for ingredients",
+        "reportTitle": "{source} - Forage for ingredients"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "table": {
+         "repeat": "1d4+@instinct",
+         "expression": "1d6",
+         "outcomes": [
+          "Heal",
+          "Soothe",
+          "Empower",
+          "Enhance",
+          "Bolster",
+          "Invert"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   },
+   "premium-bedroll": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime",
+       "label": "Downtime: clear Stress",
+       "texts": {
+        "button": "Downtime: clear Stress",
+        "chatButton": "Downtime: clear Stress",
+        "roll": "Downtime: clear Stress",
+        "reportTitle": "{source} - Downtime: clear Stress"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ],
+       "timing": "rest"
+      }
+     ],
+     "rest": {
+      "passives": [
+       {
+        "id": "recovery",
+        "label": "clear 1 Stress",
+        "defaultOn": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "stress",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   },
    "puddleducks-fins": {
     "/automation": {
      "actions": [
@@ -21554,6 +22264,23 @@
          "amount": 1
         }
        ]
+      }
+     ]
+    }
+   },
+   "quill-of-memory": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Narrative downtime move",
+       "texts": {
+        "button": "Narrative downtime move",
+        "chatButton": "Narrative downtime move",
+        "roll": "Narrative downtime move",
+        "reportTitle": "{source} - Narrative downtime move"
+       },
+       "timing": "downtime"
       }
      ]
     }
@@ -21963,6 +22690,52 @@
      ]
     }
    },
+   "superior-alconite-crystal": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "superior_alconite",
+       "label": "Charged",
+       "initial": 1,
+       "max": 1
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "crystal",
+       "label": "Superior Alconite Crystal",
+       "roll": "spellcast",
+       "dice": "1d4",
+       "requiresResource": "superior_alconite",
+       "expendOn": 4,
+       "description": "On a 4 the energy is expended until you recharge it in salt water.",
+       "texts": {
+        "option": "+1d4 to a Spellcast Roll"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "recharge",
+       "label": "Downtime in salt water: recharge",
+       "texts": {
+        "button": "Downtime in salt water: recharge",
+        "chatButton": "Downtime in salt water: recharge",
+        "roll": "Downtime in salt water: recharge",
+        "reportTitle": "{source} - Downtime in salt water: recharge"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "superior_alconite",
+         "amount": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
    "tarrasque-sinew": {
     "/automation": {
      "attach": {
@@ -21993,6 +22766,20 @@
         }
        ]
       }
+     }
+    }
+   },
+   "temporal-sanctuary": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "sanctuary",
+        "label": "resting in the temporal sanctuary: +1 downtime move",
+        "defaultOn": false,
+        "extraMoves": 1
+       }
+      ]
      }
     }
    },
@@ -22032,6 +22819,13 @@
      ]
     }
    },
+   "timekeepers-pendant": {
+    "/automation": {
+     "rest": {
+      "extraMoves": 1
+     }
+    }
+   },
    "titans-girdle": {
     "/automation": {
      "rollOptions": [
@@ -22048,6 +22842,23 @@
        "texts": {
         "option": "+1 Proficiency for your next attack"
        }
+      }
+     ]
+    }
+   },
+   "tome-of-ancient-knowledge": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Narrative downtime move",
+       "texts": {
+        "button": "Narrative downtime move",
+        "chatButton": "Narrative downtime move",
+        "roll": "Narrative downtime move",
+        "reportTitle": "{source} - Narrative downtime move"
+       },
+       "timing": "downtime"
       }
      ]
     }
@@ -22273,6 +23084,29 @@
      ]
     }
    },
+   "vial-of-darksmoke-recipe": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Craft a Vial of Darksmoke",
+       "texts": {
+        "button": "Craft a Vial of Darksmoke",
+        "chatButton": "Craft a Vial of Darksmoke",
+        "roll": "Craft a Vial of Darksmoke",
+        "reportTitle": "{source} - Craft a Vial of Darksmoke"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "timing": "downtime",
+       "downtime": {
+        "craft": "vial-of-darksmoke"
+       }
+      }
+     ]
+    }
+   },
    "war-gods-sigil": {
     "/automation": {
      "attach": {
@@ -22364,6 +23198,58 @@
          }
         }
        ]
+      }
+     ]
+    }
+   },
+   "witherroot-charm": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "mitigation": [
+      {
+       "id": "psychic",
+       "label": "Witherroot Charm: ignore psychic attack",
+       "description": "Afterwards you have disadvantage on Presence Reaction Rolls until you purge the charm.",
+       "negate": true,
+       "uses": "source",
+       "effect": {
+        "name": "Psychic Residue",
+        "kind": "debuff",
+        "until": "manual",
+        "text": "Disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm.",
+        "rollOptions": [
+         {
+          "id": "residue",
+          "label": "Psychic Residue",
+          "texts": {
+           "option": "Disadvantage on Presence Reaction Rolls",
+           "applied": "{source} - Psychic Residue"
+          },
+          "roll": "reaction",
+          "advantage": "disadvantage"
+         }
+        ]
+       },
+       "texts": {
+        "option": "Ignore all damage from a psychic attack"
+       }
+      }
+     ],
+     "actions": [
+      {
+       "id": "downtime-narrative",
+       "label": "Purge the charm",
+       "texts": {
+        "button": "Purge the charm",
+        "chatButton": "Purge the charm",
+        "roll": "Purge the charm",
+        "reportTitle": "{source} - Purge the charm"
+       },
+       "timing": "downtime",
+       "endEffect": "Psychic Residue"
       }
      ]
     }
@@ -23412,6 +24298,26 @@
        }
       }
      ]
+    }
+   },
+   "blessed-anlace": {
+    "/automation": {
+     "rest": {
+      "passives": [
+       {
+        "id": "recovery",
+        "label": "clear 1 HP",
+        "defaultOn": true,
+        "steps": [
+         {
+          "op": "clear",
+          "resource": "hp",
+          "amount": 1
+         }
+        ]
+       }
+      ]
+     }
     }
    },
    "blitz-hammer": {

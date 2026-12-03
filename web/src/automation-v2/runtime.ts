@@ -12,7 +12,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isClaimSourceTarget, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+import { CLAIM_STEPS, eventScope, isClaimSourceTarget, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 
@@ -525,7 +525,8 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
       return 'A claim rule changes only the claimant';
   }
   const passive = trigger.type === 'passive';
-  if (PASSIVE_ONLY.has(step.type) && !passive) return `${step.type} requires a passive rule`;
+  // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
+  if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
   if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
     return 'Source-lifetime grants require a passive rule; permanent grants require an event or action';
@@ -934,6 +935,10 @@ class Execution {
       case 'resource': case 'bindPool': case 'counter': case 'state':
         if (frame.template || frame.depth !== 1)
           this.fail(frame, path, 'declaration', 'Declarations belong directly in an unconditional passive rule');
+        return undefined;
+      // Task RD1: read by the rest resolution without running the rule.
+      case 'restConfig':
+        if (frame.trigger?.type !== 'event' && frame.trigger?.type !== 'action') return this.declarative(frame, step, path);
         return undefined;
       case 'setState': return this.setState(frame, step, path);
       case 'spend': return this.spend(frame, step, path);

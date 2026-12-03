@@ -249,8 +249,8 @@ describe('L2a mitigation: stored rolls and effect-coupled options resolve like t
   }, 120_000);
 
   it('ships every entry whose mitigation converts with L2a fields as v2', () => {
-    // Resonant Harness and Witherroot Charm convert too, but stay v1 with the other rest/downtime entries until RD1 (HOLD_BACK_RULES).
-    for (const id of ['galapa', 'harrowbone-armor', 'circle-forged-dreadplate', 'sorcerer-primal-origin-mastery',
+    // Resonant Harness and Witherroot Charm ship as v2 too since task RD1 lists their downtime moves in the rest dialog.
+    for (const id of ['galapa', 'harrowbone-armor', 'resonant-harness', 'witherroot-charm', 'circle-forged-dreadplate', 'sorcerer-primal-origin-mastery',
       'rogue-syndicate-mastery', 'shrug-it-off', 'lightning-scarab', 'werewolf']) {
       const category = ['ancestries', 'armor', 'classes', 'domain-cards', 'items', 'transformations']
         .find(name => (JSON.parse(liveCatalogText(name)).entries as Holder[]).some(entry => entry.id === id))!;

@@ -47,8 +47,8 @@ describe('daggerheart rests', () => {
     c.inventory.push({ name: 'Potioncraft Kit', type: 'gear', qty: 1, automation: rules('items', 'Potioncraft Kit') });
     const slots = restSlots(c, 'short');
     expect(slots).toHaveLength(2);
-    const forage = 'act:card:Forager|forage';
-    const ingredients = 'act:item:Potioncraft Kit|ingredients';
+    const forage = 'act:card:Forager|action-forage';
+    const ingredients = 'act:item:Potioncraft Kit|action-ingredients';
     for (const slot of slots) {
       expect(slot.moves.map((m) => m.id)).toEqual(expect.arrayContaining([forage, ingredients, 'tend']));
     }
@@ -203,11 +203,11 @@ describe('daggerheart rests', () => {
       name: 'Premium Bedroll', type: 'gear', qty: 1, automation: rules('items', 'Premium Bedroll'),
     }); return c; };
     const a = make();
-    expect(restPassives(a, 'short').map((p) => p.id)).toContain('item:Premium Bedroll|recovery');
+    expect(restPassives(a, 'short').map((p) => p.id)).toContain('item:Premium Bedroll|rest-recovery');
     resolveRest(a, 'short', []);
     expect(a.stress.on).toBe(2);
     const b = make();
-    resolveRest(b, 'short', [], { passives: { 'item:Premium Bedroll|recovery': false } });
+    resolveRest(b, 'short', [], { passives: { 'item:Premium Bedroll|rest-recovery': false } });
     expect(b.stress.on).toBe(3);
   });
 
@@ -291,15 +291,15 @@ describe('daggerheart rests', () => {
       { name: 'Mucin of Slipperiness', type: 'consumable', qty: 1, automation: rules('consumables', 'Mucin of Slipperiness') },
     );
     const moves = availableMoves(c, 'short');
-    const recipe = moves.find((m) => m.id === 'act:item:Vial of Darksmoke Recipe|use');
-    const mucin = moves.find((m) => m.id === 'act:item:Mucin of Slipperiness|use');
+    const recipe = moves.find((m) => m.id === 'act:item:Vial of Darksmoke Recipe|action-use');
+    const mucin = moves.find((m) => m.id === 'act:item:Mucin of Slipperiness|action-use');
     expect(recipe).toBeTruthy();
     expect(mucin).toBeTruthy();
     expect(moves.some((m) => m.id === 'nar:Vial of Darksmoke Recipe')).toBe(false);
     resolveRest(c, 'short', [{ move: recipe!.id }, { move: mucin!.id }]);
     expect(c.stress.on).toBe(1);
     expect(c.inventory.find((i) => i.name === 'Mucin of Slipperiness')!.qty).toBe(0);
-    expect(c.effects.some((e) => e.name === 'Restraint Resistance' && e.source === 'Mucin of Slipperiness: Use')).toBe(true);
+    expect(c.effects.some((e) => e.name === 'Restraint Resistance' && e.source === 'Mucin of Slipperiness')).toBe(true);
     resolveRest(c, 'short', []);
     expect(c.effects.some((e) => e.name === 'Restraint Resistance')).toBe(false);
   });

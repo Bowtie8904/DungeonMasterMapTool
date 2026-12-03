@@ -293,7 +293,9 @@ class SourceConverter {
       'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree',
       'grantsFeatures', 'groupGrantedFeatures',
       // Task L2c.
-      'unarmoredBase', 'conditionalDamageRewards']);
+      'unarmoredBase', 'conditionalDamageRewards',
+      // Task RD1.
+      'rest']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -627,6 +629,7 @@ class SourceConverter {
       });
     }
     if (input.actionBenefits !== undefined) this.actionBenefits(input.actionBenefits, `${path}/actionBenefits`);
+    if (input.rest !== undefined) result.rules.push(...this.rest(input.rest, `${path}/rest`));
     result.rules.push(...this.mitigations(input, path));
     if (input.unarmoredBase !== undefined) result.rules.push(this.unarmoredBase(input.unarmoredBase, `${path}/unarmoredBase`));
     if (input.conditionalDamageRewards !== undefined)
@@ -2479,9 +2482,141 @@ class SourceConverter {
     return rule;
   }
 
+  /**
+   * Task RD1: v1 `downtime` of a downtime action becomes the rule's `restConfig` (the rest kind it is offered in, its own slot, its
+   * result table, the consumable the host crafts or the host's forage roll), read by the rest resolution (rest.ts), and a consumed
+   * item becomes a trailing `consumeItem` step (a consumable already consumes one: v1 consumes once). See "Rest and downtime
+   * actions (RD1)" in docs/AUTOMATION_V2_SCHEMA.md.
+   */
+  private downtime(value: unknown, path: string, rule: Rule): void {
+    if (rule.trigger.type !== 'action' || rule.trigger.timing !== 'downtime')
+      reject(path, 'v1-ambiguous', 'v1 reads downtime only on an action with downtime timing (the rest dialog lists no other); remove it');
+    const input = object(value, path, ['rest', 'additional', 'consumeItem', 'craft', 'table']);
+    const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
+    if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
+    if (input.additional !== undefined && flag(input.additional, `${path}/additional`)) config.additional = true;
+    if (input.craft !== undefined) {
+      config.craft = identifier(input.craft, `${path}/craft`);
+      if (this.category !== 'items' && this.category !== 'consumables')
+        reject(`${path}/craft`, 'v1-ambiguous', 'v1\'s host crafts only from an inventory recipe; only an item can carry it');
+    }
+    if (input.table !== undefined) {
+      const at = `${path}/table`;
+      const table = object(input.table, at, ['expression', 'outcomes', 'repeat', 'forage']);
+      const outcomes = array(table.outcomes, `${at}/outcomes`).map((outcome, i) => text(outcome, `${at}/outcomes/${i}`));
+      if (!outcomes.length || outcomes.length > 100) reject(`${at}/outcomes`, 'v1-bounds', 'A downtime table has 1 to 100 outcomes');
+      text(table.expression, `${at}/expression`);
+      if (table.forage !== undefined && flag(table.forage, `${at}/forage`)) {
+        // v1's host rolls the forage with its own consumables; the browser reads neither the dice nor the outcome texts.
+        if (this.category !== 'domain-cards')
+          reject(`${at}/forage`, 'v1-ambiguous', 'v1\'s host forages only for a loadout card; only a domain card can carry it');
+        if (table.repeat !== undefined) reject(`${at}/repeat`, 'v1-ambiguous', 'v1\'s host forages once; remove repeat');
+        if (config.craft !== undefined) reject(`${at}/forage`, 'v1-ambiguous', 'v1 adds the crafted consumable and forages; keep one of them');
+        config.forage = true;
+      } else {
+        if (config.craft !== undefined) reject(`${at}`, 'v1-ambiguous', 'v1 adds the crafted consumable and rolls the table; keep one of them');
+        config.table = { dice: this.tableDice(table.expression, `${at}/expression`), outcomes,
+          ...table.repeat !== undefined && { repeat: this.tableDice(table.repeat, `${at}/repeat`) } };
+      }
+    }
+    if (input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`) && !rule.steps.some(step => step.type === 'consumeItem')) {
+      if (this.category !== 'items' && this.category !== 'consumables')
+        reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
+      rule.steps.push({ type: 'consumeItem', amount: 1 });
+    }
+    if (Object.keys(config).length > 1) rule.steps.unshift(config);
+  }
+
+  /** Task RD1: a downtime table's dice text (`NdS`, an optional `+N`, `-N` or `+@value`), as v1's rest evaluates it. */
+  private tableDice(value: unknown, path: string): Dice {
+    const input = text(value, path).replace(/\s/g, '');
+    const match = /^(\d*)d(\d+)(?:([+-])(\d+|@[\w-]+))?$/i.exec(input);
+    if (!match) reject(path, 'v1-dice', 'A downtime table rolls a single NdS pool with an optional +N, -N or +@value');
+    const count = Number(match[1] || 1);
+    const sides = Number(match[2]);
+    if (count < 1 || count > 100 || sides < 2 || sides > 1000) reject(path, 'v1-dice', 'A downtime table rolls 1-100 dice of 2-1000 sides');
+    if (match[3] === undefined) return { count, sides };
+    const bonus = match[4].startsWith('@') ? this.amount(`${match[3]}${match[4]}`, path) : Number(`${match[3]}${match[4]}`);
+    return { count, sides, bonus };
+  }
+
+  /**
+   * Task RD1: v1 `Automation.rest`. `extraMoves` and `longMovesInShort` become a passive `restConfig`; each of the `passives` (v1
+   * `RestBenefit`, a switch of the rest dialog) becomes an optional rule on the rest event at which v1 applies it: `rest.started`
+   * (extra moves, before the moves; reroll), `rest.move` (a move benefit, after that move), `rest.completed` (the other benefits,
+   * after the moves and before the rest's own resets) or `rest.ended` (v1 `noRecovery`, after the resets). `modifiers` (RD2) stay
+   * unconverted.
+   */
+  private rest(value: unknown, path: string): Rule[] {
+    const input = object(value, path, ['extraMoves', 'longMovesInShort', 'passives']);
+    const rules: Rule[] = [];
+    const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
+    if (input.extraMoves !== undefined) {
+      const moves = numeric(input.extraMoves, `${path}/extraMoves`);
+      if (!Number.isInteger(moves) || moves < 0 || moves > 16) reject(`${path}/extraMoves`, 'v1-bounds', 'extraMoves must be a whole number from 0 to 16');
+      if (moves > 0) config.extraMoves = moves;
+    }
+    if (input.longMovesInShort !== undefined && flag(input.longMovesInShort, `${path}/longMovesInShort`)) config.longMovesInShort = true;
+    if (Object.keys(config).length > 1) rules.push({ id: 'rest-config', trigger: { type: 'passive' }, steps: [config] });
+    if (input.passives !== undefined)
+      array(input.passives, `${path}/passives`).forEach((benefit, i) => rules.push(this.restBenefit(benefit, `${path}/passives/${i}`)));
+    return rules;
+  }
+
+  /** Task RD1: one v1 `RestBenefit` (see `rest`). Its cost, uses, steps, table and report convert as an action's do. */
+  private restBenefit(value: unknown, path: string): Rule {
+    const input = object(value, path, ['id', 'label', 'texts', 'rest', 'move', 'bonus', 'cost', 'costConditions', 'uses', 'steps',
+      'condition', 'defaultOn', 'extraMoves', 'reroll', 'table', 'selectAmount', 'confirm', 'report', 'timing', 'chatOnly', 'actionRoll']);
+    const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
+    if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
+    const extraMoves = input.extraMoves === undefined ? 0 : numeric(input.extraMoves, `${path}/extraMoves`);
+    if (!Number.isInteger(extraMoves) || extraMoves < 0 || extraMoves > 16) reject(`${path}/extraMoves`, 'v1-bounds', 'extraMoves must be a whole number from 0 to 16');
+    if (extraMoves > 0) config.extraMoves = extraMoves;
+    const reroll = input.reroll !== undefined && flag(input.reroll, `${path}/reroll`);
+    if (reroll) config.reroll = true;
+    const move = input.move === undefined ? undefined : text(input.move, `${path}/move`);
+    if (move !== undefined) config.move = move;
+    if (input.bonus !== undefined) {
+      const bonus = numeric(input.bonus, `${path}/bonus`);
+      if (!Number.isInteger(bonus) || bonus < -100 || bonus > 100) reject(`${path}/bonus`, 'v1-bounds', 'A rest move bonus is a whole number from -100 to 100');
+      // v1 adds a bonus only to the move the benefit names.
+      if (move === undefined) reject(`${path}/bonus`, 'v1-ambiguous', 'v1 reads bonus only beside move; remove it');
+      if (bonus !== 0) config.bonus = bonus;
+    }
+    const condition = input.condition === undefined ? undefined : oneOf(input.condition, ['noRecovery', 'armorMarked', 'noArmorMarked'], `${path}/condition`);
+    const defaultOn = input.defaultOn !== undefined && flag(input.defaultOn, `${path}/defaultOn`);
+    // v1 applies a benefit at exactly one point of the rest; a combination it applies at two points, or not at all, is ambiguous.
+    const points = [extraMoves > 0 && 'extraMoves', move !== undefined && 'move', reroll && 'reroll', condition !== undefined && 'condition']
+      .filter((point): point is string => !!point);
+    if (points.length > 1) reject(`${path}/${points[1]}`, 'v1-ambiguous', `v1 applies ${points[0]} and ${points[1]} at different points of the rest (or ignores one of them); keep one`);
+    if (reroll && ['cost', 'costConditions', 'uses', 'steps', 'table', 'report'].some(key => input[key] !== undefined))
+      reject(`${path}/reroll`, 'v1-ambiguous', 'v1 never runs the steps, costs or uses of a reroll benefit; remove them');
+    // v1's rest ignores chatOnly, confirm and timing and checks only the selected amount's and Spellcast roll's availability.
+    const blockers = this.rollRowBlockers({ chatOnly: input.chatOnly, confirm: input.confirm, selectAmount: input.selectAmount,
+      actionRoll: input.actionRoll }, path).sort((a, b) => a.rank - b.rank).map(item => item.step);
+    if (input.timing !== undefined) oneOf(input.timing, ['action', 'downtime', 'rest'], `${path}/timing`);
+    const body = this.action(Object.fromEntries(Object.entries({ id: input.id, label: input.label, texts: input.texts, cost: input.cost,
+      costConditions: input.costConditions, uses: input.uses, steps: input.steps, table: input.table, report: input.report })
+      .filter(([, item]) => item !== undefined)), path, 'action');
+    const legacyId = identifier(input.id, `${path}/id`);
+    const id = `rest-${legacyId}`;
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate rest benefit ID "${legacyId}"`);
+    this.ids.add(id);
+    const event = extraMoves > 0 || reroll ? 'rest.started' : move !== undefined ? 'rest.move'
+      : condition === 'noRecovery' ? 'rest.ended' : 'rest.completed';
+    const rule: Rule = { ...body, id, trigger: { type: 'event', event, activation: 'optional', ...defaultOn && { defaultOn: true } },
+      steps: [...Object.keys(config).length > 1 ? [config] : [], ...blockers, ...body.steps] };
+    // v1 skips the benefit silently when its condition fails as it applies (the switch is offered whatever the condition).
+    if (condition === 'armorMarked') rule.condition = formula('actor.tracks.armor.marked > 0');
+    if (condition === 'noArmorMarked') rule.condition = formula('event.rest.start.armor == 0');
+    if (condition === 'noRecovery')
+      rule.condition = formula('actor.tracks.hp.marked == event.rest.start.hp && actor.tracks.stress.marked == event.rest.start.stress');
+    return rule;
+  }
+
   private action(value: unknown, path: string, kind: 'action' | 'option' | 'trigger', active?: { name: string }): Rule {
     if (kind === 'action' && isObject(value) && value.helpAlly !== undefined) return this.helpAction(value, path);
-    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges',
+    const extra = kind === 'action' ? ['timing', 'chatOnly', 'keepItem', 'weaponRange', 'weaponRanges', 'downtime',
       'table', 'selectAmount', 'actionRoll', 'confirm', 'costConditions', 'magicOnly', 'sendRoll', 'resourceRoll', 'hopeDice', 'damage', 'check',
       'shiftStance', 'refocus', 'hostOwned', 'hostRollAction', 'deferSourceUse', 'followUpAction', 'chatDamage', 'portions', 'layerRoll', 'selectedAmount',
       // Task G3e: the sheet action's own effect end, effect toggle and the Blood host-capability flag.
@@ -3168,9 +3303,13 @@ class SourceConverter {
         && this.category !== 'items' && this.category !== 'consumables')
       reject(`${path}/consumeItem`, 'v1-ambiguous', 'Only an inventory source can consume its own stock');
     const keepItem = input.keepItem !== undefined && flag(input.keepItem, `${path}/keepItem`);
+    // Task RD1: v1's rest consumes one of a consumable whatever its keepItem; only the sheet button reads keepItem.
+    if (kind === 'action' && this.category === 'consumables' && keepItem && rule.trigger.type === 'action' && rule.trigger.timing === 'downtime')
+      reject(`${path}/keepItem`, 'v1-ambiguous', 'v1\'s rest consumes the consumable of a downtime move whatever keepItem says; remove keepItem');
     if (kind === 'action' && this.category === 'consumables' && !keepItem) rule.steps.push(...this.consumeUnit(portions));
     else if (kind === 'option' && input.consumeItem !== undefined && flag(input.consumeItem, `${path}/consumeItem`))
       rule.steps.push({ type: 'consumeItem', amount: 1 });
+    if (kind === 'action' && input.downtime !== undefined) this.downtime(input.downtime, `${path}/downtime`, rule);
     if (gates.length) rule.condition = formula(gates.map(gate => `(${gate})`).join(' && '));
     if (kind !== 'option' && (input.followUpAction !== undefined || input.chatDamage !== undefined)) this.chatFollowUp(input, path, kind, rule);
     if (kind !== 'option') this.chatInvite(input, path, rule);

@@ -180,14 +180,57 @@ final class AutomationValidator {
 
     // ---- scopes ----
 
+    /** Task RD1: the marked HP, Stress and Armor Slots and the Hope as the rest started. */
+    private static ObjectType restStart() {
+        return object("hp", NUMBER, "stress", NUMBER, "armor", NUMBER, "hope", NUMBER);
+    }
+
+    static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
+    static final String REST_CONFIG_CONTEXT = "restConfig must be directly in a passive rule, a rest choice (an optional rule on a rest event) or a downtime action rule";
+
+    /** Task RD1: a rest choice or a downtime action rule, the rules that may declare `restConfig` outside a passive rule. */
+    static boolean restRule(JsonNode trigger) {
+        if (trigger == null) return false;
+        String triggerType = type(trigger);
+        return "event".equals(triggerType) && REST_EVENTS.contains(text(trigger, "event"))
+                || "action".equals(triggerType) && ("downtime".equals(text(trigger, "timing")) || "rest".equals(text(trigger, "timing")));
+    }
+
+    /** Task RD1: the restConfig fields each rule kind may declare (see validate.ts `restConfig`). */
+    private void restConfig(JsonNode step, String path, Context context, boolean topLevel) {
+        JsonNode trigger = context.trigger();
+        String triggerType = trigger == null ? null : type(trigger);
+        if (!topLevel || trigger == null || !"passive".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REST_CONFIG_CONTEXT);
+        List<String> allowed = "passive".equals(triggerType) ? List.of("extraMoves", "longMovesInShort")
+                : "event".equals(triggerType) ? ("rest.move".equals(text(trigger, "event"))
+                        ? List.of("extraMoves", "longMovesInShort", "rest", "reroll", "move", "bonus")
+                        : List.of("extraMoves", "longMovesInShort", "rest", "reroll"))
+                : List.of("rest", "additional", "table", "craft", "forage");
+        java.util.Iterator<String> fields = step.fieldNames();
+        while (fields.hasNext()) {
+            String field = fields.next();
+            if (!"type".equals(field) && !allowed.contains(field))
+                throw reject(path + "/" + field, "context", "A " + ("passive".equals(triggerType) ? "passive rule"
+                        : "event".equals(triggerType) ? text(trigger, "event") + " rule" : "downtime action") + " cannot declare restConfig " + field);
+        }
+        if (present(step, "bonus") && !present(step, "move")) throw reject(path + "/bonus", "value", "A rest move bonus requires the move it applies to");
+        int kinds = (present(step, "table") ? 1 : 0) + (present(step, "craft") ? 1 : 0) + (present(step, "forage") ? 1 : 0);
+        if (kinds > 1) throw reject(path, "value", "A downtime move has at most one of table, craft and forage");
+        if (present(step, "table")) {
+            dice(step.path("table").get("dice"), path + "/table/dice", context);
+            if (present(step.path("table"), "repeat")) dice(step.path("table").get("repeat"), path + "/table/repeat", context);
+        }
+    }
+
     private static ObjectType damageScope() {
         return object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING);
     }
 
     static ValueType eventScope(String event) {
         return switch (event) {
-            case "rest.started", "rest.completed" -> object("rest", object("kind", STRING));
-            case "rest.move" -> object("rest", object("kind", STRING, "move", STRING));
+            // Task RD1: every rest event also reads the character as the rest started (`event.rest.start`).
+            case "rest.started", "rest.completed", "rest.ended" -> object("rest", object("kind", STRING, "start", restStart()));
+            case "rest.move" -> object("rest", object("kind", STRING, "move", STRING, "ally", BOOLEAN, "start", restStart()));
             case "damage.before" -> object("damage", damageScope());
             // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 noArmorMarked).
             case "damage.after" -> object("damage", object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING,
@@ -593,13 +636,26 @@ final class AutomationValidator {
             String event = text(trigger, "event");
             boolean activation = present(trigger, "activation");
             boolean defaultOn = present(trigger, "defaultOn");
-            if ((activation || defaultOn) && !"damage.before".equals(event) && !"rest.started".equals(event))
+            if ((activation || defaultOn) && !"damage.before".equals(event) && !REST_EVENTS.contains(event))
                 throw reject(path + "/trigger/" + (activation ? "activation" : "defaultOn"), "trigger",
-                        "Activation only applies to damage.before and rest.started choices");
+                        "Activation only applies to damage.before and rest choices");
             if ("damage.after".equals(event) && (!"domain-cards".equals(category) || effectDepth > 0))
                 throw reject(path + "/trigger/event", "context", DAMAGE_AFTER_CONTEXT);
+            // Task RD1: the rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
+            if (REST_EVENTS.contains(event) && "required".equals(text(trigger, "activation")))
+                throw reject(path + "/trigger/activation", "trigger", "A rest choice is optional or automatic");
             if (defaultOn && !"optional".equals(text(trigger, "activation")))
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
+        }
+        // Task RD1: the rest reads one restConfig of a rest choice or downtime action rule.
+        if (restRule(trigger)) {
+            List<JsonNode> steps = list(rule, "steps");
+            boolean seen = false;
+            for (int j = 0; j < steps.size(); j++) {
+                if (!"restConfig".equals(type(steps.get(j)))) continue;
+                if (seen) throw reject(path + "/steps/" + j, "duplicate", "A rest choice or downtime action declares one restConfig");
+                seen = true;
+            }
         }
         if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
         // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
@@ -999,7 +1055,9 @@ final class AutomationValidator {
                 throw reject(path + "/target", "context", "A claim rule changes only the claimant");
         }
         boolean passive = "passive".equals(triggerType);
-        if (PASSIVE_ONLY.contains(type) && !passive) throw reject(path, "context", type + " requires a passive rule");
+        // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig` too.
+        if (PASSIVE_ONLY.contains(type) && !passive && !("restConfig".equals(type) && restRule(trigger)))
+            throw reject(path, "context", type + " requires a passive rule");
         if ("grant".equals(type) && "source".equals(text(step, "lifetime")) != passive)
             throw reject(path + "/lifetime", "context", "Source-lifetime grants require a passive rule; permanent grants require an event or action");
         if (passive && !PASSIVE_STEPS.contains(type)) throw reject(path, "context", type + " cannot run in a passive rule");
@@ -1470,6 +1528,7 @@ final class AutomationValidator {
                         throw reject(at + "/max", "bounds", "Trait maximum must be at least the minimum");
                 }
                 case "reloading" -> dice(step.get("dice"), at + "/dice", context);
+                case "restConfig" -> restConfig(step, at, context, topLevel);
                 case "tokenLight", "tokenMovement" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger())))
                         throw reject(at, "context", "Token light and movement markers must be directly in a passive rule");
