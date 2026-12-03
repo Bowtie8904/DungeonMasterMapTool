@@ -13,7 +13,8 @@ import type { Category, Rule } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { setDisabledCopycatSources } from './copycat';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard } from './data';
-import { derivedStat, setGmFear, statProblems, traitTotal, unflooredProficiency, type ActiveEffect, type Automation } from './engine';
+import { derivedStat, setGmFear, statProblems, traitTotal, unflooredProficiency, type ActiveEffect } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 const FIXTURE = new URL('../../../src/test/resources/daggerheart/automation-v2/host-stat-parity.json', import.meta.url);
 

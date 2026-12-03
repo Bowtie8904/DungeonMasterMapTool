@@ -188,13 +188,8 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       supportsBrawlerRolls: () => conn.brawlerRolls,
       supportsDruidAutomation: () => conn.druidAutomation,
       supportsSeraphAutomation: () => conn.seraphAutomation,
-      supportsSorcererAutomation: () => conn.sorcererAutomation,
-      supportsWarlockAutomation: () => conn.warlockAutomation,
-      supportsWitchAutomation: () => conn.witchAutomation,
       supportsDomainCardAutomation: () => conn.domainCardAutomation,
-      supportsSplendorAutomation: () => conn.splendorAutomation,
       supportsWeaponAutomation: () => conn.weaponAutomation,
-      supportsBloodAutomation: () => conn.bloodAutomation,
       supportsRollMultipliers: () => conn.rollMultipliers,
     });
     view.classList.add('dh-popout');

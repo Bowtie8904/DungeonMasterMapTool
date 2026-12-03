@@ -2,14 +2,13 @@
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
 import type { CharacterSheet, InventoryItem } from './data';
-import {
-  Automation, DiceRoll, EffectDef, ModValue, Resource, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect,
-} from './engine';
+import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { syncDeathState } from './death';
 import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
-import { endEffects } from '../automation-v2/lifecycle';
+import { endEffects } from '../automation-v2/lifecycle';
+import type { Automation, EffectDef, ModValue, Resource } from '../automation-v2/v1-types';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
   v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,

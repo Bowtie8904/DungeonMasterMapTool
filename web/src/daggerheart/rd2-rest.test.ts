@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compactAutomation, convertV1Automation } from '../automation-v2/convert-v1';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { syncDerived, type Automation, type RestKind } from './engine';
+import { syncDerived, type RestKind } from './engine';
 import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
-import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheets, state, v1Files, type Pick } from './rest-parity-support';
+import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheets, state, v1Files, type Pick } from './rest-parity-support';
+import type { Automation } from '../automation-v2/v1-types';
 
 // Task RD2: the rest benefit gates and item use (`consumeItem`, `minHope`, the requirement fields) and the move modifiers. Every
 // maintained entry RD2 made live was compared with its v1 original; since v1 rest automation is retired (task M2) the live side alone

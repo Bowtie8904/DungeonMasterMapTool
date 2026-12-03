@@ -11,11 +11,12 @@ import { runRule, type Interactions } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
 import { applyPeriodResourceResets } from '../automation-v2/dispatch';
-import { applyRest, syncDerived, type Automation as V1Automation } from './engine';
+import { applyRest, syncDerived } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { postedRoll } from './v2-sheet';
-import { CANCELLED } from '../automation-v2/runtime';
+import { CANCELLED } from '../automation-v2/runtime';
+import type { Automation as V1Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: unknown; spells?: Array<{ name: string; automation?: unknown }> };
 function entry(id: string): Entry {

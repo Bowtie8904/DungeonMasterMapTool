@@ -10,7 +10,7 @@ import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { openRollDialog, renderSheetView, SheetBus, type RollRequest } from './view';
 import { v2RollPanel } from './v2-sheet';
 import { rollBonus } from './engine';

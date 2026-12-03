@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
 import { applyReportLines, damageRollLabel, formatText, templatePlaceholders, validateCatalogTexts, validateTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
-import type { ActionDef } from './engine';
+import type { ActionDef } from '../automation-v2/v1-types';
 
 describe('formatText', () => {
   it('matches the shared conformance cases', () => {

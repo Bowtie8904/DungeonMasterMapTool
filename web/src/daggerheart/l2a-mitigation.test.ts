@@ -14,10 +14,11 @@ import type { Automation as V2Automation, Category } from '../automation-v2/sche
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
-import { derivedStats, syncResources, type Automation, type EffectDef } from './engine';
+import { derivedStats, syncResources } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { rollOptionViews } from '../automation-v2/surfaces';
+import { rollOptionViews } from '../automation-v2/surfaces';
+import type { Automation, EffectDef } from '../automation-v2/v1-types';
 
 const convert = (automation: unknown, category: Category = 'classes') =>
   convertV1Automation(structuredClone(automation), category, '/automation') as unknown as V2Automation;

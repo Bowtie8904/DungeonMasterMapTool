@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
-import { rollBonus, type Automation } from './engine';
+import { rollBonus } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 function bonusWith(step: Record<string, unknown>) {
   const c = emptyCharacter('Hero');

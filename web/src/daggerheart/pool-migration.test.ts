@@ -8,7 +8,8 @@ import { runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatc
 import type { RuntimeResult } from '../automation-v2/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
-import { evalValue, syncResources, type Automation } from './engine';
+import { evalValue, syncResources } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 const auto = (value: unknown) => value as Automation;
 const feature = (name: string, automation: unknown): Feature => ({ source: 'Class', name, text: '', automation: auto(automation) });

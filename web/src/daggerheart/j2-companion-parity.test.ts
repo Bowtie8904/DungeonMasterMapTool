@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type CompanionTraining } from './data';
-import { applyRest, syncDerived, type Automation as V1Automation } from './engine';
+import { applyRest, syncDerived } from './engine';
 import { applyCompanionTraining, armoredTraining, buildCompanion, companionAvailable, companionEntitlements, companionFeatures,
   companionHopeTraining, companionRules, companionWeapon, markCompanionDamage, optionCapabilities, rescueTraining, resolveBonded } from './companion';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker } from './damage';
@@ -23,7 +23,8 @@ import { actionReport, commitRuns, ruleBlocker, rollTriggerViews } from '../auto
 import { buildRequestBatch } from '../automation-v2/batch';
 import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
 import type { Automation } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { validateCatalog } from '../automation-v2/validate';
+import type { Automation as V1Automation } from '../automation-v2/v1-types';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j2-companion-batches.json', import.meta.url));
 type Feature = { name: string; text?: string; automation?: V1Automation };

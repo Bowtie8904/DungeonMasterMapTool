@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { companionWeapon } from '../daggerheart/companion';
 import { emptyCharacter, type Armor, type CharacterSheet, type DomainCard, type InventoryItem, type Weapon } from '../daggerheart/data';
-import {
-  weaponAttackBlocker, weaponWithProfile, type Automation as V1Automation, type RollOption,
-} from '../daggerheart/engine';
+import { weaponAttackBlocker, weaponWithProfile } from '../daggerheart/engine';
 import { convertV1Catalog } from './convert-v1';
 import { sheetContext } from './dispatch';
 import type { RollContextData } from './evaluate';
 import { collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Automation as V2Automation, Category } from './schema';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import type { Automation as V1Automation, RollOption } from './v1-types';
 
 // v1/v2 parity on the archived v1 catalog entries. The v1 engine half (availableRollOptions, availableRollTriggers, statSources,
 // rollBonus, runAction...) is retired (task M2): the values it gave are asserted as literals beside the v2 runtime's.

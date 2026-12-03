@@ -2,7 +2,7 @@ import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 // The v1 runtime checks of these cards (v1 actions, roll options, resources and Spellcharge damage rewards) were retired (task M2).
 

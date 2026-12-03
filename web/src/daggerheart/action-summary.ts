@@ -2,7 +2,7 @@
 // chat text (readable on any client); clients that know the format render it as a distinct card.
 import type { CharacterSheet } from './data';
 import { actionTextVars, featureRollOrigin, sourceActionLabel } from './engine';
-import type { ActionDef } from './engine';
+import type { ActionDef } from '../automation-v2/v1-types';
 import { formatText } from './texts';
 import type { ActionTexts } from './texts';
 

@@ -7,7 +7,8 @@ import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { runRule } from '../automation-v2/runtime';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { syncResources, type Automation } from './engine';
+import { syncResources } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 interface Feature { name: string; automation?: Automation }
 const classes = JSON.parse(v1CatalogText('classes')) as

@@ -14,7 +14,7 @@ import { availableMitigations, applyDamage, computeDamage, type DamageInput } fr
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
-import { syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncEffectDependencies } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
@@ -23,7 +23,8 @@ import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource } from './runtime';
 import type { Automation, Category, Effect, Step } from './schema';
-import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
+import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/z1-witch-linked.json', import.meta.url));
 const CASTER = 'pc-1';

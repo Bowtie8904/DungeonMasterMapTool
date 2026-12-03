@@ -473,6 +473,24 @@ describe('cross-player roll buttons', () => {
     expect(box.queryAll('button')[0].disabled).toBe(false);
   });
 
+  it('offers a host-built chat option (Forager\'s consumable choice) and claims it by its ID', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    const c = character('Gatherer', undefined);
+    const action = vi.fn(async () => undefined);
+    const { host } = hostFor({ forager: c });
+    host.sheet = async () => ({ character: c, bus: new SheetBus(), save: Object.assign(() => undefined, { flush: async () => undefined, action }) });
+    const message: ChatMessage = { id: 2, ts: 7, fromId: 'player', from: 'Player', actorId: 'forager', text: 'LONG REST\nForager: 1d6 = 6.',
+      actionBenefits: { options: [{ id: 'foraged-rune', label: 'Forager: Arcane Rune', sourceOnly: true, exclusiveClaim: true,
+        steps: [{ op: 'inventory', itemId: 'foraged-rune' }] }], actorIds: ['forager'], claimedBy: [], sessionId: 'session', allowSourceOwner: true } };
+    const box = rollButtons(message, { ...host, playerId: 'player', sessionId: () => 'session', supportsPartyFeatures: () => true }) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const [button] = box.queryAll('button');
+    expect(button.text).toBe('Forager: Arcane Rune');
+    await button.click();
+    expect(action).toHaveBeenCalledWith({ actorId: 'forager', key: '', actionId: 'claim', benefitId: 'foraged-rune', roll: { id: 2, ts: 7 } }, undefined);
+    expect(message.actionBenefits!.claimedBy).toEqual(['player']);
+  });
+
   it('offers a player reaction button that opens the character reaction roll without a Difficulty', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);

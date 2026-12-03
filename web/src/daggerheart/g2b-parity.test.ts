@@ -17,7 +17,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { postedRoll, ruleClaims } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
 

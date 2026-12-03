@@ -3,7 +3,7 @@ import { convertV1Automation } from '../automation-v2/convert-v1';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { favoriteKey } from './quick-access';
 import { renderSheetView } from './view';
 

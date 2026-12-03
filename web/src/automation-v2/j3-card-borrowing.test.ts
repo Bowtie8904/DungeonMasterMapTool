@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { clearBorrowedCard, copycatCost, prepareBorrowedCard } from '../daggerheart/copycat';
 import { mockCharacter, type CharacterSheet, type DomainCard } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
 import { convertV1Automation } from './convert-v1';

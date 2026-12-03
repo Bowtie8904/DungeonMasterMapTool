@@ -9,7 +9,7 @@ import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { installFakeDom } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import type { RollMessage } from '../protocol';
 import { renderSheetView, SheetBus } from './view';
 

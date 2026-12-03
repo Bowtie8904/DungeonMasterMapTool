@@ -8,9 +8,10 @@ import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { readAutomationState, syncAutomationState } from './automation-state';
 import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type InventoryItem } from './data';
-import { derivedStats, syncDerived, traitTotal, type ActiveEffect, type Automation } from './engine';
+import { derivedStats, syncDerived, traitTotal, type ActiveEffect } from './engine';
 import { autosave, loadCharacter, updateCharacterAutomation } from './persist';
-import { catalogNames, convertStoredCopies, storedCopyReports } from './stored-copies';
+import { catalogNames, convertStoredCopies, storedCopyReports } from './stored-copies';
+import type { Automation } from '../automation-v2/v1-types';
 
 // Task Q1: v1 automation stored on a sheet row that no catalog names (a custom card, feature or piece of equipment) converts on
 // load as a whole, keeps its saved state through task B's mapping, and is saved by the load's own save. Every other stored

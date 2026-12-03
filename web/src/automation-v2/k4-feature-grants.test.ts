@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1Catalog } from '../catalog-fixtures';
 import type { CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { characterFeatureGroups, grantedFeatures, groupFeatures } from '../daggerheart/feature-groups';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertV1Automation } from './convert-v1';

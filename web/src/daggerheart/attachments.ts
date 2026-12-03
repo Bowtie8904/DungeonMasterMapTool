@@ -1,5 +1,5 @@
 import type { Armor, CharacterSheet, InventoryItem, Weapon } from './data';
-import type { AttachmentDef, Automation } from './engine';
+import type { AttachmentDef, Automation } from '../automation-v2/v1-types';
 import type { Automation as V2Automation, Step } from '../automation-v2/schema';
 
 type Gear = Weapon | Armor;

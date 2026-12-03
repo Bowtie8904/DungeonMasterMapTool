@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { v1Catalog, v1CatalogText } from '../catalog-fixtures';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from './batch';

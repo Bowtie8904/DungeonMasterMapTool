@@ -4,7 +4,7 @@
 import { el } from '../login';
 import { actionPreview } from '../chat';
 import { applyDeathRecovery, claimRollReward } from '../api';
-import type { SheetSave } from './persist';
+import { useSheetAction, type SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
 import type { ChatMessage, RollMessage, RollSource } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
@@ -32,17 +32,8 @@ export interface RollButtonHost {
   playerId?: string;
   supportsRollRewards?: () => boolean;
   supportsPartyFeatures?: () => boolean;
-  supportsGuardianRolls?: () => boolean;
-  supportsDualityDieBonus?: () => boolean;
   supportsSeraphAutomation?: () => boolean;
-  supportsSorcererAutomation?: () => boolean;
-  supportsWarlockAutomation?: () => boolean;
-  supportsWitchAutomation?: () => boolean;
   supportsDomainCardAutomation?: () => boolean;
-  supportsSplendorAutomation?: () => boolean;
-  supportsBloodAutomation?: () => boolean;
-  supportsGlancingBlowDamage?: () => boolean;
-  supportsWarriorAutomation?: () => boolean;
   supportsWeaponAutomation?: () => boolean;
   sessionId?: () => string;
   supportsDeathMoveOptions?: () => boolean;
@@ -178,8 +169,10 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           if (benefit.sourceOnly && actorId !== m.actorId) continue;
           // Task G3b2: a v2 option is a claim rule of the inviting character's source, which this sheet runs for its character.
           const v2 = benefit.source !== undefined && benefit.rule !== undefined;
-          // A v1 benefit (no source rule) is no longer offered: automation v1 is retired (task M2).
-          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id) : undefined;
+          // Any other option is one the host builds itself with plain steps (Forager's choice of consumable, task M5): it is
+          // claimed by its ID and the host applies it (claimActionBenefit). No catalog source offers such an option any more.
+          const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id)
+            : hostOption(sheet, actorId, m, benefit.id);
           if (!claim) continue;
           const button = el('button', { type: 'button', class: 'small' },
             actionButtonText(benefit.texts?.chatButton, benefit.label, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
@@ -212,6 +205,17 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
   box.addEventListener('refresh-roll-actions', () => { void paint().catch((e: Error) => host.toast(e.message)); });
   void paint().catch((e: Error) => host.toast(e.message));
   return box;
+}
+
+/** A host-built chat option (no claim rule): the host checks and applies it when it is claimed by its ID. */
+function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | RollMessage, benefitId: string)
+  : { blocker?: string; run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string | undefined> }> } {
+  return {
+    run: async () => {
+      await useSheetAction(sheet.save, { actorId, key: '', actionId: 'claim', benefitId, roll: { id: m.id, ts: m.ts } });
+      return { claimed: true };
+    },
+  };
 }
 
 function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {

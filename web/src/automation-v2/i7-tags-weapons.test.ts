@@ -11,13 +11,14 @@ import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { syncResources, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncResources, type ActiveEffect } from '../daggerheart/engine';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
-import { ruleBlocker } from './surfaces';
+import { ruleBlocker } from './surfaces';
+import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; automation?: V1Automation };
 type Entry = { id: string; features?: Feature[] };

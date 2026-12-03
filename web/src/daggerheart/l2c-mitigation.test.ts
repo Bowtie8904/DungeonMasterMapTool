@@ -15,7 +15,8 @@ import type { Automation as V2Automation, Category, Effect } from '../automation
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet, type TraitName } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
-import { derivedStats, statBreakdown, syncResources, type Automation, type EffectDef } from './engine';
+import { derivedStats, statBreakdown, syncResources } from './engine';
+import type { Automation, EffectDef } from '../automation-v2/v1-types';
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[]; spells?: Holder[] };
 

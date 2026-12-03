@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { mockCharacter } from './data';
 import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,

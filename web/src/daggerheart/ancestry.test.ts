@@ -1,7 +1,8 @@
 import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
-import { rollTargets, type Automation } from './engine';
+import { rollTargets } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 const catalog = (name: string): CompendiumFile => JSON.parse(v1CatalogText(name));
 const ancestries = catalog('ancestries');

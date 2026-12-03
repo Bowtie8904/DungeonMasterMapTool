@@ -20,7 +20,7 @@
 import { automationKind } from '../automation-v2/catalog';
 import { holdBackRuleReason } from '../automation-v2/hold-back';
 import { isObject, type Diagnostic } from '../automation-v2/diagnostics';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import type { CharacterSheet } from './data';
 import { loadCompendiumFile } from './catalog-loader';
 import type { CompendiumFile } from './compendium';

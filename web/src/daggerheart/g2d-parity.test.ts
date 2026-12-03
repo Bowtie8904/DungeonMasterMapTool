@@ -8,7 +8,7 @@ import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 function converted(automation: Automation, category: Category): Automation {

@@ -2,7 +2,7 @@
 // sheet are retired (task M2), and so are v1 attachments (task M2c: z4-remaining.test.ts covers v2 attachments).
 import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
-import type { Automation } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; text: string; automation?: Automation };
 const load = (file: string): Entry[] => JSON.parse(v1CatalogText(file)).entries;

@@ -235,7 +235,7 @@ describe('Domain cards from the live catalog', () => {
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
     // The sheet bus (always present in live play) carries v2 requested rolls into the roll dialog.
     const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: request => { if (connected) requests.push(request); return connected; },
-      onV2Commit: commit, supportsBloodAutomation: () => true, supportsPartyFeatures: () => true }) as unknown as FakeElement;
+      onV2Commit: commit, supportsPartyFeatures: () => true }) as unknown as FakeElement;
     await openCards(root);
     expect(root.buttons('Spellcast roll')).toHaveLength(0);
     const cast = root.buttons().filter(button => button.text().startsWith('Bloodbath ('));

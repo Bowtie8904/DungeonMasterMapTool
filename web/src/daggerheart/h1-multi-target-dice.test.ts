@@ -18,9 +18,10 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { derivedStats, unflooredProficiency, type Automation } from './engine';
+import { derivedStats, unflooredProficiency } from './engine';
 import { postedRoll } from './v2-sheet';
-import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 type Entry = { id: string; name: string; automation: Automation };
 const v1Deathrun = (): Entry => (JSON.parse(v1CatalogText('domain-cards')).entries as Entry[]).find(entry => entry.id === 'deathrun')!;

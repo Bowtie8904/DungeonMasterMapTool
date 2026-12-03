@@ -19,7 +19,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   syncPairedEquipment(c, undefined, files);
   const entries = (category: string) => files.find((f) => f.category === category)?.entries ?? [];
   if (files.some(file => file.category === 'classes')) syncBackgroundDetails(entries('classes'), c);
-  const equipment = (category: string, items: Array<{ name: string; automation?: import('./engine').Automation }>) => {
+  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
     for (const item of items) {
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry && !('catalog' in item)) item.automation = entry.automation;
@@ -28,7 +28,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
   // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
   // damage-mitigation metadata is no longer merged into v1 rows.
-  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('./engine').Automation }>) => {
+  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
       const entry = entries(category).find((e) => e.name === item.name);

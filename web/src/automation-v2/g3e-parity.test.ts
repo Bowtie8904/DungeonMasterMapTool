@@ -4,9 +4,7 @@ import { v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
-import {
-  syncResources, type ActiveEffect, type Automation as V1Automation,
-} from '../daggerheart/engine';
+import { syncResources, type ActiveEffect } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { rollEventData } from './roll-event';
 import { convertV1Automation } from './convert-v1';
@@ -14,7 +12,8 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { CANCELLED, runRule, type Operation, type RuntimeSource } from './runtime';
 import { ruleBlocker } from './surfaces';
-import type { Effect, Rule } from './schema';
+import type { Effect, Rule } from './schema';
+import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation };
 const catalog = (file: string): Entry[] =>

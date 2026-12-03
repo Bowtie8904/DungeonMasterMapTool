@@ -9,7 +9,8 @@ import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState, type CounterState } from './automation-state';
 import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { applyRest, syncDerived, type Automation } from './engine';
+import { applyRest, syncDerived } from './engine';
+import type { Automation } from '../automation-v2/v1-types';
 
 // v2 use counters and v2 resource resets follow v1's rules: a rest refreshes rest, shortRest and scene limits (a long rest also
 // longRest ones) and resets resources by `resetOn`/`longRestLoss`; the host's scene end refreshes scene limits and its new

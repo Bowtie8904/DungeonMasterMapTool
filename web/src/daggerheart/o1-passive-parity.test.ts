@@ -9,12 +9,10 @@ import type { Automation as V2Automation, Category, Rule } from '../automation-v
 import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard, type TraitName } from './data';
-import {
-  derivedStat, derivedStats, setGmFear, statBreakdown, statProblems, statSources, syncDerived,
-  traitContributions, traitTotal, withDerivedValues, type ActiveEffect, type Automation,
-} from './engine';
+import { derivedStat, derivedStats, setGmFear, statBreakdown, statProblems, statSources, syncDerived, traitContributions, traitTotal, withDerivedValues, type ActiveEffect } from './engine';
 import { setDisabledCopycatSources } from './copycat';
-import { renderSheetView, SheetBus } from './view';
+import { renderSheetView, SheetBus } from './view';
+import type { Automation } from '../automation-v2/v1-types';
 
 afterEach(() => { setGmFear(0); setDisabledCopycatSources([]); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

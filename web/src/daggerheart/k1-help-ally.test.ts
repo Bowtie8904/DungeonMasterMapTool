@@ -13,10 +13,11 @@ import type { Category } from '../automation-v2/schema';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { rollBonus, type ActiveEffect, type Automation as V1Automation } from './engine';
+import { rollBonus, type ActiveEffect } from './engine';
 import { addHelperDice, helpAllyDie } from './help-ally';
 import { v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollPanel } from './v2-sheet';
-import { openRollDialog, type RollRequest } from './view';
+import { openRollDialog, type RollRequest } from './view';
+import type { Automation as V1Automation } from '../automation-v2/v1-types';
 
 type Source = { id: string; name: string; text?: string; domain?: string; level?: number; recall?: number; automation?: V1Automation;
   features?: Source[] };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type Feature } from '../daggerheart/data';
-import type { Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from './v1-types';
 import { sheetContext, sheetSources } from './dispatch';
 import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unavailableCommit } from './interactions';
 import { CANCELLED } from './runtime';
