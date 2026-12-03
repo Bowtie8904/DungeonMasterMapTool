@@ -2014,6 +2014,12 @@ class Execution {
     list.push({ id, key: effect.key, source: frame.source.key, ...effect.group !== undefined && { group: effect.group },
       ...effect.tags !== undefined && { tags: [...effect.tags] }, ...Object.keys(bindings).length && { params: scalarParams(bindings) } });
     const { bindings: _unused, ...definition } = structuredClone(effect);
+    // Task J5: the locked HP is evaluated as the effect is applied, and the instance carries the whole number.
+    if (effect.lockedHp !== undefined) {
+      const locked = this.number(frame, effect.lockedHp, `${path}/lockedHp`);
+      if (!Number.isInteger(locked) || locked < 1 || locked > 1000) this.fail(frame, `${path}/lockedHp`, 'value', 'Locked HP is a whole number from 1 to 1000');
+      definition.lockedHp = locked;
+    }
     // Task I7: an effect with bindings carries its text with the placeholders filled from them (validated as scalars).
     if (effect.bindings !== undefined && definition.text !== undefined)
       definition.text = formatText(definition.text, Object.fromEntries(Object.entries(bindings).map(([key, value]) => [key, String(value)])));

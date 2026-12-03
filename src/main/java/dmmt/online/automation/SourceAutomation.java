@@ -218,7 +218,7 @@ public final class SourceAutomation {
             String type = step.path("type").asText("");
             if (step.has("target")) return false;
             if ("applyEffect".equals(type)) {
-                if (!step.path("effect").isObject() || step.path("effect").has("bindings")) return false;
+                if (!step.path("effect").isObject() || step.path("effect").has("bindings") || step.path("effect").path("lockedHp").isObject()) return false;
             } else if (!"removeEffect".equals(type) && !isLiteralTrackChange(step)) return false;
         }
         return true;

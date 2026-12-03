@@ -346,6 +346,12 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           if (definition.text !== undefined)
             definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
         }
+        // Task J5: locked HP is evaluated as the effect is applied.
+        if (definition.lockedHp !== undefined) {
+          const locked = num(definition.lockedHp, `${at}/effect/lockedHp`);
+          if (!Number.isInteger(locked) || locked < 1 || locked > 1000) throw new Error(`${source.name}: locked HP is a whole number from 1 to 1000`);
+          definition.lockedHp = locked;
+        }
         const replaced = (effect: CharacterSheet['effects'][number]) => {
           if (isProtected(effect)) return false;
           if (step.effect.group !== undefined && effect.group === step.effect.group) return true;

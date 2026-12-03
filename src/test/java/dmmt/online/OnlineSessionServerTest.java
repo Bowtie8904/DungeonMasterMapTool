@@ -7219,6 +7219,47 @@ class OnlineSessionServerTest {
         }
     }
 
+    /**
+     * Task J5: the effects of a v2 brew (the converted Mutagens, a downtime action of the rest dialog) hold the same lock: the instance
+     * the browser's rest stores carries {@code lockedHp} as v1's did, so healing and manual removal are refused and either rest
+     * releases it, with the trait effect's saved params validated for the host's folds.
+     */
+    @Test
+    void aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
+        String cookie = cookie();
+        JsonNode brewed = MAPPER.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile()).path("v2");
+        for (boolean longRest : List.of(false, true)) {
+            ObjectNode sheet = communitySheet("Seaborne");
+            sheet.put("permanentHp", 1);
+            sheet.set("effects", brewed.path("effects").deepCopy());
+            assertEquals(1, sheet.path("effects").findValues("lockedHp").size());
+            store.saveSheet(campaign.getId(), "mutant", sheet.toString());
+            assertEquals(2, DeathMoves.hpHealingFloor(sheet));
+            sheet.withObject("/hp").put("on", 0);
+            var save = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/mutant"))
+                    .header("Cookie", cookie);
+            var healed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, healed.statusCode(), healed.body());
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(2, saved.path("hp").path("on").asInt());
+            ObjectNode withoutLock = saved.deepCopy();
+            withoutLock.set("effects", MAPPER.createArrayNode());
+            var removed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(withoutLock.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, removed.statusCode(), removed.body());
+            assertTrue(removed.body().contains("locked until"));
+            if (longRest) saved.put("longRestRevision", 1);
+            else saved.put("shortRestsInRow", 1);
+            saved.withObject("/hp").put("on", 1);
+            saved.set("effects", MAPPER.createArrayNode());
+            var rested = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(saved.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, rested.statusCode(), rested.body());
+            JsonNode afterRest = MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(1, afterRest.path("hp").path("on").asInt());
+            assertEquals(0, afterRest.path("effects").size());
+        }
+    }
+
     private String allyCookie(String id) throws Exception {
         campaign.getPlayers().add(Campaign.Player.builder().id(id).name("Ally")
                 .passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build());

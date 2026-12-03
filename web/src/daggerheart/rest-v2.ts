@@ -100,12 +100,72 @@ export function v2RestRule(c: CharacterSheet, id: string): V2RestRule | undefine
 export const v2RestId = (entry: V2RestRule): string => `${restSourceKey(entry.source)}|${entry.rule.id}`;
 
 class Blocked extends Error {}
+/** Thrown by a listing check at the first `choose` step: what the player has not chosen yet cannot block the move. */
+class Unanswered extends Error {}
+
+/** The answers of the rest dialog to the `choose` steps of a downtime move, by the step's `as`: the chosen option IDs. */
+export type RestAnswers = Record<string, string[]>;
+
+/**
+ * Task J5: a question of a downtime action, one of its top-level `choose` steps with its options (those whose condition holds) and
+ * bounds evaluated on the sheet and the answers to the earlier questions (`results`, as the step would read them).
+ */
+export interface RestQuestion { as: string; prompt: string; options: Array<{ id: string; label: string }>; min: number; max: number }
+
+/** Reads one `choose` step of a rest rule: its available options and its bounds (the most it allows is the options there are). */
+function restQuestion(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, step: Extract<Step, { type: 'choose' }>, at: string,
+  event: Record<string, unknown> | undefined, results: Readonly<Record<string, RuntimeValue>>): RestQuestion {
+  const fail = (result: { ok: false; diagnostic: { message: string } }): never => { throw new Error(`${source.name}: ${result.diagnostic.message}`); };
+  if (!step.options || step.optionsFrom || step.inline)
+    throw new Error(`${source.name}: the rest asks a choice with explicit options only (${step.prompt})`);
+  const options: RestQuestion['options'] = [];
+  step.options.forEach((option, i) => {
+    if (option.condition !== undefined) {
+      const held = ruleValue(ctx, source, rule, option.condition, `${at}/options/${i}/condition`, 'boolean', event, results);
+      if (!held.ok) fail(held);
+      if (!(held as { value: boolean }).value) return;
+    }
+    options.push({ id: option.id, label: option.label });
+  });
+  const bound = (value: NumberValue, field: string): number => {
+    if (typeof value === 'number') return value;
+    const result = ruleValue(ctx, source, rule, value, `${at}/${field}`, 'number', event, results);
+    if (!result.ok) fail(result);
+    return (result as { value: number }).value;
+  };
+  const min = bound(step.min, 'min');
+  const max = Math.min(bound(step.max, 'max'), options.length);
+  return { as: step.as, prompt: step.prompt, options, min, max };
+}
+
+/**
+ * Task J5: the questions of a v2 downtime move for the rest dialog: its top-level `choose` steps in order, each read with the answers
+ * to the ones before it. Nothing else of the rule runs. A question another step's answer made impossible is reported by the rest.
+ */
+export function v2RestQuestions(c: CharacterSheet, entry: V2RestRule, answers: RestAnswers = {}): RestQuestion[] {
+  if (!entry.rule.steps.some(step => step?.type === 'choose')) return [];
+  const copy = structuredClone(c);
+  syncAutomationState(copy);
+  const { sources } = sheetSources(copy);
+  const source = sources.find(item => item.key === entry.source.key) ?? entry.source;
+  const ctx = sheetContext(copy, { sources });
+  const index = entry.source.automation.rules.indexOf(entry.rule);
+  const results: Record<string, RuntimeValue> = {};
+  const out: RestQuestion[] = [];
+  entry.rule.steps.forEach((step, i) => {
+    if (step?.type !== 'choose') return;
+    const question = restQuestion(ctx, source, entry.rule, step, `${index < 0 ? '' : `/rules/${index}`}/steps/${i}`, undefined, results);
+    out.push(question);
+    results[step.as] = Object.freeze((answers[step.as] ?? []).filter(id => question.options.some(option => option.id === id)));
+  });
+  return out;
+}
 
 /** Why the rule cannot be used now (a requirement, cost or use it cannot meet), read on a copy of the sheet; null when it can. */
 export function v2RestBlocker(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll = () => 1): string | null {
   const copy = structuredClone(c);
   try {
-    runSteps(copy, entry, event, roll, { skipCondition: true });
+    runSteps(copy, entry, event, roll, { skipCondition: true, listing: true });
     return null;
   } catch (error) {
     if (error instanceof Blocked) return error.message;
@@ -128,7 +188,7 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
  * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
 export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean; quiet?: boolean } = { skipCondition: false }): string | null {
+  options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers } = { skipCondition: false }): string | null {
   try {
     const log = runSteps(c, entry, event, roll, options);
     if (log === null) return null;
@@ -154,7 +214,7 @@ function diceText(count: number, sides: number, bonus: number): string {
 }
 
 function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean }): { lines: string[]; cost?: string } | null {
+  options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean }): { lines: string[]; cost?: string } | null {
   syncAutomationState(c);
   const { rule } = entry;
   let source = entry.source;
@@ -240,6 +300,18 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
     if (step.type !== 'spend') flushCost();
     switch (step.type) {
       case 'restConfig': return;
+      case 'choose': {
+        // Task J5: the rest dialog asks a downtime action's choices before the rest; its answers bind the step as the runtime's would.
+        if (rule.trigger.type !== 'action') throw new Error(`${entry.source.name}: only a downtime action asks a choice in the rest (${step.prompt})`);
+        if (options.listing) throw new Unanswered();
+        const question = restQuestion(current().ctx, source, rule, step, path, event, results);
+        const answer = options.answers?.[step.as] ?? [];
+        if (new Set(answer).size !== answer.length || answer.some(id => !question.options.some(option => option.id === id))
+            || answer.length < question.min || answer.length > question.max)
+          throw new Error(`${entry.source.name}: ${step.prompt}: choose ${question.min === question.max ? question.min : `${question.min}-${question.max}`} distinct available option${question.max === 1 ? '' : 's'}`);
+        results[step.as] = Object.freeze([...answer]);
+        return;
+      }
       case 'require': {
         const ok = typeof step.when === 'boolean' ? step.when : ruleValue(current().ctx, source, rule, step.when, `${path}/when`, 'boolean', event, results);
         if (typeof ok !== 'boolean' && !ok.ok) fail(ok);
@@ -351,6 +423,12 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           params = (result as { value: Record<string, unknown> }).value;
           if (definition.text !== undefined)
             definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
+        }
+        // Task J5: the locked HP is evaluated as the effect is applied (a rest releases the previous rest's locks before it heals).
+        if (definition.lockedHp !== undefined) {
+          const locked = num(definition.lockedHp, `${path}/effect/lockedHp`);
+          if (!Number.isInteger(locked) || locked < 1 || locked > 1000) throw new Error(`${entry.source.name}: locked HP is a whole number from 1 to 1000`);
+          definition.lockedHp = locked;
         }
         const replaced = (effect: CharacterSheet['effects'][number]) => {
           if (isProtected(effect)) return false;

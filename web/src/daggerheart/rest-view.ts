@@ -9,7 +9,7 @@ import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restPassives, restSlots, restSummary,
   shortRestBlocker, mutagenChoices,
 } from './rest';
-import { v2RestRule } from './rest-v2';
+import { v2RestQuestions, v2RestRule, type RestQuestion } from './rest-v2';
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
 export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestKind, onDone: (summary: string, result: RestResult) => void,
@@ -51,7 +51,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const select = el('select', {}, el('option', { value: '' }, 'None'), ...options);
       select.value = pick.move;
       select.addEventListener('change', () => {
-        pick.move = select.value; pick.ally = false; delete pick.ancestry; delete pick.mutagens;
+        pick.move = select.value; pick.ally = false; delete pick.ancestry; delete pick.mutagens; delete pick.choices;
         const move = slot.moves.find((m) => m.id === pick.move);
         if (move?.ancestryChoice) {
           const ancestry = picks.slice(0, i).reduce((name, p) => p.ancestry?.ancestry ?? name, c.ancestry);
@@ -85,6 +85,26 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
           }, !selection.benefits.includes(benefit.id) && selection.benefits.length >= choices.maxBenefits, benefit.effect.text));
         }
       }
+      // Task J5: the choices of a v2 downtime action (its `choose` steps), asked before the rest and answered by option ID.
+      const v2Rule = move?.id.startsWith('act:') ? v2RestRule(preview, move.id.slice(4)) : undefined;
+      const questions = v2Rule ? v2RestQuestions(preview, v2Rule, pick.choices) : [];
+      if (questions.length) pick.choices = prunedAnswers(questions, pick.choices);
+      for (const question of questions) {
+        const answer = pick.choices?.[question.as] ?? [];
+        const set = (ids: string[]) => { (pick.choices ??= {})[question.as] = ids; draw(); };
+        if (question.min === 1 && question.max === 1) {
+          const menu = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, 'Choose...'),
+            ...question.options.map(option => el('option', { value: option.id }, option.label)));
+          menu.value = answer[0] ?? '';
+          menu.addEventListener('change', () => set(menu.value ? [menu.value] : []));
+          mutagens.push(el('label', {}, question.prompt, menu));
+        } else {
+          mutagens.push(el('div', { class: 'muted' }, `${question.prompt} (${question.min === question.max ? question.min : `${question.min}-${question.max}`})`));
+          for (const option of question.options)
+            mutagens.push(check(option.label, () => answer.includes(option.id), selected => set(selected ? [...answer, option.id] : answer.filter(id => id !== option.id)),
+              !answer.includes(option.id) && answer.length >= question.max));
+        }
+      }
       const ally = move?.ally ? (() => {
         const t = el('select', {}, el('option', { value: 'self' }, 'Self'), el('option', { value: 'ally' }, 'An ally (chat only)'));
         t.value = pick.ally ? 'ally' : 'self';
@@ -99,7 +119,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     const passives = restPassives(preview, kind);
     const invalid = picks.some((p, i) => p.move && (moveBlocker(kind, picks, i, p.move)
       || slots[i].moves.find(m => m.id === p.move)?.mutagens
-        && (!p.mutagens?.benefits.length || p.mutagens.increase === p.mutagens.decrease)));
+        && (!p.mutagens?.benefits.length || p.mutagens.increase === p.mutagens.decrease)
+      || unanswered(preview, p)));
     body.replaceChildren(
       el('div', { class: 'muted' }, kind === 'long'
         ? 'Each character gets 2 downtime moves; the same move cannot be chosen twice. Long rest: all rest abilities refresh.'
@@ -191,4 +212,19 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   host.ownerDocument.body.append(backdrop);
   draw();
   go.focus();
+}
+
+/** Task J5: the answers with the ones that are no longer an available option dropped (an earlier answer can change a later question). */
+function prunedAnswers(questions: RestQuestion[], answers: Record<string, string[]> | undefined): Record<string, string[]> {
+  return Object.fromEntries(questions.map(question => [question.as,
+    (answers?.[question.as] ?? []).filter(id => question.options.some(option => option.id === id)).slice(0, Math.max(question.max, 0))]));
+}
+
+/** Task J5: whether the pick is a v2 downtime move with a question that has not got an answer the rest would accept. */
+function unanswered(c: CharacterSheet, pick: RestPick): boolean {
+  const rule = pick.move.startsWith('act:') ? v2RestRule(c, pick.move.slice(4)) : undefined;
+  return !!rule && v2RestQuestions(c, rule, pick.choices).some(question => {
+    const count = (pick.choices?.[question.as] ?? []).length;
+    return count < question.min || count > question.max;
+  });
 }

@@ -3765,6 +3765,219 @@
      ]
     }
    },
+   "blood-hunter-order-of-the-mutant-foundation": {
+    "/features/name=Mutagens/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Mutagens",
+       "texts": {
+        "button": "Mutagens",
+        "chatButton": "Mutagens",
+        "roll": "Mutagens"
+       },
+       "timing": "downtime",
+       "downtime": {
+        "additional": true
+       },
+       "mutagens": {
+        "traitBonus": 1,
+        "traitBonusByFeature": {
+         "Mastered Mutagens": 2
+        },
+        "maxBenefitsByFeature": {
+         "Volatile Toxins": 2
+        },
+        "extraBenefitCost": {
+         "hp": 1
+        },
+        "benefits": [
+         {
+          "id": "celerity",
+          "effect": {
+           "name": "Celerity",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Mark a Stress to end Restrained or Vulnerable on yourself.",
+           "actions": [
+            {
+             "id": "restrained",
+             "label": "End Restrained",
+             "texts": {
+              "button": "End Restrained",
+              "chatButton": "End Restrained",
+              "roll": "End Restrained"
+             },
+             "requiresEffect": "Restrained",
+             "cost": {
+              "stress": 1
+             },
+             "endEffect": "Restrained"
+            },
+            {
+             "id": "vulnerable",
+             "label": "End Vulnerable",
+             "texts": {
+              "button": "End Vulnerable",
+              "chatButton": "End Vulnerable",
+              "roll": "End Vulnerable"
+             },
+             "requiresEffect": "Vulnerable",
+             "cost": {
+              "stress": 1
+             },
+             "endEffect": "Vulnerable"
+            }
+           ]
+          }
+         },
+         {
+          "id": "durable",
+          "effect": {
+           "name": "Durable",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Your Armor Score increases by 2.",
+           "modifiers": [
+            {
+             "stat": "armorScore",
+             "value": 2
+            }
+           ]
+          }
+         },
+         {
+          "id": "hunter-senses",
+          "effect": {
+           "name": "Hunter's Senses",
+           "kind": "buff",
+           "until": "rest",
+           "text": "See in complete darkness; advantage when tracking a creature.",
+           "rollOptions": [
+            {
+             "id": "track",
+             "label": "Tracking advantage",
+             "roll": "action",
+             "advantage": "advantage",
+             "texts": {
+              "option": "Advantage when tracking a creature"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "id": "nerves-of-steel",
+          "requiresFeature": "Improved Mutagens",
+          "effect": {
+           "name": "Nerves of Steel",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Spend 2 Hope instead of marking a Stress.",
+           "actions": [
+            {
+             "id": "hope",
+             "label": "Spend Hope instead of Stress",
+             "texts": {
+              "button": "Spend Hope instead of Stress",
+              "chatButton": "Spend Hope instead of Stress",
+              "roll": "Spend Hope instead of Stress"
+             },
+             "cost": {
+              "hope": 2
+             }
+            }
+           ]
+          }
+         },
+         {
+          "id": "rapidity",
+          "requiresFeature": "Improved Mutagens",
+          "effect": {
+           "name": "Rapidity",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Your Evasion increases by 1.",
+           "modifiers": [
+            {
+             "stat": "evasion",
+             "value": 1
+            }
+           ]
+          }
+         },
+         {
+          "id": "ironskin",
+          "requiresFeature": "Improved Mutagens",
+          "effect": {
+           "name": "Ironskin",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Your Severe damage threshold increases by your Proficiency.",
+           "modifiers": [
+            {
+             "stat": "severeThreshold",
+             "value": "@proficiency"
+            }
+           ]
+          }
+         },
+         {
+          "id": "aetherblood",
+          "requiresFeature": "Mastered Mutagens",
+          "effect": {
+           "name": "Aetherblood",
+           "kind": "buff",
+           "until": "rest",
+           "text": "See invisible creatures and objects, transparent visual illusions, and the true form of magically transformed creatures and objects within line of sight."
+          }
+         },
+         {
+          "id": "fury",
+          "requiresFeature": "Mastered Mutagens",
+          "effect": {
+           "name": "Fury",
+           "kind": "buff",
+           "until": "rest",
+           "text": "When you make an attack roll, mark a Stress to add your Proficiency to the roll.",
+           "rollOptions": [
+            {
+             "id": "attack",
+             "label": "Fury",
+             "roll": "attack",
+             "value": "@proficiency",
+             "cost": {
+              "stress": 1
+             },
+             "texts": {
+              "option": "Add your Proficiency to the attack roll"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "id": "steelflesh",
+          "requiresFeature": "Mastered Mutagens",
+          "effect": {
+           "name": "Steelflesh",
+           "kind": "buff",
+           "until": "rest",
+           "text": "Your Major damage threshold increases by your Proficiency.",
+           "modifiers": [
+            {
+             "stat": "majorThreshold",
+             "value": "@proficiency"
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ]
+    }
+   },
    "brawler": {
     "/features/name=Square Up/automation": {
      "actions": [

@@ -17,7 +17,7 @@ import { restStart, rollRestTable, runV2RestRule, v2ConditionHolds, v2DowntimeAc
 export interface RestMove { id: string; label: string; /** the move can be aimed at an ally (chat only) */ ally?: boolean; hint?: string; ancestryChoice?: ActionDef['ancestryChoice']; mutagens?: ActionDef['mutagens'] }
 export interface RestSlot { label: string; moves: RestMove[] }
 export interface MutagenPick { increase: TraitName; decrease: TraitName; benefits: string[] }
-export interface RestPick { move: string; ally?: boolean; ancestry?: AncestryChoice; mutagens?: MutagenPick }
+export interface RestPick { move: string; ally?: boolean; ancestry?: AncestryChoice; mutagens?: MutagenPick; /** Task J5: the answers to a v2 downtime move's choices (`choose` steps), by the step's `as`. */ choices?: Record<string, string[]> }
 
 export function mutagenChoices(c: CharacterSheet, definition: NonNullable<ActionDef['mutagens']>) {
   let traitBonus = definition.traitBonus;
@@ -278,6 +278,15 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     if (result === null) throw new Error(`${s.name}: ${actionBlocker(c, s.key, s.automation, action, 'rest') ?? 'move could not be used'}`);
     lines.push(`${result}${rolls.length ? ` (${rolls.join('; ')})` : ''}`);
   };
+  /** Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order). */
+  const runV2Move = (p: RestPick, v2Move: V2RestRule): void => {
+    const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false, answers: p.choices });
+    if (line === null) throw new Error('Downtime move no longer available');
+    lines.push(line);
+    if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
+    if (v2Move.config.forage) lines.push(`${v2Move.source.name}: the host rolls for your foraged consumable.`);
+    if (v2Move.config.table) rollRestTable(c, v2Move, dice, line => lines.push(line));
+  };
   for (const { s, b } of selected.filter(({ b }) => b.extraMoves)) {
     execute(s, b);
     if (b.consumeItem) consume(s);
@@ -346,12 +355,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
         // Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order), as v1's downtime action below.
         const v2Move = v2RestRule(c, p.move.slice(4));
         if (v2Move) {
-          const line = runV2RestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false });
-          if (line === null) throw new Error('Downtime move no longer available');
-          lines.push(line);
-          if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
-          if (v2Move.config.forage) lines.push(`${v2Move.source.name}: the host rolls for your foraged consumable.`);
-          if (v2Move.config.table) rollRestTable(c, v2Move, dice, line => lines.push(line));
+          // Task J5: a move declared `afterRefresh` runs after the rest's own changes (below), as v1 brews its mutagens after them.
+          if (!v2Move.config.afterRefresh) runV2Move(p, v2Move);
           break;
         }
         const [key, actionId] = p.move.slice(4).split('|');
@@ -428,6 +433,12 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     const source = sources(c).find(s => s.key === key)!;
     const action = source.automation.actions!.find(a => a.id === actionId)!;
     lines.push(brewMutagens(c, source, action, p.mutagens));
+  }
+  // Task J5: the v2 moves declared `afterRefresh` (a brew's effects and costs are not refreshed by this rest, and its HP cost is no
+  // recovery change), in the order they were picked.
+  for (const p of chosen) {
+    const v2Move = p.move.startsWith('act:') ? v2RestRule(c, p.move.slice(4)) : undefined;
+    if (v2Move?.config.afterRefresh) runV2Move(p, v2Move);
   }
   if (noRecovery) {
     for (const { s, b } of selected.filter(({ b }) => b.condition === 'noRecovery')) execute(s, b);

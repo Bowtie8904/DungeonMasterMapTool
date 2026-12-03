@@ -717,6 +717,11 @@ class Validator {
     // Task I5: only sheet edit mode removes a permanent effect, so nothing else may end it.
     if (effect.duration === 'permanent' && (effect.ends !== undefined || effect.while !== undefined))
       reject(`${path}/${effect.ends !== undefined ? 'ends' : 'while'}`, 'effect', 'A permanent effect ends only in sheet edit mode; remove its ends and while');
+    // Task J5: HP an effect locks is released by the next rest, so the effect lasts until then.
+    if (effect.lockedHp !== undefined) {
+      if (effect.duration !== 'rest') reject(`${path}/lockedHp`, 'effect', 'Locked HP is released by the next rest; give the effect duration "rest"');
+      this.value(effect.lockedHp, `${path}/lockedHp`, context, 'number');
+    }
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
     effect.ends?.forEach((end, i) => {
@@ -770,6 +775,7 @@ class Validator {
       const linked = effect.linked.effect;
       if (linked.linked) reject(`${path}/linked/effect/linked`, 'context', 'A linked effect cannot grant another');
       if (linked.bindings !== undefined) reject(`${path}/linked/effect/bindings`, 'context', 'The host gives a linked effect without evaluating bindings');
+      if (typeof linked.lockedHp === 'object') reject(`${path}/linked/effect/lockedHp`, 'context', 'The host gives a linked effect without evaluating an expression');
       this.effect(linked, `${path}/linked/effect`, context);
     }
   }
@@ -826,14 +832,14 @@ class Validator {
   /**
    * Task RD1: which `restConfig` fields each rule kind may declare (the rest resolution reads them without running the rule): a passive
    * rule `extraMoves` and `longMovesInShort`; a rule on a rest event `rest`, on `rest.started` also `extraMoves` and `reroll` (the
-   * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional` and at most one of `table`, `craft` and `forage`.
+   * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional`, `afterRefresh` and at most one of `table`, `craft` and `forage`.
    */
   private restConfig(step: Extract<Step, { type: 'restConfig' }>, path: string, context: Context, topLevel: boolean): void {
     const trigger = context.trigger;
     if (!topLevel || !trigger || trigger.type !== 'passive' && !restRule(trigger)) reject(path, 'context', REST_CONFIG_CONTEXT);
     const allowed = trigger!.type === 'passive' ? ['extraMoves', 'longMovesInShort']
       : trigger!.type === 'event' ? ['rest', ...trigger!.event === 'rest.started' ? ['extraMoves', 'reroll'] : trigger!.event === 'rest.move' ? ['move', 'bonus'] : []]
-        : ['rest', 'additional', 'table', 'craft', 'forage'];
+        : ['rest', 'additional', 'afterRefresh', 'table', 'craft', 'forage'];
     for (const field of Object.keys(step)) if (field !== 'type' && !allowed.includes(field))
       reject(`${path}/${field}`, 'context', `A ${trigger!.type === 'passive' ? 'passive rule' : trigger!.type === 'event' ? `${trigger!.event} rule` : 'downtime action'} cannot declare restConfig ${field}`);
     if (step.bonus !== undefined && step.move === undefined) reject(`${path}/bonus`, 'value', 'A rest move bonus requires the move it applies to');

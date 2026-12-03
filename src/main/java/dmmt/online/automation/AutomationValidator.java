@@ -208,7 +208,7 @@ final class AutomationValidator {
         List<String> allowed = "passive".equals(triggerType) ? List.of("extraMoves", "longMovesInShort")
                 : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll")
                         : "rest.move".equals(text(trigger, "event")) ? List.of("rest", "move", "bonus") : List.of("rest"))
-                : List.of("rest", "additional", "table", "craft", "forage");
+                : List.of("rest", "additional", "afterRefresh", "table", "craft", "forage");
         java.util.Iterator<String> fields = step.fieldNames();
         while (fields.hasNext()) {
             String field = fields.next();
@@ -888,6 +888,12 @@ final class AutomationValidator {
         if ("permanent".equals(text(effect, "duration")) && (effect.has("ends") || effect.has("while")))
             throw reject(path + "/" + (effect.has("ends") ? "ends" : "while"), "effect",
                     "A permanent effect ends only in sheet edit mode; remove its ends and while");
+        // Task J5: HP an effect locks is released by the next rest, so the effect lasts until then.
+        if (present(effect, "lockedHp")) {
+            if (!"rest".equals(text(effect, "duration")))
+                throw reject(path + "/lockedHp", "effect", "Locked HP is released by the next rest; give the effect duration \"rest\"");
+            value(effect.get("lockedHp"), path + "/lockedHp", context, NUMBER);
+        }
         Map<String, ValueType> bindings = new LinkedHashMap<>();
         JsonNode values = effect.get("bindings");
         if (values != null) for (String key : Js.keys(values))
@@ -963,6 +969,8 @@ final class AutomationValidator {
                 throw reject(path + "/linked/effect/linked", "context", "A linked effect cannot grant another");
             if (present(linked, "bindings"))
                 throw reject(path + "/linked/effect/bindings", "context", "The host gives a linked effect without evaluating bindings");
+            if (present(linked, "lockedHp") && linked.get("lockedHp").isObject())
+                throw reject(path + "/linked/effect/lockedHp", "context", "The host gives a linked effect without evaluating an expression");
             effect(linked, path + "/linked/effect", context);
         }
     }
