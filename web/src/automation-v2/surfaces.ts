@@ -943,6 +943,8 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     // Task Z2: a rest report's die rerolled (v1 restReroll): the host, which knows the resting character and what the kept value
     // cleared, adds v1's report lines.
     case 'rerollRestDie': return undefined;
+    // Task Z5: v1 Invigoration's restore line.
+    case 'restoreUse': return `${String(op.actorName)}: restored one use of ${String(op.name)}`;
     // Task Z2: v1's refreshUses line.
     case 'refreshUses': {
       const refreshed = number(op.refreshed) ?? 0;

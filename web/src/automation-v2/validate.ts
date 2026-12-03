@@ -120,6 +120,8 @@ export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
 export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
 /** Task Z2: a use refresh (v1 `refreshUses`) runs from an action rule or a rest choice (run by the rest dialog). */
 export const REFRESH_USES_CONTEXT = 'refreshUses requires an action rule or a rest choice';
+/** Task Z5: a use restore (v1 Invigoration) runs from an action rule or an after-roll rule. */
+export const RESTORE_USE_CONTEXT = 'restoreUse requires an action rule or an after-roll rule';
 /** Task K8: where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
@@ -636,8 +638,10 @@ class Validator {
     if (rule.presentation?.noReport !== undefined && (rule.presentation.noReport !== true
         || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
       reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action and after-roll rules');
-    if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true || rule.trigger.type !== 'action'))
-      reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action rules');
+    // Task Z5: an after-roll rule may report only its own lines too (Zone of Protection's activation).
+    if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true
+        || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
+      reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action and after-roll rules');
     // Task L2c: a damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
     const damageOption = rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
@@ -1020,6 +1024,8 @@ class Validator {
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
     if (step.type === 'replaceAncestry' && trigger.type !== 'action') reject(path, 'context', REPLACE_ANCESTRY_CONTEXT);
     if (step.type === 'refreshUses' && trigger.type !== 'action' && !restRule(trigger)) reject(path, 'context', REFRESH_USES_CONTEXT);
+    if (step.type === 'restoreUse' && trigger.type !== 'action' && !(trigger.type === 'roll' && trigger.phase === 'after'))
+      reject(path, 'context', RESTORE_USE_CONTEXT);
     if (step.type === 'rerollRestDie' && (trigger.type !== 'event' || trigger.event !== 'rest.reported'))
       reject(path, 'context', REROLL_REST_DIE_CONTEXT);
     if (step.type === 'helpAlly' && trigger.type !== 'action') reject(path, 'context', HELP_ALLY_CONTEXT);

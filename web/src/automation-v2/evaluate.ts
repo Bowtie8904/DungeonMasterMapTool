@@ -100,6 +100,11 @@ export interface ActorSnapshot {
   /** Whether the actor belongs to the connected party (for `selectTargets from: "connectedParty"`). */
   connected?: boolean;
   /**
+   * Task Z5: the character's spent limited uses as the host lists them in its host-linked copy (`restoreUse`); not readable by
+   * expressions.
+   */
+  spentUses?: readonly import('./schema').SpentUse[];
+  /**
    * Task K8: an active actor the sheet knows by identity only (an NPC token, or a character without a saved sheet), offered by
    * `selectTargets from: "anyActor"` alone. Effects can be applied to it; reading its level, stats or tracks, or changing a track,
    * fails (`reference`). Its other fields are placeholders.

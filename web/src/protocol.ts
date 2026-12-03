@@ -484,6 +484,8 @@ export interface LinkedActor {
   hp: { on: number; slots: number }; stress: { on: number; slots: number }; hope: { on: number; slots: number };
   armorTrack: { on: number; slots: number }; permanentHp: number; lockedHp: number;
   effects: Array<{ id: string; key: string; source?: string; sourceActorId?: string; group?: string; protected?: boolean }>;
+  /** Task Z5: the character's spent limited uses (v1 usage entries and v2 counters of a rest, scene or session period). */
+  spentUses?: import('./automation-v2/schema').SpentUse[];
 }
 
 /** Task K7: copies of linked actors; `full` replaces every copy (on joining), `removed` names actors no longer linked. */

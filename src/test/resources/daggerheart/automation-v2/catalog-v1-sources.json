@@ -20035,6 +20035,41 @@
      ]
     }
    },
+   "invigoration": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "restore",
+       "label": "Invigoration: roll Hope dice",
+       "texts": {
+        "button": "Roll Hope dice",
+        "chatButton": "Invigoration: roll Hope dice",
+        "roll": "Invigoration: roll Hope dice"
+       },
+       "resourceRoll": {
+        "resource": "hope",
+        "sides": 6
+       },
+       "hostOwned": true,
+       "report": {
+        "text": "If any die shows 6, restore one spent limited feature use."
+       }
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "restore-use",
+       "label": "Invigoration: restore one feature use",
+       "on": "featureAction:card:Invigoration:restore",
+       "containsDie": 6,
+       "when": "always",
+       "splendorAction": "invigoration",
+       "hostOwned": true,
+       "usesSource": false
+      }
+     ]
+    }
+   },
    "invisibility": {
     "/automation": {
      "spellcastDifficulty": 10,
@@ -24532,6 +24567,36 @@
        "cost": {
         "hope": 1
        }
+      }
+     ]
+    }
+   },
+   "zone-of-protection": {
+    "/automation": {
+     "spellcastDifficulty": 16,
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "resources": [
+      {
+       "id": "protection",
+       "label": "Protection",
+       "initial": 0,
+       "max": 6,
+       "resetOn": "longRest",
+       "resetValue": 0
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "activate",
+       "label": "Zone of Protection: activate",
+       "on": "card:Zone of Protection",
+       "when": "success",
+       "difficulty": 16,
+       "hostOwned": true,
+       "splendorAction": "zone"
       }
      ]
     }

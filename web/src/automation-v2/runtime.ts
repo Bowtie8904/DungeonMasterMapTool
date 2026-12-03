@@ -10,7 +10,7 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
-import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type Track,
+import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type SpentUse, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
 import { CLAIM_STEPS, eventScope, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
@@ -1104,6 +1104,7 @@ class Execution {
       case 'moveCard': return this.moveCard(frame, step, path);
       case 'replaceAncestry': return this.replaceAncestry(frame, step, path);
       case 'refreshUses': return this.refreshUses(frame, step);
+      case 'restoreUse': return this.restoreUse(frame, step, path);
       case 'rerollRestDie': return this.rerollRestDie(frame, path);
       // Task K1: the help the host gives an ally; the sheet's Help an Ally dialog names the ally in the commit (`ally`).
       case 'helpAlly':
@@ -2599,6 +2600,35 @@ class Execution {
       this.staged.sources[key] = Object.keys(kept).length ? { ...rest, counters: kept } : rest;
     }
     this.emit({ type: 'refreshUses', source: frame.source.key, through: step.through, refreshed });
+    return undefined;
+  }
+
+  /**
+   * Task Z5 (v1 Invigoration's restore): offers the spent limited uses of every character the run knows with a host-linked
+   * listing (`ActorSnapshot.spentUses`: the acting character first, then the others), lets the player pick one and restores it on
+   * the staged listing. Emits `{type: "restoreUse", source, holder, key, used, name}`, `used` being the uses spent as listed (the
+   * host refuses the restore when the live sheet no longer shows them, 409). Fails when no use is spent (v1's message).
+   */
+  private async restoreUse(frame: Frame, step: Extract<Step, { type: 'restoreUse' }>, path: string): Promise<undefined> {
+    const options: { id: string; label: string }[] = [];
+    const found = new Map<string, { actor: ActorSnapshot; use: SpentUse }>();
+    const actors = Object.values(this.staged.actors).filter(actor => !actor.sheetless)
+      .sort((a, b) => Number(b.id === this.ctx.actor) - Number(a.id === this.ctx.actor));
+    for (const actor of actors) for (const use of actor.spentUses ?? []) {
+      if (use.used < 1) continue;
+      const id = `${actor.id}|${use.key}`;
+      if (found.has(id)) continue;
+      found.set(id, { actor, use });
+      options.push({ id, label: `${actor.name}: ${use.name} (${use.used}/${use.max} used, ${use.per})` });
+    }
+    if (!options.length) this.fail(frame, path, 'choice', 'Choose a feature with a spent limited use.');
+    const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: 1, max: 1 }));
+    const [id] = this.selection(frame, answer, options.map(option => option.id), 1, 1, path);
+    const { actor, use } = found.get(id)!;
+    this.emit({ type: 'restoreUse', source: frame.source.key, holder: actor.id, key: use.key, used: use.used, name: use.name,
+      actorName: actor.name });
+    // A later step of the run reads the listing as this restore left it.
+    this.staged.actors[actor.id] = { ...actor, spentUses: (actor.spentUses ?? []).map(item => item === use ? { ...item, used: item.used - 1 } : item) };
     return undefined;
   }
 

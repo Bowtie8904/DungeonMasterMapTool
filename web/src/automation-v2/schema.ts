@@ -769,7 +769,18 @@ export type Step =
    * the resting character's track the die cleared, in the run's commit, and refuses a die already rerolled or changed (409).
    * Directly in a `rest.reported` rule only.
    */
-  | { type: 'rerollRestDie'; keep: 'higher' };
+  | { type: 'rerollRestDie'; keep: 'higher' }
+  /**
+   * Task Z5 (v1 `splendorAction: "invigoration"`): the player picks one spent limited use of the acting character or of another
+   * character with a host-linked copy (`ActorSnapshot.spentUses`: a v1 `usage` entry or a v2 counter whose period is a rest, scene or
+   * session) and that use is restored. It emits `{type: "restoreUse", source, holder, key, used, name}`; the host lowers that use by
+   * one on the holder's live sheet in the run's commit, only from a rule that declares the step (403), and refuses a use that is no
+   * longer spent as listed (409). In an action or after-roll rule.
+   */
+  | { type: 'restoreUse'; prompt: string };
+
+/** Task Z5: a spent limited use of a character as its host-linked copy lists it (`restoreUse`; v1 Invigoration's listing). */
+export interface SpentUse { key: string; name: string; text?: string; used: number; max: number; per: string }
 
 /** Task Z2: the reset periods a `refreshUses` step clears (v1 `refreshUses`: a short rest's, or also a long rest's). */
 export const REFRESH_PERIODS = { short: ['shortRest', 'rest'], long: ['shortRest', 'rest', 'longRest'] } as const;

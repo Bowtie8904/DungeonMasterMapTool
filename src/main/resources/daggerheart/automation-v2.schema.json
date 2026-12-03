@@ -363,7 +363,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -423,6 +423,7 @@
         { "if": { "properties": { "type": { "const": "moveCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/moveCardStep" } },
         { "if": { "properties": { "type": { "const": "replaceAncestry" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/replaceAncestryStep" } },
         { "if": { "properties": { "type": { "const": "refreshUses" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/refreshUsesStep" } },
+        { "if": { "properties": { "type": { "const": "restoreUse" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/restoreUseStep" } },
         { "if": { "properties": { "type": { "const": "rerollRestDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rerollRestDieStep" } },
         { "if": { "properties": { "type": { "const": "helpAlly" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpAllyStep" } },
         { "if": { "properties": { "type": { "const": "helpDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpDieStep" } },
@@ -1065,6 +1066,10 @@
     "refreshUsesStep": {
       "type": "object", "required": ["type", "through"], "additionalProperties": false,
       "properties": { "type": { "const": "refreshUses" }, "through": { "enum": ["short", "long"] } }
+    },
+    "restoreUseStep": {
+      "type": "object", "required": ["type", "prompt"], "additionalProperties": false,
+      "properties": { "type": { "const": "restoreUse" }, "prompt": { "$ref": "#/$defs/label" } }
     },
     "rerollRestDieStep": {
       "type": "object", "required": ["type", "keep"], "additionalProperties": false,

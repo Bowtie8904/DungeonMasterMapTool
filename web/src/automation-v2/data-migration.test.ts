@@ -32,9 +32,12 @@ const live = (category: string, id: string): Entry => liveEntries(category).find
 /** An entry whose v1 automation converted (R3 wrote it as v2) and whose whole entry has no nested sources. */
 const rewritten = (category: string, skip: string[] = []) => v1Entries(category).find(entry => entry.automation && !entry.features && !entry.spells
   && !entry.pairedItem && !entry.pairedWeapon && !skip.includes(entry.id) && isV2(live(category, entry.id).automation))!;
-/** A card whose v1 automation does not convert and is not held back (its live copy stayed v1). */
-const unconvertibleCard = v1Entries('domain-cards').find(entry => entry.automation && !entry.spells?.length
-  && !isV2(live('domain-cards', entry.id).automation) && !holdBackRuleReason({ automation: entry.automation }))!;
+/**
+ * A card whose v1 automation does not convert and is not held back. Task Z5 converted the last maintained ones (Invigoration, Zone of
+ * Protection), so the card's automation is a mitigation option with v1's `protectionZone` field, which no catalog source carries.
+ */
+const unconvertibleCard = { ...structuredClone(v1Entries('domain-cards').find(entry => entry.automation && !entry.spells?.length)!),
+  automation: { mitigation: [{ id: 'zone', label: 'Zone', protectionZone: true }] } } as unknown as Entry;
 /**
  * An item whose v1 automation does not convert (for a Customize copy that stays v1). Task Z4 converted the last maintained one
  * (Valorstone), so the copy's automation is a Zone of Protection mitigation option (`protectionZone`, still open, owner L).

@@ -1665,41 +1665,17 @@
     "loadout": [
      {
       "level": 10,
-      "domain": "Splendor",
+      "domain": "Arcana",
       "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "When you or an ally within Close range has used a feature that has an exhaustion limit (such as once per rest or once per session), you can **spend any number of Hope** and roll that many **d6s**. If any roll a 6, the feature can be used again.",
-      "recall": 3,
+      "text": "After you or a willing ally make any roll, you can **spend 5 Hope** to change the numerical result of that roll to a result of your choice instead. The result must be plausible within the range of the dice.",
+      "recall": 1,
       "automation": {
-       "actions": [
+       "mitigation": [
         {
-         "id": "restore",
-         "label": "Invigoration: roll Hope dice",
-         "texts": {
-          "button": "Roll Hope dice",
-          "chatButton": "Invigoration: roll Hope dice",
-          "roll": "Invigoration: roll Hope dice"
-         },
-         "resourceRoll": {
-          "resource": "hope",
-          "sides": 6
-         },
-         "hostOwned": true,
-         "report": {
-          "text": "If any die shows 6, restore one spent limited feature use."
-         }
-        }
-       ],
-       "conditionalRollTriggers": [
-        {
-         "id": "restore-use",
-         "label": "Invigoration: restore one feature use",
-         "on": "featureAction:card:Invigoration:restore",
-         "containsDie": 6,
-         "when": "always",
-         "splendorAction": "invigoration",
-         "hostOwned": true,
-         "usesSource": false
+         "id": "zone",
+         "label": "Zone",
+         "protectionZone": true
         }
        ]
       },
@@ -1966,41 +1942,17 @@
     "loadout": [
      {
       "level": 10,
-      "domain": "Splendor",
+      "domain": "Arcana",
       "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "When you or an ally within Close range has used a feature that has an exhaustion limit (such as once per rest or once per session), you can **spend any number of Hope** and roll that many **d6s**. If any roll a 6, the feature can be used again.",
-      "recall": 3,
+      "text": "After you or a willing ally make any roll, you can **spend 5 Hope** to change the numerical result of that roll to a result of your choice instead. The result must be plausible within the range of the dice.",
+      "recall": 1,
       "automation": {
-       "actions": [
+       "mitigation": [
         {
-         "id": "restore",
-         "label": "Invigoration: roll Hope dice",
-         "texts": {
-          "button": "Roll Hope dice",
-          "chatButton": "Invigoration: roll Hope dice",
-          "roll": "Invigoration: roll Hope dice"
-         },
-         "resourceRoll": {
-          "resource": "hope",
-          "sides": 6
-         },
-         "hostOwned": true,
-         "report": {
-          "text": "If any die shows 6, restore one spent limited feature use."
-         }
-        }
-       ],
-       "conditionalRollTriggers": [
-        {
-         "id": "restore-use",
-         "label": "Invigoration: restore one feature use",
-         "on": "featureAction:card:Invigoration:restore",
-         "containsDie": 6,
-         "when": "always",
-         "splendorAction": "invigoration",
-         "hostOwned": true,
-         "usesSource": false
+         "id": "zone",
+         "label": "Zone",
+         "protectionZone": true
         }
        ]
       },

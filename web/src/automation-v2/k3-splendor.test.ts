@@ -92,15 +92,12 @@ describe('K3 conversion', () => {
     expect(JSON.stringify(rule.condition)).toContain('event.roll.successKnown');
   });
 
-  it('keeps the other Splendor entries on v1, naming the blocker, and attributes them to K', () => {
+  it('converts every Splendor entry', () => {
     const { legacy } = loadCatalogSources(v1CatalogText('domain-cards'));
     const held = legacy.filter(item => /splendorAction/.test(JSON.stringify(item.automation)));
     // Task K7 converts Healing Hands, Second Wind and Salvation Beam (host-linked actor data, k7-host-linked-actors.test.ts), K8
-    // Resurrection (k8-host-linked-workflows.test.ts).
-    expect(held.map(item => item.name).sort()).toEqual(['Invigoration', 'Zone of Protection']);
-    for (const item of held) {
-      expect(item.owners, item.name).toContain('K');
-    }
+    // Resurrection (k8-host-linked-workflows.test.ts), Z5 Invigoration and Zone of Protection (z5-last-entries.test.ts).
+    expect(held.map(item => item.name)).toEqual([]);
   });
 
   const trigger = (extra: Record<string, unknown>) => ({ conditionalRollTriggers: [{ id: 'damage', label: 'S', on: 'card:S', hostOwned: true, splendorAction: 'sunlight', ...extra }] });
@@ -246,15 +243,10 @@ describe('K3 Copycat-borrowed Stunning Sunlight', () => {
   });
 });
 
-describe('K3 named blockers', () => {
-  it.each([
-    // Task K7: the healing kinds convert (k7-host-linked-actors.test.ts); Invigoration still needs a cross-actor use restore.
-    ['invigoration', /cross-actor use restore/],
-    ['zone', /hasSourceEffect/],
-    // Task K8: Resurrection converts (k8-host-linked-workflows.test.ts).
-  ])('%s is rejected with the v1-splendor code and its blocker', (kind, blocker) => {
-    const message = reason(() => convert({ conditionalRollTriggers: [{ id: 't', label: 'T', on: 'card:T', hostOwned: true, splendorAction: kind }] }));
-    expect(message).toContain('v1-splendor');
-    expect(message).toMatch(blocker);
+describe('K3 named blockers (none left since task Z5)', () => {
+  it('rejects a zone without the Protection pool v1 keeps its value in', () => {
+    const message = reason(() => convert({ conditionalRollTriggers: [{ id: 't', label: 'T', on: 'card:T', hostOwned: true, splendorAction: 'zone' }] }));
+    expect(message).toContain('v1-reference');
+    expect(message).toMatch(/"protection"/);
   });
 });

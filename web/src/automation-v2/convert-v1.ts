@@ -1,6 +1,6 @@
 import { CatalogValidationError, isObject, pointer, reject } from './diagnostics';
 import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_ICONS, TRAITS, type Automation, type HelpDie, type Catalog, type Category, type Dice, type Effect,
-  type EffectFeature, type EffectWeapon, type FormFeature, type FormStep, type LinkedItem,
+  type EffectFeature, type EffectWeapon, type FormFeature, type FormStep, type Invite, type LinkedItem,
   ROLL_TRAITS, type Expression, type NumberValue, type ResourceRef, type RollTarget, type Rule, type Stat, type Step,
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
@@ -63,10 +63,7 @@ export const SEND_ROLL_PREEMPTED_BY = ['hostOwned', 'specialAction', 'copycat', 
   'ancestryChoice', 'distributeHope', 'check', 'chatBenefits', 'transferHope', 'damage', 'actionRoll', 'splendorAction', 'helpAlly'] as const;
 
 /** Task K3/K7: why a `splendorAction` kind does not convert (code `v1-splendor`, owner K). */
-const SPLENDOR_BLOCKERS: Record<string, string> = {
-  invigoration: "Invigoration restores a spent use of a feature of any character, listed by the host from their saved counters; that needs a cross-actor use restore (a batch operation restoring another character's v1 usage or v2 counter, with the host-linked copies listing them) and its action's Hope dice, which v1's host rolls as a plain roll by the card's name (resourceRoll on a hostOwned action)",
-  zone: 'Zone of Protection pairs an effect of the allies with the caster\'s source effect (requiresSourceEffect: hasSourceEffect with the activation a claim records) and protection mitigation (task L2c)',
-};
+const SPLENDOR_BLOCKERS: Record<string, string> = {};
 
 function array(value: unknown, path: string): unknown[] {
   if (!Array.isArray(value)) reject(path, 'v1-shape', 'Expected an array');
@@ -270,6 +267,8 @@ class SourceConverter {
   attached = false;
   /** The source's v1 `actions` (a `followUpAction` names one of them, task G2e). */
   private actionsInput: unknown[] = [];
+  /** Task Z5: the automation's roll triggers (both lists), read by `plainHostResourceRoll`. */
+  private triggersInput: unknown[] = [];
   /** Rules generated beside the converted ones (task G2e: chat damage follow-ups and option after-roll checks), appended last. */
   private readonly extraRules: Rule[] = [];
   /** Task J4: the effect being converted is a `channelRawPower` effect (see `channelRawPower`). */
@@ -709,6 +708,8 @@ class SourceConverter {
         this.runEnders.push({ trigger, path: `${path}/rollTriggers/${i}`, consumed: false });
     });
     this.actionsInput = Array.isArray(input.actions) ? input.actions : [];
+    this.triggersInput = [...Array.isArray(input.rollTriggers) ? input.rollTriggers : [],
+      ...Array.isArray(input.conditionalRollTriggers) ? input.conditionalRollTriggers : []];
     // Task K4: the shared downtime actions live in the effect the grant links to the party, not in the source.
     if (input.partyDowntime !== undefined) result.rules.push(...this.partyDowntime(input, path));
     for (const key of ['actions', 'conditionalActions', 'rollOptions', 'conditionalRollOptions', 'rollTriggers', 'conditionalRollTriggers'] as const) {
@@ -3595,7 +3596,8 @@ class SourceConverter {
         min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount',
         unavailable: `Not enough ${resource}` });
     }
-    const resourceRoll = kind === 'action' ? this.resourceRoll(input, path) : undefined;
+    // A host-owned action's resource roll is v1's host roll (`hostRolls`, task Z5), not the sheet's dialog.
+    const resourceRoll = kind === 'action' && !hostAction ? this.resourceRoll(input, path) : undefined;
     if (resourceRoll) {
       // v1 replaces a declared cost of the rolled resource by the chosen amount but keeps previewing the declared cost on the button.
       if (isObject(input.cost) && input.cost[resourceRoll.resource] !== undefined)
@@ -3937,6 +3939,9 @@ class SourceConverter {
     // v1's host resolves the Patron Dice (or reports the Favor spent) after the cost and uses, before the action's own steps.
     if (favor) rule.steps.push(...favor.resolve);
     if (favor && 'explicit' in favor && favor.explicit) rule.presentation = { ...rule.presentation, explicitReport: true };
+    // Task Z5: a Splendor kind that offers a claim (Zone of Protection's "Join") invites it from the run's report.
+    const splendorInvite = (favor as { invite?: Invite } | undefined)?.invite;
+    if (splendorInvite) rule.invite = splendorInvite;
     // Task I7: v1's host resolves Menacing Reach after the cost and uses, as it does the Patron Dice.
     if (reach) {
       rule.steps.push(...reach.resolve);
@@ -5017,7 +5022,7 @@ class SourceConverter {
    *   Stress per HP cleared.
    * The other kinds keep their named blockers (code `v1-splendor`, owner K).
    */
-  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string; replacesSteps?: boolean; explicit?: boolean } | undefined {
+  private splendorAction(input: LegacyObject, path: string, kind: 'action' | 'trigger'): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string; resource: string; replacesSteps?: boolean; explicit?: boolean; invite?: Invite } | undefined {
     if (input.splendorAction === undefined) return undefined;
     const at = `${path}/splendorAction`;
     const action = oneOf(input.splendorAction,
@@ -5025,7 +5030,8 @@ class SourceConverter {
     if (action in SPLENDOR_BLOCKERS) reject(at, 'v1-splendor', SPLENDOR_BLOCKERS[action]!);
     if (kind !== 'trigger' && action !== 'secondWind')
       reject(at, 'v1-ambiguous', 'v1 resolves this Splendor action only after a Spellcast roll (a roll trigger)');
-    const extra = action === 'healingHands' ? ['failedOnly', 'excludeSourceActor', 'exclusiveRollGroup', 'target', 'cost', 'steps'] : [];
+    const extra = action === 'healingHands' ? ['failedOnly', 'excludeSourceActor', 'exclusiveRollGroup', 'target', 'cost', 'steps']
+      : action === 'invigoration' ? ['containsDie', 'usesSource'] : [];
     const allowed = ['id', 'label', 'description', 'texts', 'on', 'when', 'difficulty', 'successIfKnown', 'hostOwned', 'rollSection', 'splendorAction', ...extra];
     const ignored = Object.keys(input).find(key => !allowed.includes(key));
     if (ignored !== undefined)
@@ -5064,6 +5070,11 @@ class SourceConverter {
           then: [{ type: 'moveCard', operation: 'vault', permanent: true, locked: true }],
           else: [{ type: 'report', text: 'Resurrection remains available.' }] },
       ] };
+    if (action === 'zone') return this.protectionZone(input, at, spellcast);
+    // Task Z5: after a roll of the card's Hope dice (its own trigger selects the roll and its faces), v1's host restores one spent
+    // limited use of the character or of any other character with a saved sheet, which the player picked from its listing.
+    if (action === 'invigoration') return { pays: false, resource: 'hope', gate: '', replacesSteps: true, ask: [],
+      resolve: [{ type: 'restoreUse', prompt: 'Restore one spent limited feature use' }] };
     const track = (resource: string): ResourceRef => ({ track: resource as 'hp' | 'stress' });
     if (action === 'healingHands') {
       if (input.target !== 'actor') reject(`${path}/target`, 'v1-ambiguous', 'v1 heals the chosen target of Healing Hands; give it target "actor"');
@@ -5113,6 +5124,52 @@ class SourceConverter {
         { type: 'spend', resource: track('stress'), amount: formula('results.healed') },
       ] },
     ] };
+  }
+
+  /**
+   * Task Z5: v1 `splendorAction: "zone"` (v1's host: `resolveSplendorAction`, `advanceProtectionZone`, `reconcileProtectionZones`).
+   * After the card's Spellcast success v1 sets the shared Protection value (the sheet pool `protection`) to 1, replaces the caster's
+   * "Zone of Protection source" marker (until the long rest) and offers the claim "Join Zone of Protection" (the caster may join
+   * too), whose effect lasts while that marker of the cast is held; an applied zone option reduces the damage by the Protection
+   * value and raises it by one, and the zone ends when it would exceed 6. With Z1's binding of the applying character's pool
+   * (`bindPool {actor: "source"}`), whose holders can only lower the caster's pool, the pool holds the zone's remaining steps
+   * instead: 6 at the cast, one spent by each use, so the Protection value is `7 - pool` and the zone (the marker's and the claimed
+   * effect's `while`) ends with the last step, as v1 ended it above 6. The pool keeps v1's declaration (0 to 6, 0 after a long rest).
+   */
+  private protectionZone(input: LegacyObject, at: string, gate: string): { ask: Step[]; resolve: Step[]; pays: boolean; gate: string;
+    resource: string; replacesSteps: true; explicit: true; invite: Invite } {
+    const pool = 'protection';
+    const max = this.resourceMaxes.get(pool);
+    if (!this.resources.has(pool) || max !== 6)
+      reject(at, 'v1-reference', `v1 keeps the Protection value in the pool "${pool}" (at most 6); declare it in this automation's resources with max 6`);
+    const marker = 'Zone of Protection source';
+    const value = formula(`7 - resources[${JSON.stringify(pool)}]`);
+    const claim: Rule = { id: `trigger-${identifier(input.id, `${at}/id`)}-claim-join`, label: 'Join Zone of Protection',
+      trigger: { type: 'claim' }, steps: [{ type: 'applyEffect', effect: { key: 'Zone of Protection', name: 'Zone of Protection',
+        kind: 'buff', duration: 'manual', stacking: 'replaceSource', requiresSourceEffect: marker,
+        text: 'Reduce damage by the shared Protection value; each use increases it.',
+        while: formula(`resources[${JSON.stringify(pool)}] > 0`),
+        automation: { rules: [
+          { id: 'pool-bindings', trigger: { type: 'passive' },
+            steps: [{ type: 'bindPool', id: pool, pool, access: 'write', actor: 'source', label: 'Protection' }] },
+          { id: 'mitigation-protection', label: 'Zone of Protection',
+            trigger: { type: 'event', event: 'damage.before', activation: 'optional', defaultOn: true },
+            steps: [{ type: 'spend', resource: { resource: pool }, amount: 1 },
+              { type: 'adjustDamage', operation: 'reduce', amount: value },
+              // The consequence reads the pool after the use's step was spent.
+              { type: 'report', text: 'Zone of Protection: reduced damage by {amount}; increased the shared Protection value.',
+                values: { amount: formula(`6 - resources[${JSON.stringify(pool)}]`) } }] },
+        ] } } }] };
+    if (this.ids.has(claim.id)) reject(`${at}/id`, 'v1-ambiguous', `The claim rule "${claim.id}" collides with another rule`);
+    this.ids.add(claim.id);
+    this.extraRules.push(claim);
+    return { pays: false, resource: 'hope', gate, replacesSteps: true, explicit: true, ask: [],
+      invite: { rules: [claim.id], allowSourceOwner: true },
+      resolve: [
+        { type: 'change', resource: { resource: pool }, operation: 'set', amount: 6 },
+        { type: 'applyEffect', effect: this.effect({ name: marker, kind: 'buff', until: 'longRest', tokenResource: pool }, at) },
+        { type: 'report', text: 'Zone of Protection activated with Protection 1. Allies in the zone can join below.' },
+      ] };
   }
 
   /**
@@ -5618,6 +5675,19 @@ class SourceConverter {
   }
 
   /**
+   * Task Z5: whether a host-owned action's `resourceRoll` is v1's plain roll: untyped, and its faces are read by a roll trigger of
+   * the same card (`on: "featureAction:card:<this card>:<action id>"` with `containsDie`). v1's host rolled such a roll as d6 dice
+   * alone for one card by its name (Invigoration) and as magic damage for every other; the trigger that reads the faces is the data
+   * that says which, so no other shape converts.
+   */
+  private plainHostResourceRoll(input: LegacyObject): boolean {
+    if (!isObject(input.resourceRoll) || input.resourceRoll.type !== undefined || this.category !== 'domain-cards' || !this.sourceName
+        || typeof input.id !== 'string') return false;
+    const tag = `featureAction:card:${this.sourceName}:${input.id}`;
+    return this.triggersInput.some(trigger => isObject(trigger) && trigger.on === tag && trigger.containsDie !== undefined);
+  }
+
+  /**
    * v1 `hostOwned` and `hostRollAction` on a sheet action (task G2c). A host-owned action's host does not substitute `@amount`
    * (the sheet does, for its own actions) and rolls only its own resource dice by card name, so neither converts. A
    * `hostRollAction` makes the host pay the action's cost and its source's uses when it posts the action roll, and nothing else:
@@ -5626,8 +5696,8 @@ class SourceConverter {
   private hostActionChecks(input: LegacyObject, path: string, hostAction: boolean): void {
     if (hostAction && JSON.stringify(input).includes('@amount'))
       reject(`${path}/hostOwned`, 'v1-ambiguous', "v1's host does not substitute @amount in a host-owned action; write the amount out or remove hostOwned");
-    if (hostAction && input.resourceRoll !== undefined)
-      reject(`${path}/resourceRoll`, 'v1-unsupported', "v1's host rolls a host-owned action's resource dice as damage, except for one card it rolls as a plain roll by name; no v2 data says which");
+    if (hostAction && input.resourceRoll !== undefined && !this.plainHostResourceRoll(input))
+      reject(`${path}/resourceRoll`, 'v1-unsupported', "v1's host rolls a host-owned action's resource dice as damage, except for one card it rolls as a plain roll by name; only an untyped roll whose faces a roll trigger of the same card reads (containsDie) converts, as that plain roll");
     if (input.hostRollAction === undefined || !flag(input.hostRollAction, `${path}/hostRollAction`)) return;
     if (input.actionRoll === undefined)
       reject(`${path}/hostRollAction`, 'v1-ambiguous', 'v1 reads hostRollAction only beside actionRoll; remove it');
@@ -5712,8 +5782,25 @@ class SourceConverter {
       for (const field of ['selectAmount', 'cost'] as const)
         if (field === 'selectAmount' ? input.selectAmount !== undefined : isObject(input.cost) && input.cost[resource] !== undefined)
           reject(pointer(path, field), 'v1-ambiguous', `v1's host adds the rolled amount to the ${resource} cost and reads one amount; remove ${field === 'cost' ? `the ${resource} cost` : field}`);
-      rule.steps.push({ type: 'requestAmount', prompt: resource === 'stress' ? 'Stress to mark' : 'Hope to spend', min: 1,
-        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` },
+      const amount: Step = { type: 'requestAmount', prompt: resource === 'stress' ? 'Stress to mark' : 'Hope to spend', min: 1,
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` };
+      if (kind === 'action' && this.plainHostResourceRoll(input)) {
+        // Task Z5: the plain roll of a host-owned action whose faces a roll trigger of the card reads (v1 rolled it so for that card,
+        // Invigoration, by name): the dice alone, with v1's lines ("Selected N <resource>." and the report) as the card's consequence.
+        if (bonus > 0) reject(`${at}/bonusPerDie`, 'v1-ambiguous', "v1's host rolls this plain roll's dice alone and ignores bonusPerDie; remove it");
+        if (sides !== 6) reject(`${at}/sides`, 'v1-ambiguous', "v1's host rolls this plain roll as d6 whatever sides says; set sides to 6");
+        let line = `Selected {amount} ${resource}.`;
+        if (input.report !== undefined) {
+          const report = object(input.report, `${path}/report`, ['text']);
+          const added = text(report.text, `${path}/report/text`, true);
+          if (/[{}]/.test(added)) reject(`${path}/report/text`, 'v1-text', "v1's host shows this text on the roll's card unchanged except {amount} (0) and {result}; write it without braces");
+          if (added.trim()) line += ` ${added}`;
+        }
+        rule.steps.push(amount, { type: 'requestChatRoll', label, count: formula('results.amount'), sides,
+          spent: resource === 'stress' ? 'Stress' : 'Hope', consequence: line.slice(0, 1000), values: { amount: formula('results.amount') }, action });
+        return { amount: resource };
+      }
+      rule.steps.push(amount,
       { type: 'requestChatRoll', label, count: formula('results.amount'), sides, ...bonus > 0 && { bonus: formula(`results.amount * ${bonus}`) },
         damage: type, ...consequence(`${type} damage. ${description}`, `${path}/description`), action });
       return { amount: resource };

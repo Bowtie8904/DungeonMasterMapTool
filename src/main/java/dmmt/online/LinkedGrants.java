@@ -195,11 +195,17 @@ final class LinkedGrants {
         List<SourceBinding> out = new ArrayList<>();
         if (!effect.path("key").isTextual() || !effect.path("sourceActorId").isTextual() || effect.path("sourceActorId").asText().isEmpty())
             return out;
+        String applier = effect.path("sourceActorId").asText();
+        // Task Z5: a claimed effect (G3b2) names the inviting character's source as claim:<inviter>:<source key>; its pool is the
+        // inviting character's pool of that source (Zone of Protection's claimed zone binds the caster's Protection pool).
+        String sourceKey = effect.path("sourceKey").asText("");
+        String claimed = OnlineSessionServer.claimSourceKey(applier, "");
+        if (sourceKey.startsWith(claimed)) sourceKey = sourceKey.substring(claimed.length());
         for (JsonNode rule : effect.path("automation").path("rules")) {
             if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
             for (JsonNode step : rule.path("steps"))
                 if ("bindPool".equals(step.path("type").asText()) && "source".equals(step.path("actor").asText()) && step.path("pool").isTextual())
-                    out.add(new SourceBinding(effect.path("sourceActorId").asText(), effect.path("sourceKey").asText(""), step.path("pool").asText()));
+                    out.add(new SourceBinding(applier, sourceKey, step.path("pool").asText()));
         }
         return out;
     }

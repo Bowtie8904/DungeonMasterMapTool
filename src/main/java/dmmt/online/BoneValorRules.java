@@ -261,6 +261,13 @@ final class BoneValorRules {
      */
     static boolean restGrantsHope(JsonNode sheet) {
         if (sheet.path("activeArmor").path("automation").path("overflowHope").asInt() > 0) return true;
+        // Task Z5: a v2 armor's armor.cleared rule (the converted overflowHope) that gains Hope runs on the resting character's own
+        // Armor clears in the rest (the dialog's Repair move, a rest rule's clear), as v1's overflowHope did.
+        for (JsonNode rule : sheet.path("activeArmor").path("automation").path("rules")) {
+            JsonNode trigger = rule.path("trigger");
+            if ("event".equals(trigger.path("type").asText()) && "armor.cleared".equals(trigger.path("event").asText())
+                    && gainsHope(rule.path("steps"))) return true;
+        }
         List<JsonNode> automations = new ArrayList<>();
         for (String field : List.of("loadout", "features", "heritage", "inventory", "activeWeapons", "effects"))
             for (JsonNode row : sheet.path(field)) automations.add(row.path("automation"));

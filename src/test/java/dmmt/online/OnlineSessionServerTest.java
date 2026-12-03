@@ -2641,6 +2641,148 @@ class OnlineSessionServerTest {
         assertTrue(savedSheet("ward-ally").path("effects").isEmpty());
     }
 
+    /** Task Z5: a claim batch of the live Zone of Protection's join rule by {@code actor}, for the cast the invitation recorded. */
+    private static ObjectNode zoneClaim(JsonNode card, JsonNode message, String actor, String id) {
+        String source = "claim:zoner:zone-card", rule = "trigger-activate-claim-join";
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule).put("label", "Join Zone of Protection");
+        request.putObject("source").put("key", source).put("name", "Zone of Protection");
+        request.putObject("sources").putObject(source).putNull("expected").put("kind", "card").put("name", "Zone of Protection");
+        request.putArray("operations").addObject().put("type", "applyEffect").put("holder", actor).put("id", id).put("source", source)
+                .<ObjectNode>set("effect", appliedEffect(card, rule).deepCopy()).putObject("params");
+        request.putArray("reports").addObject().put("title", "Join Zone of Protection").putArray("lines").add("gained Zone of Protection");
+        request.putObject("claim").put("benefit", rule).putObject("message").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    /**
+     * Task Z5: the live Zone of Protection is v2 (the v1 test above is pinned to the v1 catalog). After its Spellcast success the cast's
+     * batch spends the long-rest use, sets the caster's six remaining steps and applies the marker of the cast; an ally (and the
+     * caster, as v1's allowSourceOwner) joins from the invitation, and the claimed zone binds the caster's steps through its mirror.
+     * Each damage the ally's dialog reduced with it (by 7 minus the steps, v1's shared value 1 to 6) saves one step fewer, which the
+     * host takes off the caster's pool; the sixth use ends the zone on every sheet and the caster's marker, as v1's did above 6.
+     */
+    @Test
+    void liveV2ZoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses() throws Exception {
+        String ally = allyCookie("zone-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("zoner").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("protected").name("Ally").ownerId("zone-player").build());
+        ObjectNode caster = bloodSheet("zone-of-protection");
+        ObjectNode card = (ObjectNode) caster.path("loadout").path(0);
+        assertTrue(card.path("automation").has("rules"), "the live Zone of Protection ships as v2");
+        card.put("instanceId", "zone-card");
+        store.saveSheet(campaign.getId(), "zoner", caster.toString());
+        store.saveSheet(campaign.getId(), "protected", bloodSheet().toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            JsonNode roll = splendorRoll(ws, inbox, "zoner", "Zone of Protection", "2d12+30");
+            ObjectNode cast = k8Batch("zoner", "zone-card", "Zone of Protection", "card", "trigger-activate", roll);
+            inviting(cast, "Zone of Protection", "zone-card", "trigger-activate");
+            sourceUse(cast, "zone-card", "longRest");
+            ObjectNode steps = cast.withArray("operations").addObject().put("type", "change");
+            steps.putObject("resource").putObject("resource").put("actor", "zoner").put("pool", "protection");
+            steps.put("operation", "set").put("requested", 6).put("amount", 6).put("before", 0).put("after", 6);
+            cast.withArray("operations").addObject().put("type", "applyEffect").put("holder", "zoner").put("id", "zone-marker")
+                    .put("source", "zone-card").<ObjectNode>set("effect", appliedEffect(card, "trigger-activate").deepCopy()).putObject("params");
+            cast.withArray("operations").addObject().put("type", "report").put("source", "zone-card")
+                    .put("text", "Zone of Protection activated with Protection 1. Allies in the zone can join below.");
+            var response = automationBatchHttp(cookie, cast);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(6, savedSheet("zoner").path("resources").path("protection").asInt());
+            JsonNode invitation = lastInvitation();
+            assertEquals("zone-marker", invitation.path("actionBenefits").path("sourceEffects").path("Zone of Protection source").asText());
+            response = automationBatchHttp(ally, zoneClaim(card, invitation, "protected", "zone-1"));
+            assertEquals(200, response.statusCode(), response.body());
+            // The caster joins its own zone too (v1 allowSourceOwner).
+            response = automationBatchHttp(cookie, zoneClaim(card, invitation, "zoner", "zone-2"));
+            assertEquals(200, response.statusCode(), response.body());
+            String mirror = dmmt.online.automation.PassiveStatFold.sourcePoolKey("zoner", "protection");
+            for (int value = 1; value <= 6; value++) {
+                ObjectNode before = (ObjectNode) savedSheet("protected");
+                assertEquals(7 - value, before.path("resources").path(mirror).asInt(), "the shared value " + value);
+                assertEquals("zone-marker", before.path("effects").path(0).path("sourceEffectId").asText());
+                ObjectNode next = before.deepCopy();
+                next.withObject("/resources").put(mirror, 6 - value);
+                response = saveDeathSheet(ally, "protected", next);
+                assertEquals(200, response.statusCode(), response.body());
+                assertEquals(6 - value, savedSheet("zoner").path("resources").path("protection").asInt());
+                // The caster's own zone reads the same steps.
+                if (value < 6) assertEquals(6 - value, savedSheet("zoner").path("resources").path(mirror).asInt());
+            }
+            assertTrue(savedSheet("protected").path("effects").isEmpty());
+            assertTrue(savedSheet("zoner").path("effects").isEmpty());
+            // The spent use refuses a second cast until the long rest (v1's one use per long rest).
+            assertEquals(409, automationBatchHttp(cookie, cast).statusCode());
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task Z5: the live Invigoration is v2 (the v1 tests above drive v1's feature endpoint and are pinned to the v1 catalog). The host
+     * lists each character's spent limited uses in its host-linked copy (a DM-managed effect's use left out); after the card's Hope dice
+     * roll the trigger's batch restores one use of another character through that listing, refuses a use no longer spent as listed
+     * (409), a rule that does not declare the step (403) and the same roll twice.
+     */
+    @Test
+    void liveV2InvigorationRestoresAnAlliesSpentUseListedInItsHostLinkedCopy() throws Exception {
+        splendorActor("invigorator", "Invigoration");
+        ObjectNode target = splendorActor("limited", "Second Wind");
+        ObjectNode inviting = k8Card("invigorator", "inv-card");
+        assertTrue(inviting.path("loadout").path(0).path("automation").toString().contains("restoreUse"));
+        String key = null;
+        for (JsonNode row : target.withArray("loadout"))
+            if ("Second Wind".equals(row.path("name").asText())) {
+                ((ObjectNode) row).put("instanceId", "card-wind");
+                key = "card-wind";
+            }
+        ObjectNode sources = target.putObject("automationState").put("version", 1).putObject("sources");
+        ObjectNode record = sources.putObject(key);
+        record.putObject("source").put("kind", "card").put("name", "Second Wind");
+        record.putObject("counters").putObject("source").put("used", 1).put("per", "rest");
+        // A DM-managed effect's spent use is never listed (its name stays private).
+        target.withArray("effects").addObject().put("id", "curse").put("name", "Secret Curse").put("kind", "debuff").put("until", "manual")
+                .put("dmManaged", true);
+        ObjectNode curse = sources.putObject("effect:curse");
+        curse.putObject("source").put("kind", "effect").put("name", "Secret Curse");
+        curse.putObject("counters").putObject("dm").put("used", 1).put("per", "session");
+        store.saveSheet(campaign.getId(), "limited", target.toString());
+        String restoreKey = "v2:" + key + "/source";
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            JsonNode copies = inbox.next("linkedActors");
+            JsonNode listed = null;
+            for (JsonNode copy : copies.path("actors")) if ("limited".equals(copy.path("id").asText())) listed = copy.path("spentUses");
+            assertNotNull(listed, copies.toString());
+            assertEquals(1, listed.size(), listed.toString());
+            assertEquals(restoreKey, listed.path(0).path("key").asText());
+            assertEquals("Second Wind", listed.path(0).path("name").asText());
+            assertEquals(1, listed.path(0).path("used").asInt());
+            assertFalse(copies.toString().contains("Secret Curse"));
+            ObjectNode input = MAPPER.createObjectNode().put("type", "roll").put("kind", "dice").put("actorId", "invigorator")
+                    .put("expression", "2d6").put("source", "featureAction:card:Invigoration:restore");
+            ws.sendText(input.toString(), true).join();
+            JsonNode roll = inbox.next("roll");
+            java.util.function.IntFunction<ObjectNode> restore = used -> {
+                ObjectNode request = k8Batch("invigorator", "inv-card", "Invigoration", "card", "trigger-restore-use", roll);
+                request.withArray("operations").addObject().put("type", "restoreUse").put("source", "inv-card").put("holder", "limited")
+                        .put("key", restoreKey).put("used", used).put("name", "Second Wind").put("actorName", "limited");
+                request.putArray("reports").addObject().put("title", "Invigoration").putArray("lines").add("limited: restored one use of Second Wind");
+                return request;
+            };
+            assertEquals(409, automationBatchHttp(cookie, restore.apply(2)).statusCode());
+            ObjectNode undeclared = restore.apply(1);
+            undeclared.put("rule", "action-restore").remove("roll");
+            assertEquals(403, automationBatchHttp(cookie, undeclared).statusCode());
+            var response = automationBatchHttp(cookie, restore.apply(1));
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(0, savedSheet("limited").path("automationState").path("sources").path(key).path("counters").path("source").path("used").asInt());
+            assertEquals(1, savedSheet("limited").path("automationState").path("sources").path("effect:curse").path("counters").path("dm").path("used").asInt());
+            assertEquals(409, automationBatchHttp(cookie, restore.apply(1)).statusCode());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void bloodbathRollPaysHopeAndRestUseAtomicallyAndAlliesPayStressForOneRecovery() throws Exception {
         String ally = allyCookie("bath-player");
@@ -3098,6 +3240,10 @@ class OnlineSessionServerTest {
             // damage. The live v2 behaviour: liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1, AutomationBatchZ4Test and
             // z4-remaining.test.ts (Hideous Retribution's v1 test is listed above; its v2 counterparts are there too).
             "chaosSessionRefillsAndCastDamageUsesTheSavedSpendNotTheCurrentPool",
+            // Task Z5 rewrote Invigoration and Zone of Protection as v2; these drive v1's feature endpoint (the Splendor restore and zone
+            // workflows), which stays for v1 sources. The live v2 behaviour: liveV2InvigorationRestoresAnAlliesSpentUseListedInItsHostLinkedCopy
+            // and liveV2ZoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses.
+            "splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter", "splendorZoneClaimsShareCounterAndExpireAfterSixDamageUses",
             // Task Z2 rewrote Duneborne (Oasis, restReroll) and Safe Haven as v2; these drive v1's feature endpoint (the restDie reroll and
             // the host-run card action), which stays for v1 sources. The live v2 behaviour:
             // liveV2OasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie and
@@ -4907,6 +5053,58 @@ class OnlineSessionServerTest {
         // Blood-Touched's Hope is added.
         JsonNode fewer = rewardDamage("rewards-v2-fewer", LIVE, "mitigation-rise", "mitigation-incorporeal", 1);
         assertEquals(3, fewer.path("hope").path("on").asInt());
+    }
+
+    /**
+     * Task Z5: the resting character's own Repair move that asks for more Armor Slots than are marked gains Reservoir Plate's Hope once
+     * (the browser's rest applies the armor's rule, `armorOverflowHope`), and the host's rest check accepts that Hope from the live v2
+     * armor.cleared rule as it accepted it from v1's overflowHope; it adds nothing of its own.
+     */
+    @Test
+    void restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1() throws Exception {
+        for (Path folder : List.of(V1Catalogs.directory(), LIVE)) {
+            String actorId = "reservoir-rest-" + (folder == LIVE ? "v2" : "v1");
+            campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
+            ObjectNode before = witchHostSheet();
+            ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
+            for (JsonNode entry : MAPPER.readTree(folder.resolve("armor.json").toFile()).path("entries"))
+                if ("reservoir-plate".equals(entry.path("id").asText())) {
+                    armor.set("feature", entry.path("feature").deepCopy());
+                    armor.set("automation", entry.path("automation").deepCopy());
+                }
+            assertEquals(folder == LIVE, armor.path("automation").has("rules"));
+            before.putObject("armorTrack").put("on", 1).put("slots", 3);
+            before.withObject("/hope").put("on", 2).put("slots", 6);
+            store.saveSheet(campaign.getId(), actorId, before.toString());
+            // Repair asked for 4 slots with 1 marked: the browser cleared it and gained the armor's 1 Hope (no Prepare).
+            ObjectNode next = before.deepCopy().put("shortRestsInRow", before.path("shortRestsInRow").asInt() + 1);
+            next.withObject("/armorTrack").put("on", 0);
+            next.withObject("/hope").put("on", 3);
+            ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+            ObjectNode rest = body.putObject("rest").put("kind", "short").put("report", "Short rest.");
+            rest.set("sheet", next);
+            rest.putArray("picks").addObject().put("move", "repair");
+            rest.putObject("options");
+            if (guardedCookie == null) guardedCookie = cookie();
+            var response = featureHttp(guardedCookie, body);
+            assertEquals(200, response.statusCode(), folder + ": " + response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+            assertEquals(3, saved.path("hope").path("on").asInt(), folder.toString());
+            assertEquals(0, saved.path("armorTrack").path("on").asInt(), folder.toString());
+        }
+        // A sheet without Overflowing keeps v1's Prepare bound.
+        campaign.getActors().add(Campaign.Actor.builder().id("plain-rest").name("Plain").ownerId(playerId()).build());
+        ObjectNode plain = witchHostSheet();
+        plain.withObject("/hope").put("on", 2).put("slots", 6);
+        store.saveSheet(campaign.getId(), "plain-rest", plain.toString());
+        ObjectNode next = plain.deepCopy().put("shortRestsInRow", plain.path("shortRestsInRow").asInt() + 1);
+        next.withObject("/hope").put("on", 3);
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "plain-rest");
+        ObjectNode rest = body.putObject("rest").put("kind", "short").put("report", "Short rest.");
+        rest.set("sheet", next);
+        rest.putArray("picks").addObject().put("move", "repair");
+        rest.putObject("options");
+        assertEquals(400, featureHttp(guardedCookie, body).statusCode());
     }
 
     private JsonNode rewardDamage(String actorId, Path folder, String riseId, String effectOptionId) throws Exception {

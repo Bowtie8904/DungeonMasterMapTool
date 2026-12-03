@@ -128,7 +128,8 @@ function mapOperation(operation: Operation, options: BatchOptions, result: Compl
     if (typeof resource.actor === 'string') resource.actor = actorId(resource.actor, options);
   }
   // Task I5: a recorded permanent grant names the acting character holding its record effect.
-  if ((mapped.type === 'applyEffect' || mapped.type === 'removeEffect' || mapped.type === 'grant') && typeof mapped.holder === 'string'
+  // Task Z5: a restored use names the character holding it.
+  if ((mapped.type === 'applyEffect' || mapped.type === 'removeEffect' || mapped.type === 'grant' || mapped.type === 'restoreUse') && typeof mapped.holder === 'string'
       && !mapped.holder.startsWith('entity:')) {
     mapped.holder = actorId(mapped.holder, options);
   }

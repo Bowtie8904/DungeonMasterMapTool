@@ -2133,10 +2133,45 @@ public final class OnlineSessionServer {
             }
             // Task K8: a sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
             // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
-            return LinkedActors.hasCharacter(sheet) ? LinkedActors.snapshot(actor.getId(), actor.getName(), sheet) : null;
+            if (!LinkedActors.hasCharacter(sheet)) return null;
+            ObjectNode copy = LinkedActors.snapshot(actor.getId(), actor.getName(), sheet);
+            // Task Z5: the character's spent limited uses (restoreUse), as v1 Invigoration's listing named them.
+            copy.set("spentUses", linkedSpentUses(sheet));
+            return copy;
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** Task Z5: the most spent limited uses a host-linked copy lists. */
+    static final int MAX_LINKED_SPENT_USES = 200;
+
+    /**
+     * Task Z5: the spent limited uses of a sheet as v1 Invigoration listed them (`splendorLimitedFeature`: the v1 usage entries and the
+     * v2 counters of a rest, scene or session period, with the source's name, the uses spent and their maximum), without the text. A
+     * use of a DM-managed effect is left out, so no player learns that effect's name.
+     */
+    private ArrayNode linkedSpentUses(JsonNode sheet) {
+        ArrayNode out = MAPPER.createArrayNode();
+        if (!(sheet instanceof ObjectNode node)) return out;
+        List<String> keys = new ArrayList<>();
+        sheet.path("usage").fieldNames().forEachRemaining(keys::add);
+        keys.addAll(SplendorActions.v2CounterKeys(sheet));
+        for (String key : keys) {
+            if (out.size() >= MAX_LINKED_SPENT_USES) break;
+            if (SplendorActions.dmManagedUse(sheet, key)) continue;
+            ObjectNode feature;
+            try {
+                feature = splendorLimitedFeature(node, key);
+            } catch (RuntimeException e) {
+                // A use the listing cannot read (a malformed saved entry) is left out; the copy of the rest of the sheet still goes out.
+                continue;
+            }
+            if (feature == null) continue;
+            feature.remove("text");
+            out.add(feature);
+        }
+        return out;
     }
 
     /** The current copies, rebuilt from the store when the campaign changed or no client held them. */
@@ -3236,7 +3271,9 @@ public final class OnlineSessionServer {
                 JsonNode ref = operation.path("resource").path("resource");
                 if (ref.path("actor").isTextual()) ids.add(ref.path("actor").asText());
             } else if ("applyEffect".equals(operation.path("type").asText())
-                    || "removeEffect".equals(operation.path("type").asText())) {
+                    || "removeEffect".equals(operation.path("type").asText())
+                    // Task Z5: the character whose spent use a rule restores.
+                    || "restoreUse".equals(operation.path("type").asText())) {
                 String holder = operation.path("holder").asText("");
                 if (!holder.isBlank() && !holder.startsWith("entity:")) ids.add(holder);
             }
