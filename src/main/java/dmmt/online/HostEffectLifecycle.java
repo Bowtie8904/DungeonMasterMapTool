@@ -118,9 +118,19 @@ final class HostEffectLifecycle {
         String name = sheet.path("name").asText("");
         // A saved sheet change, not damage application (the browser reports that one with damage true), so a converted
         // stance or endOnMarkedHpCount ignores it and endOnMarkedHp keeps v1's host rule (ends unless Stress also rose).
+        // Task L2c: a v2 effect whose maintenance this change paid (its hpMaintenance receipt rose by 1, written by the browser's
+        // damage application when the effect's own option kept it) keeps it, as v1's WitchEffects.normalize: the option is the
+        // event's option tag for each hp.marked end that names one.
+        List<String> tags = new java.util.ArrayList<>();
+        if (marked > 0) for (JsonNode effect : sheet.path("effects")) {
+            if (!effect.path("key").isTextual() || !WitchEffects.maintenancePaid(effect, previous)) continue;
+            for (JsonNode end : effect.path("ends"))
+                if ("hp.marked".equals(end.path("event").asText()) && end.path("unlessOption").isTextual())
+                    tags.add("option:effect:" + effect.path("id").asText() + ":" + end.path("unlessOption").asText());
+        }
         if (marked > 0)
             problems(name, EffectLifecycle.end(sheet, actorId, new EffectLifecycle.Event("hp.marked",
-                    Map.of("marked", Map.of("count", (double) marked, "damage", false, "stress", (double) stress)), List.of()), folds), lines, reports);
+                    Map.of("marked", Map.of("count", (double) marked, "damage", false, "stress", (double) stress)), tags), folds), lines, reports);
         problems(name, EffectLifecycle.settle(sheet, actorId, folds), lines, reports);
     }
 

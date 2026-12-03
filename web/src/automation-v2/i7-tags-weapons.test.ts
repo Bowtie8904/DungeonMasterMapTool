@@ -180,9 +180,11 @@ describe('I7 channel benefits', () => {
     expect(effect).toMatchObject({ name: v1.channelBenefit!.effect.name, stacking: 'replaceKey', while: { expr: tag } });
   });
 
-  it('keeps the Earth Dominion benefit held by its mitigation (task L)', () => {
-    expect(failure(() => convert(v1Feature(DOMINION, 'Elemental Dominion: Earth').automation)).path)
-      .toBe('/automation/channelBenefit/effect/mitigation');
+  it('converts the Earth Dominion benefit with its mitigation as the benefit effect\'s damage.before rule (task L2c)', () => {
+    const watch = rule(convert(v1Feature(DOMINION, 'Elemental Dominion: Earth').automation), 'channel-benefit');
+    const effect = (watch.steps[0] as Extract<Rule['steps'][number], { type: 'applyEffect' }>).effect;
+    expect(effect.automation!.rules.map(item => [item.id, item.trigger])).toEqual([
+      ['mitigation-earth', { type: 'event', event: 'damage.before', activation: 'optional' }]]);
   });
 
   it.each(ELEMENTS)('converts the catalog\'s %s aura feature, which names its element', element => {

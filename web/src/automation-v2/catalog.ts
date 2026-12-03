@@ -167,6 +167,10 @@ export function loadCatalogSources(input: unknown, options: ValidationOptions = 
         // Task L2a: an attachment's mitigation options (Valorstone), which v1 merges into its gear's damage dialog, have no field of
         // their own once their fields convert; task L (L2c, entry-level mitigation) owns carrying them into the gear.
         if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-attached-mitigation') && !owners.includes('L')) owners.push('L');
+        // Task L2c: an effect that both a claim rule and another rule of the source apply (v1 keeps them apart, carried item D2-b:
+        // Rejuvenation Barrier, Spectral Mist) has no field of its own once the effect's mitigation converts; G3 (chat claims) owns
+        // the stacking that keeps a claimed effect apart.
+        if (error.diagnostics.some(diagnostic => diagnostic.code === 'v1-host-stacking') && !owners.includes('G3')) owners.push('G3');
         legacy.push({ ...identity, status: 'legacy', automation: structuredClone(automation),
           diagnostics: error.diagnostics, fields, owners: owners.length ? owners.sort() : ['A2'] });
         sources.push({ ...identity, status: 'legacy' });

@@ -12,7 +12,7 @@ import { vengeanceReport } from './warlock';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from '../automation-v2/lifecycle';
 import {
-  applyV2Consequences, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
+  applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
   v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
 } from './mitigation-v2';
 
@@ -143,6 +143,13 @@ export interface MitigationOption {
  */
 export interface V2OptionHints {
   marksHp?: boolean;
+  /**
+   * Task L2c: the option keeps its own effect (`damageGate preserveOnHp`/`preserveOnDamage`, v1 `preserveEffect` and
+   * `preserveAfterIncomingDamage`): it is dropped with v1's reasons when no HP is marked or no damage is taken, and the effect's
+   * end names it in `unlessOption`.
+   */
+  preserveOnHp?: boolean;
+  preserveOnDamage?: boolean;
   quantityLimit?: number;
   quantityPrompt?: string;
   quantityCostSuffix?: string;
@@ -408,7 +415,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
     return name && s.includes(name) ? null : `Only on ${s.map((x) => SEVERITY_LABELS[SEVERITY_NAMES.indexOf(x)]).join(' or ')} damage`;
   });
   const negated = incoming > 0 && active.some((m) => m.option.negate);
-  drop(m => m.option.preserveAfterIncomingDamage && (incoming === 0 || negated)
+  drop(m => (m.option.preserveAfterIncomingDamage || m.option.preserveOnDamage) && (incoming === 0 || negated)
     ? 'No damage is being taken; the effect is already maintained' : null);
 
   // 3. Armor Slots.
@@ -448,7 +455,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   hp = Math.min(hp, remaining);
   drop((m) => m.option.when?.markingHp && hpBeforeReplace <= 0 ? 'Requires marking at least one HP' : null);
   drop(m => (m.option.clearStress || m.option.marksHp) && hp <= 0 ? 'Requires marking at least one HP' : null);
-  drop(m => m.option.preserveEffect && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
+  drop(m => (m.option.preserveEffect || m.option.preserveOnHp) && hp <= 0 ? 'No HP will be marked; the effect is already maintained' : null);
   drop(m => m.option.patronDice === 'vengeance' && hp <= 0 ? 'Requires marking at least one HP' : null);
   drop(m => m.option.finalSevere && (negated || final < 3) ? 'Only when taking Severe damage' : null);
   drop(m => m.option.when?.avoidsAll && !(armorUsed > 0 && !negated && hpBeforeReplace === 0 && hp === 0)
@@ -571,7 +578,10 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   c.stress.on = Math.min(c.stress.slots, c.stress.on + (r.costs.stress ?? 0));
   c.hope.on = Math.max(0, c.hope.on - (r.costs.hope ?? 0));
   if (r.hp > 0) for (const effect of c.effects) {
-    if (effect.endOnMarkedHp && r.applied.some(m => m.option.preserveEffect === effect.name))
+    if (effect.endOnMarkedHp && r.applied.some(m => m.option.preserveEffect === effect.name)
+        // Task L2c: a v2 effect kept by its own option gets the same receipt, which the host's hp.marked of the saved change
+        // reads (HostEffectLifecycle), as v1's WitchEffects.normalize reads v1's.
+        || r.applied.some(m => m.option.preserveOnHp && m.v2?.source?.key === `effect:${effect.id}`))
       effect.hpMaintenance = (effect.hpMaintenance ?? 0) + 1;
   }
   c.effects = c.effects.filter(e => !(e.stance && ((!r.negated && r.final >= 3) || c.hp.on >= c.hp.slots))
@@ -583,31 +593,43 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     && !(isTransformationEffect(e) && c.hp.on >= c.hp.slots)
     && !(!r.negated && r.final >= 3 && e.endOnSourceSevere && !e.sourceActorId));
   // Task G3a: the v2 effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
+  // Task L2c: the applied options of v2 effects that keep their effect (`presentation.optionId`) are the events' option tags, as
+  // a roll's selected options are for its events, so an end naming one in `unlessOption` keeps the effect.
+  const rollTags = r.applied.flatMap(m => m.v2?.source?.kind === 'effect' && m.v2.rule?.presentation?.optionId !== undefined
+    ? [`option:${m.v2.source.key}:${m.v2.rule.presentation.optionId}`] : []);
   const lifecycle = [
     endEffects(c, { event: 'damage.after', data: { damage: { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final,
-      markedHp: hpMarked, type } } }),
+      markedHp: hpMarked, type, armorMarked: armor } }, rollTags }),
     // v1's count: the HP the damage itself marked, not HP an option's cost marked.
-    ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked, damage: true, stress: r.costs.stress ?? 0 } } })] : [],
+    ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked, damage: true, stress: r.costs.stress ?? 0 } }, rollTags })] : [],
   ];
   syncEffectDependencies(c);
   for (const [res, n] of Object.entries(r.costs)) {
     if (!['hp', 'stress', 'hope', 'armor'].includes(res)) c.resources![res] = Math.max(0, (c.resources![res] ?? 0) - n);
   }
   const notes: string[] = [];
-  for (const card of activeCards(c)) for (const reward of card.automation?.conditionalDamageRewards ?? []) {
-    if (!loadoutDomainMatches(c, reward.loadoutDomain) || r.hp < reward.minHp || hpMarked < 1
-        || reward.noArmorMarked && armor > 0) continue;
-    if (reward.gainHope) {
-      const gained = Math.min(reward.gainHope, Math.max(0, c.hope.slots - c.hope.on));
-      c.hope.on += gained;
-      notes.push(`${card.name}: gained ${gained} Hope.`);
+  // Task L2c: a v2 card's damage.after rules (v1 `conditionalDamageRewards`) apply here, in card order, as v1's rewards.
+  const afterDamage = { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final, markedHp: hpMarked, type, armorMarked: armor };
+  for (const card of activeCards(c)) {
+    if (isV2Automation(card.automation)) {
+      notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
+      continue;
     }
-    if (reward.clearArmor) {
-      const cleared = Math.min(reward.clearArmor, c.armorTrack.on);
-      c.armorTrack.on -= cleared;
-      notes.push(`${card.name}: cleared ${cleared} Armor Slot${cleared === 1 ? '' : 's'}.`);
-      const overflow = armorOverflowHope(c, reward.clearArmor, cleared);
-      if (overflow) notes.push(overflow);
+    for (const reward of card.automation?.conditionalDamageRewards ?? []) {
+      if (!loadoutDomainMatches(c, reward.loadoutDomain) || r.hp < reward.minHp || hpMarked < 1
+          || reward.noArmorMarked && armor > 0) continue;
+      if (reward.gainHope) {
+        const gained = Math.min(reward.gainHope, Math.max(0, c.hope.slots - c.hope.on));
+        c.hope.on += gained;
+        notes.push(`${card.name}: gained ${gained} Hope.`);
+      }
+      if (reward.clearArmor) {
+        const cleared = Math.min(reward.clearArmor, c.armorTrack.on);
+        c.armorTrack.on -= cleared;
+        notes.push(`${card.name}: cleared ${cleared} Armor Slot${cleared === 1 ? '' : 's'}.`);
+        const overflow = armorOverflowHope(c, reward.clearArmor, cleared);
+        if (overflow) notes.push(overflow);
+      }
     }
   }
   for (const m of r.applied) {

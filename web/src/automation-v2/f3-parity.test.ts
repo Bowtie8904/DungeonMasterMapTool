@@ -202,11 +202,10 @@ describe('F3 maintained entries', () => {
     expect(rule(convert(unshakable.automation, 'ancestries'), 'action-use').steps.map(step => step.type)).toEqual(['roll', 'branch']);
   });
 
-  it('moves the Guardian advance trigger into Unstoppable, except for the mitigation another task owns', () => {
+  it('moves the Guardian advance trigger into Unstoppable, whose mitigation converts too since L2c', () => {
     const guardian = entries('classes.json').find(item => JSON.stringify(item).includes('advanceEffect'))!;
     const feature = guardian.features!.find(item => JSON.stringify(item.automation).includes('advanceEffect'))!;
-    const message = reason(() => convert(feature.automation));
-    expect(message).toContain('mitigation');
-    expect(message).not.toContain('advanceEffect');
+    expect(reason(() => convert(feature.automation))).toBe('');
+    expect(JSON.stringify(convert(feature.automation))).toContain('"mitigation-physical"');
   });
 });

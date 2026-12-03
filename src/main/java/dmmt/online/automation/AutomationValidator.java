@@ -36,9 +36,14 @@ final class AutomationValidator {
     private static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion");
+            "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion",
+            "unarmoredBase");
     /** Task J2: the context message of a misplaced companion declaration. */
     static final String COMPANION_CONTEXT = "companion and companionTraining must be directly in an unconditional passive rule";
+    /** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
+    static final String UNARMORED_CONTEXT = "unarmoredBase must be directly in an unconditional passive rule of a domain card, not of an effect";
+    /** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
+    static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card, not from an effect";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
     static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
@@ -134,6 +139,8 @@ final class AutomationValidator {
     }
 
     private final String category;
+    /** Task L2c: the depth of effect automation being validated (an effect's damage.after rules and unarmored base never run). */
+    private int effectDepth;
     private final Map<String, Located> templates = new LinkedHashMap<>();
     private final List<String> own = new ArrayList<>();
     private final Map<String, Size> sizes = new HashMap<>();
@@ -179,7 +186,10 @@ final class AutomationValidator {
         return switch (event) {
             case "rest.started", "rest.completed" -> object("rest", object("kind", STRING));
             case "rest.move" -> object("rest", object("kind", STRING, "move", STRING));
-            case "damage.before", "damage.after" -> object("damage", damageScope());
+            case "damage.before" -> object("damage", damageScope());
+            // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 noArmorMarked).
+            case "damage.after" -> object("damage", object("amount", NUMBER, "severity", NUMBER, "markedHp", NUMBER, "type", STRING,
+                    "armorMarked", NUMBER));
             case "damage.dealt" -> object("damage", object("amount", NUMBER, "type", STRING));
             // Task G3a: damage application versus any other saved sheet change, with the Stress that change marked.
             case "hp.marked" -> object("marked", object("count", NUMBER, "damage", BOOLEAN, "stress", NUMBER));
@@ -381,10 +391,10 @@ final class AutomationValidator {
                             "Token light and movement markers require an unconditional passive rule");
                 if ("counterMax".equals(kind) && present(rule, "condition"))
                     throw reject((singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j, "context", COUNTER_MAX_CONTEXT);
-                if ("companion".equals(kind) || "companionTraining".equals(kind)) {
+                if ("companion".equals(kind) || "companionTraining".equals(kind) || "unarmoredBase".equals(kind)) {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                     if (!"passive".equals(type(rule.get("trigger"))) || present(rule, "condition"))
-                        throw reject(at, "context", COMPANION_CONTEXT);
+                        throw reject(at, "context", "unarmoredBase".equals(kind) ? UNARMORED_CONTEXT : COMPANION_CONTEXT);
                     if (!companionSteps.add(kind)) throw reject(at, "duplicate", "A source declares at most one " + kind + " step");
                 }
                 if (("helpExperiences".equals(kind) || "helpEvasion".equals(kind)) && present(rule, "condition"))
@@ -584,6 +594,8 @@ final class AutomationValidator {
             if ((activation || defaultOn) && !"damage.before".equals(event) && !"rest.started".equals(event))
                 throw reject(path + "/trigger/" + (activation ? "activation" : "defaultOn"), "trigger",
                         "Activation only applies to damage.before and rest.started choices");
+            if ("damage.after".equals(event) && (!"domain-cards".equals(category) || effectDepth > 0))
+                throw reject(path + "/trigger/event", "context", DAMAGE_AFTER_CONTEXT);
             if (defaultOn && !"optional".equals(text(trigger, "activation")))
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional choices");
         }
@@ -605,8 +617,10 @@ final class AutomationValidator {
         if (present(presentation, "confirm") && !userInvoked(trigger))
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
         boolean option = false;
+        // Task L2c: a damage.before rule (a mitigation option) may carry optionId only: the option that keeps its effect (unlessOption).
+        boolean damageOption = "event".equals(triggerType) && "damage.before".equals(text(trigger, "event"));
         for (String field : List.of("selectionGroup", "optionValue", "optionDice", "mergeRollModifier", "optionId", "optionOwnUses"))
-            option |= present(presentation, field);
+            option |= present(presentation, field) && !("optionId".equals(field) && damageOption);
         if (option && (!"roll".equals(triggerType) || !"before".equals(text(trigger, "phase"))))
             throw reject(path + "/presentation/selectionGroup", "presentation", "Selection groups apply only to before-roll options");
         if (presentation != null && Js.truthy(presentation.get("optionOwnUses")) && !Js.truthy(presentation.get("optionId")))
@@ -786,10 +800,13 @@ final class AutomationValidator {
         List<JsonNode> ends = list(effect, "ends");
         for (int i = 0; i < ends.size(); i++) {
             JsonNode end = ends.get(i);
-            // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules.
+            // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules; task L2c: on the damage events
+            // of its holder (damage.after, hp.marked) also one of its own damage.before rules (a mitigation option applied with the damage).
             String unless = text(end, "unlessOption");
+            boolean damageEnd = "damage.after".equals(text(end, "event")) || "hp.marked".equals(text(end, "event"));
             if (unless != null && list(effect.path("automation"), "rules").stream().noneMatch(rule ->
-                    "roll".equals(type(rule.get("trigger"))) && "before".equals(text(rule.get("trigger"), "phase"))
+                    ("roll".equals(type(rule.get("trigger"))) && "before".equals(text(rule.get("trigger"), "phase"))
+                            || damageEnd && "event".equals(type(rule.get("trigger"))) && "damage.before".equals(text(rule.get("trigger"), "event")))
                             && unless.equals(text(rule.path("presentation"), "optionId"))))
                 throw reject(path + "/ends/" + i + "/unlessOption", "reference", "The effect has no before-roll option \"" + unless + "\"");
             // Task K2: the only event of the applying actor is its host damage notification (damage.after of a Severe or worse
@@ -821,8 +838,14 @@ final class AutomationValidator {
             if (builtIn != null && present(condition, "iconId") && !builtIn[1].equals(text(condition, "iconId")))
                 throw reject(path + "/onlineCondition/iconId", "effect", "The \"" + id + "\" token condition uses the icon \"" + builtIn[1] + "\"");
         }
-        Declarations declared = Js.truthy(effect.get("automation"))
-                ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        Declarations declared;
+        effectDepth++;
+        try {
+            declared = Js.truthy(effect.get("automation"))
+                    ? automation(effect.get("automation"), path + "/automation", false, bindings, null) : new Declarations();
+        } finally {
+            effectDepth--;
+        }
         // Task J1: each feature the effect grants is a nested source with its own automation.
         List<JsonNode> features = list(effect, "features");
         for (int i = 0; i < features.size(); i++)
@@ -1473,6 +1496,15 @@ final class AutomationValidator {
                 }
                 case "companionTraining" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger()))) throw reject(at, "context", COMPANION_CONTEXT);
+                }
+                case "unarmoredBase" -> {
+                    if (!topLevel || !"passive".equals(type(context.trigger())) || !"domain-cards".equals(category) || effectDepth > 0)
+                        throw reject(at, "context", UNARMORED_CONTEXT);
+                    for (String tier : Js.keys(step.get("thresholdsByTier"))) {
+                        JsonNode pair = step.get("thresholdsByTier").get(tier);
+                        if (pair.get(0).doubleValue() > pair.get(1).doubleValue())
+                            throw reject(Js.pointer(at + "/thresholdsByTier", tier), "bounds", "The Major threshold cannot exceed the Severe threshold");
+                    }
                 }
                 case "companionIntercept" -> {
                     for (int k = 0; k < i; k++)

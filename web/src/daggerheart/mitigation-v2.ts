@@ -5,7 +5,7 @@
 
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
-import { noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
+import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
 import { formatText } from './texts';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { counterUses, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
@@ -190,6 +190,9 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
         case 'finalSevere': option.finalSevere = true; break;
         case 'noArmorSlot': option.insteadOfArmor = true; break;
         case 'marksHp': option.marksHp = true; break;
+        // Task L2c: the option keeps its effect (v1 `preserveEffect`, `preserveAfterIncomingDamage`).
+        case 'preserveOnHp': option.preserveOnHp = true; break;
+        case 'preserveOnDamage': option.preserveOnDamage = true; break;
       }
       return;
     }
@@ -244,8 +247,9 @@ function consequenceProblem(step: Step): string | undefined {
     case 'change': {
       const track = 'track' in step.resource ? step.resource.track : undefined;
       const ok = step.target === undefined && (track === undefined ? 'resource' in step.resource && step.operation !== 'set' && step.operation !== 'mark'
-        : track === 'hope' ? step.operation === 'gain' && step.amount !== 'all' : track === 'stress' && step.operation === 'clear');
-      return ok ? undefined : 'the damage resolution can only gain Hope or clear Stress of the character, or gain or clear a pool the source declares';
+        : track === 'hope' ? step.operation === 'gain' && step.amount !== 'all'
+          : (track === 'stress' || track === 'armor') && step.operation === 'clear');
+      return ok ? undefined : 'the damage resolution can only gain Hope or clear Stress or Armor Slots of the character, or gain or clear a pool the source declares';
     }
     case 'roll': case 'report': return undefined;
     case 'forEach': return step.steps.length || step.collect === undefined || step.as === undefined
@@ -274,7 +278,9 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
   faces?: readonly number[];
   /** The amount the player chose for the option's `requestAmount` (1 without one) and the dialog's recovery selection. */
   quantity?: number;
-  recovery?: string }
+  recovery?: string;
+  /** Task L2c: in a `damage.after` rule, the Armor Slots the damage and its costs marked. */
+  armorMarked?: number }
 
 /**
  * Task L2a: applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
@@ -301,7 +307,10 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
     return scope;
   };
   const changed = () => { scope = undefined; };
-  const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type } };
+  const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type,
+    ...damage.armorMarked !== undefined && { armorMarked: damage.armorMarked } } };
+  // Task L2c: the Overflowing lines of Armor clears, after the rule's own lines (v1 reported them after the clear's line).
+  const overflow: (string | null)[] = [];
   const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${label}: ${result.diagnostic.message}`);
   const num = (value: NumberValue, path: string): number => numberAt(current(), { source, rule }, value, path, event.damage, results);
   let rolls = 0;
@@ -359,6 +368,12 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           if (step.resource.track === 'hope') {
             actual = Math.min(requested as number, Math.max(0, c.hope.slots - c.hope.on));
             c.hope.on += actual;
+          } else if (step.resource.track === 'armor') {
+            // Task L2c: v1's Armor clear (Valor-Touched): at most the marked slots; the equipped armor's Overflowing (v1
+            // `overflowHope`) gains Hope when the clear asks for more, as every v1 Armor clear does.
+            actual = requested === 'all' ? c.armorTrack.on : Math.min(requested, c.armorTrack.on);
+            c.armorTrack.on -= actual;
+            overflow.push(armorOverflowHope(c, requested === 'all' ? actual : requested, actual));
           } else {
             actual = requested === 'all' ? c.stress.on : Math.min(requested, c.stress.on);
             c.stress.on -= actual;
@@ -425,6 +440,47 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
     }
   });
   run(rule.steps, `${pointer(v2)}/steps`);
+  return [...lines, ...overflow.filter((line): line is string => line !== null)];
+}
+
+/**
+ * Task L2c: applies the `damage.after` rules of a v2 loadout card after the damage (v1 `conditionalDamageRewards`, applied by
+ * `applyDamage` in card order after the costs): each automatic rule whose condition holds against the resolved damage
+ * (`event.damage {amount, severity, markedHp, type, armorMarked}`, as the effect lifecycle's damage.after) applies its steps as
+ * mitigation consequences do (`applyV2Consequences`). A rule that cannot be applied (a value or condition that cannot be evaluated,
+ * a step the resolution cannot apply) changes nothing and adds a line naming the problem, so it is never dropped silently.
+ */
+export function applyV2DamageRules(c: CharacterSheet, automation: Automation, name: string,
+  damage: { amount: number; severity: number; markedHp: number; type: DamageEvent['type']; armorMarked: number }, roll: DiceRoll): string[] {
+  const rules = automation.rules.filter(rule => rule.trigger.type === 'event' && rule.trigger.event === 'damage.after');
+  if (!rules.length) return [];
+  const lines: string[] = [];
+  for (const rule of rules) {
+    const scope = v2Scope(c);
+    const source = scope.byAutomation.get(automation);
+    if (!source) {
+      lines.push(`${name}: this automation v2 source cannot run, so its damage rules were not applied.`);
+      return lines;
+    }
+    if (source.inactive) return lines;
+    const unreadable = rule.trigger.type === 'event' && rule.trigger.activation === 'optional' ? 'an optional damage.after rule is not offered'
+      : rule.steps.map(consequenceProblem).find(problem => problem !== undefined);
+    const holds = unreadable ? undefined : ruleCondition(scope.ctx, source, rule, { damage: { ...damage } });
+    if (unreadable || holds && !holds.ok) {
+      lines.push(`${name}: ${rule.label ?? rule.id} was not applied (${unreadable ?? (holds as { diagnostic: { message: string } }).diagnostic.message}).`);
+      continue;
+    }
+    if (!holds!.value) continue;
+    const applied: AppliedDamage = { ...damage };
+    try {
+      // Applied to a copy first, so a step that fails changes nothing.
+      applyV2Consequences(structuredClone(c), { source, rule }, applied, () => 1);
+    } catch (error) {
+      lines.push(`${name}: ${rule.label ?? rule.id} was not applied (${(error as Error).message}).`);
+      continue;
+    }
+    lines.push(...applyV2Consequences(c, { source, rule }, applied, roll));
+  }
   return lines;
 }
 

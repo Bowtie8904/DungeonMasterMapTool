@@ -1455,6 +1455,29 @@
      ]
     }
    },
+   "endure-all-bulwark": {
+    "/automation": {
+     "armorFullEffect": {
+      "name": "Last Bastion",
+      "kind": "buff",
+      "until": "scene",
+      "text": "Resistance to all damage until the end of the scene.",
+      "mitigation": [
+       {
+        "id": "bastion",
+        "label": "Last Bastion",
+        "passive": true,
+        "halve": true,
+        "texts": {
+         "name": "Last Bastion",
+         "option": "Resistance to all damage until end of scene"
+        },
+        "description": "When you mark your final Armor Slot."
+       }
+      ]
+     }
+    }
+   },
    "failsafe-brigandine": {
     "/automation": {
      "rollTriggers": [
@@ -3891,6 +3914,110 @@
      ]
     }
    },
+   "druid-warden-of-the-elements-mastery": {
+    "/features/name=Elemental Dominion/automation": {
+     "grantsFeatures": [
+      "Elemental Dominion: Fire",
+      "Elemental Dominion: Earth",
+      "Elemental Dominion: Water",
+      "Elemental Dominion: Air"
+     ],
+     "groupGrantedFeatures": true
+    },
+    "/features/name=Elemental Dominion: Fire/automation": {
+     "channelBenefit": {
+      "element": "Fire",
+      "effect": {
+       "name": "Elemental Dominion: Fire",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Fire",
+       "text": "+1 Proficiency for attacks and spells that deal damage.",
+       "damage": {
+        "extraDice": 1,
+        "dropLowest": 0,
+        "proficiencyOnly": true
+       }
+      }
+     }
+    },
+    "/features/name=Elemental Dominion: Earth/automation": {
+     "channelBenefit": {
+      "element": "Earth",
+      "effect": {
+       "name": "Elemental Dominion: Earth",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Earth",
+       "mitigation": [
+        {
+         "id": "earth",
+         "label": "Elemental Dominion: Earth",
+         "when": {
+          "markingHp": true
+         },
+         "hp": -1,
+         "markedHpOnly": true,
+         "roll": {
+          "count": "hp",
+          "sides": 6,
+          "success": 6,
+          "each": true
+         },
+         "texts": {
+          "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
+         },
+         "description": "Only while Channeling Earth."
+        }
+       ]
+      }
+     }
+    },
+    "/features/name=Elemental Dominion: Water/automation": {
+     "channelBenefit": {
+      "element": "Water",
+      "effect": {
+       "name": "Elemental Dominion: Water",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Water",
+       "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable."
+      }
+     },
+     "actions": [
+      {
+       "id": "vulnerable",
+       "label": "Make attacker Vulnerable",
+       "texts": {
+        "button": "Make attacker Vulnerable",
+        "chatButton": "Make attacker Vulnerable",
+        "roll": "Make attacker Vulnerable"
+       },
+       "requiresEffect": "Elemental Dominion: Water",
+       "cost": {
+        "stress": 1
+       },
+       "report": {
+        "text": "The attacker is temporarily Vulnerable."
+       }
+      }
+     ]
+    },
+    "/features/name=Elemental Dominion: Air/automation": {
+     "channelBenefit": {
+      "element": "Air",
+      "effect": {
+       "name": "Elemental Dominion: Air",
+       "kind": "buff",
+       "requiresEffect": "Channeling: Air",
+       "text": "You can fly.",
+       "modifiers": [
+        {
+         "stat": "evasion",
+         "value": 1
+        }
+       ]
+      }
+     }
+    }
+   },
    "druid-warden-of-the-elements-specialization": {
     "/features/name=Elemental Aura/automation": {
      "grantsFeatures": [
@@ -3996,6 +4123,113 @@
         "dice": "1d8",
         "label": "Elemental Aura: Air - damage reduction"
        }
+      }
+     ]
+    }
+   },
+   "guardian": {
+    "/features/name=Frontline Tank/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Clear 2 Armor Slots",
+       "texts": {
+        "button": "Clear 2 Armor Slots",
+        "chatButton": "Clear 2 Armor Slots",
+        "roll": "Clear 2 Armor Slots"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "armor",
+         "amount": 2
+        }
+       ],
+       "cost": {
+        "hope": 3
+       }
+      }
+     ]
+    },
+    "/features/name=Unstoppable/automation": {
+     "effectCounters": [
+      {
+       "label": "Unstoppable Die",
+       "effect": "Unstoppable"
+      }
+     ],
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Unstoppable",
+       "texts": {
+        "button": "Unstoppable",
+        "chatButton": "Unstoppable",
+        "roll": "Unstoppable"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Unstoppable",
+          "kind": "buff",
+          "until": "scene",
+          "counter": {
+           "value": 1,
+           "max": 4,
+           "maxByLevel": {
+            "5": 6
+           }
+          },
+          "text": "Add the current Unstoppable Die value to damage and reduce physical damage severity by one threshold. You cannot be Restrained or Vulnerable. Advance the die after a damage roll deals at least 1 HP; the buff ends on overflow or at scene end.",
+          "rollOptions": [
+           {
+            "id": "damage",
+            "label": "Unstoppable Die",
+            "roll": "damage",
+            "effectValue": true,
+            "defaultOn": true,
+            "texts": {
+             "option": "Add the Unstoppable Die to damage"
+            }
+           }
+          ],
+          "mitigation": [
+           {
+            "id": "physical",
+            "label": "Unstoppable",
+            "defaultOn": true,
+            "description": "Magic damage is unaffected.",
+            "when": {
+             "type": "physical"
+            },
+            "severity": 1,
+            "texts": {
+             "option": "Reduce physical damage by one threshold"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "advance",
+       "label": "Unstoppable: dealt HP - increase die",
+       "texts": {
+        "chatButton": "Unstoppable: dealt HP - increase die"
+       },
+       "on": "damage",
+       "requiresEffect": "Unstoppable",
+       "advanceEffect": "Unstoppable",
+       "usesSource": false,
+       "description": "Use only after this damage roll dealt at least 1 HP to a target."
       }
      ]
     }
@@ -6465,6 +6699,91 @@
      ]
     }
    },
+   "witch-moon-foundation": {
+    "/features/name=Night’s Glamour/automation": {
+     "actions": [
+      {
+       "id": "roll",
+       "label": "Night's Glamour (13)",
+       "texts": {
+        "button": "Night's Glamour (13)",
+        "chatButton": "Night's Glamour (13)",
+        "roll": "Night's Glamour (13)"
+       },
+       "actionRoll": {
+        "trait": "spellcast",
+        "difficulty": 13
+       }
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "glamour",
+       "label": "Become Glamoured",
+       "texts": {
+        "chatButton": "Become Glamoured"
+       },
+       "on": "feat:Night’s Glamour",
+       "when": "success",
+       "difficulty": 13,
+       "automatic": true,
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Night's Glamour",
+          "kind": "buff",
+          "until": "manual",
+          "endOnMarkedHp": true,
+          "endOnDealtDamage": true,
+          "text": "Advantage on rolls leveraging your illusory appearance. Adversaries within Close range must mark Stress to attack you. Mark Stress to maintain this Glamour when you mark HP or deal damage; otherwise it drops.",
+          "rollOptions": [
+           {
+            "id": "appearance",
+            "label": "Glamour: leverage your appearance",
+            "roll": "trait",
+            "advantage": "advantage",
+            "description": "Only when your illusory appearance helps.",
+            "texts": {
+             "option": "Advantage when leveraging your illusory appearance"
+            }
+           },
+           {
+            "id": "maintain",
+            "label": "Maintain Glamour when dealing damage",
+            "roll": "damage",
+            "cost": {
+             "stress": 1
+            },
+            "preserveEffect": "Night's Glamour",
+            "texts": {
+             "option": "Maintain your Glamour when dealing damage"
+            }
+           }
+          ],
+          "mitigation": [
+           {
+            "id": "maintain",
+            "label": "Maintain Glamour",
+            "when": {
+             "markingHp": true
+            },
+            "cost": {
+             "stress": 1
+            },
+            "preserveEffect": "Night's Glamour",
+            "texts": {
+             "option": "Maintain your Glamour when marking Hit Points"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "witch-moon-specialization": {
     "/features/name=Moonbeam/automation": {
      "uses": {
@@ -7844,6 +8163,51 @@
          }
         }
        ]
+      }
+     ]
+    }
+   },
+   "circle-of-the-void": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Create the void",
+       "texts": {
+        "button": "Create the void",
+        "chatButton": "Create the void",
+        "roll": "Create the void",
+        "reportTitle": "{source} - Create the void"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Circle of the Void",
+          "kind": "buff",
+          "until": "scene",
+          "text": "No magic can be cast inside the void (up to Far range), and creatures within it are immune to magic damage. Remove this effect when the void ends.",
+          "mitigation": [
+           {
+            "id": "void",
+            "label": "Inside the Circle of the Void",
+            "description": "Remove this effect when the void ends.",
+            "defaultOn": true,
+            "when": {
+             "type": "magic"
+            },
+            "negate": true,
+            "texts": {
+             "option": "Immune to magic damage inside the void"
+            }
+           }
+          ]
+         }
+        }
+       ],
+       "cost": {
+        "stress": 1
+       }
       }
      ]
     }
@@ -10437,6 +10801,56 @@
      ]
     }
    },
+   "pastries-of-warmth": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "warmth_pastries",
+       "label": "Pastries left in the basket",
+       "initial": 4,
+       "max": 4
+      }
+     ],
+     "actions": [
+      {
+       "id": "eat",
+       "label": "Eat a pastry",
+       "texts": {
+        "button": "Eat a pastry",
+        "chatButton": "Eat a pastry",
+        "roll": "Eat a pastry",
+        "reportTitle": "{source} - Eat a pastry"
+       },
+       "portions": "warmth_pastries",
+       "cost": {
+        "warmth_pastries": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Pastry Warmth",
+          "kind": "buff",
+          "until": "rest",
+          "text": "You don’t take damage or mark Stress from exposure to cold until your next rest.",
+          "mitigation": [
+           {
+            "id": "cold",
+            "label": "Pastry Warmth: cold exposure",
+            "description": "Until your next rest.",
+            "negate": true,
+            "texts": {
+             "option": "No damage from exposure to cold"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "phantom-fern-shoots": {
     "/automation": {
      "actions": [
@@ -11828,6 +12242,44 @@
      ]
     }
    },
+   "vial-of-featherfall": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Drink",
+       "texts": {
+        "button": "Drink",
+        "chatButton": "Drink",
+        "roll": "Drink",
+        "reportTitle": "{source} - Drink"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Featherfall",
+          "kind": "buff",
+          "until": "manual",
+          "text": "Ignore damage from falling for the next 10 minutes.",
+          "mitigation": [
+           {
+            "id": "fall",
+            "label": "Featherfall: falling damage",
+            "description": "For the next 10 minutes.",
+            "negate": true,
+            "texts": {
+             "option": "Ignore damage from falling"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "vial-of-moondrip": {
     "/automation": {
      "actions": [
@@ -12380,6 +12832,32 @@
      ]
     }
    },
+   "bare-bones": {
+    "/automation": {
+     "unarmoredBase": {
+      "score": 3,
+      "trait": "Strength",
+      "thresholdsByTier": {
+       "1": [
+        9,
+        19
+       ],
+       "2": [
+        11,
+        24
+       ],
+       "3": [
+        13,
+        31
+       ],
+       "4": [
+        15,
+        38
+       ]
+      }
+     }
+    }
+   },
    "battle-cry": {
     "/automation": {
      "uses": {
@@ -12640,6 +13118,30 @@
          "amount": 1
         }
        ]
+      }
+     ]
+    }
+   },
+   "blood-touched": {
+    "/automation": {
+     "conditionalModifiers": [
+      {
+       "stat": "evasion",
+       "markedHpDivisor": 3,
+       "loadoutDomain": {
+        "domain": "Blood",
+        "min": 4
+       }
+      }
+     ],
+     "conditionalDamageRewards": [
+      {
+       "minHp": 2,
+       "gainHope": 1,
+       "loadoutDomain": {
+        "domain": "Blood",
+        "min": 4
+       }
       }
      ]
     }
@@ -13134,6 +13636,54 @@
        "cost": {
         "hope": 1
        }
+      }
+     ]
+    }
+   },
+   "book-of-yarrow": {
+    "/spells/name=Timejammer/automation": {
+     "spellcastDifficulty": 18
+    },
+    "/spells/name=Magic Immunity/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Magic Immunity",
+       "texts": {
+        "button": "Magic Immunity",
+        "chatButton": "Magic Immunity",
+        "roll": "Magic Immunity",
+        "reportTitle": "{source} - Magic Immunity"
+       },
+       "cost": {
+        "hope": 5
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Magic Immunity",
+          "kind": "buff",
+          "until": "rest",
+          "text": "Immune to magic damage until your next rest.",
+          "mitigation": [
+           {
+            "id": "immune",
+            "label": "Magic Immunity",
+            "passive": true,
+            "when": {
+             "type": "magic"
+            },
+            "negate": true,
+            "texts": {
+             "option": "Immune to magic damage"
+            },
+            "description": "Until your next rest."
+           }
+          ]
+         }
+        }
+       ]
       }
      ]
     }
@@ -13675,6 +14225,80 @@
        "usesSource": false,
        "requiresEffect": "Confusing Aura",
        "layerRoll": "aura-layers"
+      }
+     ]
+    }
+   },
+   "conjure-swarm": {
+    "/automation": {},
+    "/spells/name=Tekaira Armored Beetles/automation": {
+     "actions": [
+      {
+       "id": "beetles",
+       "label": "Conjure Tekaira Armored Beetles",
+       "texts": {
+        "button": "Conjure beetles",
+        "chatButton": "Conjure Tekaira Armored Beetles",
+        "roll": "Conjure Tekaira Armored Beetles",
+        "reportTitle": "{source} - Conjure Tekaira Armored Beetles"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Tekaira Armored Beetles",
+          "kind": "buff",
+          "until": "manual",
+          "endAfterIncomingDamage": true,
+          "text": "Reduce the next damage severity by one; spend a Hope to retain the beetles.",
+          "mitigation": [
+           {
+            "id": "reduce",
+            "label": "Tekaira Armored Beetles",
+            "passive": true,
+            "severity": 1,
+            "texts": {
+             "option": "Reduce the next damage severity by one"
+            }
+           },
+           {
+            "id": "keep",
+            "label": "Keep the beetles",
+            "cost": {
+             "hope": 1
+            },
+            "requiresEffect": "Tekaira Armored Beetles",
+            "preserveAfterIncomingDamage": "Tekaira Armored Beetles",
+            "texts": {
+             "name": "Tekaira Armored Beetles",
+             "option": "Keep the beetles for later"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "/spells/name=Fire Flies/automation": {
+     "conditionalRollTriggers": [
+      {
+       "id": "damage",
+       "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+       "on": "card:Fire Flies",
+       "successIfKnown": true,
+       "cost": {
+        "hope": 1
+       },
+       "damage": {
+        "dice": "2d8+3",
+        "type": "magic",
+        "fixed": true
+       }
       }
      ]
     }
@@ -14703,6 +15327,53 @@
        "stat": "thresholds",
        "value": 2,
        "requiresArmor": true
+      }
+     ]
+    }
+   },
+   "frenzy": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "conditionalActions": [
+      {
+       "id": "use",
+       "label": "Frenzy",
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Frenzied",
+          "kind": "buff",
+          "until": "manual",
+          "text": "End this effect when no adversaries remain in sight.",
+          "modifiers": [
+           {
+            "roll": "damage",
+            "value": 10
+           },
+           {
+            "stat": "severeThreshold",
+            "value": 8
+           }
+          ],
+          "mitigation": [
+           {
+            "id": "frenzied",
+            "label": "Frenzied: can't use Armor Slots",
+            "passive": true,
+            "armorBlocked": true,
+            "texts": {
+             "option": "Can't mark Armor Slots"
+            },
+            "description": "Ends when no adversaries remain in sight."
+           }
+          ]
+         }
+        }
+       ]
       }
      ]
     }
@@ -17300,6 +17971,50 @@
      ]
     }
    },
+   "specter-of-the-dark": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "use",
+       "label": "Specter of the Dark",
+       "texts": {
+        "button": "Specter of the Dark",
+        "chatButton": "Specter of the Dark",
+        "roll": "Specter of the Dark"
+       },
+       "cost": {
+        "stress": 1
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Specter of the Dark",
+          "kind": "buff",
+          "until": "manual",
+          "text": "End this effect when you make an action roll targeting another creature.",
+          "mitigation": [
+           {
+            "id": "immune",
+            "label": "Specter of the Dark",
+            "passive": true,
+            "when": {
+             "type": "physical"
+            },
+            "negate": true,
+            "texts": {
+             "option": "Immune to physical damage while spectral"
+            },
+            "description": "Ends when you make an action roll targeting another creature."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "spellcharge": {
     "/automation": {
      "resources": [
@@ -18257,6 +18972,31 @@
        "saveArmor": 1,
        "texts": {
         "option": "Roll d6s equal to your Proficiency; any 6 reduces severity by one threshold"
+       }
+      }
+     ]
+    }
+   },
+   "valor-touched": {
+    "/automation": {
+     "conditionalModifiers": [
+      {
+       "stat": "armorScore",
+       "value": 1,
+       "loadoutDomain": {
+        "domain": "Valor",
+        "min": 4
+       }
+      }
+     ],
+     "conditionalDamageRewards": [
+      {
+       "minHp": 1,
+       "noArmorMarked": true,
+       "clearArmor": 1,
+       "loadoutDomain": {
+        "domain": "Valor",
+        "min": 4
        }
       }
      ]
@@ -20711,6 +21451,53 @@
      ]
     }
    },
+   "soulweave-cloak": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Become Incorporeal",
+       "texts": {
+        "button": "Become Incorporeal",
+        "chatButton": "Become Incorporeal",
+        "roll": "Become Incorporeal",
+        "reportTitle": "{source} - Become Incorporeal"
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Incorporeal (Soulweave Cloak)",
+          "kind": "buff",
+          "until": "scene",
+          "text": "Move through physical objects and resist physical damage until you end the condition or the scene ends. Other incorporeal creatures have advantage on attacks against you.",
+          "mitigation": [
+           {
+            "id": "incorporeal",
+            "label": "Incorporeal: physical resistance",
+            "passive": true,
+            "when": {
+             "type": "physical"
+            },
+            "halve": true,
+            "texts": {
+             "name": "Soulweave Cloak",
+             "option": "Resist physical damage while incorporeal"
+            },
+            "description": "Until you end the condition or the scene ends."
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "spirit-seeker": {
     "/automation": {
      "actions": [
@@ -20935,6 +21722,93 @@
         "trait": "Presence",
         "reaction": true,
         "difficulty": 14
+       }
+      }
+     ]
+    }
+   },
+   "two-faced-aegis-brooch": {
+    "/automation": {
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Flip the coin",
+       "texts": {
+        "button": "Flip the coin",
+        "chatButton": "Flip the coin",
+        "roll": "Flip the coin",
+        "reportTitle": "{source} - Flip the coin"
+       },
+       "table": {
+        "dice": "1d2",
+        "outcomes": [
+         {
+          "min": 1,
+          "text": "Heads: immune to the next physical damage you take.",
+          "steps": [
+           {
+            "op": "effect",
+            "effect": {
+             "name": "Aegis: Physical Immunity",
+             "kind": "buff",
+             "until": "manual",
+             "text": "Immune to the next physical damage you take.",
+             "mitigation": [
+              {
+               "id": "aegis",
+               "label": "Two-Faced Aegis Brooch",
+               "passive": true,
+               "when": {
+                "type": "physical"
+               },
+               "negate": true,
+               "endEffect": "Aegis: Physical Immunity",
+               "texts": {
+                "name": "Two-Faced Aegis Brooch",
+                "option": "Immune to the next physical damage"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         },
+         {
+          "min": 2,
+          "text": "Tails: immune to the next magic damage you take.",
+          "steps": [
+           {
+            "op": "effect",
+            "effect": {
+             "name": "Aegis: Magic Immunity",
+             "kind": "buff",
+             "until": "manual",
+             "text": "Immune to the next magic damage you take.",
+             "mitigation": [
+              {
+               "id": "aegis",
+               "label": "Two-Faced Aegis Brooch",
+               "passive": true,
+               "when": {
+                "type": "magic"
+               },
+               "negate": true,
+               "endEffect": "Aegis: Magic Immunity",
+               "texts": {
+                "name": "Two-Faced Aegis Brooch",
+                "option": "Immune to the next magic damage"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        ]
        }
       }
      ]

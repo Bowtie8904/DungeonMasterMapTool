@@ -235,8 +235,11 @@ describe('v1 inventory vocabulary', () => {
     // the Automation containers (L2c), taken early so the converted options reach the catalogs. Task L2a: stored rolls and
     // effect-coupled options (every MitigationRoll field; endEffectIfNoHp, preserveEffect, preserveAfterIncomingDamage, storeRoll
     // and storeHalvedDamage stay open with named blockers).
+    // Task L2c: entry-level mitigation (an effect's options, the unarmored base, damage rewards) and effect preservation.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'L').map(([key]) => key).sort()).toEqual([
       'Automation.conditionalMitigation', 'Automation.mitigation',
+      'Automation.conditionalDamageRewards', 'Automation.unarmoredBase', 'EffectDef.mitigation',
+      'MitigationOption.preserveAfterIncomingDamage', 'MitigationOption.preserveEffect',
       ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
         'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
         'severity', 'texts', 'thresholds', 'uses', 'when',

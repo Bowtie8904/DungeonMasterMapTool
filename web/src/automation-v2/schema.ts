@@ -284,7 +284,7 @@ export const DAMAGE_ADJUSTMENTS = ['reduce', 'halve', 'double', 'negate', 'thres
  * stage-dependent `MitigationOption` gates). See "Incoming damage and mitigation (L1)" in the schema reference.
  */
 export const DAMAGE_GATES = ['severity', 'armorMarked', 'lastArmor', 'lastHp', 'markingHp', 'minMarkedHp', 'avoidsAll',
-  'finalSevere', 'noArmorSlot', 'marksHp'] as const;
+  'finalSevere', 'noArmorSlot', 'marksHp', 'preserveOnHp', 'preserveOnDamage'] as const;
 export const DAMAGE_SEVERITIES = ['minor', 'major', 'severe', 'massive'] as const;
 export const DUALITY_OPERATIONS = ['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
   'disadvantageDie', 'replaceDie', 'extraDie', 'bonus', 'swap', 'reroll', 'repeat', 'helperDie'] as const;
@@ -341,6 +341,12 @@ export type Step =
       dice: string[]; ranges: string[]; options: CompanionOptionDef[] }
   /** Task J2: extra companion training picks this source grants (v1 `companionTraining`). A declaration like `companion`. */
   | { type: 'companionTraining'; count: number }
+  /**
+   * Task L2c: without equipped armor, the base Armor Score (`score` plus the `trait`) and the base Major and Severe thresholds of
+   * the character's tier (v1 `unarmoredBase`, Bare Bones); the code-owned stat derivation reads the first active loadout card that
+   * declares one. A tier without thresholds gives no base. Directly in an unconditional passive rule of a domain card, at most one.
+   */
+  | { type: 'unarmoredBase'; score: number; trait: Trait; thresholdsByTier: Partial<Record<'1' | '2' | '3' | '4', [number, number]>> }
   /**
    * Task J2: in a `damage.before` rule, the option is the companion taking the hit: on apply the companion marks one Stress, or
    * with `armored` the option's own cost (the owner's Armor Slot) replaces that Stress. At most one per rule.

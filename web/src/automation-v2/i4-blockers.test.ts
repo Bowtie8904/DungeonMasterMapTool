@@ -62,8 +62,9 @@ describe('I4 blockers', () => {
     // I8 converted hopeReward; the pool's session reset (ResourceDef.session, L2) still holds the foundation.
     ['classes.json', 'warrior-call-of-the-slayer-foundation', 'session', 'L2'],
     ['classes.json', 'warrior-call-of-the-slayer-mastery', 'partyDowntime', 'K'],
-    // Task J1 converted the Beastform rows and K1 Help an Ally; the Armored Sentry form's Armored Shell mitigation effect (L) stays.
-    ['classes.json', 'druid', 'mitigation', 'L'],
+    // Task J1 converted the Beastform rows and K1 Help an Ally; L2c the Armored Sentry form's Retracted Shell mitigation effect.
+    // Cannonball's featureAction (G3, an effect-granted feature's action inside a Beastform) stays.
+    ['classes.json', 'druid', 'featureAction', 'G3'],
   ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {
     const raw = JSON.parse(v1CatalogText(file)) as Row;
     const { legacy } = loadCatalogSources({ ...raw, entries: [entryOf(file, id)] });

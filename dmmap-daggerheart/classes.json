@@ -5479,87 +5479,176 @@
      "text": "Make a **Spellcast Roll (13)** to *Glamour* yourself in a bewitching facade. While *Glamoured*, you have advantage on rolls that leverage your illusory appearance. Additionally, adversaries within Close range must mark a Stress to attack you.\nUnless you **mark a Stress** to maintain your *Glamour*, it drops when you mark a Hit Point or deal damage.",
      "type": "subclass",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "roll",
+        "id": "action-roll",
         "label": "Night's Glamour (13)",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "requestRoll",
+          "action": "roll",
+          "trait": "spellcast",
+          "difficulty": 13,
+          "as": "actionRoll"
+         }
+        ],
         "texts": {
          "button": "Night's Glamour (13)",
          "chatButton": "Night's Glamour (13)",
          "roll": "Night's Glamour (13)"
-        },
-        "actionRoll": {
-         "trait": "spellcast",
-         "difficulty": 13
         }
-       }
-      ],
-      "rollTriggers": [
+       },
        {
-        "id": "glamour",
+        "id": "trigger-glamour",
         "label": "Become Glamoured",
+        "trigger": {
+         "type": "roll",
+         "phase": "after",
+         "on": "source:feat:Night’s Glamour",
+         "activation": "automatic",
+         "audience": "self",
+         "scope": "any"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Night's Glamour",
+           "name": "Night's Glamour",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Advantage on rolls leveraging your illusory appearance. Adversaries within Close range must mark Stress to attack you. Mark Stress to maintain this Glamour when you mark HP or deal damage; otherwise it drops.",
+           "ends": [
+            {
+             "event": "hp.marked",
+             "when": {
+              "expr": "event.marked.damage || event.marked.stress == 0"
+             },
+             "unlessOption": "maintain"
+            },
+            {
+             "event": "damage.dealt",
+             "unlessOption": "maintain"
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "option-appearance",
+              "label": "Glamour: leverage your appearance",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "trait",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "dualityDice",
+                "operation": "advantage"
+               }
+              ],
+              "description": "Only when your illusory appearance helps.",
+              "texts": {
+               "option": "Advantage when leveraging your illusory appearance"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "appearance"
+              }
+             },
+             {
+              "id": "option-maintain",
+              "label": "Maintain Glamour when dealing damage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "spend",
+                "resource": {
+                 "track": "stress"
+                },
+                "amount": 1
+               }
+              ],
+              "texts": {
+               "option": "Maintain your Glamour when dealing damage"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "maintain"
+              }
+             },
+             {
+              "id": "mitigation-maintain",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional"
+              },
+              "label": "Maintain Glamour",
+              "steps": [
+               {
+                "type": "spend",
+                "resource": {
+                 "track": "stress"
+                },
+                "amount": 1
+               },
+               {
+                "type": "damageGate",
+                "gate": "markingHp"
+               },
+               {
+                "type": "damageGate",
+                "gate": "preserveOnHp"
+               }
+              ],
+              "texts": {
+               "option": "Maintain your Glamour when marking Hit Points"
+              },
+              "presentation": {
+               "optionId": "maintain"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "chatButton": "Become Glamoured"
         },
-        "on": "feat:Night’s Glamour",
-        "when": "success",
-        "difficulty": 13,
-        "automatic": true,
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Night's Glamour",
-           "kind": "buff",
-           "until": "manual",
-           "endOnMarkedHp": true,
-           "endOnDealtDamage": true,
-           "text": "Advantage on rolls leveraging your illusory appearance. Adversaries within Close range must mark Stress to attack you. Mark Stress to maintain this Glamour when you mark HP or deal damage; otherwise it drops.",
-           "rollOptions": [
-            {
-             "id": "appearance",
-             "label": "Glamour: leverage your appearance",
-             "roll": "trait",
-             "advantage": "advantage",
-             "description": "Only when your illusory appearance helps.",
-             "texts": {
-              "option": "Advantage when leveraging your illusory appearance"
-             }
-            },
-            {
-             "id": "maintain",
-             "label": "Maintain Glamour when dealing damage",
-             "roll": "damage",
-             "cost": {
-              "stress": 1
-             },
-             "preserveEffect": "Night's Glamour",
-             "texts": {
-              "option": "Maintain your Glamour when dealing damage"
-             }
-            }
-           ],
-           "mitigation": [
-            {
-             "id": "maintain",
-             "label": "Maintain Glamour",
-             "when": {
-              "markingHp": true
-             },
-             "cost": {
-              "stress": 1
-             },
-             "preserveEffect": "Night's Glamour",
-             "texts": {
-              "option": "Maintain your Glamour when marking Hit Points"
-             }
-            }
-           ]
-          }
-         }
-        ]
+        "condition": {
+         "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+        }
        }
-      ]
+      ],
+      "presentation": {
+       "hideProseControls": true
+      }
      }
     }
    ]
@@ -10438,13 +10527,16 @@
      "text": "You further embody your element. While *Channeling*, you gain the following benefit:",
      "type": "subclass",
      "automation": {
-      "grantsFeatures": [
-       "Elemental Dominion: Fire",
-       "Elemental Dominion: Earth",
-       "Elemental Dominion: Water",
-       "Elemental Dominion: Air"
-      ],
-      "groupGrantedFeatures": true
+      "rules": [],
+      "presentation": {
+       "grantsFeatures": [
+        "Elemental Dominion: Fire",
+        "Elemental Dominion: Earth",
+        "Elemental Dominion: Water",
+        "Elemental Dominion: Air"
+       ],
+       "groupGrantedFeatures": true
+      }
      }
     },
     {
@@ -10452,20 +10544,52 @@
      "text": "While Channeling Fire, gain +1 Proficiency for attacks and spells that deal damage.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "Fire",
-       "effect": {
-        "name": "Elemental Dominion: Fire",
-        "kind": "buff",
-        "requiresEffect": "Channeling: Fire",
-        "text": "+1 Proficiency for attacks and spells that deal damage.",
-        "damage": {
-         "extraDice": 1,
-         "dropLowest": 0,
-         "proficiencyOnly": true
-        }
+      "rules": [
+       {
+        "id": "channel-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"channel:Fire\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Dominion: Fire",
+           "name": "Elemental Dominion: Fire",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "+1 Proficiency for attacks and spells that deal damage.",
+           "automation": {
+            "rules": [
+             {
+              "id": "damage-rules",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "damageRules",
+                "extraDice": 1,
+                "dropLowest": 0,
+                "proficiencyOnly": true
+               }
+              ]
+             }
+            ]
+           },
+           "while": {
+            "expr": "hasEffectTag(\"channel:Fire\")"
+           }
+          }
+         }
+        ]
        }
-      }
+      ]
      }
     },
     {
@@ -10473,35 +10597,72 @@
      "text": "While Channeling Earth, when you would mark HP, roll a d6 per HP. Each 6 reduces HP marked by 1.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "Earth",
-       "effect": {
-        "name": "Elemental Dominion: Earth",
-        "kind": "buff",
-        "requiresEffect": "Channeling: Earth",
-        "mitigation": [
+      "rules": [
+       {
+        "id": "channel-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"channel:Earth\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
          {
-          "id": "earth",
-          "label": "Elemental Dominion: Earth",
-          "when": {
-           "markingHp": true
-          },
-          "hp": -1,
-          "markedHpOnly": true,
-          "roll": {
-           "count": "hp",
-           "sides": 6,
-           "success": 6,
-           "each": true
-          },
-          "texts": {
-           "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
-          },
-          "description": "Only while Channeling Earth."
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Dominion: Earth",
+           "name": "Elemental Dominion: Earth",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "mitigation-earth",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional"
+              },
+              "label": "Elemental Dominion: Earth",
+              "steps": [
+               {
+                "type": "damageGate",
+                "gate": "markingHp"
+               },
+               {
+                "type": "damageDice",
+                "dice": {
+                 "count": {
+                  "expr": "event.damage.markedHp"
+                 },
+                 "sides": 6
+                },
+                "success": 6,
+                "each": true
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "markedHp",
+                "amount": -1
+               }
+              ],
+              "description": "Only while Channeling Earth.",
+              "texts": {
+               "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
+              }
+             }
+            ]
+           },
+           "while": {
+            "expr": "hasEffectTag(\"channel:Earth\")"
+           }
+          }
          }
         ]
        }
-      }
+      ]
      }
     },
     {
@@ -10509,30 +10670,75 @@
      "text": "While Channeling Water, when an attack against you succeeds, mark a Stress to make the attacker temporarily Vulnerable.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "Water",
-       "effect": {
-        "name": "Elemental Dominion: Water",
-        "kind": "buff",
-        "requiresEffect": "Channeling: Water",
-        "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable."
-       }
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "vulnerable",
+        "id": "channel-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"channel:Water\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Dominion: Water",
+           "name": "Elemental Dominion: Water",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Mark a Stress when hit to make the attacker temporarily Vulnerable.",
+           "while": {
+            "expr": "hasEffectTag(\"channel:Water\")"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "action-vulnerable",
         "label": "Make attacker Vulnerable",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Elemental Dominion: Water\")"
+          },
+          "unavailable": "Required effect is not active"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "let",
+          "as": "reportAmount",
+          "value": 0
+         },
+         {
+          "type": "report",
+          "text": "The attacker is temporarily Vulnerable.",
+          "values": {
+           "amount": {
+            "expr": "max(0, results.reportAmount)"
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Make attacker Vulnerable",
          "chatButton": "Make attacker Vulnerable",
          "roll": "Make attacker Vulnerable"
-        },
-        "requiresEffect": "Elemental Dominion: Water",
-        "cost": {
-         "stress": 1
-        },
-        "report": {
-         "text": "The attacker is temporarily Vulnerable."
         }
        }
       ]
@@ -10543,21 +10749,51 @@
      "text": "While Channeling Air, gain +1 Evasion and you can fly.",
      "type": "subclass",
      "automation": {
-      "channelBenefit": {
-       "element": "Air",
-       "effect": {
-        "name": "Elemental Dominion: Air",
-        "kind": "buff",
-        "requiresEffect": "Channeling: Air",
-        "text": "You can fly.",
-        "modifiers": [
+      "rules": [
+       {
+        "id": "channel-benefit",
+        "trigger": {
+         "type": "watch",
+         "condition": {
+          "expr": "hasEffectTag(\"channel:Air\")"
+         },
+         "edge": "enter"
+        },
+        "steps": [
          {
-          "stat": "evasion",
-          "value": 1
+          "type": "applyEffect",
+          "effect": {
+           "key": "Elemental Dominion: Air",
+           "name": "Elemental Dominion: Air",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "You can fly.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           },
+           "while": {
+            "expr": "hasEffectTag(\"channel:Air\")"
+           }
+          }
          }
         ]
        }
-      }
+      ]
      }
     }
    ]
@@ -14993,24 +15229,36 @@
      "text": "**Spend 3 Hope** to clear 2 Armor Slots.",
      "type": "hope",
      "automation": {
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Clear 2 Armor Slots",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 3
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "armor"
+          },
+          "amount": 2
+         }
+        ],
         "texts": {
          "button": "Clear 2 Armor Slots",
          "chatButton": "Clear 2 Armor Slots",
          "roll": "Clear 2 Armor Slots"
-        },
-        "steps": [
-         {
-          "op": "clear",
-          "resource": "armor",
-          "amount": 2
-         }
-        ],
-        "cost": {
-         "hope": 3
         }
        }
       ]
@@ -15021,86 +15269,208 @@
      "text": "Once per long rest, you can become *Unstoppable*. You gain an Unstoppable Die. At level 1, your Unstoppable Die is a **d4**. Place it on your character sheet in the space provided, starting with the 1 value facing up. After you make a damage roll that deals 1 or more Hit Points to a target, increase the Unstoppable Die value by one. When the die’s value would exceed its maximum value or when the scene ends, remove the die and drop out of *Unstoppable*. At level 5, your Unstoppable Die increases to a **d6**.\nWhile *Unstoppable*, you gain the following benefits:\n\n- You reduce the severity of physical damage by one threshold (Severe to Major, Major to Minor, Minor to None).\n\n- You add the current value of the Unstoppable Die to your damage roll.\n\n- You can’t be *Restrained* or *Vulnerable*.",
      "type": "class",
      "automation": {
-      "effectCounters": [
+      "rules": [
        {
-        "label": "Unstoppable Die",
-        "effect": "Unstoppable"
-       }
-      ],
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
-      "actions": [
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "source",
+          "max": 1,
+          "per": "longRest"
+         }
+        ]
+       },
        {
-        "id": "use",
+        "id": "action-use",
         "label": "Unstoppable",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "source"
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Unstoppable",
+           "name": "Unstoppable",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Add the current Unstoppable Die value to damage and reduce physical damage severity by one threshold. You cannot be Restrained or Vulnerable. Advance the die after a damage roll deals at least 1 HP; the buff ends on overflow or at scene end.",
+           "automation": {
+            "rules": [
+             {
+              "id": "effect-counter",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "state",
+                "id": "counter",
+                "valueType": "number",
+                "initial": 1,
+                "max": {
+                 "expr": "actor.level >= 5 ? 6 : (4)"
+                }
+               }
+              ]
+             },
+             {
+              "id": "option-damage",
+              "label": "Unstoppable Die",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "state.counter"
+                }
+               }
+              ],
+              "texts": {
+               "option": "Add the Unstoppable Die to damage"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "damage"
+              }
+             },
+             {
+              "id": "trigger-advance",
+              "label": "Unstoppable: dealt HP - increase die",
+              "trigger": {
+               "type": "roll",
+               "phase": "after",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "let",
+                "as": "advanced",
+                "value": {
+                 "expr": "state.counter + 1"
+                }
+               },
+               {
+                "type": "branch",
+                "condition": {
+                 "expr": "results.advanced > (actor.level >= 5 ? 6 : (4))"
+                },
+                "then": [
+                 {
+                  "type": "removeEffect",
+                  "key": "Unstoppable"
+                 },
+                 {
+                  "type": "report",
+                  "text": "Ended Unstoppable (die exceeded d{max}).",
+                  "values": {
+                   "max": {
+                    "expr": "actor.level >= 5 ? 6 : (4)"
+                   }
+                  }
+                 }
+                ],
+                "else": [
+                 {
+                  "type": "setState",
+                  "state": "counter",
+                  "value": {
+                   "expr": "results.advanced"
+                  }
+                 },
+                 {
+                  "type": "report",
+                  "text": "Unstoppable die increased to {value} (d{max}).",
+                  "values": {
+                   "value": {
+                    "expr": "results.advanced"
+                   },
+                   "max": {
+                    "expr": "actor.level >= 5 ? 6 : (4)"
+                   }
+                  }
+                 }
+                ]
+               }
+              ],
+              "description": "Use only after this damage roll dealt at least 1 HP to a target.",
+              "texts": {
+               "chatButton": "Unstoppable: dealt HP - increase die"
+              },
+              "condition": {
+               "expr": "(hasEffect(\"Unstoppable\"))"
+              }
+             },
+             {
+              "id": "mitigation-physical",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional",
+               "defaultOn": true
+              },
+              "label": "Unstoppable",
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.damage.type == \"physical\""
+                },
+                "unavailable": "Physical damage only"
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "severity",
+                "amount": 1
+               }
+              ],
+              "description": "Magic damage is unaffected.",
+              "texts": {
+               "option": "Reduce physical damage by one threshold"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ],
         "texts": {
          "button": "Unstoppable",
          "chatButton": "Unstoppable",
          "roll": "Unstoppable"
-        },
-        "steps": [
-         {
-          "op": "effect",
-          "effect": {
-           "name": "Unstoppable",
-           "kind": "buff",
-           "until": "scene",
-           "counter": {
-            "value": 1,
-            "max": 4,
-            "maxByLevel": {
-             "5": 6
-            }
-           },
-           "text": "Add the current Unstoppable Die value to damage and reduce physical damage severity by one threshold. You cannot be Restrained or Vulnerable. Advance the die after a damage roll deals at least 1 HP; the buff ends on overflow or at scene end.",
-           "rollOptions": [
-            {
-             "id": "damage",
-             "label": "Unstoppable Die",
-             "roll": "damage",
-             "effectValue": true,
-             "defaultOn": true,
-             "texts": {
-              "option": "Add the Unstoppable Die to damage"
-             }
-            }
-           ],
-           "mitigation": [
-            {
-             "id": "physical",
-             "label": "Unstoppable",
-             "defaultOn": true,
-             "description": "Magic damage is unaffected.",
-             "when": {
-              "type": "physical"
-             },
-             "severity": 1,
-             "texts": {
-              "option": "Reduce physical damage by one threshold"
-             }
-            }
-           ]
-          }
-         }
-        ]
+        }
        }
       ],
-      "rollTriggers": [
-       {
-        "id": "advance",
-        "label": "Unstoppable: dealt HP - increase die",
-        "texts": {
-         "chatButton": "Unstoppable: dealt HP - increase die"
-        },
-        "on": "damage",
-        "requiresEffect": "Unstoppable",
-        "advanceEffect": "Unstoppable",
-        "usesSource": false,
-        "description": "Use only after this damage roll dealt at least 1 HP to a target."
-       }
-      ]
+      "presentation": {
+       "effectCounters": [
+        {
+         "label": "Unstoppable Die",
+         "effect": "Unstoppable"
+        }
+       ]
+      }
      }
     }
    ]

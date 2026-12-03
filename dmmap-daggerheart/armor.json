@@ -2736,25 +2736,75 @@
     "text": "When you mark your final Armor Slot, gain resistance to all damage until the end of the scene."
    },
    "automation": {
-    "armorFullEffect": {
-     "name": "Last Bastion",
-     "kind": "buff",
-     "until": "scene",
-     "text": "Resistance to all damage until the end of the scene.",
-     "mitigation": [
-      {
-       "id": "bastion",
-       "label": "Last Bastion",
-       "passive": true,
-       "halve": true,
-       "texts": {
-        "name": "Last Bastion",
-        "option": "Resistance to all damage until end of scene"
+    "rules": [
+     {
+      "id": "armor-full-enter",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
        },
-       "description": "When you mark your final Armor Slot."
-      }
-     ]
-    }
+       "edge": "enter"
+      },
+      "condition": {
+       "expr": "!hasEffect(\"Last Bastion\")"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Last Bastion",
+         "name": "Last Bastion",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "stack",
+         "text": "Resistance to all damage until the end of the scene.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-bastion",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Last Bastion",
+            "steps": [
+             {
+              "type": "adjustDamage",
+              "operation": "halve"
+             }
+            ],
+            "description": "When you mark your final Armor Slot.",
+            "texts": {
+             "name": "Last Bastion",
+             "option": "Resistance to all damage until end of scene"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "armor-full-exit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "equipped(\"armor\", source.id)"
+       },
+       "edge": "exit"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Last Bastion",
+        "fromSource": true
+       }
+      ]
+     }
+    ]
    }
   },
   {

@@ -2402,44 +2402,75 @@
    "rarity": "Rare",
    "text": "Mark a Stress to create a void that extends up to Far range. No magic can be cast inside the void, and creatures within the void are immune to magic damage.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Create the void",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Circle of the Void",
+         "name": "Circle of the Void",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "No magic can be cast inside the void (up to Far range), and creatures within it are immune to magic damage. Remove this effect when the void ends.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-void",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional",
+             "defaultOn": true
+            },
+            "label": "Inside the Circle of the Void",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"magic\""
+              },
+              "unavailable": "Magic damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "negate"
+             }
+            ],
+            "description": "Remove this effect when the void ends.",
+            "texts": {
+             "option": "Immune to magic damage inside the void"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Create the void",
        "chatButton": "Create the void",
        "roll": "Create the void",
        "reportTitle": "{source} - Create the void"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Circle of the Void",
-         "kind": "buff",
-         "until": "scene",
-         "text": "No magic can be cast inside the void (up to Far range), and creatures within it are immune to magic damage. Remove this effect when the void ends.",
-         "mitigation": [
-          {
-           "id": "void",
-           "label": "Inside the Circle of the Void",
-           "description": "Remove this effect when the void ends.",
-           "defaultOn": true,
-           "when": {
-            "type": "magic"
-           },
-           "negate": true,
-           "texts": {
-            "option": "Immune to magic damage inside the void"
-           }
-          }
-         ]
-        }
-       }
-      ],
-      "cost": {
-       "stress": 1
       }
      }
     ]
@@ -5818,50 +5849,100 @@
    "rarity": "Rare",
    "text": "A basket contains 4 pastries. When you consume a pastry, you don’t take damage or mark Stress from exposure to cold until your next rest.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "warmth_pastries",
-      "label": "Pastries left in the basket",
-      "initial": 4,
-      "max": 4
-     }
-    ],
-    "actions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "warmth_pastries",
+        "label": "Pastries left in the basket",
+        "initial": 4,
+        "pool": "warmth_pastries",
+        "max": 4
+       }
+      ]
+     },
      {
-      "id": "eat",
+      "id": "action-eat",
       "label": "Eat a pastry",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "warmth_pastries"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Pastry Warmth",
+         "name": "Pastry Warmth",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "You don’t take damage or mark Stress from exposure to cold until your next rest.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-cold",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Pastry Warmth: cold exposure",
+            "steps": [
+             {
+              "type": "adjustDamage",
+              "operation": "negate"
+             }
+            ],
+            "description": "Until your next rest.",
+            "texts": {
+             "option": "No damage from exposure to cold"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "resources[\"warmth_pastries\"] <= 0"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "resource": "warmth_pastries"
+          },
+          "operation": "set",
+          "amount": 4
+         },
+         {
+          "type": "consumeItem",
+          "amount": 1
+         }
+        ]
+       }
+      ],
       "texts": {
        "button": "Eat a pastry",
        "chatButton": "Eat a pastry",
        "roll": "Eat a pastry",
        "reportTitle": "{source} - Eat a pastry"
-      },
-      "portions": "warmth_pastries",
-      "cost": {
-       "warmth_pastries": 1
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Pastry Warmth",
-         "kind": "buff",
-         "until": "rest",
-         "text": "You don’t take damage or mark Stress from exposure to cold until your next rest.",
-         "mitigation": [
-          {
-           "id": "cold",
-           "label": "Pastry Warmth: cold exposure",
-           "description": "Until your next rest.",
-           "negate": true,
-           "texts": {
-            "option": "No damage from exposure to cold"
-           }
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -8015,38 +8096,61 @@
    "rarity": "Common",
    "text": "You can drink this potion to ignore damage from falling for the next 10 minutes.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Drink",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Featherfall",
+         "name": "Featherfall",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Ignore damage from falling for the next 10 minutes.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-fall",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Featherfall: falling damage",
+            "steps": [
+             {
+              "type": "adjustDamage",
+              "operation": "negate"
+             }
+            ],
+            "description": "For the next 10 minutes.",
+            "texts": {
+             "option": "Ignore damage from falling"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Drink",
        "chatButton": "Drink",
        "roll": "Drink",
        "reportTitle": "{source} - Drink"
-      },
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Featherfall",
-         "kind": "buff",
-         "until": "manual",
-         "text": "Ignore damage from falling for the next 10 minutes.",
-         "mitigation": [
-          {
-           "id": "fall",
-           "label": "Featherfall: falling damage",
-           "description": "For the next 10 minutes.",
-           "negate": true,
-           "texts": {
-            "option": "Ignore damage from falling"
-           }
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }

@@ -2,9 +2,8 @@
 // stance effect marker EffectDef.stance) from the real catalog entries. The v1 path is brawler.ts; the v2 path is the
 // converted source run by the generic runtime and reported by the generic surfaces, with the stance as the source's
 // `stance` mode.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation, convertV1Effect } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
@@ -18,17 +17,18 @@ import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Entry = { id: string; features: Array<{ name: string; automation: Automation }> };
-const foundation = (JSON.parse(readFileSync(fileURLToPath(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url)), 'utf8')) as
+// The archived v1 entry (task L2c rewrote the live entry as v2 once the Stable stance's mitigation converted).
+const foundation = (JSON.parse(v1CatalogText('classes')) as
   { entries: Entry[] }).entries.find(entry => entry.id === 'brawler-martial-artist-foundation')!;
 const catalogFeature = (name: string) => structuredClone(foundation.features.find(feature => feature.name === name)!.automation);
 
 /**
- * The real Stance Fighter stances and shift actions. Its roll triggers (`check`, F3), `grantsFeatures` (K) and the Stable
- * stance's mitigation (L) belong to other tasks, so this source keeps only the fields F2 converts.
+ * The real Stance Fighter stances and shift actions. Its roll triggers (`check`, F3) and `grantsFeatures` (K) belong to other
+ * tasks, so this source keeps only the fields F2 converts (the Stable stance's mitigation converts since L2c).
  */
 function stanceFighter(): Automation {
   const real = catalogFeature('Stance Fighter');
-  return { actions: real.actions, stances: real.stances!.filter(stance => !stance.effect.mitigation) };
+  return { actions: real.actions, stances: real.stances };
 }
 const focusFeature = (): Automation => catalogFeature('Focus');
 const v2 = (auto: Automation): Automation => convertV1Automation(structuredClone(auto), 'classes', '/automation') as unknown as Automation;
@@ -134,7 +134,7 @@ describe('F2 stance shift parity', () => {
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       return result.results.ends;
     };
-    const damage = (amount: number, severity: number) => ({ damage: { amount, severity, markedHp: severity, type: 'physical' } });
+    const damage = (amount: number, severity: number) => ({ damage: { amount, severity, markedHp: severity, type: 'physical', armorMarked: 0 } });
     expect(await probe(0, damage(14, 3))).toBe(true);
     expect(await probe(0, damage(30, 4))).toBe(true);
     expect(await probe(0, damage(8, 2))).toBe(false);
