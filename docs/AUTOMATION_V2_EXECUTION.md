@@ -280,7 +280,7 @@ Starts only when every other subtask is merged.
 
 | ID | Scope | Depends | Owned files | Model | Wave | Status |
 |---|---|---|---|---|---|---|
-| M1 | Per-source state map overflow: preserve prior state and report a problem, with boundary tests. Public runtime expression-evaluation API; replace D1's trial-run probe in `surfaces.ts`. | all except M | `automation-state.ts`, `evaluate.ts`, `surfaces.ts` | Sonnet | 15 | open |
+| M1 | Per-source state map overflow: preserve prior state and report a problem, with boundary tests. Public runtime expression-evaluation API; replace D1's trial-run probe in `surfaces.ts`. | all except M | `automation-state.ts`, `evaluate.ts`, `surfaces.ts` | Sonnet | 15 | merged |
 | M2 | Advance every maintained envelope to `version: 2`. Retire `engine.ts`, the browser legacy-source path, legacy state mirrors and bespoke views. Keep on-load conversion for external catalogs and saves; unconvertible sources fail visibly. | M1 | browser loaders, `engine.ts`, `*-view.ts` | Opus | 16 | open |
 | M3 | Remove Java v1 automation reads and the host legacy-source path. | M1 | host Java | Opus | 16 | open |
 | M4 | Update `DAGGERHEART_DATA.md`, user/Online Play docs and compatibility docs to the shipped format. | M2, M3 | docs | Sonnet | 17 | open |
