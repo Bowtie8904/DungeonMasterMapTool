@@ -436,13 +436,13 @@ describe('lossless v1 conversion boundaries', () => {
       .toEqual({ expr: '(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)' });
   });
 
-  it('keeps hidden-difficulty failure table-confirmed and does not award Hope through outcome conversion', () => {
+  it('keeps hidden-difficulty failure table-confirmed, hides it on known successes and does not award Hope through outcome conversion', () => {
     const result = loadCatalog(legacy({ rollTriggers: [
       { id: 'failure', label: 'Failure', on: 'action', when: 'failure' },
       { id: 'known', label: 'Known success', on: 'action', when: 'success' },
       { id: 'hope', label: 'Change outcome', on: 'action', when: 'fear', outcome: 'hope' },
     ] }));
-    expect(rules(result)[0].condition).toEqual({ expr: '(event.roll.kind != "damage")' });
+    expect(rules(result)[0].condition).toEqual({ expr: '(event.roll.kind != "damage") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))' });
     expect(rules(result)[1].condition).toEqual({ expr: '(event.roll.kind != "damage") && (event.roll.successKnown && (event.roll.critical || event.roll.success))' });
     expect(rules(result)[2].steps).toEqual([{ type: 'rollOutcome', outcome: 'hope' }]);
   });

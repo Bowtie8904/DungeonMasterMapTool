@@ -9387,7 +9387,8 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode rollSource(JsonNode msg) {
-        if (!msg.has("rollSource")) return null;
+        // The host's own roll breakdown writes an absent source as null, which a repeat of that roll sends back.
+        if (!msg.hasNonNull("rollSource")) return null;
         JsonNode source = msg.path("rollSource");
         if (!source.isObject()) throw new IllegalArgumentException("Invalid roll source description");
         ObjectNode out = MAPPER.createObjectNode();

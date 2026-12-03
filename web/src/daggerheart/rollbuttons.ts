@@ -235,8 +235,9 @@ export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: Ro
     expression: m.expression,
     kind: m.kind === 'duality' ? 'duality' : undefined,
     // A roll option's tag stays on its contribution (task G2e), so its after-roll rules still find its dice on the repeat.
-    contributions: m.breakdown?.map(({ label: name, expression, notes, rollSource, option }) => ({ label: name, expression, notes, rollSource,
-      ...option && { option } })),
+    // The host's breakdown names an absent source or note list as null; a request leaves them out (null is not a description).
+    contributions: m.breakdown?.map(({ label: name, expression, notes, rollSource, option }) => ({ label: name, expression,
+      ...notes && { notes }, ...rollSource && { rollSource }, ...option && { option } })),
     rollSource: m.rollSource,
     actorId: m.actorId,
     source: m.source,

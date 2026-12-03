@@ -1541,10 +1541,11 @@
         "trigger": {
          "type": "roll",
          "phase": "after",
-         "on": "duality",
+         "on": "source:experience",
          "activation": "optional",
          "audience": "self",
-         "scope": "any"
+         "scope": "any",
+         "section": "other"
         },
         "steps": [
          {
@@ -1572,7 +1573,7 @@
          "chatButton": "Adaptability: reroll"
         },
         "condition": {
-         "expr": "(event.roll.kind != \"damage\")"
+         "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
         }
        }
       ]

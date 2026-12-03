@@ -1668,6 +1668,9 @@ export function commitRollOptions(c: CharacterSheet, selected: AvailableRollOpti
   if (targets.includes('damage')) c.effects = c.effects.filter(e => !e.endOnDealtDamage || selected.some(s => s.option.preserveEffect === e.name));
 }
 
+/** Roll tag of a roll that used one of the character's own Experiences (not a companion's), read by `on: "experience"` triggers. */
+export const EXPERIENCE_ROLL_TAG = 'experience';
+
 export function experienceResource(selected: AvailableRollOption[], additional: readonly ExperienceCost[] = []): 'hope' | 'stress' {
   return selected.find(s => s.option.experience)?.option.experience?.resource ?? additional[0]?.resource ?? 'hope';
 }
@@ -2291,8 +2294,8 @@ function triggerApplies(c: CharacterSheet, t: RollTrigger, ctx: RollContext): bo
   if (t.weapon && t.weapon !== ctx.weapon) return false;
   if (t.weaponAttack && (!ctx.weapon || !ctx.source.split(',').includes('attack'))) return false;
   if (ctx.kind === 'damage' && t.when && t.when !== 'always') return false;
-  // Players never know the difficulty, so any roll may have failed (Hope rolls and criticals included).
-  const failed = true;
+  // Without a known difficulty any roll but a critical may have failed (Hope rolls included); the table confirms it.
+  const failed = ctx.hope !== ctx.fear && (ctx.difficulty === undefined || ctx.total < ctx.difficulty);
   switch (t.when ?? 'always') {
     case 'fear': return ctx.hope !== ctx.fear && (ctx.outcome ? ctx.outcome === 'fear' : ctx.fear > ctx.hope);
     case 'hopeOrCritical': return ctx.hope === ctx.fear || (ctx.outcome ? ctx.outcome === 'hope' : ctx.hope > ctx.fear);
