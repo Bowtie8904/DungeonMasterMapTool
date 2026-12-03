@@ -403,6 +403,25 @@ public final class PassiveStatFold {
         throw new IllegalArgumentException((name == null || name.isBlank() ? "A v2 source" : name) + ": " + unrunnable(automation));
     }
 
+    /**
+     * Task L2c ({@code ruleCondition} in runtime.ts): the condition of {@code rule} (true when it has none) of the v2 automation
+     * object {@code automation} of this fold's sheet, evaluated in its source's scope with {@code event} (a damage.after rule of a
+     * loadout card). Throws {@link EvaluationException} (or {@link IllegalArgumentException} when the source cannot run here).
+     */
+    public boolean eventCondition(JsonNode automation, JsonNode rule, Map<String, Object> event) {
+        JsonNode condition = rule.get("condition");
+        if (condition == null) return true;
+        Source source = prepare().byAutomation.get(automation);
+        if (source == null) throw new IllegalArgumentException("This automation v2 source cannot run on this sheet.");
+        Exec exec = new Exec(source);
+        exec.event = event;
+        try {
+            return exec.lifecycle(exec.frame(), condition, "");
+        } catch (Failure failure) {
+            throw new EvaluationException(failure.code, failure.detail);
+        }
+    }
+
     /** The runnable source instance key of the v2 automation object {@code automation} of this fold's sheet, or null. */
     public String sourceKey(JsonNode automation) {
         Source source = prepare().byAutomation.get(automation);

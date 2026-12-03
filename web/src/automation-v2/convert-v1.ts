@@ -286,7 +286,9 @@ class SourceConverter {
       'spellcastSuccessSteps', 'tokenLight', 'tokenLightSettings', 'unarmedWeapon', 'criticalMelee', 'hopeReward', 'actionBenefits', 'usesOverrides',
       'equipEffect', 'armorFullEffect', 'armorHalfEffect', 'armorFullHeldEffect', 'elementChoice', 'channelBenefit', 'entity',
       'mitigation', 'conditionalMitigation', 'companion', 'companionTraining', 'helpAllyDie', 'helpAllyEvasion', 'helpAllyExperience', 'beastforms', 'beastformFree',
-      'grantsFeatures', 'groupGrantedFeatures']);
+      'grantsFeatures', 'groupGrantedFeatures',
+      // Task L2c.
+      'unarmoredBase', 'conditionalDamageRewards']);
     const result: Automation = { rules: [] };
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -621,6 +623,9 @@ class SourceConverter {
     }
     if (input.actionBenefits !== undefined) this.actionBenefits(input.actionBenefits, `${path}/actionBenefits`);
     result.rules.push(...this.mitigations(input, path));
+    if (input.unarmoredBase !== undefined) result.rules.push(this.unarmoredBase(input.unarmoredBase, `${path}/unarmoredBase`));
+    if (input.conditionalDamageRewards !== undefined)
+      result.rules.push(...this.damageRewards(input.conditionalDamageRewards, `${path}/conditionalDamageRewards`));
     result.rules.push(...this.extraRules);
     this.claimStacking(result.rules, path);
     for (const [name, list] of this.advancing) for (const entry of list) if (!entry.consumed)
@@ -1073,6 +1078,77 @@ class SourceConverter {
     return rules;
   }
 
+  /**
+   * Task L2c: v1 `Automation.unarmoredBase` (Bare Bones), read only from an active loadout card (engine.ts `unarmoredBase`): without
+   * equipped armor, the first such card sets the base Armor Score (`score` plus the trait) and the base damage thresholds of the
+   * character's tier. It becomes the code-owned declaration `unarmoredBase` the stat derivation reads (browser `derivedStat`, host
+   * `BrowserStatRules`); a tier without thresholds gives no base, as in v1.
+   */
+  private unarmoredBase(value: unknown, path: string): Rule {
+    if (this.category !== 'domain-cards' || this.effectContext)
+      reject(path, 'v1-ambiguous', 'v1 reads unarmoredBase only from an active loadout card; remove it');
+    const input = object(value, path, ['score', 'trait', 'thresholdsByTier']);
+    const whole = (item: unknown, at: string) => {
+      const n = numeric(item, at);
+      if (!Number.isInteger(n) || n < -100 || n > 1000) reject(at, 'v1-bounds', 'Expected a whole number from -100 to 1000');
+      return n;
+    };
+    const thresholds: Record<string, [number, number]> = {};
+    for (const [tier, pair] of Object.entries(object(input.thresholdsByTier, `${path}/thresholdsByTier`))) {
+      const at = pointer(`${path}/thresholdsByTier`, tier);
+      if (!['1', '2', '3', '4'].includes(tier)) reject(at, 'v1-bounds', 'Thresholds are given for tiers 1 to 4');
+      const values = array(pair, at);
+      if (values.length !== 2) reject(at, 'v1-shape', 'Expected [major, severe]');
+      thresholds[tier] = [whole(values[0], `${at}/0`), whole(values[1], `${at}/1`)];
+      if (thresholds[tier][0] > thresholds[tier][1]) reject(at, 'v1-bounds', 'The Major threshold cannot exceed the Severe threshold');
+    }
+    if (!Object.keys(thresholds).length)
+      reject(`${path}/thresholdsByTier`, 'v1-ambiguous', 'An unarmored base without thresholds gives no base in v1; remove it');
+    return { id: 'unarmored-base', trigger: { type: 'passive' }, steps: [{ type: 'unarmoredBase',
+      score: whole(input.score, `${path}/score`), trait: oneOf(input.trait, TRAITS, `${path}/trait`), thresholdsByTier: thresholds }] };
+  }
+
+  /**
+   * Task L2c: v1 `Automation.conditionalDamageRewards` (Blood-Touched, Valor-Touched), read only from active loadout cards
+   * (damage.ts `applyDamage`, after the damage's costs and before the options' consequences). Each reward becomes an automatic
+   * `damage.after` rule the damage resolution applies there: its condition is v1's gate (the HP the damage marked at least
+   * `minHp` and at least 1, the loadout domain, and for `noArmorMarked` no Armor Slot marked by the damage or its costs,
+   * `event.damage.armorMarked`), its steps v1's Hope gain and Armor clear with their report lines.
+   */
+  private damageRewards(value: unknown, path: string): Rule[] {
+    if (this.category !== 'domain-cards' || this.effectContext)
+      reject(path, 'v1-ambiguous', 'v1 reads conditionalDamageRewards only from active loadout cards; remove them');
+    return array(value, path).map((item, i): Rule => {
+      const at = `${path}/${i}`;
+      const input = object(item, at, ['minHp', 'noArmorMarked', 'gainHope', 'clearArmor', 'loadoutDomain']);
+      const whole = (key: string) => {
+        const n = numeric(input[key], `${at}/${key}`);
+        if (!Number.isInteger(n) || n < 0 || n > 1000) reject(`${at}/${key}`, 'v1-bounds', `${key} must be a whole number from 0 to 1000`);
+        return n;
+      };
+      const conditions = [`event.damage.markedHp >= ${Math.max(1, whole('minHp'))}`];
+      if (input.loadoutDomain !== undefined) {
+        const domain = object(input.loadoutDomain, `${at}/loadoutDomain`, ['domain', 'min']);
+        const min = numeric(domain.min, `${at}/loadoutDomain/min`);
+        if (!Number.isInteger(min) || min < 0) reject(`${at}/loadoutDomain/min`, 'v1-bounds', 'Domain count must be a nonnegative integer');
+        conditions.push(`loadoutCount(${JSON.stringify(text(domain.domain, `${at}/loadoutDomain/domain`))}) >= ${min}`);
+      }
+      if (input.noArmorMarked !== undefined && flag(input.noArmorMarked, `${at}/noArmorMarked`)) conditions.push('event.damage.armorMarked == 0');
+      const steps: Step[] = [];
+      // v1 reports a gain or clear of a positive amount even when nothing changed ("gained 0 Hope").
+      const hope = input.gainHope === undefined ? 0 : whole('gainHope');
+      if (hope > 0) steps.push({ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: hope, as: 'hopeGained' },
+        { type: 'report', text: '{source}: gained {gained} Hope.', values: { gained: formula('results.hopeGained') } });
+      const armor = input.clearArmor === undefined ? 0 : whole('clearArmor');
+      if (armor > 0) steps.push({ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount: armor, as: 'armorCleared' },
+        { type: 'report', text: '{source}: cleared {cleared} Armor Slot{plural}.',
+          values: { cleared: formula('results.armorCleared'), plural: formula('results.armorCleared == 1 ? "" : "s"') } });
+      if (!steps.length) reject(at, 'v1-ambiguous', 'A damage reward without gainHope or clearArmor does nothing in v1; remove it');
+      return { id: `damage-reward-${i + 1}`, trigger: { type: 'event', event: 'damage.after' },
+        condition: formula(conditions.map(part => `(${part})`).join(' && ')), steps };
+    });
+  }
+
   /** v1 mitigation amounts (`value` in damage.ts): `@hp` is the HP the damage would mark, `@armorScore` the Armor Score. */
   private mitigationAmount(value: unknown, path: string): NumberValue {
     if (typeof value === 'string') {
@@ -1093,7 +1169,9 @@ class SourceConverter {
       'companionIntercept', 'companionArmored',
       // Task L2b.
       'report', 'reportRoll', 'hiddenRoll', 'protectionZone', 'destroyResourceOnMax', 'giveFear', 'clearStress', 'gainTokens',
-      'gainHope', 'markStress', 'loadoutDomain', 'patronDice', 'reflectHp', 'recoveryChoice', 'consumeItem', 'quantity']);
+      'gainHope', 'markStress', 'loadoutDomain', 'patronDice', 'reflectHp', 'recoveryChoice', 'consumeItem', 'quantity',
+      // Task L2c.
+      'preserveEffect', 'preserveAfterIncomingDamage']);
     const id = `mitigation-${identifier(input.id, `${path}/id`)}`;
     const isSet = (key: string, at = path, from: LegacyObject = input) => from[key] !== undefined && flag(from[key], `${at}/${key}`);
     const passive = isSet('passive');
@@ -1208,6 +1286,16 @@ class SourceConverter {
     if (isSet('avoidsAll', at, when)) steps.push({ type: 'damageGate', gate: 'avoidsAll' });
     if (isSet('finalSevere')) steps.push({ type: 'damageGate', gate: 'finalSevere' });
     if (isSet('insteadOfArmor')) steps.push({ type: 'damageGate', gate: 'noArmorSlot' });
+    // Task L2c: an option of an effect that keeps the effect when the damage would end it (v1 `preserveEffect` on its
+    // `endOnMarkedHp`, `preserveAfterIncomingDamage` on its `endAfterIncomingDamage`). The effect's end names the option in
+    // `unlessOption` (see `lifecycle`); the damage resolution drops the option with v1's reasons when nothing would end the effect.
+    for (const [field, gate] of [['preserveEffect', 'preserveOnHp'], ['preserveAfterIncomingDamage', 'preserveOnDamage']] as const) {
+      if (input[field] === undefined) continue;
+      if (!this.effectContext || text(input[field], `${path}/${field}`) !== this.effectContext.name)
+        reject(`${path}/${field}`, 'v1-unsupported', 'Only an option of the effect itself can preserve it; preserving another effect needs a cross-source lifecycle binding');
+      steps.push({ type: 'damageGate', gate });
+      rule.presentation = { optionId: identifier(input.id, `${path}/id`) };
+    }
     // Task L2b: v1 drops an option that clears Stress or rolls Patron Dice when the damage marks no HP (after replacements).
     // A zero amount is no option field at all in v1's checks (`clearStress` is read as a truth value).
     const clearStress = input.clearStress === undefined ? 0 : whole('clearStress', 0, 1000);
@@ -1618,7 +1706,7 @@ class SourceConverter {
       reject(pointer(path, field), 'v1-unsupported', `${field} is effect-instance data written when the effect is applied or edited, never authored; remove it`);
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
-      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', ...LIFECYCLE_FIELDS]);
+      'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     const effect: Effect = { key: name, name, kind: oneOf(input.kind, ['buff', 'debuff'], `${path}/kind`),
       duration: input.until === undefined ? 'manual' : oneOf(input.until, ['manual', ...WINDOWS], `${path}/until`),
@@ -1633,7 +1721,9 @@ class SourceConverter {
     if (input.text !== undefined) effect.text = text(input.text, `${path}/text`, true);
     const automation: LegacyObject = {};
     // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
-    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice', 'resources'] as const)
+    // Task L2c: the effect's mitigation options (v1 `EffectDef.mitigation`) become its own damage.before rules, which the damage
+    // dialog reads from the held instance's automation (availableMitigations), as v1 read the instance's `mitigation`.
+    for (const key of ['modifiers', 'rollOptions', 'rollTriggers', 'actions', 'damage', 'damageTypeChoice', 'resources', 'mitigation'] as const)
       if (input[key] !== undefined) automation[key] = input[key];
     const multiTarget = input.deathrun !== undefined && flag(input.deathrun, `${path}/deathrun`)
       ? this.deathrunRun(input, automation, path, name) : undefined;
@@ -2046,17 +2136,33 @@ class SourceConverter {
     });
     if (preserving.length > 1)
       reject(preserving[1].at, 'v1-ambiguous', 'v2 keeps an effect on dealt damage by one of its options; keep one preserving option');
+    // Task L2c: the mitigation options of the effect that keep it when the damage would end it (v1 `preserveEffect` keeps an
+    // `endOnMarkedHp` effect, `preserveAfterIncomingDamage` an `endAfterIncomingDamage` one); `mitigation` checks the name.
+    const keeping = (field: 'preserveEffect' | 'preserveAfterIncomingDamage', end: 'endOnMarkedHp' | 'endAfterIncomingDamage') => {
+      const found = (Array.isArray(input.mitigation) ? input.mitigation : []).flatMap((option, i) => {
+        if (!isObject(option) || option[field] === undefined) return [];
+        const at = `${path}/mitigation/${i}/${field}`;
+        if (input[end] === undefined || !flag(input[end], `${path}/${end}`))
+          reject(at, 'v1-ambiguous', `v1 reads a mitigation option's ${field} only for an effect with ${end}; remove it`);
+        return [{ id: identifier(option.id, `${path}/mitigation/${i}/id`), at }];
+      });
+      if (found.length > 1) reject(found[1].at, 'v1-ambiguous', `v2 keeps an effect by one of its options; keep one option with ${field}`);
+      return found[0]?.id;
+    };
+    const keepOnHp = keeping('preserveEffect', 'endOnMarkedHp');
+    const keepOnDamage = keeping('preserveAfterIncomingDamage', 'endAfterIncomingDamage');
     if (input.endOnDamage !== undefined) {
       const severity = numeric(input.endOnDamage, `${path}/endOnDamage`);
       if (![1, 2, 3, 4].includes(severity)) reject(`${path}/endOnDamage`, 'v1-bounds', 'endOnDamage is a severity from 1 (Minor) to 4 (Massive)');
       ends.push({ event: 'damage.after', when: formula(`event.damage.amount > 0 && event.damage.severity >= ${severity}`) });
     }
     if (input.endAfterIncomingDamage !== undefined && flag(input.endAfterIncomingDamage, `${path}/endAfterIncomingDamage`))
-      ends.push({ event: 'damage.after', when: formula('event.damage.amount > 0') });
+      ends.push({ event: 'damage.after', when: formula('event.damage.amount > 0'), ...keepOnDamage !== undefined && { unlessOption: keepOnDamage } });
     // v1 ends these when damage marks HP (damage.ts); its host also ends endOnMarkedHp when another saved change marks HP
     // without marking Stress (WitchEffects.normalize), but never endOnMarkedHpCount.
     if (input.endOnMarkedHp !== undefined && flag(input.endOnMarkedHp, `${path}/endOnMarkedHp`))
-      ends.push({ event: 'hp.marked', when: formula('event.marked.damage || event.marked.stress == 0') });
+      ends.push({ event: 'hp.marked', when: formula('event.marked.damage || event.marked.stress == 0'),
+        ...keepOnHp !== undefined && { unlessOption: keepOnHp } });
     if (input.endOnMarkedHpCount !== undefined) {
       const count = numeric(input.endOnMarkedHpCount, `${path}/endOnMarkedHpCount`);
       if (!Number.isInteger(count) || count < 1 || count > 1000)
@@ -4876,6 +4982,10 @@ export function convertV1DmEffect(value: unknown, path = '/effect'): DmEffectIns
     const input = object(value, path);
     const { id, dmManaged, dmUsesRemaining, dmUsesMax, dmConsumeOnRoll, ...definition } = input;
     if (dmManaged !== true) reject(`${path}/dmManaged`, 'v1-shape', 'Expected a DM-managed effect instance (dmManaged: true)');
+    // Task L2c: an effect's mitigation converts, but the host builds and converts DM effects itself (DmCustomEffects.toV2, which
+    // keeps a mitigation preset on v1: v2Blocker), so the browser keeps it v1 too until the host emits the same damage.before rules.
+    if (definition.mitigation !== undefined)
+      reject(`${path}/mitigation`, 'v1-unsupported', 'A DM effect\'s mitigation presets stay v1 until the host\'s DM effect conversion (DmCustomEffects.toV2) emits their damage.before rules');
     const instanceId = identifier(id, `${path}/id`);
     const { duration, ...effect } = convertV1Effect(definition, false, path);
     effect.stacking = 'stack';

@@ -93,7 +93,11 @@ interface Context {
 const DECLARATIONS = ['resource', 'bindPool', 'counter', 'state'] as const;
 const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
   'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
+  'entityPool', 'companion', 'companionTraining', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver', 'unarmoredBase']);
+/** Task L2c: the unarmored base the stat derivation reads from an active loadout card without running the rule. */
+export const UNARMORED_CONTEXT = 'unarmoredBase must be directly in an unconditional passive rule of a domain card';
+/** Task L2c: the damage resolution applies the damage.after rules of the character's active loadout cards. */
+export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card';
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
@@ -163,7 +167,9 @@ export function eventScope(event: string): ValueType | undefined {
   switch (event) {
     case 'rest.started': case 'rest.completed': return { object: { rest: { object: { kind: 'string' } } } };
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };
-    case 'damage.before': case 'damage.after': return { object: { damage: DAMAGE_SCOPE } };
+    case 'damage.before': return { object: { damage: DAMAGE_SCOPE } };
+    // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
+    case 'damage.after': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, armorMarked: 'number' } } } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
     // Task G3a: `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also
     // reports the Stress that change marked.
@@ -376,9 +382,10 @@ class Validator {
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', 'Token light and movement markers require an unconditional passive rule');
         if (step.type === 'counterMax' && rule.condition !== undefined)
           reject(`${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`, 'context', COUNTER_MAX_CONTEXT);
-        if (step.type === 'companion' || step.type === 'companionTraining') {
+        if (step.type === 'companion' || step.type === 'companionTraining' || step.type === 'unarmoredBase') {
           const at = `${singleRulePath ?? `${path}/rules/${i}`}/steps/${j}`;
-          if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', COMPANION_CONTEXT);
+          const message = step.type === 'unarmoredBase' ? UNARMORED_CONTEXT : COMPANION_CONTEXT;
+          if (rule.trigger.type !== 'passive' || rule.condition !== undefined) reject(at, 'context', message);
           if (companionSteps.has(step.type)) reject(at, 'duplicate', `A source declares at most one ${step.type} step`);
           companionSteps.add(step.type);
         }
@@ -501,6 +508,7 @@ class Validator {
       if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && event !== 'rest.started')
         reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
           'Activation only applies to damage.before and rest.started choices');
+      if (event === 'damage.after' && this.category !== 'domain-cards') reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
       if (defaultOn !== undefined && activation !== 'optional')
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
     }
@@ -516,9 +524,11 @@ class Validator {
       reject(`${path}/presentation/noReport`, 'presentation', 'noReport must be true and only applies to action and after-roll rules');
     if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true || rule.trigger.type !== 'action'))
       reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action rules');
+    // Task L2c: a damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
+    const damageOption = rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
         || rule.presentation?.optionDice !== undefined || rule.presentation?.mergeRollModifier !== undefined
-        || rule.presentation?.optionId !== undefined || rule.presentation?.optionOwnUses !== undefined)
+        || rule.presentation?.optionId !== undefined && !damageOption || rule.presentation?.optionOwnUses !== undefined)
       && (rule.trigger.type !== 'roll' || rule.trigger.phase !== 'before'))
       reject(`${path}/presentation/selectionGroup`, 'presentation', 'Selection groups apply only to before-roll options');
     if (rule.presentation?.optionOwnUses && !rule.presentation.optionId)
@@ -654,9 +664,12 @@ class Validator {
     const bindings = Object.fromEntries(Object.entries(effect.bindings ?? {})
       .map(([key, value]) => [key, this.value(value, pointer(`${path}/bindings`, key), context)]));
     effect.ends?.forEach((end, i) => {
-      // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules.
-      if (end.unlessOption !== undefined && !effect.automation?.rules.some(rule => rule.trigger.type === 'roll'
-          && rule.trigger.phase === 'before' && rule.presentation?.optionId === end.unlessOption))
+      // Task G3a: the option that keeps the effect is one of the effect's own before-roll rules; task L2c: on the damage events of
+      // its holder (damage.after, hp.marked) also one of its own damage.before rules (a mitigation option applied with the damage).
+      const damageEnd = end.event === 'damage.after' || end.event === 'hp.marked';
+      if (end.unlessOption !== undefined && !effect.automation?.rules.some(rule => (rule.trigger.type === 'roll'
+          && rule.trigger.phase === 'before' || damageEnd && rule.trigger.type === 'event' && rule.trigger.event === 'damage.before')
+          && rule.presentation?.optionId === end.unlessOption))
         reject(`${path}/ends/${i}/unlessOption`, 'reference', `The effect has no before-roll option "${end.unlessOption}"`);
       // Task K2: the only event of the applying actor is its host damage notification (damage.after of a Severe or worse
       // hit), which carries the severity alone and no roll.
@@ -1262,6 +1275,11 @@ class Validator {
         }
         case 'companionTraining':
           if (!topLevel || context.trigger?.type !== 'passive') reject(at, 'context', COMPANION_CONTEXT);
+          break;
+        case 'unarmoredBase':
+          if (!topLevel || context.trigger?.type !== 'passive' || this.category !== 'domain-cards') reject(at, 'context', UNARMORED_CONTEXT);
+          for (const [tier, pair] of Object.entries(step.thresholdsByTier))
+            if (pair[0] > pair[1]) reject(pointer(`${at}/thresholdsByTier`, tier), 'bounds', 'The Major threshold cannot exceed the Severe threshold');
           break;
         case 'companionIntercept':
           if (steps.some((other, k) => k < i && other.type === 'companionIntercept'))

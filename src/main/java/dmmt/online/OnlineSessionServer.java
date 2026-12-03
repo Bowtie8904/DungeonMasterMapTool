@@ -3908,7 +3908,37 @@ public final class OnlineSessionServer {
             freeStress -= marked;
         }
         int armorBeforeRewards = before.path("armorTrack").path("on").asInt() + armorMarked;
+        dmmt.online.automation.PassiveStatFold rewardFold = null;
         for (JsonNode card : before.path("loadout")) {
+            // Task L2c: a v2 card's damage.after rules (v1 conditionalDamageRewards), whose conditions read the committed damage.
+            if (SourceAutomation.of(card.path("automation")).isV2()) {
+                for (JsonNode rule : card.path("automation").path("rules")) {
+                    if (!"event".equals(rule.path("trigger").path("type").asText())
+                            || !"damage.after".equals(rule.path("trigger").path("event").asText())) continue;
+                    if (rewardFold == null)
+                        rewardFold = CharacterSheetRules.lifecycleFold(before, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+                    int[] reward = MitigationRules.damageReward(rule);
+                    boolean holds;
+                    try {
+                        holds = rewardFold.eventCondition(card.path("automation"), rule, Map.of("damage", Map.of(
+                                "amount", (double) (result.path("negated").asBoolean() ? 0 : result.path("damage").asInt()),
+                                "severity", (double) (result.path("negated").asBoolean() ? 0 : result.path("final").asInt()),
+                                "markedHp", (double) hp, "type", input.path("type").asText("physical"),
+                                // As v1's host reads noArmorMarked here: the committed Armor Slots the damage marked.
+                                "armorMarked", (double) armorMarked)));
+                    } catch (RuntimeException error) {
+                        throw new IllegalArgumentException("This mitigation uses a value the host cannot apply.");
+                    }
+                    if (!holds) continue;
+                    gainHope += reward[0];
+                    if (reward[1] > 0) {
+                        int cleared = Math.min(armorBeforeRewards, reward[1]);
+                        armorBeforeRewards -= cleared;
+                        if (reward[1] > cleared) gainHope += Math.max(0, storedV1(before.path("activeArmor").path("automation")).path("overflowHope").asInt());
+                    }
+                }
+                continue;
+            }
             for (JsonNode reward : storedV1(card.path("automation")).path("conditionalDamageRewards")) {
                 if (hp < Math.max(1, reward.path("minHp").asInt())
                         || reward.path("noArmorMarked").asBoolean() && armorMarked > 0) continue;

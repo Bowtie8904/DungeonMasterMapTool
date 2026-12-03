@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { applyRest, derivedStats, runAction, type Automation } from './engine';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, severityOf, type DamageInput } from './damage';
@@ -171,7 +170,8 @@ describe('damage calculation', () => {
 
   it('negates magic damage only while Book of Yarrow Magic Immunity is active', () => {
     const { c, major } = setup();
-    const book = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'))
+    // The archived v1 card (the live card is v2 since L2c; l2c-mitigation.test.ts compares both).
+    const book = JSON.parse(v1CatalogText('domain-cards'))
       .entries.find((entry: { id: string }) => entry.id === 'book-of-yarrow');
     const automation: Automation = book.spells.find((spell: { name: string }) => spell.name === 'Magic Immunity').automation;
     c.hope.on = 6;

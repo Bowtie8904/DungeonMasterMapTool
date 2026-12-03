@@ -2448,6 +2448,9 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task L2c rewrote the Guardian class entry as v2 (Unstoppable's mitigation converted); this tests v1's /api/feature advance.
+            // The live v2 claim is liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd.
+            "unstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd",
             // Task L2b rewrote the Juggernaut mastery (Pummeljoy) as v2; these test v1's /api/roll-reward claim, where the client names no
             // bonus. The live v2 claim is liveV2PummeljoyJoinsTheSingleClaimLikeV1 and convertedCriticalMeleeRewardJoinsTheSingleClaimLikeV1.
             "pummeljoyCriticalMeleeRewardsAreAtomicCappedAndClaimedOnlyOnce",
@@ -3938,6 +3941,78 @@ class OnlineSessionServerTest {
         // Stress 3: +1 marked by Paid, -1 by Clr, -1 by the recovery choice; Hope 4: -2 for two of Paid, +2 gained.
         assertEquals(2, one.path("stress").path("on").asInt());
         assertEquals(4, one.path("hope").path("on").asInt());
+    }
+
+    /**
+     * Task L2c: the live Blood-Touched and Valor-Touched cards are v2 (damage.after rules), and an effect's mitigation option is a v2
+     * effect instance's damage.before rule. When the damage commits through the host (Rise Up clears Stress), the host recomputes Hope
+     * from the cards' rewards (Blood-Touched's Hope, Valor-Touched's Armor clear with the armor's Overflowing Hope) and accepts the held
+     * effect's option, exactly as for the archived v1 cards and the v1 effect.
+     */
+    @Test
+    void boneValorIncomingDamageReadsLiveV2DamageRewardsAndEffectOptionsLikeV1() throws Exception {
+        JsonNode one = rewardDamage("rewards-v1", V1Catalogs.directory(), "rise", "incorporeal");
+        JsonNode two = rewardDamage("rewards-v2", LIVE, "mitigation-rise", "mitigation-incorporeal");
+        for (String track : List.of("hp", "stress", "hope", "armorTrack"))
+            assertEquals(one.path(track).path("on").asInt(), two.path(track).path("on").asInt(), track);
+        // Hope 2: +1 Blood-Touched (2 HP marked), +1 Overflowing (Valor-Touched clears 1 Armor Slot with none marked).
+        assertEquals(4, two.path("hope").path("on").asInt());
+        // The v2 cards' conditions are read, not skipped: below the Valor gate (Valor-Touched, Rise Up and one more Valor card), only
+        // Blood-Touched's Hope is added.
+        JsonNode fewer = rewardDamage("rewards-v2-fewer", LIVE, "mitigation-rise", "mitigation-incorporeal", 1);
+        assertEquals(3, fewer.path("hope").path("on").asInt());
+    }
+
+    private JsonNode rewardDamage(String actorId, Path folder, String riseId, String effectOptionId) throws Exception {
+        return rewardDamage(actorId, folder, riseId, effectOptionId, 3);
+    }
+
+    private JsonNode rewardDamage(String actorId, Path folder, String riseId, String effectOptionId, int valorCards) throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Touched").ownerId(playerId()).build());
+        ObjectNode before = witchHostSheet();
+        before.putArray("features");
+        var cards = before.putArray("loadout");
+        for (JsonNode card : MAPPER.readTree(folder.resolve("domain-cards.json").toFile()).path("entries"))
+            if (List.of("rise-up", "blood-touched", "valor-touched").contains(card.path("id").asText()))
+                cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
+        for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
+        for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
+        before.putObject("activeArmor").put("name", "Reservoir").put("score", 3).putObject("automation").put("overflowHope", 1);
+        before.putObject("armorTrack").put("on", 0).put("slots", 3);
+        before.withObject("/stress").put("on", 3);
+        before.withObject("/hope").put("on", 2).put("slots", 6);
+        // The held Soulweave Cloak effect (its passive physical resistance), as the item's action applies it in each version.
+        JsonNode cloak = null;
+        for (JsonNode item : MAPPER.readTree(folder.resolve("items.json").toFile()).path("entries"))
+            if ("soulweave-cloak".equals(item.path("id").asText())) cloak = item.path("automation");
+        assertNotNull(cloak);
+        ObjectNode effect = null;
+        java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(cloak));
+        while (!queue.isEmpty()) {
+            JsonNode node = queue.poll();
+            if (node.isObject() && "Incorporeal (Soulweave Cloak)".equals(node.path("name").asText()) && node.has("kind")) effect = node.deepCopy();
+            node.forEach(queue::add);
+        }
+        assertNotNull(effect);
+        if (effect.has("duration")) effect.set("until", effect.remove("duration"));
+        effect.put("id", "cloak").put("source", "Soulweave Cloak");
+        before.withArray("effects").add(effect);
+        store.saveSheet(campaign.getId(), actorId, before.toString());
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
+        ObjectNode next = before.deepCopy();
+        next.withObject("/hp").put("on", 2);
+        damage.set("sheet", next);
+        damage.putObject("input").put("damage", 20).put("type", "physical").putArray("selected");
+        ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 2)
+                .put("hpBeforeReplace", 2).put("final", 2).put("damage", 10);
+        var applied = result.putArray("applied");
+        applied.addObject().put("key", "card:Rise Up").put("id", riseId);
+        applied.addObject().put("key", "effect:cloak").put("id", effectOptionId);
+        if (guardedCookie == null) guardedCookie = cookie();
+        var response = featureHttp(guardedCookie, body);
+        assertEquals(200, response.statusCode(), response.body());
+        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
     }
 
     private JsonNode l2bDamage(String actorId, String automation, String prefix) throws Exception {
@@ -5572,6 +5647,83 @@ class OnlineSessionServerTest {
                     .put("key", "feat:Unstoppable").put("actionId", "advance");
             request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
             assertEquals(400, featureHttp(cookie, request).statusCode());
+        } finally { ws.abort(); }
+    }
+
+    /** The live v2 effect named {@code key} that a rule of {@code sheet}'s feature {@code featureName} applies, as a held instance. */
+    private static ObjectNode liveV2EffectInstance(ObjectNode sheet, String featureName, String key, String id) {
+        for (JsonNode feature : sheet.path("features")) {
+            if (!featureName.equals(feature.path("name").asText())) continue;
+            assertTrue(feature.path("automation").has("rules"), featureName + " ships as v2");
+            java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(feature.path("automation")));
+            while (!queue.isEmpty()) {
+                JsonNode node = queue.poll();
+                if (node.isObject() && key.equals(node.path("key").asText()) && node.has("stacking")) {
+                    ObjectNode instance = node.deepCopy();
+                    instance.set("until", instance.remove("duration"));
+                    instance.put("id", id).put("source", featureName);
+                    return instance;
+                }
+                node.forEach(queue::add);
+            }
+        }
+        throw new AssertionError("No live v2 effect " + key + " in " + featureName);
+    }
+
+    /**
+     * Task L2c: the live Guardian is v2, so Unstoppable is a v2 effect instance whose after-roll rule trigger-advance (task F3: the
+     * source's advanceEffect trigger moved into the effect) advances its counter state through the v2 batch, once per damage roll,
+     * and removes the effect on overflow; the scene end removes it by its duration. v1's /api/feature advance stays pinned above.
+     */
+    @Test
+    void liveV2UnstoppableAdvancesOncePerDamageRollEndsOnOverflowAndSceneEnd() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("guardian").name("Guardian").ownerId(playerId()).build());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            for (int level : List.of(1, 5)) {
+                ObjectNode sheet = guardianSheet(level);
+                sheet.withArray("effects").add(liveV2EffectInstance(sheet, "Unstoppable", "Unstoppable", "unstoppable"));
+                int max = level == 1 ? 4 : 6;
+                ObjectNode record = sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("effect:unstoppable");
+                record.putObject("source").put("kind", "effect").put("name", "Unstoppable");
+                record.putObject("state").put("counter", max - 1);
+                store.saveSheet(campaign.getId(), "guardian", sheet.toString());
+                for (int value = max; value <= max + 1; value++) {
+                    ws.sendText("""
+                            {"type":"roll","expression":"1d6","source":"damage","actorId":"guardian","label":"Damage"}
+                            """, true).join();
+                    JsonNode roll = inbox.next("roll");
+                    JsonNode before = MAPPER.readTree(store.loadSheet(campaign.getId(), "guardian"));
+                    ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "guardian").put("rule", "trigger-advance")
+                            .put("label", "Unstoppable: dealt HP - increase die");
+                    request.putObject("source").put("key", "effect:unstoppable").put("name", "Unstoppable");
+                    ObjectNode snapshot = request.putObject("sources").putObject("effect:unstoppable").put("kind", "effect").put("name", "Unstoppable");
+                    snapshot.set("expected", before.path("automationState").path("sources").path("effect:unstoppable").deepCopy());
+                    ArrayNode operations = request.putArray("operations");
+                    if (value <= max) operations.addObject().put("type", "setState").put("source", "effect:unstoppable").put("state", "counter").put("value", value);
+                    else operations.addObject().put("type", "removeEffect").put("holder", "guardian").put("id", "unstoppable")
+                            .put("key", "Unstoppable").put("reason", "removed");
+                    ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+                    reference.set("rolls", roll.path("rolls").deepCopy());
+                    reference.set("total", roll.path("total").deepCopy());
+                    var applied = automationBatchHttp(cookie, request);
+                    assertEquals(200, applied.statusCode(), applied.body());
+                    JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "guardian"));
+                    if (value <= max) assertEquals(value, saved.path("automationState").path("sources").path("effect:unstoppable").path("state").path("counter").asInt());
+                    else assertEquals(0, saved.path("effects").size());
+                    // A second advance for the same roll (v1: refused with 400) changes nothing: a claimed roll, or an ended effect.
+                    var duplicate = automationBatchHttp(cookie, request);
+                    assertEquals(value <= max ? 409 : 400, duplicate.statusCode(), duplicate.body());
+                    assertEquals(saved, MAPPER.readTree(store.loadSheet(campaign.getId(), "guardian")));
+                }
+            }
+            ObjectNode sheet = guardianSheet(5);
+            sheet.withArray("effects").add(liveV2EffectInstance(sheet, "Unstoppable", "Unstoppable", "unstoppable"));
+            store.saveSheet(campaign.getId(), "guardian", sheet.toString());
+            server.endScene();
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "guardian")).path("effects").size());
         } finally { ws.abort(); }
     }
 

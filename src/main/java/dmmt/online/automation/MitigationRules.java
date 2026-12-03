@@ -97,6 +97,9 @@ public final class MitigationRules {
                             case "finalSevere" -> option.put("finalSevere", true);
                             case "noArmorSlot" -> option.put("insteadOfArmor", true);
                             case "marksHp" -> marksHp = true;
+                            // Task L2c: an option keeping its effect (v1 preserveEffect, preserveAfterIncomingDamage), which v1's host
+                            // never read either: the browser keeps the effect in the sheet it commits.
+                            case "preserveOnHp", "preserveOnDamage" -> { }
                             default -> { }
                         }
                     }
@@ -120,6 +123,28 @@ public final class MitigationRules {
             return option;
         }
         return null;
+    }
+
+    /**
+     * Task L2c: what a loadout card's {@code damage.after} rule (v1 {@code conditionalDamageRewards}) gives, in the fields v1's
+     * incoming-damage path settles itself: {@code {gainHope, clearArmor}} from its top-level steps (a whole-number Hope gain, a
+     * whole-number Armor clear; report lines are the browser's). The host recomputes Hope from these, so any other step, or an
+     * optional rule, is refused instead of being dropped silently.
+     */
+    public static int[] damageReward(JsonNode rule) {
+        if ("optional".equals(rule.path("trigger").path("activation").asText())) throw unsupported();
+        int gainHope = 0, clearArmor = 0;
+        for (JsonNode step : rule.path("steps")) {
+            String type = step.path("type").asText();
+            String track = step.path("resource").path("track").asText("");
+            String operation = step.path("operation").asText();
+            if ("report".equals(type)) continue;
+            if (!"change".equals(type) || step.has("target")) throw unsupported();
+            if ("hope".equals(track) && "gain".equals(operation)) gainHope += whole(step.path("amount")).asInt();
+            else if ("armor".equals(track) && "clear".equals(operation)) clearArmor += whole(step.path("amount")).asInt();
+            else throw unsupported();
+        }
+        return new int[] { gainHope, clearArmor };
     }
 
     /** A core track, or the character pool a source resource ID shares or binds. */

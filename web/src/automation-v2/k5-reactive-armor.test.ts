@@ -16,8 +16,8 @@ type Entry = { id: string; name: string; feature?: { name: string }; automation?
 // The v1 originals (R3 rewrote the converting armor entries as v2).
 const armor: Entry[] = JSON.parse(v1CatalogText('armor')).entries;
 const entry = (feature: string): Entry => structuredClone(armor.find(item => item.feature?.name === feature)!);
-// Last Bastion's effect also carries a v1 `mitigation` (task L's EffectDef.mitigation), which does not convert yet: the entry stays
-// held by L, but the armorFullEffect rules convert for the effect without it.
+// Last Bastion's effect also carries a v1 `mitigation` (EffectDef.mitigation, converted since task L2c); the pinned K5 host fixture
+// keeps the armorFullEffect rules of the effect without it.
 const bastion = (): unknown => {
   const automation = entry('Last Bastion').automation as unknown as { armorFullEffect: Record<string, unknown> };
   delete automation.armorFullEffect.mitigation;
@@ -97,8 +97,10 @@ describe('K5 reactive armor effects -> host-applied watch rules', () => {
     expect((withCurrentDefinitions(previous, current).activeArmor as { instanceId?: string }).instanceId).toBeUndefined();
   });
 
-  it('leaves the Last Bastion entry held by its effect mitigation (task L)', () => {
-    expect(() => v2(entry('Last Bastion').automation)).toThrow(/mitigation/);
+  it('converts the Last Bastion entry with its effect mitigation (task L2c) as the effect\'s damage.before rule', () => {
+    const converted = JSON.stringify(v2(entry('Last Bastion').automation));
+    expect(converted).toContain('"mitigation-bastion"');
+    expect(converted).toContain('"damage.before"');
   });
 
   it('keeps zeroHopeClearArmor and overflowHope on v1 (blockers: no host-literal change step, no armor-clear event)', () => {

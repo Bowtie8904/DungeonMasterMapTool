@@ -225,8 +225,8 @@ describe('G3a damage.after and hp.marked parity (browser damage application)', (
     const c = sheet();
     const { duration, ...stored } = convertV1Effect({ name: 'Glyph', kind: 'buff', endOnDamage: 3 }, false);
     c.effects.push({ ...stored, id: 'glyph', until: duration } as unknown as ActiveEffect);
-    expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 0, severity: 0, markedHp: 0, type: 'physical' } } }).ended).toEqual([]);
-    expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 20, severity: 3, markedHp: 3, type: 'physical' } } }).ended)
+    expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 0, severity: 0, markedHp: 0, type: 'physical', armorMarked: 0 } } }).ended).toEqual([]);
+    expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 20, severity: 3, markedHp: 3, type: 'physical', armorMarked: 0 } } }).ended)
       .toEqual([{ id: 'glyph', key: 'Glyph', name: 'Glyph' }]);
   });
 

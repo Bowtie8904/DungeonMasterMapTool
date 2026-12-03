@@ -979,10 +979,23 @@ export function deathrunProficiency(c: CharacterSheet, count: number): number {
   return Math.max(0, c.proficiency.on + withDerivedValues(c, () => statTotal(c, 'proficiency'))) + 1 - count;
 }
 
+/**
+ * A loadout card's unarmored base: v1 `unarmoredBase`, or (task L2c) a v2 card's `unarmoredBase` declaration (a step of an
+ * unconditional passive rule; the validator allows one per source).
+ */
+function cardUnarmoredBase(automation: unknown): Automation['unarmoredBase'] | undefined {
+  if (!isV2Automation(automation)) return (automation as Automation | undefined)?.unarmoredBase;
+  for (const rule of (automation as V2Automation).rules)
+    if (rule.trigger.type === 'passive' && rule.condition === undefined)
+      for (const step of rule.steps) if (step.type === 'unarmoredBase')
+        return { score: step.score, trait: step.trait, thresholdsByTier: step.thresholdsByTier as Record<string, [number, number]> };
+  return undefined;
+}
+
 function unarmoredBase(c: CharacterSheet): { name: string; score: number; thresholds: [number, number] } | undefined {
   if (c.activeArmor) return undefined;
-  const source = activeCards(c).find(card => card.automation?.unarmoredBase);
-  const base = source?.automation?.unarmoredBase;
+  const source = activeCards(c).find(card => cardUnarmoredBase(card.automation));
+  const base = cardUnarmoredBase(source?.automation);
   const thresholds = base?.thresholdsByTier[String(tierOf(c.level))];
   return source && base && thresholds
     ? { name: source.name, score: base.score + traitTotal(c, base.trait), thresholds }

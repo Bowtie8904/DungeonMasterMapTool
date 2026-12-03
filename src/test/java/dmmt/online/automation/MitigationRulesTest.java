@@ -153,6 +153,94 @@ class MitigationRulesTest {
         assertEquals(java.util.Set.of("quantity", "giveFear", "clearStress", "gainHope", "markStress", "recoveryChoice", "hiddenRoll"), settled);
     }
 
+    /** Every object of {@code node}, depth first, for which {@code test} holds. */
+    private static List<JsonNode> find(JsonNode node, java.util.function.Predicate<JsonNode> test) {
+        List<JsonNode> out = new java.util.ArrayList<>();
+        java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(node));
+        while (!queue.isEmpty()) {
+            JsonNode next = queue.poll();
+            if (next.isObject() && test.test(next)) out.add(next);
+            next.forEach(queue::add);
+        }
+        return out;
+    }
+
+    /**
+     * Task L2c host parity: the options of every effect of the released entries (EffectDef.mitigation) read from the live v2 effect's
+     * damage.before rules, as the host reads a held v2 instance (category classes), as their archived v1 options do.
+     */
+    @Test
+    void readsTheConvertedL2cEffectOptionsLikeTheirV1Originals() throws Exception {
+        JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files");
+        Map<String, List<String>> entries = Map.of("armor.json", List.of("endure-all-bulwark"),
+                "classes.json", List.of("witch-moon-foundation", "druid-warden-of-the-elements-mastery", "guardian"),
+                "consumables.json", List.of("circle-of-the-void", "pastries-of-warmth", "vial-of-featherfall"),
+                "domain-cards.json", List.of("book-of-yarrow", "conjure-swarm", "frenzy", "specter-of-the-dark"),
+                "items.json", List.of("soulweave-cloak", "two-faced-aegis-brooch"));
+        int compared = 0;
+        for (var file : entries.entrySet()) {
+            JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", file.getKey()).toFile());
+            for (String id : file.getValue()) {
+                JsonNode entry = null;
+                for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
+                assertNotNull(entry, id);
+                for (JsonNode definition : find(archive.path(file.getKey()).path(id), node -> node.path("mitigation").isArray() && node.has("kind"))) {
+                    String name = definition.path("name").asText();
+                    List<JsonNode> live = find(entry, node -> name.equals(node.path("key").asText()) && node.has("stacking"));
+                    assertTrue(!live.isEmpty(), id + " " + name);
+                    SourceAutomation automation = SourceAutomation.of(live.get(0).path("automation"));
+                    assertTrue(automation.isV2(), name);
+                    SourceAutomation.V2 v2 = automation.v2("classes", name);
+                    for (JsonNode option : definition.path("mitigation")) {
+                        assertEquals(hostRead(option), MitigationRules.legacyOption(v2, "mitigation-" + option.path("id").asText()),
+                                name + " " + option.path("id").asText());
+                        compared++;
+                    }
+                }
+            }
+        }
+        // Fourteen effects; the Tekaira Armored Beetles have two options.
+        assertEquals(15, compared);
+    }
+
+    /**
+     * Task L2c: a loadout card's damage.after rules (v1 conditionalDamageRewards) read as the Hope gain and Armor clear the host's
+     * incoming-damage path settles itself; any other step is refused instead of being dropped.
+     */
+    @Test
+    void readsDamageRewardsAndRefusesOtherSteps() throws Exception {
+        JsonNode archive = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "catalog-v1-sources.json").toFile())
+                .path("files").path("domain-cards.json");
+        JsonNode catalog = MAPPER.readTree(Path.of("dmmap-daggerheart", "domain-cards.json").toFile());
+        int compared = 0;
+        for (String id : List.of("blood-touched", "valor-touched")) {
+            JsonNode entry = null;
+            for (JsonNode candidate : catalog.path("entries")) if (id.equals(candidate.path("id").asText())) entry = candidate;
+            assertNotNull(entry, id);
+            JsonNode rewards = archive.path(id).path("/automation").path("conditionalDamageRewards");
+            for (int i = 0; i < rewards.size(); i++) {
+                JsonNode rule = null;
+                for (JsonNode candidate : entry.path("automation").path("rules"))
+                    if (("damage-reward-" + (i + 1)).equals(candidate.path("id").asText())) rule = candidate;
+                assertNotNull(rule, id);
+                int[] read = MitigationRules.damageReward(rule);
+                assertEquals(rewards.get(i).path("gainHope").asInt(), read[0], id);
+                assertEquals(rewards.get(i).path("clearArmor").asInt(), read[1], id);
+                compared++;
+            }
+        }
+        assertEquals(2, compared);
+        for (String step : List.of("""
+                {"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1}""", """
+                {"type":"change","resource":{"track":"hope"},"operation":"gain","amount":{"expr":"actor.level"}}""", """
+                {"type":"applyEffect","effect":{"key":"X","name":"X","kind":"buff","duration":"manual","stacking":"replaceKey"}}""")) {
+            JsonNode rule = MAPPER.readTree("{\"id\":\"damage-reward-1\",\"trigger\":{\"type\":\"event\",\"event\":\"damage.after\"},\"steps\":[" + step + "]}");
+            assertEquals("This mitigation uses a value the host cannot apply.",
+                    assertThrows(IllegalArgumentException.class, () -> MitigationRules.damageReward(rule)).getMessage(), step);
+        }
+    }
+
     @Test
     void readsTheFieldsTheHostSettlesItselfFromTheirSteps() throws Exception {
         SourceAutomation.V2 v2 = automation("""

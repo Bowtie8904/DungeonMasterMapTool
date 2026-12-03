@@ -2481,6 +2481,89 @@ and through the converted rule: the arithmetic, dice, blockers, costs, pools, Ho
 Juggernaut mastery) moved to the v1 catalogs (`V1_ENGINE_TESTS`), and `liveV2PummeljoyJoinsTheSingleClaimLikeV1` covers the live v2
 claim.
 
+### Entry-level mitigation and dice pools (L2c)
+
+Built on L1's declarations and L2a/L2b's consequences: the damage resolution still reads a `damage.before` rule's steps itself,
+nothing runs it through `runRule`, and nothing reaches the host before the damage is applied. Floor 892 (875 before L2c, after L2b):
+17 entries convert. Sixteen ship as v2: Endure-All Bulwark (Last Bastion), Night's Glamour (`witch-moon-foundation`), Elemental
+Dominion (`druid-warden-of-the-elements-mastery`), the Guardian class entry (Unstoppable), Circle of the Void, Pastries of Warmth,
+Vial of Featherfall, Bare Bones, Blood-Touched, Book of Yarrow, Conjure Swarm, Frenzy, Specter of the Dark, Valor-Touched, the
+Soulweave Cloak and the Two-Faced Aegis Brooch. Stance Fighter (`brawler-martial-artist-foundation`) converts but stays v1
+(`HELD_BACK`): character creation, level-up, the Demiplane import and the known-stance dialog read the stance list from v1
+`stances` only (carried items F2/R1, RD5). The Druid class entry's Retracted Shell converts; the entry stays v1 for Cannonball's
+`featureAction` (G3). Rejuvenation Barrier and Spectral Mist convert their effects' mitigation but stay v1 for the effect a claim
+and the source's own action both apply (carried item D2-b, now owned by G3 in the coverage report).
+
+**Effect options (`EffectDef.mitigation`).** An effect's options become its own `damage.before` rules (`mitigation-<id>`, the
+converter's `Automation.mitigation` mapping in the effect's source). The dialog reads them from a held v2 instance's `automation`
+(`availableMitigations`, `effect:<instance id>` sources) as v1 read the instance's `mitigation`; the host reads them through the P4
+accessor in its incoming-damage path (`MitigationRules.legacyOption`, category classes) as for L1.
+
+**Options that keep their effect** (`preserveEffect`, `preserveAfterIncomingDamage`; only an option of the effect itself, code
+`v1-unsupported` otherwise, and only beside the end it keeps the effect from, `v1-ambiguous` otherwise):
+
+| v1 | v2 |
+|---|---|
+| `preserveEffect: <own name>` on an `endOnMarkedHp` effect | the rule gets `presentation.optionId: <option id>` and `damageGate preserveOnHp` (dropped with v1's "No HP will be marked; the effect is already maintained" when the damage marks no HP); the effect's `hp.marked` end gets `unlessOption: <option id>` |
+| `preserveAfterIncomingDamage: <own name>` on an `endAfterIncomingDamage` effect | `presentation.optionId` and `damageGate preserveOnDamage` ("No damage is being taken; the effect is already maintained" when no damage is taken or it is negated); the `damage.after` end gets `unlessOption` |
+
+`applyDamage` passes the applied options of v2 effects that carry `presentation.optionId` as the events' option tags
+(`option:effect:<instance id>:<option>`, `rollTags`) to its `damage.after` and `hp.marked` `endEffects` calls, as a roll's
+selected options are for its events. The validators (TS and Java, conformance fixtures) allow `presentation.optionId` (alone) on a
+`damage.before` rule and let an end on `damage.after` or `hp.marked` name such a rule in `unlessOption`; any other end still names
+a before-roll option. The host reads neither gate (v1's host never read the fields; the browser keeps the effect in the sheet it
+commits).
+
+**Damage rewards (`conditionalDamageRewards`).** Each reward becomes an automatic `damage.after` rule `damage-reward-<n>` of the
+domain card. Its condition is v1's gate: `event.damage.markedHp >= max(1, minHp)`, `loadoutCount(<domain>) >= <min>` for
+`loadoutDomain`, and `event.damage.armorMarked == 0` for `noArmorMarked`. Its steps are `change gain hope` with "{source}: gained
+{gained} Hope." and `change clear armor` with "{source}: cleared {cleared} Armor Slot{plural}.". The `damage.after` event scope
+gains `armorMarked`: the Armor Slots the damage and its costs marked (v1's `armor`); the browser's effect lifecycle event carries
+it too. A `damage.after` rule is valid only in a domain card (code `context`, "A damage.after rule runs only from a domain card"),
+since the damage resolution applies the rules of active loadout cards: `applyDamage` runs them where v1 applied the rewards (after
+the costs, before the options' consequences, in card order; `applyV2DamageRules` in `mitigation-v2.ts`) with the consequence
+executor, whose Armor clear now applies the equipped v1 armor's Overflowing (`overflowHope`, as every v1 Armor clear) and reports
+its line after the rule's lines. A rule that cannot be applied changes nothing and adds a report line naming the problem. On the
+host, the incoming-damage path (`resolveBoneValorDamage`, which recomputes Hope) evaluates a v2 card's `damage.after` conditions
+with the committed damage (`PassiveStatFold.eventCondition`; `armorMarked` is the committed Armor Slots, as v1's host read
+`noArmorMarked`) and reads their Hope gain and Armor clear (`MitigationRules.damageReward`); any other step, an optional rule or a
+condition it cannot evaluate is refused with "This mitigation uses a value the host cannot apply.".
+
+**Unarmored base (`unarmoredBase`).** A code-owned declaration `unarmoredBase {score, trait, thresholdsByTier}` (`thresholdsByTier`
+maps tiers "1".."4" to `[major, severe]`, major at most severe) directly in an unconditional passive rule of a domain card, at most
+one per source (code `context`/`duplicate`/`bounds`). Without equipped armor, the first active loadout card that declares one sets
+the base Armor Score (`score` plus the trait) and the base thresholds of the character's tier, read by the browser's `derivedStat`
+and `statBreakdown` and the host's `BrowserStatRules`, as v1 read `automation.unarmoredBase`.
+
+**Stored DM effects.** A DM effect's mitigation preset stays v1 (`convertV1DmEffect` rejects it, `v1-unsupported`), because the
+host converts DM effects itself (`DmCustomEffects.toV2`) and keeps that preset on v1; converting it needs the host to emit the same
+`damage.before` rules.
+
+**Parity.** `l2c-mitigation.test.ts` resolves every effect with mitigation of the released entries (held as the v1 instance and as
+the v2 instance the host batch builds) through v1's `computeDamage`/`applyDamage` over randomized damage, sheets and selections,
+several hits in a row (options, blockers, arithmetic, kept and ended effects, report, sheet); Blood-Touched and Valor-Touched with
+random loadouts, Armor Slot costs and Overflowing armor; Bare Bones' derived stats and breakdown with and without armor.
+`MitigationRulesTest` and `OnlineSessionServerTest` cover the host.
+
+**Differences from v1.** Night's Glamour: v1's host also kept the effect when HP was marked without Stress rising after a
+preserving option (its `hpMaintenance` receipt), for a damage in which another option cleared the Stress the preservation paid; a
+v2 instance has no receipt, so a host `hp.marked` of that save (Stress not raised) would end it. Only an option that clears Stress
+in the same damage as the preservation leads there.
+
+**Not delivered by L2c** (inventory rows still owned by L, each with its blocker):
+
+- `EffectDef.dicePool`, `ActionDef.rollDicePool`, `Automation.dicePool` (Prayer Dice): the only user, the Seraph class entry, is
+  held by `ActionDef.target` (Life Support, K7). The conversion also needs two reusable extensions: an effect whose key and name
+  are templated from its bindings (one effect per kept die, "Prayer Dice <n> (<value>)"), and a step that ends the running effect
+  instance itself (`removeEffect` removes every effect of a key, so spending one die would end all dice of the same value); and the
+  sheet's pool controls (spend a die for Hope, remove a die) as generic effect actions.
+- `storeRoll` (Sparkleweave) and `storeHalvedDamage` (Claws of Yifang): typed effect-instance `params` (browser
+  `validationProblem`, host `SourceAutomation.validate`) and an `effectParam(key, name, default)` expression (browser, host
+  evaluator, evaluation conformance fixtures), as proposed in L2a; not built.
+- `endEffectIfNoHp`: its only user, Shield Aura, is held by `ActionDef.target` and `exclusiveSource` (K); the proposed
+  `event.damage.markedHpWithout` consequence value is not built.
+- `protectionZone` (L2b) and an attachment's mitigation (Valorstone, `v1-attached-mitigation`) stay open as before.
+
 ### Hope reward alternatives (I8)
 
 Task I8 converts v1's `Automation.hopeReward`: on a roll with Hope the roller may take a reward **instead of** the Hope claim (v1's

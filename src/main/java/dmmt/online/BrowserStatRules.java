@@ -293,11 +293,24 @@ final class BrowserStatRules {
 
     private record Unarmored(double score, double major, double severe) { }
 
+    /**
+     * A loadout card's unarmored base: v1 {@code unarmoredBase}, or (task L2c) a v2 card's {@code unarmoredBase} declaration (a step
+     * of an unconditional passive rule, as engine.ts {@code cardUnarmoredBase}).
+     */
+    private static JsonNode cardUnarmoredBase(JsonNode automation) {
+        if (!automation.has("rules")) return automation.get("unarmoredBase");
+        for (JsonNode rule : automation.path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
+            for (JsonNode step : rule.path("steps")) if ("unarmoredBase".equals(step.path("type").asText())) return step;
+        }
+        return null;
+    }
+
     /** {@code unarmoredBase}: without armor, the first active card's {@code unarmoredBase} for the character's tier. */
     private Unarmored unarmoredBase() {
         if (activeArmor() != null) return null;
         for (JsonNode card : activeCards()) {
-            JsonNode base = card.path("automation").get("unarmoredBase");
+            JsonNode base = cardUnarmoredBase(card.path("automation"));
             if (!Js.truthy(base)) continue;
             JsonNode thresholds = base.path("thresholdsByTier").get(Js.number(HostActor.tierOf(level())));
             if (!Js.truthy(thresholds)) return null;
