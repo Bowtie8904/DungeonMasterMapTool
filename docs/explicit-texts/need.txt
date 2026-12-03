@@ -1,0 +1,22 @@
+missing action.button 16
+missing action.chatButton 26
+missing action.reportTitle 264
+missing action.roll 4
+missing after.chatButton 112
+missing after.reportTitle 177
+missing after.roll 45
+missing before.applied 202
+missing before.name 220
+missing before.option 30
+missing before.reportTitle(spend report) 105
+missing claim.chatButton 42
+missing claim.reportTitle 42
+missing counter.text (step-level) 182
+missing event.reportTitle 21
+missing mitigation.name 80
+missing mitigation.option 11
+missing passiveMod.applied (needs non-texts marker) 52
+missing watch.reportTitle 19
+rules relying on generated report lines 906
+rules with use counter (blocked uses text) 206
+entries touched 572
