@@ -186,12 +186,12 @@ final class LinkedGrants {
     }
 
     /** A {@code bindPool {actor: "source"}} binding of an effect instance a character applied. */
-    private record SourceBinding(String applier, String sourceKey, String pool) {
+    record SourceBinding(String applier, String sourceKey, String pool) {
         String key() { return PassiveStatFold.sourcePoolKey(applier, pool); }
     }
 
     /** The source bindings of a v2 effect instance with an applier (its automation's unconditional passive {@code bindPool}s). */
-    private static List<SourceBinding> sourceBindings(JsonNode effect) {
+    static List<SourceBinding> sourceBindings(JsonNode effect) {
         List<SourceBinding> out = new ArrayList<>();
         if (!effect.path("key").isTextual() || !effect.path("sourceActorId").isTextual() || effect.path("sourceActorId").asText().isEmpty())
             return out;

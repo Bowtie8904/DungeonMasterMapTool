@@ -1,4 +1,4 @@
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
@@ -11,7 +11,7 @@ import { resolveRest } from './rest';
 import { updateCharacterAutomation } from './persist';
 import { rollSourceFor } from './roll-source';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 const foundation = catalog.entries.find(e => e.id === 'ranger-beastbound-foundation')!;
 const choices = { name: 'Ash', animal: 'Wolf', attack: 'Bite', damageType: 'phys' as const, experiences: ['Scout', 'Loyal'] };
 function ranger(create = true): CharacterSheet {
@@ -26,8 +26,8 @@ function ranger(create = true): CharacterSheet {
 }
 function rulesData(): RulesData {
   return { classes: catalog.entries, ancestries: [],   communities: [], armor: [], consumables: [], cards: [], transformations: [],
-      weapons: JSON.parse(v1CatalogText('weapons')).entries,
-      items: JSON.parse(v1CatalogText('items')).entries };
+      weapons: JSON.parse(liveCatalogText('weapons')).entries,
+      items: JSON.parse(liveCatalogText('items')).entries };
 }
 const train = (c: CharacterSheet, picks: CompanionTraining[]) => applyCompanionTraining(c, picks, picks.length);
 const level = (n: number, advancements: LevelUpRecord['advancements'] = [{ type: 'hp' }, { type: 'hp' }]): LevelUpRecord =>

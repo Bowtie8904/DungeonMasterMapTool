@@ -1986,7 +1986,6 @@ public final class OnlineSessionServer {
             setSheetName(saved, name);
             boolean renamed = !name.equals(actor.getName());
             validateDeathSave(saved, previous);
-            InvisibilityEffects.validateSave(saved, previous);
             LinkedGrants.validateSave(saved, previous);
             if (!saved.has("scars") && previous.has("scars"))
                 saved.set("scars", previous.get("scars"));
@@ -4875,8 +4874,8 @@ public final class OnlineSessionServer {
         CopycatCards.synchronize(copycatParty, previousCopycatParty);
         Map<String, ObjectNode> disabledSources = new java.util.LinkedHashMap<>(copycatParty);
         disabledSources.keySet().removeAll(warriors.keySet());
-        InvisibilityEffects.synchronize(warriors);
-        // Task Z1: v1's pass zeroes a vaulted Invisibility card's pool; the holders' mirrors follow at once.
+        InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
+        // Task Z1: the pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
         warriors.forEach((id, sheet) -> {

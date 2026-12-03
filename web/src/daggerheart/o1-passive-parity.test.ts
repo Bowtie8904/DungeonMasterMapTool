@@ -394,9 +394,9 @@ describe('O1 review: cycles, whole numbers, caching and other sources', () => {
       c.evasion = 8;
       const auto = { modifiers: [{ stat: 'evasion', value: 2 }] } as Automation;
       const make = (path: string) => convertV1Automation(auto, 'classes', path) as unknown as Automation;
-      c.features = [{ source: 'Class', name: 'Companion', text: '', automation: { companion: { evasion: 10, stress: 2, maxStress: 6,
-        damage: 'd6', range: 'Melee', dice: [], ranges: [],
-        options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }] } } as unknown as Automation }];
+      c.features = [{ source: 'Class', name: 'Companion', text: '', automation: { rules: [{ id: 'companion', trigger: { type: 'passive' },
+        steps: [{ type: 'companion', evasion: 10, stress: 2, maxStress: 6, damage: 'd6', range: 'Melee', dice: ['d6'], ranges: ['Melee'],
+          options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }] }] }] } as unknown as Automation }];
       c.companion = { training: [{ id: 'swift' }] } as unknown as CharacterSheet['companion'];
       c.effects.push({ id: 'wild', name: 'Wild Form', kind: 'buff', until: 'manual', sourceActorId: 'druid-1',
         features: [{ source: 'Form', name: 'Thick Fur', text: '', automation: make('/e') }] } as unknown as ActiveEffect);
