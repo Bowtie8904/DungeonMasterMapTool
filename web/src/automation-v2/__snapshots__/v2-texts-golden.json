@@ -1,0 +1,5816 @@
+{
+ "ancestries.json aetheris/features/0 (Hallowed Aura)": {
+  "action:action-use": "Hallowed Aura",
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-hope": {
+   "label": "Hallowed Aura: change Fear into Hope",
+   "button": "Hallowed Aura: change Fear into Hope",
+   "cost": ""
+  }
+ },
+ "ancestries.json aetheris/features/1 (Celestial Wings)": {
+  "counter:mitigation-wings": "1/1 per scene",
+  "event:mitigation-wings": {
+   "label": "Spend Hope instead of an Armor Slot",
+   "cost": "1 Hope"
+  }
+ },
+ "ancestries.json drakona/features/0 (Scales)": {
+  "action:action-use": "Scales (1 Stress)",
+  "event:mitigation-scales": {
+   "label": "Scales",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json drakona/features/1 (Elemental Breath)": {
+  "action:action-use": "Attack",
+  "action:action-damage": "Damage"
+ },
+ "ancestries.json dwarf/features/0 (Thick Skin)": {
+  "event:mitigation-thick-skin": {
+   "label": "Thick Skin",
+   "cost": "2 Stress"
+  }
+ },
+ "ancestries.json dwarf/features/1 (Increased Fortitude)": {
+  "action:action-use": "Increased Fortitude (3 Hope)",
+  "event:mitigation-fortitude": {
+   "label": "Increased Fortitude",
+   "cost": "3 Hope"
+  }
+ },
+ "ancestries.json elf/features/0 (Quick Reactions)": {
+  "option:option-reaction": {
+   "label": "Quick Reactions (reaction roll)",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json emberkin/features/1 (Ignition)": {
+  "action:action-use": "Ignition (1 Stress)",
+  "option:option-ignition": {
+   "label": "Ignition",
+   "cost": "1 Stress"
+  },
+  "option:option-ignition-active": {
+   "label": "Ignition",
+   "cost": ""
+  }
+ },
+ "ancestries.json faerie/features/0 (Luckbender)": {
+  "action:action-use": "Roll Duality Dice (3 Hope)",
+  "counter:source": "1/1 per session",
+  "trigger:trigger-reroll": {
+   "label": "Luckbender: reroll Duality Dice",
+   "button": "Luckbender: reroll Duality Dice",
+   "cost": "3 Hope"
+  }
+ },
+ "ancestries.json faerie/features/1 (Wings)": {
+  "action:action-use": "Wings (1 Stress)"
+ },
+ "ancestries.json faun/features/1 (Kick)": {
+  "option:option-kick": {
+   "label": "Kick",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json firbolg/features/0 (Charge)": {
+  "action:action-use": "Damage (1 Stress)",
+  "trigger:trigger-charge": {
+   "label": "Charge: roll damage",
+   "button": "Charge: roll damage",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json firbolg/features/1 (Unshakable)": {
+  "action:action-use": "Unshakable"
+ },
+ "ancestries.json fungril/features/0 (Fungril Network)": {
+  "action:action-use": "Fungril Network"
+ },
+ "ancestries.json fungril/features/1 (Death Connection)": {
+  "action:action-use": "Death Connection (1 Stress)"
+ },
+ "ancestries.json galapa/features/1 (Retract)": {
+  "action:action-use": "Retract (1 Stress)",
+  "option:option-retracted": {
+   "label": "Retracted",
+   "cost": ""
+  },
+  "event:mitigation-retracted": {
+   "label": "Retracted",
+   "cost": ""
+  }
+ },
+ "ancestries.json gnome/features/0 (Nimble Fingers)": {
+  "trigger:trigger-reroll": {
+   "label": "Nimble Fingers: reroll Hope Die",
+   "button": "Nimble Fingers: reroll Hope Die",
+   "cost": "2 Hope"
+  }
+ },
+ "ancestries.json goblin/features/0 (Surefooted)": {
+  "option:option-surefooted": {
+   "label": "Surefooted",
+   "cost": ""
+  }
+ },
+ "ancestries.json goblin/features/1 (Danger Sense)": {
+  "action:action-use": "Danger Sense",
+  "counter:source": "1/1 per rest"
+ },
+ "ancestries.json halfling/features/0 (Luckbringer)": {
+  "action:action-use": "Luckbringer",
+  "counter:source": "1/1 per session"
+ },
+ "ancestries.json halfling/features/1 (Internal Compass)": {
+  "trigger:trigger-reroll": {
+   "label": "Internal Compass: reroll Hope Die",
+   "button": "Internal Compass: reroll Hope Die",
+   "cost": ""
+  }
+ },
+ "ancestries.json human/features/1 (Adaptability)": {
+  "trigger:trigger-reroll": {
+   "label": "Adaptability: reroll",
+   "button": "Adaptability: reroll",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json infernis/features/0 (Fearless)": {
+  "trigger:trigger-hope": {
+   "label": "Fearless: change Fear into Hope",
+   "button": "Fearless: change Fear into Hope",
+   "cost": "2 Stress"
+  }
+ },
+ "ancestries.json infernis/features/1 (Dread Visage)": {
+  "option:option-advantage": {
+   "label": "Dread Visage",
+   "cost": ""
+  }
+ },
+ "ancestries.json katari/features/0 (Feline Instincts)": {
+  "trigger:trigger-reroll": {
+   "label": "Feline Instincts: reroll Hope Die",
+   "button": "Feline Instincts: reroll Hope Die",
+   "cost": "2 Hope"
+  }
+ },
+ "ancestries.json katari/features/1 (Retracting Claws)": {
+  "action:action-use": "Retracting Claws"
+ },
+ "ancestries.json orc/features/1 (Tusks)": {
+  "option:option-tusks": {
+   "label": "Tusks",
+   "cost": "1 Hope"
+  }
+ },
+ "ancestries.json ribbet/features/1 (Long Tongue)": {
+  "action:action-use": "Attack (1 Stress)",
+  "action:action-damage": "Damage"
+ },
+ "ancestries.json simiah/features/0 (Natural Climber)": {
+  "option:option-climber": {
+   "label": "Natural Climber",
+   "cost": ""
+  }
+ },
+ "ancestries.json skykin/features/0 (Gale Force)": {
+  "action:action-use": "Gale Force (1 Stress)"
+ },
+ "ancestries.json skykin/features/1 (Eye of the Storm)": {
+  "action:action-use": "Eye of the Storm (2 Hope)"
+ },
+ "ancestries.json tidekin/features/1 (Lifespring)": {
+  "action:action-use": "Lifespring (1 Stress)",
+  "counter:source": "1/1 per rest"
+ },
+ "ancestries.json ursusfolk/features/0 (Iron Skin)": {
+  "action:action-use": "Iron Skin (1 Stress)",
+  "event:mitigation-iron-skin": {
+   "label": "Iron Skin",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json ursusfolk/features/1 (Hunter's Nose)": {
+  "option:option-nose": {
+   "label": "Hunter's Nose",
+   "cost": ""
+  }
+ },
+ "ancestries.json centaur/features/0 (Charge)": {
+  "action:action-use": "Damage (1 Stress)",
+  "trigger:trigger-charge": {
+   "label": "Charge: roll damage",
+   "button": "Charge: roll damage",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json centaur/features/1 (Kick)": {
+  "option:option-kick": {
+   "label": "Kick",
+   "cost": "1 Stress"
+  }
+ },
+ "ancestries.json birdfolk/features/0 (Hawkeye)": {
+  "trigger:trigger-reroll": {
+   "label": "Hawkeye: reroll Hope Die",
+   "button": "Hawkeye: reroll Hope Die",
+   "cost": "2 Hope"
+  }
+ },
+ "ancestries.json birdfolk/features/1 (Sprint Flight)": {
+  "action:action-use": "Sprint Flight (1 Stress)"
+ },
+ "armor.json elundrian-chain-armor (Elundrian Chain Armor)": {
+  "event:mitigation-warded": {
+   "label": "Warded",
+   "cost": ""
+  }
+ },
+ "armor.json harrowbone-armor (Harrowbone Armor)": {
+  "event:mitigation-resilient": {
+   "label": "Resilient",
+   "cost": ""
+  }
+ },
+ "armor.json runetan-floating-armor (Runetan Floating Armor)": {
+  "action:action-use": {
+   "button": "Shifting (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "armor.json tyris-soft-armor (Tyris Soft Armor)": {
+  "option:option-quiet": {
+   "label": "Move silently",
+   "cost": ""
+  }
+ },
+ "armor.json dragonscale-armor (Dragonscale Armor)": {
+  "counter:source": "1/1 per short rest",
+  "event:mitigation-impenetrable": {
+   "label": "Impenetrable",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json spiked-plate-armor (Spiked Plate Armor)": {
+  "option:option-sharp": {
+   "label": "Sharp",
+   "cost": ""
+  }
+ },
+ "armor.json bladefare-armor (Bladefare Armor)": {
+  "event:mitigation-physical": {
+   "label": "Physical: no Armor Slots against magic damage",
+   "cost": ""
+  }
+ },
+ "armor.json monetts-cloak (Monett’s Cloak)": {
+  "event:mitigation-magic": {
+   "label": "Magic: no Armor Slots against physical damage",
+   "cost": ""
+  }
+ },
+ "armor.json runes-of-fortification (Runes of Fortification)": {
+  "event:mitigation-painful": {
+   "label": "Painful",
+   "cost": ""
+  }
+ },
+ "armor.json dunamis-silkchain (Dunamis Silkchain)": {
+  "action:action-use": {
+   "button": "Timeslowing (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "armor.json channeling-armor (Channeling Armor)": {
+  "option:modifiers-0": {
+   "label": "Channeling Armor",
+   "cost": ""
+  }
+ },
+ "armor.json full-fortified-armor (Full Fortified Armor)": {
+  "event:mitigation-fortified": {
+   "label": "Fortified",
+   "cost": ""
+  }
+ },
+ "armor.json sparkleweave (Sparkleweave)": {
+  "counter:source": "1/1 per scene",
+  "event:mitigation-capacitor": {
+   "label": "Capacitor",
+   "cost": ""
+  }
+ },
+ "armor.json fairy-silk-robes (Fairy-Silk Robes)": {
+  "trigger:trigger-reroll": {
+   "label": "Trickster's Step: reroll with advantage",
+   "button": "Trickster's Step: reroll with advantage",
+   "cost": "1 Armor Slot"
+  }
+ },
+ "armor.json terrorscale-armor (Terrorscale Armor)": {
+  "trigger:trigger-terrifying": {
+   "label": "Terrifying: drive the target back",
+   "button": "Terrifying: drive the target back",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json voidweight-harness (Voidweight Harness)": {
+  "action:action-use": "Gravitic (1 Stress)"
+ },
+ "armor.json resonant-aegis (Resonant Aegis)": {
+  "event:mitigation-echoing": {
+   "label": "Echoing Plate",
+   "cost": ""
+  }
+ },
+ "armor.json slipphase-carapace (Slipphase Carapace)": {
+  "counter:source": "1/1 per scene",
+  "event:mitigation-phase": {
+   "label": "Phasebound",
+   "cost": "2 Armor Slot"
+  }
+ },
+ "armor.json stonebound-mail (Stonebound Mail)": {
+  "action:action-use": {
+   "button": "Anchored (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "armor.json spellglass-mantle (Spellglass Mantle)": {
+  "action:action-reflect": {
+   "button": "Mirrorwoven: Spellcast roll to reflect (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  },
+  "event:mitigation-mirror": {
+   "label": "Mirrorwoven",
+   "cost": ""
+  }
+ },
+ "armor.json defiant-bulwark (Defiant Bulwark)": {
+  "option:modifiers-0": {
+   "label": "Defiant Bulwark",
+   "cost": ""
+  },
+  "option:modifiers-1": {
+   "label": "Defiant Bulwark",
+   "cost": ""
+  },
+  "option:modifiers-2": {
+   "label": "Defiant Bulwark",
+   "cost": ""
+  }
+ },
+ "armor.json grudgeplate (Grudgeplate)": {
+  "option:option-grudge": {
+   "label": "Punishing Weight",
+   "cost": ""
+  }
+ },
+ "armor.json dreadclatter-harness (Dreadclatter Harness)": {
+  "option:option-intimidate": {
+   "label": "Rattleclad: threaten or intimidate",
+   "cost": ""
+  },
+  "option:option-hidden": {
+   "label": "Rattleclad: stay hidden or unnoticed",
+   "cost": ""
+  }
+ },
+ "armor.json dormant-sigil-armor (Dormant Sigil Armor)": {
+  "event:rest-runesleep": {
+   "label": "Runesleep: clear 1 Stress (no Armor Slots marked)",
+   "cost": ""
+  }
+ },
+ "armor.json voracious-wardplate (Voracious Wardplate)": {
+  "event:mitigation-sigils": {
+   "label": "Hungry Sigils",
+   "cost": ""
+  }
+ },
+ "armor.json vowkeepers-panoply (Vowkeeper’s Panoply)": {
+  "action:action-break": {
+   "button": "Break vow",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "armor.json prismhide-armor (Prismhide Armor)": {
+  "event:mitigation-glasslight": {
+   "label": "Glasslight",
+   "cost": ""
+  }
+ },
+ "armor.json failsafe-brigandine (Failsafe Brigandine)": {
+  "trigger:trigger-reroll-strength": {
+   "label": "Brace Point: reroll",
+   "button": "Brace Point: reroll",
+   "cost": "1 Armor Slot"
+  },
+  "trigger:trigger-reroll-agility": {
+   "label": "Brace Point: reroll",
+   "button": "Brace Point: reroll",
+   "cost": "1 Armor Slot"
+  },
+  "trigger:trigger-reroll-finesse": {
+   "label": "Brace Point: reroll",
+   "button": "Brace Point: reroll",
+   "cost": "1 Armor Slot"
+  }
+ },
+ "armor.json patchwork-bastion (Patchwork Bastion)": {
+  "event:rest-recovery": {
+   "label": "clear 1 more Armor Slot if any is marked",
+   "cost": ""
+  }
+ },
+ "armor.json briarforged-armor (Briarforged Armor)": {
+  "event:mitigation-thornmail": {
+   "label": "Thornmail",
+   "cost": "1 Armor Slot"
+  }
+ },
+ "armor.json colossus-frame (Colossus Frame)": {
+  "action:action-use": {
+   "button": "Juggernaut (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "armor.json ruinwake-aegis (Ruinwake Aegis)": {
+  "counter:source": "1/1 per rest",
+  "event:mitigation-cataclysm": {
+   "label": "Cataclysm Plate",
+   "cost": ""
+  }
+ },
+ "armor.json love-guard (Love Guard)": {
+  "action:action-use": "Helper: spent Hope to help an ally (1 Hope)",
+  "counter:source": "1/1 per scene"
+ },
+ "armor.json brightnerv-vest (Brightnerv Vest)": {
+  "event:mitigation-flicker": {
+   "label": "Flicker of Courage",
+   "cost": ""
+  }
+ },
+ "armor.json bannerbound-mail (Bannerbound Mail)": {
+  "action:action-use": {
+   "button": "Steady the Line (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "armor.json heartsteel-armor (Heartsteel Armor)": {
+  "action:action-use": "Tempered Spirit: began the scene with more Hope than Fear",
+  "counter:source": "1/1 per scene"
+ },
+ "armor.json gravefaith-harness (Gravefaith Harness)": {
+  "counter:source": "1/1 per scene",
+  "event:mitigation-grim": {
+   "label": "Grim Confidence",
+   "cost": ""
+  }
+ },
+ "armor.json bladebarrier-mantle (Bladebarrier Mantle)": {
+  "action:action-reflect": {
+   "button": "Steelwoven: Spellcast roll to reflect (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  },
+  "event:mitigation-steel": {
+   "label": "Steelwoven",
+   "cost": ""
+  }
+ },
+ "armor.json brigandine-armor (Brigandine Armor)": {
+  "event:mitigation-lined": {
+   "label": "Lined",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json banded-armor (Banded Armor)": {
+  "event:mitigation-bulky": {
+   "label": "Bulky",
+   "cost": ""
+  }
+ },
+ "armor.json improved-brigandine-armor (Improved Brigandine Armor)": {
+  "event:mitigation-lined": {
+   "label": "Lined",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json improved-banded-armor (Improved Banded Armor)": {
+  "event:mitigation-bulky": {
+   "label": "Bulky",
+   "cost": ""
+  }
+ },
+ "armor.json enchanters-robes (Enchanter’s Robes)": {
+  "action:action-use": "Mnemonic",
+  "counter:source": "1/1 per scene"
+ },
+ "armor.json stormthread-habit (Stormthread Habit)": {
+  "action:action-use": "Absorbing",
+  "counter:source": "1/1 per scene"
+ },
+ "armor.json trollhide-cuirass (Trollhide Cuirass)": {
+  "event:rest-recovery": {
+   "label": "clear 1 Armor Slot",
+   "cost": ""
+  }
+ },
+ "armor.json gilded-sunplate (Gilded Sunplate)": {
+  "action:action-use": "Resplendent",
+  "counter:source": "1/1 per scene"
+ },
+ "armor.json advanced-brigandine-armor (Advanced Brigandine Armor)": {
+  "event:mitigation-lined": {
+   "label": "Lined",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json advanced-banded-armor (Advanced Banded Armor)": {
+  "event:mitigation-bulky": {
+   "label": "Bulky",
+   "cost": ""
+  }
+ },
+ "armor.json astral-raiment (Astral Raiment)": {
+  "option:option-stellar": {
+   "label": "Stellar",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json cloverweave-cloak (Cloverweave Cloak)": {
+  "counter:source": "1/1 per scene",
+  "trigger:trigger-fortune": {
+   "label": "Fortune-Favored: failure with Hope becomes success with Fear",
+   "button": "Fortune-Favored: failure with Hope becomes success with Fear",
+   "cost": ""
+  }
+ },
+ "armor.json bloodstone-plate-armor (Bloodstone Plate Armor)": {
+  "trigger:trigger-bloodthirsty": {
+   "label": "Bloodthirsty: clear 1 HP",
+   "button": "Bloodthirsty: clear 1 HP",
+   "cost": ""
+  }
+ },
+ "armor.json deep-forged-coral-armor (Deep-Forged Coral Armor)": {
+  "option:option-advantage": {
+   "label": "Aquatic",
+   "cost": ""
+  }
+ },
+ "armor.json legendary-brigandine-armor (Legendary Brigandine Armor)": {
+  "event:mitigation-lined": {
+   "label": "Lined",
+   "cost": "1 Stress"
+  }
+ },
+ "armor.json legendary-banded-armor (Legendary Banded Armor)": {
+  "event:mitigation-bulky": {
+   "label": "Bulky",
+   "cost": ""
+  }
+ },
+ "armor.json darkweave-shroud (Darkweave Shroud)": {
+  "action:action-use": "Ghostwalker (1 Stress)",
+  "counter:source": "1/1 per rest"
+ },
+ "armor.json godbound-laminar (Godbound Laminar)": {
+  "event:mitigation-divine": {
+   "label": "Divine",
+   "cost": ""
+  }
+ },
+ "armor.json circle-forged-dreadplate (Circle-Forged Dreadplate)": {
+  "event:mitigation-accursed": {
+   "label": "Accursed",
+   "cost": ""
+  }
+ },
+ "armor.json hallowed-heroplate (Hallowed Heroplate)": {
+  "action:action-use": "Blessed",
+  "counter:source": "1/1 per long rest"
+ },
+ "armor.json resonant-harness (Resonant Harness)": {
+  "event:mitigation-vitreous": {
+   "label": "Vitreous",
+   "cost": "2 Armor Slot"
+  }
+ },
+ "classes.json summoner/features/0 (Aid of the Spirits)": {
+  "action:action-use": {
+   "button": "Aid of the Spirits (3 Hope)",
+   "blocker": "At least 1 targets are required, but only 0 available"
+  }
+ },
+ "classes.json summoner/features/1 (Summon Entity)": {
+  "action:action-summon": {
+   "button": "Summon Entities (1 Stress)",
+   "blocker": "Your Entity limit is reached"
+  },
+  "action:action-command": "Command entity",
+  "resource:summoner-circle-1": "First Circle",
+  "resource:summoner-circle-2": "Second Circle",
+  "resource:summoner-circle-3": "Third Circle",
+  "resource:summoner-circle-4": "Fourth Circle"
+ },
+ "classes.json summoner/features/2 (First Circle - Fate Spirit)": {
+  "action:action-reroll": "Expend Fate Spirit (1 summoner-circle-1)"
+ },
+ "classes.json summoner-necromancy-foundation/features/1 (Hunger of the Grave)": {
+  "action:action-roll": "Spellcast roll",
+  "trigger:trigger-hit": {
+   "label": "Hunger of the Grave: hit",
+   "button": "Hunger of the Grave: hit",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "classes.json summoner-necromancy-foundation/features/2 (Grim Harvest)": {
+  "action:action-harvest": "Grim Harvest"
+ },
+ "classes.json summoner-necromancy-specialization/features/2 (Spectral Terror)": {
+  "action:action-roll": "Spellcast roll",
+  "trigger:trigger-hit": {
+   "label": "Spectral Terror: target marks 1 Stress",
+   "button": "Spectral Terror: target marks 1 Stress",
+   "cost": "1 summoner-circle-3"
+  }
+ },
+ "classes.json summoner-necromancy-mastery/features/1 (Deathly Warrior)": {
+  "trigger:trigger-charge": {
+   "label": "Deathly Warrior: succeed with Fear",
+   "button": "Deathly Warrior: succeed with Fear",
+   "cost": ""
+  }
+ },
+ "classes.json summoner-necromancy-mastery/features/2 (Knightly Bulwark)": {
+  "event:mitigation-intercept": {
+   "label": "Knightly Bulwark",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "classes.json summoner-theurgy-foundation/features/1 (Angelic Presence)": {
+  "option:option-influence": {
+   "label": "Angelic Presence: influence others",
+   "cost": ""
+  }
+ },
+ "classes.json summoner-theurgy-foundation/features/2 (Hopeful Strike)": {
+  "trigger:trigger-strike": {
+   "label": "Hopeful Strike: 1d10 magic",
+   "button": "Hopeful Strike: 1d10 magic",
+   "cost": "1 summoner-circle-2"
+  },
+  "trigger:trigger-divine-strike": {
+   "label": "Hopeful Strike: 1d12 magic",
+   "button": "Hopeful Strike: 1d12 magic",
+   "cost": "1 summoner-circle-2"
+  }
+ },
+ "classes.json summoner-theurgy-specialization/features/2 (Heavenly Aid)": {
+  "action:action-fly": "Fly with Archangel (1 summoner-circle-3)",
+  "action:action-help": "Help an Ally (1 summoner-circle-3)"
+ },
+ "classes.json summoner-theurgy-mastery/features/1 (Hallowed Hope)": {
+  "resource:summoner-hallowed-hope": "Extra Hope dice",
+  "option:option-hallowed-hope": {
+   "label": "Hallowed Hope",
+   "cost": "1 Extra Hope dice"
+  },
+  "trigger:option-hallowed-hope-extra-hope-die": {
+   "label": "Hallowed Hope",
+   "button": "Hallowed Hope",
+   "cost": ""
+  }
+ },
+ "classes.json ranger-beastbound-mastery/features/1 (Loyal Friend)": {
+  "action:action-use": {
+   "button": "Loyal Friend",
+   "blocker": "Your companion is unavailable"
+  },
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-loyal-friend": {
+   "label": "Loyal Friend: companion intercepts",
+   "cost": ""
+  },
+  "event:mitigation-loyal-friend-armored": {
+   "label": "Loyal Friend: Armored companion intercepts",
+   "cost": "1 Armor Slot"
+  }
+ },
+ "classes.json ranger-beastbound-foundation/features/0 (Companion)": {
+  "trigger:trigger-build-on-companion": {
+   "label": "Build on companion success",
+   "button": "Build on companion success",
+   "cost": ""
+  }
+ },
+ "classes.json warrior-call-of-the-brave-specialization/features/0 (Rise to the Challenge)": {
+  "option:option-challenge": {
+   "label": "Rise to the Challenge (Hope d20)",
+   "cost": ""
+  }
+ },
+ "classes.json warrior-call-of-the-brave-foundation/features/0 (Courage)": {
+  "trigger:trigger-gain": {
+   "label": "Failed roll with Fear: gain Hope",
+   "button": "Failed roll with Fear: gain Hope",
+   "cost": ""
+  }
+ },
+ "classes.json warrior-call-of-the-brave-foundation/features/1 (Battle Ritual)": {
+  "action:action-use": "Perform ritual",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json warrior-call-of-the-slayer-specialization/features/0 (Weapon Specialist)": {
+  "counter:source": "1/1 per long rest",
+  "option:option-secondary": {
+   "label": "Add a secondary weapon die (successful attack)",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-reroll": {
+   "label": "Reroll Slayer Dice showing 1",
+   "button": "Reroll Slayer Dice showing 1",
+   "cost": ""
+  }
+ },
+ "classes.json warrior-call-of-the-slayer-foundation/features/0 (Slayer)": {
+  "resource:slayer-dice": "Slayer Dice",
+  "event:session-hope-slayer-dice": {
+   "label": "Slayer Dice",
+   "cost": ""
+  },
+  "trigger:hope-reward-pool": {
+   "label": "Gain a Slayer Die instead of Hope",
+   "button": "Gain a Slayer Die instead of Hope",
+   "cost": ""
+  },
+  "option:option-slayer-attack": {
+   "label": "Slayer Dice",
+   "cost": "1 Slayer Dice"
+  },
+  "option:option-slayer-damage": {
+   "label": "Slayer Dice",
+   "cost": "1 Slayer Dice"
+  }
+ },
+ "classes.json seraph-divine-wielder-mastery/features/0 (Sacred Resonance)": {
+  "option:option-resonance": {
+   "label": "Sacred Resonance",
+   "cost": ""
+  }
+ },
+ "classes.json seraph-divine-wielder-foundation/features/0 (Spirit Weapon)": {
+  "trigger:trigger-use": {
+   "label": "Spirit Weapon: target an additional adversary",
+   "button": "Spirit Weapon: target an additional adversary",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json seraph-divine-wielder-foundation/features/1 (Sparing Touch)": {
+  "action:action-hp": "Clear 2 HP",
+  "action:action-stress": "Clear 2 Stress",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json sorcerer-elemental-origin-mastery/features/0 (Transcendence)": {
+  "action:action-use": "Transcendence",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json sorcerer-elemental-origin-specialization/features/0 (Natural Evasion)": {
+  "action:action-use": "Natural Evasion (1 Stress)"
+ },
+ "classes.json sorcerer-elemental-origin-foundation/features/0 (Elementalist)": {
+  "option:option-elemental-action": {
+   "label": "Elemental aid: action",
+   "cost": "1 Hope"
+  },
+  "option:option-elemental-damage": {
+   "label": "Elemental aid: damage",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json assassin-executioners-guild-mastery/features/0 (True Strike)": {
+  "action:action-use": "True Strike (1 Hope)",
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-use": {
+   "label": "True Strike",
+   "button": "True Strike",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json assassin-executioners-guild-specialization/features/0 (Death Strike)": {
+  "action:action-use": "Death Strike (1 Stress)",
+  "trigger:trigger-use": {
+   "label": "Death Strike",
+   "button": "Death Strike",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json assassin-executioners-guild-foundation/features/0 (First Strike)": {
+  "option:option-first-strike": {
+   "label": "First Strike (double damage)",
+   "cost": ""
+  }
+ },
+ "classes.json witch-hedge-mastery/features/0 (Circle of Power)": {
+  "action:action-use": "Circle of Power",
+  "action:action-spend": {
+   "button": "Spend a circle token (1 Tokens)",
+   "blocker": "Required effect is not active"
+  },
+  "resource:circle-of-power": "Tokens",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json witch-hedge-specialization/features/0 (Walk Between Worlds)": {
+  "action:action-use": "Spellcast (13)",
+  "action:action-spend": {
+   "button": "Spirit answers: spend a token (1 Tokens)",
+   "blocker": "Required effect is not active"
+  },
+  "resource:walk-between-worlds": "Tokens",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-enter": {
+   "label": "Step beyond the veil",
+   "button": "Step beyond the veil",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json witch-hedge-specialization/features/1 (Vexing Malison)": {
+  "option:option-hexed": {
+   "label": "Vexing Malison: Hexed target",
+   "cost": ""
+  }
+ },
+ "classes.json witch-hedge-foundation/features/1 (Enchanted Talisman)": {
+  "action:action-use": "Imbue talisman",
+  "resource:enchanted-talisman": "Tokens",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json brawler-juggernaut-mastery/features/0 (Pummeljoy)": {
+  "trigger:critical-melee-reward": {
+   "label": "Pummeljoy",
+   "button": "Pummeljoy",
+   "cost": ""
+  },
+  "option:critical-melee-damage": {
+   "label": "Pummeljoy",
+   "cost": ""
+  }
+ },
+ "classes.json brawler-juggernaut-mastery/features/1 (Not Done Yet)": {
+  "event:mitigation-recover": {
+   "label": "Not Done Yet",
+   "cost": ""
+  }
+ },
+ "classes.json brawler-juggernaut-specialization/features/0 (Surrounded)": {
+  "option:option-targets": {
+   "label": "Target additional creatures",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json brawler-juggernaut-specialization/features/1 (Eye for an Eye)": {
+  "action:action-use": "Eye for an Eye (1 Stress)",
+  "counter:source": "1/1 per rest",
+  "event:mitigation-retaliate": {
+   "label": "Eye for an Eye",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json brawler-juggernaut-foundation/features/1 (Overwhelm)": {
+  "action:action-use": "Overwhelm (1 Hope)",
+  "trigger:trigger-overwhelm": {
+   "label": "Overwhelm: throw or mark Stress",
+   "button": "Overwhelm: throw or mark Stress",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json brawler-martial-artist-mastery/features/0 (Limit Breaker)": {
+  "action:action-use": "Perform athletic feat",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json brawler-martial-artist-specialization/features/0 (Keen Defenses)": {
+  "action:action-defend": "Keen Defenses (1 focus)"
+ },
+ "classes.json brawler-martial-artist-specialization/features/1 (Focus Cannon)": {
+  "action:action-attack": "Instinct roll (1 focus)",
+  "action:action-damage": "Damage",
+  "trigger:trigger-damage": {
+   "label": "Focus Cannon: damage (on success)",
+   "button": "Focus Cannon: damage (on success)",
+   "cost": ""
+  }
+ },
+ "classes.json brawler-martial-artist-foundation/features/0 (Stance Fighter)": {
+  "action:action-shift": "Shift stance (1 focus)",
+  "trigger:trigger-invigorating": {
+   "label": "Invigorating: successful attack",
+   "button": "Invigorating: successful attack",
+   "cost": ""
+  },
+  "trigger:trigger-grapple-focus": {
+   "label": "Grappling: Restrain or throw (successful Melee hit)",
+   "button": "Grappling: Restrain or throw (successful Melee hit)",
+   "cost": "1 focus"
+  },
+  "trigger:trigger-grapple-stress": {
+   "label": "Grappling: Restrain or throw (successful Melee hit)",
+   "button": "Grappling: Restrain or throw (successful Melee hit)",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-scary": {
+   "label": "Scary: target marks a Stress (on success)",
+   "button": "Scary: target marks a Stress (on success)",
+   "cost": ""
+  },
+  "trigger:trigger-crushing": {
+   "label": "Crushing: target marks +1 HP (Severe damage)",
+   "button": "Crushing: target marks +1 HP (Severe damage)",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json brawler-martial-artist-foundation/features/1 (Focus)": {
+  "action:action-refocus": "Refocus (moment of calm)",
+  "resource:focus": "Focus",
+  "counter:action-refocus": "1/1 per rest"
+ },
+ "classes.json witch-moon-mastery/features/0 (Lunar Phases)": {
+  "action:action-roll": "Roll d6",
+  "action:action-advance": {
+   "button": "Increase lunar die (1 Hope)",
+   "blocker": "Roll your Lunar Phases die first"
+  },
+  "counter:action-roll": "1/1 per session",
+  "counter:action-advance": "1/1 per rest",
+  "effectCounter:Lunar die": "Inactive"
+ },
+ "classes.json witch-moon-specialization/features/0 (Moonbeam)": {
+  "action:action-use": "Moonbeam",
+  "counter:source": "1/1 per session"
+ },
+ "classes.json witch-moon-foundation/features/0 (Night’s Glamour)": {
+  "action:action-roll": "Night's Glamour (13)",
+  "trigger:trigger-glamour": {
+   "label": "Become Glamoured",
+   "button": "Become Glamoured",
+   "cost": ""
+  }
+ },
+ "classes.json rogue-nightwalker-mastery/features/1 (Vanishing Act)": {
+  "action:action-use": "Vanishing Act (1 Stress)"
+ },
+ "classes.json rogue-nightwalker-specialization/features/0 (Dark Cloud)": {
+  "action:action-cast": "Dark Cloud"
+ },
+ "classes.json rogue-nightwalker-specialization/features/1 (Adrenaline)": {
+  "option:option-adrenaline": {
+   "label": "Adrenaline",
+   "cost": ""
+  }
+ },
+ "classes.json rogue-nightwalker-foundation/features/0 (Shadow Stepper)": {
+  "action:action-use": "Shadow Stepper (1 Stress)"
+ },
+ "classes.json blood-hunter-order-of-the-ghost-slayer-foundation/features/1 (Shadowed Grit)": {
+  "trigger:trigger-hope": {
+   "label": "Shadowed Grit: gain a Hope",
+   "button": "Shadowed Grit: gain a Hope",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json blood-hunter-order-of-the-ghost-slayer-specialization/features/0 (Veilwalker)": {
+  "action:action-use": "Veilwalker (2 Hope)"
+ },
+ "classes.json blood-hunter-order-of-the-ghost-slayer-mastery/features/0 (Spectral Form)": {
+  "action:action-use": "Death move",
+  "event:mitigation-spectral": {
+   "label": "Spectral Form",
+   "cost": ""
+  }
+ },
+ "classes.json blood-hunter-order-of-the-lycan-specialization/features/1 (Lycan Regeneration)": {
+  "action:action-use": "Lycan Regeneration (1 Stress)"
+ },
+ "classes.json blood-hunter-order-of-the-lycan-foundation/features/0 (Werewolf)": {
+  "option:option-hearing-scent": {
+   "label": "Hearing or scent",
+   "cost": ""
+  }
+ },
+ "classes.json blood-hunter-order-of-the-lycan-foundation/features/1 (Control the Beast)": {
+  "option:option-agility": {
+   "label": "Wolf Form bonus",
+   "cost": ""
+  },
+  "option:option-strength": {
+   "label": "Wolf Form bonus",
+   "cost": ""
+  }
+ },
+ "classes.json warlock-pact-of-the-endless-mastery/features/0 (Dark Aegis)": {
+  "action:action-use": "Prevent damage (1 favor)",
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-aegis": {
+   "label": "Dark Aegis",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "classes.json warlock-pact-of-the-endless-mastery/features/1 (Draining Bane)": {
+  "action:action-drain": "Drain attacker; clear own Stress (1 favor)"
+ },
+ "classes.json warlock-pact-of-the-endless-specialization/features/0 (Harrowing Invocation)": {
+  "action:action-use": "Harrowing Invocation (1 favor)"
+ },
+ "classes.json warlock-pact-of-the-endless-specialization/features/1 (Damage Sink)": {
+  "action:action-use": "Halve incoming damage (1 favor)",
+  "counter:source": "1/1 per rest",
+  "event:mitigation-sink": {
+   "label": "Damage Sink",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "classes.json warlock-pact-of-the-endless-foundation/features/0 (Patron’s Mantle)": {
+  "action:action-use": "Patron’s Mantle (1 favor)",
+  "option:option-intimidate": {
+   "label": "Patron’s Mantle",
+   "cost": ""
+  }
+ },
+ "classes.json warlock-pact-of-the-endless-foundation/features/1 (Deathless Embrace)": {
+  "action:action-use": "Deathless Embrace",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json warlock-pact-of-the-wrathful-mastery/features/0 (Fearsome Attack)": {
+  "action:action-use": "Reroll damage dice (1 favor)",
+  "trigger:trigger-reroll": {
+   "label": "Fearsome Attack",
+   "button": "Fearsome Attack",
+   "cost": "1 favor"
+  }
+ },
+ "classes.json warlock-pact-of-the-wrathful-mastery/features/1 (Otherworldly Ire)": {
+  "action:action-use": "Otherworldly Ire",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json warlock-pact-of-the-wrathful-specialization/features/0 (Menacing Reach)": {
+  "action:action-use": {
+   "button": "Increase weapon range (1 favor)",
+   "blocker": "Equip a primary weapon first"
+  },
+  "trigger:trigger-end": {
+   "label": "Menacing Reach: end after successful attack",
+   "button": "Menacing Reach: end after successful attack",
+   "cost": ""
+  }
+ },
+ "classes.json warlock-pact-of-the-wrathful-specialization/features/1 (Diminish My Foes)": {
+  "action:action-use": "Diminish My Foes",
+  "trigger:trigger-use": {
+   "label": "Diminish My Foes",
+   "button": "Diminish My Foes",
+   "cost": ""
+  }
+ },
+ "classes.json warlock-pact-of-the-wrathful-foundation/features/0 (Patron’s Fury)": {
+  "action:action-activate": "Patron’s Fury (1 favor)",
+  "option:option-patrons-fury": {
+   "label": "Patron’s Fury",
+   "cost": "1 favor"
+  },
+  "option:option-patrons-fury-active": {
+   "label": "Patron’s Fury",
+   "cost": ""
+  }
+ },
+ "classes.json warlock-pact-of-the-wrathful-foundation/features/1 (Deadly Vengeance)": {
+  "action:action-use": "Deadly Vengeance (1 favor)",
+  "event:mitigation-vengeance": {
+   "label": "Deadly Vengeance",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "classes.json assassin-poisoners-guild-mastery/features/0 (Venomancer)": {
+  "option:option-fear-leaf": {
+   "label": "Fear Leaf",
+   "cost": "1 poison"
+  }
+ },
+ "classes.json assassin-poisoners-guild-foundation/features/0 (Toxic Concoctions)": {
+  "action:action-brew": "Brew concoctions (1 Stress)",
+  "action:action-poison": {
+   "button": "Afflict with poison (1 Poison tokens)",
+   "blocker": "Not enough Poison tokens"
+  },
+  "resource:poison": "Poison tokens",
+  "option:option-leech-weed": {
+   "label": "Leech Weed",
+   "cost": "1 Poison tokens"
+  },
+  "trigger:trigger-poison": {
+   "label": "Afflict with poison",
+   "button": "Afflict with poison",
+   "cost": "1 Poison tokens"
+  }
+ },
+ "classes.json sorcerer-primal-origin-mastery/features/0 (Arcane Charge)": {
+  "action:action-use": "Arcane Charge (2 Hope)",
+  "action:action-magic-damage": "Charged by magic damage",
+  "option:option-damage": {
+   "label": "Spend Charge",
+   "cost": ""
+  },
+  "event:mitigation-charge": {
+   "label": "Arcane Charge: become Charged",
+   "cost": ""
+  }
+ },
+ "classes.json sorcerer-primal-origin-specialization/features/0 (Enchanted Aid)": {
+  "action:action-use": "Help an Ally: d8 (1 Hope)",
+  "action:action-manual-swap": "Swap Duality dice",
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-swap": {
+   "label": "Enchanted Aid: swap Duality dice",
+   "button": "Enchanted Aid: swap Duality dice",
+   "cost": ""
+  }
+ },
+ "classes.json sorcerer-primal-origin-foundation/features/0 (Manipulate Magic)": {
+  "action:action-use": "Manipulate Magic (1 Stress)",
+  "trigger:trigger-action": {
+   "label": "Manipulate Magic",
+   "button": "Manipulate Magic",
+   "cost": ""
+  },
+  "trigger:trigger-damage": {
+   "label": "Manipulate Magic: double a die",
+   "button": "Manipulate Magic: double a die",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json wizard-school-of-knowledge-specialization/features/1 (Perfect Recall)": {
+  "action:action-use": "Perfect Recall",
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json wizard-school-of-knowledge-foundation/features/1 (Adept)": {
+  "option:option-adept": {
+   "label": "Adept",
+   "cost": ""
+  }
+ },
+ "classes.json wizard-school-of-war-foundation/features/1 (Face Your Fear)": {
+  "option:option-fear": {
+   "label": "Face Your Fear",
+   "cost": ""
+  }
+ },
+ "classes.json wizard-school-of-war-mastery/features/0 (Thrive in Chaos)": {
+  "action:action-use": "Thrive in Chaos (1 Stress)",
+  "trigger:trigger-use": {
+   "label": "Thrive in Chaos",
+   "button": "Thrive in Chaos",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json guardian-stalwart-mastery/features/1 (Loyal Protector)": {
+  "action:action-use": "Loyal Protector (1 Stress)"
+ },
+ "classes.json guardian-stalwart-specialization/features/1 (Partners-in-Arms)": {
+  "action:action-use": {
+   "button": "Partners-in-Arms (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "classes.json guardian-stalwart-foundation/features/1 (Iron Will)": {
+  "event:mitigation-iron-will": {
+   "label": "Iron Will",
+   "cost": ""
+  }
+ },
+ "classes.json rogue-syndicate-mastery/features/0 (Reliable Backup)": {
+  "option:option-presence": {
+   "label": "Reliable Backup: Hope d20",
+   "cost": ""
+  },
+  "event:mitigation-shield": {
+   "label": "Reliable Backup: reduce HP marked by 1",
+   "cost": ""
+  }
+ },
+ "classes.json rogue-syndicate-specialization/features/0 (Contacts Everywhere)": {
+  "action:action-use": "Contacts Everywhere",
+  "counter:source": "1/1 per session"
+ },
+ "classes.json bard-troubadour-specialization/features/0 (Maestro)": {
+  "claim:claim-feat-Rally-hope": {
+   "label": "Maestro: gain 1 Hope",
+   "cost": ""
+  },
+  "claim:claim-feat-Rally-stress": {
+   "label": "Maestro: clear 1 Stress",
+   "cost": ""
+  }
+ },
+ "classes.json bard-troubadour-foundation/features/1 (Relaxing Song)": {
+  "action:action-use": "Relaxing Song",
+  "counter:source": "1/1 per long rest",
+  "claim:action-use-claim-heal": {
+   "label": "Within Close range: clear 1 HP",
+   "cost": ""
+  }
+ },
+ "classes.json bard-troubadour-foundation/features/2 (Epic Song)": {
+  "action:action-use": "Epic Song",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json bard-troubadour-foundation/features/3 (Heartbreaking Song)": {
+  "action:action-use": "Heartbreaking Song",
+  "counter:source": "1/1 per long rest",
+  "claim:action-use-claim-hope": {
+   "label": "Within Close range: gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "classes.json guardian-vengeance-mastery/features/0 (Nemesis)": {
+  "action:action-use": "Nemesis (2 Hope)",
+  "trigger:trigger-swap": {
+   "label": "Nemesis: swap Hope and Fear",
+   "button": "Nemesis: swap Hope and Fear",
+   "cost": ""
+  }
+ },
+ "classes.json guardian-vengeance-specialization/features/0 (Act of Reprisal)": {
+  "option:option-reprisal": {
+   "label": "+1 Proficiency",
+   "cost": ""
+  }
+ },
+ "classes.json guardian-vengeance-foundation/features/1 (Revenge)": {
+  "action:action-use": "Revenge (2 Stress)"
+ },
+ "classes.json druid-warden-of-renewal-mastery/features/0 (Defender)": {
+  "action:action-use": "Defender (1 Stress)"
+ },
+ "classes.json druid-warden-of-renewal-specialization/features/1 (Warden’s Protection)": {
+  "action:action-use": "Warden’s Protection (2 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json druid-warden-of-renewal-foundation/features/0 (Clarity of Nature)": {
+  "action:action-use": "Clarity of Nature",
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json druid-warden-of-renewal-foundation/features/1 (Regeneration)": {
+  "action:action-use": "Regeneration (3 Hope)"
+ },
+ "classes.json druid-warden-of-the-elements-mastery/features/3 (Elemental Dominion: Water)": {
+  "action:action-vulnerable": {
+   "button": "Make attacker Vulnerable (1 Stress)",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "classes.json druid-warden-of-the-elements-specialization/features/0 (Elemental Aura)": {
+  "action:action-use": {
+   "button": "Elemental Aura",
+   "blocker": "Channel an element first"
+  },
+  "counter:source": "1/1 per rest"
+ },
+ "classes.json druid-warden-of-the-elements-specialization/features/3 (Elemental Aura: Water)": {
+  "action:action-move": {
+   "button": "Move attacker (1 Stress)",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "classes.json druid-warden-of-the-elements-specialization/features/4 (Elemental Aura: Air)": {
+  "action:action-reduce": {
+   "button": "Roll damage reduction",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "classes.json druid-warden-of-the-elements-foundation/features/1 (Elemental Incarnation: Fire)": {
+  "action:action-channel": "Channel Fire (1 Stress)",
+  "action:action-retaliate": {
+   "button": "Fire retaliation",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "classes.json druid-warden-of-the-elements-foundation/features/2 (Elemental Incarnation: Earth)": {
+  "action:action-channel": "Channel Earth (1 Stress)"
+ },
+ "classes.json druid-warden-of-the-elements-foundation/features/3 (Elemental Incarnation: Water)": {
+  "action:action-channel": "Channel Water (1 Stress)"
+ },
+ "classes.json druid-warden-of-the-elements-foundation/features/4 (Elemental Incarnation: Air)": {
+  "action:action-channel": "Channel Air (1 Stress)"
+ },
+ "classes.json ranger-wayfinder-mastery/features/0 (Apex Predator)": {
+  "action:action-use": "Apex Predator (1 Hope)"
+ },
+ "classes.json ranger-wayfinder-foundation/features/0 (Ruthless Predator)": {
+  "action:action-use": "Ruthless Predator (1 Stress)"
+ },
+ "classes.json seraph-winged-sentinel-specialization/features/0 (Ethereal Visage)": {
+  "trigger:hope-reward-fear": {
+   "label": "Remove 1 Fear instead",
+   "button": "Remove 1 Fear instead",
+   "cost": ""
+  },
+  "option:option-advantage": {
+   "label": "Ethereal Visage",
+   "cost": ""
+  }
+ },
+ "classes.json seraph-winged-sentinel-foundation/features/0 (Wings of Light)": {
+  "action:action-carry": "Carry willing creature while flying (1 Stress)",
+  "option:option-wings": {
+   "label": "Wings of Light",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json bard-wordsmith-mastery/features/0 (Epic Poetry)": {
+  "action:action-help": "Help an Ally: roll d10 advantage (1 Hope)"
+ },
+ "classes.json bard-wordsmith-specialization/features/0 (Eloquent)": {
+  "action:action-use": "Eloquent",
+  "action:action-help": "Help an Ally without spending Hope",
+  "counter:source": "1/1 per session"
+ },
+ "classes.json bard-wordsmith-foundation/features/0 (Rousing Speech)": {
+  "action:action-use": "Rousing Speech",
+  "counter:source": "1/1 per long rest",
+  "claim:action-use-claim-stress": {
+   "label": "Within Far range: clear 2 Stress",
+   "cost": ""
+  }
+ },
+ "classes.json bard-wordsmith-foundation/features/1 (Heart of a Poet)": {
+  "trigger:trigger-poet": {
+   "label": "Heart of a Poet",
+   "button": "Heart of a Poet",
+   "cost": "1 Hope"
+  }
+ },
+ "classes.json ranger/features/0 (Hold Them Off)": {
+  "action:action-use": "Hold Them Off (3 Hope)",
+  "option:option-use": {
+   "label": "Hold Them Off",
+   "cost": "3 Hope"
+  }
+ },
+ "classes.json ranger/features/1 (Ranger’s Focus)": {
+  "action:action-activate": "Ranger’s Focus (1 Hope)",
+  "option:option-rangers-focus": {
+   "label": "Ranger’s Focus",
+   "cost": "1 Hope"
+  },
+  "option:option-rangers-focus-active": {
+   "label": "Ranger’s Focus",
+   "cost": ""
+  },
+  "trigger:trigger-reroll": {
+   "label": "Ranger’s Focus: reroll (ends the feature)",
+   "button": "Ranger’s Focus: reroll (ends the feature)",
+   "cost": ""
+  }
+ },
+ "classes.json warrior/features/0 (No Mercy)": {
+  "action:action-activate": "No Mercy (3 Hope)",
+  "option:option-no-mercy": {
+   "label": "No Mercy",
+   "cost": "3 Hope"
+  },
+  "option:option-no-mercy-active": {
+   "label": "No Mercy",
+   "cost": ""
+  }
+ },
+ "classes.json warrior/features/2 (Combat Training)": {
+  "option:option-training": {
+   "label": "Combat Training",
+   "cost": ""
+  }
+ },
+ "classes.json seraph/features/0 (Life Support)": {
+  "action:action-use": "Life Support (3 Hope)"
+ },
+ "classes.json seraph/features/1 (Prayer Dice)": {
+  "action:action-roll": "Roll dice",
+  "counter:source": "1/1 per session"
+ },
+ "classes.json sorcerer/features/0 (Volatile Magic)": {
+  "action:action-use": "Volatile Magic (3 Hope)",
+  "trigger:trigger-reroll": {
+   "label": "Volatile Magic",
+   "button": "Volatile Magic",
+   "cost": "3 Hope"
+  }
+ },
+ "classes.json sorcerer/features/2 (Minor Illusion)": {
+  "action:action-spellcast": "Spellcast (10)"
+ },
+ "classes.json sorcerer/features/3 (Channel Raw Power)": {
+  "action:action-use": {
+   "button": "Channel Raw Power",
+   "blocker": "No cards in your active loadout."
+  },
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json assassin/features/0 (Deadly Determination)": {
+  "action:action-use": "Clear 2 Stress (3 Hope)"
+ },
+ "classes.json assassin/features/1 (Marked For Death)": {
+  "action:action-use": "Marked For Death (1 Stress)",
+  "option:option-marked-for-death": {
+   "label": "Marked for Death",
+   "cost": ""
+  },
+  "trigger:trigger-use": {
+   "label": "Marked For Death",
+   "button": "Marked For Death",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json assassin/features/2 (Get In & Get Out)": {
+  "action:action-use": "Get In & Get Out (1 Hope)"
+ },
+ "classes.json witch/features/0 (Witch’s Charm)": {
+  "action:action-use": "Witch’s Charm (3 Hope)"
+ },
+ "classes.json witch/features/1 (Hex)": {
+  "action:action-use": "Hex (1 Stress)"
+ },
+ "classes.json witch/features/2 (Commune)": {
+  "action:action-use": {
+   "button": "Commune",
+   "blocker": "Requires a positive Spellcast trait to roll dice"
+  },
+  "counter:source": "1/1 per long rest"
+ },
+ "classes.json brawler/features/0 (Square Up)": {
+  "action:action-use": "Square Up (3 Hope)"
+ },
+ "classes.json brawler/features/2 (Combo Strike)": {
+  "option:option-stress": {
+   "label": "Combo Strike",
+   "cost": "1 Stress"
+  },
+  "option:option-focus": {
+   "label": "Flow State: Combo Strike",
+   "cost": "1 focus"
+  }
+ },
+ "classes.json bard/features/0 (Make a Scene)": {
+  "action:action-use": "Make a Scene (3 Hope)"
+ },
+ "classes.json bard/features/1 (Rally)": {
+  "action:action-use": "Rally",
+  "counter:source": "1/1 per session"
+ },
+ "classes.json blood-hunter/features/0 (Blood Maledict)": {
+  "action:action-use": "Blood Maledict (3 Hope)"
+ },
+ "classes.json blood-hunter/features/1 (Crimson Rite)": {
+  "action:action-use": {
+   "button": "Crimson Rite (1 HP)",
+   "blocker": "Not enough free HP"
+  }
+ },
+ "classes.json blood-hunter/features/2 (Grim Psychometry)": {
+  "action:action-spellcast": "Spellcast (12)",
+  "trigger:trigger-vision": {
+   "label": "Grim Psychometry: mark Stress for a vision",
+   "button": "Grim Psychometry: mark Stress for a vision",
+   "cost": "1 Stress"
+  }
+ },
+ "classes.json druid/features/0 (Evolution)": {
+  "action:action-use": "Evolution (3 Hope)"
+ },
+ "classes.json druid/features/1 (Beastform)": {
+  "action:action-use": "Beastform (1 Stress)"
+ },
+ "classes.json rogue/features/0 (Rogue’s Dodge)": {
+  "action:action-use": "Rogue’s Dodge (3 Hope)"
+ },
+ "classes.json rogue/features/2 (Sneak Attack)": {
+  "option:option-sneak": {
+   "label": "Sneak Attack",
+   "cost": ""
+  }
+ },
+ "classes.json guardian/features/0 (Frontline Tank)": {
+  "action:action-use": "Clear 2 Armor Slots (3 Hope)"
+ },
+ "classes.json guardian/features/1 (Unstoppable)": {
+  "action:action-use": "Unstoppable",
+  "counter:source": "1/1 per long rest",
+  "effectCounter:Unstoppable Die": "Inactive"
+ },
+ "classes.json warlock/features/0 (Patron’s Boon)": {
+  "action:action-use": "Patron’s Boon (3 Hope)",
+  "trigger:trigger-reroll": {
+   "label": "Patron’s Boon: reroll with advantage",
+   "button": "Patron’s Boon: reroll with advantage",
+   "cost": "3 Hope"
+  }
+ },
+ "classes.json warlock/features/1 (Patron’s Pact)": {
+  "option:option-patron-die": {
+   "label": "Patron Die",
+   "cost": "1 favor"
+  }
+ },
+ "classes.json warlock/features/2 (Favor)": {
+  "resource:favor": "Favor",
+  "trigger:hope-reward-favor": {
+   "label": "Gain 1 Favor instead of Hope",
+   "button": "Gain 1 Favor instead of Hope",
+   "cost": ""
+  }
+ },
+ "classes.json wizard/features/0 (Not This Time)": {
+  "action:action-use": "Not This Time (3 Hope)"
+ },
+ "classes.json wizard/features/2 (Strange Patterns)": {
+  "resource:strange-pattern": "Strange Patterns number",
+  "trigger:trigger-hope": {
+   "label": "Strange Patterns: gain a Hope",
+   "button": "Strange Patterns: gain a Hope",
+   "cost": ""
+  },
+  "trigger:trigger-stress": {
+   "label": "Strange Patterns: clear a Stress",
+   "button": "Strange Patterns: clear a Stress",
+   "cost": ""
+  }
+ },
+ "communities.json duneborne/features/0 (Oasis)": {
+  "counter:source": "1/1 per rest",
+  "event:rest-reroll": {
+   "label": "Reroll downtime die",
+   "cost": ""
+  }
+ },
+ "communities.json freeborne/features/0 (Unbound)": {
+  "action:action-use": "Unbound",
+  "counter:source": "1/1 per session",
+  "trigger:trigger-hope": {
+   "label": "Unbound: change Fear into Hope",
+   "button": "Unbound: change Fear into Hope",
+   "cost": ""
+  }
+ },
+ "communities.json frostborne/features/0 (Hardy)": {
+  "event:rest-recovery": {
+   "label": "clear 1 HP",
+   "cost": ""
+  }
+ },
+ "communities.json hearthborne/features/0 (Close-Knit)": {
+  "action:action-use": {
+   "button": "Close-Knit",
+   "blocker": "At least 1 targets are required, but only 0 available"
+  },
+  "counter:source": "1/1 per long rest"
+ },
+ "communities.json highborne/features/0 (Privilege)": {
+  "option:option-advantage": {
+   "label": "Privilege",
+   "cost": ""
+  }
+ },
+ "communities.json loreborne/features/0 (Well-Read)": {
+  "option:option-advantage": {
+   "label": "Well-Read",
+   "cost": ""
+  }
+ },
+ "communities.json orderborne/features/0 (Dedicated)": {
+  "action:action-use": "Dedicated",
+  "counter:source": "1/1 per rest",
+  "option:option-hope-die": {
+   "label": "Dedicated (Hope d20)",
+   "cost": ""
+  }
+ },
+ "communities.json reborne/features/0 (Found Family)": {
+  "counter:source": "1/1 per rest",
+  "option:option-use": {
+   "label": "Found Family",
+   "cost": "1 Hope"
+  }
+ },
+ "communities.json ridgeborne/features/0 (Steady)": {
+  "option:option-advantage": {
+   "label": "Steady",
+   "cost": ""
+  }
+ },
+ "communities.json seaborne/features/0 (Know the Tide)": {
+  "resource:tide": "Tide",
+  "option:option-tide": {
+   "label": "Spend Tide token",
+   "cost": "1 Tide"
+  },
+  "trigger:trigger-gain": {
+   "label": "Gain Tide token",
+   "button": "Gain Tide token",
+   "cost": ""
+  }
+ },
+ "communities.json slyborne/features/0 (Scoundrel)": {
+  "option:option-advantage": {
+   "label": "Scoundrel",
+   "cost": ""
+  }
+ },
+ "communities.json underborne/features/0 (Low-Light Living)": {
+  "option:option-advantage": {
+   "label": "Low-Light Living",
+   "cost": ""
+  }
+ },
+ "communities.json wanderborne/features/0 (Nomadic Pack)": {
+  "action:action-use": "Nomadic Pack (1 Hope)",
+  "counter:source": "1/1 per session"
+ },
+ "communities.json warborne/features/0 (Brave Face)": {
+  "action:action-use": "Brave Face (1 Hope)",
+  "counter:source": "1/1 per session"
+ },
+ "communities.json wildborne/features/0 (Lightfoot)": {
+  "option:option-advantage": {
+   "label": "Lightfoot",
+   "cost": ""
+  }
+ },
+ "consumables.json stride-potion (Stride Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Stride Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json bolster-potion (Bolster Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Bolster Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json control-potion (Control Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Control Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json attune-potion (Attune Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Attune Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json charm-potion (Charm Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Charm Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json enlighten-potion (Enlighten Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Enlighten Potion\""
+  },
+  "option:option-potion": {
+   "label": "Drink",
+   "cost": ""
+  }
+ },
+ "consumables.json minor-health-potion (Minor Health Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Minor Health Potion\""
+  }
+ },
+ "consumables.json minor-stamina-potion (Minor Stamina Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Minor Stamina Potion\""
+  }
+ },
+ "consumables.json grindletooth-venom (Grindletooth Venom)": {
+  "option:option-coating": {
+   "label": "Grindletooth Venom",
+   "cost": ""
+  }
+ },
+ "consumables.json varik-leaves (Varik Leaves)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Varik Leaves\""
+  }
+ },
+ "consumables.json vial-of-moondrip (Vial of Moondrip)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Vial of Moondrip\""
+  }
+ },
+ "consumables.json unstable-arcane-shard (Unstable Arcane Shard)": {
+  "action:action-throw": "Throw (Finesse)"
+ },
+ "consumables.json potion-of-stability (Potion of Stability)": {
+  "event:rest-drink": {
+   "label": "drink for +1 downtime move (uses 1)",
+   "cost": ""
+  }
+ },
+ "consumables.json improved-grindletooth-venom (Improved Grindletooth Venom)": {
+  "option:option-coating": {
+   "label": "Improved Grindletooth Venom",
+   "cost": ""
+  }
+ },
+ "consumables.json morphing-clay (Morphing Clay)": {
+  "action:action-use": {
+   "button": "Alter your face (1 Hope)",
+   "blocker": "No quantity is known for \"Morphing Clay\""
+  }
+ },
+ "consumables.json vial-of-darksmoke (Vial of Darksmoke)": {
+  "action:action-use": "Add to Evasion against this attack"
+ },
+ "consumables.json jumping-root (Jumping Root)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Jumping Root\""
+  }
+ },
+ "consumables.json snap-powder (Snap Powder)": {
+  "action:action-use": {
+   "button": "Use (1 Stress)",
+   "blocker": "No quantity is known for \"Snap Powder\""
+  }
+ },
+ "consumables.json health-potion (Health Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Health Potion\""
+  }
+ },
+ "consumables.json stamina-potion (Stamina Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Stamina Potion\""
+  }
+ },
+ "consumables.json armor-stitcher (Armor Stitcher)": {
+  "action:action-use": "Stitch armor"
+ },
+ "consumables.json gill-salve (Gill Salve)": {
+  "action:action-use": {
+   "button": "Apply",
+   "blocker": "No quantity is known for \"Gill Salve\""
+  }
+ },
+ "consumables.json replication-parchment (Replication Parchment)": {
+  "action:action-use": {
+   "button": "Copy a parchment",
+   "blocker": "No quantity is known for \"Replication Parchment\""
+  }
+ },
+ "consumables.json improved-arcane-shard (Improved Arcane Shard)": {
+  "action:action-throw": "Throw (Finesse)"
+ },
+ "consumables.json major-stride-potion (Major Stride Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Stride Potion\""
+  }
+ },
+ "consumables.json major-bolster-potion (Major Bolster Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Bolster Potion\""
+  }
+ },
+ "consumables.json major-control-potion (Major Control Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Control Potion\""
+  }
+ },
+ "consumables.json major-attune-potion (Major Attune Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Attune Potion\""
+  }
+ },
+ "consumables.json major-charm-potion (Major Charm Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Charm Potion\""
+  }
+ },
+ "consumables.json major-enlighten-potion (Major Enlighten Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Enlighten Potion\""
+  }
+ },
+ "consumables.json blood-of-the-yorgi (Blood of the Yorgi)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Blood of the Yorgi\""
+  }
+ },
+ "consumables.json homets-secret-potion (Homet’s Secret Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Homet’s Secret Potion\""
+  }
+ },
+ "consumables.json redthorn-saliva (Redthorn Saliva)": {
+  "option:option-coating": {
+   "label": "Redthorn Saliva",
+   "cost": ""
+  }
+ },
+ "consumables.json channelstone (Channelstone)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Channelstone\""
+  }
+ },
+ "consumables.json mythic-dust (Mythic Dust)": {
+  "option:option-coating": {
+   "label": "Mythic Dust",
+   "cost": ""
+  }
+ },
+ "consumables.json acidpaste (Acidpaste)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Acidpaste\""
+  }
+ },
+ "consumables.json hopehold-flare (Hopehold Flare)": {
+  "action:action-use": {
+   "button": "Light the flare",
+   "blocker": "No quantity is known for \"Hopehold Flare\""
+  },
+  "claim:action-use-claim-flare": {
+   "label": "Within Close range: Hopehold Flare",
+   "cost": ""
+  }
+ },
+ "consumables.json major-arcane-shard (Major Arcane Shard)": {
+  "action:action-throw": "Throw (Finesse)"
+ },
+ "consumables.json featherbone (Featherbone)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Featherbone\""
+  }
+ },
+ "consumables.json circle-of-the-void (Circle of the Void)": {
+  "action:action-use": {
+   "button": "Create the void (1 Stress)",
+   "blocker": "No quantity is known for \"Circle of the Void\""
+  }
+ },
+ "consumables.json sun-tree-sap (Sun Tree Sap)": {
+  "action:action-use": {
+   "button": "Consume",
+   "blocker": "No quantity is known for \"Sun Tree Sap\""
+  }
+ },
+ "consumables.json dripfang-poison (Dripfang Poison)": {
+  "action:action-use": "Poison: 8d10 direct magic damage"
+ },
+ "consumables.json major-health-potion (Major Health Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Health Potion\""
+  }
+ },
+ "consumables.json major-stamina-potion (Major Stamina Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Major Stamina Potion\""
+  }
+ },
+ "consumables.json ogre-musk (Ogre Musk)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Ogre Musk\""
+  }
+ },
+ "consumables.json wingsprout (Wingsprout)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Wingsprout\""
+  }
+ },
+ "consumables.json jar-of-lost-voices (Jar of Lost Voices)": {
+  "action:action-use": "Open the jar: 6d8 magic damage"
+ },
+ "consumables.json dragonbloom-tea (Dragonbloom Tea)": {
+  "action:action-throw": "Breathe fire (Instinct)"
+ },
+ "consumables.json bridge-seed (Bridge Seed)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Bridge Seed\""
+  }
+ },
+ "consumables.json sleeping-sap (Sleeping Sap)": {
+  "event:rest-sleep": {
+   "label": "drink: clear all Stress on waking (uses 1)",
+   "cost": ""
+  }
+ },
+ "consumables.json feast-of-xuria (Feast of Xuria)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Feast of Xuria\""
+  }
+ },
+ "consumables.json bonding-honey (Bonding Honey)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Bonding Honey\""
+  }
+ },
+ "consumables.json shrinking-potion (Shrinking Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Shrinking Potion\""
+  }
+ },
+ "consumables.json growing-potion (Growing Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Growing Potion\""
+  }
+ },
+ "consumables.json knowledge-stone (Knowledge Stone)": {
+  "action:action-use": {
+   "button": "Pass on knowledge",
+   "blocker": "No quantity is known for \"Knowledge Stone\""
+  }
+ },
+ "consumables.json sweet-moss (Sweet Moss)": {
+  "event:rest-hp": {
+   "label": "consume: clear 1d10 HP (uses 1)",
+   "cost": ""
+  },
+  "event:rest-stress": {
+   "label": "consume: clear 1d10 Stress (uses 1)",
+   "cost": ""
+  }
+ },
+ "consumables.json blinding-orb (Blinding Orb)": {
+  "action:action-use": {
+   "button": "Activate",
+   "blocker": "No quantity is known for \"Blinding Orb\""
+  }
+ },
+ "consumables.json death-tea (Death Tea)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Death Tea\""
+  }
+ },
+ "consumables.json mirror-of-marigold (Mirror of Marigold)": {
+  "event:mitigation-mirror": {
+   "label": "Mirror of Marigold",
+   "cost": "1 Hope"
+  }
+ },
+ "consumables.json stardrop (Stardrop)": {
+  "action:action-use": "Summon comets: 8d20 physical damage"
+ },
+ "consumables.json abyssal-sap (Abyssal Sap)": {
+  "action:action-throw": "Throw (Finesse)"
+ },
+ "consumables.json aetherflower-tea (Aetherflower Tea)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Aetherflower Tea\""
+  }
+ },
+ "consumables.json aetherflower (Aetherflower)": {
+  "action:action-sense": "Sense magic"
+ },
+ "consumables.json archivists-rot (Archivist’s Rot)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Archivist’s Rot\""
+  }
+ },
+ "consumables.json astral-termite-jaws (Astral Termite Jaws)": {
+  "action:action-use": {
+   "button": "Chew a portal",
+   "blocker": "No quantity is known for \"Astral Termite Jaws\""
+  }
+ },
+ "consumables.json backsies-stone (Backsies Stone)": {
+  "action:action-use": {
+   "button": "Swallow: unsay your last sentence (6 Hope)",
+   "blocker": "No quantity is known for \"Backsies Stone\""
+  }
+ },
+ "consumables.json blood-of-the-kaiju (Blood of the Kaiju)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Blood of the Kaiju\""
+  }
+ },
+ "consumables.json blossomveil-petal (Blossomveil Petal)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Blossomveil Petal\""
+  }
+ },
+ "consumables.json book-of-no-history (Book of No History)": {
+  "action:action-use": {
+   "button": "Remove a page",
+   "blocker": "No quantity is known for \"Book of No History\""
+  }
+ },
+ "consumables.json boomberry-jam (Boomberry Jam)": {
+  "action:action-eat": "Eat a portion (1 Portions left in the jar)",
+  "action:action-throw": "Throw the jar",
+  "resource:jam_portions": "Portions left in the jar"
+ },
+ "consumables.json boomberry (Boomberry)": {
+  "action:action-eat": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Boomberry\""
+  }
+ },
+ "consumables.json boomcoin (Boomcoin)": {
+  "action:action-use": {
+   "button": "Activate (Countdown 4) (1 Hope)",
+   "blocker": "No quantity is known for \"Boomcoin\""
+  }
+ },
+ "consumables.json bottled-song (Bottled Song)": {
+  "action:action-use": {
+   "button": "Open the bottle",
+   "blocker": "No quantity is known for \"Bottled Song\""
+  },
+  "claim:action-use-claim-stress": {
+   "label": "Within Very Close range: clear 1 Stress",
+   "cost": ""
+  }
+ },
+ "consumables.json cathartoid-egg (Cathartoid Egg)": {
+  "action:action-use": "Break egg (death move)"
+ },
+ "consumables.json crystals-from-beyond (Crystals from Beyond)": {
+  "action:action-use": {
+   "button": "Break with magic",
+   "blocker": "No quantity is known for \"Crystals from Beyond\""
+  }
+ },
+ "consumables.json darkstone (Darkstone)": {
+  "action:action-use": "Exposed to magical light: 2d6 magic damage"
+ },
+ "consumables.json demon-toad-bile (Demon Toad Bile)": {
+  "action:action-use": {
+   "button": "Expose to air (Countdown 4)",
+   "blocker": "No quantity is known for \"Demon Toad Bile\""
+  }
+ },
+ "consumables.json doomsday-potion (Doomsday Potion)": {
+  "action:action-drink": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Doomsday Potion\""
+  }
+ },
+ "consumables.json dust-of-echoed-silence (Dust of Echoed Silence)": {
+  "action:action-use": {
+   "button": "Scatter",
+   "blocker": "No quantity is known for \"Dust of Echoed Silence\""
+  }
+ },
+ "consumables.json ebony-thread (Ebony Thread)": {
+  "action:action-use": {
+   "button": "Unspool",
+   "blocker": "No quantity is known for \"Ebony Thread\""
+  }
+ },
+ "consumables.json echo-orchid-petal (Echo Orchid Petal)": {
+  "action:action-use": {
+   "button": "Consume",
+   "blocker": "No quantity is known for \"Echo Orchid Petal\""
+  }
+ },
+ "consumables.json flare-tuber (Flare Tuber)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Flare Tuber\""
+  }
+ },
+ "consumables.json griefroot-powder (Griefroot Powder)": {
+  "action:action-use": {
+   "button": "Inhale",
+   "blocker": "No quantity is known for \"Griefroot Powder\""
+  }
+ },
+ "consumables.json henrys-sugar (Henry’s Sugar)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Henry’s Sugar\""
+  }
+ },
+ "consumables.json heros-powder (Hero’s Powder)": {
+  "action:action-use": {
+   "button": "Inhale",
+   "blocker": "No quantity is known for \"Hero’s Powder\""
+  }
+ },
+ "consumables.json incantors-chalk (Incantor’s Chalk)": {
+  "action:action-use": {
+   "button": "Inscribe a spell",
+   "blocker": "No quantity is known for \"Incantor’s Chalk\""
+  }
+ },
+ "consumables.json liars-bane (Liar’s Bane)": {
+  "action:action-use": {
+   "button": "Chew",
+   "blocker": "No quantity is known for \"Liar’s Bane\""
+  }
+ },
+ "consumables.json needle-key (Needle Key)": {
+  "action:action-embed": {
+   "button": "Embed the needle",
+   "blocker": "No quantity is known for \"Needle Key\""
+  }
+ },
+ "consumables.json nursewood-sap (Nursewood Sap)": {
+  "action:action-hp": "Rub on: clear 1d4 HP",
+  "action:action-stress": "Rub on: clear 1d4 Stress",
+  "action:action-other": {
+   "button": "Rub on: clear one condition",
+   "blocker": "No quantity is known for \"Nursewood Sap\""
+  }
+ },
+ "consumables.json pastries-of-warmth (Pastries of Warmth)": {
+  "action:action-eat": "Eat a pastry (1 Pastries left in the basket)",
+  "resource:warmth_pastries": "Pastries left in the basket"
+ },
+ "consumables.json phantom-fern-shoots (Phantom Fern Shoots)": {
+  "action:action-use": {
+   "button": "Eat raw",
+   "blocker": "No quantity is known for \"Phantom Fern Shoots\""
+  }
+ },
+ "consumables.json phantom-fern-tea (Phantom Fern Tea)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Phantom Fern Tea\""
+  }
+ },
+ "consumables.json planar-wood (Planar Wood)": {
+  "action:action-craft": "Craft a magic weapon (Finesse 15)"
+ },
+ "consumables.json potion-of-revealed-paths (Potion of Revealed Paths)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Potion of Revealed Paths\""
+  }
+ },
+ "consumables.json potion-of-spiraling-vision (Potion of Spiraling Vision)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Potion of Spiraling Vision\""
+  }
+ },
+ "consumables.json prismatic-water (Prismatic Water)": {
+  "action:action-drink": "Drink: roll Duality Dice"
+ },
+ "consumables.json radiant-shard (Radiant Shard)": {
+  "action:action-use": {
+   "button": "Shatter",
+   "blocker": "No quantity is known for \"Radiant Shard\""
+  }
+ },
+ "consumables.json seaworthy-charm (Seaworthy Charm)": {
+  "action:action-use": {
+   "button": "Press onto a boat",
+   "blocker": "No quantity is known for \"Seaworthy Charm\""
+  }
+ },
+ "consumables.json sporemind-tonic (Sporemind Tonic)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Sporemind Tonic\""
+  }
+ },
+ "consumables.json storm-in-a-bottle (Storm in a Bottle)": {
+  "action:action-use": "Open or break: 3d10+3 physical damage"
+ },
+ "consumables.json tincture-of-fortified-thoughts (Tincture of Fortified Thoughts)": {
+  "action:action-drink": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Tincture of Fortified Thoughts\""
+  }
+ },
+ "consumables.json toxilily-bulb (Toxilily Bulb)": {
+  "option:option-cloves": {
+   "label": "Toxilily clove",
+   "cost": ""
+  },
+  "option:option-cloves-active": {
+   "label": "Toxilily clove",
+   "cost": ""
+  }
+ },
+ "consumables.json trinity-flower-petals (Trinity Flower Petals)": {
+  "action:action-use": {
+   "button": "Brew and drink",
+   "blocker": "No quantity is known for \"Trinity Flower Petals\""
+  }
+ },
+ "consumables.json trinity-flower-seed (Trinity Flower Seed)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Trinity Flower Seed\""
+  }
+ },
+ "consumables.json true-vision-serum (True Vision Serum)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"True Vision Serum\""
+  }
+ },
+ "consumables.json umbra-lily-petals (Umbra Lily Petals)": {
+  "action:action-use": {
+   "button": "Eat a petal",
+   "blocker": "No quantity is known for \"Umbra Lily Petals\""
+  }
+ },
+ "consumables.json umbral-potion (Umbral Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Umbral Potion\""
+  }
+ },
+ "consumables.json vial-of-crystal-waters (Vial of Crystal Waters)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Vial of Crystal Waters\""
+  }
+ },
+ "consumables.json votive-bloom-nectar (Votive Bloom Nectar)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Votive Bloom Nectar\""
+  }
+ },
+ "consumables.json wardstone-charm (Wardstone Charm)": {
+  "action:action-succeed": {
+   "button": "Automatically succeed vs a fear effect",
+   "blocker": "No quantity is known for \"Wardstone Charm\""
+  },
+  "action:action-crush": {
+   "button": "Crush: region of calm",
+   "blocker": "No quantity is known for \"Wardstone Charm\""
+  }
+ },
+ "consumables.json wine-of-discourse (Wine of Discourse)": {
+  "action:action-use": {
+   "button": "Share the bottle",
+   "blocker": "No quantity is known for \"Wine of Discourse\""
+  }
+ },
+ "consumables.json witherroot-ichor (Witherroot Ichor)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Witherroot Ichor\""
+  }
+ },
+ "consumables.json witherroot-tonic (Witherroot Tonic)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Witherroot Tonic\""
+  }
+ },
+ "consumables.json yifang-sands (Yifang Sands)": {
+  "action:action-use": "Ignite: 3d10 magic damage"
+ },
+ "consumables.json elixir-of-eternal-hope (Elixir of Eternal Hope)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Elixir of Eternal Hope\""
+  }
+ },
+ "consumables.json life-force-beacon (Life Force Beacon)": {
+  "action:action-use": {
+   "button": "Activate the orb (1 Hope)",
+   "blocker": "No quantity is known for \"Life Force Beacon\""
+  }
+ },
+ "consumables.json scaffold-web (Scaffold Web)": {
+  "action:action-use": "Prevent the collapse (Agility Reaction 14)"
+ },
+ "consumables.json warding-candle (Warding Candle)": {
+  "action:action-use": {
+   "button": "Light the candle",
+   "blocker": "No quantity is known for \"Warding Candle\""
+  }
+ },
+ "consumables.json iridian-dust (Iridian Dust)": {
+  "action:action-use": {
+   "button": "Throw",
+   "blocker": "No quantity is known for \"Iridian Dust\""
+  }
+ },
+ "consumables.json verglasian-seed (Verglasian Seed)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Verglasian Seed\""
+  }
+ },
+ "consumables.json cupbearers-bezoar (Cupbearer’s Bezoar)": {
+  "action:action-use": {
+   "button": "Swallow",
+   "blocker": "No quantity is known for \"Cupbearer’s Bezoar\""
+  }
+ },
+ "consumables.json mossmantle-potion (Mossmantle Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Mossmantle Potion\""
+  }
+ },
+ "consumables.json lyrebird-lozenge (Lyrebird Lozenge)": {
+  "action:action-use": {
+   "button": "Dissolve",
+   "blocker": "No quantity is known for \"Lyrebird Lozenge\""
+  }
+ },
+ "consumables.json vial-of-featherfall (Vial of Featherfall)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Vial of Featherfall\""
+  }
+ },
+ "consumables.json chimeric-saliva (Chimeric Saliva)": {
+  "action:action-use": {
+   "button": "Apply to a weapon",
+   "blocker": "No quantity is known for \"Chimeric Saliva\""
+  }
+ },
+ "consumables.json packet-of-space-dust (Packet of Space Dust)": {
+  "action:action-use": {
+   "button": "Use",
+   "blocker": "No quantity is known for \"Packet of Space Dust\""
+  }
+ },
+ "consumables.json pipeweed (Pipeweed)": {
+  "event:rest-smoke": {
+   "label": "Clear Stress clears 1 more Stress (uses 1)",
+   "cost": ""
+  }
+ },
+ "consumables.json deathseers-powder (Deathseer’s Powder)": {
+  "action:action-use": {
+   "button": "Sprinkle",
+   "blocker": "No quantity is known for \"Deathseer’s Powder\""
+  }
+ },
+ "consumables.json slayers-salt (Slayer’s Salt)": {
+  "action:action-use": {
+   "button": "Spread",
+   "blocker": "No quantity is known for \"Slayer’s Salt\""
+  }
+ },
+ "consumables.json yakamel-milk (Yakamel Milk)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Yakamel Milk\""
+  }
+ },
+ "consumables.json glowmoss-mushroom (Glowmoss Mushroom)": {
+  "action:action-use": {
+   "button": "Break apart",
+   "blocker": "No quantity is known for \"Glowmoss Mushroom\""
+  }
+ },
+ "consumables.json red-ooze-oil (Red Ooze Oil)": {
+  "option:option-coating": {
+   "label": "Red Ooze Oil",
+   "cost": ""
+  }
+ },
+ "consumables.json instant-camp (Instant Camp)": {
+  "action:action-use": {
+   "button": "Unfold",
+   "blocker": "No quantity is known for \"Instant Camp\""
+  }
+ },
+ "consumables.json bundle-of-spiderlegs (Bundle of Spiderlegs)": {
+  "action:action-use": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Bundle of Spiderlegs\""
+  }
+ },
+ "consumables.json ciscan-fog-bottle (Ciscan Fog Bottle)": {
+  "action:action-use": {
+   "button": "Break the bottle",
+   "blocker": "No quantity is known for \"Ciscan Fog Bottle\""
+  },
+  "claim:action-use-claim-mist": {
+   "label": "Enter the mist: clear 1 Stress (Hidden)",
+   "cost": ""
+  }
+ },
+ "consumables.json snapthorn-seed (Snapthorn Seed)": {
+  "action:action-use": {
+   "button": "Throw",
+   "blocker": "No quantity is known for \"Snapthorn Seed\""
+  }
+ },
+ "consumables.json sprite-bottle (Sprite Bottle)": {
+  "action:action-shatter": {
+   "button": "Last HP marked: release the Sprite",
+   "blocker": "No quantity is known for \"Sprite Bottle\""
+  }
+ },
+ "consumables.json gravity-bomb (Gravity Bomb)": {
+  "action:action-use": {
+   "button": "Throw",
+   "blocker": "No quantity is known for \"Gravity Bomb\""
+  }
+ },
+ "consumables.json gossip-flower (Gossip Flower)": {
+  "action:action-use": {
+   "button": "Plant",
+   "blocker": "No quantity is known for \"Gossip Flower\""
+  }
+ },
+ "consumables.json displacement-token (Displacement Token)": {
+  "action:action-use": {
+   "button": "Swallow",
+   "blocker": "No quantity is known for \"Displacement Token\""
+  }
+ },
+ "consumables.json night-hags-dust (Night Hag’s Dust)": {
+  "action:action-use": {
+   "button": "Blow in a face",
+   "blocker": "No quantity is known for \"Night Hag’s Dust\""
+  }
+ },
+ "consumables.json self-sewing-thread (Self-Sewing Thread)": {
+  "action:action-hp": {
+   "button": "Clear HP",
+   "blocker": "No quantity is known for \"Self-Sewing Thread\""
+  },
+  "action:action-armor": {
+   "button": "Clear Armor Slots",
+   "blocker": "No quantity is known for \"Self-Sewing Thread\""
+  }
+ },
+ "consumables.json stonemasons-fortune (Stonemason’s Fortune)": {
+  "action:action-use": {
+   "button": "Throw",
+   "blocker": "No quantity is known for \"Stonemason’s Fortune\""
+  }
+ },
+ "consumables.json mnemonic-potion (Mnemonic Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Mnemonic Potion\""
+  }
+ },
+ "consumables.json salamander-salve (Salamander Salve)": {
+  "action:action-use": {
+   "button": "Apply",
+   "blocker": "No quantity is known for \"Salamander Salve\""
+  }
+ },
+ "consumables.json green-ooze-oil (Green Ooze Oil)": {
+  "option:option-coating": {
+   "label": "Green Ooze Oil",
+   "cost": ""
+  }
+ },
+ "consumables.json sunlight-orb (Sunlight Orb)": {
+  "action:action-use": {
+   "button": "Shatter",
+   "blocker": "No quantity is known for \"Sunlight Orb\""
+  }
+ },
+ "consumables.json moonlight-orb (Moonlight Orb)": {
+  "action:action-use": {
+   "button": "Shatter",
+   "blocker": "No quantity is known for \"Moonlight Orb\""
+  }
+ },
+ "consumables.json midas-flask (Midas Flask)": {
+  "action:action-use": {
+   "button": "Pour",
+   "blocker": "No quantity is known for \"Midas Flask\""
+  }
+ },
+ "consumables.json staff-of-reversal (Staff of Reversal)": {
+  "action:action-use": {
+   "button": "Break",
+   "blocker": "No quantity is known for \"Staff of Reversal\""
+  }
+ },
+ "consumables.json berserkers-brew (Berserker’s Brew)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Berserker’s Brew\""
+  }
+ },
+ "consumables.json emberite-shard (Emberite Shard)": {
+  "action:action-use": "Throw: 3d6 magic damage (Ablaze)"
+ },
+ "consumables.json arcticite-shard (Arcticite Shard)": {
+  "action:action-use": "Throw: 3d6 magic damage (Restrained)"
+ },
+ "consumables.json fulgurite-shard (Fulgurite Shard)": {
+  "action:action-use": "Throw: 3d6 magic damage (1d4 Stress)"
+ },
+ "consumables.json demiurges-draught (Demiurge’s Draught)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Demiurge’s Draught\""
+  }
+ },
+ "consumables.json cockerel-claw-tea (Cockerel Claw Tea)": {
+  "action:action-drink": {
+   "button": "Drink: refresh features",
+   "blocker": "No quantity is known for \"Cockerel Claw Tea\""
+  }
+ },
+ "consumables.json potion-of-vigilance (Potion of Vigilance)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Potion of Vigilance\""
+  }
+ },
+ "consumables.json cacophonous-concoction (Cacophonous Concoction)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Cacophonous Concoction\""
+  }
+ },
+ "consumables.json nightmare-mead (Nightmare Mead)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Nightmare Mead\""
+  }
+ },
+ "consumables.json stake-of-abjuration (Stake of Abjuration)": {
+  "action:action-use": {
+   "button": "Hammer in and proclaim",
+   "blocker": "No quantity is known for \"Stake of Abjuration\""
+  }
+ },
+ "consumables.json psychopomps-shroud (Psychopomp’s Shroud)": {
+  "action:action-use": {
+   "button": "Place over a corpse",
+   "blocker": "No quantity is known for \"Psychopomp’s Shroud\""
+  }
+ },
+ "consumables.json phial-of-deep-ink (Phial of Deep Ink)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Phial of Deep Ink\""
+  }
+ },
+ "consumables.json mesmers-tonic (Mesmer’s Tonic)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Mesmer’s Tonic\""
+  }
+ },
+ "consumables.json invisibility-potion (Invisibility Potion)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Invisibility Potion\""
+  }
+ },
+ "consumables.json formoid-serum (Formoid Serum)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Formoid Serum\""
+  }
+ },
+ "consumables.json steelskin-salve (Steelskin Salve)": {
+  "action:action-use": {
+   "button": "Steelskin Salve",
+   "blocker": "No quantity is known for \"Steelskin Salve\""
+  }
+ },
+ "consumables.json godlings-pomelo (Godling’s Pomelo)": {
+  "action:action-eat": {
+   "button": "Eat",
+   "blocker": "No quantity is known for \"Godling’s Pomelo\""
+  }
+ },
+ "consumables.json snakeskin-spirit (Snakeskin Spirit)": {
+  "action:action-drink": {
+   "button": "Drink: heal a scar",
+   "blocker": "No quantity is known for \"Snakeskin Spirit\""
+  }
+ },
+ "consumables.json magic-users-malison (Magic-User’s Malison)": {
+  "action:action-use": {
+   "button": "Release the soul",
+   "blocker": "No quantity is known for \"Magic-User’s Malison\""
+  }
+ },
+ "consumables.json quintessential-severant (Quintessential Severant)": {
+  "action:action-use": {
+   "button": "Cut a bond",
+   "blocker": "No quantity is known for \"Quintessential Severant\""
+  }
+ },
+ "consumables.json mask-of-the-echoed-self (Mask of the Echoed Self)": {
+  "action:action-use": {
+   "button": "Wear at level up",
+   "blocker": "No quantity is known for \"Mask of the Echoed Self\""
+  }
+ },
+ "consumables.json necroprancers-bell (Necroprancer’s Bell)": {
+  "action:action-use": {
+   "button": "Break",
+   "blocker": "No quantity is known for \"Necroprancer’s Bell\""
+  }
+ },
+ "consumables.json drakemantle (Drakemantle)": {
+  "action:action-use": {
+   "button": "Drakemantle",
+   "blocker": "No quantity is known for \"Drakemantle\""
+  }
+ },
+ "consumables.json gamblers-fallacy (Gambler’s Fallacy)": {
+  "action:action-throw": {
+   "button": "Throw the jar",
+   "blocker": "Not enough gold"
+  }
+ },
+ "consumables.json lionheart-tonic (Lionheart Tonic)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Lionheart Tonic\""
+  }
+ },
+ "consumables.json tears-of-the-undying-hero (Tears of the Undying Hero)": {
+  "action:action-use": {
+   "button": "Drink",
+   "blocker": "No quantity is known for \"Tears of the Undying Hero\""
+  }
+ },
+ "consumables.json featherstep-potion (Featherstep Potion)": {
+  "action:action-use": {
+   "button": "Featherstep Potion",
+   "blocker": "No quantity is known for \"Featherstep Potion\""
+  }
+ },
+ "consumables.json chanting-candle (Chanting Candle)": {
+  "action:action-burn": {
+   "button": "Burn out instead of paying for fire magic",
+   "blocker": "No quantity is known for \"Chanting Candle\""
+  },
+  "action:action-light": {
+   "button": "Light the candle",
+   "blocker": "No quantity is known for \"Chanting Candle\""
+  }
+ },
+ "consumables.json foraged-food (Foraged Unique Food)": {
+  "action:action-use": {
+   "button": "Consume food",
+   "blocker": "No quantity is known for \"Foraged Unique Food\""
+  }
+ },
+ "consumables.json foraged-relic (Foraged Beautiful Relic)": {
+  "action:action-use": {
+   "button": "Use relic",
+   "blocker": "No quantity is known for \"Foraged Beautiful Relic\""
+  }
+ },
+ "consumables.json foraged-rune (Foraged Arcane Rune)": {
+  "action:action-use": {
+   "button": "Use rune",
+   "blocker": "No quantity is known for \"Foraged Arcane Rune\""
+  },
+  "option:option-use": {
+   "label": "Use foraged arcane rune",
+   "cost": ""
+  }
+ },
+ "consumables.json foraged-vial (Foraged Healing Vial)": {
+  "action:action-use": {
+   "button": "Drink vial",
+   "blocker": "No quantity is known for \"Foraged Healing Vial\""
+  }
+ },
+ "consumables.json foraged-charm (Foraged Luck Charm)": {
+  "action:action-use": {
+   "button": "Prepare luck charm",
+   "blocker": "No quantity is known for \"Foraged Luck Charm\""
+  }
+ },
+ "domain-cards.json adjust-reality (Adjust Reality)": {
+  "action:action-use": "Adjust Reality (5 Hope)"
+ },
+ "domain-cards.json arcana-touched (Arcana-Touched)": {
+  "counter:source": "1/1 per rest",
+  "option:conditionalModifiers-0": {
+   "label": "Arcana-Touched",
+   "cost": ""
+  },
+  "trigger:trigger-swap": {
+   "label": "Arcana-Touched: swap Hope and Fear",
+   "button": "Arcana-Touched: swap Hope and Fear",
+   "cost": ""
+  }
+ },
+ "domain-cards.json arcane-reflection (Arcane Reflection)": {
+  "action:action-reflect": "Roll Hope dice"
+ },
+ "domain-cards.json armorer (Armorer)": {
+  "event:rest-modifier-0": {
+   "label": "Rest move benefit",
+   "cost": ""
+  },
+  "event:rest-modifier-1": {
+   "label": "Rest move benefit",
+   "cost": ""
+  }
+ },
+ "domain-cards.json astral-projection (Astral Projection)": {
+  "action:action-use": "Astral Projection (1 Stress)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json avatar-of-terror (Avatar of Terror)": {
+  "action:action-use": "Avatar of Terror (1 Stress)"
+ },
+ "domain-cards.json banish (Banish)": {
+  "trigger:trigger-difficulty": {
+   "label": "Banish: roll difficulty",
+   "button": "Banish: roll difficulty",
+   "cost": ""
+  }
+ },
+ "domain-cards.json battle-cry (Battle Cry)": {
+  "action:action-use": "Battle Cry",
+  "counter:source": "1/1 per long rest",
+  "claim:action-use-claim-battle-cry": {
+   "label": "If you can hear the cry: clear 1 Stress and gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "domain-cards.json battle-monster (Battle Monster)": {
+  "action:action-use": "Battle Monster (4 Stress)"
+ },
+ "domain-cards.json battle-hardened (Battle-Hardened)": {
+  "action:action-use": "Instead of death move: clear HP",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json blade-touched (Blade-Touched)": {
+  "option:conditionalModifiers-0": {
+   "label": "Blade-Touched",
+   "cost": ""
+  }
+ },
+ "domain-cards.json blighting-strike (Blighting Strike)": {
+  "trigger:trigger-hope-damage": {
+   "label": "Blighting Strike: roll d6+1 damage (Hope)",
+   "button": "Blighting Strike: roll d6+1 damage (Hope)",
+   "cost": ""
+  },
+  "trigger:trigger-fear-damage": {
+   "label": "Blighting Strike: roll d10+1 damage (Fear)",
+   "button": "Blighting Strike: roll d10+1 damage (Fear)",
+   "cost": ""
+  },
+  "trigger:trigger-fail-hope": {
+   "label": "Blighting Strike failed: spend a Hope",
+   "button": "Blighting Strike failed: spend a Hope",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-fail-stress": {
+   "label": "Blighting Strike failed: mark a Stress",
+   "button": "Blighting Strike failed: mark a Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json blink-out (Blink Out)": {
+  "trigger:trigger-teleport": {
+   "label": "Blink Out: spend Hope",
+   "button": "Blink Out: spend Hope",
+   "cost": ""
+  }
+ },
+ "domain-cards.json blood-bind (Blood Bind)": {
+  "action:action-spotlight": "Bound target spotlighted: damage",
+  "trigger:trigger-bind": {
+   "label": "Successful Blood Bind: mark Stress",
+   "button": "Successful Blood Bind: mark Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json blood-puppet (Blood Puppet)": {
+  "action:action-control": "Control puppet: Spellcast roll",
+  "action:action-attack": "Puppet attack: Spellcast roll",
+  "trigger:trigger-control": {
+   "label": "Blood Puppet: spend Hope to control",
+   "button": "Blood Puppet: spend Hope to control",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-damage": {
+   "label": "Blood Puppet: puppet damage",
+   "button": "Blood Puppet: puppet damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json blood-spike (Blood Spike)": {
+  "trigger:trigger-damage": {
+   "label": "Blood Spike: mark a Stress, roll d10 damage",
+   "button": "Blood Spike: mark a Stress, roll d10 damage",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-fear": {
+   "label": "Blood Spike (Fear): mark a Stress",
+   "button": "Blood Spike (Fear): mark a Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json bloodbath (Bloodbath)": {
+  "action:action-use": "Bloodbath (1 Hope)",
+  "counter:source": "1/1 per rest",
+  "claim:action-use-claim-heal": {
+   "label": "Bloodbath: mark 1 Stress, clear 1 HP",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json body-basher (Body Basher)": {
+  "option:option-basher": {
+   "label": "Body Basher",
+   "cost": ""
+  }
+ },
+ "domain-cards.json bold-presence (Bold Presence)": {
+  "action:action-avoid": "Once per rest: avoid condition",
+  "counter:action-avoid": "1/1 per rest",
+  "option:option-presence": {
+   "label": "Bold Presence",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json bolt-beacon (Bolt Beacon)": {
+  "trigger:trigger-damage": {
+   "label": "Bolt Beacon: spend a Hope, roll d8+2 damage",
+   "button": "Bolt Beacon: spend a Hope, roll d8+2 damage",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json bone-touched (Bone-Touched)": {
+  "action:action-use": {
+   "button": "Bone-Touched (3 Hope)",
+   "blocker": "Requires more matching domain cards in the active loadout"
+  },
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json book-of-ava/spells/0 (Power Push)": {
+  "trigger:trigger-damage": {
+   "label": "Successful Power Push",
+   "button": "Successful Power Push",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-ava/spells/1 (Tava’s Armor)": {
+  "action:action-armor": "Tava's Armor (1 Hope)"
+ },
+ "domain-cards.json book-of-ava/spells/2 (Ice Spike)": {
+  "trigger:trigger-damage": {
+   "label": "Successful Ice Spike",
+   "button": "Successful Ice Spike",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-exota/spells/0 (Repudiate)": {
+  "action:action-reaction": "Spellcast Reaction",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-stop": {
+   "label": "Successful Repudiate: stop effect",
+   "button": "Successful Repudiate: stop effect",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-exota/spells/1 (Create Construct)": {
+  "action:action-summon": "Create Construct (1 Hope)",
+  "action:action-command": {
+   "button": "Construct command: Spellcast",
+   "blocker": "Required effect is not active"
+  },
+  "action:action-end": {
+   "button": "Construct damaged or dismissed",
+   "blocker": "Required effect is not active"
+  },
+  "trigger:trigger-damage": {
+   "label": "Construct attack damage",
+   "button": "Construct attack damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-grynn/spells/0 (Arcane Deflection)": {
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-deflect": {
+   "label": "Arcane Deflection: negate attack damage",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json book-of-grynn/spells/2 (Wall of Flame)": {
+  "action:action-damage": "Creature passes through wall: damage",
+  "trigger:trigger-damage": {
+   "label": "Successful Wall of Flame: passage damage",
+   "button": "Successful Wall of Flame: passage damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-homet/spells/0 (Pass Through)": {
+  "counter:source": "1/1 per rest",
+  "trigger:rest-use": {
+   "label": "Pass Through",
+   "button": "Pass Through",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-homet/spells/1 (Plane Gate)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:rest-use": {
+   "label": "Plane Gate",
+   "button": "Plane Gate",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-illiat/spells/1 (Arcane Barrage)": {
+  "action:action-use": "Arcane Barrage",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json book-of-illiat/spells/2 (Telepathy)": {
+  "action:action-use": "Telepathy (1 Hope)"
+ },
+ "domain-cards.json book-of-korvax/spells/1 (Recant)": {
+  "action:action-use": "Target makes Reaction (15) (1 Hope)"
+ },
+ "domain-cards.json book-of-korvax/spells/2 (Rune Circle)": {
+  "action:action-use": "Rune Circle (1 Stress)",
+  "action:action-enter": "Adversary in or enters circle: damage"
+ },
+ "domain-cards.json book-of-norai/spells/1 (Fireball)": {
+  "trigger:trigger-damage": {
+   "label": "Successful Fireball: damage",
+   "button": "Successful Fireball: damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-ronin/spells/1 (Eternal Enervation)": {
+  "action:action-cast": "Spellcast",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json book-of-sitil/spells/1 (Parallela)": {
+  "action:action-use": "Parallela (2 Hope)"
+ },
+ "domain-cards.json book-of-tyfar/spells/0 (Wild Flame)": {
+  "trigger:trigger-damage": {
+   "label": "Successful Wild Flame: damage",
+   "button": "Successful Wild Flame: damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-vagras/spells/0 (Runic Lock)": {
+  "counter:source": "1/1 per rest",
+  "trigger:rest-use": {
+   "label": "Runic Lock",
+   "button": "Runic Lock",
+   "cost": ""
+  }
+ },
+ "domain-cards.json book-of-vagras/spells/1 (Arcane Door)": {
+  "trigger:trigger-portal": {
+   "label": "Successful Arcane Door: spend Hope",
+   "button": "Successful Arcane Door: spend Hope",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json book-of-vyola/spells/1 (Shared Clarity)": {
+  "action:action-use": "Shared Clarity (1 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json book-of-yarrow/spells/1 (Magic Immunity)": {
+  "action:action-use": "Magic Immunity (5 Hope)"
+ },
+ "domain-cards.json boost (Boost)": {
+  "action:action-boost": "Prepare aerial attack (1 Stress)",
+  "action:action-miss": {
+   "button": "Missed attack: discard damage",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "domain-cards.json brace (Brace)": {
+  "action:action-use": "Brace (1 Stress)",
+  "event:mitigation-brace": {
+   "label": "Brace",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json brand-of-castigation (Brand of Castigation)": {
+  "trigger:trigger-use": {
+   "label": "Brand of Castigation",
+   "button": "Brand of Castigation",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json breaking-blow (Breaking Blow)": {
+  "trigger:trigger-use": {
+   "label": "Breaking Blow",
+   "button": "Breaking Blow",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-damage": {
+   "label": "Breaking Blow",
+   "button": "Breaking Blow",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json burning-blood (Burning Blood)": {
+  "trigger:trigger-burn": {
+   "label": "Successful Burning Blood: mark HP",
+   "button": "Successful Burning Blood: mark HP",
+   "cost": "1 HP"
+  }
+ },
+ "domain-cards.json chain-lightning (Chain Lightning)": {
+  "action:action-cast": "Spellcast Roll (2 Stress)",
+  "trigger:trigger-damage": {
+   "label": "Chain Lightning damage",
+   "button": "Chain Lightning damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json chains-of-affliction (Chains of Affliction)": {
+  "action:action-use": "Chains of Affliction (2 Stress)"
+ },
+ "domain-cards.json champions-edge (Champion’s Edge)": {
+  "trigger:trigger-hp": {
+   "label": "Champion's Edge: clear HP",
+   "button": "Champion's Edge: clear HP",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-armor": {
+   "label": "Champion's Edge: clear Armor Slot",
+   "button": "Champion's Edge: clear Armor Slot",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-target": {
+   "label": "Champion's Edge: target marks extra HP",
+   "button": "Champion's Edge: target marks extra HP",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json chokehold (Chokehold)": {
+  "action:action-use": "Chokehold (1 Stress)"
+ },
+ "domain-cards.json cinder-grasp (Cinder Grasp)": {
+  "action:action-ongoing": "Ongoing flames: 2d6 damage",
+  "trigger:trigger-damage": {
+   "label": "Cinder Grasp: roll 1d20+3 damage",
+   "button": "Cinder Grasp: roll 1d20+3 damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json cloaking-blast (Cloaking Blast)": {
+  "action:action-use": "Become Cloaked (1 Hope)",
+  "trigger:trigger-cloak": {
+   "label": "Become Cloaked",
+   "button": "Become Cloaked",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json codex-touched (Codex-Touched)": {
+  "action:action-swap": {
+   "button": "Swap with vault",
+   "blocker": "Requires more matching domain cards in the active loadout"
+  },
+  "counter:action-swap": "1/1 per rest",
+  "option:option-proficiency": {
+   "label": "Codex-Touched",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json confusing-aura (Confusing Aura)": {
+  "action:action-defend": {
+   "button": "Roll layers",
+   "blocker": "Required effect is not active"
+  },
+  "resource:aura-layers": "Confusing Aura layers",
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-activate": {
+   "label": "Create Confusing Aura",
+   "button": "Create Confusing Aura",
+   "cost": ""
+  }
+ },
+ "domain-cards.json conjure-swarm/spells/0 (Tekaira Armored Beetles)": {
+  "action:action-beetles": "Conjure beetles (1 Stress)"
+ },
+ "domain-cards.json conjure-swarm/spells/1 (Fire Flies)": {
+  "trigger:trigger-damage": {
+   "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+   "button": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json conjured-steeds (Conjured Steeds)": {
+  "action:action-conjure": "Conjure Steeds",
+  "claim:action-conjure-claim-ride": {
+   "label": "Ride a conjured steed",
+   "cost": ""
+  }
+ },
+ "domain-cards.json copycat (Copycat)": {
+  "action:action-use": "Copycat",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json corrosive-projectile (Corrosive Projectile)": {
+  "trigger:trigger-damage": {
+   "label": "Corrosive Projectile: roll d6+4 damage",
+   "button": "Corrosive Projectile: roll d6+4 damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json counterspell (Counterspell)": {
+  "action:action-reaction": "Spellcast Reaction",
+  "trigger:trigger-stop": {
+   "label": "Successful Counterspell: stop effect and vault",
+   "button": "Successful Counterspell: stop effect and vault",
+   "cost": ""
+  }
+ },
+ "domain-cards.json crimson-adamance (Crimson Adamance)": {
+  "event:mitigation-adamance": {
+   "label": "Crimson Adamance",
+   "cost": "1 Hope, 1 Stress"
+  }
+ },
+ "domain-cards.json critical-inspiration (Critical Inspiration)": {
+  "action:action-use": "Critical attack",
+  "counter:source": "1/1 per rest",
+  "claim:action-use-claim-stress": {
+   "label": "Within Very Close range: clear 1 Stress",
+   "cost": ""
+  },
+  "claim:action-use-claim-hope": {
+   "label": "Within Very Close range: gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "domain-cards.json cruel-precision (Cruel Precision)": {
+  "option:option-finesse": {
+   "label": "Cruel Precision",
+   "cost": ""
+  }
+ },
+ "domain-cards.json damnation (Damnation)": {
+  "trigger:trigger-damage": {
+   "label": "Successful Damnation: Stress damage",
+   "button": "Successful Damnation: Stress damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json dark-army (Dark Army)": {
+  "resource:fiends": "Dark Army fiends",
+  "counter:source": "1/1 per long rest",
+  "option:option-fiend": {
+   "label": "Dark Army fiend",
+   "cost": "1 Dark Army fiends"
+  },
+  "trigger:trigger-summon": {
+   "label": "Successful Spellcast: summon 8 fiends",
+   "button": "Successful Spellcast: summon 8 fiends",
+   "cost": ""
+  },
+  "event:mitigation-fiends": {
+   "label": "Dark Army fiends",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "domain-cards.json dark-whispers (Dark Whispers)": {
+  "action:action-use": "Dark Whispers (1 Stress)"
+ },
+ "domain-cards.json darkfire (Darkfire)": {
+  "action:action-use": "Darkfire",
+  "counter:source": "1/1 per scene"
+ },
+ "domain-cards.json deadly-focus (Deadly Focus)": {
+  "action:action-use": "Deadly Focus",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json death-grip (Death Grip)": {
+  "action:action-vines": "Successful cast: vines damage"
+ },
+ "domain-cards.json deathrun (Deathrun)": {
+  "action:action-use": "Deathrun (3 Hope)",
+  "option:option-run": {
+   "label": "Deathrun",
+   "cost": "3 Hope"
+  },
+  "option:option-run-active": {
+   "label": "Deathrun",
+   "cost": ""
+  }
+ },
+ "domain-cards.json deft-deceiver (Deft Deceiver)": {
+  "option:option-use": {
+   "label": "Deft Deceiver",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json deft-maneuvers (Deft Maneuvers)": {
+  "action:action-use": "Deft Maneuvers (1 Stress)",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json delerium-grasp (Delerium Grasp)": {
+  "action:action-ongoing": "Ongoing flames: 2d6 damage",
+  "trigger:trigger-damage": {
+   "label": "Delerium Grasp: give the GM a Fear, roll d12+3 damage",
+   "button": "Delerium Grasp: give the GM a Fear, roll d12+3 damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json dire-strike (Dire Strike)": {
+  "trigger:trigger-use": {
+   "label": "Dire Strike",
+   "button": "Dire Strike",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json disintegration-wave (Disintegration Wave)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:rest-use": {
+   "label": "Disintegration Wave",
+   "button": "Disintegration Wave",
+   "cost": ""
+  },
+  "trigger:trigger-targets": {
+   "label": "Disintegration Wave: mark Stress and kill one eligible target",
+   "button": "Disintegration Wave: mark Stress and kill one eligible target",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json divination (Divination)": {
+  "action:action-use": "Divination (3 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json dread-touched (Dread-Touched)": {
+  "counter:source": "1/1 per rest",
+  "option:option-fear": {
+   "label": "Dread-Touched: GM Fear",
+   "cost": ""
+  },
+  "trigger:trigger-prevent-fear": {
+   "label": "Dread-Touched: prevent GM Fear on success",
+   "button": "Dread-Touched: prevent GM Fear on success",
+   "cost": "2 Stress"
+  }
+ },
+ "domain-cards.json earthquake (Earthquake)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-damage": {
+   "label": "Earthquake damage",
+   "button": "Earthquake damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json eclipse (Eclipse)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-use": {
+   "label": "Eclipse",
+   "button": "Eclipse",
+   "cost": ""
+  }
+ },
+ "domain-cards.json eldritch-flesh (Eldritch Flesh)": {
+  "action:action-clear": "Roll with Fear: clear Armor (2 Hope)"
+ },
+ "domain-cards.json endless-charisma (Endless Charisma)": {
+  "trigger:trigger-hope": {
+   "label": "Endless Charisma: reroll Hope Die",
+   "button": "Endless Charisma: reroll Hope Die",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-fear": {
+   "label": "Endless Charisma: reroll Fear Die",
+   "button": "Endless Charisma: reroll Fear Die",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json enrapture (Enrapture)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Successful Enrapture: mark Stress",
+   "button": "Successful Enrapture: mark Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json falling-sky (Falling Sky)": {
+  "trigger:trigger-damage": {
+   "label": "Falling Sky damage",
+   "button": "Falling Sky damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json fane-of-the-wilds (Fane of the Wilds)": {
+  "resource:fane": "Fane of the Wilds tokens",
+  "trigger:trigger-bonus": {
+   "label": "Fane of the Wilds: spend tokens",
+   "button": "Fane of the Wilds: spend tokens",
+   "cost": ""
+  },
+  "trigger:trigger-crit": {
+   "label": "Critical Sage spell: gain a token",
+   "button": "Critical Sage spell: gain a token",
+   "cost": ""
+  }
+ },
+ "domain-cards.json ferocity (Ferocity)": {
+  "action:action-use": "Ferocity (2 Hope)"
+ },
+ "domain-cards.json flight (Flight)": {
+  "resource:flight": "Flight tokens",
+  "trigger:spellcast-success": {
+   "label": "Flight",
+   "button": "Flight",
+   "cost": ""
+  }
+ },
+ "domain-cards.json floating-eye (Floating Eye)": {
+  "action:action-use": "Floating Eye (1 Hope)"
+ },
+ "domain-cards.json force-of-nature (Force of Nature)": {
+  "action:action-use": "Force of Nature (1 Stress)"
+ },
+ "domain-cards.json forceful-push (Forceful Push)": {
+  "action:action-vulnerable": "Make target Vulnerable (1 Hope)",
+  "option:option-push": {
+   "label": "Forceful Push",
+   "cost": ""
+  }
+ },
+ "domain-cards.json forest-sprites (Forest Sprites)": {
+  "resource:sprites": "Forest Sprites tokens",
+  "trigger:trigger-summon": {
+   "label": "Summon Forest Sprites",
+   "button": "Summon Forest Sprites",
+   "cost": ""
+  }
+ },
+ "domain-cards.json frenzy (Frenzy)": {
+  "action:action-use": "Frenzy",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json full-surge (Full Surge)": {
+  "action:action-use": "Full Surge (3 Stress)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json get-back-up (Get Back Up)": {
+  "action:action-use": "Get Back Up (1 Stress)",
+  "event:mitigation-get-back-up": {
+   "label": "Get Back Up",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json gifted-tracker (Gifted Tracker)": {
+  "action:action-question": "Ask one question (1 Hope)"
+ },
+ "domain-cards.json glancing-blow (Glancing Blow)": {
+  "trigger:trigger-use": {
+   "label": "Glancing Blow",
+   "button": "Glancing Blow",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json glyph-of-hemorrhaging (Glyph of Hemorrhaging)": {
+  "trigger:trigger-cast": {
+   "label": "Sear Glyph of Hemorrhaging",
+   "button": "Sear Glyph of Hemorrhaging",
+   "cost": "1 HP"
+  }
+ },
+ "domain-cards.json glyph-of-nightfall (Glyph of Nightfall)": {
+  "trigger:trigger-use": {
+   "label": "Successful Glyph of Nightfall",
+   "button": "Successful Glyph of Nightfall",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json goad-them-on (Goad Them On)": {
+  "action:action-use": "Goad Them On"
+ },
+ "domain-cards.json gore-and-glory (Gore and Glory)": {
+  "action:action-hope": "Qualifying critical or defeat: gain Hope",
+  "action:action-stress": "Qualifying critical or defeat: clear Stress"
+ },
+ "domain-cards.json grace-touched (Grace-Touched)": {
+  "trigger:trigger-stress": {
+   "label": "Grace-Touched: target marks Stress, not HP",
+   "button": "Grace-Touched: target marks Stress, not HP",
+   "cost": ""
+  }
+ },
+ "domain-cards.json grisly-harpoon (Grisly Harpoon)": {
+  "trigger:trigger-damage": {
+   "label": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+   "button": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json ground-pound (Ground Pound)": {
+  "action:action-use": "Ground Pound (2 Hope)",
+  "trigger:trigger-damage": {
+   "label": "Damage (half if Reaction succeeds)",
+   "button": "Damage (half if Reaction succeeds)",
+   "cost": ""
+  }
+ },
+ "domain-cards.json healing-field (Healing Field)": {
+  "action:action-base": "Clear 1 HP",
+  "action:action-upgrade": "Clear 2 HP (2 Hope)",
+  "counter:source": "1/1 per long rest",
+  "claim:action-base-claim-heal-one": {
+   "label": "Within Close range: clear 1 HP",
+   "cost": ""
+  },
+  "claim:action-upgrade-claim-heal-two": {
+   "label": "Within Close range: clear 2 HP",
+   "cost": ""
+  }
+ },
+ "domain-cards.json healing-hands (Healing Hands)": {
+  "trigger:trigger-hp": {
+   "label": "Healing Hands: clear 2 HP",
+   "button": "Healing Hands: clear 2 HP",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-stress": {
+   "label": "Healing Hands: clear 2 Stress",
+   "button": "Healing Hands: clear 2 Stress",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-failed-hp": {
+   "label": "Healing Hands: clear 1 HP",
+   "button": "Healing Hands: clear 1 HP",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-failed-stress": {
+   "label": "Healing Hands: clear 1 Stress",
+   "button": "Healing Hands: clear 1 Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json healing-strike (Healing Strike)": {
+  "trigger:trigger-use": {
+   "label": "Healing Strike",
+   "button": "Healing Strike",
+   "cost": "2 Hope"
+  }
+ },
+ "domain-cards.json hideous-retribution (Hideous Retribution)": {
+  "action:action-reaction": "Reaction",
+  "trigger:trigger-damage": {
+   "label": "Successful reaction: Hideous Retribution damage",
+   "button": "Successful reaction: Hideous Retribution damage",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json hold-the-line (Hold the Line)": {
+  "action:action-use": "Hold the Line (1 Hope)"
+ },
+ "domain-cards.json hush (Hush)": {
+  "trigger:trigger-use": {
+   "label": "Successful Hush: spend Hope",
+   "button": "Successful Hush: spend Hope",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json hypnotic-shimmer (Hypnotic Shimmer)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Successful Hypnotic Shimmer",
+   "button": "Successful Hypnotic Shimmer",
+   "cost": ""
+  }
+ },
+ "domain-cards.json i-am-your-shield (I Am Your Shield)": {
+  "action:action-use": "I Am Your Shield (1 Stress)",
+  "event:mitigation-shield": {
+   "label": "I Am Your Shield",
+   "cost": ""
+  }
+ },
+ "domain-cards.json i-see-it-coming (I See It Coming)": {
+  "action:action-use": "Roll d4 against this attack (1 Stress)"
+ },
+ "domain-cards.json inevitable (Inevitable)": {
+  "trigger:trigger-prepare": {
+   "label": "Failed action: prepare Inevitable",
+   "button": "Failed action: prepare Inevitable",
+   "cost": ""
+  }
+ },
+ "domain-cards.json inspirational-words (Inspirational Words)": {
+  "action:action-give": {
+   "button": "Give ally a benefit (1 Inspiration tokens)",
+   "blocker": "Not enough Inspiration tokens"
+  },
+  "resource:inspiration": "Inspiration tokens",
+  "claim:action-give-claim-stress": {
+   "label": "Ally clears 1 Stress",
+   "cost": ""
+  },
+  "claim:action-give-claim-hp": {
+   "label": "Ally clears 1 HP",
+   "cost": ""
+  },
+  "claim:action-give-claim-hope": {
+   "label": "Ally gains 1 Hope",
+   "cost": ""
+  }
+ },
+ "domain-cards.json invigoration (Invigoration)": {
+  "action:action-restore": "Roll Hope dice",
+  "trigger:trigger-restore-use": {
+   "label": "Invigoration: restore one feature use",
+   "button": "Invigoration: restore one feature use",
+   "cost": ""
+  }
+ },
+ "domain-cards.json invisibility (Invisibility)": {
+  "resource:invisibility": "Invisibility tokens",
+  "trigger:trigger-cast": {
+   "label": "Choose Invisibility recipient",
+   "button": "Choose Invisibility recipient",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json invoke-torment (Invoke Torment)": {
+  "action:action-defeat": "Close adversary defeated with full Stress: gain Hope",
+  "option:option-double": {
+   "label": "Invoke Torment: target has full Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json jump-scare (Jump Scare)": {
+  "trigger:trigger-use": {
+   "label": "Jump Scare",
+   "button": "Jump Scare",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json know-thy-enemy (Know Thy Enemy)": {
+  "action:action-observe": "Observe creature",
+  "trigger:trigger-information": {
+   "label": "Successful Instinct roll: ask for information",
+   "button": "Successful Instinct roll: ask for information",
+   "cost": "1 Hope"
+  },
+  "trigger:trigger-use": {
+   "label": "Successful Instinct roll: remove GM Fear",
+   "button": "Successful Instinct roll: remove GM Fear",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json lead-by-example (Lead by Example)": {
+  "trigger:trigger-use": {
+   "label": "Lead by Example",
+   "button": "Lead by Example",
+   "cost": "1 Stress"
+  },
+  "claim:trigger-use-claim-stress": {
+   "label": "Next attack against this adversary: clear 1 Stress",
+   "cost": ""
+  },
+  "claim:trigger-use-claim-hope": {
+   "label": "Next attack against this adversary: gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "domain-cards.json lean-on-me (Lean on Me)": {
+  "action:action-use": "Console or inspire an ally",
+  "counter:source": "1/1 per long rest",
+  "claim:action-use-claim-stress": {
+   "label": "Consoled ally: clear 2 Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json life-leash (Life Leash)": {
+  "action:action-use": "Life Leash (1 Hope)"
+ },
+ "domain-cards.json life-ward (Life Ward)": {
+  "action:action-use": {
+   "button": "Life Ward (3 Hope)",
+   "blocker": "At least 1 targets are required, but only 0 available"
+  }
+ },
+ "domain-cards.json lifeblood-talisman (Lifeblood Talisman)": {
+  "action:action-use": {
+   "button": "Lifeblood Talisman (1 HP)",
+   "blocker": "Not enough free HP"
+  }
+ },
+ "domain-cards.json manifest-wall (Manifest Wall)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-create": {
+   "label": "Successful Manifest Wall: spend Hope and create wall",
+   "button": "Successful Manifest Wall: spend Hope and create wall",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json mass-disguise (Mass Disguise)": {
+  "action:action-use": "Mass Disguise (1 Stress)"
+ },
+ "domain-cards.json mass-enrapture (Mass Enrapture)": {
+  "action:action-use": "Mass Enrapture (1 Stress)"
+ },
+ "domain-cards.json mending-touch (Mending Touch)": {
+  "action:action-hp": "Clear 1 HP (2 Hope)",
+  "action:action-stress": "Clear 1 Stress (2 Hope)",
+  "action:action-greater-hp": "Clear 2 HP (once per long rest) (2 Hope)",
+  "action:action-greater-stress": "Clear 2 Stress (once per long rest) (2 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json midnight-spirit (Midnight Spirit)": {
+  "action:action-use": "Midnight Spirit (1 Hope)",
+  "action:action-attack": {
+   "button": "Attack: Spellcast",
+   "blocker": "Required effect is not active"
+  },
+  "trigger:trigger-damage": {
+   "label": "Midnight Spirit damage",
+   "button": "Midnight Spirit damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json midnight-touched (Midnight-Touched)": {
+  "action:action-hope": {
+   "button": "Gain Hope instead of GM Fear",
+   "blocker": "Requires more matching domain cards in the active loadout"
+  },
+  "counter:source": "1/1 per rest",
+  "option:option-fear-damage": {
+   "label": "Midnight-Touched: add attack Fear die",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json mutual-suffering (Mutual Suffering)": {
+  "action:action-react": "Reaction",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-reflect": {
+   "label": "Successful Mutual Suffering",
+   "button": "Successful Mutual Suffering",
+   "cost": ""
+  }
+ },
+ "domain-cards.json natural-familiar (Natural Familiar)": {
+  "action:action-summon": "Summon familiar (1 Hope)",
+  "action:action-flying": "Summon flying familiar (2 Hope)",
+  "action:action-eyes": {
+   "button": "See through familiar’s eyes (1 Stress)",
+   "blocker": "Required effect is not active"
+  },
+  "option:option-familiar": {
+   "label": "Natural Familiar",
+   "cost": ""
+  }
+ },
+ "domain-cards.json natures-tongue (Nature’s Tongue)": {
+  "action:action-use": "Speak to plants and animals",
+  "option:option-nature": {
+   "label": "Nature’s Tongue",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json never-upstaged (Never Upstaged)": {
+  "action:action-clear": "Clear tokens",
+  "resource:upstaged": "Never Upstaged tokens",
+  "option:option-upstaged": {
+   "label": "Never Upstaged: spend ALL tokens",
+   "cost": ""
+  },
+  "event:mitigation-tokens": {
+   "label": "When marking HP from an attack: gain tokens",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json night-terror (Night Terror)": {
+  "action:action-use": "Night Terror",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json not-good-enough (Not Good Enough)": {
+  "trigger:trigger-reroll": {
+   "label": "Not Good Enough: reroll 1s and 2s",
+   "button": "Not Good Enough: reroll 1s and 2s",
+   "cost": ""
+  }
+ },
+ "domain-cards.json notorious (Notorious)": {
+  "option:option-notoriety": {
+   "label": "Leverage notoriety",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json octarine-brace (Octarine Brace)": {
+  "event:mitigation-octarine": {
+   "label": "Octarine Brace",
+   "cost": ""
+  }
+ },
+ "domain-cards.json octarine-wall (Octarine Wall)": {
+  "action:action-damage": "Creature touches wall: damage",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-create": {
+   "label": "Successful Octarine Wall: give the GM Fear",
+   "button": "Successful Octarine Wall: give the GM Fear",
+   "cost": ""
+  }
+ },
+ "domain-cards.json on-the-brink (On the Brink)": {
+  "event:mitigation-brink": {
+   "label": "On the Brink",
+   "cost": ""
+  }
+ },
+ "domain-cards.json onslaught (Onslaught)": {
+  "action:action-use": "Onslaught (1 Stress)"
+ },
+ "domain-cards.json otherworldly-shimmer (Otherworldly Shimmer)": {
+  "action:action-use": "Otherworldly Shimmer",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json parasite-of-the-will (Parasite of the Will)": {
+  "action:action-use": "Bloodworm target rolls: give disadvantage (1 Hope)",
+  "trigger:trigger-cast": {
+   "label": "Conjure bloodworm",
+   "button": "Conjure bloodworm",
+   "cost": "1 HP"
+  }
+ },
+ "domain-cards.json phantom-retreat (Phantom Retreat)": {
+  "action:action-use": "Phantom Retreat (1 Hope)"
+ },
+ "domain-cards.json pick-and-pull (Pick and Pull)": {
+  "option:option-advantage": {
+   "label": "Pick and Pull",
+   "cost": ""
+  }
+ },
+ "domain-cards.json plant-dominion (Plant Dominion)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-use": {
+   "label": "Plant Dominion",
+   "button": "Plant Dominion",
+   "cost": ""
+  }
+ },
+ "domain-cards.json power-through-pain (Power Through Pain)": {
+  "option:conditionalModifiers-0": {
+   "label": "Power Through Pain",
+   "cost": ""
+  }
+ },
+ "domain-cards.json premonition (Premonition)": {
+  "action:action-use": "Premonition",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json preservation-blast (Preservation Blast)": {
+  "trigger:trigger-damage": {
+   "label": "Preservation Blast: roll d8+3 damage",
+   "button": "Preservation Blast: roll d8+3 damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json rage-up (Rage Up)": {
+  "option:option-rage1": {
+   "label": "Rage Up",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json rain-of-blades (Rain of Blades)": {
+  "action:action-cast": "Spellcast roll (1 Hope)",
+  "trigger:trigger-damage": {
+   "label": "Rain of Blades: roll d8+2 magic damage",
+   "button": "Rain of Blades: roll d8+2 magic damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json rapid-riposte (Rapid Riposte)": {
+  "action:action-use": "Rapid Riposte (1 Stress)"
+ },
+ "domain-cards.json reapers-strike (Reaper’s Strike)": {
+  "counter:source": "1/1 per long rest",
+  "option:option-use": {
+   "label": "Reaper’s Strike",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json reassurance (Reassurance)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Reassurance",
+   "button": "Reassurance",
+   "cost": ""
+  }
+ },
+ "domain-cards.json reckless (Reckless)": {
+  "option:option-use": {
+   "label": "Reckless",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json recovery (Recovery)": {
+  "event:rest-ally": {
+   "label": "Spend 1 Hope: allow an ally one long-rest move",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json redirect (Redirect)": {
+  "action:action-use": "Roll Proficiency d6s",
+  "trigger:trigger-redirect": {
+   "label": "Redirect attack to adversary within Very Close range",
+   "button": "Redirect attack to adversary within Very Close range",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json rejuvenation-barrier (Rejuvenation Barrier)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Successful Spellcast: Rejuvenation Barrier",
+   "button": "Successful Spellcast: Rejuvenation Barrier",
+   "cost": ""
+  },
+  "claim:trigger-use-claim-barrier": {
+   "label": "Within barrier when cast: heal d4 HP and gain barrier benefit",
+   "cost": ""
+  }
+ },
+ "domain-cards.json restoration (Restoration)": {
+  "action:action-hp": {
+   "button": "Clear 2 HP (1 Restoration tokens)",
+   "blocker": "Not enough Restoration tokens"
+  },
+  "action:action-stress": {
+   "button": "Clear 2 Stress (1 Restoration tokens)",
+   "blocker": "Not enough Restoration tokens"
+  },
+  "action:action-other": {
+   "button": "Heal or clear condition (1 Restoration tokens)",
+   "blocker": "Not enough Restoration tokens"
+  },
+  "resource:restoration": "Restoration tokens"
+ },
+ "domain-cards.json resurrection (Resurrection)": {
+  "trigger:trigger-resurrect": {
+   "label": "Resurrection: roll consequence",
+   "button": "Resurrection: roll consequence",
+   "cost": ""
+  }
+ },
+ "domain-cards.json rise-up (Rise Up)": {
+  "event:mitigation-rise": {
+   "label": "Rise Up",
+   "cost": ""
+  }
+ },
+ "domain-cards.json rousing-strike (Rousing Strike)": {
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Rousing Strike: after critical attack",
+   "button": "Rousing Strike: after critical attack",
+   "cost": ""
+  },
+  "claim:trigger-use-claim-hp": {
+   "label": "Clear 1 HP",
+   "cost": ""
+  },
+  "claim:trigger-use-claim-stress": {
+   "label": "Clear d4 Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json rune-ward (Rune Ward)": {
+  "action:action-infuse": "Infuse trinket",
+  "resource:rune-ward": "Rune Ward power",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json runic-adrenaline (Runic Adrenaline)": {
+  "option:option-advantage": {
+   "label": "Runic Adrenaline: d8 advantage (HP marked)",
+   "cost": ""
+  },
+  "trigger:trigger-strength": {
+   "label": "Runic Adrenaline: mark HP, add d8",
+   "button": "Runic Adrenaline: mark HP, add d8",
+   "cost": "1 HP"
+  },
+  "trigger:trigger-agility": {
+   "label": "Runic Adrenaline: mark HP, add d8",
+   "button": "Runic Adrenaline: mark HP, add d8",
+   "cost": "1 HP"
+  },
+  "trigger:trigger-finesse": {
+   "label": "Runic Adrenaline: mark HP, add d8",
+   "button": "Runic Adrenaline: mark HP, add d8",
+   "cost": "1 HP"
+  }
+ },
+ "domain-cards.json safe-haven (Safe Haven)": {
+  "action:action-use": "Safe Haven (2 Hope)",
+  "event:rest-shelter": {
+   "label": "Cast Safe Haven (2 Hope, +1 move)",
+   "cost": "2 Hope"
+  },
+  "claim:action-use-claim-enter": {
+   "label": "Enter Safe Haven",
+   "cost": ""
+  }
+ },
+ "domain-cards.json sage-touched (Sage-Touched)": {
+  "counter:source": "1/1 per rest",
+  "option:option-nature": {
+   "label": "Sage-Touched: natural environment",
+   "cost": ""
+  },
+  "option:option-agility": {
+   "label": "Sage-Touched: double Agility",
+   "cost": ""
+  },
+  "option:option-instinct": {
+   "label": "Sage-Touched: double Instinct",
+   "cost": ""
+  }
+ },
+ "domain-cards.json salvation-beam (Salvation Beam)": {
+  "trigger:trigger-heal": {
+   "label": "Salvation Beam: allocate healing",
+   "button": "Salvation Beam: allocate healing",
+   "cost": ""
+  }
+ },
+ "domain-cards.json sanguine-feast (Sanguine Feast)": {
+  "trigger:trigger-one": {
+   "label": "Sanguine Feast: mark 1 HP (target marks 2)",
+   "button": "Sanguine Feast: mark 1 HP (target marks 2)",
+   "cost": "2 Hope, 1 HP"
+  },
+  "trigger:trigger-two": {
+   "label": "Sanguine Feast: mark 2 HP (target marks 4)",
+   "button": "Sanguine Feast: mark 2 HP (target marks 4)",
+   "cost": "2 Hope, 2 HP"
+  },
+  "trigger:trigger-three": {
+   "label": "Sanguine Feast: mark 3 HP (target marks 6)",
+   "button": "Sanguine Feast: mark 3 HP (target marks 6)",
+   "cost": "2 Hope, 3 HP"
+  },
+  "claim:trigger-one-claim-refund": {
+   "label": "Target died: recover 1 HP",
+   "cost": ""
+  },
+  "claim:trigger-two-claim-refund": {
+   "label": "Target died: recover 2 HP",
+   "cost": ""
+  },
+  "claim:trigger-three-claim-refund": {
+   "label": "Target died: recover 3 HP",
+   "cost": ""
+  }
+ },
+ "domain-cards.json savor-the-anguish (Savor the Anguish)": {
+  "action:action-use": "Nearby adversary takes Severe damage: clear Stress"
+ },
+ "domain-cards.json scramble (Scramble)": {
+  "action:action-use": "Scramble",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json second-wind (Second Wind)": {
+  "action:action-use": "Second Wind",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-use": {
+   "label": "Second Wind",
+   "button": "Second Wind",
+   "cost": ""
+  }
+ },
+ "domain-cards.json sensory-projection (Sensory Projection)": {
+  "counter:source": "1/1 per rest",
+  "trigger:rest-use": {
+   "label": "Sensory Projection",
+   "button": "Sensory Projection",
+   "cost": ""
+  }
+ },
+ "domain-cards.json shadowhunter (Shadowhunter)": {
+  "action:action-enter": "Enter low light or darkness",
+  "action:action-leave": {
+   "button": "Leave shadow",
+   "blocker": "Required effect is not active"
+  },
+  "option:option-attack": {
+   "label": "Shadowhunter: attack in shadow",
+   "cost": ""
+  }
+ },
+ "domain-cards.json shape-material (Shape Material)": {
+  "action:action-use": "Shape Material (1 Hope)"
+ },
+ "domain-cards.json share-the-burden (Share the Burden)": {
+  "action:action-use": "Share the Burden",
+  "counter:source": "1/1 per rest",
+  "claim:action-use-claim-transfer": {
+   "label": "Transfer Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json shared-trauma (Shared Trauma)": {
+  "action:action-use": "Shared Trauma",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json shield-aura (Shield Aura)": {
+  "action:action-use": "Shield Aura (1 Stress)"
+ },
+ "domain-cards.json shrug-it-off (Shrug It Off)": {
+  "action:action-use": "Shrug It Off (1 Stress)",
+  "event:mitigation-shrug": {
+   "label": "Shrug It Off",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json sigil-of-retribution (Sigil of Retribution)": {
+  "action:action-cast": "Mark adversary: reset Sigil dice",
+  "action:action-gain": "Marked adversary dealt damage: add d8",
+  "action:action-end": "End Sigil: clear dice",
+  "resource:retribution": "Sigil d8s",
+  "option:option-damage": {
+   "label": "Sigil: roll ALL d8s",
+   "cost": ""
+  }
+ },
+ "domain-cards.json signature-move (Signature Move)": {
+  "counter:source": "1/1 per rest",
+  "option:option-signature": {
+   "label": "Signature Move",
+   "cost": ""
+  },
+  "trigger:trigger-success": {
+   "label": "Successful Signature Move: clear Stress",
+   "button": "Successful Signature Move: clear Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json siphon-essence (Siphon Essence)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-hope-damage": {
+   "label": "Siphon Essence: roll d12+4 damage (once per long rest)",
+   "button": "Siphon Essence: roll d12+4 damage (once per long rest)",
+   "cost": ""
+  },
+  "trigger:trigger-fear-damage": {
+   "label": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)",
+   "button": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)",
+   "cost": ""
+  },
+  "trigger:trigger-heal": {
+   "label": "Siphon Essence: heal target's marked HP",
+   "button": "Siphon Essence: heal target's marked HP",
+   "cost": ""
+  }
+ },
+ "domain-cards.json smite (Smite)": {
+  "action:action-use": "Smite (3 Hope)",
+  "counter:source": "1/1 per rest",
+  "option:option-charge": {
+   "label": "Smite: charge next successful weapon attack",
+   "cost": "3 Hope"
+  },
+  "option:option-charge-active": {
+   "label": "Smite: charge next successful weapon attack",
+   "cost": ""
+  }
+ },
+ "domain-cards.json soothing-speech (Soothing Speech)": {
+  "event:rest-modifier-0": {
+   "label": "Rest move benefit",
+   "cost": ""
+  }
+ },
+ "domain-cards.json specter-of-the-dark (Specter of the Dark)": {
+  "action:action-use": "Specter of the Dark (1 Stress)"
+ },
+ "domain-cards.json spectral-mist (Spectral Mist)": {
+  "action:action-use": "Spectral Mist (2 Hope)",
+  "claim:action-use-claim-mist": {
+   "label": "Within Close range: gain Spectral Mist",
+   "cost": ""
+  }
+ },
+ "domain-cards.json spellcharge (Spellcharge)": {
+  "resource:spellcharge": "Spellcharge",
+  "option:option-charge": {
+   "label": "Spellcharge token",
+   "cost": "1 Spellcharge"
+  },
+  "event:mitigation-charge": {
+   "label": "Spellcharge",
+   "cost": ""
+  }
+ },
+ "domain-cards.json splendor-touched (Splendor-Touched)": {
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-stress": {
+   "label": "Splendor-Touched: mark Stress instead",
+   "cost": "(depends on the triggering event)"
+  },
+  "event:mitigation-hope": {
+   "label": "Splendor-Touched: spend Hope instead",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "domain-cards.json splintering-strike (Splintering Strike)": {
+  "action:action-use": "Splintering Strike (1 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json stealth-expertise (Stealth Expertise)": {
+  "action:action-use": "Stealth Expertise (1 Stress)",
+  "trigger:trigger-hope": {
+   "label": "Stealth Expertise: change Fear into Hope",
+   "button": "Stealth Expertise: change Fear into Hope",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json strategic-approach (Strategic Approach)": {
+  "action:action-spend": {
+   "button": "First Close attack: clear eligible ally Stress (1 Strategic Approach tokens)",
+   "blocker": "Not enough Strategic Approach tokens"
+  },
+  "resource:strategic": "Strategic Approach tokens",
+  "option:option-strategic-advantage": {
+   "label": "Strategic Approach: first Close attack advantage",
+   "cost": "1 Strategic Approach tokens"
+  },
+  "option:option-strategic-d8": {
+   "label": "Strategic Approach: +d8 damage",
+   "cost": "1 Strategic Approach tokens"
+  }
+ },
+ "domain-cards.json stunning-sunlight (Stunning Sunlight)": {
+  "trigger:trigger-damage": {
+   "label": "Stunning Sunlight: spend Hope and roll damage",
+   "button": "Stunning Sunlight: spend Hope and roll damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json summon-horror (Summon Horror)": {
+  "action:action-use": "Summon Horror (1 Stress)",
+  "counter:source": "1/1 per scene"
+ },
+ "domain-cards.json support-tank (Support Tank)": {
+  "trigger:trigger-use": {
+   "label": "Support Tank: reroll Hope",
+   "button": "Support Tank: reroll Hope",
+   "cost": "2 Hope"
+  },
+  "trigger:trigger-fear": {
+   "label": "Support Tank: reroll Fear",
+   "button": "Support Tank: reroll Fear",
+   "cost": "2 Hope"
+  }
+ },
+ "domain-cards.json swift-step (Swift Step)": {
+  "action:action-stress": "Attack fails: clear Stress",
+  "action:action-hope": "Attack fails and no Stress to clear: gain Hope"
+ },
+ "domain-cards.json tactician (Tactician)": {
+  "option:option-tag-team": {
+   "label": "Tactician: Tag Team Hope d20",
+   "cost": ""
+  }
+ },
+ "domain-cards.json telekinesis (Telekinesis)": {
+  "trigger:trigger-damage": {
+   "label": "Telekinesis damage",
+   "button": "Telekinesis damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json teleport (Teleport)": {
+  "counter:source": "1/1 per long rest",
+  "trigger:rest-use": {
+   "label": "Teleport",
+   "button": "Teleport",
+   "cost": ""
+  },
+  "option:option-familiar": {
+   "label": "Teleport: know it very well",
+   "cost": ""
+  },
+  "option:option-frequent": {
+   "label": "Teleport: frequent visits",
+   "cost": ""
+  },
+  "option:option-once": {
+   "label": "Teleport: visited only once",
+   "cost": ""
+  }
+ },
+ "domain-cards.json tempest (Tempest)": {
+  "action:action-blizzard": "Blizzard: Spellcast roll",
+  "action:action-hurricane": "Hurricane: Spellcast roll",
+  "action:action-sandstorm": "Sandstorm: Spellcast roll",
+  "trigger:trigger-blizzard": {
+   "label": "Blizzard damage",
+   "button": "Blizzard damage",
+   "cost": ""
+  },
+  "trigger:trigger-hurricane": {
+   "label": "Hurricane damage",
+   "button": "Hurricane damage",
+   "cost": ""
+  },
+  "trigger:trigger-sandstorm": {
+   "label": "Sandstorm damage",
+   "button": "Sandstorm damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json tempest/spells/0 (Blizzard)": {
+  "trigger:trigger-blizzard": {
+   "label": "Blizzard damage",
+   "button": "Blizzard damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json tempest/spells/1 (Hurricane)": {
+  "trigger:trigger-hurricane": {
+   "label": "Hurricane damage",
+   "button": "Hurricane damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json tempest/spells/2 (Sandstorm)": {
+  "trigger:trigger-sandstorm": {
+   "label": "Sandstorm damage",
+   "button": "Sandstorm damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json terrify (Terrify)": {
+  "trigger:trigger-stress": {
+   "label": "Successful Terrify: roll target Stress",
+   "button": "Successful Terrify: roll target Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json thorn-skin (Thorn Skin)": {
+  "action:action-cast": "Once per rest: sprout thorns (1 Hope)",
+  "resource:thorns": "Thorn Skin tokens",
+  "counter:action-cast": "1/1 per rest",
+  "event:mitigation-thorns": {
+   "label": "Thorn Skin",
+   "cost": "(depends on the triggering event)"
+  }
+ },
+ "domain-cards.json thought-delver (Thought Delver)": {
+  "action:action-use": "Read surface thoughts (1 Hope)"
+ },
+ "domain-cards.json towering-stalk (Towering Stalk)": {
+  "action:action-climb": "Conjure climbing stalk",
+  "action:action-attack": "Attack: Spellcast roll (1 Stress)",
+  "counter:action-climb": "1/1 per rest",
+  "trigger:trigger-damage": {
+   "label": "Towering Stalk: roll d8 physical damage",
+   "button": "Towering Stalk: roll d8 physical damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json transcendent-union (Transcendent Union)": {
+  "action:action-use": "Transcendent Union (5 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json troublemaker (Troublemaker)": {
+  "action:action-use": "Presence Roll",
+  "counter:source": "1/1 per rest",
+  "trigger:trigger-stress": {
+   "label": "Successful Troublemaker: roll target Stress",
+   "button": "Successful Troublemaker: roll target Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json twilight-toll (Twilight Toll)": {
+  "action:action-gain": "Successful non-damaging action against chosen target: gain token",
+  "action:action-clear": "New target or rest: clear tokens",
+  "resource:twilight": "Twilight Toll tokens",
+  "option:option-toll": {
+   "label": "Twilight Toll token",
+   "cost": "1 Twilight Toll tokens"
+  }
+ },
+ "domain-cards.json umbral-veil (Umbral Veil)": {
+  "action:action-cast": "Encase in shadow (1 Stress)",
+  "action:action-spend": {
+   "button": "-1 to an attack roll (1 Umbral Veil tokens)",
+   "blocker": "Not enough Umbral Veil tokens"
+  },
+  "resource:veil": "Umbral Veil tokens",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json unbreakable (Unbreakable)": {
+  "action:action-use": "At last HP: clear HP"
+ },
+ "domain-cards.json uncanny-disguise (Uncanny Disguise)": {
+  "action:action-cast": "Disguise (1 Stress)",
+  "resource:disguise": "Disguise tokens"
+ },
+ "domain-cards.json uncanny-focus (Uncanny Focus)": {
+  "action:action-use": "Uncanny Focus",
+  "counter:source": "1/1 per rest"
+ },
+ "domain-cards.json unleash-chaos (Unleash Chaos)": {
+  "action:action-cast": {
+   "button": "Spellcast Roll",
+   "blocker": "Not enough chaos"
+  },
+  "action:action-replenish": "Replenish chaos (1 Stress)",
+  "resource:chaos": "Unleash Chaos tokens",
+  "trigger:trigger-damage": {
+   "label": "Unleash Chaos damage",
+   "button": "Unleash Chaos damage",
+   "cost": ""
+  }
+ },
+ "domain-cards.json unyielding-armor (Unyielding Armor)": {
+  "event:mitigation-unyielding": {
+   "label": "Unyielding Armor",
+   "cost": ""
+  }
+ },
+ "domain-cards.json vampiric-strike (Vampiric Strike)": {
+  "action:action-hp": "Clear own HP (1 Hope)",
+  "action:action-stress": "Clear own Stress (1 Hope)"
+ },
+ "domain-cards.json vanishing-dodge (Vanishing Dodge)": {
+  "action:action-use": "Vanishing Dodge (1 Hope)"
+ },
+ "domain-cards.json versatile-fighter (Versatile Fighter)": {
+  "option:option-trait": {
+   "label": "Versatile Fighter: choose weapon trait",
+   "cost": ""
+  },
+  "option:option-maximum": {
+   "label": "Versatile Fighter: maximize a damage die",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json vicious-entangle (Vicious Entangle)": {
+  "trigger:trigger-damage": {
+   "label": "Vicious Entangle damage",
+   "button": "Vicious Entangle damage",
+   "cost": ""
+  },
+  "trigger:trigger-restrain": {
+   "label": "Restrain another adversary",
+   "button": "Restrain another adversary",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json vital-ward (Vital Ward)": {
+  "action:action-physical": {
+   "button": "Physical resistance (1 HP)",
+   "blocker": "Not enough free HP"
+  },
+  "action:action-magic": {
+   "button": "Magic resistance (1 HP)",
+   "blocker": "Not enough free HP"
+  },
+  "claim:action-physical-claim-enter": {
+   "label": "Enter Vital Ward (physical)",
+   "cost": ""
+  },
+  "claim:action-magic-claim-enter": {
+   "label": "Enter Vital Ward (magic)",
+   "cost": ""
+  }
+ },
+ "domain-cards.json vitality (Vitality)": {
+  "action:action-choose": "Choose two permanent benefits"
+ },
+ "domain-cards.json vitality-manipulation (Vitality Manipulation)": {
+  "option:option-ally": {
+   "label": "Vitality Manipulation: ally target",
+   "cost": ""
+  },
+  "trigger:trigger-calm": {
+   "label": "Calm target: clear 1 Stress",
+   "button": "Calm target: clear 1 Stress",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-anxious": {
+   "label": "Anxious target: mark 1 Stress",
+   "button": "Anxious target: mark 1 Stress",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-calm-hope": {
+   "label": "Calm target: clear 2 Stress",
+   "button": "Calm target: clear 2 Stress",
+   "cost": "1 Stress"
+  },
+  "trigger:trigger-anxious-hope": {
+   "label": "Anxious target: mark 2 Stress",
+   "button": "Anxious target: mark 2 Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "domain-cards.json voice-of-reason (Voice of Reason)": {
+  "option:option-social": {
+   "label": "Voice of Reason: de-escalate or lead",
+   "cost": ""
+  },
+  "option:option-damage": {
+   "label": "Voice of Reason: full Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json wall-of-hunger (Wall of Hunger)": {
+  "trigger:trigger-use": {
+   "label": "Wall of Hunger",
+   "button": "Wall of Hunger",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json wall-walk (Wall Walk)": {
+  "action:action-use": "Wall Walk (1 Hope)"
+ },
+ "domain-cards.json weave-the-flesh (Weave the Flesh)": {
+  "action:action-base": {
+   "button": "Allies clear HP or Stress (1 HP)",
+   "blocker": "Not enough free HP"
+  },
+  "action:action-upgrade": {
+   "button": "Allies clear HP and Stress (1 HP, 1 Stress)",
+   "blocker": "Not enough free HP"
+  },
+  "counter:source": "1/1 per rest",
+  "claim:action-base-claim-hp": {
+   "label": "Within Close range: clear 1 HP",
+   "cost": ""
+  },
+  "claim:action-base-claim-stress": {
+   "label": "Within Close range: clear 1 Stress",
+   "cost": ""
+  },
+  "claim:action-upgrade-claim-both": {
+   "label": "Within Close range: clear 1 HP and 1 Stress",
+   "cost": ""
+  }
+ },
+ "domain-cards.json whirlwind (Whirlwind)": {
+  "trigger:trigger-use": {
+   "label": "Whirlwind",
+   "button": "Whirlwind",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json wild-fortress (Wild Fortress)": {
+  "action:action-hit": "Fortress marks a Hit Point",
+  "resource:fortress": "Fortress marked HP (ends at 3)",
+  "trigger:trigger-cast": {
+   "label": "Grow Wild Fortress",
+   "button": "Grow Wild Fortress",
+   "cost": "2 Hope"
+  }
+ },
+ "domain-cards.json wild-surge (Wild Surge)": {
+  "action:action-use": "Wild Surge (1 Stress)",
+  "resource:wild-surge": "Wild Surge die",
+  "counter:source": "1/1 per long rest"
+ },
+ "domain-cards.json words-of-discord (Words of Discord)": {
+  "option:option-repeat": {
+   "label": "Words of Discord: repeat target",
+   "cost": ""
+  }
+ },
+ "domain-cards.json wrangle (Wrangle)": {
+  "action:action-use": "Wrangle",
+  "trigger:trigger-move": {
+   "label": "Wrangle: move successful targets and willing allies",
+   "button": "Wrangle: move successful targets and willing allies",
+   "cost": "1 Hope"
+  }
+ },
+ "domain-cards.json zone-of-protection (Zone of Protection)": {
+  "resource:protection": "Protection",
+  "counter:source": "1/1 per long rest",
+  "trigger:trigger-activate": {
+   "label": "Zone of Protection: activate",
+   "button": "Zone of Protection: activate",
+   "cost": ""
+  },
+  "claim:trigger-activate-claim-join": {
+   "label": "Join Zone of Protection",
+   "cost": ""
+  }
+ },
+ "items.json premium-bedroll (Premium Bedroll)": {
+  "event:rest-recovery": {
+   "label": "clear 1 Stress",
+   "cost": ""
+  }
+ },
+ "items.json charging-quiver (Charging Quiver)": {
+  "option:option-quiver": {
+   "label": "Charging Quiver",
+   "cost": ""
+  }
+ },
+ "items.json woven-net (Woven Net)": {
+  "action:action-use": "Trap a creature"
+ },
+ "items.json glamour-stone (Glamour Stone)": {
+  "action:action-use": "Recreate a guise (1 Hope)"
+ },
+ "items.json piercing-arrows (Piercing Arrows)": {
+  "counter:option-piercing": "3/3 per rest",
+  "option:option-piercing": {
+   "label": "Piercing Arrows",
+   "cost": ""
+  }
+ },
+ "items.json skeleton-key (Skeleton Key)": {
+  "option:option-advantage": {
+   "label": "Skeleton Key",
+   "cost": ""
+  }
+ },
+ "items.json arcane-prism (Arcane Prism)": {
+  "action:action-activate": "Activate prism",
+  "counter:source": "1/1 per long rest",
+  "claim:action-activate-claim-prism": {
+   "label": "Within Close range: +1 Spellcast",
+   "cost": ""
+  }
+ },
+ "items.json corrector-sprite (Corrector Sprite)": {
+  "counter:option-advantage": "1/1 per short rest",
+  "option:option-advantage": {
+   "label": "Corrector Sprite",
+   "cost": ""
+  }
+ },
+ "items.json lorekeeper (Lorekeeper)": {
+  "option:option-lorekeeper": {
+   "label": "Lorekeeper",
+   "cost": ""
+  }
+ },
+ "items.json glider (Glider)": {
+  "action:action-use": "Deploy (1 Stress)"
+ },
+ "items.json ring-of-silence (Ring of Silence)": {
+  "action:action-use": "Silence footsteps (1 Hope)"
+ },
+ "items.json calming-pendant (Calming Pendant)": {
+  "action:action-roll": "Last Stress: roll d6"
+ },
+ "items.json bag-of-ficklesand (Bag of Ficklesand)": {
+  "action:action-weight": "Change weight (Presence 10)",
+  "action:action-sand": "Blow sand: Vulnerable (Finesse 10)"
+ },
+ "items.json ring-of-resistance (Ring of Resistance)": {
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-ring": {
+   "label": "Ring of Resistance",
+   "cost": ""
+  }
+ },
+ "items.json box-of-many-goods (Box of Many Goods)": {
+  "action:action-use": "Open the box",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json paragons-chain (Paragon’s Chain)": {
+  "counter:option-principle": "1/1 per long rest",
+  "option:option-principle": {
+   "label": "Paragon’s Chain (Hope d20)",
+   "cost": "1 Hope"
+  }
+ },
+ "items.json elusive-amulet (Elusive Amulet)": {
+  "action:action-use": "Become Hidden",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json hopekeeper-locket (Hopekeeper Locket)": {
+  "action:action-use": {
+   "button": "At 0 Hope: gain a Hope (1 Imbued)",
+   "blocker": "Requires zero Hope"
+  },
+  "resource:hopekeeper_locket": "Imbued",
+  "event:rest-imbue": {
+   "label": "imbue the locket (1 Hope, requires 6 Hope)",
+   "cost": ""
+  }
+ },
+ "items.json honing-relic (Honing Relic)": {
+  "option:option-experience": {
+   "label": "Honing Relic",
+   "cost": ""
+  }
+ },
+ "items.json shard-of-memory (Shard of Memory)": {
+  "action:action-use": "Recall a vault card (2 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json ring-of-unbreakable-resolve (Ring of Unbreakable Resolve)": {
+  "action:action-use": "Use (4 Hope)",
+  "counter:source": "1/1 per session"
+ },
+ "items.json belt-of-unity (Belt of Unity)": {
+  "action:action-use": "Use (5 Hope)",
+  "counter:source": "1/1 per session"
+ },
+ "items.json alconite-crystal (Alconite Crystal)": {
+  "resource:alconite": "Alconite charge",
+  "option:option-crystal": {
+   "label": "Alconite Crystal",
+   "cost": "1 Alconite charge"
+  }
+ },
+ "items.json anchoring-hook (Anchoring Hook)": {
+  "option:option-anchor": {
+   "label": "Avoid forced movement",
+   "cost": ""
+  },
+  "event:mitigation-anchor": {
+   "label": "Anchoring Hook: forced-movement damage",
+   "cost": ""
+  }
+ },
+ "items.json ancient-runestone (Ancient Runestone)": {
+  "action:action-use": "Trace the rune (1 Hope)"
+ },
+ "items.json big-bug-begone (Big Bug Begone)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json bogglass-reed (Bogglass Reed)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json bubble-wand (Bubble Wand)": {
+  "action:action-use": "Activate (Finesse 10)",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json detuner (Detuner)": {
+  "action:action-use": "Use (1 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json dread-weave-boots (Dread-Weave Boots)": {
+  "event:mitigation-ground": {
+   "label": "Dread-Weave Boots: ground-triggered magic",
+   "cost": ""
+  }
+ },
+ "items.json dreamers-shard (Dreamer’s Shard)": {
+  "action:action-dream": "Prophetic dream (Instinct Reaction 14)"
+ },
+ "items.json etheric-anchor (Etheric Anchor)": {
+  "action:action-use": "Succeed vs spatial distortion (2 Stress)"
+ },
+ "items.json flickerbloom (Flickerbloom)": {
+  "option:option-temporal": {
+   "label": "Flickerbloom",
+   "cost": ""
+  }
+ },
+ "items.json gravitic-tether (Gravitic Tether)": {
+  "event:mitigation-fall": {
+   "label": "Gravitic Tether: falling",
+   "cost": ""
+  },
+  "event:mitigation-gravity": {
+   "label": "Gravitic Tether: gravitational anomaly",
+   "cost": ""
+  }
+ },
+ "items.json ice-gloves (Ice Gloves)": {
+  "action:action-attack": "Throw a snowball",
+  "action:action-damage": "Snowball damage"
+ },
+ "items.json jamming-spanner (Jamming Spanner)": {
+  "action:action-jam": "Jam or remove (Finesse)"
+ },
+ "items.json lantern-of-shadows (Lantern of Shadows)": {
+  "action:action-light": "Light the lantern",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json lightning-scarab (Lightning Scarab)": {
+  "action:action-explode": "Brooch explodes",
+  "resource:scarab_damage": "Stored damage",
+  "event:mitigation-divert": {
+   "label": "Divert into Lightning Scarab",
+   "cost": ""
+  }
+ },
+ "items.json mimicry-mask (Mimicry Mask)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per scene"
+ },
+ "items.json pathfinders-ledger (Pathfinder’s Ledger)": {
+  "option:option-navigate": {
+   "label": "Pathfinder’s Ledger",
+   "cost": ""
+  }
+ },
+ "items.json puddleducks-fins (Puddleduck’s Fins)": {
+  "action:action-land": "Move beyond Very Close on land (1 Stress)"
+ },
+ "items.json pure-crystal (Pure Crystal)": {
+  "action:action-use": "Restore 1 additional HP",
+  "counter:source": "1/1 per session"
+ },
+ "items.json red-nose-of-hope (Red Nose of Hope)": {
+  "counter:trigger-hope": "1/1 per long rest",
+  "option:option-entertain": {
+   "label": "Red Nose of Hope",
+   "cost": ""
+  },
+  "trigger:trigger-hope": {
+   "label": "Red Nose of Hope: change Fear into Hope",
+   "button": "Red Nose of Hope: change Fear into Hope",
+   "cost": "1 Stress"
+  }
+ },
+ "items.json rootslicer-gauntlet (Rootslicer Gauntlet)": {
+  "option:option-attack": {
+   "label": "Rootslicer Gauntlet",
+   "cost": ""
+  },
+  "option:option-reaction": {
+   "label": "Rootslicer Gauntlet",
+   "cost": ""
+  }
+ },
+ "items.json shadowangler-lure (Shadowangler Lure)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json sirens-rock (Siren’s Rock)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json soulweave-cloak (Soulweave Cloak)": {
+  "action:action-use": "Become Incorporeal",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json spirit-seeker (Spirit Seeker)": {
+  "action:action-sense": "Sense the nearest dead (1 Hope)",
+  "action:action-exclude": "Exclude a creature (1 Stress)"
+ },
+ "items.json stingshield-robes (Stingshield Robes)": {
+  "event:mitigation-bee": {
+   "label": "Stingshield Robes: bee-sized attacker",
+   "cost": ""
+  },
+  "event:mitigation-mouse": {
+   "label": "Stingshield Robes: mouse-sized attacker",
+   "cost": ""
+  }
+ },
+ "items.json superior-alconite-crystal (Superior Alconite Crystal)": {
+  "resource:superior_alconite": "Charged",
+  "option:option-crystal": {
+   "label": "Superior Alconite Crystal",
+   "cost": ""
+  },
+  "trigger:option-crystal-expend": {
+   "label": "Superior Alconite Crystal",
+   "button": "Superior Alconite Crystal",
+   "cost": ""
+  }
+ },
+ "items.json ticket-masters-pouch (Ticket Master’s Pouch)": {
+  "option:option-advantage": {
+   "label": "Ticket Master’s Pouch",
+   "cost": ""
+  }
+ },
+ "items.json timeglass (Timeglass)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per session"
+ },
+ "items.json twisted-lens (Twisted Lens)": {
+  "action:action-look": "Look through (Presence Reaction 14)"
+ },
+ "items.json veilcloak (Veilcloak)": {
+  "action:action-use": "Shine dim light (1 Hope)",
+  "counter:action-use": "1/1 per long rest",
+  "option:option-advantage": {
+   "label": "Veilcloak",
+   "cost": ""
+  }
+ },
+ "items.json veilshroud-hood (Veilshroud Hood)": {
+  "option:option-illusion": {
+   "label": "Veilshroud Hood",
+   "cost": ""
+  },
+  "option:option-perceive": {
+   "label": "Veilshroud Hood: dulled senses",
+   "cost": ""
+  }
+ },
+ "items.json winter-wolf-cloak (Winter Wolf Cloak)": {
+  "action:action-use": "Evasion +1 until damaged (1 Hope)"
+ },
+ "items.json witherroot-charm (Witherroot Charm)": {
+  "counter:source": "1/1 per long rest",
+  "event:mitigation-psychic": {
+   "label": "Witherroot Charm: ignore psychic attack",
+   "cost": ""
+  }
+ },
+ "items.json wolffriend-pendant (Wolffriend Pendant)": {
+  "option:option-befriend": {
+   "label": "Wolffriend Pendant",
+   "cost": ""
+  }
+ },
+ "items.json wraith-trap (Wraith Trap)": {
+  "action:action-trap": "Trap an undead (Finesse)",
+  "action:action-store": "Spirit trapped",
+  "action:action-release": "Release all spirits",
+  "resource:wraith_spirits": "Trapped spirits",
+  "option:option-marked": {
+   "label": "Wraith Trap: target’s marked HP",
+   "cost": ""
+  },
+  "option:option-psychic": {
+   "label": "Wraith Trap: trapped spirits",
+   "cost": ""
+  }
+ },
+ "items.json yeti-coat (Yeti Coat)": {
+  "action:action-use": {
+   "button": "Transform into a Yeti (3 Stress)",
+   "blocker": "The class catalog's Beastform forms are not available here"
+  },
+  "event:mitigation-cold": {
+   "label": "Yeti Coat: cold exposure",
+   "cost": ""
+  }
+ },
+ "items.json alchemy-jug (Alchemy Jug)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json cloak-of-displacement (Cloak of Displacement)": {
+  "action:action-use": "Project displacement (1 Stress)"
+ },
+ "items.json blood-scrying-crystal (Blood Scrying Crystal)": {
+  "action:action-use": "Use (2 Stress)",
+  "counter:source": "1/1 per session"
+ },
+ "items.json grapnel (Grapnel)": {
+  "option:option-climb": {
+   "label": "Grapnel",
+   "cost": ""
+  }
+ },
+ "items.json nighthawkers-ring (Nighthawker’s Ring)": {
+  "action:action-use": "Activate gemstone (1 Hope)"
+ },
+ "items.json loaded-dice (Loaded Dice)": {
+  "action:action-roll": "Choose the result (Finesse 14)"
+ },
+ "items.json travelers-bell (Traveler’s Bell)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json kingfishers-net (Kingfisher’s Net)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json titans-girdle (Titan’s Girdle)": {
+  "counter:option-girdle": "1/1 per scene",
+  "option:option-girdle": {
+   "label": "Titan’s Girdle",
+   "cost": ""
+  }
+ },
+ "items.json furball-bag (Furball Bag)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json eschers-mirrorball (Escher’s Mirrorball)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json cheaters-coin (Cheater’s Coin)": {
+  "action:action-use": "Use (1 Hope)"
+ },
+ "items.json gadimans-backpack (Gadiman’s Backpack)": {
+  "action:action-use": "Use (1 Hope)",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json eclipse-coin (Eclipse Coin)": {
+  "action:action-use": "Flip the coin",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json sorcerers-hat (Sorcerer’s Hat)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json insomniacs-periapt (Insomniac’s Periapt)": {
+  "event:rest-vigil": {
+   "label": "+2 attack/damage if no HP or Stress was cleared",
+   "cost": ""
+  }
+ },
+ "items.json soul-twin-circlets (Soul-Twin Circlets)": {
+  "action:action-use": "Use (1 Hope)"
+ },
+ "items.json namers-oracle (Namer’s Oracle)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per session"
+ },
+ "items.json crucible-frames (Crucible Frames)": {
+  "action:action-use": "Use (1 Hope)",
+  "counter:source": "3/3 per rest"
+ },
+ "items.json two-faced-aegis-brooch (Two-Faced Aegis Brooch)": {
+  "action:action-use": "Flip the coin",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json molepaw-mittens (Molepaw Mittens)": {
+  "action:action-use": "Use (1 Hope)"
+ },
+ "items.json iron-dagger-pendant (Iron Dagger Pendant)": {
+  "action:action-use": "Use (1 Hope)",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json temporal-sanctuary (Temporal Sanctuary)": {
+  "event:rest-sanctuary": {
+   "label": "resting in the temporal sanctuary: +1 downtime move",
+   "cost": ""
+  }
+ },
+ "items.json heros-helm (Hero’s Helm)": {
+  "trigger:trigger-helm": {
+   "label": "Hero’s Helm: allies gain a Hope",
+   "button": "Hero’s Helm: allies gain a Hope",
+   "cost": ""
+  },
+  "claim:trigger-helm-claim-hope": {
+   "label": "Within Close range: gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "items.json rings-of-alliance (Rings of Alliance)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per session"
+ },
+ "items.json phobophages-circlet (Phobophage’s Circlet)": {
+  "action:action-roll": "GM spent Fear: roll d4",
+  "action:action-clear": "Rolled a 4: clear a Stress",
+  "counter:action-clear": "1/1 per scene"
+ },
+ "items.json warp-pendant (Warp Pendant)": {
+  "action:action-use": "Teleport (1 Stress)",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json communion-relic (Communion Relic)": {
+  "action:action-use": "Use (1 Hope)",
+  "counter:source": "1/1 per rest"
+ },
+ "items.json augurs-relic (Augur’s Relic)": {
+  "action:action-use": "Use",
+  "counter:source": "1/1 per long rest"
+ },
+ "items.json songbook-of-cursed-carols (Songbook of cursed carols)": {
+  "option:option-carol": {
+   "label": "Cursed carol",
+   "cost": "1 Hope"
+  }
+ },
+ "items.json dancing-remains (Dancing remains)": {
+  "action:action-agility": "Throw (Agility 10)",
+  "action:action-presence": "Throw (Presence 10)",
+  "action:action-hinder": "Force disadvantage on a nearby roll (1 Hope)"
+ },
+ "items.json mask-of-the-dead-court (Mask of the dead court)": {
+  "action:action-resist": "Hide your true nature (Presence Reaction)"
+ },
+ "items.json mask-of-the-dance-master (Mask of the Dance Master)": {
+  "action:action-gain-token": "Gain Mask token (confirm nearby death)",
+  "resource:death-mask": "Mask tokens"
+ },
+ "transformations.json demigod/features/0 (Gifted)": {
+  "option:modifiers-0": {
+   "label": "Gifted",
+   "cost": ""
+  },
+  "option:modifiers-1": {
+   "label": "Gifted",
+   "cost": ""
+  },
+  "option:modifiers-2": {
+   "label": "Gifted",
+   "cost": ""
+  }
+ },
+ "transformations.json ghost/features/1 (Ephemeral)": {
+  "action:action-pass-through": "Pass through a solid object (2 Stress)",
+  "event:mitigation-physical-resistance": {
+   "label": "Ephemeral physical resistance",
+   "cost": ""
+  },
+  "event:mitigation-magic-vulnerability": {
+   "label": "Ephemeral double magic damage",
+   "cost": ""
+  }
+ },
+ "transformations.json shapeshifter/features/0 (Change Shape)": {
+  "action:action-change-ancestry": "Change ancestry and choose a feature"
+ },
+ "transformations.json shapeshifter/features/1 (Only Skin Deep)": {
+  "action:action-change-feature": "Choose a different ancestry feature"
+ },
+ "transformations.json vampire/features/0 (Fangs)": {
+  "action:action-attack": "Attack",
+  "action:action-damage": "Damage"
+ },
+ "transformations.json vampire/features/1 (Feed)": {
+  "resource:feedTokens": "Feed tokens",
+  "option:option-feed-fear": {
+   "label": "Spend a token (Fear d20)",
+   "cost": "1 Feed tokens"
+  },
+  "option:option-hungry": {
+   "label": "No Feed tokens (disadvantage)",
+   "cost": ""
+  },
+  "option:option-hungry-reaction": {
+   "label": "No Feed tokens (disadvantage)",
+   "cost": ""
+  },
+  "trigger:trigger-feed": {
+   "label": "Feed",
+   "button": "Feed",
+   "cost": "1 Stress"
+  }
+ },
+ "transformations.json werewolf/features/0 (Wolf Form)": {
+  "action:action-use": "Wolf Form (1 Stress)",
+  "trigger:trigger-hope-stress": {
+   "label": "Wolf Form: mark Stress",
+   "button": "Wolf Form: mark Stress",
+   "cost": "1 Stress"
+  },
+  "event:mitigation-wolf-form": {
+   "label": "Enter Wolf Form",
+   "cost": "1 Stress"
+  }
+ },
+ "transformations.json werewolf/features/1 (Howling Rampage)": {
+  "action:action-rampage": {
+   "button": "Howling Rampage",
+   "blocker": "Required effect is not active"
+  }
+ },
+ "weapons.json broadsword (Broadsword)": {
+  "option:modifiers-0": {
+   "label": "Broadsword",
+   "cost": ""
+  }
+ },
+ "weapons.json rapier (Rapier)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json improved-broadsword (Improved Broadsword)": {
+  "option:modifiers-0": {
+   "label": "Improved Broadsword",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-rapier (Improved Rapier)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json bladed-whip (Bladed Whip)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json war-scythe (War Scythe)": {
+  "option:modifiers-0": {
+   "label": "War Scythe",
+   "cost": ""
+  }
+ },
+ "weapons.json finehair-bow (Finehair Bow)": {
+  "option:modifiers-0": {
+   "label": "Finehair Bow",
+   "cost": ""
+  }
+ },
+ "weapons.json scepter-of-elias (Scepter of Elias)": {
+  "trigger:trigger-invigorating": {
+   "label": "Invigorating: roll a d4",
+   "button": "Invigorating: roll a d4",
+   "cost": ""
+  }
+ },
+ "weapons.json wand-of-enthrallment (Wand of Enthrallment)": {
+  "option:option-persuasive": {
+   "label": "Persuasive",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json keepers-staff (Keeper’s Staff)": {
+  "option:modifiers-0": {
+   "label": "Keeper’s Staff",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-broadsword (Advanced Broadsword)": {
+  "option:modifiers-0": {
+   "label": "Advanced Broadsword",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-rapier (Advanced Rapier)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json flickerfly-blade (Flickerfly Blade)": {
+  "option:modifiers-0": {
+   "label": "Flickerfly Blade",
+   "cost": ""
+  }
+ },
+ "weapons.json hammer-of-wrath (Hammer of Wrath)": {
+  "option:option-devastating": {
+   "label": "Devastating: d20 damage die",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json meridian-cutlass (Meridian Cutlass)": {
+  "option:option-dueling": {
+   "label": "Dueling: target is isolated",
+   "cost": ""
+  }
+ },
+ "weapons.json axe-of-fortunis (Axe of Fortunis)": {
+  "trigger:trigger-lucky": {
+   "label": "Lucky: reroll the failed attack",
+   "button": "Lucky: reroll the failed attack",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json blessed-anlace (Blessed Anlace)": {
+  "event:rest-recovery": {
+   "label": "clear 1 HP",
+   "cost": ""
+  }
+ },
+ "weapons.json runes-of-ruination (Runes of Ruination)": {
+  "option:option-painful": {
+   "label": "Painful: mark a Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-broadsword (Legendary Broadsword)": {
+  "option:modifiers-0": {
+   "label": "Legendary Broadsword",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-rapier (Legendary Rapier)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json dual-ended-sword (Dual-Ended Sword)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json impact-gauntlet (Impact Gauntlet)": {
+  "trigger:trigger-concussive": {
+   "label": "Concussive: knock the target back to Far range",
+   "button": "Concussive: knock the target back to Far range",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json swinging-ropeblade (Swinging Ropeblade)": {
+  "trigger:trigger-grappling": {
+   "label": "Grappling: Restrain the target or pull it into Melee range",
+   "button": "Grappling: Restrain the target or pull it into Melee range",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json ricochet-axes (Ricochet Axes)": {
+  "option:option-bouncing": {
+   "label": "Bouncing: targets hit",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json aantari-bow (Aantari Bow)": {
+  "option:modifiers-0": {
+   "label": "Aantari Bow",
+   "cost": ""
+  }
+ },
+ "weapons.json siphoning-gauntlets (Siphoning Gauntlets)": {
+  "trigger:trigger-lifestealing": {
+   "label": "Lifestealing: roll a d6",
+   "button": "Lifestealing: roll a d6",
+   "cost": ""
+  }
+ },
+ "weapons.json midas-scythe (Midas Scythe)": {
+  "option:option-greedy": {
+   "label": "Greedy: spend a handful of gold, +1 Proficiency",
+   "cost": "10 gold coins"
+  }
+ },
+ "weapons.json bloodstaff (Bloodstaff)": {
+  "option:option-painful": {
+   "label": "Painful: mark a Stress",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json thistlebow (Thistlebow)": {
+  "option:modifiers-0": {
+   "label": "Thistlebow",
+   "cost": ""
+  }
+ },
+ "weapons.json fusion-gloves (Fusion Gloves)": {
+  "option:modifiers-0": {
+   "label": "Fusion Gloves",
+   "cost": ""
+  }
+ },
+ "weapons.json light-frame-wheelchair (Light-Frame Wheelchair)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json improved-light-frame-wheelchair (Improved Light-Frame Wheelchair)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json advanced-light-frame-wheelchair (Advanced Light-Frame Wheelchair)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-light-frame-wheelchair (Legendary Light-Frame Wheelchair)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json arcane-frame-wheelchair (Arcane-Frame Wheelchair)": {
+  "option:modifiers-0": {
+   "label": "Arcane-Frame Wheelchair",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-arcane-frame-wheelchair (Improved Arcane-Frame Wheelchair)": {
+  "option:modifiers-0": {
+   "label": "Improved Arcane-Frame Wheelchair",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-arcane-frame-wheelchair (Advanced Arcane-Frame Wheelchair)": {
+  "option:modifiers-0": {
+   "label": "Advanced Arcane-Frame Wheelchair",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-arcane-frame-wheelchair (Legendary Arcane-Frame Wheelchair)": {
+  "option:modifiers-0": {
+   "label": "Legendary Arcane-Frame Wheelchair",
+   "cost": ""
+  }
+ },
+ "weapons.json shortsword (Shortsword)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json small-dagger (Small Dagger)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json whip (Whip)": {
+  "action:action-use": "Startling (1 Stress)"
+ },
+ "weapons.json improved-shortsword (Improved Shortsword)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-small-dagger (Improved Small Dagger)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-whip (Improved Whip)": {
+  "action:action-use": "Startling (1 Stress)"
+ },
+ "weapons.json spiked-shield (Spiked Shield)": {
+  "option:option-primary-damage": {
+   "label": "Double Duty",
+   "cost": ""
+  }
+ },
+ "weapons.json parrying-dagger (Parrying Dagger)": {
+  "action:action-parry": "Parry"
+ },
+ "weapons.json advanced-shortsword (Advanced Shortsword)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-small-dagger (Advanced Small Dagger)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-whip (Advanced Whip)": {
+  "action:action-use": "Startling (1 Stress)"
+ },
+ "weapons.json buckler (Buckler)": {
+  "action:action-use": {
+   "button": "Deflecting (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "weapons.json powered-gauntlet (Powered Gauntlet)": {
+  "option:option-charged": {
+   "label": "Charged: +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-shortsword (Legendary Shortsword)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-small-dagger (Legendary Small Dagger)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-whip (Legendary Whip)": {
+  "action:action-use": "Startling (1 Stress)"
+ },
+ "weapons.json primer-shard (Primer Shard)": {
+  "trigger:trigger-locked-on": {
+   "label": "Locked On: next primary attack succeeds",
+   "button": "Locked On: next primary attack succeeds",
+   "cost": ""
+  }
+ },
+ "weapons.json bug-hunters-aegis (Bug Hunter’s Aegis)": {
+  "action:action-use": "Swatter (1 Stress)"
+ },
+ "weapons.json manacle-bolas (Manacle Bolas)": {
+  "trigger:trigger-restraining": {
+   "label": "Restraining: temporarily Restrain the target",
+   "button": "Restraining: temporarily Restrain the target",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json staff-of-the-whispering-archive (Staff of the Whispering Archive)": {
+  "action:action-use": "Watchful: cast Floating Eye",
+  "counter:source": "1/1 per long rest"
+ },
+ "weapons.json claws-of-yifang (Claws of Yifang)": {
+  "event:mitigation-channeling": {
+   "label": "Channeling",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json devils-smithing-hammer (Devil’s Smithing Hammer)": {
+  "trigger:trigger-deforming": {
+   "label": "Deforming: deform the target's metal armor",
+   "button": "Deforming: deform the target's metal armor",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json life-wand (Life Wand)": {
+  "option:option-undead": {
+   "label": "Life-Linked: against undead",
+   "cost": ""
+  }
+ },
+ "weapons.json spiders-sting (Spider’s Sting)": {
+  "action:action-use": "Webslinger: Restrain a target"
+ },
+ "weapons.json katana (Katana)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json enchanted-chakram (Enchanted Chakram)": {
+  "option:option-ricochet": {
+   "label": "Ricochet: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json arcane-rifle (Arcane Rifle)": {
+  "option:option-penalty": {
+   "label": "Aimed: target is close or engaged",
+   "cost": ""
+  },
+  "option:option-ignore": {
+   "label": "Aimed: ignore the penalty",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json improved-katana (Improved Katana)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json bladed-fan (Bladed Fan)": {
+  "action:action-parry": "Parry"
+ },
+ "weapons.json improved-enchanted-chakram (Improved Enchanted Chakram)": {
+  "option:option-ricochet": {
+   "label": "Ricochet: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json improved-arcane-rifle (Improved Arcane Rifle)": {
+  "option:option-penalty": {
+   "label": "Aimed: target is close or engaged",
+   "cost": ""
+  },
+  "option:option-ignore": {
+   "label": "Aimed: ignore the penalty",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json displacement-razor (Displacement Razor)": {
+  "option:option-omnipresent": {
+   "label": "Omnipresent: target within Very Far range",
+   "cost": ""
+  }
+ },
+ "weapons.json enchanted-lute (Enchanted Lute)": {
+  "trigger:trigger-invigorating": {
+   "label": "Invigorating: roll a d4",
+   "button": "Invigorating: roll a d4",
+   "cost": ""
+  }
+ },
+ "weapons.json splintershaft-bow (Splintershaft Bow)": {
+  "option:option-volleyed": {
+   "label": "Volleyed: target a group",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json advanced-katana (Advanced Katana)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json blitz-hammer (Blitz Hammer)": {
+  "counter:source": "1/1 per scene",
+  "option:option-accelerator": {
+   "label": "Accelerator: move to Far range, +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json soldiers-pike (Soldier’s Pike)": {
+  "event:mitigation-braced": {
+   "label": "Braced: attacker marks a Hit Point",
+   "cost": "2 Stress"
+  }
+ },
+ "weapons.json chained-scythe (Chained Scythe)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json singing-sword (Singing Sword)": {
+  "trigger:trigger-bolstering": {
+   "label": "Bolstering: PCs within Close range gain a Hope",
+   "button": "Bolstering: PCs within Close range gain a Hope",
+   "cost": ""
+  },
+  "claim:trigger-bolstering-claim-hope": {
+   "label": "Within Close range: gain 1 Hope",
+   "cost": ""
+  }
+ },
+ "weapons.json bladed-star (Bladed Star)": {
+  "trigger:trigger-rebounding": {
+   "label": "Rebounding: reroll with disadvantage",
+   "button": "Rebounding: reroll with disadvantage",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-enchanted-chakram (Advanced Enchanted Chakram)": {
+  "option:option-ricochet": {
+   "label": "Ricochet: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json advanced-arcane-rifle (Advanced Arcane Rifle)": {
+  "option:option-penalty": {
+   "label": "Aimed: target is close or engaged",
+   "cost": ""
+  },
+  "option:option-ignore": {
+   "label": "Aimed: ignore the penalty",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json rocket-maul (Rocket Maul)": {
+  "trigger:trigger-concussive": {
+   "label": "Concussive: knock the target back to Far range",
+   "button": "Concussive: knock the target back to Far range",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json arc-wand (Arc Wand)": {
+  "option:option-bouncing": {
+   "label": "Bouncing: additional targets",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json staff-of-augma (Staff of Augma)": {
+  "trigger:trigger-catalytic": {
+   "label": "Catalytic: ally gains +3 to next attack",
+   "button": "Catalytic: ally gains +3 to next attack",
+   "cost": "1 Stress"
+  },
+  "claim:trigger-catalytic-claim-catalytic": {
+   "label": "Ally within Close range: +3 to your next attack roll",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-katana (Legendary Katana)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json infinite-staff (Infinite Staff)": {
+  "option:option-extend-1": {
+   "label": "Extending: reach Very Close",
+   "cost": ""
+  },
+  "option:option-extend-2": {
+   "label": "Extending: reach Close",
+   "cost": ""
+  },
+  "option:option-extend-3": {
+   "label": "Extending: reach Far",
+   "cost": ""
+  },
+  "option:option-extend-4": {
+   "label": "Extending: reach Very Far",
+   "cost": ""
+  }
+ },
+ "weapons.json bec-de-corbin (Bec de Corbin)": {
+  "option:option-devastating": {
+   "label": "Devastating: d20 damage die",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json clockwork-crossbow (Clockwork Crossbow)": {
+  "option:option-quick": {
+   "label": "Quick: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-enchanted-chakram (Legendary Enchanted Chakram)": {
+  "option:option-ricochet": {
+   "label": "Ricochet: target another creature",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-arcane-rifle (Legendary Arcane Rifle)": {
+  "option:option-penalty": {
+   "label": "Aimed: target is close or engaged",
+   "cost": ""
+  },
+  "option:option-ignore": {
+   "label": "Aimed: ignore the penalty",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json storm-gods-greataxe (Storm God’s Greataxe)": {
+  "option:option-bouncing": {
+   "label": "Bouncing: additional targets",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json ethereal-zweih-nder (Ethereal Zweihänder)": {
+  "action:action-conjure": "Conjure (1 Stress)"
+ },
+ "weapons.json gravity-arbalest (Gravity Arbalest)": {
+  "trigger:trigger-magnetic": {
+   "label": "Magnetic: pull adversaries near the target",
+   "button": "Magnetic: pull adversaries near the target",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json hatchet (Hatchet)": {
+  "option:option-follow-up": {
+   "label": "Follow-Up: +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json offhand-brass-knuckles (Offhand Brass Knuckles)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json focus-runes (Focus Runes)": {
+  "option:option-primary-damage": {
+   "label": "Focused",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-hatchet (Improved Hatchet)": {
+  "option:option-follow-up": {
+   "label": "Follow-Up: +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json improved-offhand-brass-knuckles (Improved Offhand Brass Knuckles)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json improved-focus-runes (Improved Focus Runes)": {
+  "option:option-primary-damage": {
+   "label": "Focused",
+   "cost": ""
+  }
+ },
+ "weapons.json eldritch-vambrace (Eldritch Vambrace)": {
+  "action:action-use": {
+   "button": "Deflecting (1 Armor Slot)",
+   "blocker": "Not enough free Armor Slots"
+  }
+ },
+ "weapons.json segmented-staff (Segmented Staff)": {
+  "option:option-primary-damage": {
+   "label": "Double Duty",
+   "cost": ""
+  }
+ },
+ "weapons.json razor-wire (Razor Wire)": {
+  "trigger:trigger-entangling": {
+   "label": "Entangling: target becomes temporarily Vulnerable",
+   "button": "Entangling: target becomes temporarily Vulnerable",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json advanced-hatchet (Advanced Hatchet)": {
+  "option:option-follow-up": {
+   "label": "Follow-Up: +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json advanced-offhand-brass-knuckles (Advanced Offhand Brass Knuckles)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json advanced-focus-runes (Advanced Focus Runes)": {
+  "option:option-primary-damage": {
+   "label": "Focused",
+   "cost": ""
+  }
+ },
+ "weapons.json tinkers-hammer (Tinker’s Hammer)": {
+  "option:modifiers-0": {
+   "label": "Tinker’s Hammer",
+   "cost": ""
+  }
+ },
+ "weapons.json vorpal-shard (Vorpal Shard)": {
+  "trigger:trigger-targeted": {
+   "label": "Targeted: next weapon attack succeeds",
+   "button": "Targeted: next weapon attack succeeds",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json soul-chain (Soul Chain)": {
+  "trigger:trigger-draining": {
+   "label": "Draining: target marks a Stress, you clear a Stress",
+   "button": "Draining: target marks a Stress, you clear a Stress",
+   "cost": "1 Hope"
+  }
+ },
+ "weapons.json legendary-hatchet (Legendary Hatchet)": {
+  "option:option-follow-up": {
+   "label": "Follow-Up: +1 Proficiency",
+   "cost": "1 Stress"
+  }
+ },
+ "weapons.json legendary-offhand-brass-knuckles (Legendary Offhand Brass Knuckles)": {
+  "option:option-primary-damage": {
+   "label": "Paired",
+   "cost": ""
+  }
+ },
+ "weapons.json legendary-focus-runes (Legendary Focus Runes)": {
+  "option:option-primary-damage": {
+   "label": "Focused",
+   "cost": ""
+  }
+ },
+ "weapons.json void-needle (Void Needle)": {
+  "trigger:trigger-inverted": {
+   "label": "Inverted: gain a Hope",
+   "button": "Inverted: gain a Hope",
+   "cost": ""
+  }
+ },
+ "weapons.json staff-of-the-dance-master (Staff of the Dance Master)": {
+  "action:action-use": "Make Them Dance (1 Stress)"
+ }
+}
