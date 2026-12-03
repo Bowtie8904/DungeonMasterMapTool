@@ -6560,8 +6560,10 @@ class OnlineSessionServerTest {
             assertTrue(unloaded.path("featureRoll").path("consequence").asText().contains("unloaded"), unloaded.toString());
             JsonNode effect = MAPPER.readTree(store.loadSheet(campaign.getId(), "gunner")).path("effects").path(0);
             assertEquals("Blunderbuss", effect.path("unloadedWeapon").asText());
-            assertEquals("Blunderbuss: Unloaded", effect.path("actions").path(0).path("endEffect").asText());
-            assertEquals(1, effect.path("actions").path(0).path("cost").path("stress").asInt());
+            // Task M2: a v2 instance whose Reload action rule spends 1 Stress and ends it (ReloadingUnloadedEffectTest).
+            assertEquals("Blunderbuss: Unloaded", effect.path("key").asText());
+            assertEquals("action-reload", effect.path("automation").path("rules").path(0).path("id").asText());
+            assertTrue(effect.path("actions").isMissingNode());
 
             ws.sendText(attack, true).join();
             assertTrue(inbox.next("error").toString().contains("unloaded"));

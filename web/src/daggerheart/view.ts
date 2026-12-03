@@ -1979,6 +1979,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     unequip.hidden = !!w.generated;
     unequip.addEventListener('click', () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); render(); });
     const actions = actionRow(`weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
+    // The host's Unloaded effect of a reloading weapon (a v2 instance, task M2): its Reload action sits beside the attack.
+    const unloaded = c.effects.find(e => e.unloadedWeapon === w.name && actorAutomationAvailable(e.sourceActorId));
+    const reload = unloaded ? actionRow(`effect:${unloaded.id}`, (unloaded as { automation?: Automation }).automation, unloaded.name) : null;
     // A source-granted weapon's trait choice (task F4): the v1 sheet field, or the granting v2 source's declared state.
     const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
     const traitChoice = choice ? el('select', { ariaLabel: `${w.name} trait` }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
@@ -1998,7 +2001,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
         ...(w.attachments ?? []).map(attachment => el('p', {}, `Attached: ${attachment.item.name}`))],
       [...(traitChoice ? [el('label', {}, 'Attack trait', traitChoice)] : []),
-        el('div', { class: 'inventory-controls' }, attack, dmg, ...(actions ? [actions] : [])), ...profiles]);
+        el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : [])), ...profiles]);
     return share(el(
       'div', { class: 'slot' },
       el('div', { class: 'top' }, el('span', { class: 'cat' }, w.slot), el('span', { class: 'nm' }, w.name)),
@@ -2006,7 +2009,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       ...(traitChoice ? [el('label', {}, 'Attack trait', traitChoice)] : []),
       ...(w.feature ? [el('div', { class: 'feat', style: 'margin-top:6px' }, el('div', { class: 'ft' }, w.feature.name), rich(w.feature.text))] : []),
       ...(attachmentControls(w) ? [attachmentControls(w)!] : []),
-      el('div', { class: 'inventory-controls' }, attack, dmg, ...(actions ? [actions] : []), unequip),
+      el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : []), unequip),
       ...profiles,
     ), { category: 'weapon', item: w });
   }
