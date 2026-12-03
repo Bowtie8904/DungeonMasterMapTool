@@ -64,37 +64,6 @@ class HostEffectLifecycleTest {
     }
 
     @Test
-    void attackAndActionEndsMatchFinishForms() {
-        for (String tags : List.of("action,attack,trait:Finesse", "action,trait:Presence", "reaction,trait:Agility", "damage,physicaldamage")) {
-            ObjectNode v1 = sheet();
-            v1.withArray("effects").add(json("{'id':'c','name':'Cloaked','kind':'buff','endOnAttack':true}"));
-            v1.withArray("effects").add(json("{'id':'f','name':'Spectral Form','kind':'buff','endOnAction':true}"));
-            ObjectNode v2 = sheet();
-            v2.withArray("effects").add(v2Effect("c", "Cloaked", "'ends':[{'event':'attack.made'}]"));
-            v2.withArray("effects").add(v2Effect("f", "Spectral Form", "'ends':[{'event':'action.used'}]"));
-            List<String> v1Lines = ArcanaSageRules.finishForms(v1, roll(tags));
-            List<String> v2Lines = afterRoll(v2, roll(tags));
-            assertEquals(names(v1), names(v2), tags);
-            assertEquals(Set.copyOf(v1Lines), Set.copyOf(v2Lines), tags);
-        }
-    }
-
-    @Test
-    void maintainOnActionKeepsTheEffectWhenItsOwnOptionWasSelected() {
-        for (boolean maintained : List.of(true, false)) {
-            String tags = "action,trait:Presence" + (maintained ? ",option:effect:avatar:maintain" : "");
-            ObjectNode v1 = sheet();
-            v1.withArray("effects").add(json("{'id':'avatar','name':'Avatar of Terror','kind':'buff','maintainOnAction':'maintain'}"));
-            ObjectNode v2 = sheet();
-            v2.withArray("effects").add(v2Effect("avatar", "Avatar of Terror", "'ends':[{'event':'action.used','unlessOption':'maintain'}]"));
-            ArcanaSageRules.finishForms(v1, roll(tags));
-            afterRoll(v2, roll(tags));
-            assertEquals(names(v1), names(v2), tags);
-            assertEquals(maintained, !names(v2).isEmpty());
-        }
-    }
-
-    @Test
     void dealtDamageEndsTheEffectUnlessItsPreservingOptionWasSelected() {
         ObjectNode sheet = sheet();
         sheet.withArray("effects").add(v2Effect("g", "Nights Glamour", "'ends':[{'event':'damage.dealt','unlessOption':'maintain'}]"));

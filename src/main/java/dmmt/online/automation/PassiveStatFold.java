@@ -25,7 +25,8 @@ import java.util.function.Supplier;
  * host subset ({@link HostEvaluator}); an expression outside it fails that source with code {@code unsupported}.
  *
  * <p>One instance is one fold session over an unchanged sheet: results are memoized per stat set, so create a new
- * instance after any sheet change. v1 {@code modifiers} are not read here; the caller adds them.
+ * instance after any sheet change. Task M3: an active source still in v1 form (and a v1 effect instance's {@code modifiers}) is not
+ * read: it contributes nothing and carries the problem {@link SourceAutomation#legacyProblem}, for every stat.
  *
  * <p>A source that cannot be evaluated (a cycle, an evaluation failure, a non-integer value, no instance ID, invalid
  * automation or saved state, or a replacement weapon carried on an effect) contributes nothing and carries a problem
@@ -146,6 +147,8 @@ public final class PassiveStatFold {
     private final Map<String, FoldResult> memo = new HashMap<>();
     private Setup setup;
     private List<Named> named;
+    /** Task M3: the labels of the active sources still in v1 form, set with {@link #named}. */
+    private List<String> legacy = List.of();
     private HostActor actor;
     private SheetQueries queries;
     private HostValues.Fields character;
@@ -173,18 +176,23 @@ public final class PassiveStatFold {
         return total;
     }
 
-    /** Each active v2 source's contribution to {@code stats} in sheet order ({@code sourceStats}, v2 part). */
+    /**
+     * Each active v2 source's contribution to {@code stats} in sheet order ({@code sourceStats}), then (task M3) a problem
+     * contribution for each active source still in v1 form.
+     */
     public List<Contribution> contributions(List<String> stats) {
         List<Named> sources = activeV2();
-        if (sources.isEmpty()) return List.of();
-        List<JsonNode> automations = new ArrayList<>();
-        for (Named source : sources) automations.add(source.automation());
-        Map<JsonNode, Value> values = values(automations, stats);
         List<Contribution> out = new ArrayList<>();
-        for (Named source : sources) {
-            Value value = values.get(source.automation());
-            out.add(new Contribution(source.label(), value.value(), value.problem()));
+        if (!sources.isEmpty()) {
+            List<JsonNode> automations = new ArrayList<>();
+            for (Named source : sources) automations.add(source.automation());
+            Map<JsonNode, Value> values = values(automations, stats);
+            for (Named source : sources) {
+                Value value = values.get(source.automation());
+                out.add(new Contribution(source.label(), value.value(), value.problem()));
+            }
         }
+        for (String label : legacy) out.add(new Contribution(label, 0, SourceAutomation.legacyProblem(label)));
         return out;
     }
 
@@ -253,9 +261,9 @@ public final class PassiveStatFold {
             JsonNode group = step.get("group");
             if (group != null && group.isTextual() && step.has("groupMax")) {
                 // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once
-                // (a pool shared by several sources, or also defined by a v1 source, is one member; the v2 definition gives
-                // its group), by its stored value, absent counting 0.
-                Map<String, String> groups = new LinkedHashMap<>(legacyResourceGroups());
+                // (a pool shared by several sources is one member; the v2 definition gives its group), by its stored value,
+                // absent counting 0. Task M3: v1 resource definitions are no longer read.
+                Map<String, String> groups = new LinkedHashMap<>();
                 for (String other : definedKeys()) {
                     Definition member = definition(other);
                     JsonNode memberGroup = declarationsOf(member.source()).resources().get(member.id()).step().get("group");
@@ -414,9 +422,7 @@ public final class PassiveStatFold {
      * source's shared pool.
      */
     public Set<String> poolKeys() {
-        Set<String> out = new LinkedHashSet<>(legacyResourceGroups().keySet());
-        out.addAll(definedKeys());
-        return out;
+        return new LinkedHashSet<>(definedKeys());
     }
 
     /** Task G3h: throws {@link IllegalArgumentException} with the reason unless {@code sourceKey} is a runnable v2 source here. */
@@ -766,46 +772,6 @@ public final class PassiveStatFold {
         return out;
     }
 
-    /**
-     * The groups of the v1-defined custom resources ({@code resourceDefinitions} in engine.ts: active sources, the borrowed
-     * card and its spells again, then effects), by ID, from each ID's last definition.
-     */
-    private Map<String, String> legacyResourceGroups() {
-        List<JsonNode> ordered = new ArrayList<>();
-        JsonNode armor = sheet.get("activeArmor");
-        if (Js.truthy(armor)) ordered.add(armor.get("automation"));
-        for (JsonNode weapon : activeWeapons()) ordered.add(weapon.get("automation"));
-        for (JsonNode feature : activeFeatures()) ordered.add(feature.get("automation"));
-        for (JsonNode feature : sheet.path("heritage")) ordered.add(feature.get("automation"));
-        List<JsonNode> copied = new ArrayList<>();
-        for (JsonNode card : sheet.path("loadout")) {
-            ordered.add(card.get("automation"));
-            JsonNode borrowed = card.get("borrowedCard");
-            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
-                JsonNode copy = borrowed.get("card");
-                if (copy != null && copy.isObject()) {
-                    ordered.add(copy.get("automation"));
-                    copied.add(copy.get("automation"));
-                    for (JsonNode spell : copy.path("spells")) copied.add(spell.get("automation"));
-                }
-            }
-        }
-        for (JsonNode item : sheet.path("inventory")) if (hasQuantity(item)) ordered.add(item.get("automation"));
-        ordered.addAll(copied);
-        sheet.path("effects").forEach(ordered::add);
-        Map<String, String> out = new LinkedHashMap<>();
-        for (JsonNode automation : ordered) {
-            if (automation == null || !automation.isObject() || automation.has("rules")) continue;
-            for (JsonNode resource : automation.path("resources")) {
-                JsonNode id = resource.get("id");
-                if (id == null || !id.isTextual()) continue;
-                JsonNode group = resource.get("group");
-                out.put(id.textValue(), group != null && group.isTextual() ? group.textValue() : null);
-            }
-        }
-        return out;
-    }
-
     /** Every pool key an active source defines. */
     private Set<String> definedKeys() {
         Set<String> out = new java.util.LinkedHashSet<>();
@@ -826,33 +792,42 @@ public final class PassiveStatFold {
     private List<Named> activeV2() {
         if (named != null) return named;
         List<Named> out = new ArrayList<>();
+        List<String> legacyOut = new ArrayList<>();
         JsonNode armor = sheet.get("activeArmor");
-        if (Js.truthy(armor)) add(out, name(armor), armor.get("automation"));
+        if (Js.truthy(armor)) add(out, legacyOut, name(armor), armor.get("automation"));
         for (JsonNode weapon : activeWeapons()) {
             JsonNode feature = weapon.get("feature");
             String label = Js.truthy(feature) ? name(weapon) + " - " + name(feature) : name(weapon);
-            add(out, label, weapon.get("automation"));
+            add(out, legacyOut, label, weapon.get("automation"));
         }
-        for (JsonNode feature : activeFeatures()) add(out, name(feature), feature.get("automation"));
-        for (JsonNode feature : sheet.path("heritage")) add(out, name(feature), feature.get("automation"));
+        for (JsonNode feature : activeFeatures()) add(out, legacyOut, name(feature), feature.get("automation"));
+        for (JsonNode feature : sheet.path("heritage")) add(out, legacyOut, name(feature), feature.get("automation"));
         for (JsonNode card : sheet.path("loadout")) {
-            add(out, name(card), card.get("automation"));
+            add(out, legacyOut, name(card), card.get("automation"));
             JsonNode borrowed = card.get("borrowedCard");
             if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed) && copiedCardAvailable(borrowed)) {
                 JsonNode copied = borrowed.get("card");
-                if (copied != null && copied.isObject()) add(out, name(copied), copied.get("automation"));
+                if (copied != null && copied.isObject()) add(out, legacyOut, name(copied), copied.get("automation"));
             }
         }
         for (JsonNode item : sheet.path("inventory")) {
-            if (hasQuantity(item)) add(out, name(item), item.get("automation"));
+            if (hasQuantity(item)) add(out, legacyOut, name(item), item.get("automation"));
         }
-        for (JsonNode effect : sheet.path("effects")) add(out, name(effect), effect.get("automation"));
+        for (JsonNode effect : sheet.path("effects")) {
+            add(out, legacyOut, name(effect), effect.get("automation"));
+            // A v1 effect instance (no key) kept its definition's modifiers on the effect itself.
+            if (!effect.has("key") && !effect.has("automation") && effect.path("modifiers").isArray() && !effect.path("modifiers").isEmpty())
+                legacyOut.add(name(effect));
+        }
+        legacy = List.copyOf(legacyOut);
         named = List.copyOf(out);
         return named;
     }
 
-    private static void add(List<Named> out, String label, JsonNode automation) {
-        if (isV2(automation)) out.add(new Named(label, automation));
+    private static void add(List<Named> out, List<String> legacy, String label, JsonNode automation) {
+        SourceAutomation view = SourceAutomation.of(automation);
+        if (view.isV2()) out.add(new Named(label, automation));
+        else if (view.isLegacy()) legacy.add(label);
     }
 
     private static String name(JsonNode row) {

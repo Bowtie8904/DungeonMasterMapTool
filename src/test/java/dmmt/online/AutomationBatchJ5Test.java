@@ -71,24 +71,6 @@ class AutomationBatchJ5Test {
     }
 
     @Test
-    void theHostReadsTheSheetOfAV2BrewAsItReadsV1sEffects() throws Exception {
-        JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile());
-        JsonNode expected = fixture.path("expected");
-        for (String version : new String[] {"v1", "v2"}) {
-            JsonNode sheet = fixture.path(version);
-            // v2: the trait effect keeps the rules of its definition and reads the params it saved, validated with them.
-            for (String trait : new String[] {"Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge"})
-                assertEquals(expected.path("traits").path(trait).asInt(), CharacterSheetRules.traitTotal(sheet, trait, 0, Set.of()), version + " " + trait);
-            BrowserStatRules rules = CharacterSheetRules.browserRules(sheet, 0, Set.of());
-            assertEquals(expected.path("evasion").asDouble(), rules.evasion(), version + " evasion");
-            assertEquals(expected.path("major").asDouble(), rules.majorThreshold(), version + " major");
-            assertEquals(expected.path("severe").asDouble(), rules.severeThreshold(), version + " severe");
-            assertEquals(expected.path("floor").asInt(), DeathMoves.hpHealingFloor(sheet), version + " healing floor");
-            assertEquals(expected.path("hpOn").asInt(), sheet.path("hp").path("on").asInt(), version + " marked HP");
-        }
-    }
-
-    @Test
     void aLockedHpOfAnEffectThatDoesNotLastUntilRestOrIsNotAWholeNumberIsRefused() throws Exception {
         MAPPER.readTree("{}");
         for (String change : new String[] {"{\"duration\":\"manual\"}", "{\"duration\":\"scene\"}", "{\"lockedHp\":0}", "{\"lockedHp\":1001}",

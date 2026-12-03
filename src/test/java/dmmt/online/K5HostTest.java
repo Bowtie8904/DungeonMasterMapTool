@@ -99,29 +99,6 @@ class K5HostTest {
         for (JsonNode armor : sheet.path("carriedArmor")) ((ObjectNode) armor).remove("instanceId");
     }
 
-    /**
-     * Every pair of armor states and track values, for even and odd slot counts, in two settings: both states saved as v2 (first
-     * save from no previous sheet), and an upgrade, where the stored previous sheet was saved under v1 (v1's effects, no
-     * instance IDs on its rows) and the next save is v2. The v2 side runs {@code normalize} then {@code watch}, as the host does.
-     */
-    @Test
-    void watchRulesMatchArmorFeatureRules() {
-        try {
-            for (int slots : new int[]{4, 5}) {
-                SLOTS = slots;
-                for (String feature : List.of("Beacon of Despair", "Reinforced", "Last Bastion"))
-                    for (boolean upgrade : new boolean[]{false, true})
-                        for (Slot from : Slot.values())
-                            for (Slot to : Slot.values())
-                                for (int fromOn = 0; fromOn <= slots; fromOn++)
-                                    for (int toOn = 0; toOn <= slots; toOn++)
-                                        compare(feature, upgrade, from, fromOn, to, toOn);
-            }
-        } finally {
-            SLOTS = 4;
-        }
-    }
-
     private static void compare(String feature, boolean upgrade, Slot from, int fromOn, Slot to, int toOn) {
         String at = feature + (upgrade ? " (upgrade) " : " ") + SLOTS + " slots " + from + "/" + fromOn + " -> " + to + "/" + toOn;
         ObjectNode v1Before = state(feature, from, fromOn, false);
@@ -146,46 +123,6 @@ class K5HostTest {
         assertEquals(contents(v1), contents(v2), at);
         if (feature.equals("Reinforced") && !upgrade)
             assertEquals(to == Slot.WORN && toOn == SLOTS ? 2.0 : 0.0, FOLDS.apply(v2).total(List.of("thresholds")), at);
-    }
-
-    @Test
-    void lastBastionEndsWhenAnotherArmorWithAutomationIsEquipped() {
-        // The documented difference: v1 ended the effect only when no armor with automation was equipped.
-        ObjectNode v1Before = state("Last Bastion", Slot.WORN, SLOTS, false);
-        ArmorFeatureRules.normalize(null, v1Before);
-        ObjectNode v1 = state("Last Bastion", Slot.NONE, SLOTS, false);
-        v1.set("activeArmor", armor("Reinforced", false));
-        v1.set("effects", v1Before.get("effects").deepCopy());
-        ArmorFeatureRules.normalize(v1Before, v1);
-        assertTrue(names(v1).contains("Last Bastion"), "v1 keeps it");
-        ObjectNode v2Before = state("Last Bastion", Slot.WORN, SLOTS, true);
-        EffectLifecycle.watch(v2Before, null, "a1", FOLDS);
-        ObjectNode v2 = state("Last Bastion", Slot.NONE, SLOTS, true);
-        ObjectNode other = armor("Reinforced", true);
-        other.put("instanceId", "armor-7");
-        other.withObject("/catalog").put("id", "k5-other");
-        v2.set("activeArmor", other);
-        v2.set("effects", v2Before.get("effects").deepCopy());
-        ArmorFeatureRules.normalize(v2Before, v2);
-        EffectLifecycle.watch(v2, v2Before, "a1", FOLDS);
-        assertFalse(names(v2).contains("Last Bastion"), "v2 ends it with its armor");
-    }
-
-    @Test
-    void anUpgradedRowWithoutAnInstanceIdIsNotAppliedTwice() {
-        for (String feature : List.of("Beacon of Despair", "Reinforced")) {
-            ObjectNode stored = state(feature, Slot.WORN, SLOTS, false);
-            ArmorFeatureRules.normalize(null, stored);
-            assertEquals(List.of(feature), names(stored));
-            ObjectNode previous = state(feature, Slot.WORN, SLOTS, true);
-            previous.set("effects", stored.get("effects").deepCopy());
-            stripIds(previous);
-            ObjectNode next = state(feature, Slot.WORN, SLOTS, true);
-            next.set("effects", stored.get("effects").deepCopy());
-            ArmorFeatureRules.normalize(previous, next);
-            EffectLifecycle.watch(next, previous, "a1", FOLDS);
-            assertEquals(List.of(feature), names(next), feature);
-        }
     }
 
     @Test
@@ -215,38 +152,4 @@ class K5HostTest {
         assertEquals(List.of(), names(cleared));
     }
 
-    @Test
-    void anEffectAppliedByV1SurvivesTheCatalogSwitchAndEndsWithTheState() {
-        // v1 added Beacon at half; the entry then became v2: no edge, and v1's normalize keeps the v1 effect while the state holds.
-        ObjectNode v1Before = state("Beacon of Despair", Slot.WORN, 2, false);
-        ArmorFeatureRules.normalize(null, v1Before);
-        assertEquals(List.of("Beacon of Despair"), names(v1Before));
-        ObjectNode refreshed = state("Beacon of Despair", Slot.WORN, 2, true);
-        refreshed.set("effects", v1Before.get("effects").deepCopy());
-        ArmorFeatureRules.normalize(v1Before, refreshed);
-        EffectLifecycle.watch(refreshed, v1Before, "a1", FOLDS);
-        assertEquals(List.of("Beacon of Despair"), names(refreshed));
-        // The state ends: v1's marked removal (kept for a v2 armor only while the state holds) drops the v1 effect.
-        ObjectNode cleared = state("Beacon of Despair", Slot.WORN, 1, true);
-        cleared.set("effects", refreshed.get("effects").deepCopy());
-        ArmorFeatureRules.normalize(refreshed, cleared);
-        EffectLifecycle.watch(cleared, refreshed, "a1", FOLDS);
-        assertEquals(List.of(), names(cleared));
-    }
-
-    @Test
-    void anEffectRemovedByHandIsNotAddedAgainWhileTheStateHolds() {
-        // The one level-versus-edge difference: v1 re-adds a half/held effect on the next save while its state holds, v2 does not.
-        ObjectNode v1Before = state("Beacon of Despair", Slot.WORN, 3, false);
-        ArmorFeatureRules.normalize(null, v1Before);
-        ObjectNode v1 = state("Beacon of Despair", Slot.WORN, 3, false);
-        ArmorFeatureRules.normalize(v1Before, v1);
-        assertEquals(List.of("Beacon of Despair"), names(v1), "v1 re-adds it");
-        ObjectNode v2Before = state("Beacon of Despair", Slot.WORN, 3, true);
-        EffectLifecycle.watch(v2Before, null, "a1", FOLDS);
-        v2Before.withArray("effects").removeAll();
-        ObjectNode v2 = state("Beacon of Despair", Slot.WORN, 3, true);
-        EffectLifecycle.watch(v2, v2Before, "a1", FOLDS);
-        assertEquals(List.of(), names(v2), "v2 reacts to the transition only");
-    }
 }

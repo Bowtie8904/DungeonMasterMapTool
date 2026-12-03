@@ -98,6 +98,7 @@ final class HostCatalog {
             try {
                 parsed = MAPPER.readTree(bytes);
                 indexAutomation(parsed);
+                warnLegacy(name);
                 if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))
                     LOG.warning("Catalog text warning: " + problem);
                 warnIfInvalid(name, parsed, bytes, validation);
@@ -147,6 +148,21 @@ final class HostCatalog {
                     automation.putIfAbsent(node.path("name").asText(), node.path("automation"));
                 node.elements().forEachRemaining(this::indexAutomation);
             } else if (node.isArray()) node.forEach(this::indexAutomation);
+        }
+
+        /**
+         * Task M3: the host no longer runs v1 automation, so a catalog file whose sources are still in v1 form is reported once per
+         * load (each such source fails visibly when the host reads it: SourceAutomation.requireCurrent and the stat fold's problems).
+         */
+        private void warnLegacy(String name) {
+            List<String> legacy = new ArrayList<>();
+            automation.forEach((owner, value) -> {
+                if (dmmt.online.automation.SourceAutomation.of(value).isLegacy()) legacy.add(owner);
+            });
+            if (legacy.isEmpty()) return;
+            LOG.warning("Catalog " + name + ": " + legacy.size() + " source" + (legacy.size() == 1 ? " still uses" : "s still use")
+                    + " version-1 automation, which this host no longer runs (" + String.join(", ", legacy.subList(0, Math.min(5, legacy.size())))
+                    + (legacy.size() > 5 ? ", ..." : "") + "). Convert them to automation v2 (npm run automation:migrate-data).");
         }
 
         void readable() throws IOException {

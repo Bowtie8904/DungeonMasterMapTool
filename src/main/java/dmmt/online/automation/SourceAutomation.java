@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The one accessor through which Online Play host code reads a source's automation, whether it is v1 or v2 (task P4).
+ * The one accessor through which Online Play host code reads a source's automation (task P4).
  *
  * <p>Host code first chooses which copy of a source's automation it reads, with the same rule it always used: a
  * sheet-scope read (stat totals, save checks) reads the copy stored on the sheet row, effect instance or borrowed
@@ -21,7 +21,8 @@ import java.util.Set;
  * resulting view says which version the source is. It never converts one version into the other and never falls back
  * from a v2 copy to a v1 copy: a v2 source has no v1 fields, so a v1 read of it is a programming error and throws.
  *
- * <p>v1 sources expose their raw automation ({@link #v1()}). v2 sources expose their automation only after it has been
+ * <p>Task M3: the host no longer reads v1 automation. A v1 source exposes nothing but its version and the problem it reports
+ * ({@link #isLegacy}, {@link #legacyProblem}). v2 sources expose their automation only after it has been
  * validated against the schema for the source's catalog category ({@link #validate}, {@link #v2}), as rules,
  * declarations and the helpers later ports need: rules by trigger type, top-level steps of a type, declared
  * resources, counters, state and mode groups, and expression evaluation through {@link HostEvaluator} in a
@@ -80,10 +81,29 @@ public final class SourceAutomation {
 
     public boolean isV2() { return version == Version.V2; }
 
-    /** The raw v1 automation object. Throws unless this is a v1 source: no v1 view of a v2 source exists. */
-    public JsonNode v1() {
-        if (version != Version.V1) throw new IllegalStateException("Not a v1 automation source (" + version + ")");
-        return automation;
+    /**
+     * Task M3: whether this is a source still in version-1 form that says anything (an object without {@code rules} and with at
+     * least one field). The host no longer runs v1 automation: such a source fails visibly ({@link #legacyProblem}), it is never
+     * interpreted or skipped silently. An empty object carries no automation.
+     */
+    public boolean isLegacy() {
+        return version == Version.V1 && !automation.isEmpty();
+    }
+
+    /**
+     * Task M3: the problem a source still in version-1 form reports. The host converts saved v1 data only where it always did
+     * (DM effects on hydration, Customize copies, sheet rows that follow a v2 catalog copy); anything else must be converted with
+     * the one-time data migration.
+     */
+    public static String legacyProblem(String name) {
+        return (name == null || name.isBlank() ? "A source" : name) + " still uses version-1 automation, which this host no longer runs."
+                + " Convert it to automation v2 (npm run automation:migrate-data, or edit its catalog entry).";
+    }
+
+    /** Task M3: throws {@link IllegalArgumentException} with {@link #legacyProblem} when this source is still v1 ({@link #isLegacy}). */
+    public SourceAutomation requireCurrent(String name) {
+        if (isLegacy()) throw new IllegalArgumentException(legacyProblem(name));
+        return this;
     }
 
     /** The raw automation object of either version, or null for {@code NONE}; for identity keys and diagnostics only. */

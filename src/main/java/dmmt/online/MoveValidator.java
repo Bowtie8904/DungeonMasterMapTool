@@ -24,9 +24,9 @@ public final class MoveValidator {
     }
 
     /**
-     * Whether a stored effect instance stops its holder's player moves: v1's {@code blocksMovement} field on the effect,
-     * or a v2 effect's passive {@code tokenMovement {blocked: true}} step (task G3f). An invalid v2 effect is reported
-     * and does not block, as a v1 effect without the field would not.
+     * Whether a stored effect instance stops its holder's player moves: a v2 effect's passive {@code tokenMovement {blocked: true}}
+     * step (task G3f), or the {@code blocksMovement} marker of an instance the host's own code creates without automation (Avoid
+     * Death's Unconscious, {@code DeathMoves}). An invalid v2 effect is reported and does not block.
      */
     private static boolean blocksMovement(JsonNode effect) {
         SourceAutomation v2 = SourceAutomation.of(effect.path("automation"));
@@ -45,8 +45,7 @@ public final class MoveValidator {
             return validation.automation().steps("passive", "tokenMovement").stream()
                     .anyMatch(step -> step.node().path("blocked").asBoolean());
         }
-        SourceAutomation automation = SourceAutomation.of(effect);
-        return automation.isV1() && automation.v1().path("blocksMovement").asBoolean();
+        return !effect.has("key") && effect.path("blocksMovement").asBoolean();
     }
 
     static boolean phaseMovement(JsonNode saved) {

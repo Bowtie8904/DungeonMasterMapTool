@@ -13,11 +13,6 @@ import java.util.Map;
 final class CopycatCards {
     private CopycatCards() {}
 
-    static int cost(int level) {
-        if (level < 1 || level > 8) throw new IllegalArgumentException("Copycat can only copy printed levels 1 through 8.");
-        return (level + 1) / 2;
-    }
-
     static JsonNode activeCard(JsonNode sheet, String name) {
         for (JsonNode card : sheet.path("loadout"))
             if (name.equals(card.path("name").asText())) return card;
@@ -159,7 +154,6 @@ final class CopycatCards {
         for (String location : List.of("loadout", "vault"))
             for (JsonNode entry : saved.path(location)) {
                 if (!(entry instanceof ObjectNode card)) continue;
-                JsonNode editedBorrowed = card.path("borrowedCard").deepCopy();
                 card.remove("borrowedCard");
                 if (!"Copycat".equals(card.path("name").asText())) continue;
                 JsonNode original = null;
@@ -168,18 +162,8 @@ final class CopycatCards {
                         if ("Copycat".equals(prior.path("name").asText())) original = prior;
                 if (original != null && original.path("borrowedCard").isObject()) {
                     card.set("borrowedCard", original.path("borrowedCard").deepCopy());
-                    JsonNode retained = card.path("borrowedCard").path("card");
-                    // Task N2: read through the P4 accessor. Only a v1 copied card keeps its editable difficulty on the card
-                    // row; a v2 card keeps it in its saved automation state (state.banishDifficulty), so its card field
-                    // stays as the host has it.
-                    dmmt.online.automation.SourceAutomation automation = dmmt.online.automation.SourceAutomation.of(retained.path("automation"));
-                    if (retained instanceof ObjectNode copied && automation.isV1() && automation.v1().path("banishDifficulty").asBoolean()
-                            && copied.path("name").equals(editedBorrowed.path("card").path("name"))) {
-                        JsonNode difficulty = editedBorrowed.path("card").get("banishDifficulty");
-                        if (difficulty == null) copied.remove("banishDifficulty");
-                        else if (difficulty.isInt()) copied.set("banishDifficulty", difficulty);
-                        else throw new IllegalArgumentException("Copied Banish difficulty must be a whole number.");
-                    }
+                    // Task N2: a v2 copied card keeps its Banish difficulty in its saved automation state (state.banishDifficulty),
+                    // so its card field stays as the host has it (task M3: v1's editable card field is gone).
                     if (rested(saved, previous)) clear(saved, card);
                 }
             }

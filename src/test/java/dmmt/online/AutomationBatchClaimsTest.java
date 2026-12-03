@@ -176,7 +176,8 @@ class AutomationBatchClaimsTest {
         ObjectNode sheet = MAPPER.createObjectNode();
         ArrayNode weapons = sheet.putArray("activeWeapons");
         weapons.addObject().put("name", "Blade").put("slot", "Primary").put("range", "Melee").put("damageType", "phy").put("instanceId", "w1")
-                .putObject("automation").putArray("alternateProfiles").addObject().put("label", "Thrown").put("range", "Close").put("damageType", "magic");
+                .set("automation", json("{\"rules\":[{\"id\":\"thrown\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"weaponProfile\","
+                        + "\"label\":\"Thrown\",\"trait\":\"Finesse\",\"range\":\"Close\",\"damageType\":\"magic\",\"damage\":{\"count\":1,\"sides\":6}}]}]}"));
         weapons.addObject().put("name", "Dagger").put("slot", "Secondary").put("range", "Melee").put("damageType", "phy").put("instanceId", "w2");
         sheet.putObject("companion").put("name", "Rook").put("attack", "Bite").put("range", "Melee").put("damageType", "phy");
         sheet.putArray("loadout").addObject().put("name", "Book of Ava").put("domain", "Codex").putObject("catalog").put("id", "book-of-ava");

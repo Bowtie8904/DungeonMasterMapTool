@@ -97,39 +97,6 @@ class LinkedGrantsTest {
     }
 
     @Test
-    void everyPartySheetGetsTheLinkedEffectOnceWithV1sTotals() throws Exception {
-        for (String kind : List.of("circle", "moonbeam")) {
-            Map<String, ObjectNode> party = party(v2Holder(kind));
-            LinkedGrants.synchronize(party, copy(party));
-            JsonNode v1 = fixture().path("v1Linked").path(kind);
-            for (var entry : party.entrySet()) {
-                List<JsonNode> copies = copies(entry.getValue());
-                assertEquals(1, copies.size(), kind + " " + entry.getKey());
-                JsonNode copy = copies.getFirst();
-                assertEquals("witch:grant", copy.path(LinkedGrants.FROM).asText());
-                for (String field : List.of("name", "kind", "until", "text", "source", "sourceActorId", "sourceKey"))
-                    assertEquals(v1.path(field), copy.path(field), kind + " " + field);
-                // The recipient's stats are v1's: the same Evasion and thresholds as with v1's linked effect.
-                ObjectNode withV1 = sheet();
-                withV1.withArray("effects").add(v1.deepCopy());
-                ObjectNode withV2 = sheet();
-                withV2.withArray("effects").add(copy.deepCopy());
-                BrowserStatRules rules1 = CharacterSheetRules.browserRules(withV1, 0, Set.of());
-                BrowserStatRules rules2 = CharacterSheetRules.browserRules(withV2, 0, Set.of());
-                assertEquals(rules1.evasion(), rules2.evasion(), kind);
-                assertEquals(rules1.majorThreshold(), rules2.majorThreshold(), kind);
-                assertEquals(rules1.severeThreshold(), rules2.severeThreshold(), kind);
-                if ("circle".equals(kind)) assertEquals(CharacterSheetRules.browserRules(sheet(), 0, Set.of()).evasion() + 2, rules2.evasion());
-            }
-            assertEquals(MAPPER.valueToTree(List.of("witch", "ally", "offline")),
-                    party.get("witch").path("effects").get(0).path(LinkedGrants.RECIPIENTS), kind);
-            // Each copy is a valid v2 effect source (read through the P4 accessor, as the stat fold does).
-            var automation = dmmt.online.automation.SourceAutomation.of(copies(party.get("ally")).getFirst().path("automation"));
-            assertTrue(automation.isV2() && automation.validate("classes", "copy").valid(), kind);
-        }
-    }
-
-    @Test
     void aRecipientThatRemovedItsCopyIsNotGivenItAgainAndANewMemberIs() throws Exception {
         Map<String, ObjectNode> party = party(v2Holder("circle"));
         LinkedGrants.synchronize(party, copy(party));
@@ -202,28 +169,5 @@ class LinkedGrantsTest {
         ((ArrayNode) fresh.get("hero").path("effects")).removeAll();
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class,
                 () -> AutomationBatch.apply(request.apply(true), "hero", fresh, 0)).status());
-    }
-
-    /** v1's removal and v2's source ends agree for every holder and severity (the host producer of endOnSourceSevere). */
-    @Test
-    void theApplyingActorsSevereDamageEndsItsEffectsOnEveryHolderAsV1() throws Exception {
-        for (JsonNode entry : fixture().path("sourceSevere")) {
-            String name = entry.path("feature").asText();
-            for (String holder : List.of("caster", "ally")) for (String applier : List.of("caster", "other")) {
-                for (int severity : List.of(2, 3, 4)) {
-                    ObjectNode v1 = ((ObjectNode) entry.path("v1").deepCopy()).put("id", "e").put("sourceActorId", applier);
-                    // v1's host removes it only when it hears of Severe or worse damage (the browser notifies only those).
-                    boolean v1Ends = severity >= 3 && OnlineSessionServer.v1EndsOnSourceSevere(v1, holder, "caster");
-                    ObjectNode sheet = sheet();
-                    ObjectNode instance = v2Instance(entry.path("v2"), "e", applier, name);
-                    sheet.withArray("effects").add(instance);
-                    boolean v2Ends = HostEffectLifecycle.afterSourceDamage(sheet, holder, "caster", severity, new Campaign());
-                    assertEquals(v1Ends, v2Ends, name + " holder " + holder + " applier " + applier + " severity " + severity);
-                    assertEquals(v2Ends, sheet.path("effects").isEmpty());
-                }
-            }
-            // v1's unsourced own effect (no sourceActorId) ends too; a v2 instance always names its applier.
-            assertTrue(OnlineSessionServer.v1EndsOnSourceSevere(entry.path("v1"), "caster", "caster"));
-        }
     }
 }

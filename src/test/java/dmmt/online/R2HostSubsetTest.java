@@ -22,7 +22,7 @@ class R2HostSubsetTest {
             return (ObjectNode) JSON.readTree("""
                     {"name":"Ari","level":2,"evasion":11,"proficiency":{"on":1},"traits":[{"name":"Agility","mod":2}],
                      "hp":{"on":1,"slots":6},"stress":{"on":0,"slots":6},"hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":3},
-                     "activeArmor":{"name":"Leather","score":3,"major":6,"severe":13,"automation":{"modifiers":[{"stat":"evasion","value":1}]}},
+                     "activeArmor":{"name":"Leather","instanceId":"armor-1","score":3,"major":6,"severe":13,"automation":{"rules":[{"id":"evasion","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]}]}},
                      "features":[{"name":"Pack","instanceId":"pack","automation":{"rules":%s}}],
                      "automationState":{"version":1,"sources":{"pack":{"source":{"kind":"feature","name":"Pack"},
                        "entities":[{"id":"w1","kind":"wolf","name":"Wolf","stats":{"hp":4}},{"id":"w2","kind":"wolf","name":"Wolf","stats":{"hp":2}}]}}}}"""
@@ -42,7 +42,7 @@ class R2HostSubsetTest {
 
     @Test
     void evasionArmorScoreAndThresholdsAreTheBrowserValues() {
-        // Evasion 11 + 1 (v1 armor modifier); Armor Score 3; thresholds 6 + 2 and 13 + 2 (level 2).
+        // Evasion 11 + 1 (the armor's passive modify); Armor Score 3; thresholds 6 + 2 and 13 + 2 (level 2).
         ObjectNode sheet = sheet("[" + modify("proficiency", "actor.stats.evasion >= 12 ? 1 : 0") + "]");
         BrowserStatRules browser = CharacterSheetRules.browserRules(sheet, 0, Set.of());
         assertEquals(12, browser.evasion());

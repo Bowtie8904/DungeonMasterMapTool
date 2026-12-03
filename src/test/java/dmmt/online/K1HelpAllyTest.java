@@ -77,49 +77,6 @@ class K1HelpAllyTest {
         return roll;
     }
 
-    @Test
-    void aRollSentWithV2HelpPoolsLikeV1sTransactionalHelpRoll() {
-        for (Integer own : new Integer[]{null, 2, 6}) {
-            for (int face : new int[]{1, 5, 8}) {
-                // v1: the host rolls the helper die of the help effect in its transactional roll.
-                ObjectNode sheet = MAPPER.createObjectNode();
-                ObjectNode effect = HelpAllyRules.effect("helper", "Helper", MAPPER.createObjectNode().put("die", 8), MAPPER.createArrayNode());
-                sheet.withArray("effects").add(effect);
-                ObjectNode input = MAPPER.createObjectNode().put("kind", "duality").put("source", "action,trait:Agility").put("helpAdvantage", true);
-                input.putArray("hostOptions").addObject().put("key", "effect:" + effect.path("id").asText()).put("id", "help").put("helpAllyDie", 8);
-                ObjectNode legacy = roll(own);
-                Random fixed = new Random() { @Override public int nextInt(int bound) { return face - 1; } };
-                assertTrue(HelpAllyRules.applyRoll(sheet, input, legacy, 50, fixed));
-
-                // v2: the roll already carries the helper die (the ordinary roll path rolled it), which the host pools.
-                ObjectNode modern = roll(own);
-                ObjectNode part = die((ArrayNode) modern.path("breakdown"), "Help from Helper", 8, face);
-                part.putArray("notes").addObject().put("label", "Help an Ally").put("impact", "Only the highest advantage die counts");
-                ((ArrayNode) modern.path("rolls")).add(face);
-                modern.put("total", modern.path("total").asInt() + face);
-                ObjectNode request = MAPPER.createObjectNode().put("kind", "duality").put("source", "action,trait:Agility");
-                request.putArray("contributions").addObject().put("label", "Help from Helper").put("expression", "1d8");
-                request.putObject("advantagePool").putArray("labels").add("Help from Helper");
-                ((ObjectNode) request.path("advantagePool")).putArray("sourceKeys").add("effect:help-1");
-                modern.set("helpAlly", HelpAllyRules.pool(request));
-                HelpAllyRules.refreshPool(modern);
-
-                String scenario = "own " + own + ", helper " + face;
-                assertEquals(legacy.path("total").asInt(), modern.path("total").asInt(), scenario);
-                assertEquals(legacy.path("helpAlly").path("highest").asInt(), modern.path("helpAlly").path("highest").asInt(), scenario);
-                for (String label : List.of("Advantage", "Help from Helper")) {
-                    JsonNode a = find(legacy, label), b = find(modern, label);
-                    assertEquals(a == null ? null : a.path("total"), b == null ? null : b.path("total"), scenario + " " + label);
-                    // v1 leaves the winner without a dropped list where the pool refresh writes an empty one: the same "kept".
-                    assertEquals(a == null ? null : dropped(a), b == null ? null : dropped(b), scenario + " " + label);
-                }
-                // A later edit of a pooled die recomputes the pool the same way (HelpAllyRules.refreshPool after a reroll).
-                HelpAllyRules.refreshPool(modern);
-                assertEquals(legacy.path("total").asInt(), modern.path("total").asInt(), scenario);
-            }
-        }
-    }
-
     private static JsonNode dropped(JsonNode part) {
         return part.has("dropped") ? part.path("dropped") : MAPPER.createArrayNode();
     }

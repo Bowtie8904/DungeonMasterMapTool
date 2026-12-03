@@ -60,8 +60,8 @@ class MapBuildingToolsTest {
                 controller.store().save(campaign);
                 set(panel, "current", campaign);
                 controller.store().saveSheet(campaign.getId(), "actor", """
-                        {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{
-                        "rangeTiles":6,"color":"#FFB35C","brightness":1,"flicker":0.22,"flickerSpeed":1.4}}}]}
+                        {"activeWeapons":[{"automation":{"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch",
+                        "rangeTiles":6,"color":"#FFB35C","brightness":1,"flicker":0.22,"flickerSpeed":1.4}]}]}}]}
                         """);
                 var manual = DmProject.LightSource.builder().id("manual").build();
                 var first = DmProject.TokenInstance.builder().id("first").definitionId("image").campaignId(campaign.getId())

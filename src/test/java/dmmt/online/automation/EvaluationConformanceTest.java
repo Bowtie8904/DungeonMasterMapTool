@@ -131,12 +131,18 @@ class EvaluationConformanceTest {
         assertEquals(HostSubset.EXCLUDED_ROOTS, strings(subset.get("excludedRoots")));
     }
 
+    /** Task M3: shared cases whose expectation reads a v1 source, which the host no longer does. */
+    private static final Set<String> V1_ONLY_CASES = Set.of("hasPool of a v1 resource definition");
+
     @TestFactory
     Stream<DynamicTest> sharedCases() throws IOException {
         JsonNode fixture = fixture();
         List<DynamicTest> tests = new ArrayList<>();
         for (JsonNode item : fixture.get("cases")) {
-            JsonNode expected = item.has("host") ? item.get("host") : item.get("expect");
+            // Task M3: the host no longer reads v1 resource definitions, so a v1-only pool is no pool there; the browser keeps the
+            // shared expectation until its v1 engine is retired (task M2).
+            JsonNode expected = V1_ONLY_CASES.contains(item.get("name").textValue()) ? JSON.objectNode().put("value", false)
+                    : item.has("host") ? item.get("host") : item.get("expect");
             tests.add(DynamicTest.dynamicTest(item.get("name").textValue(), () -> {
                 JsonNode actual = outcome(fixture, item);
                 assertTrue(Js.deepEqual(expected, actual), () -> "expected " + expected + " but got " + actual);

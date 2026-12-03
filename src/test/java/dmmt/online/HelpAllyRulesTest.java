@@ -12,32 +12,6 @@ class HelpAllyRulesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void mixedHelperDiceAndOwnAdvantageKeepOnlyTheHighestResult() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        ObjectNode input = MAPPER.createObjectNode().put("kind", "duality").put("source", "action").put("helpAdvantage", true);
-        for (int sides : new int[]{8, 10}) {
-            ObjectNode effect = HelpAllyRules.effect("helper-" + sides, "Helper", MAPPER.createObjectNode().put("die", sides),
-                    MAPPER.createArrayNode());
-            sheet.withArray("effects").add(effect);
-            input.withArray("hostOptions").addObject().put("key", "effect:" + effect.path("id").asText())
-                    .put("id", "help").put("helpAllyDie", 100);
-        }
-        ObjectNode roll = MAPPER.createObjectNode().put("total", 12);
-        roll.putArray("rolls").add(3).add(5).add(4);
-        roll.putArray("breakdown").addObject().put("label", "Advantage").put("expression", "1d6").put("total", 4)
-                .putArray("rolls").add(4);
-        Random fixed = new Random() {
-            @Override public int nextInt(int bound) { return bound - 1; }
-        };
-        assertTrue(HelpAllyRules.applyRoll(sheet, input, roll, 50, fixed));
-        assertEquals(18, roll.path("total").asInt(), "3 + 5 + highest(4, 8, 10), not all advantage dice.");
-        assertEquals(0, roll.path("breakdown").get(0).path("total").asInt());
-        assertEquals(0, roll.path("breakdown").get(1).path("total").asInt());
-        assertEquals(10, roll.path("breakdown").get(2).path("total").asInt());
-        assertEquals(0, sheet.path("effects").size());
-    }
-
-    @Test
     void individualDieRerollsRecomputeTheHighestPoolAndDiscardedDice() {
         ObjectNode roll = MAPPER.createObjectNode().put("total", 22);
         roll.putObject("helpAlly").put("highest", 8).putArray("labels").add("Help from Helper");
@@ -67,24 +41,6 @@ class HelpAllyRulesTest {
         assertEquals(0, helper.path("total").asInt());
         assertEquals(0, helper.path("dropped").get(0).asInt());
         assertEquals(6, roll.path("helpAlly").path("highest").asInt());
-    }
-
-    @Test
-    void cancelledHelpDoesNotRollDiceAndStillExpiresOnTheAction() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        ObjectNode effect = HelpAllyRules.effect("helper", "Helper", MAPPER.createObjectNode().put("die", 6),
-                MAPPER.createArrayNode());
-        sheet.withArray("effects").add(effect);
-        ObjectNode input = MAPPER.createObjectNode().put("kind", "duality").put("source", "action").put("helpAdvantage", false);
-        input.putArray("hostOptions").addObject().put("key", "effect:" + effect.path("id").asText()).put("id", "help").put("helpAllyDie", 10);
-        ObjectNode roll = MAPPER.createObjectNode().put("total", 8);
-        roll.putArray("rolls").add(3).add(5);
-        assertTrue(HelpAllyRules.applyRoll(sheet, input, roll, 50, new Random() {
-            @Override public int nextInt(int bound) { fail("Cancelled help must not roll."); return 0; }
-        }));
-        assertEquals(8, roll.path("total").asInt());
-        assertEquals(2, roll.path("rolls").size());
-        assertEquals(0, sheet.path("effects").size());
     }
 
     @Test

@@ -29,11 +29,10 @@ final class ActorEquipmentLights {
         JsonNode settings = null;
         if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons")) {
             SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
-            if (automation.isV1()) {
-                if (!"torch".equals(automation.v1().path("tokenLight").asText())) continue;
-                torch = automation.v1();
-                settings = torch.path("tokenLightSettings");
-                break;
+            // Task M3: a weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
+            if (automation.isLegacy()) {
+                LOG.warning("No token light: " + SourceAutomation.legacyProblem(weapon.path("name").asText("A weapon")));
+                continue;
             }
             if (!automation.isV2()) continue;
             // A v2 weapon marks its light with a passive tokenLight step; its settings are fields of the step.

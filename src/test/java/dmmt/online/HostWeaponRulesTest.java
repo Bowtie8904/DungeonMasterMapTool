@@ -59,8 +59,8 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void v1AndConvertedV2WeaponsReadTheSameRules() {
-        for (String automation : List.of(V1, V2)) {
+    void convertedV2WeaponsReadTheirRulesAndV1WeaponsFailVisibly() {
+        for (String automation : List.of(V2)) {
             ObjectNode sheet = sheet(automation, true);
             JsonNode weapon = sheet.path("activeWeapons").get(0);
             SourceAutomation resolved = SourceAutomation.of(weapon.get("automation"));
@@ -68,8 +68,7 @@ class HostWeaponRulesTest {
             assertEquals(1, profiles.size(), automation);
             assertEquals("Thrown", profiles.get(0).label());
             assertEquals("Close", profiles.get(0).range());
-            // v1 keeps its own dice text; v2 writes the normalized count.
-            assertEquals(resolved.isV1() ? "d6+1" : "1d6+1", profiles.get(0).damage());
+            assertEquals("1d6+1", profiles.get(0).damage());
             assertEquals(new HostWeaponRules.Reloading("1d6", 1), HostWeaponRules.reloading(resolved, weapon, fold(sheet)));
             assertEquals(List.of("12"), HostWeaponRules.declaredDamageDice(resolved, "Crossbow"));
         }
@@ -78,9 +77,14 @@ class HostWeaponRulesTest {
                 HostWeaponRules.v2DamagePools(v2.path("activeWeapons").get(0), fold(v2)));
         // Another weapon's damage rules are not part of this weapon's pool (passiveDamagePools filters weapon sources).
         assertEquals(List.of(), HostWeaponRules.v2DamagePools(json("{\"name\":\"Other\",\"instanceId\":\"w2\"}"), fold(v2)));
-        // v1 pools are read from the v1 fields directly, not as v2 pools.
+        // Task M3: a v1 weapon's fields are no longer read; it fails visibly and adds no v2 pool.
         ObjectNode v1 = sheet(V1, true);
-        assertEquals(List.of(), HostWeaponRules.v2DamagePools(v1.path("activeWeapons").get(0), fold(v1)));
+        JsonNode v1Weapon = v1.path("activeWeapons").get(0);
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> HostWeaponRules.profiles(SourceAutomation.of(v1Weapon.get("automation")), v1Weapon, fold(v1)));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> HostWeaponRules.reloading(SourceAutomation.of(v1Weapon.get("automation")), v1Weapon, fold(v1)));
+        assertEquals(List.of(), HostWeaponRules.v2DamagePools(v1Weapon, fold(v1)));
     }
 
     @Test

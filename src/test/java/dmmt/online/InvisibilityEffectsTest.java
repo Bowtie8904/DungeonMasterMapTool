@@ -36,51 +36,6 @@ class InvisibilityEffectsTest {
     }
 
     @Test
-    void selectedActionSpendsCasterNotRecipientAndLastTokenEndsBuff() {
-        ObjectNode caster = caster(2);
-        ObjectNode recipient = recipient("caster", "invisible");
-        Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("caster", caster, "offline", recipient));
-        ObjectNode action = roll("trait:Agility,action,option:effect:invisible:spend-token");
-        assertTrue(InvisibilityEffects.spendSelected(sheets, "offline", action));
-        assertEquals(1, caster.path("resources").path("invisibility").asInt());
-        assertEquals(99, recipient.path("resources").path("invisibility").asInt());
-        assertEquals(1, recipient.path("effects").size());
-        assertTrue(InvisibilityEffects.spendSelected(sheets, "offline", action));
-        assertEquals(0, caster.path("resources").path("invisibility").asInt());
-        assertTrue(recipient.path("effects").isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.spendSelected(sheets, "offline", action));
-    }
-
-    @Test
-    void noSelectionAndInvalidOrReactionSelectionDoNotSpend() {
-        ObjectNode caster = caster(3);
-        ObjectNode recipient = recipient("caster", "invisible");
-        Map<String, ObjectNode> sheets = Map.of("caster", caster, "recipient", recipient);
-        assertFalse(InvisibilityEffects.spendSelected(sheets, "recipient", roll("action")));
-        for (String source : new String[]{
-                "action,option:effect:forged:spend-token",
-                "reaction,option:effect:invisible:spend-token",
-                "damage,option:effect:invisible:spend-token",
-                "action,option:effect:invisible:spend-token,option:effect:invisible:spend-token"}) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> InvisibilityEffects.spendSelected(sheets, "recipient", roll(source)));
-            assertEquals(3, caster.path("resources").path("invisibility").asInt());
-            assertEquals(1, recipient.path("effects").size());
-        }
-    }
-
-    @Test
-    void entireSelectionIsValidatedBeforeAnyCasterPays() {
-        ObjectNode first = caster(2), second = caster(0);
-        ObjectNode recipient = recipient("first", "first-effect");
-        recipient.withArray("effects").add(recipient("second", "second-effect").path("effects").get(0));
-        Map<String, ObjectNode> sheets = Map.of("first", first, "second", second, "recipient", recipient);
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.spendSelected(sheets, "recipient",
-                roll("action,option:effect:first-effect:spend-token,option:effect:second-effect:spend-token")));
-        assertEquals(2, first.path("resources").path("invisibility").asInt());
-    }
-
-    @Test
     void castResetsRatherThanAddsAndVaultingOrZeroTokensCleansEveryRecipient() {
         ObjectNode first = caster(8), second = caster(2);
         ObjectNode recipient = recipient("first", "first-effect");

@@ -53,12 +53,17 @@ class SourceAutomationTest {
         assertEquals(SourceAutomation.Version.V1, SourceAutomation.of(json("{}")).version());
         assertEquals(SourceAutomation.Version.V1, SourceAutomation.of(V1).version());
         assertEquals(SourceAutomation.Version.V2, SourceAutomation.of(V2).version());
-        assertSame(V1, SourceAutomation.of(V1).v1());
         assertEquals(SourceAutomation.Origin.STORED, SourceAutomation.of(V1).origin());
 
-        // No v1 view of a v2 source, and no v2 view of a v1 source or of a source without automation.
-        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V2).v1());
-        assertThrows(IllegalStateException.class, () -> SourceAutomation.of(null).v1());
+        // Task M3: no v1 view at all; a v1 source with fields is legacy and fails visibly, an empty object carries nothing.
+        assertTrue(SourceAutomation.of(V1).isLegacy());
+        assertFalse(SourceAutomation.of(json("{}")).isLegacy());
+        assertFalse(SourceAutomation.of(V2).isLegacy());
+        assertFalse(SourceAutomation.of(null).isLegacy());
+        IllegalArgumentException legacy = assertThrows(IllegalArgumentException.class, () -> SourceAutomation.of(V1).requireCurrent("Feature"));
+        assertTrue(legacy.getMessage().startsWith("Feature still uses version-1 automation"));
+        SourceAutomation.of(V2).requireCurrent("Feature");
+        SourceAutomation.of(null).requireCurrent("Feature");
         assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V1).validate("classes", "Feature"));
         assertThrows(IllegalStateException.class, () -> SourceAutomation.of(V1).v2("classes", "Feature"));
     }
@@ -68,14 +73,14 @@ class SourceAutomationTest {
         SourceAutomation migrated = SourceAutomation.resolve(V2, V1);
         assertTrue(migrated.isV2());
         assertEquals(SourceAutomation.Origin.CATALOG, migrated.origin());
-        assertThrows(IllegalStateException.class, migrated::v1);
+        assertFalse(migrated.isLegacy());
 
         SourceAutomation catalogV1 = SourceAutomation.resolve(V1, V2);
         assertTrue(catalogV1.isV1());
         assertEquals(SourceAutomation.Origin.CATALOG, catalogV1.origin());
 
         SourceAutomation uncatalogued = SourceAutomation.resolve(null, V1);
-        assertSame(V1, uncatalogued.v1());
+        assertTrue(uncatalogued.isLegacy());
         assertEquals(SourceAutomation.Origin.STORED, uncatalogued.origin());
         assertEquals(SourceAutomation.Version.NONE, SourceAutomation.resolve(null, MissingNode.getInstance()).version());
     }
