@@ -372,9 +372,11 @@ public final class OnlineSessionServer {
         javalin.get("/api/compendium", this::handleCompendiumIndex);
         javalin.get("/api/compendium/{category}", this::handleCompendiumCategory);
         javalin.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
-        javalin.get("/api/dm/catalog/{category}", ctx -> handleCatalogCopy(ctx, false));
-        javalin.put("/api/dm/catalog/{category}", ctx -> handleCatalogCopy(ctx, true));
+        javalin.get("/api/dm/catalog/{category}", this::handleCatalogCopy);
         javalin.post("/api/dm/catalog/{category}/convert", this::handleCatalogCopyConversion);
+        javalin.post("/api/dm/catalog/{category}/entries", ctx -> handleCatalogEntry(ctx, "create"));
+        javalin.get("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "read"));
+        javalin.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
         javalin.post("/api/dm/compendium/add", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
         javalin.post("/api/dm/compendium/link", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
         javalin.put("/api/actors/{id}/artwork", this::handleArtwork);
@@ -535,43 +537,79 @@ public final class OnlineSessionServer {
         json(ctx, 200, actors);
     }
 
-    /** "Customize copy" support: reads a copyable catalog and appends new copies; existing entries are edited as files. */
-    private synchronized void handleCatalogCopy(Context ctx, boolean append) {
+    /** "Customize copy" support: reads a copyable catalog (the combined envelope and its revision). Copies are saved as new entries. */
+    private synchronized void handleCatalogCopy(Context ctx) {
         if (!requireDmCompendium(ctx)) return;
         ctx.header("Cache-Control", "no-store");
         String category = ctx.pathParam("category");
         try {
-            CatalogFiles.Document document;
-            if (append) {
-                if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
-                    json(ctx, 413, errorBody("The customized copy is too large."));
-                    return;
-                }
-                JsonNode request;
-                try {
-                    request = MAPPER.readTree(ctx.body());
-                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-                    throw new CatalogFiles.Rejected(400, "Invalid copy request JSON.");
-                }
-                if (request == null || !(request.get("entry") instanceof ObjectNode entry)
-                        || !request.path("revision").isTextual())
-                    throw new CatalogFiles.Rejected(400, "Specify the new entry and the catalog file revision.");
-                if (!request.path("existingId").asText("").isEmpty())
-                    throw new CatalogFiles.Rejected(400, "Existing catalog entries cannot be edited in the app. Edit "
-                            + category + " entry files directly, then reload the compendium.");
-                try {
-                    document = CatalogFiles.appendCopy(host.compendiumDirectory(), category,
-                            request.path("revision").asText(), entry);
-                } finally {
-                    hostCatalog.invalidate(host.compendiumDirectory(), category);
-                }
-                broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
-            } else document = CatalogFiles.readCopyable(host.compendiumDirectory(), category);
+            CatalogFiles.Document document = CatalogFiles.readCopyable(host.compendiumDirectory(), category);
             ObjectNode response = MAPPER.createObjectNode().put("revision", document.revision());
             response.set("file", document.file());
             json(ctx, 200, response);
         } catch (CatalogFiles.Rejected e) {
             json(ctx, e.status(), errorBody(e.getMessage()));
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not read the " + category + " catalog."));
+        }
+    }
+
+    /**
+     * Task CE3: the hosting DM's entry saves (any category). {@code read}: {@code GET .../entries/{id}} returns
+     * {@code {id, file, revision, entry}}, the revision being the sha256 of the entry file. {@code overwrite}:
+     * {@code PUT .../entries/{id}} with {@code {revision, entry}} replaces the entry in its file (same id; 409 when the file
+     * changed since that revision; 400 with {@code diagnostics} when the validator rejects it) after backing the old file up.
+     * {@code create}: {@code POST .../entries} with {@code {name, entry}} saves a separate entry under a required, unique name
+     * with an id derived from it. Writes answer {@code {id, file, revision, backup?}}, drop the cached category and broadcast
+     * {@code catalogChanged}, so every compendium reloads and open sheets request current rules (linked rows follow).
+     */
+    private synchronized void handleCatalogEntry(Context ctx, String action) {
+        if (!requireDmCompendium(ctx)) return;
+        ctx.header("Cache-Control", "no-store");
+        String category = ctx.pathParam("category");
+        java.nio.file.Path directory = host.compendiumDirectory();
+        try {
+            if ("read".equals(action)) {
+                CatalogFiles.Entry entry = CatalogFiles.readEntry(directory, category, ctx.pathParam("id"));
+                ObjectNode response = MAPPER.createObjectNode().put("id", ctx.pathParam("id")).put("file", entry.file())
+                        .put("revision", entry.revision());
+                response.set("entry", entry.entry());
+                json(ctx, 200, response);
+                return;
+            }
+            if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
+                json(ctx, 413, errorBody("The entry is too large."));
+                return;
+            }
+            JsonNode request;
+            try {
+                request = MAPPER.readTree(ctx.body());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new CatalogFiles.Rejected(400, "Invalid entry request JSON.");
+            }
+            if (request == null || !(request.get("entry") instanceof ObjectNode entry))
+                throw new CatalogFiles.Rejected(400, "Specify the entry to save.");
+            CatalogFiles.Saved saved;
+            try {
+                if ("overwrite".equals(action)) {
+                    if (!request.path("revision").isTextual())
+                        throw new CatalogFiles.Rejected(400, "Specify the revision of the entry file the changes started from.");
+                    saved = CatalogFiles.overwriteEntry(directory, category, ctx.pathParam("id"), request.path("revision").asText(), entry);
+                } else {
+                    if (!request.path("name").isTextual()) throw new CatalogFiles.Rejected(400, "Enter a name for the new entry.");
+                    saved = CatalogFiles.createEntry(directory, category, request.path("name").asText(), entry);
+                }
+            } finally {
+                hostCatalog.invalidate(directory, category);
+            }
+            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+            ObjectNode response = MAPPER.createObjectNode().put("id", saved.id()).put("file", saved.file()).put("revision", saved.revision());
+            if (saved.backup() != null) response.put("backup", saved.backup());
+            json(ctx, 200, response);
+        } catch (CatalogFiles.Rejected e) {
+            ObjectNode body = errorBody(e.getMessage());
+            if (e.diagnostics() != null) body.set("diagnostics", e.diagnostics());
+            json(ctx, e.status(), body);
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not read or atomically update the " + category
                     + " catalog. Check that the Daggerheart data folder is writable."));

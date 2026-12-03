@@ -12208,8 +12208,10 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (parked != null) parked.lighting.invalidatePersistentReveal(lightId);
             }
         });
-        onlineController.setCompendiumDirectory(() -> AppSettings.resolveConfiguredFolder(preferences.getFile(),
-                Tuning.ONLINE_DAGGERHEART_DIR.get(), "dmmap-daggerheart"));
+        // Task CE3: with the setting empty, the working catalog folder beside the settings file is brought up to the shipped
+        // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
+        onlineController.setCompendiumDirectory(() -> dmmt.online.ShippedCatalogs.compendiumFolder(preferences.getFile(),
+                Tuning.ONLINE_DAGGERHEART_DIR.get()));
         try {
             onlineController.refreshEquipmentLights(project);
         } catch (IOException | IllegalArgumentException ex) {

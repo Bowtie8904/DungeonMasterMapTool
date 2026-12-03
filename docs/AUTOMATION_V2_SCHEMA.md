@@ -242,7 +242,7 @@ following:
 - On a stale revision it returns 409 and writes nothing.
 - It replaces only those entries' text and leaves the rest of the file byte for byte, then broadcasts `catalogChanged`.
 
-The write is atomic and durable, and `appendCopy` follows the same procedure:
+The write is atomic and durable, and the DM's entry saves (`overwriteEntry`, `createEntry`, task CE3) follow the same procedure:
 
 1. The new bytes are staged in a temporary file beside the catalog and flushed (`FileChannel.force(true)`).
 2. The catalog is re-read and its revision rechecked.

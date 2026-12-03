@@ -29,29 +29,34 @@ foreach ($file in @(
 $categories = @('ancestries', 'armor', 'classes', 'communities', 'consumables',
     'domain-cards', 'items', 'transformations', 'weapons')
 # Task C1: each catalog is a folder with _category.json and one JSON file per entry; every file must ship unchanged.
+# Task CE3: they ship as app\dmmap-daggerheart-shipped. The app copies them into its own app\dmmap-daggerheart, which the
+# package must not contain: extracting an update over an installation then never replaces entries the DM saved.
+if (Test-Path -LiteralPath (Join-Path $AppImage 'app\dmmap-daggerheart')) {
+    throw "Package must not contain app\dmmap-daggerheart (the DM's working catalog folder); ship app\dmmap-daggerheart-shipped"
+}
 $catalogFiles = 0
 foreach ($category in $categories) {
     $folder = Join-Path $root "dmmap-daggerheart\$category"
-    $packagedFolder = Join-Path $AppImage "app\dmmap-daggerheart\$category"
+    $packagedFolder = Join-Path $AppImage "app\dmmap-daggerheart-shipped\$category"
     Assert-File (Join-Path $folder '_category.json')
     Assert-File (Join-Path $packagedFolder '_category.json')
     $sources = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.json')
     $packagedFiles = @(Get-ChildItem -LiteralPath $packagedFolder -File -Filter '*.json')
     if ($sources.Count -ne $packagedFiles.Count) {
-        throw "Packaged catalog dmmap-daggerheart\$category has $($packagedFiles.Count) files, the source $($sources.Count)"
+        throw "Packaged catalog dmmap-daggerheart-shipped\$category has $($packagedFiles.Count) files, the source $($sources.Count)"
     }
     foreach ($file in $sources) {
-        $relative = "dmmap-daggerheart\$category\$($file.Name)"
-        $packaged = Join-Path $AppImage "app\$relative"
+        $relative = "$category\$($file.Name)"
+        $packaged = Join-Path $packagedFolder $file.Name
         Assert-File $packaged
         if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne
             (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash) {
-            throw "Packaged catalog file differs from source: $relative"
+            throw "Packaged catalog file differs from source: dmmap-daggerheart-shipped\$relative"
         }
     }
     $header = Get-Content -LiteralPath (Join-Path $packagedFolder '_category.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($header.format -ne 'dmmap-daggerheart' -or $header.category -ne $category -or $sources.Count -lt 2) {
-        throw "Packaged catalog is invalid or empty: dmmap-daggerheart\$category"
+        throw "Packaged catalog is invalid or empty: dmmap-daggerheart-shipped\$category"
     }
     $catalogFiles += $sources.Count
 }

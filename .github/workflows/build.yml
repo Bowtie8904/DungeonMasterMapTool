@@ -29,7 +29,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force jpackage-input | Out-Null
           Copy-Item target/DungeonMasterMapTool-*-all.jar jpackage-input/DungeonMasterMapTool.jar
-          Copy-Item dmmap-daggerheart jpackage-input\dmmap-daggerheart -Recurse
+          # Shipped catalogs; the app copies them into its own dmmap-daggerheart folder (docs/DAGGERHEART_DATA.md).
+          Copy-Item dmmap-daggerheart jpackage-input\dmmap-daggerheart-shipped -Recurse
           jpackage --type app-image `
             --name DungeonMasterMapTool `
             --input jpackage-input `

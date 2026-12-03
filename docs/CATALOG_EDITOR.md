@@ -88,6 +88,34 @@ file before every overwrite (restorable), `catalogChanged` broadcast. Only the h
 do not block. Characters holding a linked copy of an overwritten entry follow it the way they follow catalog updates
 today.
 
+**Implemented in CE3** (details and request shapes: `DAGGERHEART_DATA.md`, "Saving entries in the app"):
+- `GET /api/dm/catalog/{category}/entries/{id}` gives `{id, file, revision, entry}` (revision = sha256 of the entry file);
+  the editor keeps the revision it opened.
+- **Save:** `PUT /api/dm/catalog/{category}/entries/{id}` with `{revision, entry}`; 409 when the file changed since that
+  revision, 400 with `diagnostics` (`{entryId, entryName, path, message}`, `path` a JSON Pointer inside the entry, ready to
+  map to a card and step) when the validator rejects it. Answers `{id, file, revision, backup}`; the editor continues from
+  the new revision.
+- **Save as new…:** `POST /api/dm/catalog/{category}/entries` with `{name, entry}`; 400 without a name, 409 when the name
+  exists in the category (ignoring case and surrounding spaces). The id is derived from the name (`Torch: Deluxe` ->
+  `torch-deluxe`, then the C1 file-name rules, collisions `-2`, ...), the file name appended to `_category.json`'s order.
+- Both work for all nine categories, DM-only (`requireDmCompendium`), and broadcast `catalogChanged`. No protocol or
+  `RemoteCompatibility` version change: the endpoints are new HTTP routes; the old append-only `PUT /api/dm/catalog/{category}`
+  is removed, and Customize copy (`variant-dialog.ts`) now uses Save as new.
+- **Backups:** every Save that changes the file first writes the replaced bytes to
+  `<catalog folder>/.entry-backups/<category>/<file stem>/<UTC time>.json` (newest 20 per entry kept). Restore by copying a
+  backup over the entry file.
+- **Shipped entries and app updates (the check below, decided in CE3).** The Windows package used to contain
+  `app\dmmap-daggerheart`, the folder the host reads and writes (default `online.daggerheartDirectory`), so extracting an
+  update over an installation replaced every shipped entry the DM had saved. Now the package ships the catalogs as
+  `app\dmmap-daggerheart-shipped` and never contains `app\dmmap-daggerheart`; on the first catalog use of each run the app
+  brings its working folder up to the shipped version file by file (`ShippedCatalogs`): files still equal to the shipped
+  version last applied (manifest `.shipped-manifest`) are updated, files that differ (the DM's saves, direct edits, or any
+  differing file when no manifest exists yet) are kept and reported (log and `.shipped-update-report.txt`), new shipped
+  entries are added, and `_category.json` keeps the DM's own entries in the order. A configured folder is never touched.
+  Chosen over a second "DM overrides" folder that wins by id because it keeps one folder where every entry lives: the
+  reader, cache, Node tooling, direct edits and Save all keep working on the same files, and Save stays "overwrite the
+  entry in the catalog it lives in".
+
 ### Test it
 
 Builds a sample character (`daggerheart/testing.ts`) of the chosen class and level, runs the behaviour through the
@@ -115,6 +143,7 @@ CE4 needs all three.
 - Only the hosting DM can edit (assumed; the DM compendium is already DM-only).
 - An entry with errors cannot be saved (no drafts): with in-place overwrite a draft would need a second copy of every
   entry, and the checks show a fix for each error.
-- To check in CE3: how shipped catalog files reach an installation and whether an app update replaces them. If it
-  does, an overwritten shipped entry must survive the update (e.g. the update skips entries whose file differs from
-  the previous shipped version and reports them).
+- Checked in CE3: shipped catalog files reached an installation inside the package as the very folder the app writes,
+  so an update replaced them. Decision: the package ships them separately (`dmmap-daggerheart-shipped`) and the app
+  updates its own folder, skipping and reporting entries whose file differs from the previously shipped version (see
+  "Implemented in CE3" under Saving).
