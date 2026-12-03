@@ -1,6 +1,6 @@
 import { el } from '../login';
 import { CharacterSheet, TRAIT_ORDER, TraitName, tierOf } from './data';
-import { martialStances, missingStanceChoices } from './brawler';
+import { martialStances, missingStanceChoices, setKnownStances } from './brawler';
 
 export function chooseStance(c: CharacterSheet, submit: (name: string, trait?: TraitName) => void, onLearn: () => void): void {
   const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: 'Shift martial stance' });
@@ -47,7 +47,7 @@ export function chooseStance(c: CharacterSheet, submit: (name: string, trait?: T
       if (catalog.filter(s => s.tier === 1 && (learned.has(s.name) || picked.includes(s.name))).length < 2) {
         error.textContent = 'At least two known stances must be from tier 1.'; return;
       }
-      c.knownStances = [...learned, ...picked];
+      setKnownStances(c, [...learned, ...picked]);
       onLearn();
       error.textContent = '';
       field.remove();

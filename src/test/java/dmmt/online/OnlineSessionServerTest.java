@@ -2778,6 +2778,9 @@ class OnlineSessionServerTest {
             // v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction and v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch.
             "warlockFavorRewardIsExclusivePersistsAtFullHopeAndRejectsOtherOutcomes",
             "itemRollOptionsExpendTheirChargeWhenTheirOwnDieShowsTheConfiguredFace",
+            // Task RD5 released Stance Fighter (v2 stance declaration). This tests v1's /api/feature Invigorating check; the live v2 commit is
+            // v2InvigoratingGainsFocusOnceThroughTheAfterRollBatch.
+            "invigoratingChecksEachAttackOnceCapsFocusAndRequiresItsActiveStance",
             // Task K9 rewrote Conjured Steeds as v2 (benefitsPerAmount, requiresSourceEffect); this tests v1's /api/feature cast and
             // claim. The live v2 cast and claims are liveV2ConjuredSteedsLimitsClaimsAndEndsThemWithTheCast.
             "conjuredSteedsPaysSelectedHopeAndRestrictsClaimsToThePurchasedMounts",
@@ -10310,6 +10313,53 @@ class OnlineSessionServerTest {
             assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "caster")).path("resources").path("superior_alconite").asInt());
             // A stale second commit (the charge is already spent) changes nothing.
             assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+        } finally { ws.abort(); }
+    }
+
+    @Test
+    void v2InvigoratingGainsFocusOnceThroughTheAfterRollBatch() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("martial").name("Martial Artist").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putObject("resources").put("focus", 5);
+        var features = sheet.putArray("features");
+        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("classes.json").toFile()).path("entries"))
+            if ("brawler-martial-artist-foundation".equals(entry.path("id").asText()))
+                for (JsonNode feature : entry.path("features")) {
+                    // Focus (a separate feature of the subclass) declares the pool Stance Fighter binds.
+                    if ("Stance Fighter".equals(feature.path("name").asText()))
+                        assertTrue(feature.path("automation").has("rules"), "the live Stance Fighter is v2");
+                    String name = feature.path("name").asText();
+                    ObjectNode row = features.addObject().put("name", name).put("source", "Subclass foundation")
+                            .put("text", "").put("instanceId", "Stance Fighter".equals(name) ? "stance-fighter" : "f" + features.size());
+                    row.set("automation", feature.path("automation").deepCopy());
+                }
+        sheet.putArray("effects");
+        store.saveSheet(campaign.getId(), "martial", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"attack,action","actorId":"martial"}
+                    """, true).join();
+            JsonNode roll = inbox.next("roll");
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "martial")
+                    .put("rule", "trigger-invigorating").put("label", "Invigorating: successful attack");
+            request.putObject("source").put("key", "stance-fighter").put("name", "Stance Fighter");
+            request.putObject("sources").putObject("stance-fighter").putNull("expected").put("kind", "feature").put("name", "Stance Fighter");
+            ObjectNode change = request.putArray("operations").addObject().put("type", "change");
+            change.putObject("resource").putObject("resource").put("actor", "martial").put("pool", "focus");
+            change.put("operation", "gain").put("requested", 1).put("amount", 1).put("before", 5).put("after", 6);
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(6, MAPPER.readTree(store.loadSheet(campaign.getId(), "martial")).path("resources").path("focus").asInt());
+            // The same attack never pays twice: a second commit of the trigger for the roll is refused.
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+            assertEquals(6, MAPPER.readTree(store.loadSheet(campaign.getId(), "martial")).path("resources").path("focus").asInt());
         } finally { ws.abort(); }
     }
 

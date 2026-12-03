@@ -7,7 +7,8 @@ import {
 import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
 import { Automation, syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
-import { martialStances, stanceProblems } from './brawler';
+import { martialStances, setKnownStances, stanceProblems } from './brawler';
+import { creationGrant, ignoresBurden, stanceCatalog } from './creation-declarations';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
@@ -78,7 +79,7 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
   carryInstanceIds(old, next);
   const removed = old.filter((f) => !next.some((n) => n.name === f.name)).map((f) => f.name);
   c.effects = c.effects.filter((e) => !removed.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
-  const grant = (features: Feature[], stat: 'hp' | 'stress' | 'evasion') => features.reduce((n, f) => n + (f.automation?.creation?.[stat] ?? 0), 0);
+  const grant = (features: Feature[], stat: 'hp' | 'stress' | 'evasion') => features.reduce((n, f) => n + (creationGrant(f.automation)?.[stat] ?? 0), 0);
   for (const stat of ['hp', 'stress', 'evasion'] as const) {
     const delta = grant(next, stat) - grant(old, stat);
     if (stat === 'evasion') c.evasion += delta;
@@ -156,7 +157,7 @@ export function creationAllowances(d: RulesData, ch: CreationChoices): { hp: num
     wholeAncestry(d, ch)?.automation, ...ancestryFeatures(d, ch).map((f) => f?.automation)];
   const out = { hp: 0, stress: 0, evasion: 0, domainCards: 2, experienceBonus: 0, domains: [...(findClass(d, ch.className)?.domains ?? [])] };
   for (const a of sources) {
-    const grant = a?.creation;
+    const grant = creationGrant(a);
     if (!grant) continue;
     for (const stat of ['hp', 'stress', 'evasion', 'domainCards', 'experienceBonus'] as const) {
       const value = grant[stat];
@@ -275,7 +276,7 @@ export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
   if (elements.length && !elements.includes(ch.element ?? '')) p.push('Choose your Elementalist element.');
   const companion = creationCompanionRules(d, ch);
   if (companion) p.push(...(ch.companion ? companionChoiceProblems(ch.companion) : ['Set up your companion.']));
-  const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+  const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length) p.push(...stanceProblems(stances, ch.stances ?? [], 2, 1));
   if (!ch.ancestry || !ch.community) p.push('Choose an ancestry and a community.');
   if (ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
@@ -294,7 +295,7 @@ export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
 }
 
 export function creationIgnoresWeaponBurden(d: RulesData, ch: CreationChoices): boolean {
-  return findClass(d, ch.className)?.features?.some(f => f.automation?.ignoreWeaponBurden) ?? false;
+  return findClass(d, ch.className)?.features?.some(f => ignoresBurden(f.automation)) ?? false;
 }
 
 function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }): Feature {
@@ -350,7 +351,7 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   if (martialStances(c).length) {
     const errors = stanceProblems(martialStances(c), ch.stances ?? [], 2, 1);
     if (errors.length && !prev?.testingCharacter) throw new Error(errors.join(' '));
-    c.knownStances = [...(ch.stances ?? [])];
+    setKnownStances(c, [...(ch.stances ?? [])]);
   }
   markSpellcast(c, foundation?.spellcastTrait);
   const companion = companionRules(c);
@@ -545,7 +546,7 @@ export function levelUpStances(d: RulesData, c: CharacterSheet, rec: LevelUpReco
   const catalog = martialStances(c);
   if (catalog.length) return { catalog, count: 1 };
   const foundation = rec.advancements.find(a => a.multiclass)?.multiclass?.subclass;
-  const added = foundation ? subclassCard(d, foundation, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [] : [];
+  const added = foundation ? subclassCard(d, foundation, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [] : [];
   return { catalog: added.filter(s => s.tier === 1), count: added.length ? 2 : 0 };
 }
 
@@ -558,7 +559,7 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   if (stanceSelection.count) {
     const errors = stanceProblems(stanceSelection.catalog, rec.stances ?? [], stanceSelection.count, tierOf(rec.level), c.knownStances);
     if (errors.length) throw new Error(errors.join(' '));
-    c.knownStances = [...(c.knownStances ?? []), ...rec.stances!];
+    setKnownStances(c, [...(c.knownStances ?? []), ...rec.stances!]);
   }
   const ach = achievementsAt(rec.level);
   c.level = rec.level;

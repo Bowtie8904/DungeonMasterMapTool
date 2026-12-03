@@ -1,9 +1,28 @@
 import { CharacterSheet, TraitName, TRAIT_ORDER, tierOf } from './data';
 import { ActionDef, Automation, DiceRoll, addEffect, automationSources, runActionDetailed, syncResources, traitTotal, weaponWithProfile } from './engine';
 import { companionAvailable, companionWeapon } from './companion';
+import { sourceInstances, type SourceState } from './automation-state';
+import { stanceCatalog } from './creation-declarations';
 
+/** The martial stances of the character's sources, v1 (`stances`) and v2 (the stance declaration, `stanceCatalog`). */
 export function martialStances(c: CharacterSheet): NonNullable<Automation['stances']> {
-  return automationSources(c).flatMap(a => a.stances ?? []);
+  return automationSources(c).flatMap(a => stanceCatalog(a));
+}
+
+/**
+ * Saves the character's known stances: the sheet's list (v1, and the seed of a v2 record that does not exist yet) and the
+ * `knownStances` state of every v2 source that declares stances, whose record is authoritative once it exists (a later sync
+ * never overwrites it, so a level-up must write it).
+ */
+export function setKnownStances(c: CharacterSheet, names: string[] | undefined): void {
+  c.knownStances = names;
+  for (const instance of sourceInstances(c)) {
+    const automation = instance.automation as { rules?: unknown } | undefined;
+    if (!Array.isArray(automation?.rules) || !stanceCatalog(automation).length) continue;
+    const sources = (c.automationState ??= { version: 1, sources: {} }).sources;
+    const record: SourceState = sources[instance.key] ??= { source: { kind: instance.kind, name: instance.name } };
+    record.state = { ...record.state, knownStances: [...names ?? []] };
+  }
 }
 
 export function missingStanceChoices(c: CharacterSheet): number {
@@ -18,7 +37,8 @@ export function stanceProblems(catalog: NonNullable<Automation['stances']>, name
 }
 
 export function shiftStance(c: CharacterSheet, key: string, automation: Automation, action: ActionDef, name: string, trait?: TraitName): string[] {
-  const stance = martialStances(c).find(s => s.name === name && s.tier <= tierOf(c.level));
+  // A v1 shiftStance action clones the v1 stance effect; a v2 source's stances are shifted by its own rule (the generic runtime).
+  const stance = automationSources(c).flatMap(a => a.stances ?? []).find(s => s.name === name && s.tier <= tierOf(c.level));
   if (!stance || !c.knownStances?.includes(name)) throw new Error('Choose a known stance from your tier or below.');
   if (stance.chooseTrait && !TRAIT_ORDER.includes(trait!)) throw new Error('Choose a trait for this stance.');
   const report = runActionDetailed(c, key, automation, action, 'Stance Fighter');

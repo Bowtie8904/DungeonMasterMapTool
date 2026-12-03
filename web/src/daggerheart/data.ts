@@ -5,6 +5,7 @@ import type { ActiveEffect, Automation } from './engine';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
 import { syncAutomationState, type AutomationState } from './automation-state';
+import { ignoresBurden } from './creation-declarations';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 
@@ -371,7 +372,7 @@ export function handsUsed(c: CharacterSheet): number {
 }
 
 export function ignoresWeaponBurden(c: CharacterSheet): boolean {
-  return [...c.features, ...c.heritage].some(f => f.automation?.ignoreWeaponBurden);
+  return [...c.features, ...c.heritage].some(f => ignoresBurden(f.automation));
 }
 
 export function signed(n: number): string {

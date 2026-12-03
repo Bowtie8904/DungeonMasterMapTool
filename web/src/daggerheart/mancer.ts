@@ -11,6 +11,7 @@ import { ancestryPicker } from './ancestry-choice';
 import { ancestryFeatureChoices, creationIgnoresWeaponBurden, elementChoices } from './rules';
 import { levelUpStances } from './rules';
 import { stanceProblems } from './brawler';
+import { stanceCatalog as declaredStances } from './creation-declarations';
 import { syncAutomationState } from './automation-state';
 import { syncDerived } from './engine';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionEntitlements, companionRules, companionTrainingProblems, emptyCompanionChoices } from './companion';
@@ -407,7 +408,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
         choice(element, '', ch.element === element, () => { ch.element = element; redraw(); })))),
     });
     if (companion) list.push(...companionSetupSteps(ch.companion ??= emptyCompanionChoices(), companion));
-    const stanceCatalog = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+    const stanceCatalog = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => declaredStances(f.automation)) ?? [];
     if (stanceCatalog.length) list.push({
       key: 'stances', title: 'Choose two martial stances', hint: 'Choose two different tier 1 stances.',
       problem: () => stanceProblems(stanceCatalog, ch.stances ?? [], 2, 1)[0] ?? null,

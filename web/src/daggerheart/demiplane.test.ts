@@ -3,6 +3,8 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { recreateDemiplane, DemiplaneAncestryChoiceRequired, DemiplaneCharacter, DemiplaneSelection } from './demiplane';
 import { derivedStats } from './engine';
+import { stanceCatalog } from './creation-declarations';
+import { v1CatalogText } from '../catalog-fixtures';
 import { RulesData, subclassStageOf } from './rules';
 import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet } from './data';
@@ -14,6 +16,8 @@ const data: RulesData = {
   items: load('items'),
 };
 const items = load('items');
+const v1Load = (name: string) => JSON.parse(v1CatalogText(name)).entries;
+const v1Data: RulesData = { ...data, classes: v1Load('classes'), ancestries: v1Load('ancestries'), communities: v1Load('communities') };
 function fixture(level = 10): DemiplaneCharacter {
   const engines: DemiplaneSelection[] = [];
   const add = (name: string, key: string, args: Record<string, unknown> = {}, value?: unknown) => engines.push({ name, key, args, value });
@@ -438,6 +442,14 @@ describe('Demiplane reconstruction', () => {
     expect(c.className).toBe('Brawler');
     expect(c.traits.map(t => t.mod)).toEqual([1, 1, 0, 2, 0, -1]);
     expect(c.knownStances).toEqual(['Quick', 'Favored']);
+    // The same import from the v1 originals (task RD5: the Martial Artist stances are a v2 declaration in the live catalog).
+    const original = recreateDemiplane(source, v1Data, items).character;
+    expect(original.features.some(f => f.automation && Object.hasOwn(f.automation, 'stances'))).toBe(true);
+    expect(c.features.some(f => f.automation && Object.hasOwn(f.automation, 'rules') && stanceCatalog(f.automation).length)).toBe(true);
+    expect(c.knownStances).toEqual(original.knownStances);
+    expect([c.hp.slots, c.stress.slots, c.evasion, c.domains, c.loadout.map(card => card.name)])
+      .toEqual([original.hp.slots, original.stress.slots, original.evasion, original.domains, original.loadout.map(card => card.name)]);
+    expect(derivedStats(c)).toEqual(derivedStats(original));
     expect(c.mancer?.done).toBe(true);
     source.engines.find(e => e.key === 'Quick')!.args.name = 'Unknown form';
     expect(() => recreateDemiplane(source, data, items)).toThrow('Unknown form');
@@ -608,6 +620,21 @@ describe('Demiplane reconstruction', () => {
     expect(recreateDemiplane(source, data, duplicate).issues.join('\n')).toContain('ambiguous catalog name');
     const exact = [...items, { id: 'alternate-rope', name: '50ft of Rope', text: 'Host rope entry' }];
     expect(recreateDemiplane(source, data, exact).character.inventory.find(e => e.name === '50ft of Rope')?.note).toBe('Host rope entry');
+  });
+
+  it('reads the other spellings of an item from its catalog aliases (task RD5), keeping the old rope spelling without them', () => {
+    const source = fixture(1);
+    source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: 'fifty FEET of rope' } });
+    const rope = items.find((e: { name: string }) => e.name === '50 feet of rope')!;
+    const bare = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: undefined } : e);
+    // No alias lists the spelling: it is a custom item.
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).toContain('Custom item "fifty FEET of rope"');
+    const aliased = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: ['Fifty feet of rope'] } : e);
+    expect(recreateDemiplane(source, data, aliased).issues.join('\n')).not.toContain('Custom item');
+    // Until the catalog lists its aliases the previous hard-coded spelling still matches.
+    source.engines.find(e => e.key === 'rope')!.args.customName = '50ft of Rope';
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).not.toContain('Custom item');
+    expect(recreateDemiplane(source, data, bare).character.inventory.some(e => e.name === '50 feet of rope')).toBe(true);
   });
 
   it('matches SRD 2 keepsakes regardless of typographic apostrophes', () => {

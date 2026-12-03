@@ -37,7 +37,7 @@ describe('maintained catalog rewrite (R3)', () => {
       }
     }
     expect(converting).toBe(rewritten + held);
-    expect(held).toBeGreaterThan(0);
+    // Task RD5 released the last held entry (Stance Fighter): none may be held at all (a later task can hold one again).
     for (const item of plan.files) for (const text of item.held)
       expect(HOLD_BACK_RULES.some(rule => text.endsWith(`(${rule.reason})`))
         || Object.entries(HELD_BACK).some(([key, reason]) => key === `${item.file} :: ${text.slice(0, text.indexOf(' ('))}` && text.endsWith(`(${reason})`)), text).toBe(true);
