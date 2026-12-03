@@ -49,7 +49,7 @@ final class AutomationValidator {
     static final String DAMAGE_AFTER_CONTEXT = "A damage.after rule runs only from a domain card, not from an effect";
     /** Task Z4: the Armor clears of the equipped armor's character run its armor.cleared rules (literal track changes only). */
     static final String ARMOR_CLEARED_CONTEXT = "An armor.cleared rule runs only from armor, not from an effect";
-    static final String ARMOR_CLEARED_STEPS = "An armor.cleared rule makes only literal changes of the holder's HP, Stress, Armor or Hope";
+    static final String ARMOR_CLEARED_STEPS = "An armor.cleared rule makes only literal changes of the holder's HP, Stress or Hope (an Armor change would clear Armor again)";
     /** Task K1: the context messages of a misplaced Help an Ally marker and help step. */
     static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
@@ -731,7 +731,8 @@ final class AutomationValidator {
             if (!"armor".equals(category) || effectDepth > 0) throw reject(path + "/trigger/event", "context", ARMOR_CLEARED_CONTEXT);
             List<JsonNode> steps = list(rule, "steps");
             for (int j = 0; j < steps.size(); j++)
-                if (!SourceAutomation.isLiteralTrackChange(steps.get(j))) throw reject(path + "/steps/" + j, "context", ARMOR_CLEARED_STEPS);
+                if (!SourceAutomation.isLiteralTrackChange(steps.get(j)) || "armor".equals(steps.get(j).path("resource").path("track").asText()))
+                    throw reject(path + "/steps/" + j, "context", ARMOR_CLEARED_STEPS);
         }
         // An after-roll rule reports too (task G2c: one whose own roll is its record does not).
         if (present(presentation, "noReport")

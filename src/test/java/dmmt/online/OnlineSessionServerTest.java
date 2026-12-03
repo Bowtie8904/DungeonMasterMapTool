@@ -3820,6 +3820,24 @@ class OnlineSessionServerTest {
         assertNull(server.newSession());
         assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources").path("chaos").asInt(),
                 dmMessages.toString() + MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources"));
+        // The cast's spend is recorded on the roll the sheet posts (v2record:tokens:2) and kept by the host as it is; the damage
+        // roll the sheet posts from that record (2d10) is accepted whatever the pool holds now (3): the host never evaluates
+        // rollRecord or reads the pool for it, as v1's damage read the cast's saved spend, not the current pool.
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "chaos-v2")
+                    .put("expression", "2d12+30").put("source", "action,featureAction:card:Unleash Chaos:cast,trait:Instinct,spellcast,"
+                            + "card:Unleash Chaos,v2record:tokens:2").toString(), true).join();
+            JsonNode cast = inbox.next("roll");
+            assertTrue(List.of(cast.path("source").asText().split(",")).contains("v2record:tokens:2"), cast.toString());
+            ws.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "dice").put("actorId", "chaos-v2")
+                    .put("expression", "2d10").put("source", "damage,magicdamage,featureAction:card:Unleash Chaos:damage").toString(), true).join();
+            JsonNode damage = inbox.next("roll");
+            assertEquals("2d10", damage.path("expression").asText());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources").path("chaos").asInt());
+        } finally { ws.abort(); }
     }
 
     @Test

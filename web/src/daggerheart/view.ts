@@ -158,7 +158,7 @@ export class SheetBus {
   /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
   v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
   /** Task Z4: v2 actions this sheet offers on another character's incoming-damage report; set by the rendered sheet. */
-  v2AllyDamageReactions?: () => Promise<import('./v2-sheet').V2FollowUp[]>;
+  v2AllyDamageReactions?: () => Promise<Array<import('./v2-sheet').V2FollowUp & { key: string }>>;
   /** Automation v2 roll reward bonuses of this sheet for its own roll in chat (task F4); set by the rendered sheet. */
   v2RollReward?: (m: RollMessage) => RollRewardBonus;
   /** A v2 claim of a chat report's benefit for this sheet's character (task G3b2); set by the rendered sheet. */

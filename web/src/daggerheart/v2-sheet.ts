@@ -467,9 +467,9 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
  * `offer: "allyDamage"`, v1 roll triggers on `incomingDamage`), each titled by its chat button text, disabled by its blocker, and
  * run as from its row (v1 `bus.featureAction`).
  */
-export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOptions): Promise<V2FollowUp[]> {
+export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOptions): Promise<Array<V2FollowUp & { key: string }>> {
   const sources = sheetSources(c).sources;
-  const out: V2FollowUp[] = [];
+  const out: Array<V2FollowUp & { key: string }> = [];
   for (const source of sources) {
     if (source.inactive) continue;
     for (const rule of source.automation.rules) {
@@ -477,7 +477,7 @@ export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOpti
       const labels = sourceLabels(c, source);
       const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, sources), source, rule);
       const rollSource = v2RollSource(c, source);
-      out.push({ text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
+      out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
         run: () => v2RunAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: rule.label ?? source.name, rowLabel: source.name }) });
     }
   }

@@ -28,6 +28,15 @@ export function attachmentDef(item: InventoryItem): AttachmentDef | undefined {
   return undefined;
 }
 
+/**
+ * Task Z4: a v1 block that says nothing (`{}`, or only empty lists): it behaves as no automation, so a v2 attachment may join it
+ * (the merge then yields the attachment's v2 block). No maintained gear has one; edited or imported gear may.
+ */
+function isEmptyV1(automation: unknown): boolean {
+  return typeof automation === 'object' && automation !== null && !isV2(automation)
+    && Object.values(automation).every(value => value === undefined || Array.isArray(value) && value.length === 0);
+}
+
 /** Task Z4: a v2 rule ID the gear's automation and the attachments already on it share with `def`'s automation, if any. */
 function clashingRule(gear: Gear, def: AttachmentDef): string | undefined {
   const extra: unknown = def.automation;
@@ -55,7 +64,7 @@ export function attachBlocker(gear: Gear, def: AttachmentDef): string | null {
   // two v2 rules of one ID would be one rule, so such an attachment is refused instead of losing either behaviour.
   const base = gear.attachments?.length ? gear.attachmentBase?.automation : gear.automation;
   const kinds = new Set([base, ...(gear.attachments ?? []).map(a => attachmentDef(a.item)?.automation), def.automation]
-    .filter(automation => automation !== undefined).map(automation => isV2(automation)));
+    .filter(automation => automation !== undefined && !isEmptyV1(automation)).map(automation => isV2(automation)));
   if (kinds.size > 1) return `${gear.name}'s automation and this attachment's use different automation formats.`;
   const clash = clashingRule(gear, def);
   if (clash) return `${gear.name} already has the automation rule "${clash}" this attachment adds.`;
@@ -76,6 +85,8 @@ export function attachTargets(c: CharacterSheet, def: AttachmentDef): Gear[] {
  */
 function mergeAutomation(base: Automation | undefined, extra: Automation | undefined): Automation | undefined {
   if (!extra) return base && structuredClone(base);
+  // An empty v1 block joins a v2 attachment as no automation, so the result is a v2 block, never a hybrid.
+  if (isV2(extra) && isEmptyV1(base)) base = undefined;
   const out = structuredClone(base ?? {}) as Record<string, unknown>;
   for (const [key, value] of Object.entries(structuredClone(extra))) {
     const current = out[key];

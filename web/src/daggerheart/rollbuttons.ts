@@ -506,6 +506,9 @@ function deathButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null 
   return box;
 }
 
+/** Task Z4: v2 ally-damage reactions used from a damage report (`<message id>:<ts>:<actor>:<source>/<rule>`), this client session. */
+const usedAllyReactions = new Set<string>();
+
 function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
   if (!m.incomingDamage || !m.actorId) return null;
   const box = el('div', { class: 'roll-actions' });
@@ -527,13 +530,25 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
         });
         buttons.push(actionPreview(button, rollSourceFor(sheet.character, t.key)));
       }
-      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`), after the v1 reactions.
+      // Task Z4: the v2 actions offered on an ally's damage (trigger `offer: "allyDamage"`), after the v1 reactions. Each is used
+      // at most once per damage report (and character), like the one claim of a roll's reaction.
       for (const reaction of await sheet.bus.v2AllyDamageReactions?.() ?? []) {
+        const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
         const button = el('button', { type: 'button', class: 'small' }, reaction.text);
-        button.disabled = !!reaction.blocker;
-        button.title = reaction.blocker ?? 'Use when this ally is within Close range and you can see the attacker.';
+        button.disabled = !!reaction.blocker || usedAllyReactions.has(used);
+        button.title = usedAllyReactions.has(used) ? 'Already used for this damage.'
+          : reaction.blocker ?? 'Use when this ally is within Close range and you can see the attacker.';
         button.addEventListener('click', () => {
-          void reaction.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
+          if (usedAllyReactions.has(used)) return;
+          usedAllyReactions.add(used);
+          button.disabled = true;
+          button.title = 'Already used for this damage.';
+          void reaction.run().then(message => { if (message) host.toast(message); }, (e: Error) => {
+            // A run that failed outright (nothing posted) may be tried again.
+            usedAllyReactions.delete(used);
+            button.disabled = false;
+            host.toast(e.message);
+          });
         });
         buttons.push(actionPreview(button, reaction.rollSource));
       }

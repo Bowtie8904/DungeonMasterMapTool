@@ -103,7 +103,7 @@ const CREATION_CATEGORIES: readonly (string | undefined)[] = ['classes', 'ancest
 export const DAMAGE_AFTER_CONTEXT = 'A damage.after rule runs only from a domain card, not from an effect';
 /** Task Z4: the Armor clears of the equipped armor's character run its `armor.cleared` rules, which make literal track changes only. */
 export const ARMOR_CLEARED_CONTEXT = 'An armor.cleared rule runs only from armor, not from an effect';
-export const ARMOR_CLEARED_STEPS = 'An armor.cleared rule makes only literal changes of the holder\'s HP, Stress, Armor or Hope';
+export const ARMOR_CLEARED_STEPS = 'An armor.cleared rule makes only literal changes of the holder\'s HP, Stress or Hope (an Armor change would clear Armor again)';
 /** Task K1: Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
@@ -612,7 +612,10 @@ class Validator {
     // Task Z4: every Armor clear applies the equipped armor's armor.cleared rules itself (browser, runtime and host alike).
     if (rule.trigger.type === 'event' && rule.trigger.event === 'armor.cleared') {
       if (this.category !== 'armor' || this.effectDepth > 0) reject(`${path}/trigger/event`, 'context', ARMOR_CLEARED_CONTEXT);
-      rule.steps.forEach((step, j) => { if (!isLiteralTrackChange(step)) reject(`${path}/steps/${j}`, 'context', ARMOR_CLEARED_STEPS); });
+      rule.steps.forEach((step, j) => {
+        if (!isLiteralTrackChange(step) || (step as { resource?: { track?: unknown } }).resource?.track === 'armor')
+          reject(`${path}/steps/${j}`, 'context', ARMOR_CLEARED_STEPS);
+      });
     }
     if (rule.presentation?.confirm !== undefined && !userInvoked(rule.trigger))
       reject(`${path}/presentation/confirm`, 'presentation', 'Confirmation text only applies to user-invoked rules');

@@ -79,6 +79,47 @@ class AutomationBatchZ4Test {
         assertTrue(rejection.getMessage().contains("changed"), rejection.getMessage());
     }
 
+    /**
+     * A workflow clearing ANOTHER character's Armor (a target action) runs that character's armor.cleared rule on the host, in the
+     * same batch: the browser stages only the acting character's (it holds no other character's sources). v1 applied the target's
+     * overflowHope on every Armor clear too (OnlineSessionServer.applyFeatureSteps).
+     */
+    @Test
+    void aTargetAlliesArmorClearRunsTheAlliesArmorRuleOnTheHost() throws Exception {
+        JsonNode scenario = scenarios().get(0);
+        ObjectNode request = (ObjectNode) scenario.path("request").deepCopy();
+        com.fasterxml.jackson.databind.node.ArrayNode operations = MAPPER.createArrayNode();
+        ObjectNode clear = null;
+        for (JsonNode op : request.path("operations"))
+            if ("change".equals(op.path("type").asText()) && "armor".equals(op.path("resource").path("resource").path("track").asText()))
+                clear = (ObjectNode) op.deepCopy();
+        assertTrue(clear != null);
+        ((ObjectNode) clear.path("resource").path("resource")).put("actor", "pc-2");
+        operations.add(clear);
+        request.set("operations", operations);
+        request.remove("reports");
+        for (boolean over : new boolean[] {true, false}) {
+            ObjectNode actor = sheet(scenario.path("start"));
+            ObjectNode ally = sheet(scenario.path("start")).put("name", "Ally");
+            ally.withObject("/hope").put("on", 2);
+            int before = clear.path("before").asInt();
+            int requested = clear.path("requested").asInt();
+            // An exact clear (nothing beyond the marked slots) gains nothing.
+            if (!over) {
+                clear.put("requested", before);
+                ally.withObject("/armorTrack").put("on", before);
+            }
+            Map<String, ObjectNode> sheets = new LinkedHashMap<>();
+            sheets.put("pc-1", actor);
+            sheets.put("pc-2", ally);
+            AutomationBatch.Result result = AutomationBatch.apply(request, "pc-1", sheets, 0);
+            assertEquals(0, ally.path("armorTrack").path("on").asInt());
+            assertEquals(over && requested > before ? 3 : 2, ally.path("hope").path("on").asInt(), "over " + over);
+            assertEquals(scenario.path("start").path("hope").path("on").asInt(), actor.path("hope").path("on").asInt());
+            assertEquals(over ? List.of("Ally: Overflowing: gained 1 Hope.") : List.of(), result.reports());
+        }
+    }
+
     @Test
     void theHostsArmorClearsReadTheLiveArmorsRuleLikeV1sOverflowHope() throws Exception {
         JsonNode reservoir = null;

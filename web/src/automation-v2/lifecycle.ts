@@ -282,9 +282,13 @@ export function applyLiteralTrackChange(c: CharacterSheet, step: Extract<Step, {
 export function armorCleared(c: CharacterSheet, requested: number, cleared: number): string[] {
   const armor = c.activeArmor as { name?: string; feature?: { name?: string }; automation?: unknown; instanceId?: unknown } | undefined;
   if (!armor || !isObject(armor.automation) || !JSON.stringify(armor.automation.rules ?? []).includes('"armor.cleared"')) return [];
-  const { sources } = sheetSources(c);
+  const { sources, problems } = sheetSources(c);
   const source = sources.find(item => item.kind === 'armor' && !item.inactive && item.key === armor.instanceId);
-  if (!source) return [];
+  if (!source) {
+    // The armor holds Armor-clear rules that cannot run (invalid, unsynced or held by a stale state): say so, never drop them.
+    const problem = problems.find(item => item.source === armor.instanceId || item.source === 'activeArmor');
+    return [`${armor.feature?.name ?? armor.name ?? 'Armor'}: its Armor-clear rule did not run (${problem?.message ?? 'the armor is not a runnable v2 source'}).`];
+  }
   const label = armor.feature?.name ?? armor.name ?? source.name;
   const ctx = sheetContext(c, { sources });
   const lines: string[] = [];

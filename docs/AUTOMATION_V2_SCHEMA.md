@@ -4549,25 +4549,40 @@ in the maintained catalogs.
 **Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures):
 - *Event `armor.cleared`* (`event.armor {requested, cleared}`): every Armor clear of a character runs its equipped armor's
   `armor.cleared` rules. Only armor may hold one, never an effect (code `context`, "An armor.cleared rule runs only from armor, not from
-  an effect"), and its steps are literal track changes only (`isLiteralTrackChange`, K9's watch-rule changes; code `context`). The
-  producers: the code-owned clears through `armorOverflowHope` (engine.ts: damage rewards, rest repair, v1 actions; `armorCleared` in
-  lifecycle.ts applies the rules), the v2 runtime's `change clear` of the acting character's Armor track (`Execution.armorCleared`,
-  staging the changes as ordinary operations of the run, without a second pass for the rules' own clears), and the host's clears
+  an effect"), and its steps are literal changes of HP, Stress or Hope only (`isLiteralTrackChange` without the Armor track; code
+  `context`): an Armor change would clear Armor again, and the host reads the rule on the sheet before the clear's rewards, so the
+  rule never depends on the clear's own result beyond `event.armor`. The producers: the code-owned clears through `armorOverflowHope`
+  (engine.ts: damage rewards, rest repair, v1 actions; `armorCleared` in lifecycle.ts applies the rules, and names a rule that cannot
+  run, for example an armor that is not a runnable v2 source, in a report line instead of dropping it), the v2 runtime's `change
+  clear` of the acting character's Armor track (`Execution.armorCleared`, staging the changes as ordinary operations of the run), a
+  workflow's `change clear` of ANOTHER character's Armor track (the host runs that character's armor rules on its sheet in the same
+  batch, `AutomationBatch.targetArmorCleared`, with the requested and cleared slots of the applied operation, and adds "<name>:
+  <line>" to the batch's reports; the browser holds no other character's sources), and the host's own clears
   (`OnlineSessionServer.armorOverflowHope` and `overflowGain`, through `ArmorFeatureRules.armorClearedSteps`, which evaluates the
   condition with `PassiveStatFold.eventCondition`). The report line names the armor's feature, else the armor ("Overflowing: gained 1
-  Hope.", v1's line); `RuntimeSource.label` carries the feature name of an armor or weapon row for it.
+  Hope.", v1's line); `RuntimeSource.label` carries the feature name of an armor or weapon row for it. A later operation of the same
+  batch on the target's Hope reads the value before the host's gain (409), as for any host-applied change.
 - *Action trigger `offer: "allyDamage"`*: the action is also offered on another character's incoming-damage chat report (the chat
   card's `incomingReactionButtons`, after v1's reactions), titled by its chat button text, disabled by its blocker, and run as from its
   row (`v2AllyDamageReactions`, `bus.v2AllyDamageReactions`). This is the explicit identity mapping of v1's `incomingDamage` roll-trigger
-  selector, which is not a roll tag.
+  selector, which is not a roll tag. Each action is used at most once per damage report and character: its button is disabled once
+  started (a run that throws before anything is posted re-enables it). The memory is the client's (this session), since the report is
+  a chat message without a host claim; v1 kept no limit at all.
 - *`requestRoll.record {name: NumberValue}`* (1-8 names, local identifiers): the run evaluates each to a whole number from 0 to
   1000000 and the roll owner tags the posted roll `v2record:<name>:<n>` (the `v2weapon:` transport; the host stores tags as they
   are). After-roll rules read it with the expression function `rollRecord(roll, "<name>")` (a literal name; 0 when the roll carries
   none), which is outside the host evaluation subset (the host evaluates no posted roll's records). The function form replaces the
-  G3x proposal's `event.roll.recorded.<name>`, which would need open-keyed record types.
+  G3x proposal's `event.roll.recorded.<name>`, which would need open-keyed record types. The host never evaluates `rollRecord`:
+  Unleash Chaos's damage rule posts its chat roll from the sheet (`requestChatRoll`, folded out of the batch) with the recorded
+  count, the after-roll run's batch carries only its per-roll claim, and the host keeps the cast roll's tags as posted. So the spend
+  applied is the cast's own record, never the current pool (OnlineSessionServerTest
+  `liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1`); the count is client-trusted like every roll result.
 
-The attachment code reads a v2 item's `attach` step (`attachmentDef`) and merges a v2 attachment's rules into its gear's v2 automation
-as v1 merges list fields; mixing a v1 and a v2 block, or two rules of one ID, is refused by the attach blocker. Before Z4 an
+The attachment code reads a v2 item's `attach` step (`attachmentDef`) and merges a v2 attachment's automation into its gear's v2
+automation as v1 merges list fields, field by field: `rules` and `notes` are appended (gear first, then each attachment in order);
+`texts` and `presentation` keep the gear's fields and take only the fields the gear lacks from the attachment; every other field
+keeps the gear's value when it has one. The attach blocker refuses mixing a v1 and a v2 block, or two rules of one ID; a v1 block
+without content (`{}` or only empty lists; no maintained gear has one) counts as no automation, so the attachment's v2 block replaces it. Before Z4 an
 attachable item holding its v2 (rewritten) automation offered no Attach control, since only v1's `automation.attach` was read.
 
 **v1 conversion.**
@@ -4598,11 +4613,10 @@ paid in one request. A v2 attachment cannot join a v1 gear block (refused visibl
   plain `requestChatRoll {spent: "Hope"}` tagged with the action, because the source's restore trigger reads its faces (`containsDie`),
   not a card-name check.
 - Zone of Protection (`splendorAction: "zone"`, `protectionZone` mitigation, `resetValue`): the allies' mitigation reads and advances a
-  value the caster's sheet holds (the shared Protection die, 1 to 6, the zone ending above 6). Proposal: a `bindPool` of another
-  character's pool (`access: "write"`, bound through the claimed effect's `sourceEffectId`, K9), read in the claimed effect's
-  `damage.before` rule as `adjustDamage reduce` by that pool and advanced by a host-applied `change gain` on the caster's live sheet in the
-  damage commit (409 on a stale value), with the effect's `while` ending it above 6. This is the same recipient pool binding the Witch
-  talisman and Invisibility rows need (K9), so one extension serves all three.
+  value the caster's sheet holds (the shared Protection die, 1 to 6, the zone ending above 6). Path: task Z1's recipient pool binding
+  (`bindPool {actor: "source"}` with its host-kept mirror, built for the Witch talisman rows; not merged when Z4 finished): the claimed
+  effect binds the caster's Protection pool, its `damage.before` rule reduces by it and advances it, and its `while` ends it above 6.
+  No second mechanism is to be built; Zone converts on Z1's binding once that merges.
 
 **Parity.** `z4-remaining.test.ts` compares each entry with its archived v1 original: Overflowing over every code-owned clear (400
 random clears, rest repair, v1 actions, Valor-Touched damage rewards) and the runtime's clear (staged Hope and line), Valorstone's

@@ -269,8 +269,8 @@ describe('cross-player roll buttons', () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Caster', undefined);
     const run = vi.fn(async () => '');
-    const reactions = vi.fn(async () => [{ text: 'Hideous Retribution reaction', run },
-      { text: 'Other reaction', blocker: 'No Spellcast trait is available', run }]);
+    const reactions = vi.fn(async () => [{ key: 'card-1/action-reaction', text: 'Hideous Retribution reaction', run },
+      { key: 'card-2/action-react', text: 'Other reaction', blocker: 'No Spellcast trait is available', run }]);
     const { host } = hostFor({});
     const supported = { ...host, actorIds: () => ['caster'], sheet: async () => ({
       character: c, bus: { v2AllyDamageReactions: reactions } as unknown as SheetBus, save: () => {},
@@ -287,6 +287,17 @@ describe('cross-player roll buttons', () => {
     expect(own.queryAll('button')).toHaveLength(0);
     await first.click();
     expect(run).toHaveBeenCalledOnce();
+    // Once per damage report: the button is disabled, a second click does nothing, and a repaint keeps it disabled.
+    expect(first.disabled).toBe(true);
+    await first.click();
+    expect(run).toHaveBeenCalledOnce();
+    const again = rollButtons(message, supported) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(again.queryAll('button')[0].disabled).toBe(true);
+    // Another damage report offers it again.
+    const next = rollButtons({ ...message, id: 2, ts: 2 }, supported) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(next.queryAll('button')[0].disabled).toBe(false);
   });
 
   it('recognizes Invigoration Hope dice and gates its restoration on a rolled six', async () => {

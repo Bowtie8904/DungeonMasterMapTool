@@ -76,7 +76,9 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
       steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] }] });
     const catalog = (category: string, steps: unknown[]) => () => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category,
       entries: [{ id: 'x', name: 'X', automation: { rules: [{ id: 'a', trigger: { type: 'event', event: 'armor.cleared' }, steps }] } }] } as never);
-    expect(catalog('armor', [{ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount: 1 }])).not.toThrow();
+    expect(catalog('armor', [{ type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 1 }])).not.toThrow();
+    // An Armor change would clear Armor again (and the host reads the rule on the sheet before the clear), so it is refused.
+    expect(catalog('armor', [{ type: 'change', resource: { track: 'armor' }, operation: 'clear', amount: 1 }])).toThrow(/would clear Armor again/);
     expect(catalog('domain-cards', [])).toThrow(/runs only from armor/);
     expect(catalog('armor', [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1, as: 'gained' }])).toThrow(/literal changes/);
     expect(() => convertV1Automation({ overflowHope: -1 }, 'armor', '/automation')).toThrow(CatalogValidationError);
@@ -96,6 +98,15 @@ describe('Z4 Reservoir Plate: overflowHope is an armor.cleared rule run by every
       if (one) gained++;
     }
     expect(gained).toBeGreaterThan(25);
+  });
+
+  it('names an Armor-clear rule that cannot run instead of dropping it', () => {
+    const c = baseSheet(random(1));
+    c.hope.on = 2;
+    // A v2 armor row without an instance ID (never synced) is not a runnable source.
+    c.activeArmor = { name: live.name, score: 6, major: 15, severe: 35, tier: 4, feature: live.feature, automation: structuredClone(live.automation) } as never;
+    expect(armorOverflowHope(c, 3, 1)).toMatch(/^Overflowing: its Armor-clear rule did not run \(.*instance ID/);
+    expect(c.hope.on).toBe(2);
   });
 
   it('applies on rest repair and on a v1 action\'s Armor clear like v1', () => {
@@ -326,7 +337,17 @@ describe('Z4 Valorstone: a v2 attachment carries its mitigation into the armor',
       feature: (v1.automation as { attach: { feature: unknown } }).attach.feature });
     const gear = leather()!;
     expect(attachBlocker(gear, def)).toBeNull();
-    expect(attachBlocker({ ...gear, automation: { modifiers: [] } } as never, def)).toMatch(/different automation formats/);
+    expect(attachBlocker({ ...gear, automation: { modifiers: [{ stat: 'evasion', value: 1 }] } } as never, def)).toMatch(/different automation formats/);
+    // An empty v1 block is no automation: the stone joins it and the armor's block becomes the stone's v2 block.
+    for (const empty of [{}, { modifiers: [] }]) {
+      const armor = { ...leather()!, automation: empty } as never as NonNullable<CharacterSheet['activeArmor']>;
+      expect(attachBlocker(armor, def)).toBeNull();
+      const c = baseSheet(random(4));
+      c.activeArmor = armor;
+      c.inventory = [stone(live)];
+      attachItem(c, c.inventory[0], armor);
+      expect(Object.keys(armor.automation!)).toEqual(['rules']);
+    }
     expect(attachBlocker({ ...gear, automation: { rules: [{ id: 'mitigation-resilient', trigger: { type: 'passive' }, steps: [] }] } } as never, def))
       .toMatch(/"mitigation-resilient"/);
     // Attaching gives the featureless armor the feature and the v2 rules; detaching restores it and returns the stone.

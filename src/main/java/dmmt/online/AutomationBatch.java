@@ -358,6 +358,7 @@ final class AutomationBatch {
                     // Pool and state writes are checked from the running source of the operation's own run (F1 multi-run batches).
                     validateResourceOp(op, type, sheets, sourceMetadata, sourceResources, changed, actorId, nextFear, disabledActors, run.source(),
                             claim == null ? null : claim.sourceActorId(), inviterGains);
+                    if (claim == null) reports.addAll(targetArmorCleared(op, type, sheets, actorId, nextFear, disabledActors));
                 }
                 case "changeFear" -> {
                     closed(op, Set.of("type", "operation", "requested", "before", "after"),
@@ -2227,6 +2228,37 @@ final class AutomationBatch {
         }
         validateSourceOwnerForDeclaration(sheet, key, kind, meta == null ? "" : meta.name(), actorId, false, (card, spell) -> false);
         return sheet;
+    }
+
+    /**
+     * Task Z4: a workflow's {@code change clear} of ANOTHER character's Armor track (a target action) runs that character's equipped
+     * armor's {@code armor.cleared} rules on the host, on its sheet in this batch (the browser stages only the acting character's,
+     * {@code Execution.armorCleared} in runtime.ts, since it holds no other character's sources). The rule's condition reads the
+     * requested and the cleared slots of the applied operation (checked against the live sheet by validateResourceOp); its literal
+     * track changes apply in place, and their report lines (prefixed with the character's name, as v1's ally clears) join the batch's
+     * reports. A condition the host cannot evaluate refuses the batch.
+     */
+    private static List<String> targetArmorCleared(JsonNode op, String type, Map<String, ObjectNode> sheets, String actorId, int fear,
+                                                   Set<String> disabledActors) {
+        JsonNode ref = op.path("resource").path("resource");
+        if (!"change".equals(type) || !"clear".equals(op.path("operation").asText()) || !"armor".equals(ref.path("track").asText())) return List.of();
+        String target = ref.path("actor").asText();
+        if (target.equals(actorId) || !sheets.containsKey(target)) return List.of();
+        ObjectNode sheet = sheets.get(target);
+        int requested = (int) op.path("requested").asDouble();
+        int cleared = (int) (op.path("before").asDouble() - op.path("after").asDouble());
+        List<JsonNode> steps;
+        try {
+            steps = ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, fear, disabledActors == null ? Set.of() : disabledActors);
+        } catch (IllegalArgumentException e) {
+            throw new Rejection(400, e.getMessage(), actorId);
+        }
+        List<String> lines = new ArrayList<>();
+        String label = ArmorFeatureRules.reportLabel(sheet);
+        String name = sheet.path("name").asText("");
+        for (JsonNode step : steps)
+            lines.add((name.isBlank() ? "" : name + ": ") + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
+        return lines;
     }
 
     private static ObjectNode targetSheet(Map<String, ObjectNode> sheets, String actorId, String sourceActorId) {
