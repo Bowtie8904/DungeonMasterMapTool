@@ -52,9 +52,8 @@ class Z1HostTest {
         return (sheet, sourceKey, pool) -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of()).sourcePool(sourceKey, pool);
     }
 
-    /** {@code normalizeDeathChanges}' Witch, mirror, lifecycle and linked-grant passes over {@code party} (changed in place). */
+    /** {@code normalizeDeathChanges}' mirror, lifecycle and linked-grant passes over {@code party} (changed in place). */
     private static void normalize(Map<String, ObjectNode> party, Map<String, ObjectNode> previous) {
-        WitchEffects.synchronize(party, previous);
         LinkedGrants.settleSourcePools(party, previous, pools());
         LinkedGrants.mirrorSourcePools(party, pools());
         party.forEach((id, sheet) -> HostEffectLifecycle.afterChange(sheet, previous.get(id), id, CAMPAIGN));
@@ -111,15 +110,19 @@ class Z1HostTest {
         return items;
     }
 
-    /** v1's talisman item for a v1 marker (WitchEffects.synchronize), whose name, image and note the v2 item keeps. */
-    private static JsonNode v1Item(String kind, String resource) {
-        ObjectNode caster = ally();
-        caster.withArray("effects").addObject().put("id", "act").put("witchGrant", kind).put("name", "source").put("kind", "buff");
-        if (resource != null) caster.putObject("resources").put(resource, 3);
-        caster.withObject("/hp").put("on", 1);
-        Map<String, ObjectNode> party = new LinkedHashMap<>(Map.of("witch", caster));
-        WitchEffects.synchronize(party, Map.of());
-        return caster.path("inventory").get(0);
+    /**
+     * v1's talisman item for a v1 marker, whose name, image and note the v2 item keeps: what the retired {@code WitchEffects.synchronize}
+     * created (task M2c: frozen as literals).
+     */
+    private static JsonNode v1Item(String kind) {
+        boolean lifeblood = "lifeblood".equals(kind);
+        return MAPPER.createObjectNode().put("name", lifeblood ? "Lifeblood Talisman" : "Enchanted Talisman").put("qty", 1).put("type", "gear")
+                .put("image", "/item-icons/lorc/gem-pendant.svg")
+                .put("note", lifeblood
+                        ? "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. "
+                            + "Disappears when the caster has no marked HP or casts this spell again."
+                        : "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. "
+                            + "Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted.");
     }
 
     @Test
@@ -134,7 +137,7 @@ class Z1HostTest {
         List<JsonNode> items = linkedItems(witch);
         assertEquals(1, items.size());
         JsonNode item = items.get(0);
-        JsonNode v1 = v1Item("talisman", "enchanted-talisman");
+        JsonNode v1 = v1Item("talisman");
         for (String field : List.of("name", "qty", "type", "image", "note")) assertEquals(v1.path(field), item.path(field), field);
         String grantId = witch.path("effects").get(0).path("id").asText();
         assertEquals("pc-1", item.path(LinkedGrants.ITEM).path("sourceActorId").asText());
@@ -202,7 +205,7 @@ class Z1HostTest {
         assertEquals(1, caster.path("hp").path("on").asInt());
         List<JsonNode> items = linkedItems(caster);
         assertEquals(1, items.size());
-        JsonNode v1 = v1Item("lifeblood", null);
+        JsonNode v1 = v1Item("lifeblood");
         for (String field : List.of("name", "qty", "type", "image", "note")) assertEquals(v1.path(field), items.get(0).path(field), field);
         assertEquals(List.of("Lifeblood Talisman source", "Lifeblood Talisman benefits"), effectNames(caster));
         // v1 lifebloodHostCreationPaysHpAndRecastReplacesTheUniqueItem: a recast marks another HP and replaces the item.

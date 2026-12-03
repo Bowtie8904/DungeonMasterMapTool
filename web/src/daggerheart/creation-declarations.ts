@@ -1,11 +1,12 @@
 // Task RD5: readers of the declarations character creation, level-up, the Demiplane import and the hands check read from a
-// source's automation, whether it is v1 (`creation`, `ignoreWeaponBurden`, `stances`) or v2 (the `creation` and
-// `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance declaration below). They never run a rule.
+// source's v2 automation (the `creation` and `ignoreWeaponBurden` steps of an unconditional passive rule, and the stance
+// declaration below). They never run a rule. A v1 source runs nowhere (task M2) and declares nothing (task M2c).
 import type { Automation as V2Automation, Step } from '../automation-v2/schema';
-import type { Automation } from './engine';
+import type { EffectDef } from './engine';
 
-type Creation = NonNullable<Automation['creation']>;
-export type Stance = NonNullable<Automation['stances']>[number];
+type Creation = Omit<Extract<Step, { type: 'creation' }>, 'type'>;
+/** A martial stance a source declares: its name, the tier it needs, the effect it applies and whether it asks a Damage bonus trait. */
+export interface Stance { name: string; tier: number; effect: EffectDef; chooseTrait?: boolean }
 
 const isV2 = (automation: unknown): automation is V2Automation =>
   typeof automation === 'object' && automation !== null && Array.isArray((automation as { rules?: unknown }).rules);
@@ -18,20 +19,18 @@ function declarations<T extends Step['type']>(automation: V2Automation, type: T)
   });
 }
 
-/** What a source grants at character creation: v1 `creation`, or the v2 `creation` step. */
+/** What a source grants at character creation: the v2 `creation` step. */
 export function creationGrant(automation: unknown): Creation | undefined {
-  if (typeof automation !== 'object' || automation === null) return undefined;
-  if (!isV2(automation)) return (automation as Automation).creation;
+  if (!isV2(automation)) return undefined;
   const step = declarations(automation, 'creation')[0];
   if (!step) return undefined;
   const { type: _type, ...grant } = step;
   return grant;
 }
 
-/** Whether a source makes weapon burden irrelevant: v1 `ignoreWeaponBurden`, or the v2 `ignoreWeaponBurden` step. */
+/** Whether a source makes weapon burden irrelevant: the v2 `ignoreWeaponBurden` step. */
 export function ignoresBurden(automation: unknown): boolean {
-  if (typeof automation !== 'object' || automation === null) return false;
-  if (!isV2(automation)) return !!(automation as Automation).ignoreWeaponBurden;
+  if (!isV2(automation)) return false;
   return declarations(automation, 'ignoreWeaponBurden').length > 0;
 }
 
@@ -45,15 +44,13 @@ function unrecognized(automation: object, message: string): void {
 }
 
 /**
- * The martial stances a source declares. v1: `stances`. v2 (`Automation.stances` of the converter): the passive state
- * `knownStances` declares the list the sheet keeps; the stances are the options of the source's `choose` step `as: "stance"`
+ * The martial stances a source declares (v1 `Automation.stances` as the converter writes them): the passive state `knownStances` declares the list the sheet keeps; the stances are the options of the source's `choose` step `as: "stance"`
  * (in order; the tier is the `actor.tier >= N` of the option's condition, tier 1 without one), each with the `setMode` step of
  * group `stance` whose mode is the option ID (the stance effect), and a Damage bonus trait choice (`choose` as `trait`) in the
  * branch that shifts into it makes the stance `chooseTrait`. A source without the declaration has no stances.
  */
 export function stanceCatalog(automation: unknown): Stance[] {
-  if (typeof automation !== 'object' || automation === null) return [];
-  if (!isV2(automation)) return (automation as Automation).stances ?? [];
+  if (!isV2(automation)) return [];
   if (!declarations(automation, 'state').some(step => step.id === 'knownStances')) return [];
   const options: { id: string; tier: number }[] = [];
   const modes = new Map<string, { effect: Stance['effect']; chooseTrait: boolean }>();

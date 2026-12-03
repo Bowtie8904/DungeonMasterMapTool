@@ -110,10 +110,11 @@ describe('I3 element choice conversion', () => {
     expect(converted.rules[0]).toEqual({ id: 'element-choice', trigger: { type: 'passive' },
       steps: [{ type: 'state', id: 'element', valueType: { enum: ['Air', 'Earth', 'Fire', 'Lightning', 'Water'] }, optional: true }] });
     expect(converted.presentation?.stateFields).toEqual([{ state: 'element', label: 'Element', once: true }]);
-    // The maintained catalog holds the rewritten entry, and the creation helpers read the same choices from both forms.
+    // The maintained catalog holds the rewritten entry, and the creation helpers read v1's choices from it (v1's own field is read
+    // by no live path since task M2c).
     expect(elementalist(liveClasses()).automation).toEqual(converted);
     expect(elementChoices(converted)).toEqual(v1.elementChoice);
-    expect(elementChoices(v1)).toEqual(v1.elementChoice);
+    expect(elementChoices(v1)).toEqual([]);
   });
 
   it('rejects an element list v1 could not offer', () => {
@@ -136,14 +137,12 @@ describe('I3 element choice parity: creation, the saved choice and the sheet fie
   };
 
   it('requires the element at creation and saves it, as v1', () => {
+    // v1's creation asked for the element exactly when none was chosen (v1's elementChoice reader is retired, task M2c).
     for (const element of [undefined, 'Lightning']) {
-      const v1 = create(v1Classes(), element);
       const v2 = create(liveClasses(), element);
-      expect(v2.problems).toEqual(v1.problems);
-      expect(v1.problems.includes('Choose your Elementalist element.')).toBe(element === undefined);
+      expect(v2.problems.includes('Choose your Elementalist element.')).toBe(element === undefined);
     }
     expect(create(liveClasses(), 'Lightning').build().element).toBe('Lightning');
-    expect(create(v1Classes(), 'Lightning').build().element).toBe('Lightning');
   });
 
   async function field(c: CharacterSheet) {

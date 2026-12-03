@@ -1,4 +1,4 @@
-// Task Z3: the sheet surface of automation v2 dice pools (`presentation.dicePools`, v1 `Automation.dicePool`). A pool's dice are
+// Task Z3: the sheet surface of automation v2 dice pools (`presentation.dicePools`). A pool's dice are
 // effects of one key (the die effects a pool roll applies); each shows its saved binding `face`, and the die effect's own sheet
 // action rules are its controls (spend for Hope, remove), run and committed like any v2 action.
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -25,20 +25,19 @@ export function dicePoolEffectKeys(c: CharacterSheet): Set<string> {
 }
 
 /**
- * Whether an effect is a pool die, left out of the effects page, its tab count and the effects panel alike: any v1 `dicePool` die (as
- * v1 hid them), or a v2 effect whose key a pool display of the sheet names.
+ * Whether an effect is a pool die, left out of the effects page, its tab count and the effects panel alike: an effect whose key a pool
+ * display of the sheet names.
  */
 export function isPoolDie(effect: CharacterSheet['effects'][number], keys: ReadonlySet<string>): boolean {
   const key = (effect as { key?: unknown }).key;
-  return !!effect.dicePool || typeof key === 'string' && keys.has(key);
+  return typeof key === 'string' && keys.has(key);
 }
 
 /**
- * The face of a pool die: a v1 `dicePool` die's `counter.value`, or the saved binding a v2 pool display of the sheet names for an effect
- * of its key (the one-time data migration compares the two). Undefined for any other effect.
+ * The face of a pool die: the saved binding a v2 pool display of the sheet names for an effect of its key. Undefined for any other
+ * effect.
  */
 export function poolDieFace(c: CharacterSheet, effect: CharacterSheet['effects'][number]): number | undefined {
-  if (effect.dicePool !== undefined) return effect.counter?.value;
   const key = (effect as { key?: unknown }).key;
   if (typeof key !== 'string') return undefined;
   const pool = sourceInstances(c).flatMap(instance => instance.effect ? [] : presentationOf(instance.automation)).find(item => item.effect === key);

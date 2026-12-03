@@ -11,13 +11,13 @@ const isV2 = (automation: unknown): automation is V2Automation =>
   typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
 /**
- * The attachment an item carries: v1 `automation.attach`, or (task Z4) the `attach` step of a v2 item's passive rule, whose
- * `automation` is the v2 block its gear gains.
+ * The attachment an item carries (task Z4): the `attach` step of a v2 item's passive rule, whose `automation` is the v2 block its
+ * gear gains. A v1 item runs nowhere (task M2) and attaches nothing.
  */
 export function attachmentDef(item: InventoryItem): AttachmentDef | undefined {
   if (item.custom) return undefined;
   const automation: unknown = item.automation;
-  if (!isV2(automation)) return item.automation?.attach;
+  if (!isV2(automation)) return undefined;
   for (const rule of automation.rules) {
     if (rule.trigger.type !== 'passive') continue;
     const step = rule.steps.find((candidate): candidate is Extract<Step, { type: 'attach' }> => candidate.type === 'attach');

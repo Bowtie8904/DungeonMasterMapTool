@@ -13,14 +13,6 @@ describe('effectSource', () => {
     expect(rendered).toEqual([]);
     expect(c.effects).toHaveLength(1);
   });
-  it('does not render class-resource dice as individual effect rows', () => {
-    const c = emptyCharacter('Seraph');
-    c.effects = [{ id: 'pool-prayer-1', name: 'Prayer Dice 1', kind: 'buff', dicePool: 'prayer' }];
-    const rendered: Array<Node | string> = [];
-    const host = { replaceChildren: (...nodes: Array<Node | string>) => { rendered.push(...nodes); } } as HTMLElement;
-    renderEffects(host, [{ actorId: 'seraph', name: 'Seraph', character: c }], new Set(), () => {}, () => {});
-    expect(rendered).toEqual([]);
-  });
 
   it('hides the combined and legacy manual override from the left-side overlay', () => {
     const c = emptyCharacter('Hero');

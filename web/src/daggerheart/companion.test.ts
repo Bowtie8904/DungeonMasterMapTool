@@ -48,7 +48,7 @@ describe('Beastbound Ranger companions', () => {
     expect(creationProblems(d, ch)).toContain('Set up your companion.');
     expect(creationProblems(d, { ...ch, subclass: 'Ranger: Wayfinder' })).not.toContain('Set up your companion.');
     const rangerClass = structuredClone(d.classes.find(e => e.id === 'ranger')!);
-    rangerClass.automation = { creation: { domainCards: -2 } };
+    rangerClass.automation = { rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', domainCards: -2 }] }] } as never;
     d.classes = [rangerClass, foundation];
     const c = buildCharacter(d, { ...ch, experiences: ['Owner', 'Tracker'], companion: choices });
     expect(c.companion?.name).toBe('Ash'); expect(c.mancer?.choices?.companion).toEqual(choices);

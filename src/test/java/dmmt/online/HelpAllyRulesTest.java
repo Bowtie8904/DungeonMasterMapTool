@@ -44,15 +44,7 @@ class HelpAllyRulesTest {
     }
 
     @Test
-    void helpBuffsAllowManualRemovalButRejectForgeryAndEdits() {
-        ObjectNode before = MAPPER.createObjectNode();
-        before.withArray("effects").add(HelpAllyRules.effect("helper", "Helper", MAPPER.createObjectNode().put("die", 6),
-                MAPPER.createArrayNode()));
-        assertDoesNotThrow(() -> HelpAllyRules.validateEffects(before, MAPPER.createObjectNode()));
-        ObjectNode edited = before.deepCopy();
-        ((ObjectNode) edited.path("effects").get(0).path("helpAlly")).put("die", 10);
-        assertThrows(IllegalArgumentException.class, () -> HelpAllyRules.validateEffects(before, edited));
-        assertThrows(IllegalArgumentException.class, () -> HelpAllyRules.validateEffects(MAPPER.createObjectNode(), before));
+    void refusesAHelpDieOfAnUnsupportedSize() {
         assertThrows(IllegalArgumentException.class, () -> HelpAllyRules.die(MAPPER.getNodeFactory().numberNode(7)));
     }
 }

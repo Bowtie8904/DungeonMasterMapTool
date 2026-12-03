@@ -1,11 +1,8 @@
 import { el } from '../login';
-import { CharacterSheet, TRAIT_ORDER, TraitName, tierOf } from './data';
-import { BeastformChoice, beastformCatalog } from './druid';
+import { TRAIT_ORDER, TraitName } from './data';
+import type { BeastformChoice } from './druid';
 
-/**
- * A transformation form as the form dialog shows it: v1 `BeastformDef` and the v2 `form` step (task J1) both have this shape, so the
- * same dialog serves a v1 Beastform action and a v2 `transform` step.
- */
+/** A transformation form as the form dialog shows it: the v2 `form` step (task J1). */
 export interface FormView {
   name: string;
   tier: number;
@@ -114,10 +111,6 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
   document.body.append(dialog);
   update();
   dialog.showModal();
-}
-
-export function chooseBeastform(c: CharacterSheet, evolution: boolean, submit: (choice: BeastformChoice) => void): void {
-  chooseForm({ forms: beastformCatalog(c), tier: tierOf(c.level), evolution, label: 'Beastform' }, submit);
 }
 
 /**

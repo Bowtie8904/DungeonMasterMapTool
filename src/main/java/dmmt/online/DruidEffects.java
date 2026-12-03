@@ -13,24 +13,15 @@ import java.util.Map;
 final class DruidEffects {
     private DruidEffects() {}
 
+    /**
+     * A transformation form (task J1, {@code Effect.transformation}) ends at the last Hit Point, as the browser's
+     * {@code syncEffectDependencies}. v1's {@code beastform} and {@code requiresEffect} fields are read by no live path (task M2c).
+     */
     static void normalize(ObjectNode sheet) {
         if (!(sheet.path("effects") instanceof ArrayNode effects)) return;
-        boolean changed;
-        do {
-            changed = false;
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.get(i);
-                boolean missingParent = effect.has("requiresEffect") && !hasEffect(sheet, effect.path("requiresEffect").asText());
-                // v1 Beastform effects and v2 transformation forms (task J1, Effect.transformation) end at the last Hit Point.
-                boolean lastHp = (effect.path("beastform").asBoolean() || effect.path("transformation").isObject())
-                        && sheet.path("hp").path("slots").asInt() > 0
-                        && sheet.path("hp").path("on").asInt() >= sheet.path("hp").path("slots").asInt();
-                if (missingParent || lastHp) {
-                    effects.remove(i);
-                    changed = true;
-                }
-            }
-        } while (changed);
+        if (sheet.path("hp").path("slots").asInt() <= 0 || sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) return;
+        for (int i = effects.size() - 1; i >= 0; i--)
+            if (effects.get(i).path("transformation").isObject()) effects.remove(i);
     }
 
     static boolean hasEffect(ObjectNode sheet, String name) {

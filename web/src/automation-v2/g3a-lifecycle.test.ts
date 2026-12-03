@@ -281,23 +281,17 @@ describe('G3a state settling parity (tokenResource, requiresEffect, whileEffect)
   });
 
   it('ends an effect that requires another when that one ends, in turn', () => {
-    const v1 = sheet();
-    v1.effects.push({ id: 'a', name: 'Channel', kind: 'buff' }, { id: 'b', name: 'Aura', kind: 'buff', requiresEffect: 'Channel' },
-      { id: 'c', name: 'Echo', kind: 'buff', requiresEffect: 'Aura' } as ActiveEffect);
+    // v1's requiresEffect chain (retired, task M2c) kept all three, then dropped Aura and Echo with Channel.
     const v2sheet = sheet();
     for (const [id, effect] of [['a', { name: 'Channel', kind: 'buff' }], ['b', { name: 'Aura', kind: 'buff', requiresEffect: 'Channel' }],
       ['c', { name: 'Echo', kind: 'buff', requiresEffect: 'Aura' }]] as const) {
       const { duration, ...stored } = convertV1Effect(effect, false);
       v2sheet.effects.push({ ...stored, id, until: duration } as unknown as ActiveEffect);
     }
-    syncEffectDependencies(v1);
     syncEffectDependencies(v2sheet);
-    expect(names(v2sheet)).toEqual(names(v1));
-    v1.effects = v1.effects.filter(e => e.name !== 'Channel');
+    expect(names(v2sheet)).toEqual(['Channel', 'Aura', 'Echo']);
     v2sheet.effects = v2sheet.effects.filter(e => e.name !== 'Channel');
-    syncEffectDependencies(v1);
     const settled = settleEffects(v2sheet);
-    expect(names(v2sheet)).toEqual(names(v1));
     expect(names(v2sheet)).toEqual([]);
     expect(settled).toMatchObject({ problems: [] });
   });

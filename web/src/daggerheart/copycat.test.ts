@@ -50,21 +50,12 @@ describe('Copycat', () => {
     expect(choices[1].actorId).toBe('other');
   });
 
-  it('rewrites nested featureAction and option tags and links borrowed Invisibility to its own pool', () => {
+  it('rewrites nested featureAction and option tags', () => {
     const copied: DomainCard = { ...card('Book'), spells: [{ name: 'Spell', text: '', automation: {
       rollTriggers: [{ id: 'cast', label: 'Cast', on: 'featureAction:card:Book/Spell:cast' }, { id: 'option', label: 'Option', on: 'option:card:Book/Spell:bonus' }],
     } }] };
     expect(prepareBorrowedCard(copied).spells![0].automation!.rollTriggers![0].on).toBe('featureAction:card:Copycat/Book/Spell:cast');
     expect(prepareBorrowedCard(copied).spells![0].automation!.rollTriggers![1].on).toBe('option:card:Copycat/Book/Spell:bonus');
-    const invisibility = card('Invisibility');
-    invisibility.automation = { resources: [{ id: 'invisibility', label: 'Tokens', initial: 0 }],
-      rollTriggers: [{ id: 'cast', label: 'Cast', on: 'card:Invisibility', steps: [{
-        op: 'effect', effect: { name: 'Invisibility', kind: 'buff', linkedTokenResource: 'invisibility',
-          rollOptions: [{ id: 'spend-token', label: 'Spend', roll: 'action' }] },
-      }] }] };
-    const borrowed = prepareBorrowedCard(invisibility);
-    expect(borrowed.automation!.rollTriggers![0].steps![0].effect!.linkedTokenResource).toBe('Copycat/Invisibility/invisibility');
-    expect(borrowed.automation!.rollTriggers![0].on).toBe('card:Copycat/Invisibility');
   });
 
   it.each(['short', 'long'] as const)('removes copied automation, effects and uses on %s rest, even vaulted', kind => {

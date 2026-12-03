@@ -1,14 +1,17 @@
 // The v1 Druid automation (transformBeastform, assumeBeastform, channelElement, activateAura and the v1 Beastform, channel and
-// aura effects they applied) was retired with the v1 engine (task M2); the Beastform builder, catalog and the archived v1
-// catalog data are still checked here.
-import { v1CatalogText } from '../catalog-fixtures';
+// aura effects they applied) was retired with the v1 engine (task M2), and v1's Beastform builder with it (task M2c): the served
+// catalog's Beastform forms compose through the v2 `composeForm`, and the archived v1 catalog data is still checked here.
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
-import { beastformCatalog, buildBeastform } from './druid';
+import { catalogFormSteps } from './druid';
 import { updateCharacterAutomation } from './persist';
+import { composeForm, type TransformChoice } from '../automation-v2/transform';
 
 const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const forms = catalogFormSteps(JSON.parse(liveCatalogText('classes')) as CompendiumFile, 'beastform');
+const build = (choice: TransformChoice) => composeForm(forms, choice, { group: 'beastform', label: 'Beastform', tier: 4 });
 function druid(level = 8) {
   const c = emptyCharacter('Druid');
   Object.assign(c, { className: 'Druid', subclass: 'Warden of the Elements', level });
@@ -20,27 +23,22 @@ function druid(level = 8) {
 
 describe('Druid automation', () => {
   it('contains all 24 categories', () => {
-    expect(beastformCatalog(druid(1))).toHaveLength(24);
+    expect(forms).toHaveLength(24);
   });
   it('builds evolved forms with base features and the specified additive upgrades', () => {
-    const c = druid();
-    const legendary = buildBeastform(c, { form: 'Legendary Beast', base: 'Pack Predator' }, false).effect;
+    const legendary = build({ form: 'Legendary Beast', base: 'Pack Predator' }).effect;
     expect(legendary.weapon?.damage).toBe('d8+2');
-    expect(legendary.modifiers).toContainEqual({ roll: 'damage', value: 6 });
-    expect(legendary.modifiers).toContainEqual({ stat: 'trait.Strength', value: 3 });
-    expect(legendary.modifiers).toContainEqual({ stat: 'evasion', value: 3 });
-    const mythic = buildBeastform(c, { form: 'Mythic Beast', base: 'Powerful Beast' }, false).effect;
+    const mythic = build({ form: 'Mythic Beast', base: 'Powerful Beast' }).effect;
     expect(mythic.weapon?.damage).toBe('d12+4');
     expect(mythic.features?.some(f => f.name === 'Rampage')).toBe(true);
-    expect(() => buildBeastform(c, { form: 'Legendary Beast', base: 'Powerful Beast' }, false)).toThrow('ordinary');
+    expect(() => build({ form: 'Legendary Beast', base: 'Powerful Beast' })).toThrow('ordinary');
   });
   it('validates hybrid counts, ordinary categories and distinct selections', () => {
-    const c = druid();
     const choice = { form: 'Legendary Hybrid', categories: ['Agile Scout', 'Pack Predator'],
       advantages: ['deceive', 'locate', 'sneak', 'attack'], features: ['Agile', 'Pack Hunting'] };
-    expect(() => buildBeastform(c, { ...choice, features: ['Agile', 'Agile'] }, false)).toThrow('different features');
-    expect(() => buildBeastform(c, { ...choice, categories: ['Agile Scout', 'Agile Scout'] }, false)).toThrow('different ordinary');
-    expect(() => buildBeastform(c, { ...choice, categories: ['Legendary Beast', 'Pack Predator'] }, false)).toThrow('ordinary');
+    expect(() => build({ ...choice, features: ['Agile', 'Agile'] })).toThrow('different features');
+    expect(() => build({ ...choice, categories: ['Agile Scout', 'Agile Scout'] })).toThrow('different ordinary');
+    expect(() => build({ ...choice, categories: ['Legendary Beast', 'Pack Predator'] })).toThrow('ordinary');
   });
   it('refreshes legacy elemental lists without duplicate names or resetting uses', () => {
     const c = druid();

@@ -16,8 +16,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Task K2, the host halves: {@link LinkedGrants} (v2 {@code Effect.linked}) against v1's {@link WitchEffects} for the circle and
- * moonbeam grants, and the applying actor's damage producer of {@code actor: "source"} ends against v1's
+ * Task K2, the host halves: {@link LinkedGrants} (v2 {@code Effect.linked}) for the circle and moonbeam grants (v1's retired
+ * {@code WitchEffects}' linked effects are the fixture's {@code v1Linked}, checked against the v2 copies by the browser test), and the applying actor's damage producer of {@code actor: "source"} ends against v1's
  * {@code endOnSourceSevere} removal. The fixture is written by k2-linked-grants.test.ts (the converter's output).
  */
 class LinkedGrantsTest {
@@ -80,23 +80,6 @@ class LinkedGrantsTest {
     }
 
     @Test
-    void theFixturesV1LinkedEffectsAreV1sOwn() throws Exception {
-        for (String kind : List.of("circle", "moonbeam")) {
-            JsonNode grant = grant(kind);
-            ObjectNode caster = MAPPER.createObjectNode();
-            ObjectNode marker = ((ObjectNode) grant.path("v1").deepCopy()).put("id", "grant")
-                    .put("sourceKey", "feat:" + grant.path("feature").asText());
-            caster.putArray("effects").add(marker);
-            caster.putObject("resources").put("circle-of-power", 2);
-            Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("witch", caster, "ally", MAPPER.createObjectNode()));
-            WitchEffects.synchronize(sheets, copy(sheets));
-            JsonNode linked = null;
-            for (JsonNode effect : sheets.get("ally").path("effects")) if (effect.has("witchLinked")) linked = effect;
-            assertEquals(fixture().path("v1Linked").path(kind), linked, kind);
-        }
-    }
-
-    @Test
     void aRecipientThatRemovedItsCopyIsNotGivenItAgainAndANewMemberIs() throws Exception {
         Map<String, ObjectNode> party = party(v2Holder("circle"));
         LinkedGrants.synchronize(party, copy(party));
@@ -132,10 +115,7 @@ class LinkedGrantsTest {
         for (int i = effects.size() - 1; i >= 0; i--) if (!effects.get(i).has(LinkedGrants.FROM)) effects.remove(i);
         LinkedGrants.synchronize(party, previous);
         for (ObjectNode sheet : party.values()) assertTrue(copies(sheet).isEmpty());
-        // v1's WitchEffects ignores v2 grants, and LinkedGrants ignores v1 markers.
-        Map<String, ObjectNode> v2Party = party(v2Holder("moonbeam"));
-        WitchEffects.synchronize(v2Party, copy(v2Party));
-        for (ObjectNode sheet : v2Party.values()) for (JsonNode effect : sheet.path("effects")) assertFalse(effect.has("witchLinked"));
+        // LinkedGrants ignores v1 markers.
         ObjectNode v1Holder = sheet();
         v1Holder.withArray("effects").add(grant("moonbeam").path("v1").deepCopy());
         Map<String, ObjectNode> v1Party = party(v1Holder);

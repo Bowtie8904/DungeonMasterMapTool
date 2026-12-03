@@ -1,4 +1,4 @@
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
 import { rollTriggerViews } from '../automation-v2/surfaces';
@@ -7,10 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
 import type { CompendiumFile } from './compendium';
 import { syncResources } from './engine';
+import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, buildCharacter, creationAllowances, emptyChoices, replaceAncestry, setTransformation, type RulesData } from './rules';
 
-// Task M2: the transformations as served (v2: the Shapeshifter's replaceAncestry), the other categories from the archived data.
-const catalog = (name: string): CompendiumFile => JSON.parse(name === 'transformations' ? liveCatalogText(name) : v1CatalogText(name));
+// Task M2c: every category as served (v2: the Shapeshifter's replaceAncestry, the ancestries' creation declarations).
+const catalog = (name: string): CompendiumFile => JSON.parse(liveCatalogText(name));
 const files = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items'].map(catalog);
 const entries = (name: string) => files.find((f) => f.category === name)!.entries;
 const data: RulesData = { classes: entries('classes'), ancestries: entries('ancestries'), communities: entries('communities'), weapons: entries('weapons'), armor: entries('armor'), consumables: entries('consumables'), cards: entries('domain-cards'), transformations: entries('transformations'), items: entries('items') };
@@ -33,7 +34,7 @@ describe('transformation automation', () => {
     const hp = c.hp.slots;
     expect(() => setTransformation(data, c, 'Shapeshifter')).toThrow('Choose');
     expect(c.transformation).toBeUndefined();
-    const nonHp = giant.find((f) => !f.automation?.creation?.hp)!;
+    const nonHp = giant.find((f) => !creationGrant(f.automation)?.hp)!;
     setTransformation(data, c, 'Shapeshifter', nonHp.name);
     expect(c.heritage.filter((f) => f.source.startsWith('Ancestry - ')).map((f) => f.name)).toEqual([nonHp.name]);
     expect(c.hp.slots).toBe(hp - 1);
@@ -46,9 +47,9 @@ describe('transformation automation', () => {
     const ch = { ...emptyChoices(), className: 'Warrior', subclass: 'Warrior: Call of the Brave', ancestry: 'Giant', transformation: 'Shapeshifter', experiences: ['One', 'Two'] };
     const features = ancestryFeatureChoices(data.ancestries, 'Giant');
     expect(() => buildCharacter(data, ch)).toThrow('Choose');
-    const withHp = { ...ch, ancestryFeature: features.find((f) => f.automation?.creation?.hp)!.name };
+    const withHp = { ...ch, ancestryFeature: features.find((f) => creationGrant(f.automation)?.hp)!.name };
     expect(creationAllowances(data, withHp).hp).toBe(1);
-    const withoutHp = { ...ch, ancestryFeature: features.find((f) => !f.automation?.creation?.hp)!.name };
+    const withoutHp = { ...ch, ancestryFeature: features.find((f) => !creationGrant(f.automation)?.hp)!.name };
     expect(creationAllowances(data, withoutHp).hp).toBe(0);
     expect(ancestryFeatureChoices(data.ancestries, 'Giant / Human')).toHaveLength(2);
   });

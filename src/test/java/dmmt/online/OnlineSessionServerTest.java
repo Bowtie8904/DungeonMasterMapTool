@@ -502,7 +502,7 @@ class OnlineSessionServerTest {
         v1Only.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
         for (String id : actorIds) {
             ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
-            ObjectNode effect = DmCustomEffects.createV1(v1Only);
+            ObjectNode effect = DmCustomEffects.v1Shape(v1Only);
             assertNotNull(DmCustomEffects.v2Blocker(effect));
             sheet.withArray("effects").add(effect);
             store.saveSheet(campaign.getId(), id, sheet.toString());
@@ -599,12 +599,12 @@ class OnlineSessionServerTest {
         ObjectNode sheet = sageArcanaSheet("Flight");
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 3);
         definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
-        ObjectNode v1 = DmCustomEffects.createV1(definition).put("dmUsesRemaining", 2);
+        ObjectNode v1 = DmCustomEffects.v1Shape(definition).put("dmUsesRemaining", 2);
         // Task M3b: penalty dice convert now; a damage modifier pair differing only in its damage tag still stays v1.
         ObjectNode hex = MAPPER.createObjectNode().put("name", "Hex").put("kind", "debuff").put("until", "scene");
         hex.putArray("parts").addObject().put("type", "roll").put("target", "magicdamage").put("value", 1);
         hex.withArray("parts").addObject().put("type", "roll").put("target", "spelldamage").put("value", 1);
-        ObjectNode blocked = DmCustomEffects.createV1(hex);
+        ObjectNode blocked = DmCustomEffects.v1Shape(hex);
         sheet.withArray("effects").add(v1).add(blocked);
         store.saveSheet(campaign.getId(), "blessed", sheet.toString());
         String stored = store.loadSheet(campaign.getId(), "blessed");
@@ -3578,67 +3578,8 @@ class OnlineSessionServerTest {
                 """);
     }
 
-    @Test
-    void witchHostCircleAndMoonbeamPersistOfflineGrantsAndManualDismissal() throws Exception {
-        campaign.getPlayers().add(Campaign.Player.builder().id("offline-player").name("Offline player").build());
-        campaign.getActors().add(Campaign.Actor.builder().id("witch").name("Witch").ownerId(playerId()).build());
-        campaign.getActors().add(Campaign.Actor.builder().id("offline").name("Offline").ownerId("offline-player").build());
-        campaign.getActors().add(Campaign.Actor.builder().id("npc").name("NPC").build());
-        ObjectNode witch = witchHostSheet();
-        witch.withObject("/resources").put("circle-of-power", 3);
-        witch.withArray("effects").addObject().put("id", "circle").put("witchGrant", "circle")
-                .put("name", "Circle of Power").put("kind", "buff").put("until", "rest");
-        witch.withArray("effects").addObject().put("id", "moon").put("witchGrant", "moonbeam")
-                .put("name", "Moonbeam source").put("kind", "buff").put("until", "scene");
-        store.saveSheet(campaign.getId(), "witch", witch.toString());
-        store.saveSheet(campaign.getId(), "offline", witchHostSheet().toString());
-        store.saveSheet(campaign.getId(), "npc", witchHostSheet().toString());
-        String cookie = cookie();
-        var read = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/witch"))
-                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, read.statusCode(), read.body());
-        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "offline")).path("effects").size());
-        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "npc")).path("effects").isEmpty());
-        witch = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "witch"));
-        for (int i = witch.withArray("effects").size() - 1; i >= 0; i--)
-            if (witch.withArray("effects").get(i).has("witchLinked")) witch.withArray("effects").remove(i);
-        var dismissed = saveDeathSheet(cookie, "witch", witch);
-        assertEquals(200, dismissed.statusCode(), dismissed.body());
-        witch = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "witch"));
-        assertEquals(2, witch.path("effects").size());
-        witch.withObject("/resources").put("circle-of-power", 0);
-        assertEquals(200, saveDeathSheet(cookie, "witch", witch).statusCode());
-        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "offline")).path("effects").size());
-        assertNull(server.endScene());
-        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "offline")).path("effects").isEmpty());
-    }
-
-    @Test
-    void witchHostGlamourPreservesPaidStressAndEndsOnUnpaidHpMarks() throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id("witch").name("Witch").ownerId(playerId()).build());
-        ObjectNode witch = witchHostSheet();
-        witch.withArray("effects").addObject().put("id", "glamour").put("name", "Night's Glamour")
-                .put("kind", "buff").put("until", "scene").put("endOnMarkedHp", true);
-        store.saveSheet(campaign.getId(), "witch", witch.toString());
-        String cookie = cookie();
-        witch.withObject("/hp").put("on", 1);
-        witch.withObject("/stress").put("on", 1);
-        var paid = saveDeathSheet(cookie, "witch", witch);
-        assertEquals(200, paid.statusCode(), paid.body());
-        witch = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "witch"));
-        assertEquals("Night's Glamour", witch.path("effects").get(0).path("name").asText());
-        witch.withObject("/hp").put("on", 2);
-        ((ObjectNode) witch.path("effects").get(0)).put("hpMaintenance", 1);
-        var recoveredStress = saveDeathSheet(cookie, "witch", witch);
-        assertEquals(200, recoveredStress.statusCode(), recoveredStress.body());
-        witch = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "witch"));
-        assertEquals("Night's Glamour", witch.path("effects").get(0).path("name").asText(),
-                "A maintenance receipt preserves Glamour even when Stress recovery offsets the payment");
-        witch.withObject("/hp").put("on", 3);
-        var unpaid = saveDeathSheet(cookie, "witch", witch);
-        assertEquals(200, unpaid.statusCode(), unpaid.body());
-        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "witch")).path("effects").isEmpty());
-    }
+    // The v1 Witch host grants (witchGrant markers, endOnMarkedHp) were retired with WitchEffects (task M2c); their v2 forms are
+    // checked by LinkedGrantsTest, Z1HostTest and HostEffectLifecycleTest.
 
     private ObjectNode warriorSheet(String subclass) throws Exception {
         ObjectNode sheet = communitySheet("Seaborne");

@@ -60,7 +60,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('N2 Banish difficulty field', () => {
   it.each([[undefined], [13]])('shows the saved difficulty (%s) on the card like v1, migrated into v2 state', async difficulty => {
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as const) { // v1's card field is retired (task M2c)
       const c = sheet(version, difficulty);
       const { input } = await card(c);
       expect([input.type, input.value, input.step], `v${version}`).toEqual(['number', difficulty === undefined ? '' : String(difficulty), '1']);
@@ -69,7 +69,7 @@ describe('N2 Banish difficulty field', () => {
   });
 
   it('sets, clears and refuses a fractional difficulty like v1', async () => {
-    for (const version of [1, 2] as const) {
+    for (const version of [2] as const) { // v1's card field is retired (task M2c)
       const c = sheet(version, 9);
       const { root, input } = await card(c);
       input.value = '14';
@@ -86,9 +86,8 @@ describe('N2 Banish difficulty field', () => {
       await third.dispatch('change');
       await settle();
       expect(saved(c, version), `refuse v${version}`).toBeUndefined();
-      // Minor documented difference: v1 names "the difficulty", the generic v2 field names its label.
-      expect(root.text()).toContain(version === 1 ? 'Enter a whole number or leave the difficulty blank.'
-        : 'Enter a whole number or leave the banish difficulty blank.');
+      // Minor documented difference: v1 named "the difficulty", the generic v2 field names its label.
+      expect(root.text()).toContain('Enter a whole number or leave the banish difficulty blank.');
     }
   });
 

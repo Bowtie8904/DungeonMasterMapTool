@@ -1,10 +1,10 @@
 import { CharacterSheet } from './data';
-import { automationSources, type Automation } from './engine';
+import { automationSources } from './engine';
 import { sourceInstances, type SourceState } from './automation-state';
-import { stanceCatalog } from './creation-declarations';
+import { stanceCatalog, type Stance } from './creation-declarations';
 
-/** The martial stances of the character's sources, v1 (`stances`) and v2 (the stance declaration, `stanceCatalog`). */
-export function martialStances(c: CharacterSheet): NonNullable<Automation['stances']> {
+/** The martial stances of the character's sources (their v2 stance declaration, `stanceCatalog`). */
+export function martialStances(c: CharacterSheet): Stance[] {
   return automationSources(c).flatMap(a => stanceCatalog(a));
 }
 
@@ -29,7 +29,7 @@ export function missingStanceChoices(c: CharacterSheet): number {
   return Math.max(0, 2 + c.level - foundationLevel - (c.knownStances?.length ?? 0));
 }
 
-export function stanceProblems(catalog: NonNullable<Automation['stances']>, names: string[], count: number, tier: number, known: string[] = []): string[] {
+export function stanceProblems(catalog: Stance[], names: string[], count: number, tier: number, known: string[] = []): string[] {
   return names.length !== count || new Set(names).size !== count
     || names.some(name => known.includes(name) || !catalog.some(s => s.name === name && s.tier <= tier))
     ? [`Choose ${count} different, unknown stance${count === 1 ? '' : 's'} from tier ${tier} or below.`] : [];

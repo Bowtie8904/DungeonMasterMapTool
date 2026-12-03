@@ -1,5 +1,6 @@
 // Generic source-namespaced automation state (automation v2 backlog task B).
-// Legacy feature fields stay authoritative for v1 sources and are mirrored here on every normalize/save.
+// A v2 source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
+// stances, the unarmed trait...) on normalize/save; v1 sources run nowhere (task M2) and get no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
 import type { Reset, Step } from '../automation-v2/schema';
@@ -27,7 +28,7 @@ export interface ModeState { mode: string; effect?: string }
 export interface SourceState {
   /** Informational descriptor refreshed from the sheet; the record key is the identity. */
   source: { kind: SourceKind; name: string };
-  /** Rebuilt from legacy sheet fields on every sync; never authoritative. */
+  /** A v1 source's mirror record of an older save: never authoritative, dropped by the next `syncAutomationState` (task M2c). */
   legacy?: true;
   resources?: Record<string, number>;
   counters?: Record<string, CounterState>;
@@ -57,7 +58,7 @@ const RESETS: ReadonlySet<string> = new Set(['rest', 'shortRest', 'longRest', 's
 const KINDS: ReadonlySet<string> = new Set(['feature', 'heritage', 'card', 'spell', 'borrowed', 'weapon', 'armor',
   'item', 'training', 'effect', 'effectFeature']);
 const RECORD_KEYS = ['source', 'legacy', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
-/** Legacy usage-key suffixes; the v2 counter IDs they map to follow the v1 converter (see `counterIds`). */
+/** Saved `usage` key suffixes; the v2 counter IDs they map to follow the v1 converter (see `counterIds`). */
 const LEGACY_COUNTER = /^(.*):(action|roll|mitigation):([^:]*)$/;
 /** Copycat's borrowed-card keys and resource/pool IDs use this fixed prefix (copycat.ts). */
 const BORROWED_PREFIX = 'Copycat';
@@ -311,10 +312,8 @@ export interface SourceInstance {
   /** Legacy `usage` key of the same source (`feat:<name>`, `card:<name>`, `effect:<id>`...). */
   legacyKey: string;
   automation: unknown;
-  /** Legacy custom-resource/pool ID prefix of a borrowed Copycat card. */
+  /** Custom-resource/pool ID prefix of a borrowed Copycat card. */
   prefix: string;
-  /** v1 resource definitions (top-level `automation.resources` or an effect's `resources`). */
-  resourceDefs: unknown;
   banishDifficulty?: unknown;
   effect?: Json;
   /** The row's own description, for the chat source of a source `rollSourceFor` cannot resolve (an effect's feature). */
@@ -327,11 +326,10 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
   const out: SourceInstance[] = [];
   const keys = new Set<string>();
   const nameOf = (row: Json) => typeof row.name === 'string' ? row.name : '';
-  const push = (instance: Omit<SourceInstance, 'prefix' | 'resourceDefs'> & Partial<SourceInstance>) => {
+  const push = (instance: Omit<SourceInstance, 'prefix'> & Partial<SourceInstance>) => {
     if (!instance.key || instance.key.length > MAX_SOURCE_KEY || keys.has(instance.key)) return;
     keys.add(instance.key);
-    const auto = isRecord(instance.automation) ? instance.automation : undefined;
-    out.push({ prefix: '', resourceDefs: auto?.resources, ...instance });
+    out.push({ prefix: '', ...instance });
   };
   const rows = (field: RowField): Json[] => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field]))
     .filter((row): row is Json => isRecord(row) && isInstanceId(row.instanceId));
@@ -379,8 +377,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     if (!isRecord(effect) || typeof effect.id !== 'string' || !effect.id) continue;
     const key = `effect:${effect.id}`;
     if (keys.has(key)) continue;
-    push({ key, kind: 'effect', name: nameOf(effect), legacyKey: key, automation: effect.automation,
-      resourceDefs: effect.resources, effect });
+    push({ key, kind: 'effect', name: nameOf(effect), legacyKey: key, automation: effect.automation, effect });
     list(effect.features).forEach((feature, i) => {
       if (isRecord(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
         legacyKey: `feat:${nameOf(feature)}`, automation: feature.automation, ...typeof feature.text === 'string' && { text: feature.text } });
@@ -390,7 +387,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Legacy mirror
+// Seeding from sheet fields
 
 /** Discriminator shared with `automationKind` in automation-v2/catalog.ts: an own `rules` property is v2. */
 function isV2(automation: unknown): automation is Json {
@@ -429,57 +426,43 @@ interface Slots {
   resources: Record<string, number>;
   counters: Record<string, CounterState>;
   state: Record<string, StateValue>;
-  modes: Record<string, ModeState>;
 }
 
-type LegacyCounterKind = 'source' | 'action' | 'roll' | 'mitigation';
-interface LegacyCounter { kind: LegacyCounterKind; id: string; counter: CounterState }
-
-function ruleIds(...groups: unknown[]): Set<string> {
-  return new Set(groups.flatMap(group => list(group))
-    .flatMap(entry => isRecord(entry) && typeof entry.id === 'string' ? [entry.id] : []));
-}
+type UsageCounterKind = 'source' | 'action' | 'roll' | 'mitigation';
+interface UsageCounter { kind: UsageCounterKind; id: string; counter: CounterState }
 
 /**
- * Counter IDs a legacy usage entry maps to; they match the IDs `convertV1Automation` declares. v1 actions and roll
- * triggers share the `:action:<id>` usage suffix but convert to `action-<id>` and `trigger-<id>`: a v1 source resolves
- * the ID by its shape, a v2 source keeps whichever of the two it declares.
+ * Counter IDs a saved `usage` entry maps to; they match the IDs `convertV1Automation` declares. Actions and roll triggers
+ * share the `:action:<id>` usage suffix but convert to `action-<id>` and `trigger-<id>`: the source keeps whichever of the
+ * two it declares.
  */
-function counterIds(entry: LegacyCounter, instance: SourceInstance, v2: boolean): string[] {
+function counterIds(entry: UsageCounter): string[] {
   if (entry.kind === 'source') return ['source'];
   if (entry.kind === 'roll') return [`option-${entry.id}`];
   if (entry.kind === 'mitigation') return [`mitigation-${entry.id}`];
-  if (v2) return [`action-${entry.id}`, `trigger-${entry.id}`];
-  const auto = isRecord(instance.automation) ? instance.automation : {};
-  const actions = ruleIds(auto.actions, auto.conditionalActions, instance.effect?.actions);
-  const triggers = ruleIds(auto.rollTriggers, auto.conditionalRollTriggers, instance.effect?.rollTriggers);
-  return [
-    ...(actions.has(entry.id) || !triggers.has(entry.id) ? [`action-${entry.id}`] : []),
-    ...(triggers.has(entry.id) ? [`trigger-${entry.id}`] : []),
-  ];
+  return [`action-${entry.id}`, `trigger-${entry.id}`];
 }
 
-class LegacyView {
-  private readonly counters = new Map<string, LegacyCounter[]>();
+/** The sheet's own fields a v2 source's declared slots are seeded from (a migrated sheet keeps its uses, pools and choices there). */
+class SheetFields {
+  private readonly counters = new Map<string, UsageCounter[]>();
   private readonly resources: Json;
-  private readonly effects: Json[];
 
   constructor(private readonly c: CharacterSheet, instances: SourceInstance[]) {
-    const legacyKeys = new Set(instances.map(instance => instance.legacyKey));
+    const usageKeys = new Set(instances.map(instance => instance.legacyKey));
     const sheet = c as unknown as Json;
     this.resources = isRecord(sheet.resources) ? sheet.resources : {};
-    this.effects = list(sheet.effects).filter(isRecord);
     const usage = isRecord(sheet.usage) ? sheet.usage : {};
     for (const [key, value] of Object.entries(usage)) {
       if (!isRecord(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
         || typeof value.per !== 'string' || !RESETS.has(value.per)) continue;
       let base = key;
-      let entry: LegacyCounter = { kind: 'source', id: '', counter: { used: value.used as number, per: value.per as Reset } };
-      if (!legacyKeys.has(key)) {
+      let entry: UsageCounter = { kind: 'source', id: '', counter: { used: value.used as number, per: value.per as Reset } };
+      if (!usageKeys.has(key)) {
         const match = LEGACY_COUNTER.exec(key);
-        if (!match || !legacyKeys.has(match[1])) continue;
+        if (!match || !usageKeys.has(match[1])) continue;
         base = match[1];
-        entry = { ...entry, kind: match[2] as LegacyCounterKind, id: match[3] };
+        entry = { ...entry, kind: match[2] as UsageCounterKind, id: match[3] };
       }
       let counters = this.counters.get(base);
       if (!counters) this.counters.set(base, counters = []);
@@ -487,10 +470,10 @@ class LegacyView {
     }
   }
 
-  counterMap(instance: SourceInstance, v2: boolean): Map<string, CounterState> {
+  counterMap(instance: SourceInstance): Map<string, CounterState> {
     const out = new Map<string, CounterState>();
     for (const entry of this.counters.get(instance.legacyKey) ?? [])
-      for (const id of counterIds(entry, instance, v2))
+      for (const id of counterIds(entry))
         if (isLocalId(id) && !out.has(id)) out.set(id, { ...entry.counter });
     return out;
   }
@@ -501,8 +484,8 @@ class LegacyView {
   }
 
   /**
-   * The saved legacy value of `id` when it is present but neither a finite number nor `null` (it can never be read).
-   * `null` counts as absent, as v1 reads it (`?? initial`); a NaN saves as `null`.
+   * The saved value of `id` when it is present but neither a finite number nor `null` (it can never be read). `null` counts
+   * as absent (`?? initial`); a NaN saves as `null`.
    */
   invalidResource(id: string): { value: unknown } | undefined {
     if (!Object.hasOwn(this.resources, id)) return undefined;
@@ -510,7 +493,7 @@ class LegacyView {
     return finite(value) || value === null ? undefined : { value };
   }
 
-  /** Legacy value of a reserved state slot for this instance; see the mapping table in the schema reference. */
+  /** The sheet field a reserved state slot of this instance is seeded from; see the mapping table in the schema reference. */
   state(instance: SourceInstance, id: string): StateValue | undefined {
     const sheet = this.c as unknown as Json;
     switch (id) {
@@ -518,29 +501,13 @@ class LegacyView {
       case 'unarmedTrait': return stringValue(sheet.brawlerTrait);
       case 'element': return stringValue(sheet.element);
       case 'vitalityBenefits': return stringArray(sheet.vitalityBenefits);
-      case 'vitalityEffectRemoved': return typeof sheet.vitalityEffectRemoved === 'boolean' ? sheet.vitalityEffectRemoved : undefined;
       case 'banishDifficulty': return finite(instance.banishDifficulty) ? instance.banishDifficulty : undefined;
       case 'counter': {
         const effect = instance.effect;
-        if (!effect || effect.dicePool !== undefined || !isRecord(effect.counter)) return undefined;
-        return finite(effect.counter.value) ? effect.counter.value : undefined;
+        return effect && isRecord(effect.counter) && finite(effect.counter.value) ? effect.counter.value : undefined;
       }
     }
-    if (id.startsWith('pool-')) {
-      const pool = `${instance.prefix}${id.slice('pool-'.length)}`;
-      const faces = this.effects.filter(e => e.dicePool === pool)
-        .flatMap(e => isRecord(e.counter) && finite(e.counter.value) ? [e.counter.value] : []);
-      return faces.length <= MAX_STATE_ITEMS ? faces : undefined;
-    }
     return undefined;
-  }
-
-  mode(group: string): ModeState | undefined {
-    if (group !== 'stance') return undefined;
-    const effect = this.effects.find(e => e.stance === true);
-    if (!effect || !isLocalId(effect.name)) return undefined;
-    return typeof effect.id === 'string' && effect.id && effect.id.length <= MAX_SOURCE_KEY
-      ? { mode: effect.name, effect: effect.id } : { mode: effect.name };
   }
 }
 
@@ -553,49 +520,13 @@ function stringArray(value: unknown): string[] | undefined {
     ? [...value as string[]] : undefined;
 }
 
-function strip(prefix: string, id: string): string {
-  return prefix && id.startsWith(prefix) ? id.slice(prefix.length) : id;
-}
-
-/** Every slot a v1 source owns, identified by its legacy shape. */
-function v1Slots(view: LegacyView, instance: SourceInstance): Slots {
-  const slots: Slots = { resources: {}, counters: {}, state: {}, modes: {} };
-  for (const [id, counter] of view.counterMap(instance, false)) slots.counters[id] = counter;
-  for (const def of list(instance.resourceDefs)) {
-    if (!isRecord(def) || typeof def.id !== 'string') continue;
-    const value = view.resource(def.id);
-    const local = strip(instance.prefix, def.id);
-    if (value !== undefined && isLocalId(local)) slots.resources[local] = value;
-  }
-  const auto = isRecord(instance.automation) ? instance.automation : {};
-  const states: string[] = [];
-  if (Array.isArray(auto.stances)) {
-    states.push('knownStances');
-    const stance = view.mode('stance');
-    if (stance) slots.modes.stance = stance;
-  }
-  if (isRecord(auto.unarmedWeapon)) states.push('unarmedTrait');
-  if (Array.isArray(auto.elementChoice)) states.push('element');
-  if (list(auto.actions).some(action => isRecord(action) && action.specialAction === 'vitality'))
-    states.push('vitalityBenefits', 'vitalityEffectRemoved');
-  if (instance.banishDifficulty !== undefined) states.push('banishDifficulty');
-  if (isRecord(auto.dicePool) && typeof auto.dicePool.id === 'string') states.push(`pool-${strip(instance.prefix, auto.dicePool.id)}`);
-  if (instance.effect) states.push('counter');
-  for (const id of states) {
-    const value = isLocalId(id) ? view.state(instance, id) : undefined;
-    if (value !== undefined) slots.state[id] = value;
-  }
-  return slots;
-}
-
-/** Only the slots a v2 source declares, read from the same legacy fields. */
-function v2Slots(view: LegacyView, instance: SourceInstance, declared: Declared): Slots {
-  const slots: Slots = { resources: {}, counters: {}, state: {}, modes: {} };
-  const counters = view.counterMap(instance, true);
+/** Only the slots a v2 source declares, read from the sheet's fields. */
+function declaredSlots(fields: SheetFields, instance: SourceInstance, declared: Declared): Slots {
+  const slots: Slots = { resources: {}, counters: {}, state: {} };
+  const counters = fields.counterMap(instance);
   for (const id of declared.counters) { const counter = counters.get(id); if (counter) slots.counters[id] = counter; }
-  for (const id of declared.resources) { const value = view.resource(`${instance.prefix}${id}`); if (value !== undefined) slots.resources[id] = value; }
-  for (const id of declared.state) { const value = view.state(instance, id); if (value !== undefined) slots.state[id] = value; }
-  for (const group of declared.modes) { const mode = view.mode(group); if (mode) slots.modes[group] = mode; }
+  for (const id of declared.resources) { const value = fields.resource(`${instance.prefix}${id}`); if (value !== undefined) slots.resources[id] = value; }
+  for (const id of declared.state) { const value = fields.state(instance, id); if (value !== undefined) slots.state[id] = value; }
   return slots;
 }
 
@@ -618,17 +549,11 @@ function descriptor(instance: SourceInstance): SourceState['source'] {
   return { kind: instance.kind, name: instance.name.slice(0, MAX_STATE_STRING) };
 }
 
-function legacyRecord(instance: SourceInstance, slots: Slots, overflow: Overflow): SourceState | undefined {
-  const record: Partial<SourceState> = { source: descriptor(instance), legacy: true, resources: sorted(slots.resources, 'resources', overflow),
-    counters: sorted(slots.counters, 'counters', overflow), state: sorted(slots.state, 'state', overflow), modes: sorted(slots.modes, 'modes', overflow) };
-  return record.resources || record.counters || record.state || record.modes ? ordered(record) : undefined;
-}
-
-/** Adds absent declared slots to a non-legacy record; existing values are never overwritten. */
+/** Adds absent declared slots to a source's record; existing values are never overwritten. */
 function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState | undefined, overflow: Overflow): SourceState | undefined {
   const record: Partial<SourceState> = { ...base, source: descriptor(instance) };
   let added = false;
-  for (const section of ['resources', 'counters', 'state', 'modes'] as const) {
+  for (const section of ['resources', 'counters', 'state'] as const) {
     const current = { ...(base?.[section] ?? {}) } as Record<string, unknown>;
     const absent = Object.entries(sorted(slots[section] as Record<string, unknown>, section, overflow) ?? {})
       .filter(([id]) => !Object.hasOwn(current, id));
@@ -661,9 +586,9 @@ export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
 
 /**
  * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
- * is removed, as v1 removes its `usage` entry, so the source reads it as unused. Legacy mirror records are left to the
- * following `syncAutomationState`, which rebuilds them from `usage`. Invalid or newer saved state is left unchanged. Returns
- * the number of counters refreshed.
+ * is removed, as v1 removes its `usage` entry, so the source reads it as unused. A v1 mirror record of an older save is left
+ * to the following `syncAutomationState`, which drops it. Invalid or newer saved state is left unchanged. Returns the number
+ * of counters refreshed.
  */
 export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState'>, periods: ReadonlySet<Reset>): number {
   const state = readAutomationState(c);
@@ -694,19 +619,19 @@ export function automationMigrationProblems(c: CharacterSheet): MigrationProblem
   const state = readAutomationState(c);
   if (c.automationState !== undefined && !state) return [];
   const instances = sourceInstances(c);
-  const view = new LegacyView(c, instances);
+  const fields = new SheetFields(c, instances);
   const problems: MigrationProblem[] = [];
   for (const instance of instances) {
     if (!isV2(instance.automation)) continue;
     const record = state?.sources[instance.key];
     const declared = declarations(instance.automation);
     const slots: Array<[string, string]> = [...[...declared.resources].map((id): [string, string] => [id, id]), ...declared.pools];
-    for (const [id, legacy] of slots) {
+    for (const [id, saved] of slots) {
       if (!declared.pools.has(id) && record && !record.legacy && record.resources && Object.hasOwn(record.resources, id)) continue;
-      const key = `${instance.prefix}${legacy}`;
-      const invalid = view.invalidResource(key);
+      const key = `${instance.prefix}${saved}`;
+      const invalid = fields.invalidResource(key);
       if (!invalid) continue;
-      problems.push({ source: instance.key, name: instance.name, message: `The saved value of "${key}" (${describeLegacy(invalid.value)}) `
+      problems.push({ source: instance.key, name: instance.name, message: `The saved value of "${key}" (${describeSaved(invalid.value)}) `
         + `is not a number, so its resource "${id}" cannot use it. The saved value is kept unchanged; repair or remove it `
         + 'in the saved character, then reload the sheet.' });
     }
@@ -714,18 +639,11 @@ export function automationMigrationProblems(c: CharacterSheet): MigrationProblem
   return problems;
 }
 
-function describeLegacy(value: unknown): string {
+function describeSaved(value: unknown): string {
   const text = value === undefined ? 'undefined' : JSON.stringify(value) ?? String(value);
   return text.length > 40 ? `${text.slice(0, 40)}...` : text;
 }
 
-/**
- * Assigns row instance IDs and refreshes the generic state from legacy fields (task B eager mirror).
- * v1 sources get a rebuilt `legacy` record; v2 sources keep their records and receive absent declared slots once.
- * Invalid or newer stored state is left untouched, and so is the whole state when the refresh would need more than
- * `MAX_STATE_SOURCES` records; both return an actionable problem for the caller to show. `copyRows` must be set
- * when rows may be shared with stored input.
- */
 /**
  * Task J1: whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
  * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
@@ -750,6 +668,13 @@ function declaredOnly(record: SourceState, declared: Declared): SourceState {
     counters: pick(record.counters, declared.counters), state: pick(record.state, declared.state), modes: pick(record.modes, declared.modes) });
 }
 
+/**
+ * Assigns row instance IDs and refreshes the generic state (task B): v2 sources keep their records and receive absent declared
+ * slots once from the sheet's fields. v1 sources run nowhere (task M2) and keep only a non-mirror record they already had; a
+ * v1 mirror record (`legacy`) of an older save is dropped. Invalid or newer stored state is left untouched, and so is the
+ * whole state when the refresh would need more than `MAX_STATE_SOURCES` records; both return an actionable problem for the
+ * caller to show. `copyRows` must be set when rows may be shared with stored input.
+ */
 export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boolean } = {}): string | undefined {
   assignInstanceIds(c, options.copyRows === true);
   let previous: Record<string, SourceState> = {};
@@ -759,7 +684,7 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
     previous = structuredClone((c.automationState as AutomationState).sources);
   }
   const instances = sourceInstances(c);
-  const view = new LegacyView(c, instances);
+  const fields = new SheetFields(c, instances);
   const sources: Record<string, SourceState> = {};
   let count = 0;
   let overflowed: string | undefined;
@@ -789,8 +714,8 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
       overflowed ??= `Automation state was not updated: ${instance.name.slice(0, 80)} would need ${needed} saved ${section} entries, more than the limit of `
         + `${MAX_STATE_ITEMS}. The previously saved state is kept unchanged; remove unused resources, counters or state from that source, then save again.`;
     };
-    add(instance.key, isV2(instance.automation) ? seededRecord(instance, v2Slots(view, instance, declarations(instance.automation)), kept, overflow)
-      : kept ?? legacyRecord(instance, v1Slots(view, instance), overflow));
+    add(instance.key, isV2(instance.automation) ? seededRecord(instance, declaredSlots(fields, instance, declarations(instance.automation)), kept, overflow)
+      : kept);
   }
   for (const [key, record] of Object.entries(previous))
     if (!present.has(key) && !record.legacy && !moved.has(key)) add(key, record);

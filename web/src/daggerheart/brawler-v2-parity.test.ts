@@ -46,6 +46,13 @@ function sheet(setup: (c: CharacterSheet) => void = () => undefined): CharacterS
   return c;
 }
 
+/** The held v2 stance `name` (effect `id`), recorded as the Stance Fighter's stance mode, as a v2 shift leaves it. */
+function holdStance(c: CharacterSheet, id: string, name: string, extra: Record<string, unknown> = {}): void {
+  c.effects.push({ id, key: name, name, kind: 'buff', until: 'scene', source: 'Stance Fighter', stacking: 'stack', ...extra } as never);
+  const key = c.features.find(feature => feature.name === 'Stance Fighter')!.instanceId!;
+  c.automationState!.sources[key] = { ...c.automationState!.sources[key], modes: { stance: { mode: name, effect: id } } };
+}
+
 function v2Source(c: CharacterSheet, name: string): RuntimeSource {
   const { sources, problems } = sheetSources(c);
   expect(problems).toEqual([]);
@@ -151,12 +158,8 @@ describe('F2 stance shift parity', () => {
   });
 
   it('ends the active stance when shifting into another, as v1 does', async () => {
-    const active = (c: CharacterSheet) => { c.level = 5; };
-    const stance = (c: CharacterSheet) => c.effects.push({ id: 'old', name: 'Reliable', kind: 'buff', until: 'scene', stance: true,
-      modifiers: [{ roll: 'attack', value: 1 }], source: 'Stance Fighter' });
-    const setup = (c: CharacterSheet) => { active(c); stance(c); };
-    // Task B seeds the v2 source's stance mode from the active v1 stance effect.
-    const c2 = sheet(setup);
+    const c2 = sheet(c => { c.level = 5; });
+    holdStance(c2, 'old', 'Reliable');
     const { completed, report } = await v2Report(c2, 'Stance Fighter', 'action-shift', [['Aggressive']]);
     expect(report.lines).toEqual(['spent 1 Focus', 'Shifted into Aggressive']);
     expect(completed.operations.filter(op => op.type === 'removeEffect'))
@@ -195,7 +198,8 @@ describe('F2 stance shift parity', () => {
   });
 
   it('shows the active stance on the source row and reports entering it generically without explicit wording', async () => {
-    const c2 = sheet(c => { c.level = 5; c.effects.push({ id: 'old', name: 'Reliable', kind: 'buff', until: 'scene', stance: true, source: 'Stance Fighter' }); });
+    const c2 = sheet(c => { c.level = 5; });
+    holdStance(c2, 'old', 'Reliable');
     const source = v2Source(c2, 'Stance Fighter');
     expect(modeViews(sheetContext(c2), source)).toEqual([{ group: 'stance', mode: 'Reliable', label: 'Reliable' }]);
     const { completed, rule, ctx } = await v2Report(c2, 'Stance Fighter', 'action-shift', [['Aggressive']]);

@@ -74,8 +74,8 @@ async function runSheet(c: CharacterSheet, feature: string, rule: string, answer
 }
 
 /** v1's sheet button: the dialog's choice, `replaceAncestry` and the line view.ts logs. */
-function v1Sheet(c: CharacterSheet, ancestry: string, feature: string): string {
-  replaceAncestry(v1.ancestries, c, ancestry, feature);
+function v1Sheet(c: CharacterSheet, ancestry: string, feature: string, data: RulesData = v1): string {
+  replaceAncestry(data.ancestries, c, ancestry, feature);
   return `Used a downtime move: ${c.ancestry} - ${c.ancestryFeature}`;
 }
 
@@ -129,7 +129,8 @@ describe('I6 creation grants', () => {
   it('reverses and applies a v2 creation declaration (RD5 creationGrant) as v1 creation', () => {
     const v2 = { rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', hp: 1, evasion: 2 }] }] } as never;
     expect(creationGrant(v2)).toEqual({ hp: 1, evasion: 2 });
-    expect(creationGrant({ creation: { stress: 1 } })).toEqual({ stress: 1 });
+    // v1's `creation` field is read by no live path (task M2c).
+    expect(creationGrant({ creation: { stress: 1 } })).toBeUndefined();
     const entries = [{ name: 'Stonekin', features: [{ name: 'Bulk', text: '', automation: v2 }, { name: 'Plain', text: '' }] }] as unknown as CompendiumEntry[];
     const c = emptyCharacter('Stone');
     c.ancestry = 'Stonekin'; c.hp.slots = 6; c.evasion = 10;
@@ -153,9 +154,11 @@ describe('I6 sheet action parity', () => {
     ['Simiah', 'Nimble', 'Elf', 'Celestial Trance'],
     ['Elf / Giant', 'Quick Reactions', 'Human', 'Adaptability'],
   ] as const)('Change Shape from %s (%s) to %s (%s) offers, reports and leaves what v1 does', async (from, kept, ancestry, feature) => {
-    const one = shifter(v1, from, kept);
+    // v1's creation readers are retired (task M2c): the reference sheet runs v1's `replaceAncestry` over the live ancestries, whose
+    // creation declarations RD5 checks equal to v1's (rd5-creation.test.ts).
+    const one = shifter(live, from, kept);
     const two = shifter(live, from, kept);
-    const line = v1Sheet(one, ancestry, feature);
+    const line = v1Sheet(one, ancestry, feature, live);
     const run = await runSheet(two, 'Change Shape', 'action-change-ancestry', [[ancestry], [feature]]);
     expect(run.result.status).toBe('completed');
     // v1's dialog: every served ancestry, then the features of the chosen one.

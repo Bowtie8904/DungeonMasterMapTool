@@ -169,8 +169,6 @@ describe('J3 borrowed v2 cards', () => {
     expect(effect.effect.group).toBe('Copycat_Stance_Card_stance');
     expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', label: 'Fixture',
       entries: [{ id: 'copied', name: 'Stance Card', automation: borrowed.automation }] })).not.toThrow();
-    const v1 = prepareBorrowedCard({ ...grouped(), automation: { actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'E', kind: 'buff', group: 'stance' } }] }] } as never });
-    expect(JSON.stringify(v1.automation)).toContain('"group":"Copycat/Stance Card/stance"');
   });
 
   it('removes a v2 borrowed card\'s saved state, effects and pools with it, and nothing else', () => {

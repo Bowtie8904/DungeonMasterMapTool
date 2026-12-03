@@ -46,7 +46,10 @@ export const borrowedGroup = (prefix: string, group: string): string => `${prefi
 export const borrowedV2Key = (copycat: DomainCard, key: string): boolean =>
   !!copycat.instanceId && (key === `${copycat.instanceId}/borrowed` || key.startsWith(`${copycat.instanceId}/borrowed/`));
 
-/** Keep the borrowed card's pools, effects and roll tags separate from owned cards. */
+/**
+ * Keep the borrowed card's effects, roll tags and v2 effect groups separate from owned cards. Its resources and pools need no
+ * renaming: a v2 borrowed source runs scoped by its `poolScope` (dispatch.ts).
+ */
 export function prepareBorrowedCard(card: DomainCard): DomainCard {
   const borrowed = structuredClone(card);
   delete borrowed.borrowedCard;
@@ -58,48 +61,41 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
     replacements.set(`card:${spell.name}`, `card:${prefix}/${spell.name}`);
     replacements.set(`card:${card.name}/${spell.name}`, `card:${prefix}/${spell.name}`);
   }
-  const discover = (value: unknown, v2: boolean): void => {
-    if (Array.isArray(value)) { value.forEach(item => discover(item, v2)); return; }
+  const discover = (value: unknown): void => {
+    if (Array.isArray(value)) { value.forEach(discover); return; }
     if (!value || typeof value !== 'object') return;
     const obj = value as Record<string, unknown>;
-    for (const resource of (obj.resources as Array<{ id: string }> | undefined) ?? []) replacements.set(resource.id, `${prefix}/${resource.id}`);
     if (obj.effect && typeof obj.effect === 'object') {
-      const effect = obj.effect as { name?: string; group?: string };
+      const effect = obj.effect as { name?: string };
       if (effect.name) replacements.set(effect.name, `${prefix}: ${effect.name}`);
-      if (effect.group && !v2) replacements.set(effect.group, `${prefix}/${effect.group}`);
     }
-    if (obj.dicePool && typeof obj.dicePool === 'object') {
-      const pool = obj.dicePool as { id?: string };
-      if (pool.id) replacements.set(pool.id, `${prefix}/${pool.id}`);
-    }
-    Object.values(obj).forEach(item => discover(item, v2));
+    Object.values(obj).forEach(discover);
   };
-  const isV2 = (automation: unknown): boolean => typeof automation === 'object' && automation !== null && 'rules' in automation;
-  discover(borrowed.automation, isV2(borrowed.automation));
-  borrowed.spells?.forEach(spell => discover(spell.automation, isV2(spell.automation)));
-  const rewrite = (value: unknown, v2: boolean): unknown => {
+  discover(borrowed.automation);
+  borrowed.spells?.forEach(spell => discover(spell.automation));
+  const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
-      // A v2 roll selector (`source:<v1 selector>`, task N2) names the same source tag as its v1 form.
-      if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length), v2) as string}`;
+      // A v2 roll selector (`source:<selector>`, task N2) names the source tag.
+      if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length)) as string}`;
       for (const [from, to] of replacements) if (from.startsWith('card:')) {
         for (const kind of ['featureAction', 'option']) if (value.startsWith(`${kind}:${from}:`))
           return value.replace(`${kind}:${from}:`, `${kind}:${to}:`);
       }
       return replacements.get(value) ?? value;
     }
-    if (Array.isArray(value)) return value.map(item => rewrite(item, v2));
+    if (Array.isArray(value)) return value.map(rewrite);
     if (value && typeof value === 'object') {
-      const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [replacements.get(key) ?? key, rewrite(entry, v2)])) as Record<string, unknown>;
+      const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [replacements.get(key) ?? key, rewrite(entry)])) as Record<string, unknown>;
       const effect = (value as { effect?: unknown }).effect;
-      if (v2 && typeof effect === 'object' && effect !== null && typeof (effect as { group?: unknown }).group === 'string'
+      if (typeof effect === 'object' && effect !== null && typeof (effect as { group?: unknown }).group === 'string'
           && typeof out.effect === 'object' && out.effect !== null)
         (out.effect as { group: string }).group = borrowedGroup(prefix, (effect as { group: string }).group);
       return out;
     }
     return value;
   };
-  borrowed.automation = rewrite(borrowed.automation, isV2(borrowed.automation)) as DomainCard['automation'];
-  for (const spell of borrowed.spells ?? []) spell.automation = rewrite(spell.automation, isV2(spell.automation)) as Spell['automation'];
+  borrowed.automation = rewrite(borrowed.automation) as DomainCard['automation'];
+  for (const spell of borrowed.spells ?? []) spell.automation = rewrite(spell.automation) as Spell['automation'];
   return borrowed;
 }
 

@@ -30,7 +30,7 @@ class K1HelpAllyTest {
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/k1-help-ally.json");
 
     @Test
-    void theHostBuildsTheSharedV1AndV2HelpEffects() throws Exception {
+    void theHostBuildsTheSharedV2HelpEffects() throws Exception {
         JsonNode cases = MAPPER.readTree(Files.readString(FIXTURE)).path("cases");
         assertEquals(3, cases.size());
         for (JsonNode item : cases) {
@@ -38,11 +38,6 @@ class K1HelpAllyTest {
             ArrayNode experiences = MAPPER.createArrayNode();
             for (JsonNode experience : grant.path("experiences"))
                 experiences.addObject().put("name", experience.path("name").asText()).put("mod", experience.path("mod").asInt());
-            ObjectNode rule = MAPPER.createObjectNode().put("die", grant.path("die").asInt());
-            if (grant.path("spellcastOnly").asBoolean()) rule.put("spellcastOnly", true);
-            ObjectNode v1 = HelpAllyRules.effect(grant.path("helper").path("id").asText(), grant.path("helper").path("name").asText(), rule, experiences);
-            v1.put("id", grant.path("id").asText());
-            assertEquals(item.path("v1"), v1, item.path("name").asText());
             ObjectNode v2 = HelpAllyRules.v2Effect(grant.path("id").asText(), grant.path("helper").path("id").asText(),
                     grant.path("helper").path("name").asText(), grant.path("die").asInt(), grant.path("spellcastOnly").asBoolean(),
                     HelpAllyRules.experiences(experiences));

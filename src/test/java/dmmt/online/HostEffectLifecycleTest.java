@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Task G3a: the host's effect lifecycle ({@link EffectLifecycle}, produced by {@link HostEffectLifecycle}) on v2 effects as the
- * batch commit stores them, beside v1's host rules for the same fields ({@code ArcanaSageRules.finishForms},
- * {@code WitchEffects.normalize}): both end or keep the same effects and zero the same resources.
+ * batch commit stores them, beside v1's host rules for the same fields ({@code ArcanaSageRules.finishForms} and v1's retired
+ * {@code WitchEffects.normalize}, task M2c: its results are literals): both end or keep the same effects and zero the same resources.
  */
 class HostEffectLifecycleTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -94,11 +94,7 @@ class HostEffectLifecycleTest {
 
     @Test
     void markedHpMatchesWitchNormalizeAndAProblemKeepsTheEffect() {
-        ObjectNode previous = sheet();
-        ObjectNode v1 = sheet();
-        v1.withObject("/hp").put("on", 2);
-        v1.withArray("effects").add(json("{'id':'p','name':'Potion of Vigilance','kind':'buff','endOnMarkedHp':true}"));
-        WitchEffects.normalize(v1, previous);
+        // v1's normalize ended its endOnMarkedHp Potion of Vigilance on this mark (v2 too).
         ObjectNode v2 = sheet();
         v2.withObject("/hp").put("on", 2);
         v2.withArray("effects").add(v2Effect("p", "Potion of Vigilance", VIGILANCE));
@@ -107,7 +103,6 @@ class HostEffectLifecycleTest {
         v2.withArray("effects").add(v2Effect("x", "Broken", "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.missing'}}]"));
         EffectLifecycle.Result result = EffectLifecycle.end(v2, "a1",
                 new EffectLifecycle.Event("hp.marked", Map.of("marked", Map.of("count", 2.0, "damage", false, "stress", 0.0)), List.of()), FOLDS);
-        assertEquals(List.of(), names(v1));
         assertEquals(List.of("Vital Ward", "Reliable", "Broken"), names(v2));
         assertEquals(1, result.problems().size());
         assertTrue(result.problems().getFirst().startsWith("Broken: end condition 1"), result.problems().toString());
@@ -139,12 +134,6 @@ class HostEffectLifecycleTest {
         ObjectNode live = glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g");
         assertEquals("maintain", live.path("ends").path(0).path("unlessOption").asText(), live.toString());
         for (boolean stressRose : new boolean[] { true, false }) {
-            ObjectNode previous = sheet();
-            ObjectNode v1 = sheet();
-            v1.withObject("/hp").put("on", 1);
-            if (stressRose) v1.withObject("/stress").put("on", 1);
-            v1.withArray("effects").add(glamour(V1Catalogs.directory(), "g"));
-            WitchEffects.normalize(v1, previous);
             ObjectNode v2 = sheet();
             v2.withObject("/hp").put("on", 1);
             if (stressRose) v2.withObject("/stress").put("on", 1);
@@ -152,7 +141,7 @@ class HostEffectLifecycleTest {
             EffectLifecycle.Result result = EffectLifecycle.end(v2, "a1", new EffectLifecycle.Event("hp.marked",
                     Map.of("marked", Map.of("count", 1.0, "damage", false, "stress", stressRose ? 1.0 : 0.0)), List.of()), FOLDS);
             assertTrue(result.problems().isEmpty(), result.problems().toString());
-            assertEquals(names(v1), names(v2), "Stress rose: " + stressRose);
+            // v1's normalize kept the v1 Night's Glamour exactly when Stress rose too.
             assertEquals(stressRose ? List.of("Night's Glamour") : List.of(), names(v2));
         }
         for (boolean maintained : new boolean[] { true, false }) {
@@ -173,19 +162,13 @@ class HostEffectLifecycleTest {
     @Test
     void liveV2NightsGlamourKeptByItsMaintenanceReceiptWhenStressWasClearedToo() throws Exception {
         for (boolean receipt : new boolean[] { true, false }) {
-            ObjectNode v1Previous = sheet();
-            v1Previous.withArray("effects").add(glamour(V1Catalogs.directory(), "g"));
-            ObjectNode v1 = v1Previous.deepCopy();
-            v1.withObject("/hp").put("on", 1);
-            if (receipt) ((ObjectNode) v1.path("effects").get(0)).put("hpMaintenance", 1);
-            WitchEffects.normalize(v1, v1Previous);
             ObjectNode v2Previous = sheet();
             v2Previous.withArray("effects").add(glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g"));
             ObjectNode v2 = v2Previous.deepCopy();
             v2.withObject("/hp").put("on", 1);
             if (receipt) ((ObjectNode) v2.path("effects").get(0)).put("hpMaintenance", 1);
             HostEffectLifecycle.afterChange(v2, v2Previous, "a1", Campaign.builder().id("campaign").build());
-            assertEquals(names(v1), names(v2), "receipt: " + receipt);
+            // v1's normalize kept the v1 Night's Glamour exactly with the receipt.
             assertEquals(receipt ? List.of("Night's Glamour") : List.of(), names(v2), "receipt: " + receipt);
         }
     }
@@ -194,38 +177,26 @@ class HostEffectLifecycleTest {
     void tokenPoolsRequiredEffectsAndWhileResourcesSettleLikeWitchNormalize() {
         String feature = "{'name':'Walk Between Worlds','instanceId':'feat-1','automation':{'rules':[{'id':'resources','trigger':{'type':'passive'},"
                 + "'steps':[{'type':'resource','id':'walk','label':'Tokens','initial':0,'pool':'walk','while':{'expr':'hasEffect(\\\"Walk\\\")'}}]}]}}";
-        String v1Feature = "{'name':'Walk Between Worlds','automation':{'resources':[{'id':'walk','label':'Tokens','initial':0,'whileEffect':'Walk'}]}}";
-        // No effect: v1 zeroes the pool, and so does v2.
-        ObjectNode v1 = sheet();
-        v1.withArray("features").add(json(v1Feature));
-        v1.withObject("/resources").put("walk", 2);
-        WitchEffects.normalize(v1, v1.deepCopy());
+        // No effect: v1 zeroed the pool (whileEffect), and so does v2.
         ObjectNode v2 = sheet();
         v2.withArray("features").add(json(feature));
         v2.withObject("/resources").put("walk", 2);
         EffectLifecycle.Result settled = EffectLifecycle.settle(v2, "a1", FOLDS);
         assertEquals(List.of(), settled.problems());
-        assertEquals(v1.path("resources"), v2.path("resources"));
+        assertEquals(0, v2.path("resources").path("walk").asInt());
         assertEquals(List.of("walk"), settled.zeroed());
 
-        // The effect keeps the tokens; it ends with its last token, and so does an effect that requires it.
-        v1.withObject("/resources").put("walk", 1);
-        v1.withArray("effects").add(json("{'id':'w','name':'Walk','kind':'buff','tokenResource':'walk'}"));
+        // The effect keeps the tokens; it ends with its last token (v1 tokenResource), and so does an effect that requires it.
         v2.withObject("/resources").put("walk", 1);
         v2.withArray("effects").add(v2Effect("w", "Walk", "'while':{'expr':'resources[\\\"walk\\\"] > 0'},'automation':{'rules':["
                 + "{'id':'pool-bindings','trigger':{'type':'passive'},'steps':[{'type':'bindPool','id':'walk','pool':'walk','access':'read'}]}]}"));
         v2.withArray("effects").add(v2Effect("e", "Echo", "'while':{'expr':'hasEffect(\\\"Walk\\\")'}"));
-        WitchEffects.normalize(v1, v1.deepCopy());
         settled = EffectLifecycle.settle(v2, "a1", FOLDS);
         assertEquals(List.of(), settled.problems());
-        assertEquals(List.of("Walk"), names(v1));
         assertEquals(List.of("Walk", "Echo"), names(v2));
         assertEquals(1, v2.path("resources").path("walk").asInt());
-        v1.withObject("/resources").put("walk", 0);
         v2.withObject("/resources").put("walk", 0);
-        WitchEffects.normalize(v1, v1.deepCopy());
         settled = EffectLifecycle.settle(v2, "a1", FOLDS);
-        assertEquals(List.of(), names(v1));
         assertEquals(List.of(), names(v2));
         assertEquals(List.of("Walk", "Echo"), settled.ended().stream().map(effect -> effect.path("name").asText()).toList());
     }
@@ -272,8 +243,8 @@ class HostEffectLifecycleTest {
     private static final String STANCE = "'ends':[{'event':'hp.marked','when':{'expr':'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max'}}]";
 
     /**
-     * A saved sheet change that marks HP, through {@link HostEffectLifecycle#afterChange}, beside v1's host rule
-     * ({@code WitchEffects.normalize}: an endOnMarkedHp effect ends unless Stress also rose; nothing else ends): a manual
+     * A saved sheet change that marks HP, through {@link HostEffectLifecycle#afterChange}, beside v1's host rule (the retired
+     * {@code WitchEffects.normalize}: an endOnMarkedHp effect ends unless Stress also rose; nothing else ends): a manual
      * mark with and without Stress, the Vital Ward case (the browser already reported the hit's 1 HP; its 1-HP cost is part of
      * the saved +2), a mark of several HP, and the last HP of a stance.
      */
@@ -284,13 +255,6 @@ class HostEffectLifecycleTest {
         for (Change change : List.of(new Change("manual mark, Stress also rose", 1, 1), new Change("manual mark", 1, 0),
                 new Change("Vital Ward hit and HP cost", 2, 0), new Change("three HP", 3, 0), new Change("last HP", 6, 0))) {
             ObjectNode previous = sheet();
-            ObjectNode v1 = sheet();
-            v1.withObject("/hp").put("on", change.hp());
-            v1.withObject("/stress").put("on", change.stress());
-            v1.withArray("effects").add(json("{'id':'p','name':'Potion of Vigilance','kind':'buff','endOnMarkedHp':true}"));
-            v1.withArray("effects").add(json("{'id':'w','name':'Vital Ward','kind':'buff','endOnMarkedHpCount':2}"));
-            v1.withArray("effects").add(json("{'id':'s','name':'Reliable','kind':'buff','stance':true}"));
-            WitchEffects.normalize(v1, previous);
             ObjectNode v2 = sheet();
             v2.withObject("/hp").put("on", change.hp());
             v2.withObject("/stress").put("on", change.stress());
@@ -298,7 +262,9 @@ class HostEffectLifecycleTest {
             v2.withArray("effects").add(v2Effect("w", "Vital Ward", WARD));
             v2.withArray("effects").add(v2Effect("s", "Reliable", STANCE));
             assertEquals(List.of(), HostEffectLifecycle.afterChange(v2, previous, "a1", campaign), change.name());
-            assertEquals(names(v1), names(v2), change.name());
+            // v1's host rule: the endOnMarkedHp potion survives only when Stress also rose; nothing else ends.
+            assertEquals(change.stress() > 0 ? List.of("Potion of Vigilance", "Vital Ward", "Reliable") : List.of("Vital Ward", "Reliable"),
+                    names(v2), change.name());
             assertEquals(change.stress() > 0, names(v2).contains("Potion of Vigilance"), change.name());
             assertTrue(names(v2).containsAll(List.of("Vital Ward", "Reliable")), change.name());
         }

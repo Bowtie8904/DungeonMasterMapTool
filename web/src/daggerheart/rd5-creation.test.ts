@@ -1,6 +1,9 @@
 // Task RD5: creation, burden and import from v2 sources. The maintained catalogs hold the entries that declare `creation`,
 // `ignoreWeaponBurden` and martial stances as v2 now; the v1 originals (the archive) are the oracle: creation, level-up, the
-// known-stance list and the hands check give the same sheets from either.
+// known-stance list and the hands check give the same sheets from either. v1's declaration readers are retired (task M2c): what
+// they gave for the archived catalogs is recorded in `rd5-v1-oracle.json` (from v1's code) and compared here.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
@@ -14,7 +17,6 @@ import { martialStances, missingStanceChoices, setKnownStances, stanceProblems }
 import { creationGrant, ignoresBurden, stanceCatalog } from './creation-declarations';
 import { handsUsed, ignoresWeaponBurden, tierOf, type CharacterSheet } from './data';
 import { derivedStats } from './engine';
-import { describeAutomation } from './compendium';
 import { CLASS_GUIDES } from './guide';
 import {
   applyLevelUp, buildCharacter, creationAllowances, creationCompanionRules, creationIgnoresWeaponBurden, elementChoices, creationProblems, emptyChoices, guideFor,
@@ -31,6 +33,14 @@ const dataFrom = (read: (name: string) => string): RulesData => {
 };
 const v1 = dataFrom(v1CatalogText);
 const live = dataFrom(liveCatalogText);
+const ORACLE = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/rd5-v1-oracle.json',
+  import.meta.url)), 'utf8')) as Record<string, unknown>;
+/** What v1's code gave for the archived catalogs (`rd5-v1-oracle.json`, recorded before task M2c retired its readers). */
+function oracle<T>(key: string): T {
+  if (!Object.hasOwn(ORACLE, key)) throw new Error(`No recorded v1 result for ${key}`);
+  return structuredClone(ORACLE[key]) as T;
+}
+type Allowances = ReturnType<typeof creationAllowances>;
 const isV2 = (automation: unknown) => !!automation && typeof automation === 'object' && Object.hasOwn(automation, 'rules');
 
 function choicesFor(d: RulesData, className: string, ancestry = 'Human') {
@@ -104,52 +114,48 @@ describe('RD5 conversion of creation and ignoreWeaponBurden', () => {
 });
 
 describe('RD5 reading the declarations', () => {
-  it('reads v1 fields and v2 steps alike', () => {
-    expect(creationGrant({ creation: { hp: 1 } })).toEqual({ hp: 1 });
+  it('reads the v2 steps, never v1 fields (task M2c)', () => {
+    expect(creationGrant({ creation: { hp: 1 } })).toBeUndefined();
     expect(creationGrant({ rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', stress: 1 }] }] })).toEqual({ stress: 1 });
     // A conditional rule is not a declaration.
     expect(creationGrant({ rules: [{ id: 'x', trigger: { type: 'passive' }, condition: true, steps: [{ type: 'creation', stress: 1 }] }] })).toBeUndefined();
-    expect(ignoresBurden({ ignoreWeaponBurden: true })).toBe(true);
+    expect(ignoresBurden({ ignoreWeaponBurden: true })).toBe(false);
+    expect(stanceCatalog({ stances: [{ name: 'Reliable', tier: 1, effect: { name: 'Reliable', kind: 'buff' } }] })).toEqual([]);
     expect(ignoresBurden({ rules: [{ id: 'x', trigger: { type: 'passive' }, steps: [{ type: 'ignoreWeaponBurden' }] }] })).toBe(true);
     expect(ignoresBurden({ rules: [] })).toBe(false);
     expect(stanceCatalog(undefined)).toEqual([]);
     expect(stanceCatalog({ rules: [] })).toEqual([]);
   });
 
-  it('describes a v2 source\'s creation grant in the compendium text', () => {
-    const entries = (d: RulesData) => d.ancestries.find(e => e.name === 'Giant')!.features!.flatMap(f => describeAutomation(f.automation));
-    expect(entries(live)).toEqual(entries(v1));
-    expect(entries(live)).toContain('At creation: HP +1');
-  });
 });
 
 describe('RD5 creation from v2 sources', () => {
   it('moved the entries of the declarations to v2 in the live catalogs', () => {
     const grants = (d: RulesData) => [...d.ancestries, ...d.classes].flatMap(e => [e.automation, ...(e.features ?? []).map(f => f.automation)])
       .filter(a => creationGrant(a) || ignoresBurden(a) || stanceCatalog(a).length);
-    expect(grants(v1).length).toBeGreaterThanOrEqual(9);
-    expect(grants(live).length).toBe(grants(v1).length);
+    expect(oracle<number>('grants')).toBeGreaterThanOrEqual(9);
+    expect(grants(live).length).toBe(oracle<number>('grants'));
     expect(grants(live).every(isV2)).toBe(true);
-    expect(grants(v1).some(isV2)).toBe(false);
+    expect(grants(v1)).toEqual([]);
   });
 
   it('gives the same allowances, problems and sheets for every class and every ancestry that grants at creation', () => {
     // The derived stats of the v1 sheet no longer apply v1 modifiers (task M2); the live sheet's, which equalled v1's, are pinned.
     const stats: Record<string, unknown> = {};
     for (const name of Object.keys(CLASS_GUIDES)) for (const ancestry of ['Human', 'Giant', 'Simiah', 'Clank', 'Earthkin']) {
-      const [a, b] = [v1, live].map(d => choicesFor(d, name, ancestry));
-      const clank = creationAllowances(v1, a).experienceBonus;
-      if (clank) { a.experienceBonusIndex = 0; b.experienceBonusIndex = 0; }
-      expect(creationAllowances(live, b), `${name} ${ancestry}`).toEqual(creationAllowances(v1, a));
+      const b = choicesFor(live, name, ancestry);
+      const v1Result = oracle<{ allowances: Allowances; problems: string[]; ignoresBurden: boolean; shape: object }>(`creation ${name} ${ancestry}`);
+      if (v1Result.allowances.experienceBonus) b.experienceBonusIndex = 0;
+      expect(creationAllowances(live, b), `${name} ${ancestry}`).toEqual(v1Result.allowances);
       // v1's Brawler needed no primary weapon only through its retired unarmed weapon (task M2); it had no problems, as the live one.
-      expect(creationProblems(live, b), `${name} ${ancestry}`).toEqual(name === 'Brawler' ? [] : creationProblems(v1, a));
-      expect(creationIgnoresWeaponBurden(live, b), `${name} ${ancestry}`).toBe(creationIgnoresWeaponBurden(v1, a));
-      const [x, y] = [buildCharacter(v1, a), buildCharacter(live, b)];
+      expect(creationProblems(live, b), `${name} ${ancestry}`).toEqual(name === 'Brawler' ? [] : v1Result.problems);
+      expect(creationIgnoresWeaponBurden(live, b), `${name} ${ancestry}`).toBe(v1Result.ignoresBurden);
+      const y = buildCharacter(live, b);
       const shape = (c: CharacterSheet) => ({ hp: c.hp.slots, stress: c.stress.slots, evasion: c.evasion,
         domains: c.domains, loadout: c.loadout.map(card => card.name), hands: handsUsed(c), burden: ignoresWeaponBurden(c),
         experiences: c.experiences, stances: c.knownStances });
       // v1's Brawler held its two-handed unarmed weapon (hands 2), as the live v2 generated weapon does.
-      expect(shape(y), `${name} ${ancestry}`).toEqual({ ...shape(x), ...name === 'Brawler' && { hands: 2 } });
+      expect(shape(y), `${name} ${ancestry}`).toEqual({ ...v1Result.shape, ...name === 'Brawler' && { hands: 2 } });
       stats[`${name} ${ancestry}`] = derivedStats(y);
     }
     expect(stats).toMatchSnapshot();
@@ -161,24 +167,25 @@ describe('RD5 creation from v2 sources', () => {
         const ch = { ...choicesFor(d, className), subclass: subclassesOf(d, className).find(s => s.includes(subclass))! };
         return { ...ch, cards: startingCards(d, ch).slice(0, creationAllowances(d, ch).domainCards).map(e => e.name) };
       };
-      const [a, b] = [pick(v1), pick(live)];
+      const b = pick(live);
+      const v1Result = oracle<{ allowances: Allowances; hp: number }>(`foundation ${subclass}`);
       expect(isV2(subclassCard(live, b.subclass, 'foundation')!.features!.find(f => creationGrant(f.automation))!.automation), subclass).toBe(true);
-      expect(creationAllowances(live, b), subclass).toEqual(creationAllowances(v1, a));
+      expect(creationAllowances(live, b), subclass).toEqual(v1Result.allowances);
       expect(creationAllowances(live, b).hp + creationAllowances(live, b).domainCards + creationAllowances(live, b).stress, subclass)
         .not.toBe(2);
-      expect(buildCharacter(live, b).hp.slots, subclass).toBe(buildCharacter(v1, a).hp.slots);
+      expect(buildCharacter(live, b).hp.slots, subclass).toBe(v1Result.hp);
     }
   });
 
   it('makes the Warrior ignore weapon burden from a v2 class feature in creation and on the sheet', () => {
-    const [a, b] = [v1, live].map(d => choicesFor(d, 'Warrior'));
+    const b = choicesFor(live, 'Warrior');
     expect(isV2(live.classes.find(e => e.id === 'warrior')!.features!.find(f => ignoresBurden(f.automation))!.automation)).toBe(true);
     expect(creationIgnoresWeaponBurden(live, b)).toBe(true);
     expect(creationIgnoresWeaponBurden(live, { ...b, className: 'Rogue' })).toBe(false);
     const c = buildCharacter(live, b);
     expect(ignoresWeaponBurden(c)).toBe(true);
     expect(handsUsed(c)).toBe(0);
-    expect(handsUsed(buildCharacter(v1, a))).toBe(0);
+    expect(oracle<{ shape: { hands: number } }>('creation Warrior Human').shape.hands).toBe(0);
     c.features = c.features.filter(f => !ignoresBurden(f.automation));
     expect(ignoresWeaponBurden(c)).toBe(false);
   });
@@ -190,10 +197,10 @@ describe('RD5 martial stances from v2 sources', () => {
   const names = (d: RulesData) => subclassCard(d, brawler(d).subclass, 'foundation')!.features!.flatMap(f => stanceCatalog(f.automation));
 
   it('reads the same stances (name, tier, text, trait choice) from the v2 declaration as from v1 stances', () => {
-    const [a, b] = [names(v1), names(live)];
+    const a = oracle<unknown[]>('stances');
     expect(a.length).toBe(16);
-    const shape = (list: typeof a) => list.map(s => ({ name: s.name, tier: s.tier, text: s.effect.text, chooseTrait: !!s.chooseTrait }));
-    expect(shape(b)).toEqual(shape(a));
+    const shape = (list: ReturnType<typeof names>) => list.map(s => ({ name: s.name, tier: s.tier, text: s.effect.text, chooseTrait: !!s.chooseTrait }));
+    expect(shape(names(live))).toEqual(a);
     expect(subclassCard(live, brawler(live).subclass, 'foundation')!.features!.some(f => isV2(f.automation) && stanceCatalog(f.automation).length)).toBe(true);
   });
 
@@ -205,43 +212,47 @@ describe('RD5 martial stances from v2 sources', () => {
       expect(creationProblems(d, brawler(d, ['Quick', 'Aggressive']))).toEqual(['Choose 2 different, unknown stances from tier 1 or below.']);
       expect(creationProblems(d, brawler(d, ['Quick', 'Quick']))).toEqual(['Choose 2 different, unknown stances from tier 1 or below.']);
     }
-    const [x, y] = [v1, live].map(d => buildCharacter(d, brawler(d)));
+    const y = buildCharacter(live, brawler(live));
+    const x = oracle<{ knownStances: string[]; martialStances: string[] }>('brawler');
     expect(y.knownStances).toEqual(['Quick', 'Favored']);
     expect(y.knownStances).toEqual(x.knownStances);
     // The v2 source's own state holds the list the shift action reads.
     const source = y.features.find(f => stanceCatalog(f.automation).length && isV2(f.automation))!;
     expect(readAutomationState(y)?.sources[source.instanceId!]?.state?.knownStances).toEqual(['Quick', 'Favored']);
-    expect(martialStances(y).map(s => s.name)).toEqual(martialStances(x).map(s => s.name));
+    expect(martialStances(y).map(s => s.name)).toEqual(x.martialStances);
   });
 
   it('lists the same known stances of the character\'s tier in the known-stance dialog list', () => {
-    const [x, y] = [v1, live].map(d => buildCharacter(d, brawler(d)));
+    const y = buildCharacter(live, brawler(live));
+    const x = oracle<{ known: unknown[]; missing: number }>('brawler');
     const known = (c: CharacterSheet) => martialStances(c).filter(s => c.knownStances?.includes(s.name) && s.tier <= tierOf(c.level))
       .map(s => [s.name, s.tier, !!s.chooseTrait, s.effect.text]);
-    expect(known(y)).toEqual(known(x));
+    expect(known(y)).toEqual(x.known);
     expect(known(y).map(entry => entry[0])).toEqual(['Favored', 'Quick']);
-    expect(missingStanceChoices(y)).toBe(missingStanceChoices(x));
+    expect(missingStanceChoices(y)).toBe(x.missing);
   });
 
   it('learns a level-up stance into the sheet list and the v2 source state, as v1 does', () => {
     const record = (c: CharacterSheet, d: RulesData, stance: string): LevelUpRecord => ({ level: 2, experience: 'Climber',
       card: levelUpCards(d, c, 2)[0].name, advancements: [{ type: 'hp' }, { type: 'hp' }], stances: [stance] });
-    const [x, y] = [v1, live].map(d => buildCharacter(d, brawler(d)));
-    for (const [c, d] of [[x, v1], [y, live]] as const) {
-      const rec = record(c, d, 'Reliable');
-      expect(levelUpStances(d, c, rec).count).toBe(1);
-      expect(levelUpProblems(d, c, rec)).toEqual([]);
-      expect(levelUpProblems(d, c, record(c, d, 'Quick'))).toContain('Choose 1 different, unknown stance from tier 2 or below.');
-      expect(levelUpProblems(d, c, record(c, d, 'Grappling'))).toContain('Choose 1 different, unknown stance from tier 2 or below.');
-      applyLevelUp(d, c, rec);
-    }
+    const y = buildCharacter(live, brawler(live));
+    const x = oracle<{ count: number; problems: string[]; quick: string[]; grappling: string[]; knownStances: string[]; tier2: string[] }>('levelUp');
+    const rec = record(y, live, 'Reliable');
+    expect(levelUpStances(live, y, rec).count).toBe(1);
+    expect(x.count).toBe(1);
+    expect(levelUpProblems(live, y, rec)).toEqual(x.problems);
+    expect(levelUpProblems(live, y, record(y, live, 'Quick'))).toEqual(x.quick);
+    expect(levelUpProblems(live, y, record(y, live, 'Grappling'))).toEqual(x.grappling);
+    expect(x.quick).toContain('Choose 1 different, unknown stance from tier 2 or below.');
+    expect(x.grappling).toContain('Choose 1 different, unknown stance from tier 2 or below.');
+    applyLevelUp(live, y, rec);
     expect(y.knownStances).toEqual(['Quick', 'Favored', 'Reliable']);
     expect(y.knownStances).toEqual(x.knownStances);
     const source = y.features.find(f => stanceCatalog(f.automation).length && isV2(f.automation))!;
     expect(readAutomationState(y)?.sources[source.instanceId!]?.state?.knownStances).toEqual(['Quick', 'Favored', 'Reliable']);
     // The stances a later level-up offers.
     const tier2 = (c: CharacterSheet, d: RulesData) => levelUpStances(d, c, { level: 5, advancements: [] }).catalog.filter(s => s.tier <= tierOf(5)).map(s => s.name);
-    expect(tier2(y, live)).toEqual(tier2(x, v1));
+    expect(tier2(y, live)).toEqual(x.tier2);
   });
 
   it('saves a stance list through setKnownStances for a sheet with a v2 source', () => {
@@ -255,14 +266,15 @@ describe('RD5 martial stances from v2 sources', () => {
 
   it('chooses the multiclass Martial Artist stances from the v2 declaration at a level-up', () => {
     const bard = (d: RulesData) => buildCharacter(d, { ...choicesFor(d, 'Bard'), subclass: subclassesOf(d, 'Bard')[0] });
-    const [x, y] = [v1, live].map(d => bard(d));
-    const levelUp = (d: RulesData): LevelUpRecord => ({ level: 5, experience: 'x', card: levelUpCards(d, x, 5)[0].name, advancements: [
+    const y = bard(live);
+    const levelUp = (d: RulesData): LevelUpRecord => ({ level: 5, experience: 'x', card: levelUpCards(d, y, 5)[0].name, advancements: [
       { type: 'multiclass', multiclass: { className: 'Brawler', domain: 'Bone', subclass: subclassesOf(d, 'Brawler').find(s => s.includes('Martial Artist'))! } }],
     stances: ['Quick', 'Favored'] });
-    for (const [c, d] of [[x, v1], [y, live]] as const) {
-      expect(levelUpStances(d, c, levelUp(d))).toMatchObject({ count: 2 });
-      expect(levelUpStances(d, c, levelUp(d)).catalog.every(s => s.tier === 1)).toBe(true);
-    }
+    const x = oracle<{ count: number; tiers: number[] }>('multiclass');
+    expect(x).toMatchObject({ count: 2 });
+    expect(x.tiers.every(tier => tier === 1)).toBe(true);
+    expect(levelUpStances(live, y, levelUp(live))).toMatchObject({ count: 2 });
+    expect(levelUpStances(live, y, levelUp(live)).catalog.every(s => s.tier === 1)).toBe(true);
   });
 });
 

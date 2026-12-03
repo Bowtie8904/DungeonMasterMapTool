@@ -6,7 +6,7 @@ import type { RollContribution, RollSource } from '../protocol';
 import type { MitigationOption } from './damage';
 import { hpHealingFloor, syncDeathState } from './death';
 import { syncGeneratedWeapon } from './generated-weapon';
-import { companionAvailable, companionFeatures, returnCompanion, syncCompanion } from './companion';
+import { companionFeatures, returnCompanion, syncCompanion } from './companion';
 import type { CompanionRules } from './companion';
 import { activeCards, activeCardSources, actorAutomationAvailable, clearBorrowedCard } from './copycat';
 import { applyPeriodResourceResets, materializeSharedPools, passiveFoldSession, passiveRollModifierValues, type PassiveFoldSession } from '../automation-v2/dispatch';
@@ -109,7 +109,7 @@ export interface EffectDef {
   /** While active, successful attacks may deal physical or magic damage (the Otherworldly stance). */
   damageTypeChoice?: boolean;
   mitigation?: MitigationOption[];
-  damage?: Automation['damage'];
+  damage?: DamagePool;
   name: string;
   kind: 'buff' | 'debuff';
   until?: Until;
@@ -482,15 +482,7 @@ export interface Automation {
   resources?: ResourceDef[];
   creation?: { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
   rollOptions?: RollOption[];
-  damage?: { extraDice: number; dropLowest: number; maximumOnes?: boolean; proficiencyOnly?: boolean;
-    /** Host damage rule: damage dice showing 1 count as this value (Serrated 8, Self-Correcting 6). */
-    onesAs?: number;
-    /** Host damage rule: roll one die of this size for each kept damage die showing 1 and add it (Rampage d10). */
-    onesBonus?: number;
-    /** Host damage rule: each maximum face rolls one more die; `repeat` lets the new dice trigger again (Brutal/Recursive). */
-    explode?: 'once' | 'repeat';
-    /** Feature name shown in the damage breakdown for the host rules. */
-    label?: string };
+  damage?: DamagePool;
   /** Options offered in the incoming-damage dialog (see damage.ts). */
   mitigation?: MitigationOption[];
   /** Alternate weapon statistics offered as a separate attack row (Versatile, Stockpiled). */
@@ -546,13 +538,13 @@ export interface BeastformDef {
   hybrid?: { count: number; maxTier: number; advantages: number; features: number; stress: number };
 }
 
-/** A transformation form: a v1 Beastform effect or a v2 effect with `transformation` (task J1). */
-export function isTransformationEffect(e: Pick<EffectDef, 'beastform'>): boolean {
+/** A transformation form: a v2 effect with `transformation` (task J1). */
+export function isTransformationEffect(e: object): boolean {
   const transformation = (e as { transformation?: unknown }).transformation;
-  return !!e.beastform || typeof transformation === 'object' && transformation !== null;
+  return typeof transformation === 'object' && transformation !== null;
 }
 
-/** The label of the character's transformation form ("Beastform" for a v1 Beastform effect), if any. */
+/** The label of the character's transformation form, if any. */
 export function transformationLabel(c: CharacterSheet): string | undefined {
   const form = c.effects.find(isTransformationEffect);
   return form && ((form as { transformation?: { label?: string } }).transformation?.label ?? 'Beastform');
@@ -575,15 +567,13 @@ export function activeWeapons(c: CharacterSheet): Weapon[] {
   return replacement ? [replacement] : c.activeWeapons;
 }
 
+/**
+ * A transformation form ends at the last Hit Point (as the host's `DruidEffects.normalize`); every other dependency of a v2 effect
+ * (its `while`, its resources' `while`) settles in the v2 effect lifecycle. v1 instance fields (`tokenResource`, `requiresEffect`,
+ * `requiresCompanion`) are read by no live path since task M2c: saved v1 instances were converted by the data migration.
+ */
 export function syncEffectDependencies(c: CharacterSheet): void {
-  c.effects = c.effects.filter(e => !e.tokenResource || (c.resources?.[e.tokenResource] ?? 0) > 0);
-  c.effects = c.effects.filter(e => !e.requiresCompanion || companionAvailable(c));
   if (c.hp.slots > 0 && c.hp.on >= c.hp.slots) c.effects = c.effects.filter(e => !isTransformationEffect(e));
-  let count: number;
-  do {
-    count = c.effects.length;
-    c.effects = c.effects.filter(e => !e.requiresEffect || c.effects.some(parent => parent.name === e.requiresEffect));
-  } while (c.effects.length !== count);
   // Task G3a: v2 effects' `while` conditions and resources' `while` conditions settle here too (the v2 effect lifecycle).
   const settled = settleEffects(c);
   for (const problem of settled.problems) console.warn(`${problem.name}: ${problem.message}`);
@@ -1390,8 +1380,19 @@ export const rollLocal: DiceRoll = (expression) => {
   return total;
 };
 
+/** A weapon's damage dice pool: the v2 `damageRules` that apply to it (`ExtraDamagePool`) and a feature weapon's own extra dice. */
+export interface DamagePool { extraDice: number; dropLowest: number; maximumOnes?: boolean; proficiencyOnly?: boolean;
+  /** Host damage rule: damage dice showing 1 count as this value (Serrated 8, Self-Correcting 6). */
+  onesAs?: number;
+  /** Host damage rule: roll one die of this size for each kept damage die showing 1 and add it (Rampage d10). */
+  onesBonus?: number;
+  /** Host damage rule: each maximum face rolls one more die; `repeat` lets the new dice trigger again (Brutal/Recursive). */
+  explode?: 'once' | 'repeat';
+  /** Feature name shown in the damage breakdown for the host rules. */
+  label?: string }
+
 /** Parses a weapon damage string like "d8+1" or "1d10+2" against the proficiency (dice count). */
-export function damageExpression(damage: string, proficiency: number, extra: RollBonus, pool?: Automation['damage'], fixed = false): string {
+export function damageExpression(damage: string, proficiency: number, extra: RollBonus, pool?: DamagePool, fixed = false): string {
   let e = damage.replace(/\s/g, '');
   if (/^(?:\d*d\d+\+)*\d*d\d+(?:[+-]\d+)?$/i.test(e)) {
     e = e.replace(/(\d*)d(\d+)/gi, (_term, count: string, sides: string) => {
@@ -1405,18 +1406,18 @@ export function damageExpression(damage: string, proficiency: number, extra: Rol
 }
 
 /** A damage pool contributed by another automation format (v2 `damageRules`), labelled for the breakdown. */
-export type ExtraDamagePool = NonNullable<Automation['damage']> & { label: string; rollSource?: RollSource };
+export type ExtraDamagePool = DamagePool & { label: string; rollSource?: RollSource };
 
 /**
  * The extra dice of a feature weapon the sheet builds for a v2 `requestDamage` (`generated: "feature"`, an in-memory weapon that is
- * never saved): its `extraDice` ride on the built weapon.
+ * never saved): its `featureExtraDice` ride on the built weapon.
  */
-function featureWeaponPool(weapon: Weapon): Automation['damage'] | undefined {
-  return weapon.generated === 'feature' ? weapon.automation?.damage : undefined;
+function featureWeaponPool(weapon: Weapon): DamagePool | undefined {
+  return weapon.generated === 'feature' && weapon.featureExtraDice ? { extraDice: weapon.featureExtraDice, dropLowest: 0 } : undefined;
 }
 
 /** The weapon's combined damage pool: a feature weapon's own extra dice and the v2 `damageRules` pools that apply to it (`extra`). */
-export function damagePool(weapon: CharacterSheet['activeWeapons'][number], extra: readonly ExtraDamagePool[] = []): Automation['damage'] {
+export function damagePool(weapon: CharacterSheet['activeWeapons'][number], extra: readonly ExtraDamagePool[] = []): DamagePool | undefined {
   const own = featureWeaponPool(weapon);
   const pools = [...own ? [own] : [], ...extra].filter(p => !p.proficiencyOnly || !weapon.fixedDice);
   if (!pools.length) return undefined;

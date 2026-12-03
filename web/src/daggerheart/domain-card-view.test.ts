@@ -1096,29 +1096,3 @@ it('displays loadout and vault cards by ascending level without reordering the s
   expect(c.vault.map(item => item.name)).toEqual(['Vault 4', 'Vault 2']);
 });
 
-it('allows Banish difficulty to be adjusted and cleared on the card', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
-  const entry = catalog.entries.find(item => item.id === 'banish')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 6, type: 'Spell', recall: 0,
-    text: entry.text ?? '', automation: entry.automation, banishDifficulty: 18 }];
-  const onChange = vi.fn();
-  const root = renderSheetView({ character: c, onRoll: () => true, onChange }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  onChange.mockClear();
-  const input = root.querySelectorAll('input').find(element => element.ariaLabel === 'Banish difficulty')!;
-  expect(input.value).toBe('18');
-  input.value = '17';
-  input.listeners.get('change')?.();
-  expect(c.loadout[0].banishDifficulty).toBe(17);
-  input.value = '';
-  input.listeners.get('change')?.();
-  expect(c.loadout[0].banishDifficulty).toBeUndefined();
-  expect(onChange).toHaveBeenCalledTimes(2);
-});

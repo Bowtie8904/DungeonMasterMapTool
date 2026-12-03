@@ -575,24 +575,6 @@
      "thresholds"
     ],
     "nextInstanceId": 7,
-    "automationState": {
-     "version": 1,
-     "sources": {
-      "card-1": {
-       "source": {
-        "kind": "card",
-        "name": "Homebrew Surge"
-       },
-       "legacy": true,
-       "counters": {
-        "source": {
-         "used": 1,
-         "per": "longRest"
-        }
-       }
-      }
-     }
-    },
     "permanentHp": 0,
     "scars": 0,
     "spectralBlocked": false
@@ -1431,24 +1413,6 @@
      "thresholds"
     ],
     "nextInstanceId": 7,
-    "automationState": {
-     "version": 1,
-     "sources": {
-      "card-1": {
-       "source": {
-        "kind": "card",
-        "name": "Homebrew Surge"
-       },
-       "legacy": true,
-       "counters": {
-        "source": {
-         "used": 1,
-         "per": "longRest"
-        }
-       }
-      }
-     }
-    },
     "permanentHp": 0,
     "scars": 0,
     "spectralBlocked": false
@@ -2150,21 +2114,6 @@
     "backgroundQuestions": [],
     "connections": [],
     "nextInstanceId": 2,
-    "automationState": {
-     "version": 1,
-     "sources": {
-      "effect:e-rally": {
-       "source": {
-        "kind": "effect",
-        "name": "Rallied"
-       },
-       "legacy": true,
-       "state": {
-        "counter": 2
-       }
-      }
-     }
-    },
     "permanentHp": 0,
     "scars": 0,
     "spectralBlocked": false
@@ -2342,21 +2291,6 @@
     "backgroundQuestions": [],
     "connections": [],
     "nextInstanceId": 2,
-    "automationState": {
-     "version": 1,
-     "sources": {
-      "effect:e-rally": {
-       "source": {
-        "kind": "effect",
-        "name": "Rallied"
-       },
-       "legacy": true,
-       "state": {
-        "counter": 2
-       }
-      }
-     }
-    },
     "permanentHp": 0,
     "scars": 0,
     "spectralBlocked": false
@@ -2591,30 +2525,6 @@
    "backgroundQuestions": [],
    "connections": [],
    "nextInstanceId": 3,
-   "automationState": {
-    "version": 1,
-    "sources": {
-     "feat-2": {
-      "source": {
-       "kind": "feature",
-       "name": "Prayer Dice"
-      },
-      "legacy": true,
-      "counters": {
-       "source": {
-        "used": 1,
-        "per": "session"
-       }
-      },
-      "state": {
-       "pool-prayer": [
-        4,
-        2
-       ]
-      }
-     }
-    }
-   },
    "permanentHp": 0,
    "scars": 0,
    "spectralBlocked": false
@@ -3370,30 +3280,6 @@
    "backgroundQuestions": [],
    "connections": [],
    "nextInstanceId": 3,
-   "automationState": {
-    "version": 1,
-    "sources": {
-     "feat-2": {
-      "source": {
-       "kind": "feature",
-       "name": "Prayer Dice"
-      },
-      "legacy": true,
-      "counters": {
-       "source": {
-        "used": 1,
-        "per": "session"
-       }
-      },
-      "state": {
-       "pool-prayer": [
-        4,
-        2
-       ]
-      }
-     }
-    }
-   },
    "permanentHp": 0,
    "scars": 0,
    "spectralBlocked": false

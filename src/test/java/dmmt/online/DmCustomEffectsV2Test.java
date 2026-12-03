@@ -53,7 +53,7 @@ class DmCustomEffectsV2Test {
     void theHostBuildsTheV1AndV2InstancesOfTheSharedFixture() throws Exception {
         for (JsonNode entry : fixture().path("cases")) {
             String label = entry.path("name").asText();
-            ObjectNode v1 = DmCustomEffects.createV1(entry.path("definition"));
+            ObjectNode v1 = DmCustomEffects.v1Shape(entry.path("definition"));
             assertEquals(entry.path("v1"), normalized(v1), label);
             if (entry.path("v2").isNull()) {
                 assertEquals(entry.path("v2Blocker").asText(), DmCustomEffects.v2Blocker(v1), label);

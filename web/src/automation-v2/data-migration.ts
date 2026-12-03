@@ -49,7 +49,7 @@ import { dmEffectUses } from '../daggerheart/dm-effects';
 import { referenceDerivedStats, referenceSyncDerived, referenceTraitTotal } from './migration-v1-reference';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
-import { sourceInstances, syncAutomationState } from '../daggerheart/automation-state';
+import { sourceInstances, syncAutomationState, type CounterState, type SourceInstance, type StateValue } from '../daggerheart/automation-state';
 import { poolDieFace } from '../daggerheart/dice-pool-v2';
 
 type Json = any;
@@ -627,6 +627,60 @@ function effectCounter(c: CharacterSheet, effect: CharacterSheet['effects'][numb
 }
 
 /**
+ * The saved uses, resources and state of a source that is still v1, as the browser mirrored them before task M2c (the retired
+ * `automation-state.ts` v1 mirror, frozen here for the before-observation): `usage` counters under the IDs the v1 converter
+ * declares, the v1 resource definitions' values in `resources`, and the reserved state slots its v1 shape owns. A v2 source
+ * reads the same fields through its declarations (`syncAutomationState`), so the before and after observations compare equal.
+ */
+function v1Mirror(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance)
+  : { counters: Record<string, CounterState>; resources: Record<string, number>; state: Record<string, StateValue> } {
+  const out = { counters: {} as Record<string, CounterState>, resources: {} as Record<string, number>, state: {} as Record<string, StateValue> };
+  const local = (id: string) => /^[A-Za-z0-9_-]{1,128}$/.test(id) && !['__proto__', 'prototype', 'constructor'].includes(id);
+  const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+  const auto = isObject(instance.automation) ? instance.automation as Row : {};
+  const effect = instance.effect as Row | undefined;
+  const ids = (...groups: unknown[]) => new Set(groups.flatMap(group => Array.isArray(group) ? group : [])
+    .flatMap(entry => isObject(entry) && typeof entry.id === 'string' ? [entry.id] : []));
+  const actions = ids(auto.actions, auto.conditionalActions, effect?.actions);
+  const triggers = ids(auto.rollTriggers, auto.conditionalRollTriggers, effect?.rollTriggers);
+  const keys = new Set(instances.map(item => item.legacyKey));
+  for (const [key, value] of Object.entries(isObject(c.usage) ? c.usage : {})) {
+    if (!isObject(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
+      || !['rest', 'shortRest', 'longRest', 'scene', 'session'].includes(value.per as string)) continue;
+    const counter = { used: value.used, per: value.per } as CounterState;
+    let counterIds: string[];
+    if (key === instance.legacyKey) counterIds = ['source'];
+    else {
+      const match = /^(.*):(action|roll|mitigation):([^:]*)$/.exec(key);
+      if (!match || match[1] !== instance.legacyKey || !keys.has(match[1])) continue;
+      const [, , kind, id] = match;
+      counterIds = kind === 'roll' ? [`option-${id}`] : kind === 'mitigation' ? [`mitigation-${id}`] : [
+        ...actions.has(id) || !triggers.has(id) ? [`action-${id}`] : [], ...triggers.has(id) ? [`trigger-${id}`] : []];
+    }
+    for (const id of counterIds) if (local(id) && !Object.hasOwn(out.counters, id)) out.counters[id] = { ...counter };
+  }
+  const strip = (id: string) => instance.prefix && id.startsWith(instance.prefix) ? id.slice(instance.prefix.length) : id;
+  const resources = isObject(c.resources) ? c.resources as Row : {};
+  for (const def of Array.isArray(effect ? effect.resources : auto.resources) ? (effect ? effect.resources : auto.resources) as unknown[] : []) {
+    if (!isObject(def) || typeof def.id !== 'string') continue;
+    const value = Object.hasOwn(resources, def.id) ? resources[def.id] : undefined;
+    if (finite(value) && local(strip(def.id))) out.resources[strip(def.id)] = value;
+  }
+  const sheet = c as unknown as Row;
+  const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string') ? [...value as string[]] : undefined;
+  const slots: Array<[string, unknown]> = [];
+  if (Array.isArray(auto.stances)) slots.push(['knownStances', strings(sheet.knownStances)]);
+  if (isObject(auto.unarmedWeapon)) slots.push(['unarmedTrait', typeof sheet.brawlerTrait === 'string' ? sheet.brawlerTrait : undefined]);
+  if (Array.isArray(auto.elementChoice)) slots.push(['element', typeof sheet.element === 'string' ? sheet.element : undefined]);
+  if (Array.isArray(auto.actions) && auto.actions.some(action => isObject(action) && action.specialAction === 'vitality'))
+    slots.push(['vitalityBenefits', strings(sheet.vitalityBenefits)],
+      ['vitalityEffectRemoved', typeof sheet.vitalityEffectRemoved === 'boolean' ? sheet.vitalityEffectRemoved : undefined]);
+  if (instance.banishDifficulty !== undefined) slots.push(['banishDifficulty', finite(instance.banishDifficulty) ? instance.banishDifficulty : undefined]);
+  for (const [id, value] of slots) if (value !== undefined) out.state[id] = value as StateValue;
+  return out;
+}
+
+/**
  * The sheet loaded as the browser loads it (references resolved, compendium refresh, state sync), then observed. The derived
  * values come from the frozen v1-capable reference (migration-v1-reference.ts), so saved v1 data is read as v1 read it.
  */
@@ -644,13 +698,22 @@ export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string
     stressTotal: c.stress.total, hopeSlots: c.hope.slots, armorSlots: c.armorTrack.slots };
   for (const trait of c.traits) stats[`trait.${trait.name}`] = referenceTraitTotal(c, trait.name);
   const state: Record<string, string> = {};
-  for (const [key, record] of Object.entries(c.automationState?.sources ?? {})) {
+  // A source that is still v1 has no record of its own: its saved fields as the retired v1 mirror read them (v1Mirror).
+  const records = { ...c.automationState?.sources };
+  const instances = sourceInstances(c);
+  for (const instance of instances) {
+    if (records[instance.key] || automationKind(instance.automation) !== 'v1') continue;
+    const mirror = v1Mirror(c, instances, instance);
+    if (Object.keys(mirror.counters).length || Object.keys(mirror.resources).length || Object.keys(mirror.state).length)
+      records[instance.key] = { source: { kind: instance.kind, name: instance.name }, ...mirror };
+  }
+  for (const [key, record] of Object.entries(records)) {
     const counters = Object.values(record.counters ?? {}).map(counter => `${counter.used}/${counter.per}`).sort();
     const resources = Object.values(record.resources ?? {}).map(String).sort();
     // An effect's state is its counter (v1 mirrors `counter.value`; a v2 effect reads its declared initial value until it first
     // changes): compared with the effects below, by value.
-    // Task Z3: v1's `pool-<id>` state only mirrors the pool's dice, which are compared as effects (a v2 pool has no such state).
-    const values = key.startsWith('effect:') ? [] : Object.entries(record.state ?? {}).filter(([id]) => !id.startsWith('pool-'))
+    // Task Z3: a v1 pool's dice are compared as effects (v1Mirror leaves them out; a v2 pool has no such state).
+    const values = key.startsWith('effect:') ? [] : Object.entries(record.state ?? {})
       .map(([, value]) => JSON.stringify(value)).sort();
     if (counters.length || resources.length || values.length)
       state[`source ${record.source.name} (${key})`] = `uses ${counters.join(', ') || '-'}; resources ${resources.join(', ') || '-'}; state ${values.join(', ') || '-'}`;
@@ -660,8 +723,8 @@ export function observe(raw: Row, catalogs: readonly CatalogFile[], name: string
   for (const effect of c.effects) {
     const until = effect.vitality && (effect.until as string) === 'permanent' ? 'manual' : effect.until ?? 'manual';
     const dm = dmEffectUses(c, effect);
-    // Task Z3: a pool die's face (v1 `counter.value`, a converted die's saved binding) instead of an effect counter.
-    const face = poolDieFace(c, effect);
+    // Task Z3: a pool die's face (a v1 `dicePool` die's `counter.value`, a converted die's saved binding) instead of an effect counter.
+    const face = effect.dicePool !== undefined ? effect.counter?.value : poolDieFace(c, effect);
     const counter = face === undefined ? effectCounter(c, effect) : undefined;
     state[`effect ${effect.name} (${effect.id})`] = [`until ${until}`, ...dm ? [`DM uses ${dm.remaining}/${dm.max}`] : [],
       ...face !== undefined ? [`die ${face}`] : [], ...counter !== undefined ? [`counter ${counter}`] : []].join('; ');

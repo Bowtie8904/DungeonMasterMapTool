@@ -14,7 +14,7 @@ import java.util.function.Function;
 /**
  * Where the Online Play host produces effect lifecycle events (task G3a) and runs {@link EffectLifecycle} on a saved sheet:
  * after a roll of the sheet's character is posted ({@link #afterRoll}, beside v1's {@code ArcanaSageRules.finishForms}) and
- * whenever a sheet change is normalized ({@link #afterChange}, beside v1's {@code WitchEffects.normalize}). The changed sheet
+ * whenever a sheet change is normalized ({@link #afterChange}). The changed sheet
  * is saved by the caller with the change that produced the event. See docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
  * Task G3h: {@link #afterChange} is also the host's watch rule producer ({@link EffectLifecycle#watch}), and ended effects apply
  * their {@code effect.expired} consequences ("Reusable G3 extensions (G3h)").
@@ -109,6 +109,25 @@ final class HostEffectLifecycle {
         return false;
     }
 
+    /**
+     * Whether the damage that marked HP paid this effect's maintenance (task L2c): its {@code hpMaintenance} receipt rose by exactly 1
+     * against the stored sheet.
+     */
+    static boolean maintenancePaid(JsonNode effect, JsonNode previous) {
+        JsonNode receipt = effect.path("hpMaintenance");
+        if (!receipt.isIntegralNumber() || !receipt.canConvertToLong() || receipt.asLong() < 1) return false;
+        if (effect.path("id").asText().isBlank()) return false;
+        for (JsonNode old : previous.path("effects")) {
+            if (!effect.path("id").equals(old.path("id"))) continue;
+            JsonNode oldReceipt = old.path("hpMaintenance");
+            if (!oldReceipt.isMissingNode() && (!oldReceipt.isIntegralNumber()
+                    || !oldReceipt.canConvertToLong() || oldReceipt.asLong() < 0)) return false;
+            long before = oldReceipt.asLong(0);
+            return before < Long.MAX_VALUE && receipt.asLong() == before + 1;
+        }
+        return false;
+    }
+
     private static void change(ObjectNode sheet, JsonNode previous, String actorId, Campaign campaign, List<String> lines, List<String> reports) {
         Function<ObjectNode, PassiveStatFold> folds = folds(campaign);
         int marked = previous == null ? 0 : sheet.path("hp").path("on").asInt() - previous.path("hp").path("on").asInt();
@@ -117,11 +136,11 @@ final class HostEffectLifecycle {
         // A saved sheet change, not damage application (the browser reports that one with damage true), so a converted
         // stance or endOnMarkedHpCount ignores it and endOnMarkedHp keeps v1's host rule (ends unless Stress also rose).
         // Task L2c: a v2 effect whose maintenance this change paid (its hpMaintenance receipt rose by 1, written by the browser's
-        // damage application when the effect's own option kept it) keeps it, as v1's WitchEffects.normalize: the option is the
+        // damage application when the effect's own option kept it) keeps it, as v1's host normalize did: the option is the
         // event's option tag for each hp.marked end that names one.
         List<String> tags = new java.util.ArrayList<>();
         if (marked > 0) for (JsonNode effect : sheet.path("effects")) {
-            if (!effect.path("key").isTextual() || !WitchEffects.maintenancePaid(effect, previous)) continue;
+            if (!effect.path("key").isTextual() || !maintenancePaid(effect, previous)) continue;
             for (JsonNode end : effect.path("ends"))
                 if ("hp.marked".equals(end.path("event").asText()) && end.path("unlessOption").isTextual())
                     tags.add("option:effect:" + effect.path("id").asText() + ":" + end.path("unlessOption").asText());
