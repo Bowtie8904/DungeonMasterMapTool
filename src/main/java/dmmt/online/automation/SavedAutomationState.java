@@ -143,10 +143,20 @@ public final class SavedAutomationState {
      * mirrors are counted through {@code usage}).
      */
     public static int resetCounters(com.fasterxml.jackson.databind.node.ObjectNode sheet, Set<String> periods) {
+        return resetCounters(sheet, periods, null);
+    }
+
+    /**
+     * Task Z2 ({@code refreshUses}): {@link #resetCounters(com.fasterxml.jackson.databind.node.ObjectNode, Set)} except the record
+     * of the source {@code keep} (the source that refreshes the others keeps its own counters), when it is not null.
+     */
+    public static int resetCounters(com.fasterxml.jackson.databind.node.ObjectNode sheet, Set<String> periods, String keep) {
         JsonNode state = sheet.get("automationState");
         if (state == null || !valid(state)) return 0;
         int refreshed = 0;
-        for (JsonNode record : state.get("sources")) {
+        for (String key : Js.keys(state.get("sources"))) {
+            if (key.equals(keep)) continue;
+            JsonNode record = state.get("sources").get(key);
             if (!(record.get("counters") instanceof com.fasterxml.jackson.databind.node.ObjectNode counters)) continue;
             for (String id : Js.keys(counters)) {
                 JsonNode counter = counters.get(id);

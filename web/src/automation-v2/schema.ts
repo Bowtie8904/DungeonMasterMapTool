@@ -61,7 +61,7 @@ export interface Texts {
 export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
   'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
   'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed',
-  'entities.summoned', 'rest.ended', 'armor.cleared'] as const;
+  'entities.summoned', 'rest.ended', 'armor.cleared', 'rest.reported'] as const;
 /** Task RD1: the rest events, in the order the rest resolution produces them; each may carry an optional rest choice. */
 export const REST_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'rest.ended'] as const;
 export const END_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started',
@@ -646,7 +646,13 @@ export type Step =
    * rolls the foraged consumable).
    */
   | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean; rest?: 'short' | 'long'; move?: string; bonus?: number;
-      reroll?: true; additional?: true; afterRefresh?: true; table?: RestTable; craft?: string; forage?: true }
+      reroll?: true; additional?: true; afterRefresh?: true; table?: RestTable; craft?: string; forage?: true;
+      /**
+       * Task Z2 (v1 `castBeforeRest`, a `rest.started` choice only): the ID of an action rule (action timing) of the same source that
+       * the rest dialog runs and commits, as the sheet runs that action, before it resolves the rest while the choice is on. The
+       * rest then reads the refreshed sheet; it refuses to resolve while such a choice is still offered and on.
+       */
+      cast?: string }
   /**
    * A death-move declaration (`kind`, directly in an unconditional passive rule; `lifeWard` only in an effect) the code-owned death
    * resolution reads, with the source's `counter` a use of the option spends (task RD4); or a death-move action (`move`, directly in
@@ -749,7 +755,24 @@ export type Step =
    * Core-owned: the heritage rows, the HP, Stress and Evasion creation grants and the effects of features the character loses
    * change as v1's `replaceAncestry` (rules.ts) changes them; the host applies it with the run's commit. Action rules only.
    */
-  | { type: 'replaceAncestry'; ancestry: string | Expression; feature: string | Expression };
+  | { type: 'replaceAncestry'; ancestry: string | Expression; feature: string | Expression }
+  /**
+   * Task Z2 (v1 `ActionDef.refreshUses`): refreshes the limited uses of the acting character as if it had taken a rest: every
+   * spent use whose reset period is `shortRest` or `rest` (`through: "long"`: also `longRest`) is cleared, on every source (v2
+   * counters and the legacy `usage` map) except the running source itself. The host applies it with the run's commit. In an action
+   * rule or a rest choice (which the rest dialog runs on the rest's copy of the sheet).
+   */
+  | { type: 'refreshUses'; through: 'short' | 'long' }
+  /**
+   * Task Z2 (v1 `restReroll`): rerolls the die of a posted rest report that the `rest.reported` rule was offered for
+   * (`event.rest.die`) and keeps the higher result. The sheet rolls it; the host applies the kept value to the stored report and to
+   * the resting character's track the die cleared, in the run's commit, and refuses a die already rerolled or changed (409).
+   * Directly in a `rest.reported` rule only.
+   */
+  | { type: 'rerollRestDie'; keep: 'higher' };
+
+/** Task Z2: the reset periods a `refreshUses` step clears (v1 `refreshUses`: a short rest's, or also a long rest's). */
+export const REFRESH_PERIODS = { short: ['shortRest', 'rest'], long: ['shortRest', 'rest', 'longRest'] } as const;
 
 /** The card a `moveCard` step binds. */
 export const MOVED_CARD: ValueType = { object: { name: 'string', level: 'number', domain: 'string' } };

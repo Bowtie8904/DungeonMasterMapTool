@@ -9,14 +9,28 @@ import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restChangesAncestry, restPassives, restSlots, restSummary,
   shortRestBlocker, mutagenChoices,
 } from './rest';
-import { runV2RestRule, v2RestQuestions, v2RestRule, type RestQuestion } from './rest-v2';
+import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
+import type { ActorSnapshot } from '../automation-v2/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
+
+/**
+ * Task Z2: what the rest dialog needs for v2 rest rules beyond the sheet: the other characters' host-linked copies (`actors`, by actor
+ * ID, the resting character excluded) and `cast`, which runs and commits an action rule of a source as the sheet's button would (a
+ * rest choice's `restConfig.cast`).
+ */
+export interface RestDialogV2 {
+  actors?: () => Record<string, ActorSnapshot>;
+  cast?: (sourceKey: string, ruleId: string) => Promise<void>;
+}
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
 export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestKind, onDone: (summary: string, result: RestResult) => void,
   castBeforeRest?: (key: string, actionId: string) => Promise<void>, actors?: () => Actor[],
-  commit?: (rest: NonNullable<FeatureRequest['rest']>, rebase?: (sheet: CharacterSheet) => NonNullable<FeatureRequest['rest']>) => Promise<void>): void {
+  commit?: (rest: NonNullable<FeatureRequest['rest']>, rebase?: (sheet: CharacterSheet) => NonNullable<FeatureRequest['rest']>) => Promise<void>,
+  v2?: RestDialogV2): void {
   const o: RestOptions = {};
+  /** Task Z2: the other characters' host-linked copies the rest's v2 rules may act on. */
+  const others = () => v2?.actors?.() ?? {};
   const picks: RestPick[] = [];
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
   const body = el('div', { class: 'dh-rest-body dh-roll-options' });
@@ -53,6 +67,12 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       } catch { /* the rest reports an earlier move that fails */ }
     }
     return sheet;
+  };
+
+  /** Task Z2: the target question of the v2 rest choice `id`, if it asks one. */
+  const targetQuestion = (sheet: CharacterSheet, id: string) => {
+    const rule = v2RestRule(sheet, id);
+    return rule && rule.rule.trigger.type === 'event' ? v2RestTargetQuestion(sheet, rule, others()) : undefined;
   };
 
   function draw(): void {
@@ -147,7 +167,13 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     const invalid = picks.some((p, i) => p.move && (moveBlocker(kind, picks, i, p.move)
       || slots[i].moves.find(m => m.id === p.move)?.mutagens
         && (!p.mutagens?.benefits.length || p.mutagens.increase === p.mutagens.decrease)
-      || unanswered(questionSheet(i), p, o.ancestries)));
+      || unanswered(questionSheet(i), p, o.ancestries)))
+      // Task Z2: a switched-on v2 choice whose targets are not chosen within its bounds.
+      || restPassives(preview, kind).some(p => {
+        const question = passiveOn(preview, kind, o, p.id) ? targetQuestion(preview, p.id) : undefined;
+        const count = (o.targets?.[p.id] ?? []).filter(id => question?.candidates.some(actor => actor.id === id)).length;
+        return !!question && (count < question.min || count > question.max);
+      });
     body.replaceChildren(
       el('div', { class: 'muted' }, kind === 'long'
         ? 'Each character gets 2 downtime moves; the same move cannot be chosen twice. Long rest: all rest abilities refresh.'
@@ -159,6 +185,22 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         const source = activeCardSources(c).find(s => p.id.startsWith(`${s.key}|`));
         const benefit = source?.auto?.rest?.passives?.find(b => p.id.endsWith(`|${b.id}`));
         const toggle = check(p.label, () => passiveOn(preview, kind, o, p.id), (v) => { (o.passives ??= {})[p.id] = v; });
+        // Task Z2: a v2 rest choice that asks for other characters (a prompted selectTargets step), asked while it is on.
+        const question = targetQuestion(preview, p.id);
+        if (question && passiveOn(preview, kind, o, p.id)) {
+          const answer = o.targets?.[p.id] ?? [];
+          const set = (ids: string[]) => { (o.targets ??= {})[p.id] = ids; draw(); };
+          if (question.max <= 1) {
+            const target = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, question.prompt),
+              ...question.candidates.map(actor => el('option', { value: actor.id }, actor.name)));
+            target.value = answer[0] ?? '';
+            target.addEventListener('change', () => set(target.value ? [target.value] : []));
+            return el('div', {}, toggle, target);
+          }
+          return el('div', {}, toggle, el('div', { class: 'muted' }, question.prompt), ...question.candidates.map(actor =>
+            check(actor.name, () => answer.includes(actor.id), selected => set(selected ? [...answer, actor.id] : answer.filter(id => id !== actor.id)),
+              !answer.includes(actor.id) && answer.length >= question.max)));
+        }
         if (!benefit?.chooseAlly || !passiveOn(preview, kind, o, p.id)) return toggle;
         const target = el('select', { ariaLabel: 'Recovery ally' }, el('option', { value: '' }, 'Choose an ally'),
           ...(actors?.() ?? []).map(actor => el('option', { value: actor.id }, actor.name)));
@@ -184,6 +226,18 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         if (!c.effects.some(e => e.name === benefit.excludesEffect)) throw new Error(`${source.name} was not granted. Reopen downtime after the sheet refreshes.`);
         delete o.passives?.[id];
       }
+      // Task Z2: a switched-on v2 choice that casts an action first (restConfig cast): the action runs and commits as the sheet's
+      // button runs it, the rest is then read on the refreshed sheet, and the cast must have made the choice unavailable (v1: the
+      // effect it excludes is held), as v1's dialog requires.
+      for (const choice of v2RestChoices(c, kind)) {
+        const id = v2RestId(choice);
+        if (!choice.config.cast || !passiveOn(c, kind, o, id)) continue;
+        if (!v2?.cast) throw new Error('Update the host to cast this spell during downtime.');
+        await v2.cast(choice.source.key, choice.config.cast);
+        if (v2RestChoices(c, kind).some(item => item.source.key === choice.source.key && item.rule.id === choice.rule.id))
+          throw new Error(`${choice.source.name} was not granted. Reopen downtime after the sheet refreshes.`);
+        delete o.passives?.[id];
+      }
       const chosen = picks.map((p) => ({ ...p }));
       const committedPicks = structuredClone(chosen);
       const committedOptions = structuredClone(o);
@@ -197,7 +251,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
           if (!die || die.expression !== expression) throw new Error('The character changed during downtime. Reopen the rest to roll again.');
           return die.value;
         };
-        const result = resolveRest(next, kind, committedPicks, committedOptions, rollsRecorded ? replayRoll : undefined);
+        const result = resolveRest(next, kind, committedPicks, committedOptions, rollsRecorded ? replayRoll : undefined, { actors: others() });
         if (rollsRecorded && rollIndex !== recordedRolls.length)
           throw new Error('The character changed during downtime. Reopen the rest to roll again.');
         if (!rollsRecorded) {
@@ -219,7 +273,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         || activeCardSources(c).some(s => s.auto?.rest?.modifiers?.some(m => m.repairAllies && chosen.some(p => !p.ally && p.move === m.move)))
         // Task RD1: a v2 downtime move whose consumable the host crafts or forages (restConfig craft, forage).
         || chosen.some(p => { const move = p.move.startsWith('act:') ? v2RestRule(c, p.move.slice(4)) : undefined;
-          return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); });
+          return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); })
+        // Task Z2: v2 rest rules that changed other characters, which the host applies in the rest's transaction.
+        || !!result.allies?.length;
       // Task I6: a changed ancestry is committed through the host's rest request, which refuses it visibly here.
       if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
       else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);

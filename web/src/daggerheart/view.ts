@@ -71,7 +71,7 @@ import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
-  requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
+  requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2RestRerolls, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
 import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
 
@@ -164,6 +164,8 @@ export class SheetBus {
   v2RollReward?: (m: RollMessage) => RollRewardBonus;
   /** A v2 claim of a chat report's benefit for this sheet's character (task G3b2); set by the rendered sheet. */
   v2Claim?: (message: import('./v2-sheet').V2ClaimMessage, option: string) => Promise<import('./v2-sheet').V2Claim | undefined>;
+  /** Task Z2: this sheet's v2 rerolls (`rest.reported` rules) of a die of a posted rest report; set by the rendered sheet. */
+  v2RestRerolls?: (message: { id: string | number; ts: number }, die: import('./v2-sheet').V2RestDie) => Promise<import('./v2-sheet').V2RestReroll[]>;
   /** Runs automatic v2 after-roll triggers once this sheet's own roll is posted; set by the rendered sheet. */
   v2RollPosted?: (m: RollMessage) => void;
 }
@@ -1017,6 +1019,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   if (opts.bus) opts.bus.v2FollowUp = (source, rule) => v2FollowUp(c, v2Options, source, rule);
   if (opts.bus) opts.bus.v2AllyDamageReactions = () => v2AllyDamageReactions(c, v2Options);
   if (opts.bus) opts.bus.v2Claim = (message, option) => v2Claim(c, v2Options, message, option);
+  if (opts.bus) opts.bus.v2RestRerolls = (message, die) => v2RestRerolls(c, v2Options, message, die);
   if (opts.bus) opts.bus.featureAction = (name, id) => {
     const card = activeCardSources(c).find(source => source.name === name);
     const cardAction = card?.auto?.actions?.find(a => a.id === id);
@@ -1715,7 +1718,16 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
             async (key, actionId) => {
               if (!opts.supportsDomainCardAutomation?.() || !opts.onFeature) throw new Error('Update the host to cast this spell during downtime.');
               await opts.onFeature(key, actionId);
-            }, opts.restActors, opts.onRest));
+            }, opts.restActors, opts.onRest, {
+              // Task Z2: the other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
+              ...opts.v2Actors && { actors: opts.v2Actors },
+              ...opts.onV2Commit && { cast: async (sourceKey: string, ruleId: string) => {
+                const source = sheetSources(c).sources.find(item => item.key === sourceKey);
+                const name = source?.name ?? 'The spell';
+                const message = await v2RunAction(c, v2Options, { sourceKey, ruleId, changed: name, rowLabel: name });
+                if (message) throw new Error(message);
+              } },
+            }));
           return b;
         }),
       death,

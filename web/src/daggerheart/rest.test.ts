@@ -119,15 +119,17 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Potion of Stability')!.qty).toBe(0);
   });
 
-  it('requires host casting before a Safe Haven downtime checkbox can be resolved', () => {
-    const c = mockCharacter();
-    c.hope.on = 2;
-    c.loadout.push({ name: 'Safe Haven', automation: rules('domain-cards', 'Safe Haven') } as never);
-    const options = { passives: { 'card:Safe Haven|shelter': true } };
-    expect(restSlots(c, 'short', options)).toHaveLength(3);
-    expect(() => resolveRest(c, 'short', [], options)).toThrow('Cast the selected Safe Haven');
-    expect(c.hope.on).toBe(2);
-  });
+  // Task Z2: the live card is v2 (a rest.started choice whose restConfig cast names its action); both forms refuse an uncast rest.
+  for (const [form, source, id] of [['v1', v1Rules, 'card:Safe Haven|shelter'], ['v2', rules, 'card:Safe Haven|rest-shelter']] as const)
+    it(`requires host casting before a Safe Haven downtime checkbox can be resolved (${form})`, () => {
+      const c = mockCharacter();
+      c.hope.on = 2;
+      c.loadout.push({ name: 'Safe Haven', automation: source('domain-cards', 'Safe Haven') } as never);
+      const options = { passives: { [id]: true } };
+      expect(restSlots(c, 'short', options)).toHaveLength(3);
+      expect(() => resolveRest(c, 'short', [], options)).toThrow('Cast the selected Safe Haven');
+      expect(c.hope.on).toBe(2);
+    });
 
   it('enforces configured rest kinds and rolls back a failure after an earlier move', () => {
     const c = mockCharacter();

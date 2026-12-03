@@ -1664,32 +1664,44 @@
     "inventory": [],
     "loadout": [
      {
-      "level": 5,
-      "domain": "Valor",
-      "type": "Ability",
+      "level": 10,
+      "domain": "Splendor",
+      "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
-      "recall": 1,
+      "text": "When you or an ally within Close range has used a feature that has an exhaustion limit (such as once per rest or once per session), you can **spend any number of Hope** and roll that many **d6s**. If any roll a 6, the feature can be used again.",
+      "recall": 3,
       "automation": {
-       "conditionalModifiers": [
+       "actions": [
         {
-         "stat": "armorScore",
-         "value": 1,
-         "requiresArmor": true
+         "id": "restore",
+         "label": "Invigoration: roll Hope dice",
+         "texts": {
+          "button": "Roll Hope dice",
+          "chatButton": "Invigoration: roll Hope dice",
+          "roll": "Invigoration: roll Hope dice"
+         },
+         "resourceRoll": {
+          "resource": "hope",
+          "sides": 6
+         },
+         "hostOwned": true,
+         "report": {
+          "text": "If any die shows 6, restore one spent limited feature use."
+         }
         }
        ],
-       "rest": {
-        "modifiers": [
-         {
-          "move": "repair",
-          "repairAllies": 1
-         },
-         {
-          "move": "repair-all",
-          "repairAllies": 1
-         }
-        ]
-       }
+       "conditionalRollTriggers": [
+        {
+         "id": "restore-use",
+         "label": "Invigoration: restore one feature use",
+         "on": "featureAction:card:Invigoration:restore",
+         "containsDie": 6,
+         "when": "always",
+         "splendorAction": "invigoration",
+         "hostOwned": true,
+         "usesSource": false
+        }
+       ]
       },
       "instanceId": "card-1"
      }
@@ -1953,32 +1965,44 @@
     "inventory": [],
     "loadout": [
      {
-      "level": 5,
-      "domain": "Valor",
-      "type": "Ability",
+      "level": 10,
+      "domain": "Splendor",
+      "type": "Spell",
       "name": "Homebrew Oddity",
-      "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
-      "recall": 1,
+      "text": "When you or an ally within Close range has used a feature that has an exhaustion limit (such as once per rest or once per session), you can **spend any number of Hope** and roll that many **d6s**. If any roll a 6, the feature can be used again.",
+      "recall": 3,
       "automation": {
-       "conditionalModifiers": [
+       "actions": [
         {
-         "stat": "armorScore",
-         "value": 1,
-         "requiresArmor": true
+         "id": "restore",
+         "label": "Invigoration: roll Hope dice",
+         "texts": {
+          "button": "Roll Hope dice",
+          "chatButton": "Invigoration: roll Hope dice",
+          "roll": "Invigoration: roll Hope dice"
+         },
+         "resourceRoll": {
+          "resource": "hope",
+          "sides": 6
+         },
+         "hostOwned": true,
+         "report": {
+          "text": "If any die shows 6, restore one spent limited feature use."
+         }
         }
        ],
-       "rest": {
-        "modifiers": [
-         {
-          "move": "repair",
-          "repairAllies": 1
-         },
-         {
-          "move": "repair-all",
-          "repairAllies": 1
-         }
-        ]
-       }
+       "conditionalRollTriggers": [
+        {
+         "id": "restore-use",
+         "label": "Invigoration: restore one feature use",
+         "on": "featureAction:card:Invigoration:restore",
+         "containsDie": 6,
+         "when": "always",
+         "splendorAction": "invigoration",
+         "hostOwned": true,
+         "usesSource": false
+        }
+       ]
       },
       "instanceId": "card-1"
      }

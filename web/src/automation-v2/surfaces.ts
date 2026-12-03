@@ -945,6 +945,14 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
         : `moved ${String(op.card)} to the vault${op.permanent ? ' permanently' : ''}`;
     // Task I6: the character's ancestry replaced, keeping one of its features.
     case 'replaceAncestry': return `changed ancestry to ${String(op.ancestry)} - ${String(op.feature)}`;
+    // Task Z2: a rest report's die rerolled (v1 restReroll): the host, which knows the resting character and what the kept value
+    // cleared, adds v1's report lines.
+    case 'rerollRestDie': return undefined;
+    // Task Z2: v1's refreshUses line.
+    case 'refreshUses': {
+      const refreshed = number(op.refreshed) ?? 0;
+      return `refreshed ${refreshed} limited feature use${refreshed === 1 ? '' : 's'} as if after a ${String(op.through)} rest`;
+    }
     case 'grant':
       if (op.lifetime !== 'permanent' || (op.stat !== 'hp' && op.stat !== 'stress')) return undefined;
       return `permanently gained ${amount} ${op.stat === 'hp' ? 'Hit Point' : 'Stress'} slot${amount === 1 ? '' : 's'}`;

@@ -12,11 +12,11 @@ import { formatText, applyReportLines } from './texts';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
-  ruleValue, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
-import type { RuntimeValue } from '../automation-v2/evaluate';
+  ruleValue, type Operation, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
+import type { ActorSnapshot, JsonValue, RuntimeValue } from '../automation-v2/evaluate';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry } from './rules';
-import { REST_EVENTS, type Dice, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
+import { REFRESH_PERIODS, REST_EVENTS, type Dice, type Expression, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
 
 /** The character as the rest started (after the previous rest's locks were released): `event.rest.start`. */
 export interface RestStart { hp: number; stress: number; armor: number; hope: number }
@@ -172,16 +172,66 @@ export function v2ConditionHolds(c: CharacterSheet, entry: V2RestRule, event: Re
 }
 
 /**
+ * Task Z2: the operations a rest rule's run staged on other characters (a `change` of a core track or an `applyEffect` with a
+ * `target`, as the runtime emits them), with the rule and its source. The rest request carries them; the host applies them to the
+ * other characters' saved sheets in the rest's transaction (`OnlineSessionServer.resolveBoneValorRest`, through `AutomationBatch`),
+ * refusing a change staged from a stale copy (409).
+ */
+export interface RestAllyRun { source: string; kind: string; name: string; rule: string; label: string; operations: Operation[] }
+
+/** Task Z2: the other characters a rest rule may act on (host-linked copies, `V2SheetOptions.actors`) and its target answer. */
+export interface RestTargets {
+  /** The other characters' snapshots by actor ID (the resting character is not among them). */
+  actors?: Readonly<Record<string, ActorSnapshot>>;
+  /** The characters the dialog chose for the rule's prompted `selectTargets` step. */
+  targets?: readonly string[];
+  /** Where the run's operations on other characters are recorded. */
+  allyRuns?: RestAllyRun[];
+}
+
+/**
+ * Task Z2: the prompted `selectTargets` step of a rest choice (a top-level step without `all`), which the rest dialog asks before the
+ * rest (at most one per rule), with its candidates among the other characters and its bounds; undefined when it has none.
+ */
+export function v2RestTargetQuestion(c: CharacterSheet, entry: V2RestRule, actors: Readonly<Record<string, ActorSnapshot>> = {}):
+  { prompt: string; candidates: Array<{ id: string; name: string }>; min: number; max: number } | undefined {
+  const step = entry.rule.steps.find((item): item is Extract<Step, { type: 'selectTargets' }> => item?.type === 'selectTargets' && !item.all);
+  if (!step) return undefined;
+  const { sources } = sheetSources(c);
+  const ctx = sheetContext(c, { sources });
+  const source = sources.find(item => item.key === entry.source.key) ?? entry.source;
+  const bound = (value: NumberValue, at: string): number => {
+    if (typeof value === 'number') return value;
+    const result = ruleValue(ctx, source, entry.rule, value, at, 'number');
+    if (!result.ok) throw new Error(`${entry.source.name}: ${result.diagnostic.message}`);
+    return result.value as number;
+  };
+  const candidates = restCandidates(step, actors).map(actor => ({ id: actor.id, name: actor.name }));
+  return { prompt: step.prompt, candidates, min: bound(step.min, 'min'), max: Math.min(bound(step.max, 'max'), candidates.length) };
+}
+
+/** Task Z2: the other characters a rest's `selectTargets` step offers (the runtime's candidates, without the resting character). */
+function restCandidates(step: Extract<Step, { type: 'selectTargets' }>, actors: Readonly<Record<string, ActorSnapshot>>): ActorSnapshot[] {
+  return Object.values(actors).filter(actor => !(actor.sheetless && step.from !== 'anyActor')
+    && !(step.from === 'connectedParty' && actor.connected !== true));
+}
+
+/**
  * Runs a v2 rest rule's steps on the sheet (the rest's copy) and returns its rest report line, as v1's `runAction` reports a rest
  * benefit or downtime action (`<source>: <label>: <what it did>`), or null when its condition (a rest choice's v1 `condition`) skips
  * it. Throws an Error naming the source when the rule is blocked or uses a step the rest cannot apply.
  */
 export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers; ancestries?: CompendiumEntry[] } = { skipCondition: false }): string | null {
+  options: { skipCondition: boolean; quiet?: boolean; answers?: RestAnswers; ancestries?: CompendiumEntry[] } & RestTargets = { skipCondition: false }): string | null {
   try {
     const log = runSteps(c, entry, event, roll, options);
     if (log === null) return null;
-    const { lines, cost } = log;
+    const { lines, cost, operations } = log;
+    if (operations.length) {
+      if (!options.allyRuns) throw new Error(`${entry.source.name}: this rest cannot change other characters here`);
+      options.allyRuns.push({ source: entry.source.key, kind: entry.source.kind, name: entry.source.name, rule: entry.rule.id,
+        label: entry.rule.label ?? entry.rule.id, operations });
+    }
     // Task RD2: v1 reports a move benefit only when it has steps or a cost; a rule that reported nothing (a bonus or an item alone) is quiet.
     if (options.quiet && !lines.length) return null;
     // v1 titles a rest move's line by its source and label (its switch or move shows the button text instead).
@@ -203,7 +253,8 @@ function diceText(count: number, sides: number, bonus: number): string {
 }
 
 function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, unknown> | undefined, roll: DiceRoll,
-  options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean; ancestries?: CompendiumEntry[] }): { lines: string[]; cost?: string } | null {
+  options: { skipCondition: boolean; answers?: RestAnswers; listing?: boolean; ancestries?: CompendiumEntry[] } & RestTargets):
+  { lines: string[]; cost?: string; operations: Operation[] } | null {
   syncAutomationState(c);
   const { rule } = entry;
   let source = entry.source;
@@ -284,11 +335,63 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
     return found;
   };
   const track = (name: string) => name === 'hp' ? c.hp : name === 'stress' ? c.stress : name === 'armor' ? c.armorTrack : name === 'hope' ? c.hope : undefined;
+  // Task Z2: other characters, staged on copies of their host-linked snapshots; the operations the run records on them; the targets
+  // a `selectTargets` step bound (`results.<as>`) and the current item of each `forEach` over them (`locals.<item>`).
+  const others = new Map(Object.entries(options.actors ?? {}).map(([id, actor]) => [id, structuredClone(actor) as ActorSnapshot]));
+  const operations: Operation[] = [];
+  const selections = new Map<string, readonly string[]>();
+  const locals = new Map<string, string>();
+  /** The other character a step's `target` names: only `locals.<item>` of an enclosing `forEach` over selected targets. */
+  const targetOf = (target: Expression, path: string): ActorSnapshot => {
+    const match = /^\s*locals\.([A-Za-z_][\w-]*)\s*$/.exec(target.expr);
+    const id = match ? locals.get(match[1]) : undefined;
+    if (id === undefined) throw new Error(`${entry.source.name}: the rest cannot apply ${path}/target: name the item of a forEach over selected targets`);
+    return others.get(id)!;
+  };
   const run = (steps: readonly Step[], at: string): void => steps.forEach((step, i) => {
     const path = `${at}/${i}`;
     if (step.type !== 'spend') flushCost();
     switch (step.type) {
       case 'restConfig': return;
+      case 'selectTargets': {
+        // Task Z2: the other characters a rest rule acts on: every candidate (`all`), or the ones the rest dialog chose.
+        if (step.includeSelf) throw new Error(`${entry.source.name}: a rest changes the resting character on its own sheet; a rest target is another character`);
+        if (step.filter !== undefined) throw new Error(`${entry.source.name}: the rest cannot read a target filter (${path}/filter)`);
+        if (options.listing && !step.all) throw new Unanswered();
+        const candidates = restCandidates(step, Object.fromEntries(others));
+        const min = num(step.min, `${path}/min`);
+        const max = num(step.max, `${path}/max`);
+        let chosen: string[];
+        if (step.all) {
+          if (candidates.length > max) throw new Error(`${entry.source.name}: ${candidates.length} targets are available, more than the ${max} this step allows`);
+          chosen = candidates.map(actor => actor.id);
+          // Shown in the rest report, so a player resting offline (no host-linked copies) knows the other characters were skipped.
+          if (!chosen.length && !options.listing) lines.push('no other characters available');
+        } else {
+          chosen = [...options.targets ?? []];
+          if (new Set(chosen).size !== chosen.length || chosen.some(id => !candidates.some(actor => actor.id === id))
+              || chosen.length > Math.min(max, candidates.length))
+            throw new Error(`${entry.source.name}: ${step.prompt}: choose available characters`);
+        }
+        if (chosen.length < min) throw new Blocked(`${step.prompt}: choose ${min === 1 ? 'a character' : `${min} characters`}`);
+        selections.set(step.as, Object.freeze(chosen));
+        results[step.as] = Object.freeze([...chosen]);
+        return;
+      }
+      case 'forEach': {
+        // Task Z2: a forEach over the targets a selectTargets step of this rule chose (`results.<as>`), its item a character.
+        const match = /^\s*results\.([A-Za-z_][\w-]*)\s*$/.exec(step.collection.expr);
+        const chosen = match ? selections.get(match[1]) : undefined;
+        if (!chosen || step.collect !== undefined || step.as !== undefined)
+          throw new Error(`${entry.source.name}: the rest runs a forEach only over the targets a selectTargets step chose, without collect`);
+        if (chosen.length > step.maxIterations) throw new Error(`${entry.source.name}: more targets than the forEach allows`);
+        for (const id of chosen) {
+          locals.set(step.item, id);
+          run(step.steps, `${path}/steps`);
+        }
+        locals.delete(step.item);
+        return;
+      }
       case 'choose': {
         // Task J5: the rest dialog asks a downtime action's choices before the rest; its answers bind the step as the runtime's would.
         if (rule.trigger.type !== 'action') throw new Error(`${entry.source.name}: only a downtime action asks a choice in the rest (${step.prompt})`);
@@ -359,6 +462,29 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'change': {
+        if (step.target !== undefined) {
+          // Task Z2: a core track of another character, staged on its snapshot and recorded as the runtime records it.
+          const other = targetOf(step.target, path);
+          if (!('track' in step.resource) || !['hp', 'stress', 'armor', 'hope'].includes(step.resource.track) || step.operation === 'set')
+            throw new Error(`${entry.source.name}: the rest changes another character's HP, Stress, Armor or Hope only`);
+          const name = step.resource.track as 'hp' | 'stress' | 'armor' | 'hope';
+          const hope = name === 'hope';
+          if (hope ? step.operation === 'mark' : step.operation === 'gain') throw new Error(`${entry.source.name}: the rest cannot ${step.operation} ${name}`);
+          const t = hope ? other.tracks.hope : other.tracks[name];
+          const current = hope ? other.tracks.hope.current : other.tracks[name].marked;
+          const requested = step.amount === 'all' ? (step.operation === 'clear' ? current : t.max - current) : Math.max(0, num(step.amount, `${path}/amount`));
+          const floor = name === 'hp' && step.operation === 'clear'
+            ? Math.min(current, t.max, (other.tracks.permanentHp?.marked ?? 0) + Math.max(0, other.lockedHp ?? 0)) : 0;
+          const next = step.operation === 'clear' ? current - Math.min(requested, current - floor) : current + Math.min(requested, Math.max(0, t.max - current));
+          if (hope) other.tracks.hope = { ...other.tracks.hope, current: next };
+          else other.tracks[name] = { ...other.tracks[name], marked: next };
+          const actual = Math.abs(next - current);
+          operations.push({ type: 'change', resource: { resource: { actor: other.id, track: name } }, operation: step.operation,
+            requested, amount: actual, before: current, after: next });
+          lines.push(`${other.name}: ${step.operation === 'clear' ? 'cleared' : step.operation === 'mark' ? 'marked' : 'gained'} ${actual} ${hope ? 'Hope' : CLEARED[name]}`);
+          if (step.as !== undefined) results[step.as] = actual;
+          return;
+        }
         if ('track' in step.resource) {
           const name = step.resource.track;
           const t = track(name);
@@ -403,7 +529,38 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         return;
       }
       case 'applyEffect': {
-        if (step.target !== undefined) throw new Error(`${entry.source.name}: the rest applies effects to the resting character only`);
+        if (step.target !== undefined) {
+          // Task Z2: an effect for another character, recorded as the runtime records it, with the removals its stacking makes on
+          // that character's copy (the host's batch checks them against the saved sheet).
+          const other = targetOf(step.target, path);
+          const { bindings: _bindings, ...definition } = structuredClone(step.effect);
+          let params: Record<string, unknown> = {};
+          if (step.effect.bindings !== undefined) {
+            const result = ruleBindings(current().ctx, source, rule, step.effect.bindings, `${path}/effect/bindings`, event, results);
+            if (!result.ok) fail(result);
+            params = (result as { value: Record<string, unknown> }).value;
+            if (definition.text !== undefined)
+              definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
+          }
+          if (definition.lockedHp !== undefined) {
+            const locked = num(definition.lockedHp, `${path}/effect/lockedHp`);
+            if (!Number.isInteger(locked) || locked < 1 || locked > 1000) throw new Error(`${entry.source.name}: locked HP is a whole number from 1 to 1000`);
+            definition.lockedHp = locked;
+          }
+          const effect = step.effect;
+          const replaced = (held: ActorSnapshot['effects'][number]) => !held.protected && (effect.group !== undefined && held.group === effect.group
+            || effect.stacking === 'replaceKey' && held.key === effect.key
+            || (effect.stacking === 'replaceSource' || effect.stacking === 'replaceSourceEverywhere') && held.key === effect.key && held.source === source.key);
+          for (const held of other.effects.filter(replaced))
+            operations.push({ type: 'removeEffect', holder: other.id, id: held.id, key: held.key, reason: 'replaced' });
+          const id = randomId();
+          other.effects = [...other.effects.filter(held => !replaced(held)), { id, key: effect.key, source: source.key,
+            ...effect.group !== undefined && { group: effect.group } }];
+          operations.push({ type: 'applyEffect', holder: other.id, id, source: source.key, effect: definition as unknown as JsonValue,
+            params: params as Record<string, JsonValue> });
+          lines.push(`${other.name}: ${effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${effect.name}`);
+          return;
+        }
         const { bindings, duration, ...definition } = structuredClone(step.effect);
         let params: Record<string, unknown> = {};
         if (bindings !== undefined) {
@@ -443,6 +600,26 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         lines.push(`ended ${step.key}`);
         changed();
         return;
+      case 'refreshUses': {
+        // Task Z2: v1's runAction in the rest: the usage entries of the periods (but the source's own) and the other sources' v2
+        // counters of them are refreshed; the legacy mirrors follow the usage map at the next sync.
+        const periods = new Set<string>(REFRESH_PERIODS[step.through]);
+        const keys = Object.keys(c.usage ?? {}).filter(key => periods.has(c.usage[key].per) && key !== (source.legacyKey ?? source.key));
+        for (const key of keys) delete c.usage[key];
+        let refreshed = keys.length;
+        for (const [key, saved] of Object.entries(c.automationState?.sources ?? {})) {
+          if (key === source.key || saved.legacy || !saved.counters) continue;
+          for (const [id, counter] of Object.entries(saved.counters)) {
+            if (!periods.has(counter.per)) continue;
+            if (counter.used > 0) refreshed++;
+            delete saved.counters[id];
+          }
+          if (!Object.keys(saved.counters).length) delete saved.counters;
+        }
+        lines.push(`refreshed ${refreshed} limited feature use${refreshed === 1 ? '' : 's'} as if after a ${step.through} rest`);
+        changed();
+        return;
+      }
       case 'consumeItem': {
         const amount = num(step.amount, `${path}/amount`);
         const row = source.inventory ? c.inventory.find(item => (item as { instanceId?: string }).instanceId === source.key) : undefined;
@@ -503,7 +680,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
   });
   run(rule.steps, `${base}/steps`);
   flushCost();
-  return { lines, cost: costLine };
+  return { lines, cost: costLine, operations };
 }
 
 const effectKey = (effect: CharacterSheet['effects'][number]) => {

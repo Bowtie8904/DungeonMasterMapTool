@@ -639,6 +639,53 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
   return outcome.message;
 }
 
+/** Task Z2: a die of a posted rest report (`ChatMessage.restDice`), by its position on the report. */
+export interface V2RestDie { index: number; expression: string; value: number }
+
+/** Task Z2: a `rest.reported` rule of the sheet offered on a rest report's die (v1 `restReroll`), with what blocks it now. */
+export interface V2RestReroll { source: string; rule: string; name: string; blocker?: string;
+  /** Runs and commits the reroll; resolves "" once applied (or cancelled), else the message to show. */
+  run(): Promise<string> }
+
+/**
+ * Task Z2: the `rest.reported` rules of the sheet's active v2 sources for a die of the rest report `message` (v1 `restReroll`: every
+ * character holding the source is offered each die of a public short-rest report). A run rolls the die on the sheet and commits it
+ * through the batch, its `rerollRestDie` operation naming the report; the host applies the kept value to the report and to the
+ * resting character's track (see "Cross-actor rest operations, casts and rerolls (Z2)" in the schema reference).
+ */
+export async function v2RestRerolls(c: CharacterSheet, opts: V2SheetOptions, message: { id: string | number; ts: number },
+  die: V2RestDie): Promise<V2RestReroll[]> {
+  const all = sheetSources(c).sources.filter(source => !source.inactive);
+  const event = { rest: { kind: 'short', die: { index: die.index, expression: die.expression, value: die.value } } };
+  const out: V2RestReroll[] = [];
+  for (const source of all) for (const rule of source.automation.rules) {
+    if (rule.trigger.type !== 'event' || rule.trigger.event !== 'rest.reported') continue;
+    const blocker = opts.readOnly?.() ? 'This sheet is read-only.' : await ruleBlocker(context(c, opts, all), source, rule, event);
+    out.push({ source: source.key, rule: rule.id, name: source.name, ...blocker && { blocker }, run: async () => {
+      if (opts.readOnly?.()) return 'This sheet is read-only.';
+      const sources = sheetSources(c).sources;
+      const now = sources.find(item => item.key === source.key);
+      const latest = now?.automation.rules.find(item => item.id === rule.id);
+      if (!now || !latest) return `${source.name} changed. Try again.`;
+      const label = latest.label ?? now.name;
+      const rollSource = v2RollSource(c, now);
+      const commit = opts.commit ?? unavailableCommit;
+      const outcome = await runAndCommit({ ...context(c, opts, sources), interactions: interactionsFor(opts, label) }, sources, now, latest,
+        sourceLabels(c, now), request => commit({ ...request, runs: request.runs.map(run => ({ ...run, result: { ...run.result,
+          operations: run.result.operations.map(op => op.type === 'rerollRestDie' ? { ...op, message: { id: message.id, ts: message.ts } } : op) } })) }),
+        { event, reports: run => [chatReport(c, run.report, rollSource)] });
+      if (outcome.status === 'applied') {
+        logReport(c, opts, outcome.request.runs[0].report, rollSource, outcome.request);
+        return '';
+      }
+      if (outcome.status === 'cancelled') return '';
+      if (outcome.status === 'notApplied') return 'The die was not rerolled.';
+      return outcome.message;
+    } });
+  }
+  return out;
+}
+
 /** A sheet action of a v2 source to run (`v2RunAction`). */
 export interface V2ActionRun {
   sourceKey: string;

@@ -33,7 +33,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "helpAlly");
+            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "helpAlly");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -64,12 +64,20 @@ final class AutomationBatch {
     record Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged,
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
                   List<int[]> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
-                  List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries) {
+                  List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries, List<RestReroll> restRerolls) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of(), List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
+
+    /**
+     * Task Z2 ({@code rerollRestDie}, v1 {@code restReroll}): the die {@code die} of the rest report {@code message} rerolled by the
+     * sheet to {@code rolled}, which showed {@code previous}. The caller checks the stored report (its die not rerolled yet and still
+     * showing {@code previous}, else 409) and applies the higher value to it and to the resting character's track in the batch's
+     * transaction.
+     */
+    record RestReroll(String source, long messageId, long messageTs, int die, String expression, int previous, int rolled) { }
 
     /**
      * Task I6 ({@code replaceAncestry}): the acting character's ancestry becomes {@code ancestry}, keeping only its feature
@@ -337,6 +345,7 @@ final class AutomationBatch {
         List<Borrowing> borrowings = new ArrayList<>();
         List<Help> helps = new ArrayList<>();
         List<AncestryChange> ancestries = new ArrayList<>();
+        List<RestReroll> restRerolls = new ArrayList<>();
         int runIndex = 0;
         int runStart = 0;
         int runEnd = runs.getFirst().operations();
@@ -574,6 +583,51 @@ final class AutomationBatch {
                     ancestries.add(new AncestryChange(key, ancestry, feature));
                     changed.add(actorId);
                 }
+                case "refreshUses" -> {
+                    // Task Z2 (v1 refreshUses): the acting character's spent uses of a short (or also a long) rest's periods are
+                    // cleared on every other source: the v1 usage map and every saved counter, legacy mirrors included.
+                    if (claim != null) reject(400, "A claim cannot refresh uses.", actorId);
+                    closed(op, Set.of("type", "source", "through", "refreshed"), Set.of("type", "source", "through", "refreshed"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    if (!key.equals(run.source())) reject(400, "A use refresh must come from the source of its rule.", actorId);
+                    String through = oneOf(op.path("through"), "refresh period", Set.of("short", "long"), actorId);
+                    boundedInt(op.path("refreshed"), "refreshed uses", 0, 1000000, actorId);
+                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                            : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+                    if (!declaresStep(runRules, run.rule(), "refreshUses", "through", through))
+                        reject(403, "This rule cannot refresh uses.", actorId);
+                    Set<String> periods = "long".equals(through) ? Set.of("shortRest", "rest", "longRest") : Set.of("shortRest", "rest");
+                    ObjectNode sheet = sheets.get(actorId);
+                    // The running source keeps its own use, as v1 skips the acting key and the browser its legacy key.
+                    String own = legacyUsageKey(sourceMetadata.get(key));
+                    if (sheet.get("usage") instanceof ObjectNode usage)
+                        for (String id : dmmt.online.automation.Js.keys(usage))
+                            if (periods.contains(usage.path(id).path("per").asText()) && !id.equals(own)) usage.remove(id);
+                    dmmt.online.automation.SavedAutomationState.resetCounters(sheet, periods, key);
+                    changed.add(actorId);
+                }
+                case "rerollRestDie" -> {
+                    // Task Z2 (v1 restReroll): checked against the stored rest report and applied by the caller.
+                    if (claim != null || posted != null) reject(400, "A rest die reroll is a batch of its own.", actorId);
+                    closed(op, Set.of("type", "source", "message", "die", "expression", "previous", "rolled", "kept"),
+                            Set.of("type", "source", "message", "die", "expression", "previous", "rolled", "kept"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    if (!key.equals(run.source())) reject(400, "A rest die reroll must come from the source of its rule.", actorId);
+                    if (rulesOfSource == null || !declaresEventStep(rulesOfSource.apply(run.source()), run.rule(), "rest.reported", "rerollRestDie"))
+                        reject(403, "This rule cannot reroll a rest die.", actorId);
+                    ObjectNode message = object(op.path("message"), "rest report");
+                    closed(message, Set.of("id", "ts"), Set.of("id", "ts"));
+                    if (!message.path("id").canConvertToLong() || !message.path("ts").canConvertToLong())
+                        reject(400, "Invalid rest report reference.", actorId);
+                    int die = boundedInt(op.path("die"), "rest die", 0, 1000, actorId);
+                    String expression = text(op.path("expression"), "rest die expression", 1, 40);
+                    int previous = boundedInt(op.path("previous"), "rest die value", -1000, 1000000, actorId);
+                    int rolled = boundedInt(op.path("rolled"), "rerolled rest die", -1000, 1000000, actorId);
+                    if (boundedInt(op.path("kept"), "kept rest die", -1000, 1000000, actorId) != Math.max(previous, rolled))
+                        reject(400, "A rest die reroll keeps the higher result.", actorId);
+                    if (!restRerolls.isEmpty()) reject(400, "A batch rerolls one rest die.", actorId);
+                    restRerolls.add(new RestReroll(key, message.path("id").asLong(), message.path("ts").asLong(), die, expression, previous, rolled));
+                }
                 case "startCountdown" -> {
                     // Task I5: a GM countdown of the session, added by the caller with a new ID in the batch's transaction.
                     if (claim != null) reject(400, "A claim cannot start a countdown.", actorId);
@@ -660,7 +714,7 @@ final class AutomationBatch {
         if (label.isBlank()) reject(400, "Workflow label cannot be blank.", actorId);
         return new Result(nextFear, nextFear != fear, changed, stockChanged, reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), inviterGains, List.copyOf(reposted), List.copyOf(countdowns),
-                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps), List.copyOf(ancestries));
+                List.copyOf(hostRolls), List.copyOf(borrowings), List.copyOf(helps), List.copyOf(ancestries), List.copyOf(restRerolls));
     }
 
     /**
@@ -2089,13 +2143,48 @@ final class AutomationBatch {
         return false;
     }
 
+    /** Task Z2: the v1 usage key of a declared source (its legacy key, {@code <prefix>:<name>}), or null for a kind without one. */
+    private static String legacyUsageKey(SourceMeta meta) {
+        if (meta == null) return null;
+        String prefix = switch (meta.kind()) {
+            case "feature", "heritage", "effectFeature" -> "feat:";
+            case "card", "spell", "borrowed" -> "card:";
+            case "item" -> "item:";
+            case "weapon" -> "weapon:";
+            case "armor" -> "armor:";
+            default -> null;
+        };
+        return prefix == null ? null : prefix + meta.name();
+    }
+
+    /** Task Z2: whether the rule {@code ruleId} is a rule on {@code event} that holds a step of {@code type}. */
+    private static boolean declaresEventStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String event, String type) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("event"))
+            if (rule.id().equals(ruleId) && event.equals(rule.node().path("trigger").path("event").asText()) && hasStep(rule.steps(), type))
+                return true;
+        return false;
+    }
+
+    /** Task Z2: {@link #declaresStep(dmmt.online.automation.SourceAutomation.V2, String, String)} whose step's {@code field} is {@code value}. */
+    private static boolean declaresStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type, String field, String value) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+            if (rule.id().equals(ruleId) && hasStep(rule.steps(), type, step -> value.equals(step.path(field).asText(null)))) return true;
+        return false;
+    }
+
     private static boolean hasStep(JsonNode steps, String type) {
+        return hasStep(steps, type, step -> true);
+    }
+
+    private static boolean hasStep(JsonNode steps, String type, java.util.function.Predicate<JsonNode> matches) {
         for (JsonNode step : steps) {
-            if (type.equals(step.path("type").asText())) return true;
+            if (type.equals(step.path("type").asText()) && matches.test(step)) return true;
             for (String nested : List.of("then", "else", "steps"))
-                if (step.path(nested).isArray() && hasStep(step.path(nested), type)) return true;
+                if (step.path(nested).isArray() && hasStep(step.path(nested), type, matches)) return true;
             for (JsonNode outcome : step.path("outcomes"))
-                if (hasStep(outcome.path("steps"), type)) return true;
+                if (hasStep(outcome.path("steps"), type, matches)) return true;
         }
         return false;
     }

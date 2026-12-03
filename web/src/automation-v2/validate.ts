@@ -118,6 +118,8 @@ export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that r
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
 /** Task I6: the core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
 export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
+/** Task Z2: a use refresh (v1 `refreshUses`) runs from an action rule or a rest choice (run by the rest dialog). */
+export const REFRESH_USES_CONTEXT = 'refreshUses requires an action rule or a rest choice';
 /** Task K8: where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
@@ -200,6 +202,9 @@ const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity:
  * locks were released), read by every rest event (`event.rest.start`).
  */
 const REST_START: ValueType = { object: { hp: 'number', stress: 'number', armor: 'number', hope: 'number' } };
+const REST_DIE: ValueType = { object: { index: 'number', expression: 'string', value: 'number' } };
+/** Task Z2: a rest report reroll is offered on the report's dice and rerolls only there. */
+export const REROLL_REST_DIE_CONTEXT = 'rerollRestDie must be directly in a rest.reported rule';
 /** Task RD1: a rest choice or a downtime action rule, the rules that may declare `restConfig` outside a passive rule. */
 export const restRule = (trigger: Trigger | undefined): boolean => trigger?.type === 'event'
   && (REST_EVENTS as readonly string[]).includes(trigger.event)
@@ -211,6 +216,8 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.started': case 'rest.completed': case 'rest.ended':
       return { object: { rest: { object: { kind: 'string', start: REST_START } } } };
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string', ally: 'boolean', start: REST_START } } } };
+    // Task Z2: a die of a posted rest report (its position on the report, dice text and value).
+    case 'rest.reported': return { object: { rest: { object: { kind: 'string', die: REST_DIE } } } };
     // Task L3: a mitigation's consequences also read the HP the damage would have marked without the option (v1
     // `endEffectIfNoHp`); 0 before the damage is resolved and for a negated damage.
     case 'damage.before': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, markedHpWithout: 'number' } } } };
@@ -589,9 +596,13 @@ class Validator {
     }
     if (rule.trigger.type === 'event') {
       const { activation, defaultOn, event } = rule.trigger;
-      if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && !(REST_EVENTS as readonly string[]).includes(event))
+      if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && event !== 'rest.reported'
+          && !(REST_EVENTS as readonly string[]).includes(event))
         reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
           'Activation only applies to damage.before and rest choices');
+      // Task Z2: a rest report's die is rerolled by a button of the report.
+      if (event === 'rest.reported' && (activation !== 'optional' || defaultOn !== undefined))
+        reject(`${path}/trigger/activation`, 'trigger', 'A rest.reported rule is optional, without defaultOn');
       if (event === 'damage.after' && (this.category !== 'domain-cards' || this.effectDepth > 0)) reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
       // Task RD1: the rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
       if ((REST_EVENTS as readonly string[]).includes(event) && activation === 'required')
@@ -918,13 +929,20 @@ class Validator {
     const trigger = context.trigger;
     if (!topLevel || !trigger || trigger.type !== 'passive' && !restRule(trigger)) reject(path, 'context', REST_CONFIG_CONTEXT);
     const allowed = trigger!.type === 'passive' ? ['extraMoves', 'longMovesInShort']
-      : trigger!.type === 'event' ? ['rest', ...trigger!.event === 'rest.started' ? ['extraMoves', 'reroll'] : trigger!.event === 'rest.move' ? ['move', 'bonus'] : []]
+      : trigger!.type === 'event' ? ['rest', ...trigger!.event === 'rest.started' ? ['extraMoves', 'reroll', 'cast'] : trigger!.event === 'rest.move' ? ['move', 'bonus'] : []]
         : ['rest', 'additional', 'afterRefresh', 'table', 'craft', 'forage'];
     for (const field of Object.keys(step)) if (field !== 'type' && !allowed.includes(field))
       reject(`${path}/${field}`, 'context', `A ${trigger!.type === 'passive' ? 'passive rule' : trigger!.type === 'event' ? `${trigger!.event} rule` : 'downtime action'} cannot declare restConfig ${field}`);
     if (step.bonus !== undefined && step.move === undefined) reject(`${path}/bonus`, 'value', 'A rest move bonus requires the move it applies to');
     if ([step.table, step.craft, step.forage].filter(value => value !== undefined).length > 1)
       reject(path, 'value', 'A downtime move has at most one of table, craft and forage');
+    // Task Z2: the action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
+    if (step.cast !== undefined && context.rules) {
+      const target = context.rules.find(item => item.id === step.cast);
+      if (!target) reject(`${path}/cast`, 'reference', `Unknown rule "${step.cast}"`);
+      if (target.trigger.type !== 'action' || (target.trigger.timing ?? 'action') !== 'action')
+        reject(`${path}/cast`, 'reference', `Rule "${step.cast}" must be an action rule with action timing`);
+    }
     if (step.table) {
       this.dice(step.table.dice, `${path}/table/dice`, context);
       if (step.table.repeat) this.dice(step.table.repeat, `${path}/table/repeat`, context);
@@ -1001,6 +1019,9 @@ class Validator {
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
     if (step.type === 'replaceAncestry' && trigger.type !== 'action') reject(path, 'context', REPLACE_ANCESTRY_CONTEXT);
+    if (step.type === 'refreshUses' && trigger.type !== 'action' && !restRule(trigger)) reject(path, 'context', REFRESH_USES_CONTEXT);
+    if (step.type === 'rerollRestDie' && (trigger.type !== 'event' || trigger.event !== 'rest.reported'))
+      reject(path, 'context', REROLL_REST_DIE_CONTEXT);
     if (step.type === 'helpAlly' && trigger.type !== 'action') reject(path, 'context', HELP_ALLY_CONTEXT);
     if (step.type === 'transform' && trigger.type !== 'action') reject(path, 'context', TRANSFORM_CONTEXT);
     if (step.type === 'rollDifficulty' && (trigger.type !== 'roll' || trigger.phase !== 'before'))

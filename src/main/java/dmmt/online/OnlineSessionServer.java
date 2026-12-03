@@ -2908,6 +2908,43 @@ public final class OnlineSessionServer {
             for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
             // Task I6: the ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
             for (AutomationBatch.AncestryChange change : batch.ancestries()) applyAncestryChange(actorId, acting, change);
+            // Task Z2 (v1 restReroll): the rest report die the batch rerolled, applied to the stored report and the resting
+            // character's track in the batch's transaction; v1's report lines follow the run's report.
+            ObjectNode rerolledReport = null;
+            List<String> rerollLines = new ArrayList<>();
+            for (AutomationBatch.RestReroll reroll : batch.restRerolls()) {
+                ObjectNode report;
+                Campaign.Actor recipient;
+                try {
+                    report = restReport(reroll.messageId(), reroll.messageTs());
+                    recipient = restRecipient(report);
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
+                }
+                ObjectNode die;
+                try {
+                    die = restDie(report, reroll.die());
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+                if (die.path("value").asInt() != reroll.previous() || !die.path("expression").asText().equals(reroll.expression()))
+                    throw new AutomationBatch.Rejection(409, "That downtime die changed. Reopen the report and try again.", actorId);
+                ObjectNode recipientSheet = null;
+                if (die.has("resource")) {
+                    recipientSheet = changedSheets.get(recipient.getId());
+                    if (recipientSheet == null) {
+                        recipientSheet = storedSheet(recipient.getId());
+                        changedSheets.put(recipient.getId(), recipientSheet);
+                    }
+                }
+                String feature = request.path("sources").path(reroll.source()).path("name").asText("Feature");
+                try {
+                    rerollLines.addAll(applyRestDieReroll(report, die, reroll.rolled(), recipient, recipientSheet, feature, sourceActor.getName()));
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+                rerolledReport = report;
+            }
             // v1 refuses a claim that changes nothing on the claimant's sheet.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
@@ -2951,6 +2988,7 @@ public final class OnlineSessionServer {
             if (batch.messages() == null) {
                 // Without client reports: one message titled by the label, with the report and roll lines.
                 List<String> reportLines = new ArrayList<>(batch.reports());
+                reportLines.addAll(rerollLines);
                 reportLines.addAll(deathReports);
                 if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
                 messages.add(actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
@@ -2973,6 +3011,7 @@ public final class OnlineSessionServer {
                     }
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
+                    if (i == reports.size() - 1) lines.addAll(rerollLines);
                     ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
                             report.rollSource() == null ? defaultSource : report.rollSource());
                     // Task G2e: a v2 chat follow-up (v1 followUpAction/chatDamage), resolved by the batch through the source's
@@ -2986,6 +3025,7 @@ public final class OnlineSessionServer {
                 // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
                 List<String> unreported = new ArrayList<>();
                 if (reports.isEmpty()) postedLines.forEach(unreported::addAll);
+                if (reports.isEmpty()) unreported.addAll(rerollLines);
                 unreported.addAll(deathReports);
                 if (!unreported.isEmpty()) messages.add(actionMessage(playerId, sender, actorId, label,
                         sourceActor.getName(), unreported, defaultSource));
@@ -3016,7 +3056,7 @@ public final class OnlineSessionServer {
             List<ObjectNode> persisted = new ArrayList<>(messages);
             persisted.addAll(reposted);
             // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
-            ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? null : claim.message();
+            ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? rerolledReport : claim.message();
             if (!batch.countdowns().isEmpty()) {
                 // Task I5: countdowns the batch starts join the session's in the same transaction (v1 Mass Disguise's journal).
                 List<Campaign.Countdown> countdowns = new ArrayList<>(c.getCountdowns());
@@ -3040,6 +3080,7 @@ public final class OnlineSessionServer {
             }
             for (ObjectNode roll : reposted) sessionRolls.add(rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
             if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
+            if (rerolledReport != null) broadcastChatUpdate(rerolledReport);
             if (claim != null) {
                 if ("roll".equals(claim.message().path("type").asText())) broadcastRollUpdate(claim.message());
                 else broadcastChatUpdate(claim.message());
@@ -3868,6 +3909,9 @@ public final class OnlineSessionServer {
             json(ctx, 400, errorBody("Invalid feature request."));
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
+        } catch (AutomationBatch.Rejection e) {
+            // Task Z2: a rest's operations on other characters are checked as a batch's (a stale copy answers 409).
+            json(ctx, e.status(), errorBody(e.getMessage()));
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not save the feature action."));
         }
@@ -4611,6 +4655,8 @@ public final class OnlineSessionServer {
         changed.put(actor.getId(), next);
         List<String> report = new ArrayList<>();
         report.add(request.path("report").asText("Completed rest."));
+        // Task Z2: the operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
+        if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
             JsonNode automation = v1Automation(key, card.path("name").asText(), card.path("automation"));
@@ -4682,6 +4728,108 @@ public final class OnlineSessionServer {
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
         for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
+    }
+
+    private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
+
+    /**
+     * Task Z2 (cross-actor rest operations): the operations the rest's v2 rules staged on other characters ({@code result.allies}:
+     * per rule run its source, rule and operations, as the runtime records them), applied to those characters' saved sheets in the
+     * rest's transaction through {@link AutomationBatch}, which refuses a change staged from a stale copy (409). Each run's rule must be
+     * a rest rule (a rule on a rest event, or a downtime action) of a source of the resting character that declares the step with a
+     * {@code target}; an operation on the resting character itself is refused (the rest's own changes are in its sheet). v1's
+     * Overflowing armor ({@code overflowHope}) of a character whose Armor Slots a rule cleared beyond the marked ones gives its Hope,
+     * as v1's host gave it for Armorer.
+     */
+    private void applyRestAllies(Campaign.Actor actor, ObjectNode before, ObjectNode next, JsonNode allies, Map<String, ObjectNode> changed,
+                                 List<String> report) throws IOException {
+        String actorId = actor.getId();
+        if (!allies.isArray() || allies.isEmpty() || allies.size() > AutomationBatch.MAX_RUNS)
+            throw new AutomationBatch.Rejection(400, "Invalid rest operations on other characters.", actorId);
+        ArrayNode operations = MAPPER.createArrayNode();
+        ArrayNode runs = MAPPER.createArrayNode();
+        ObjectNode sources = MAPPER.createObjectNode();
+        JsonNode saved = next.path("automationState").path("sources");
+        for (JsonNode run : allies) {
+            String key = run.path("source").asText("");
+            String ruleId = run.path("rule").asText("");
+            String name = run.path("name").asText("");
+            JsonNode ops = run.path("operations");
+            if (key.isBlank() || ruleId.isBlank() || !ops.isArray() || ops.isEmpty())
+                throw new AutomationBatch.Rejection(400, "Invalid rest operations on other characters.", actorId);
+            SourceAutomation.V2 rules = batchSourceRules(before, key, name);
+            JsonNode rule = null;
+            if (rules != null)
+                for (SourceAutomation.Rule candidate : rules.rules()) {
+                    JsonNode trigger = candidate.node().path("trigger");
+                    boolean restRule = "event".equals(trigger.path("type").asText()) && REST_EVENTS.contains(trigger.path("event").asText())
+                            || "action".equals(trigger.path("type").asText()) && "downtime".equals(trigger.path("timing").asText());
+                    if (candidate.id().equals(ruleId) && restRule) rule = candidate.node();
+                }
+            if (rule == null) throw new AutomationBatch.Rejection(403, "This rule cannot change other characters during a rest.", actorId);
+            for (JsonNode op : ops) {
+                String type = op.path("type").asText("");
+                String target = "change".equals(type) ? op.path("resource").path("resource").path("actor").asText("") : op.path("holder").asText("");
+                boolean declared = "change".equals(type) ? targetedStep(rule.path("steps"), "change")
+                        : ("applyEffect".equals(type) || "removeEffect".equals(type)) && targetedStep(rule.path("steps"), "applyEffect");
+                if (!declared) throw new AutomationBatch.Rejection(403, "This rule cannot change other characters that way during a rest.", actorId);
+                if (target.isBlank() || target.equals(actorId) || target.startsWith("entity:"))
+                    throw new AutomationBatch.Rejection(400, "A rest's own changes are in its sheet; its operations act on other characters only.", actorId);
+                operations.add(op);
+            }
+            String label = run.path("label").asText(ruleId).strip();
+            runs.addObject().put("source", key).put("rule", ruleId).put("operations", ops.size())
+                    .put("label", label.isEmpty() ? ruleId : label.substring(0, Math.min(240, label.length())));
+            if (!sources.has(key)) {
+                ObjectNode declaration = sources.putObject(key);
+                declaration.set("expected", saved.has(key) ? saved.get(key).deepCopy() : MAPPER.nullNode());
+                declaration.put("kind", run.path("kind").asText("")).put("name", name);
+            }
+        }
+        ObjectNode batch = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId);
+        String first = runs.get(0).path("source").asText();
+        batch.putObject("source").put("key", first).put("name", sources.path(first).path("name").asText());
+        batch.put("rule", runs.get(0).path("rule").asText());
+        batch.set("sources", sources);
+        batch.set("operations", operations);
+        batch.set("runs", runs);
+        batch.putArray("reports");
+        Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        sheets.put(actorId, next);
+        for (String targetId : automationBatchTargetIds(batch)) {
+            if (sheets.containsKey(targetId)) continue;
+            Campaign.Actor target = campaign.actor(targetId);
+            if (target == null || target.isDisabled() || !hasPlayerSheet(target))
+                throw new AutomationBatch.Rejection(403, "Choose an active character with a saved sheet.", actorId);
+            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : storedSheet(targetId));
+        }
+        AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign.getFear(), null,
+                CharacterSheetRules.disabledActors(campaign), (card, spell) -> false,
+                key -> batchSourceRules(next, key, sources.path(key).path("name").asText("")));
+        for (var entry : sheets.entrySet())
+            if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
+        // Task Z4: the batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).
+        report.addAll(result.reports());
+        for (JsonNode op : operations) {
+            JsonNode ref = op.path("resource").path("resource");
+            if (!"change".equals(op.path("type").asText()) || !"armor".equals(ref.path("track").asText()) || !"clear".equals(op.path("operation").asText()))
+                continue;
+            ObjectNode sheet = sheets.get(ref.path("actor").asText());
+            // v1 Overflowing armor (overflowHope) of an ally, as v1's host gave it for Armorer; a v2 armor was handled by the batch.
+            if (SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) continue;
+            Campaign.Actor target = campaign.actor(ref.path("actor").asText());
+            armorOverflowHope(sheet, op.path("requested").asInt(), op.path("amount").asInt(), (target == null ? "" : target.getName()) + ": ", report);
+        }
+    }
+
+    /** Task Z2: whether {@code steps} (nested ones included) hold a step of {@code type} with a {@code target}. */
+    private static boolean targetedStep(JsonNode steps, String type) {
+        for (JsonNode step : steps) {
+            if (type.equals(step.path("type").asText()) && step.has("target")) return true;
+            for (String nested : List.of("then", "else", "steps"))
+                if (step.path(nested).isArray() && targetedStep(step.path(nested), type)) return true;
+        }
+        return false;
     }
 
     /**
@@ -5531,57 +5679,65 @@ public final class OnlineSessionServer {
         deliver(report, null, false);
     }
 
-    private void rerollRestDie(JsonNode request, Campaign.Actor sourceActor, JsonNode source,
-                               ObjectNode sourceSheet, String key, JsonNode automation) throws IOException {
-        String featureName = source.path("name").asText("Feature");
-        JsonNode ref = request.path("roll");
-        if (!sessionRolls.contains(rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
-            throw new IllegalArgumentException("That rest is not from this hosting session.");
-        JsonNode entry = store.historyEntry(campaign.getId(), ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
+    /** A public short-rest report of this hosting session (the report a rest die reroll edits), from the stored history. */
+    private ObjectNode restReport(long id, long ts) throws IOException {
+        if (!sessionRolls.contains(rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
+        JsonNode entry = store.historyEntry(campaign.getId(), id, ts);
         ObjectNode message = entry instanceof ObjectNode object && "chat".equals(entry.path("type").asText()) ? object : null;
         if (message == null || !message.path("text").asText().startsWith("SHORT REST\n") || message.has("toId"))
             throw new IllegalArgumentException("Choose a public short-rest report.");
-        JsonNode index = request.path("restDie");
-        if (!index.isInt() || index.asInt() < 0 || !(message.path("restDice").path(index.asInt()) instanceof ObjectNode die))
+        return message;
+    }
+
+    /** A die of a rest report that was not rerolled yet. */
+    private static ObjectNode restDie(ObjectNode message, int index) {
+        if (index < 0 || !(message.path("restDice").path(index) instanceof ObjectNode die))
             throw new IllegalArgumentException("Choose a downtime die on that report.");
         if (die.path("used").asBoolean()) throw new IllegalArgumentException("That downtime die was already rerolled.");
+        return die;
+    }
+
+    /** The resting character of a rest report. */
+    private Campaign.Actor restRecipient(ObjectNode message) {
         Campaign.Actor recipient = campaign.actor(message.path("actorId").asText());
         if (recipient == null || recipient.isDisabled()) throw new IllegalArgumentException("The resting character is disabled or no longer exists.");
-        useFeatureLimit(sourceSheet, key, automation.path("uses"));
+        return recipient;
+    }
+
+    /**
+     * Applies a rerolled rest die (v1 {@code restReroll}, and task Z2's {@code rerollRestDie}): the higher of its value and
+     * {@code rolled} is kept, the recipient's track the die cleared ({@code recipientSheet}, when it has a resource) clears what the
+     * kept value adds within the die's recovery and the recoverable track, the report's line shows both results and who rerolled, and
+     * the die is marked used. Returns v1's action report lines.
+     */
+    private static List<String> applyRestDieReroll(ObjectNode message, ObjectNode die, int rolled, Campaign.Actor recipient,
+                                                   ObjectNode recipientSheet, String featureName, String rollerName) {
         int previous = die.path("value").asInt();
-        int rolled = DiceRoller.roll(die.path("expression").asText(), config.maxDice(), diceRandom).total();
         int kept = Math.max(previous, rolled);
         int improvement = kept - previous;
         String[] lines = message.path("text").asText().split("\n", -1);
         int line = die.path("line").asInt() + 2;
         if (line >= lines.length) throw new IllegalArgumentException("That downtime die is not visible on the report.");
-        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
-        changed.put(sourceActor.getId(), sourceSheet);
         int applied = improvement;
         if (die.has("resource")) {
-            ObjectNode sheet = recipient.equals(sourceActor) ? sourceSheet : storedSheet(recipient.getId());
-            ObjectNode track = requireTrack(sheet, die.path("resource").asText());
+            ObjectNode track = requireTrack(recipientSheet, die.path("resource").asText());
             int recoverable = "hp".equals(die.path("resource").asText())
-                    ? DeathMoves.recoverableHp(sheet) : Math.max(0, track.path("on").asInt());
+                    ? DeathMoves.recoverableHp(recipientSheet) : Math.max(0, track.path("on").asInt());
             applied = Math.min(improvement, Math.min(die.path("recovery").asInt(0), recoverable));
             track.put("on", track.path("on").asInt() - applied);
             die.put("recovery", Math.max(0, die.path("recovery").asInt() - applied));
             int beforeClear = die.path("cleared").asInt();
             lines[line] = lines[line].replaceFirst("(clears|cleared) " + beforeClear + "\\b", "$1 " + (beforeClear + applied));
             die.put("cleared", beforeClear + applied);
-            changed.put(recipient.getId(), sheet);
         } else if (improvement > 0) {
             var clears = java.util.regex.Pattern.compile("clears (\\d+)").matcher(lines[line]);
             if (clears.find()) lines[line] = clears.replaceFirst("clears " + (Integer.parseInt(clears.group(1)) + improvement));
         }
         lines[line] = lines[line].replaceFirst(java.util.regex.Pattern.quote(die.path("expression").asText() + " = " + previous) + "(?![\\d/])",
                 java.util.regex.Matcher.quoteReplacement(die.path("expression").asText() + " = " + previous + "/" + rolled + ", kept " + kept));
-        lines[line] += " (" + featureName + ": " + sourceActor.getName() + ")";
+        lines[line] += " (" + featureName + ": " + rollerName + ")";
         die.put("value", kept).put("used", true);
         message.put("text", String.join("\n", lines));
-        commitFeatureSheets(changed, message);
-        changed.forEach((id, sheet) -> sendFeatureState(campaign.actor(id), sheet));
-        broadcastChatUpdate(message);
         List<String> report = new ArrayList<>();
         report.add("Rerolled " + recipient.getName() + "'s downtime die (" + die.path("expression").asText()
                 + "): " + previous + " → " + rolled + "; kept " + kept + ".");
@@ -5596,6 +5752,29 @@ public final class OnlineSessionServer {
         } else if (improvement == 0) {
             report.add("No improvement; kept the original result.");
         }
+        return report;
+    }
+
+    private void rerollRestDie(JsonNode request, Campaign.Actor sourceActor, JsonNode source,
+                               ObjectNode sourceSheet, String key, JsonNode automation) throws IOException {
+        String featureName = source.path("name").asText("Feature");
+        JsonNode ref = request.path("roll");
+        ObjectNode message = restReport(ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
+        JsonNode index = request.path("restDie");
+        if (!index.isInt()) throw new IllegalArgumentException("Choose a downtime die on that report.");
+        ObjectNode die = restDie(message, index.asInt());
+        Campaign.Actor recipient = restRecipient(message);
+        useFeatureLimit(sourceSheet, key, automation.path("uses"));
+        int previous = die.path("value").asInt();
+        int rolled = DiceRoller.roll(die.path("expression").asText(), config.maxDice(), diceRandom).total();
+        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
+        changed.put(sourceActor.getId(), sourceSheet);
+        ObjectNode recipientSheet = !die.has("resource") ? null : recipient.equals(sourceActor) ? sourceSheet : storedSheet(recipient.getId());
+        if (recipientSheet != null) changed.put(recipient.getId(), recipientSheet);
+        List<String> report = applyRestDieReroll(message, die, rolled, recipient, recipientSheet, featureName, sourceActor.getName());
+        commitFeatureSheets(changed, message);
+        changed.forEach((id, sheet) -> sendFeatureState(campaign.actor(id), sheet));
+        broadcastChatUpdate(message);
         report = configuredLines(automation, report, textVars(sourceActor, source, "Reroll downtime die"));
         publishActionReport(sourceActor, source, configuredTitle(automation, actionReportTitle(sourceSheet, source, "Reroll downtime die"),
                 textVars(sourceActor, source, "Reroll downtime die")), report, null);

@@ -240,7 +240,7 @@
             "required": ["event"], "additionalProperties": false,
             "properties": {
               "type": { "const": "event" },
-              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed", "entities.summoned", "rest.ended", "armor.cleared"] },
+              "event": { "enum": ["source.acquired", "source.removed", "character.created", "character.leveled", "rest.started", "rest.move", "rest.completed", "scene.ended", "session.started", "damage.before", "damage.after", "damage.dealt", "hp.marked", "action.used", "attack.made", "effect.applied", "effect.expired", "effect.removed", "entities.summoned", "rest.ended", "armor.cleared", "rest.reported"] },
               "activation": { "enum": ["automatic", "optional", "required"] }, "defaultOn": { "type": "boolean" }
             }
           }
@@ -363,7 +363,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -422,6 +422,8 @@
         { "if": { "properties": { "type": { "const": "borrowCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/borrowCardStep" } },
         { "if": { "properties": { "type": { "const": "moveCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/moveCardStep" } },
         { "if": { "properties": { "type": { "const": "replaceAncestry" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/replaceAncestryStep" } },
+        { "if": { "properties": { "type": { "const": "refreshUses" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/refreshUsesStep" } },
+        { "if": { "properties": { "type": { "const": "rerollRestDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/rerollRestDieStep" } },
         { "if": { "properties": { "type": { "const": "helpAlly" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpAllyStep" } },
         { "if": { "properties": { "type": { "const": "helpDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpDieStep" } },
         { "if": { "properties": { "type": { "const": "helpExperiences" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpExperiencesStep" } },
@@ -702,7 +704,8 @@
     "restConfigStep": {
       "type": "object", "required": ["type"], "additionalProperties": false,
       "anyOf": [{ "required": ["extraMoves"] }, { "required": ["longMovesInShort"] }, { "required": ["rest"] }, { "required": ["move"] }, { "required": ["reroll"] },
-        { "required": ["additional"] }, { "required": ["afterRefresh"] }, { "required": ["table"] }, { "required": ["craft"] }, { "required": ["forage"] }],
+        { "required": ["additional"] }, { "required": ["afterRefresh"] }, { "required": ["table"] }, { "required": ["craft"] }, { "required": ["cast"] },
+        { "required": ["forage"] }],
       "properties": {
         "type": { "const": "restConfig" }, "extraMoves": { "type": "integer", "minimum": 0, "maximum": 16 }, "longMovesInShort": { "type": "boolean" },
         "rest": { "enum": ["short", "long"] }, "move": { "type": "string", "minLength": 1, "maxLength": 300 },
@@ -714,7 +717,7 @@
             "outcomes": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/label" } }
           }
         },
-        "craft": { "$ref": "#/$defs/id" }, "forage": { "const": true }
+        "craft": { "$ref": "#/$defs/id" }, "forage": { "const": true }, "cast": { "$ref": "#/$defs/id" }
       }
     },
     "deathMoveStep": {
@@ -1058,6 +1061,14 @@
       "properties": { "type": { "const": "replaceAncestry" },
         "ancestry": { "anyOf": [{ "$ref": "#/$defs/label" }, { "$ref": "#/$defs/expression" }] },
         "feature": { "anyOf": [{ "$ref": "#/$defs/label" }, { "$ref": "#/$defs/expression" }] } }
+    },
+    "refreshUsesStep": {
+      "type": "object", "required": ["type", "through"], "additionalProperties": false,
+      "properties": { "type": { "const": "refreshUses" }, "through": { "enum": ["short", "long"] } }
+    },
+    "rerollRestDieStep": {
+      "type": "object", "required": ["type", "keep"], "additionalProperties": false,
+      "properties": { "type": { "const": "rerollRestDie" }, "keep": { "const": "higher" } }
     },
     "reportStep": {
       "type": "object", "required": ["type", "text"], "additionalProperties": false,

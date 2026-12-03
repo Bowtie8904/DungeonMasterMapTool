@@ -458,6 +458,32 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
           controls.push(actionPreview(button, rollSourceFor(sheet.character, key)));
         });
       }
+      // Task Z2: a v2 source's rest.reported rule (v1 restReroll) offers each die of the report the same way, while it is usable.
+      for (const [index, die] of m.restDice!.entries()) {
+        if (die.used) continue;
+        for (const reroll of await sheet.bus.v2RestRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
+          if (reroll.blocker) continue;
+          const resource = die.resource === 'hp' ? 'HP' : die.resource === 'stress' ? 'Stress' : die.resource === 'armor' ? 'Armor' : undefined;
+          const button = el('button', { type: 'button', class: 'small' }, `${reroll.name}: reroll ${resource ?? `die ${index + 1}`} ${die.expression}`);
+          button.disabled = claiming;
+          button.addEventListener('click', async () => {
+            if (claiming) return;
+            claiming = true;
+            buttons.forEach(b => { b.disabled = true; });
+            try {
+              await sheet.save.flush?.();
+              const message = await reroll.run();
+              if (message) host.toast(message);
+            } catch (e) { host.toast((e as Error).message); }
+            finally {
+              claiming = false;
+              await paint();
+            }
+          });
+          buttons.push(button);
+          controls.push(button);
+        }
+      }
     }
     box.replaceChildren(...controls);
     box.hidden = !buttons.length;

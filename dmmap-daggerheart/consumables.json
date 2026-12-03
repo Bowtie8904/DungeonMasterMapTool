@@ -9774,17 +9774,29 @@
    "rarity": "Rare",
    "text": "You can drink this tea to refresh your features as if you had taken a long rest.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "drink",
+      "id": "action-drink",
       "label": "Drink: refresh features",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "refreshUses",
+        "through": "long"
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Drink: refresh features",
        "chatButton": "Drink: refresh features",
        "roll": "Drink: refresh features",
        "reportTitle": "{source} - Drink: refresh features"
-      },
-      "refreshUses": "long"
+      }
      }
     ]
    }

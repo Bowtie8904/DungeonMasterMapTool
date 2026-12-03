@@ -320,6 +320,8 @@ class SourceConverter {
       'unarmoredBase', 'conditionalDamageRewards',
       // Task RD1.
       'rest',
+      // Task Z2.
+      'restReroll',
       // Task RD5.
       'creation', 'ignoreWeaponBurden',
       // Task RD3.
@@ -616,6 +618,11 @@ class SourceConverter {
       this.limit(input.uses, `${path}/uses`, 'source');
       this.sourceLimit = true;
     }
+    // Task Z2 (v1 restReroll): a button on each die of a posted short-rest report, for every character holding the source while it
+    // has a use left (v1's host spends it, rerolls the die and keeps the higher result): an optional rest.reported rule.
+    if (input.restReroll !== undefined && flag(input.restReroll, `${path}/restReroll`))
+      result.rules.push({ id: 'rest-reroll', label: 'Reroll downtime die', trigger: { type: 'event', event: 'rest.reported', activation: 'optional' },
+        steps: [...input.uses !== undefined ? [{ type: 'use', counter: 'source' } as Step] : [], { type: 'rerollRestDie', keep: 'higher' }] });
     if (input.deathMove !== undefined) {
       const declaration = this.deathMoveDeclaration(input, `${path}/deathMove`);
       if (declaration) result.rules.push(declaration);
@@ -2025,7 +2032,7 @@ class SourceConverter {
     const input = object(value, path, ['name', 'kind', 'until', 'text', 'modifiers', 'resources',
       'rollOptions', 'rollTriggers', 'actions', 'damage', 'disadvantageDie', 'counter', 'unique', 'die', 'damageTypeChoice',
       'blocksMovement', 'surgeResource', 'group', 'deathrun', 'witchGrant', 'beastform', 'weapon', 'features', 'mitigation', 'exclusiveSource',
-      'requiresSourceEffect', 'lifeWard', 'lockedHp', 'linkedTokenResource', ...LIFECYCLE_FIELDS]);
+      'requiresSourceEffect', 'lifeWard', 'lockedHp', 'linkedTokenResource', 'rest', 'consumeLongRestMove', ...LIFECYCLE_FIELDS]);
     const name = text(input.name, `${path}/name`);
     // Task RD4: a Life Ward (v1 `lifeWard`), which v1's host gives only from its Life Ward source's targeted action.
     const ward = input.lifeWard !== undefined && flag(input.lifeWard, `${path}/lifeWard`);
@@ -2065,7 +2072,14 @@ class SourceConverter {
         reject(`${path}/lockedHp`, 'v1-ambiguous', 'v1 releases locked HP only at a rest and only from an effect that lasts until "rest"; set until to "rest"');
       effect.lockedHp = locked;
     }
+    // Task Z2: v1's rest drops an effect with consumeLongRestMove once a short rest takes a long-rest move; an effect that lasts until
+    // "rest" ends at that rest anyway (v1's applyRest, the rest's own expiry), so the field changes nothing there. Elsewhere it would
+    // end the effect earlier than its duration, which no v2 end expresses.
+    if (input.consumeLongRestMove !== undefined && flag(input.consumeLongRestMove, `${path}/consumeLongRestMove`) && effect.duration !== 'rest')
+      reject(`${path}/consumeLongRestMove`, 'v1-ambiguous', 'v1 drops the effect at the rest that takes the long-rest move; only an effect that lasts until "rest" (which that rest ends) converts');
     const automation: LegacyObject = {};
+    // Task Z2: v1 reads an effect's `rest` as a source's `Automation.rest` (rest.ts sources): the held instance's rules carry it.
+    if (input.rest !== undefined) automation.rest = input.rest;
     // Task G3a: effect-owned resources share the character pool of their ID, as every v1 resource does.
     // Task L2c: the effect's mitigation options (v1 `EffectDef.mitigation`) become its own damage.before rules, which the damage
     // dialog reads from the held instance's automation (availableMitigations), as v1 read the instance's `mitigation`.
@@ -3049,8 +3063,22 @@ class SourceConverter {
    */
   private restModifier(value: unknown, path: string, index: number): Rule {
     const input = object(value, path, ['repairAllies', 'move', 'rest', 'target', 'bonus', 'steps', 'note']);
-    if (input.repairAllies !== undefined && numeric(input.repairAllies, `${path}/repairAllies`) > 0)
-      reject(`${path}/repairAllies`, 'v1-rest-ally', 'v1\'s host clears Armor Slots of every other active character when a rest move is taken; a v2 rest run changes only the resting character (a rest request with cross-actor operations is the proposed extension)');
+    const repair = input.repairAllies === undefined ? 0 : numeric(input.repairAllies, `${path}/repairAllies`);
+    if (repair > 0) {
+      // Task Z2: v1's host clears up to `repairAllies` Armor Slots of every other active character with a sheet when the resting
+      // character takes the move (not aimed at an ally); the rest request carries those operations (cross-actor rest operations).
+      if (!Number.isInteger(repair) || repair > 100) reject(`${path}/repairAllies`, 'v1-bounds', 'repairAllies must be a whole number from 1 to 100');
+      for (const key of ['target', 'bonus', 'steps', 'note'])
+        if (input[key] !== undefined)
+          reject(pointer(path, key), 'v1-ambiguous', `v1's host repairs the allies' armor apart from the modifier's ${key}, which its browser applies under another gate; keep ${key} in another modifier`);
+      const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig', move: text(input.move, `${path}/move`) };
+      if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
+      return { id: `rest-modifier-${index}`, label: 'Rest move benefit', trigger: { type: 'event', event: 'rest.move', activation: 'automatic' },
+        condition: formula('!event.rest.ally'), steps: [config,
+          { type: 'selectTargets', prompt: 'Every other character', all: true, from: 'allActors', includeSelf: false, min: 0, max: 100, as: 'allies' },
+          { type: 'forEach', collection: formula('results.allies'), item: 'ally', maxIterations: 100, steps: [
+            { type: 'change', resource: { track: 'armor' }, operation: 'clear', amount: repair, target: formula('locals.ally') }] }] };
+    }
     if (input.note !== undefined)
       reject(`${path}/note`, 'v1-ambiguous', 'v1 prints a modifier\'s note as a line of its own beside the line of its steps; a v2 rest rule reports one line');
     const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig', move: text(input.move, `${path}/move`) };
@@ -3075,16 +3103,16 @@ class SourceConverter {
       // Task RD2: gates, item use and the fields with a named blocker.
       'minHope', 'consumeItem', 'keepItem', 'usesSource', 'requiresResource', 'resourceEmpty', 'requiresEffect', 'excludesEffect',
       'requiresFeature', 'excludesFeature', 'minimumHope', 'requiresZeroHope', 'loadoutDomain', 'weaponRange', 'weaponRanges',
-      'chooseAlly', 'castBeforeRest', 'ancestryChoice']);
+      'chooseAlly', 'castBeforeRest', 'ancestryChoice', 'hostOwned', 'refreshUses']);
     // Task I6: only a downtime action's move and the sheet button read an ancestry choice; v1's rest ignores a benefit's (inert).
     if (input.ancestryChoice !== undefined)
       reject(`${path}/ancestryChoice`, 'v1-ambiguous', 'v1\'s rest neither offers nor runs the ancestry choice of a rest benefit; remove it');
-    // Task RD2: the host pays and grants an ally's benefit, and casts a spell before the rest, in v1's rest request; neither fits the
-    // rest's run on the resting character's own sheet (named blockers, proposed extensions in docs/AUTOMATION_V2_SCHEMA.md).
-    if (input.chooseAlly !== undefined && flag(input.chooseAlly, `${path}/chooseAlly`))
-      reject(`${path}/chooseAlly`, 'v1-rest-ally', 'v1\'s host pays this benefit and grants its effect to the chosen ally in the rest request; a v2 rest run changes only the resting character (a rest request with cross-actor operations is the proposed extension)');
-    if (input.castBeforeRest !== undefined)
-      reject(`${path}/castBeforeRest`, 'v1-rest-cast', 'v1\'s rest dialog casts a host action of the source before the rest resolves; a v2 rest run has no such pre-rest host call (a rest-started host action request is the proposed extension)');
+    // Task Z2: the host pays and grants an ally's benefit in v1's rest request (a cross-actor rest choice), and v1's dialog casts a
+    // host action before the rest (a pre-rest cast).
+    if (input.chooseAlly !== undefined && flag(input.chooseAlly, `${path}/chooseAlly`)) return this.allyRestBenefit(input, path);
+    if (input.hostOwned !== undefined)
+      reject(`${path}/hostOwned`, 'v1-ambiguous', 'v1\'s rest reads hostOwned only beside chooseAlly (its host grants the benefit); remove it');
+    if (input.castBeforeRest !== undefined) return this.castRestBenefit(input, path);
     const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig' };
     if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
     const extraMoves = input.extraMoves === undefined ? 0 : numeric(input.extraMoves, `${path}/extraMoves`);
@@ -3124,7 +3152,7 @@ class SourceConverter {
         usesSource: input.usesSource, requiresResource: input.requiresResource, resourceEmpty: input.resourceEmpty,
         requiresEffect: input.requiresEffect, excludesEffect: input.excludesEffect, requiresFeature: input.requiresFeature,
         excludesFeature: input.excludesFeature, minimumHope: input.minimumHope, requiresZeroHope: input.requiresZeroHope,
-        loadoutDomain: input.loadoutDomain, weaponRange: input.weaponRange, weaponRanges: input.weaponRanges })
+        loadoutDomain: input.loadoutDomain, weaponRange: input.weaponRange, weaponRanges: input.weaponRanges, refreshUses: input.refreshUses })
         .filter(([, item]) => item !== undefined)), path, 'action');
     } finally { this.restPath = undefined; }
     const legacyId = identifier(input.id, `${path}/id`);
@@ -3161,6 +3189,70 @@ class SourceConverter {
     if (condition === 'noRecovery')
       rule.condition = formula('actor.tracks.hp.marked == event.rest.start.hp && actor.tracks.stress.marked == event.rest.start.stress');
     return rule;
+  }
+
+  /**
+   * Task Z2: a v1 rest benefit with `chooseAlly` (Recovery). v1's browser rest skips it and its host, in the rest request, pays the
+   * benefit's cost from the resting character and applies its steps to the ally the dialog chose (`applyFeatureSteps`, host
+   * stacking), only in a short rest. v2: an optional `rest.completed` choice that pays the cost, asks for one other character with a
+   * sheet (`selectTargets`, answered in the rest dialog) and runs the steps on it; the rest request carries those operations, which
+   * the host applies to the ally's saved sheet in the rest's transaction ("Cross-actor rest operations" in the schema reference).
+   */
+  private allyRestBenefit(input: LegacyObject, path: string): Rule {
+    for (const key of Object.keys(input))
+      if (!['id', 'label', 'texts', 'rest', 'defaultOn', 'cost', 'steps', 'chooseAlly', 'hostOwned'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1's host grants an ally benefit with its cost and steps only and ignores ${key}; remove it`);
+    if (input.hostOwned !== undefined) flag(input.hostOwned, `${path}/hostOwned`);
+    if (input.rest !== 'short')
+      reject(`${path}/rest`, 'v1-ambiguous', 'v1\'s host refuses an ally benefit in a long rest; offer it in short rests (rest "short")');
+    const defaultOn = input.defaultOn !== undefined && flag(input.defaultOn, `${path}/defaultOn`);
+    const legacyId = identifier(input.id, `${path}/id`);
+    const id = `rest-${legacyId}`;
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate rest benefit ID "${legacyId}"`);
+    this.ids.add(id);
+    const body = this.action(Object.fromEntries(Object.entries({ id: input.id, label: input.label, texts: input.texts, cost: input.cost })
+      .filter(([, item]) => item !== undefined)), path, 'action');
+    const hostRun = this.hostRun;
+    this.hostRun = true;
+    let steps: Step[];
+    try { steps = input.steps === undefined ? [] : this.steps(input.steps, `${path}/steps`); } finally { this.hostRun = hostRun; }
+    if (!steps.length) reject(path, 'v1-ambiguous', 'v1\'s host gives the ally nothing without steps; remove the benefit');
+    return { ...body, id, trigger: { type: 'event', event: 'rest.completed', activation: 'optional', ...defaultOn && { defaultOn: true } },
+      steps: [{ type: 'restConfig', rest: 'short' }, ...body.steps,
+        { type: 'selectTargets', prompt: 'Choose an ally', from: 'allActors', includeSelf: false, min: 1, max: 1, as: 'allies' },
+        { type: 'forEach', collection: formula('results.allies'), item: 'ally', maxIterations: 1,
+          steps: this.retarget(steps, formula('locals.ally'), `${path}/steps`) }] };
+  }
+
+  /**
+   * Task Z2: a v1 rest benefit with `castBeforeRest` (Safe Haven). While it is on, v1's dialog runs the source's action through its
+   * host before the rest, requires the effect the benefit excludes to be held then, and resolves the rest without the benefit (the
+   * effect it excludes now hides it; the effect's own rest declaration gives the slot). v2: an optional `rest.started` choice whose
+   * `restConfig.cast` names the action rule the dialog runs and commits first; its `extraMoves`, cost and gate only shape the dialog
+   * before the cast, as v1's.
+   */
+  private castRestBenefit(input: LegacyObject, path: string): Rule {
+    for (const key of Object.keys(input))
+      if (!['id', 'label', 'texts', 'rest', 'defaultOn', 'cost', 'extraMoves', 'castBeforeRest', 'excludesEffect'].includes(key))
+        reject(pointer(path, key), 'v1-ambiguous', `v1's dialog casts this benefit's action instead of applying the benefit and ignores ${key}; remove it`);
+    if (input.excludesEffect === undefined)
+      reject(`${path}/castBeforeRest`, 'v1-ambiguous', 'v1\'s dialog refuses the rest unless the cast grants the effect the benefit excludes; add excludesEffect');
+    const config: Extract<Step, { type: 'restConfig' }> = { type: 'restConfig', cast: `action-${identifier(input.castBeforeRest, `${path}/castBeforeRest`)}` };
+    if (input.rest !== undefined) config.rest = oneOf(input.rest, ['short', 'long'], `${path}/rest`);
+    if (input.extraMoves !== undefined) {
+      const moves = numeric(input.extraMoves, `${path}/extraMoves`);
+      if (!Number.isInteger(moves) || moves < 0 || moves > 16) reject(`${path}/extraMoves`, 'v1-bounds', 'extraMoves must be a whole number from 0 to 16');
+      if (moves > 0) config.extraMoves = moves;
+    }
+    const defaultOn = input.defaultOn !== undefined && flag(input.defaultOn, `${path}/defaultOn`);
+    const legacyId = identifier(input.id, `${path}/id`);
+    const id = `rest-${legacyId}`;
+    if (this.ids.has(id)) reject(`${path}/id`, 'v1-ambiguous', `Duplicate rest benefit ID "${legacyId}"`);
+    this.ids.add(id);
+    const body = this.action(Object.fromEntries(Object.entries({ id: input.id, label: input.label, texts: input.texts, cost: input.cost,
+      excludesEffect: input.excludesEffect }).filter(([, item]) => item !== undefined)), path, 'action');
+    return { ...body, id, trigger: { type: 'event', event: 'rest.started', activation: 'optional', ...defaultOn && { defaultOn: true } },
+      steps: [config, ...body.steps] };
   }
 
   /** Task K9: v1 `Automation.lunarPhases`: each entry's faces (1 to 6, each face once) and the effect a die of those faces gives. */
@@ -3304,7 +3396,9 @@ class SourceConverter {
       // Task RD4: the Doomsday Potion's rolls.
       'doomsday',
       // Task Z3: roll the source's dice pool.
-      'rollDicePool']
+      'rollDicePool',
+      // Task Z2: limited uses refreshed as if after a rest.
+      'refreshUses']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -3939,6 +4033,13 @@ class SourceConverter {
     if (input.check !== undefined) {
       if (kind === 'option') this.checkSpec(input.check, `${path}/check`);
       else actionSteps = this.check(input, path, kind, actionSteps, legacyId);
+    }
+    // Task Z2: v1's runAction refreshes the other sources' uses after its cost, uses and table roll and before its steps.
+    if (kind === 'action' && input.refreshUses !== undefined) {
+      const through = oneOf(input.refreshUses, ['short', 'long'], `${path}/refreshUses`);
+      if (input.table !== undefined || input.doomsday !== undefined)
+        reject(`${path}/refreshUses`, 'v1-ambiguous', 'v1 refreshes uses between the table roll and its outcome steps; keep refreshUses without a table or doomsday');
+      rule.steps.push({ type: 'refreshUses', through });
     }
     if (kind !== 'trigger' && input.table !== undefined)
       rule.steps.push(this.table(input.table, `${path}/table`, actionSteps, selectedAmount));
