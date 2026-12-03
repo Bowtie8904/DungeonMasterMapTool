@@ -38,7 +38,8 @@ function catalog(): CatalogObject {
       { id: 'warded', name: 'Warded Potion', variantOf: 'potion', // An effect preserved by a mitigation (task L2c's effect options) does not convert yet (L1 converts the reduction itself).
         automation: { mitigation: [{ id: 'm', label: 'Ward', reduce: 1, preserveEffect: 'Ward' }] } } as unknown as CatalogObject,
       { id: 'resting', name: 'Resting Potion', variantOf: 'potion',
-        automation: { actions: [{ id: 'rest', label: 'Rest', timing: 'downtime' }] } } as unknown as CatalogObject,
+        // Task RD1: the rest dialog runs a plain v2 downtime action; one with a sent roll (which v1's rest ignores) stays held.
+        automation: { actions: [{ id: 'rest', label: 'Rest', timing: 'downtime', sendRoll: { dice: '1d6', label: 'Rest' } }] } } as unknown as CatalogObject,
       { id: 'blue', name: 'Blue Potion', variantOf: 'potion', automation: v2Of(drink) } as CatalogObject,
     ],
   };

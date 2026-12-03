@@ -204,42 +204,53 @@
    "rarity": "Common",
    "text": "During downtime, you automatically clear a Stress.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime",
+      "id": "action-downtime",
       "label": "Downtime: clear Stress",
+      "trigger": {
+       "type": "action",
+       "timing": "rest",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Downtime: clear Stress",
        "chatButton": "Downtime: clear Stress",
        "roll": "Downtime: clear Stress",
        "reportTitle": "{source} - Downtime: clear Stress"
+      }
+     },
+     {
+      "id": "rest-recovery",
+      "label": "clear 1 Stress",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional",
+       "defaultOn": true
       },
       "steps": [
        {
-        "op": "clear",
-        "resource": "stress",
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
         "amount": 1
        }
-      ],
-      "timing": "rest"
+      ]
      }
-    ],
-    "rest": {
-     "passives": [
-      {
-       "id": "recovery",
-       "label": "clear 1 Stress",
-       "defaultOn": true,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "stress",
-         "amount": 1
-        }
-       ]
-      }
-     ]
-    }
+    ]
    }
   },
   {
@@ -662,19 +673,26 @@
    "rarity": "Common",
    "text": "As a downtime move, you can use the bone of a creature to craft a Minor Stamina Potion.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Craft a Minor Stamina Potion",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "craft": "minor-stamina-potion"
+       }
+      ],
       "texts": {
        "button": "Craft a Minor Stamina Potion",
        "chatButton": "Craft a Minor Stamina Potion",
        "roll": "Craft a Minor Stamina Potion",
        "reportTitle": "{source} - Craft a Minor Stamina Potion"
-      },
-      "timing": "downtime",
-      "downtime": {
-       "craft": "minor-stamina-potion"
       }
      }
     ]
@@ -687,19 +705,26 @@
    "rarity": "Common",
    "text": "As a downtime move, you can use a vial of blood to craft a Minor Health Potion.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Craft a Minor Health Potion",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "craft": "minor-health-potion"
+       }
+      ],
       "texts": {
        "button": "Craft a Minor Health Potion",
        "chatButton": "Craft a Minor Health Potion",
        "roll": "Craft a Minor Health Potion",
        "reportTitle": "{source} - Craft a Minor Health Potion"
-      },
-      "timing": "downtime",
-      "downtime": {
-       "craft": "minor-health-potion"
       }
      }
     ]
@@ -823,22 +848,33 @@
    "rarity": "Uncommon",
    "text": "As a downtime move, you can mark a Stress to craft a Vial of Darksmoke.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "use",
+      "id": "action-use",
       "label": "Craft a Vial of Darksmoke",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "craft": "vial-of-darksmoke"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Craft a Vial of Darksmoke",
        "chatButton": "Craft a Vial of Darksmoke",
        "roll": "Craft a Vial of Darksmoke",
        "reportTitle": "{source} - Craft a Vial of Darksmoke"
-      },
-      "cost": {
-       "stress": 1
-      },
-      "timing": "downtime",
-      "downtime": {
-       "craft": "vial-of-darksmoke"
       }
      }
     ]
@@ -1347,35 +1383,79 @@
    "rarity": "Rare",
    "text": "As a downtime move, you can meditate on an ideal or principle you hold dear and focus your will into this chain. Once per long rest, you can spend a Hope to roll a d20 as your Hope Die for rolls that directly align with that principle.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "option-principle",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-downtime-narrative",
       "label": "Meditate on your principle",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [],
       "texts": {
        "button": "Meditate on your principle",
        "chatButton": "Meditate on your principle",
        "roll": "Meditate on your principle",
        "reportTitle": "{source} - Meditate on your principle"
-      },
-      "timing": "downtime"
-     }
-    ],
-    "rollOptions": [
+      }
+     },
      {
-      "id": "principle",
+      "id": "option-principle",
       "label": "Paragon’s Chain (Hope d20)",
-      "roll": "duality",
-      "hopeDie": 20,
-      "cost": {
-       "hope": 1
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "uses": {
-       "max": 1,
-       "per": "longRest"
-      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "option-principle"
+       }
+      ],
       "description": "Only for a roll that directly aligns with the principle focused into the chain.",
       "texts": {
        "option": "Hope die becomes a d20"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "principle",
+       "optionOwnUses": true
       }
      }
     ]
@@ -1715,19 +1795,26 @@
    "rarity": "Legendary",
    "text": "As a downtime move, you can use a handful of fine gold dust to craft Mythic Dust.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Craft Mythic Dust",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "craft": "mythic-dust"
+       }
+      ],
       "texts": {
        "button": "Craft Mythic Dust",
        "chatButton": "Craft Mythic Dust",
        "roll": "Craft Mythic Dust",
        "reportTitle": "{source} - Craft Mythic Dust"
-      },
-      "timing": "downtime",
-      "downtime": {
-       "craft": "mythic-dust"
       }
      }
     ]
@@ -2043,47 +2130,83 @@
    "rarity": "Common",
    "text": "You can expend the energy in this crystal to gain a 1d4 bonus to a Spellcast Roll. You can recharge it as a downtime move by immersing it in salt water.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "alconite",
-      "label": "Alconite charge",
-      "initial": 1,
-      "max": 1
-     }
-    ],
-    "rollOptions": [
-     {
-      "id": "crystal",
-      "label": "Alconite Crystal",
-      "roll": "spellcast",
-      "dice": "1d4",
-      "cost": {
-       "alconite": 1
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
       },
-      "texts": {
-       "option": "+1d4 to a Spellcast Roll"
-      },
-      "description": "Recharge by immersing it in salt water as a downtime move."
-     }
-    ],
-    "actions": [
+      "steps": [
+       {
+        "type": "resource",
+        "id": "alconite",
+        "label": "Alconite charge",
+        "initial": 1,
+        "pool": "alconite",
+        "max": 1
+       }
+      ]
+     },
      {
-      "id": "recharge",
+      "id": "action-recharge",
       "label": "Downtime in salt water: recharge",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "alconite"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Downtime in salt water: recharge",
        "chatButton": "Downtime in salt water: recharge",
        "roll": "Downtime in salt water: recharge",
        "reportTitle": "{source} - Downtime in salt water: recharge"
+      }
+     },
+     {
+      "id": "option-crystal",
+      "label": "Alconite Crystal",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "spellcast",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
       "steps": [
        {
-        "op": "gain",
-        "resource": "alconite",
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "alconite"
+        },
         "amount": 1
        }
       ],
-      "timing": "downtime"
+      "description": "Recharge by immersing it in salt water as a downtime move.",
+      "texts": {
+       "option": "+1d4 to a Spellcast Roll"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "crystal"
+      }
      }
     ]
    }
@@ -2491,44 +2614,61 @@
    "rarity": "Rare",
    "text": "As a downtime move you can meditate on this pad to ask the GM a question about your past or future. Until your next rest you take 1d6 magic damage whenever you make an Insight Roll with Fear.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Meditate: ask the GM a question",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Croakroot Backlash",
+         "name": "Croakroot Backlash",
+         "kind": "debuff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Until your next rest, take 1d6 magic damage whenever you make an Insight (Instinct) roll with Fear.",
+         "automation": {
+          "rules": [
+           {
+            "id": "action-damage",
+            "label": "Insight roll with Fear: 1d6 magic damage",
+            "trigger": {
+             "type": "action",
+             "timing": "action",
+             "visibility": "sheet"
+            },
+            "steps": [
+             {
+              "type": "requestChatRoll",
+              "label": "Croakroot Pad: magic damage you take",
+              "count": 1,
+              "sides": 6
+             }
+            ],
+            "texts": {
+             "button": "Insight roll with Fear: 1d6 magic damage",
+             "chatButton": "Insight roll with Fear: 1d6 magic damage",
+             "roll": "Insight roll with Fear: 1d6 magic damage",
+             "reportTitle": "{source} - Insight roll with Fear: 1d6 magic damage"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Meditate: ask the GM a question",
        "chatButton": "Meditate: ask the GM a question",
        "roll": "Meditate: ask the GM a question",
        "reportTitle": "{source} - Meditate: ask the GM a question"
-      },
-      "timing": "downtime",
-      "steps": [
-       {
-        "op": "effect",
-        "effect": {
-         "name": "Croakroot Backlash",
-         "kind": "debuff",
-         "until": "rest",
-         "text": "Until your next rest, take 1d6 magic damage whenever you make an Insight (Instinct) roll with Fear.",
-         "actions": [
-          {
-           "id": "damage",
-           "label": "Insight roll with Fear: 1d6 magic damage",
-           "texts": {
-            "button": "Insight roll with Fear: 1d6 magic damage",
-            "chatButton": "Insight roll with Fear: 1d6 magic damage",
-            "roll": "Insight roll with Fear: 1d6 magic damage",
-            "reportTitle": "{source} - Insight roll with Fear: 1d6 magic damage"
-           },
-           "sendRoll": {
-            "dice": "1d6",
-            "label": "Croakroot Pad: magic damage you take"
-           }
-          }
-         ]
-        }
-       }
-      ]
+      }
      }
     ]
    }
@@ -3293,17 +3433,22 @@
    "rarity": "Common",
    "text": "You can write up to a hundred words with this quill as a downtime move. They don’t appear on the page but are etched into your mind. No effect can erase them, and you don’t need to make a roll to recall them.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Narrative downtime move",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [],
       "texts": {
        "button": "Narrative downtime move",
        "chatButton": "Narrative downtime move",
        "roll": "Narrative downtime move",
        "reportTitle": "{source} - Narrative downtime move"
-      },
-      "timing": "downtime"
+      }
      }
     ]
    }
@@ -3764,44 +3909,133 @@
    "rarity": "Uncommon",
    "text": "You can use the energy in this crystal to gain a 1d4 bonus to a Spellcast Roll. If you roll a 4, the energy is expended and it can’t be reused until you recharge it as a downtime move by immersing it in salt water.",
    "automation": {
-    "resources": [
+    "rules": [
      {
-      "id": "superior_alconite",
-      "label": "Charged",
-      "initial": 1,
-      "max": 1
-     }
-    ],
-    "rollOptions": [
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "superior_alconite",
+        "label": "Charged",
+        "initial": 1,
+        "pool": "superior_alconite",
+        "max": 1
+       }
+      ]
+     },
      {
-      "id": "crystal",
-      "label": "Superior Alconite Crystal",
-      "roll": "spellcast",
-      "dice": "1d4",
-      "requiresResource": "superior_alconite",
-      "expendOn": 4,
-      "description": "On a 4 the energy is expended until you recharge it in salt water.",
-      "texts": {
-       "option": "+1d4 to a Spellcast Roll"
-      }
-     }
-    ],
-    "actions": [
-     {
-      "id": "recharge",
+      "id": "action-recharge",
       "label": "Downtime in salt water: recharge",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "superior_alconite"
+        },
+        "amount": 1
+       }
+      ],
       "texts": {
        "button": "Downtime in salt water: recharge",
        "chatButton": "Downtime in salt water: recharge",
        "roll": "Downtime in salt water: recharge",
        "reportTitle": "{source} - Downtime in salt water: recharge"
+      }
+     },
+     {
+      "id": "option-crystal",
+      "label": "Superior Alconite Crystal",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "spellcast",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
       },
-      "timing": "downtime",
       "steps": [
        {
-        "op": "gain",
-        "resource": "superior_alconite",
-        "amount": 1
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        }
+       }
+      ],
+      "description": "On a 4 the energy is expended until you recharge it in salt water.",
+      "texts": {
+       "option": "+1d4 to a Spellcast Roll"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "crystal"
+      },
+      "condition": {
+       "expr": "(resources[\"superior_alconite\"] > 0)"
+      }
+     },
+     {
+      "id": "option-crystal-expend",
+      "label": "Superior Alconite Crystal",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any",
+       "repeatable": true
+      },
+      "condition": {
+       "expr": "contains(event.roll.tags, optionTag(\"crystal\"))"
+      },
+      "steps": [
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "event.roll.dice"
+        },
+        "item": "die",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.option == optionTag(\"crystal\") && locals.die.face == 4"
+        },
+        "as": "expended"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "anyOf(results.expended)"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "resource": "superior_alconite"
+          },
+          "operation": "set",
+          "amount": 0
+         },
+         {
+          "type": "report",
+          "text": "{name} rolled 4: its energy is expended until it is recharged as a downtime move.",
+          "values": {
+           "name": {
+            "expr": "source.name"
+           }
+          }
+         }
+        ]
        }
       ]
      }
@@ -3971,17 +4205,22 @@
    "rarity": "Legendary",
    "text": "As a downtime project (7) you can read this book to permanently increase your Knowledge modifier by +1. Once you do this, the book’s pages turn blank.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Narrative downtime move",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [],
       "texts": {
        "button": "Narrative downtime move",
        "chatButton": "Narrative downtime move",
        "roll": "Narrative downtime move",
        "reportTitle": "{source} - Narrative downtime move"
-      },
-      "timing": "downtime"
+      }
      }
     ]
    }
@@ -4417,52 +4656,113 @@
    "rarity": "Uncommon",
    "text": "Once per long rest, you can ignore all damage from a psychic attack. You then have disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm of psychic residue.",
    "automation": {
-    "uses": {
-     "max": 1,
-     "per": "longRest"
-    },
-    "mitigation": [
+    "rules": [
      {
-      "id": "psychic",
-      "label": "Witherroot Charm: ignore psychic attack",
-      "description": "Afterwards you have disadvantage on Presence Reaction Rolls until you purge the charm.",
-      "negate": true,
-      "uses": "source",
-      "effect": {
-       "name": "Psychic Residue",
-       "kind": "debuff",
-       "until": "manual",
-       "text": "Disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm.",
-       "rollOptions": [
-        {
-         "id": "residue",
-         "label": "Psychic Residue",
-         "texts": {
-          "option": "Disadvantage on Presence Reaction Rolls",
-          "applied": "{source} - Psychic Residue"
-         },
-         "roll": "reaction",
-         "advantage": "disadvantage"
-        }
-       ]
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
       },
-      "texts": {
-       "option": "Ignore all damage from a psychic attack"
-      }
-     }
-    ],
-    "actions": [
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
      {
-      "id": "downtime-narrative",
+      "id": "action-downtime-narrative",
       "label": "Purge the charm",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "removeEffect",
+        "key": "Psychic Residue"
+       }
+      ],
       "texts": {
        "button": "Purge the charm",
        "chatButton": "Purge the charm",
        "roll": "Purge the charm",
        "reportTitle": "{source} - Purge the charm"
+      }
+     },
+     {
+      "id": "mitigation-psychic",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
       },
-      "timing": "downtime",
-      "endEffect": "Psychic Residue"
+      "label": "Witherroot Charm: ignore psychic attack",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Psychic Residue",
+         "name": "Psychic Residue",
+         "kind": "debuff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-residue",
+            "label": "Psychic Residue",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "reaction",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "disadvantage"
+             }
+            ],
+            "texts": {
+             "option": "Disadvantage on Presence Reaction Rolls",
+             "applied": "{source} - Psychic Residue"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "residue"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "description": "Afterwards you have disadvantage on Presence Reaction Rolls until you purge the charm.",
+      "texts": {
+       "option": "Ignore all damage from a psychic attack"
+      }
      }
     ]
    }
@@ -4748,30 +5048,46 @@
    "rarity": "Common",
    "text": "As an additional downtime move, you may choose to forage for ingredients that can be used in potioncraft. Roll a d4 and add your Instinct. You collect a number of ingredients equal to the result of this roll. For each collected ingredient, roll a d6 to determine its properties when used in a potion. Work with the GM to describe these ingredients and add them to your inventory.\n\n1. Heal: Clear 2 Hit Points (2d8 direct physical damage if inverted);\n2. Soothe: Clear 2 Stress;\n3. Empower: You gain a +2 bonus to your next damage roll;\n4. Enhance: You gain a +1 bonus to your next action or reaction roll\n5. Bolster: Double the effectiveness of all ingredients in the potion;\n6. Invert: All ingredient effects become harmful (Mark a Stress or Hit Point instead of clearing it, receive a -1 penalty to the next Roll instead of a +1 bonus, etc.);\n\nWhen you take the “Work on a Project” downtime move, you may create a potion using gathered ingredients. The number of ingredients you can include in a potion equals your Proficiency, and the project’s Countdown duration is equal to the number of included ingredients. The difficulty is 10 + the number of ingredients.\n\nBy default, a potion must be ingested to take effect. However, you may alter the potion for it to activate on contact or disperse as a gas and affect all creatures within Close range of the impact point. If you do so, double the project’s Countdown.",
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "ingredients",
+      "id": "action-ingredients",
       "label": "Forage for ingredients",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "table": {
+         "dice": {
+          "count": 1,
+          "sides": 6
+         },
+         "outcomes": [
+          "Heal",
+          "Soothe",
+          "Empower",
+          "Enhance",
+          "Bolster",
+          "Invert"
+         ],
+         "repeat": {
+          "count": 1,
+          "sides": 4,
+          "bonus": {
+           "expr": "actor.base.traits.Instinct"
+          }
+         }
+        }
+       }
+      ],
       "texts": {
        "button": "Forage for ingredients",
        "chatButton": "Forage for ingredients",
        "roll": "Forage for ingredients",
        "reportTitle": "{source} - Forage for ingredients"
-      },
-      "timing": "downtime",
-      "downtime": {
-       "table": {
-        "repeat": "1d4+@instinct",
-        "expression": "1d6",
-        "outcomes": [
-         "Heal",
-         "Soothe",
-         "Empower",
-         "Enhance",
-         "Bolster",
-         "Invert"
-        ]
-       }
       }
      }
     ]
@@ -5755,37 +6071,70 @@
    "rarity": "Rare",
    "text": "When you take a rest without clearing Hit Points or Stress, you gain a +2 bonus to attack and damage rolls until your next rest.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "vigil",
-       "label": "+2 attack/damage if no HP or Stress was cleared",
-       "defaultOn": true,
-       "condition": "noRecovery",
-       "steps": [
-        {
-         "op": "effect",
-         "effect": {
-          "name": "Attack and Damage +2",
-          "kind": "buff",
-          "until": "rest",
-          "text": "If you clear no HP or Stress during a rest, gain +2 to attack and damage rolls until the next rest.",
-          "modifiers": [
+    "rules": [
+     {
+      "id": "rest-vigil",
+      "label": "+2 attack/damage if no HP or Stress was cleared",
+      "trigger": {
+       "type": "event",
+       "event": "rest.ended",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Attack and Damage +2",
+         "name": "Attack and Damage +2",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "If you clear no HP or Stress during a rest, gain +2 to attack and damage rolls until the next rest.",
+         "automation": {
+          "rules": [
            {
-            "roll": "attack",
-            "value": 2
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 2
+             }
+            ]
            },
            {
-            "roll": "damage",
-            "value": 2
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 2
+             }
+            ]
            }
           ]
          }
         }
-       ]
+       }
+      ],
+      "condition": {
+       "expr": "actor.tracks.hp.marked == event.rest.start.hp && actor.tracks.stress.marked == event.rest.start.stress"
       }
-     ]
-    }
+     }
+    ]
    }
   },
   {
@@ -6144,9 +6493,20 @@
    "rarity": "Legendary",
    "text": "You can choose an additional downtime move each rest.",
    "automation": {
-    "rest": {
-     "extraMoves": 1
-    }
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "extraMoves": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -6216,16 +6576,23 @@
    "rarity": "Legendary",
    "text": "A PC who takes a rest in the temporal sanctuary can choose an additional downtime move.",
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "sanctuary",
-       "label": "resting in the temporal sanctuary: +1 downtime move",
-       "defaultOn": false,
-       "extraMoves": 1
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "rest-sanctuary",
+      "label": "resting in the temporal sanctuary: +1 downtime move",
+      "trigger": {
+       "type": "event",
+       "event": "rest.started",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "extraMoves": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {

@@ -226,10 +226,10 @@ final class BoneValorRules {
         boolean recovery = false;
         for (String field : List.of("loadout", "features", "heritage", "inventory", "activeWeapons"))
             for (JsonNode source : before.path(field))
-                recovery |= source.path("automation").path("rest").path("longMovesInShort").asBoolean();
-        recovery |= before.path("activeArmor").path("automation").path("rest").path("longMovesInShort").asBoolean();
+                recovery |= longMovesInShort(source.path("automation"));
+        recovery |= longMovesInShort(before.path("activeArmor").path("automation"));
         for (JsonNode effect : before.path("effects"))
-            recovery |= effect.path("rest").path("longMovesInShort").asBoolean();
+            recovery |= effect.path("rest").path("longMovesInShort").asBoolean() || longMovesInShort(effect.path("automation"));
         if (shortRest && (longMoves > 1 || longMoves > 0 && !recovery))
             throw new IllegalArgumentException("Recovery grants exactly one long-rest move during a short rest.");
         for (String resource : List.of("hp", "stress", "armorTrack", "hope")) {
@@ -251,6 +251,20 @@ final class BoneValorRules {
         if (next.path("hope").path("on").asInt() > Math.min(next.path("hope").path("slots").asInt(),
                 before.path("hope").path("on").asInt() + hopeGain))
             throw new IllegalArgumentException("The selected downtime moves do not grant that much Hope.");
+    }
+
+    /**
+     * Whether a source lets a short rest take a long-rest move: v1's {@code rest.longMovesInShort}, or (task RD1) the
+     * {@code longMovesInShort} of a top-level {@code restConfig} in an unconditional passive rule of a v2 source.
+     */
+    static boolean longMovesInShort(JsonNode automation) {
+        if (automation.path("rest").path("longMovesInShort").asBoolean()) return true;
+        for (JsonNode rule : automation.path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("restConfig".equals(step.path("type").asText()) && step.path("longMovesInShort").asBoolean()) return true;
+        }
+        return false;
     }
 
     static void validateDamage(ObjectNode before, ObjectNode next, int hp) {

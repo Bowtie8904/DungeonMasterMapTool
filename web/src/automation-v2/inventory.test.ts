@@ -93,7 +93,9 @@ describe('v1 inventory completeness', () => {
     expect(resolveField('RollOption', 'noSuchField')).toBeUndefined();
     expect(resolveField('RollOption', 'timing')?.mapping.converts).toBe(true);
     expect(resolveField('RollTrigger', 'table')?.mapping.converts).toBe(true);
-    expect(resolveField('RestBenefit', 'table')?.mapping.converts).toBe(false);
+    // Task RD1 converts a rest benefit's table (as an action's); its other inherited fields wait for RD2.
+    expect(resolveField('RestBenefit', 'table')?.mapping.converts).toBe(true);
+    expect(resolveField('RestBenefit', 'requiresEffect')?.mapping.converts).toBe(false);
   });
 });
 
@@ -220,7 +222,7 @@ describe('v1 inventory vocabulary', () => {
     const attributed = everyMapping.filter(([, mapping]) => mapping.convertedBy === 'D');
     // D2, G2 and N2 (Banish difficulty) attribute the conversions they delivered.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy)
-      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'Q'].includes(mapping.convertedBy!))).toBe(true);
+      .every(([, mapping]) => mapping.converts && ['D', 'G2', 'G3', 'N', 'F', 'K', 'I', 'H', 'J', 'L', 'L2', 'Q'].includes(mapping.convertedBy!))).toBe(true);
     // Task J0 (entities and summons), J1 (transformation forms) and J4 (card vaulting, chosen effects) rows.
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'J').map(([key]) => key).sort())
       .toEqual(['ActionDef.assumeBeastform', 'ActionDef.beastform', 'ActionDef.channelRawPower', 'ActionDef.chooseEffects', 'ActionDef.codexSwap', 'ActionDef.companion', 'ActionDef.copycat', 'ActionDef.evolution', 'ActionDef.requiresCompanion', 'ActionDef.summon', 'ActionDef.vaultSource', 'Automation.beastformFree', 'Automation.beastforms', 'Automation.companion',
@@ -293,11 +295,14 @@ describe('v1 inventory vocabulary', () => {
       && key !== 'Modifier.consume' && key !== 'ResourceDef.whileEffect' && !key.startsWith('ChatBenefit.')
       && key !== 'Step.fallbackEffect' && !key.startsWith('Mitigation') && !key.startsWith('Companion')
       // Task J1 converted the Beastform categories.
-      && !key.startsWith('BeastformDef.'))).toEqual([]);
+      && !key.startsWith('BeastformDef.')
+      // Task RD1 converted the rest benefits (RestBenefit, inherited fields included).
+      && !key.startsWith('RestBenefit.'))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
+    // Task RD1 delivered the rest benefit's inherited costConditions (D2 delivered the action's).
     for (const key of ['RestBenefit.costConditions'])
-      expect(OVERRIDES[key].convertedBy, key).toBeUndefined();
+      expect(OVERRIDES[key].convertedBy, key).toBe('L2');
   });
 
   it('attributes the posted-roll conversions of G2a, the claim and trigger rows of G2b, the option rows of G2d and the chat follow-up rows of G2c and G2e to G2', () => {

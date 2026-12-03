@@ -9,6 +9,7 @@ import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restPassives, restSlots, restSummary,
   shortRestBlocker, mutagenChoices,
 } from './rest';
+import { v2RestRule } from './rest-v2';
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
 export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestKind, onDone: (summary: string, result: RestResult) => void,
@@ -167,7 +168,10 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         || activeCardSources(c).some(s => s.auto?.actions?.some(a => a.downtime?.table?.forage && chosen.some(p => p.move === `act:${s.key}|${a.id}`)))
         || c.inventory.some(i => !i.custom && i.automation?.actions?.some(a => a.downtime?.craft && chosen.some(p => !p.ally && p.move === `act:item:${i.name}|${a.id}`)))
         || c.effects.some(e => e.consumeLongRestMove || e.dmManaged)
-        || activeCardSources(c).some(s => s.auto?.rest?.modifiers?.some(m => m.repairAllies && chosen.some(p => !p.ally && p.move === m.move)));
+        || activeCardSources(c).some(s => s.auto?.rest?.modifiers?.some(m => m.repairAllies && chosen.some(p => !p.ally && p.move === m.move)))
+        // Task RD1: a v2 downtime move whose consumable the host crafts or forages (restConfig craft, forage).
+        || chosen.some(p => { const move = p.move.startsWith('act:') ? v2RestRule(c, p.move.slice(4)) : undefined;
+          return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); });
       if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
       else if (!commit && hostRest) throw new Error('Update the host to resolve this rest benefit.');
       else Object.assign(c, rest.sheet);

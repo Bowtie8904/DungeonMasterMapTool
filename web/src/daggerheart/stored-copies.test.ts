@@ -46,9 +46,12 @@ const grimoire = entries(v1Files, 'domain-cards').find(item => item.spells?.leng
 /** A card whose v1 automation does not convert and is not held back (its live copy stayed v1). */
 const unconvertible = entries(v1Files, 'domain-cards').find(item => item.automation && !item.spells?.length
   && !isV2(live('domain-cards', item.id).automation) && !holdBackRuleReason({ automation: item.automation }))!;
-/** An item that converts but is held back because a live path reads only its v1 form (a rest/downtime action). */
-const heldItem = [...entries(v1Files, 'items'), ...entries(v1Files, 'consumables')].find(item => item.automation
-  && holdBackRuleReason({ automation: item.automation }))!;
+/**
+ * An item that converts but is held back because a live path cannot run its v2 form: a downtime action with a sent roll, which v1's
+ * rest ignores (task RD1: the rest dialog runs the other maintained downtime actions as v2, so no catalog item is held any more).
+ */
+const heldItem = { automation: { actions: [{ id: 'brew', label: 'Brew', timing: 'downtime' as const, sendRoll: { dice: '1d6', label: 'Brew' } }] } };
+if (!holdBackRuleReason(heldItem)) throw new Error('The held-item fixture is no longer held back');
 
 /** A played sheet whose rows hold v1 copies of sources that no catalog names. */
 function customSheet(): CharacterSheet {

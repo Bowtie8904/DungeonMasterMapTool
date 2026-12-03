@@ -2128,23 +2128,31 @@
     "text": "If you rest without any marked Armor Slots, clear 1 Stress."
    },
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "runesleep",
-       "label": "Runesleep: clear 1 Stress (no Armor Slots marked)",
-       "defaultOn": true,
-       "condition": "noArmorMarked",
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "stress",
-         "amount": 1
-        }
-       ]
+    "rules": [
+     {
+      "id": "rest-runesleep",
+      "label": "Runesleep: clear 1 Stress (no Armor Slots marked)",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "condition": {
+       "expr": "event.rest.start.armor == 0"
       }
-     ]
-    }
+     }
+    ]
    }
   },
   {
@@ -2529,23 +2537,31 @@
     "text": "At the end of a rest, if you have at least 1 marked Armor Slot, clear 1 additional Armor Slot."
    },
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "recovery",
-       "label": "clear 1 more Armor Slot if any is marked",
-       "defaultOn": true,
-       "condition": "armorMarked",
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "armor",
-         "amount": 1
-        }
-       ]
+    "rules": [
+     {
+      "id": "rest-recovery",
+      "label": "clear 1 more Armor Slot if any is marked",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
+      "condition": {
+       "expr": "actor.tracks.armor.marked > 0"
       }
-     ]
-    }
+     }
+    ]
    }
   },
   {
@@ -4009,22 +4025,28 @@
     "text": "When you take a rest, clear an Armor Slot."
    },
    "automation": {
-    "rest": {
-     "passives": [
-      {
-       "id": "recovery",
-       "label": "clear 1 Armor Slot",
-       "defaultOn": true,
-       "steps": [
-        {
-         "op": "clear",
-         "resource": "armor",
-         "amount": 1
-        }
-       ]
-      }
-     ]
-    }
+    "rules": [
+     {
+      "id": "rest-recovery",
+      "label": "clear 1 Armor Slot",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {
@@ -5004,48 +5026,93 @@
     "text": "When you would take Severe or greater damage, you can mark 2 Armor Slots to negate that damage. If you do, you gain a −5 penalty to your damage thresholds until you choose to repair your armor as a downtime move."
    },
    "automation": {
-    "actions": [
+    "rules": [
      {
-      "id": "repair",
+      "id": "action-repair",
       "label": "Repair Vitreous armor",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Vitreous Cracked\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "removeEffect",
+        "key": "Vitreous Cracked"
+       }
+      ],
       "texts": {
        "button": "Repair Vitreous armor",
        "chatButton": "Repair Vitreous armor",
        "roll": "Repair Vitreous armor",
        "reportTitle": "{source} - Repair Vitreous armor"
-      },
-      "timing": "downtime",
-      "requiresEffect": "Vitreous Cracked",
-      "endEffect": "Vitreous Cracked"
-     }
-    ],
-    "mitigation": [
+      }
+     },
      {
-      "id": "vitreous",
+      "id": "mitigation-vitreous",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
       "label": "Vitreous",
-      "description": "Your damage thresholds drop by 5 until you repair the armor.",
-      "when": {
-       "severity": [
-        "severe",
-        "massive"
-       ]
-      },
-      "negate": true,
-      "cost": {
-       "armor": 2
-      },
-      "effect": {
-       "name": "Vitreous Cracked",
-       "kind": "debuff",
-       "until": "manual",
-       "text": "-5 to your damage thresholds until you repair your armor as a downtime move.",
-       "modifiers": [
-        {
-         "stat": "thresholds",
-         "value": -5
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 2
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Vitreous Cracked",
+         "name": "Vitreous Cracked",
+         "kind": "debuff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "-5 to your damage thresholds until you repair your armor as a downtime move.",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": -5
+             }
+            ]
+           }
+          ]
+         }
         }
-       ]
-      },
+       }
+      ],
+      "description": "Your damage thresholds drop by 5 until you repair the armor.",
       "texts": {
        "name": "Vitreous",
        "option": "Negate Severe or greater damage"

@@ -109,22 +109,28 @@
      "name": "Hardy",
      "text": "When you take a rest, you clear a Hit Point.",
      "automation": {
-      "rest": {
-       "passives": [
-        {
-         "id": "recovery",
-         "label": "clear 1 HP",
-         "defaultOn": true,
-         "steps": [
-          {
-           "op": "clear",
-           "resource": "hp",
-           "amount": 1
-          }
-         ]
-        }
-       ]
-      }
+      "rules": [
+       {
+        "id": "rest-recovery",
+        "label": "clear 1 HP",
+        "trigger": {
+         "type": "event",
+         "event": "rest.completed",
+         "activation": "optional",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1
+         }
+        ]
+       }
+      ]
      }
     }
    ]

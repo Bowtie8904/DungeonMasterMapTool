@@ -61,7 +61,9 @@ export interface Texts {
 export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
   'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
   'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed',
-  'entities.summoned'] as const;
+  'entities.summoned', 'rest.ended'] as const;
+/** Task RD1: the rest events, in the order the rest resolution produces them; each may carry an optional rest choice. */
+export const REST_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'rest.ended'] as const;
 export const END_EVENTS = ['rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started',
   'damage.before', 'damage.after', 'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied',
   'effect.removed'] as const;
@@ -306,6 +308,11 @@ export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 's
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
+/**
+ * Task RD1: a downtime move's result table (v1 `downtime.table`): `repeat` (optional) is rolled once for the number of results, then
+ * `dice` once per result; a total `t` reads `outcomes[t - 1]`, clamped to the list.
+ */
+export type RestTable = { dice: Dice; outcomes: string[]; repeat?: Dice };
 /**
  * Task J2: a companion training option. `choose` asks for a companion Experience (+1) or an attack step (damage die or range);
  * `stat` with `value` raises companion Stress slots or Evasion when trained, or (`hope`) gives the owner `value` extra Hope
@@ -557,7 +564,17 @@ export type Step =
   | { type: 'attach'; to: 'weapon' | 'armor';
       requires?: { noFeature?: boolean; range?: string; nameIncludes?: string[]; damageType?: 'phys' | 'magic' };
       trait?: Trait; feature?: { name: string; text: string }; automation?: Automation }
-  | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean }
+  /**
+   * How the source changes a rest (task RD1, "Rest and downtime actions (RD1)" in the schema reference), read by the code-owned
+   * rest resolution without running the rule. In a passive rule: `extraMoves` and `longMovesInShort` hold for every rest. In a rest
+   * choice (an optional rule on a `rest.*` event): `extraMoves` while it is on, `rest` (offered only in that rest), `move` with
+   * `bonus` (a `rest.move` choice: runs only after that move, which recovers `bonus` more) and `reroll` (every rest die is rolled
+   * twice, the higher kept). In a downtime action rule: `rest`, `additional` (its own slot that uses none of the two moves),
+   * `table` (rolled by the rest after the rule's steps), `craft` (the host adds that catalog consumable) and `forage` (the host
+   * rolls the foraged consumable).
+   */
+  | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean; rest?: 'short' | 'long'; move?: string; bonus?: number;
+      reroll?: true; additional?: true; table?: RestTable; craft?: string; forage?: true }
   | { type: 'deathMove'; kind: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number }
   | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue; detail?: NumberValue }[];
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };

@@ -3,7 +3,7 @@ import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
-import { BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
+import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, CURRENT_TRACKS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
 
@@ -165,10 +165,22 @@ const DAMAGE_SCOPE: ValueType = { object: { amount: 'number', severity: 'number'
 /** Task K2: the event scope of an `actor: "source"` end: the applying actor's host damage notification carries the severity only. */
 const SOURCE_DAMAGE_SCOPE: ValueType = { object: { damage: { object: { severity: 'number' } } } };
 
+/**
+ * Task RD1: the marked HP, Stress and Armor Slots and the Hope of the character as the rest started (after the previous rest's
+ * locks were released), read by every rest event (`event.rest.start`).
+ */
+const REST_START: ValueType = { object: { hp: 'number', stress: 'number', armor: 'number', hope: 'number' } };
+/** Task RD1: a rest choice or a downtime action rule, the rules that may declare `restConfig` outside a passive rule. */
+export const restRule = (trigger: Trigger | undefined): boolean => trigger?.type === 'event'
+  && (REST_EVENTS as readonly string[]).includes(trigger.event)
+  || trigger?.type === 'action' && (trigger.timing === 'downtime' || trigger.timing === 'rest');
+export const REST_CONFIG_CONTEXT = 'restConfig must be directly in a passive rule, a rest choice (an optional rule on a rest event) or a downtime action rule';
+
 export function eventScope(event: string): ValueType | undefined {
   switch (event) {
-    case 'rest.started': case 'rest.completed': return { object: { rest: { object: { kind: 'string' } } } };
-    case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string' } } } };
+    case 'rest.started': case 'rest.completed': case 'rest.ended':
+      return { object: { rest: { object: { kind: 'string', start: REST_START } } } };
+    case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string', ally: 'boolean', start: REST_START } } } };
     case 'damage.before': return { object: { damage: DAMAGE_SCOPE } };
     // Task L2c: after the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
     case 'damage.after': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, armorMarked: 'number' } } } };
@@ -509,12 +521,20 @@ class Validator {
     }
     if (rule.trigger.type === 'event') {
       const { activation, defaultOn, event } = rule.trigger;
-      if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && event !== 'rest.started')
+      if ((activation !== undefined || defaultOn !== undefined) && event !== 'damage.before' && !(REST_EVENTS as readonly string[]).includes(event))
         reject(`${path}/trigger/${activation !== undefined ? 'activation' : 'defaultOn'}`, 'trigger',
-          'Activation only applies to damage.before and rest.started choices');
+          'Activation only applies to damage.before and rest choices');
       if (event === 'damage.after' && (this.category !== 'domain-cards' || this.effectDepth > 0)) reject(`${path}/trigger/event`, 'context', DAMAGE_AFTER_CONTEXT);
+      // Task RD1: the rest dialog offers a rest choice as a switch, so it is optional (or automatic: always on).
+      if ((REST_EVENTS as readonly string[]).includes(event) && activation === 'required')
+        reject(`${path}/trigger/activation`, 'trigger', 'A rest choice is optional or automatic');
       if (defaultOn !== undefined && activation !== 'optional')
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional choices');
+    }
+    // Task RD1: the rest reads one restConfig of a rest choice or downtime action rule.
+    if (restRule(rule.trigger) && rule.steps.filter(step => step?.type === 'restConfig').length > 1) {
+      const second = rule.steps.findIndex((step, j) => step?.type === 'restConfig' && rule.steps.slice(0, j).some(prior => prior?.type === 'restConfig'));
+      reject(`${path}/steps/${second}`, 'duplicate', 'A rest choice or downtime action declares one restConfig');
     }
     if (rule.trigger.type === 'watch') this.value(rule.trigger.condition, `${path}/trigger/condition`, context, 'boolean');
     // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
@@ -771,6 +791,28 @@ class Validator {
     if (dice.bonus !== undefined) this.value(dice.bonus, `${path}/bonus`, context, 'number');
   }
 
+  /**
+   * Task RD1: which `restConfig` fields each rule kind may declare (the rest resolution reads them without running the rule): a passive
+   * rule `extraMoves` and `longMovesInShort`; a rule on a rest event `rest`, on `rest.started` also `extraMoves` and `reroll` (the
+   * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional` and at most one of `table`, `craft` and `forage`.
+   */
+  private restConfig(step: Extract<Step, { type: 'restConfig' }>, path: string, context: Context, topLevel: boolean): void {
+    const trigger = context.trigger;
+    if (!topLevel || !trigger || trigger.type !== 'passive' && !restRule(trigger)) reject(path, 'context', REST_CONFIG_CONTEXT);
+    const allowed = trigger!.type === 'passive' ? ['extraMoves', 'longMovesInShort']
+      : trigger!.type === 'event' ? ['rest', ...trigger!.event === 'rest.started' ? ['extraMoves', 'reroll'] : trigger!.event === 'rest.move' ? ['move', 'bonus'] : []]
+        : ['rest', 'additional', 'table', 'craft', 'forage'];
+    for (const field of Object.keys(step)) if (field !== 'type' && !allowed.includes(field))
+      reject(`${path}/${field}`, 'context', `A ${trigger!.type === 'passive' ? 'passive rule' : trigger!.type === 'event' ? `${trigger!.event} rule` : 'downtime action'} cannot declare restConfig ${field}`);
+    if (step.bonus !== undefined && step.move === undefined) reject(`${path}/bonus`, 'value', 'A rest move bonus requires the move it applies to');
+    if ([step.table, step.craft, step.forage].filter(value => value !== undefined).length > 1)
+      reject(path, 'value', 'A downtime move has at most one of table, craft and forage');
+    if (step.table) {
+      this.dice(step.table.dice, `${path}/table/dice`, context);
+      if (step.table.repeat) this.dice(step.table.repeat, `${path}/table/repeat`, context);
+    }
+  }
+
   private binding(name: string, type: ValueType, path: string, context: Context, root = 'results'): void {
     const values = context.scope[root];
     if (typeof values === 'string' || !('object' in values)) reject(path, 'scope', `Invalid ${root} scope`);
@@ -823,7 +865,8 @@ class Validator {
         reject(`${path}/target`, 'context', 'A claim rule changes only the claimant');
     }
     const passive = trigger.type === 'passive';
-    if (PASSIVE_ONLY.has(step.type) && !passive)
+    // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig` too.
+    if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger)))
       reject(path, 'context', `${step.type} requires a passive rule`);
     if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
       reject(`${path}/lifetime`, 'context', 'Source-lifetime grants require a passive rule; permanent grants require an event or action');
@@ -1246,7 +1289,7 @@ class Validator {
             reject(at, 'value', 'attach requires a trait, feature or automation');
           if (step.automation) this.automation(step.automation, `${at}/automation`, false);
           break;
-        case 'restConfig': break;
+        case 'restConfig': this.restConfig(step, at, context, topLevel); break;
         case 'deathMove': break;
         case 'tokenLight':
         case 'tokenMovement':

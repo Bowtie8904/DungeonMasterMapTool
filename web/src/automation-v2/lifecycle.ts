@@ -158,9 +158,10 @@ function expire(c: CharacterSheet, effect: StoredEffect, cause: 'duration' | 'li
  * with cause "duration", before the rest removes it (v1's `applyRest` marked Wild Surge's Stress there). Changes the sheet in
  * place; the caller removes the effects. Returns the consequences' report lines.
  */
-export function expireForRest(c: CharacterSheet, expiring: readonly string[]): string[] {
+export function expireForRest(c: CharacterSheet, expiring: readonly string[], keep?: ReadonlySet<string>): string[] {
   const result: LifecycleResult = { ended: [], zeroed: [], problems: [], reports: [] };
-  const effects = v2Effects(c).filter(effect => !effect.dmManaged && expiring.includes(String((effect as { until?: unknown }).until ?? 'manual')));
+  // Task RD1: `keep` names effects this rest created (a rest move's), which last until the next rest and do not expire now.
+  const effects = v2Effects(c).filter(effect => !effect.dmManaged && !keep?.has(String((effect as { id?: unknown }).id)) && expiring.includes(String((effect as { until?: unknown }).until ?? 'manual')));
   if (!effects.length || !effects.some(effect => JSON.stringify((effect as { automation?: unknown }).automation ?? {}).includes('effect.expired')))
     return [];
   const { sources } = sheetSources(c);

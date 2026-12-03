@@ -9,7 +9,10 @@ import type { CompendiumEntry } from './compendium';
 import type { AncestryChoice } from './ancestry-choice';
 import { replaceAncestry } from './rules';
 import { hpHealingFloor } from './death';
+import { syncAutomationState } from './automation-state';
 import { clearCompanionStress, companionFeatures, returnCompanion } from './companion';
+import { restStart, rollRestTable, runV2RestRule, v2ConditionHolds, v2DowntimeActions, v2RestChoices, v2RestId, v2RestPassives, v2RestRule,
+  type V2RestRule } from './rest-v2';
 
 export interface RestMove { id: string; label: string; /** the move can be aimed at an ally (chat only) */ ally?: boolean; hint?: string; ancestryChoice?: ActionDef['ancestryChoice']; mutagens?: ActionDef['mutagens'] }
 export interface RestSlot { label: string; moves: RestMove[] }
@@ -104,7 +107,7 @@ export function shortRestBlocker(c: CharacterSheet, kind: RestKind): string | nu
 }
 
 export function canTakeLongMovesInShortRest(c: CharacterSheet): boolean {
-  return sources(c).some((s) => s.automation.rest?.longMovesInShort);
+  return sources(c).some((s) => s.automation.rest?.longMovesInShort) || v2RestPassives(c).some(({ config }) => config.longMovesInShort);
 }
 
 const LONG_IDS = new Set(LONG_MOVES.map((m) => m.id));
@@ -120,8 +123,18 @@ export function moveBlocker(kind: RestKind, picks: RestPick[], index: number, id
 
 /** Passive benefits and optional extras of the sheet; each can be switched off before resting. */
 export function restPassives(c: CharacterSheet, kind: RestKind): RestPassive[] {
-  return benefits(c, kind).map(({ s, b, id }) => ({ id, label: `${s.name}: ${b.texts?.button ? formatText(b.texts.button, { source: s.name, label: b.label }) : b.label}`, defaultOn: b.defaultOn }));
+  return [...benefits(c, kind).map(({ s, b, id }) => ({ id, label: `${s.name}: ${b.texts?.button ? formatText(b.texts.button, { source: s.name, label: b.label }) : b.label}`, defaultOn: b.defaultOn })),
+    // Task RD1: the optional v2 rest choices; an automatic one is always on and is not offered.
+    ...v2RestChoices(c, kind).filter(choice => choice.rule.trigger.type === 'event' && choice.rule.trigger.activation === 'optional')
+      .map(choice => ({ id: v2RestId(choice), label: choice.label, defaultOn: choice.rule.trigger.type === 'event' && !!choice.rule.trigger.defaultOn }))];
 }
+
+/** Task RD1: the v2 rest choices that apply to this rest: the optional ones switched on and the automatic ones. */
+function v2Selected(c: CharacterSheet, kind: RestKind, o: RestOptions): V2RestRule[] {
+  return v2RestChoices(c, kind).filter(choice => choice.rule.trigger.type === 'event' && choice.rule.trigger.activation !== 'optional'
+    || passiveOn(c, kind, o, v2RestId(choice)));
+}
+const restEventOf = (choice: V2RestRule) => choice.rule.trigger.type === 'event' ? choice.rule.trigger.event : undefined;
 
 function benefits(c: CharacterSheet, kind: RestKind): Array<{ s: Source; b: RestBenefit; id: string }> {
   return sources(c).flatMap((s) => (s.automation.rest?.passives ?? [])
@@ -134,10 +147,12 @@ export function passiveOn(c: CharacterSheet, kind: RestKind, o: RestOptions, id:
 }
 
 function downtimeActions(c: CharacterSheet, kind: RestKind, additional = false): RestMove[] {
-  return sources(c).flatMap((s) => (s.automation.actions ?? [])
+  return sources(c).flatMap((s): RestMove[] => (s.automation.actions ?? [])
     .filter((a) => a.timing === 'downtime' && !!a.downtime?.additional === additional
       && (!a.downtime?.rest || a.downtime.rest === kind) && !actionBlocker(c, s.key, s.automation, a, 'rest'))
-    .map((a) => ({ id: `act:${s.key}|${a.id}`, label: `${s.name}: ${a.texts?.button ? formatText(a.texts.button, { source: s.name, label: a.label }) : a.label}`, ancestryChoice: a.ancestryChoice, mutagens: a.mutagens })));
+    .map((a) => ({ id: `act:${s.key}|${a.id}`, label: `${s.name}: ${a.texts?.button ? formatText(a.texts.button, { source: s.name, label: a.label }) : a.label}`, ancestryChoice: a.ancestryChoice, mutagens: a.mutagens })))
+    // Task RD1: v2 downtime actions (`timing: "downtime"`).
+    .concat(v2DowntimeActions(c, kind, additional).map((move): RestMove => ({ id: `act:${v2RestId(move)}`, label: move.label })));
 }
 
 export function availableMoves(c: CharacterSheet, kind: RestKind): RestMove[] {
@@ -151,11 +166,15 @@ export function restSlots(c: CharacterSheet, kind: RestKind, o: RestOptions = {}
   for (const s of sources(c)) {
     for (let i = 0; i < (s.automation.rest?.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${s.name})`, moves });
   }
+  for (const { source, config } of v2RestPassives(c))
+    for (let i = 0; i < (config.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${source.name})`, moves });
   for (const { s, b, id } of benefits(c, kind)) {
     if (passiveOn(c, kind, o, id)) {
       for (let i = 0; i < (b.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${s.name})`, moves });
     }
   }
+  for (const choice of v2Selected(c, kind, o))
+    for (let i = 0; i < (choice.config.extraMoves ?? 0); i++) slots.push({ label: `Extra move (${choice.source.name})`, moves });
   for (const move of downtimeActions(c, kind, true)) slots.push({ label: `Additional move (${move.label})`, moves: [move] });
   return slots;
 }
@@ -181,6 +200,8 @@ export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[]
 function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions, roll: DiceRoll): RestResult {
   const restBlock = shortRestBlocker(c, kind);
   if (restBlock) throw new Error(restBlock);
+  // Task RD1: v2 rest rules read the rest's copy through its synced automation state (instance IDs, counters).
+  syncAutomationState(c);
   // Locks from the previous brew release before this rest's healing moves.
   c.effects = c.effects.filter(e => !e.lockedHp || e.until !== 'rest');
   syncDerived(c);
@@ -208,7 +229,15 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const selected = benefits(c, kind).filter(({ id }) => passiveOn(c, kind, o, id));
   for (const { b, id } of selected) if (b.chooseAlly && !o.allies?.[id]) throw new Error('Recovery: choose an ally.');
   if (selected.some(({ b }) => b.castBeforeRest)) throw new Error('Cast the selected Safe Haven before resolving downtime.');
-  const reroll = selected.some(({ b }) => b.reroll);
+  // Task RD1: the v2 rest choices of this rest, read as it starts (as v1 reads its benefits), and the start every rest event reads.
+  const start = restStart(c);
+  const v2Choices = v2Selected(c, kind, o);
+  const restEvent = (extra: Record<string, unknown> = {}) => ({ rest: { kind, start, ...extra } });
+  const v2Run = (choice: V2RestRule, event: Record<string, unknown>, skipCondition = false) => {
+    const line = runV2RestRule(c, choice, event, (expression) => dice(expression).value, { skipCondition });
+    if (line !== null) lines.push(line);
+  };
+  const reroll = selected.some(({ b }) => b.reroll) || v2Choices.some(choice => choice.config.reroll);
   const dice = (expr: string): { value: number; text: string } => {
     const first = roll(expr);
     rolledDice.push({ line: lines.length, expression: expr, value: first });
@@ -248,6 +277,8 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     execute(s, b);
     if (b.consumeItem) consume(s);
   }
+  // Task RD1: `rest.started` choices (extra moves, rerolls), after v1's extra-move benefits and before the moves.
+  for (const choice of v2Choices.filter(choice => restEventOf(choice) === 'rest.started')) v2Run(choice, restEvent());
   const modifiers = sources(c).flatMap((s) => (s.automation.rest?.modifiers ?? []).map((m) => ({ s, m })));
   if (kind === 'short' && chosen.some(p => LONG_IDS.has(p.move)))
     c.effects = c.effects.filter(e => !e.consumeLongRestMove);
@@ -257,10 +288,12 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     const applicable = modifiers.filter(({ m }) => m.move === p.move
       && (!m.rest || m.rest === kind) && (!m.target || (m.target === 'ally' && p.ally)));
     const moveBenefits = selected.filter(({ b }) => b.move === p.move);
+    // Task RD1: `rest.move` choices of this move (`restConfig.move`; without one, of every move) add their `bonus` like v1's.
+    const v2Moves = v2Choices.filter(choice => restEventOf(choice) === 'rest.move' && (choice.config.move === undefined || choice.config.move === p.move));
     const bonus = applicable.reduce((n, { m }) => n + (m.bonus ?? 0), 0)
-      + moveBenefits.reduce((n, { b }) => n + (b.bonus ?? 0), 0);
+      + moveBenefits.reduce((n, { b }) => n + (b.bonus ?? 0), 0) + v2Moves.reduce((n, choice) => n + (choice.config.bonus ?? 0), 0);
     const bonusNames = [...applicable.filter(({ m }) => m.bonus).map(({ s }) => s.name),
-      ...moveBenefits.filter(({ b }) => b.bonus).map(({ s }) => s.name)];
+      ...moveBenefits.filter(({ b }) => b.bonus).map(({ s }) => s.name), ...v2Moves.filter(choice => choice.config.bonus).map(choice => choice.source.name)];
     const bonusText = bonus ? `, +${bonus} ${bonusNames.join(', ')}` : '';
     switch (p.move) {
       case 'tend': {
@@ -299,6 +332,17 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
         break;
       }
       default: {
+        // Task RD1: a v2 downtime action: its steps, then its table, craft or forage (v1's order), as v1's downtime action below.
+        const v2Move = v2RestRule(c, p.move.slice(4));
+        if (v2Move) {
+          const line = runV2RestRule(c, v2Move, undefined, (expression) => dice(expression).value, { skipCondition: false });
+          if (line === null) throw new Error('Downtime move no longer available');
+          lines.push(line);
+          if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
+          if (v2Move.config.forage) lines.push(`${v2Move.source.name}: the host rolls for your foraged consumable.`);
+          if (v2Move.config.table) rollRestTable(c, v2Move, dice, line => lines.push(line));
+          break;
+        }
         const [key, actionId] = p.move.slice(4).split('|');
         const s = sources(c).find((x) => x.key === key);
         const a = s?.automation.actions?.find((x) => x.id === actionId);
@@ -339,6 +383,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       if (b.steps?.length || b.cost) execute(s, b);
       if (b.consumeItem) consume(s);
     }
+    for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: !!p.ally }));
     const companionCleared = clearCompanionStress(c, Math.max(0, companionStressBefore - c.stress.on));
     if (companionCleared) lines.push(`${c.companion!.name}: clears ${companionCleared} Stress with your downtime move.`);
   }
@@ -351,15 +396,19 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     execute(s, b);
     if (b.consumeItem) consume(s);
   }
+  // Task RD1: `rest.completed` choices, after the moves and v1's other benefits, before the rest's own loss, expiry and resets.
+  for (const choice of v2Choices.filter(choice => restEventOf(choice) === 'rest.completed')) v2Run(choice, restEvent());
 
   c.shortRestsInRow = kind === 'long' ? 0 : (c.shortRestsInRow ?? 0) + 1;
   if (kind === 'long') c.longRestRevision = (c.longRestRevision ?? 0) + 1;
   const gainedEffects = c.effects.filter((e) => !previousEffects.has(e.id));
   if (c.effects.some(e => e.surgeResource)) lines.push('Wild Surge ends at rest: mark an additional Stress.');
-  lines.push(...applyRest(c, kind));
+  lines.push(...applyRest(c, kind, new Set(gainedEffects.map(effect => effect.id))));
   // Effects created by a downtime move last until the next rest, not this one.
   c.effects.push(...gainedEffects.filter((e) => !c.effects.some((current) => current.id === e.id)));
   const noRecovery = c.hp.on === hpBefore && c.stress.on === stressBefore;
+  // Task RD1: `rest.ended` choices are read after the resets (where v1 reads noRecovery) and run after the post-rest brews, as v1's.
+  const ended = v2Choices.filter(choice => restEventOf(choice) === 'rest.ended' && v2ConditionHolds(c, choice, restEvent()));
   for (const p of chosen) {
     const move = slots.flatMap(slot => slot.moves).find(m => m.id === p.move);
     if (!move?.mutagens) continue;
@@ -371,6 +420,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   if (noRecovery) {
     for (const { s, b } of selected.filter(({ b }) => b.condition === 'noRecovery')) execute(s, b);
   }
+  for (const choice of ended) v2Run(choice, restEvent(), true);
   syncDerived(c);
   return { lines, dice: rolledDice };
 }

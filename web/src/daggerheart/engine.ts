@@ -1777,7 +1777,7 @@ export type RestKind = 'short' | 'long';
 
 /** Expires effects and refreshes limited-use abilities for a rest. */
 /** Returns the report lines of the effect.expired consequences of the v2 effects the rest ended (task G3h). */
-export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
+export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<string>): string[] {
   for (const card of [...c.loadout, ...c.vault]) clearBorrowedCard(c, card);
   if (kind === 'long') returnCompanion(c);
   syncResources(c);
@@ -1796,8 +1796,9 @@ export function applyRest(c: CharacterSheet, kind: RestKind): string[] {
     c.resources![effect.surgeResource!] = 0;
   }
   // Task G3h: the v2 effects this rest ends by their duration run their effect.expired consequences first, as v1 Wild Surge did.
-  const reports = expireForRest(c, expiring);
-  c.effects = c.effects.filter((e) => !expiring.includes(e.until ?? 'manual'));
+  // Task RD1: effects the rest itself created (`keep`, a rest move's) last until the next rest: neither expired nor ended now.
+  const reports = expireForRest(c, expiring, keep);
+  c.effects = c.effects.filter((e) => keep?.has(e.id) || !expiring.includes(e.until ?? 'manual'));
   reconcileCapacity(c);
   for (const r of restResources) {
     if (r.resetOn === 'rest' || r.resetOn === 'shortRest' || (kind === 'long' && r.resetOn === 'longRest')) {

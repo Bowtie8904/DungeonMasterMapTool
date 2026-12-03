@@ -352,9 +352,9 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences-g2b)) and are rejected before a roll (code `trigger`). |
-| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, and `entities.summoned` (task J0, run by a
+| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `rest.ended` (task RD1), `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, and `entities.summoned` (task J0, run by a
 `summonEntities` step, see [Entities (J0)](#entities-j0)). They configure extensions, not replacement core state transitions. |
-| `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and `rest.started`. Other events remain automatic. |
+| `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and the rest events (`rest.started`, `rest.move`, `rest.completed`, `rest.ended`; task RD1: a rest choice is `optional` or `automatic`, never `required`). Other events remain automatic. |
 | `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. Task G3h runs them: the host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable G3 extensions](#reusable-g3-extensions-g3h)). |
 
 Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `damage`, `spellcast`,
@@ -454,7 +454,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?}` / `tokenMovement {blocked}` | Host-read markers (task G3f), directly in an unconditional passive rule (validation code `context`); the settings carry the bounds of v1's `tokenLightSettings` in the JSON Schema. The host reads them from the stored copy through `SourceAutomation`: `ActorEquipmentLights` lights the actor's tokens from the first `activeWeapons` row with a `tokenLight` step (v1: `automation.tokenLight` and `tokenLightSettings`), and `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step (v1: `EffectDef.blocksMovement`). An invalid v2 weapon light is reported like invalid v1 settings; an invalid v2 effect marker is logged and does not block. Other host-read effect flags (RD4's `phaseMovement`) extend `tokenMovement` rather than adding steps. |
 | `generatedWeapon {name, slot, range, damage, damageType, hands, tier, trait, steps?}` | Task F4. A weapon the source grants: while the character has no other active weapon it is the only active weapon (the sheet row is marked `generated: "brawler"`, a saved value kept from before F4 that marks any source-granted weapon), and it is removed once another weapon is equipped. The first active source in sheet order that grants one (v1 `unarmedWeapon` or this step) wins. Only a top-level step of an unconditional passive rule, at most one per source (validation codes `context`, `duplicate`). `damage` is weapon damage text such as `d8+d6` (every die scales with Proficiency, as any weapon's). `trait` is a fixed trait, or `{state}` naming a declared `string` state, or an enum state of trait names, of the same source that holds the player's choice: the weapon row offers a trait select (`<name> trait`) that commits a silent `setState` of that state through the v2 commit path; while the state holds no saved trait the weapon keeps the trait it was generated with before, else takes the highest trait total (the first in trait order wins a tie), as v1 kept its first default. `steps` (1-16 `modify` steps only) are the weapon's own modifiers: they apply while it is the character's only active weapon (`RuntimeContext.generatedWeapon`, and on the host `PassiveStatFold`), never otherwise. |
 | `rollReward {hope?, stress?}` | Task F4. A bonus on the roll's one reward claim (the Hope, and on a critical the Stress, the roller claims from a successful roll with Hope); each amount is a whole number from 1 to 100. Only in a roll reward rule (`isRollRewardRule`): an automatic after-roll rule for the roller's own roll (audience `self`, no `repeatable`, `group`, `groupScope` or `section`, no label, description, texts or presentation) whose steps are all `rollReward` (validation code `context`). Such a rule is never shown or run as a trigger: when the roll's reward button is painted, the roller's sheet adds the amounts of every reward rule whose trigger (`on`, `scope`) matches the posted roll and whose condition holds (`rollRewardBonus`), shows them on the button and names the rules in the claim (`/api/roll-reward` `bonuses: [{source, rule}]`). A rule whose condition cannot be evaluated adds nothing; the player is told once per source and session, not on every repaint. The host reads each named rule of the roller's sheet through the P4 accessor, requires it to be a roll reward rule and adds its literal amounts (Stress only on a critical); the client decides which rules apply, as for posted-roll changes. A named rule the host cannot resolve rejects the claim (400). Task I8: `instead: true` (no amounts) instead makes an alternative reward rule that closes the claim, see "Hope reward alternatives (I8)". |
-| `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. |
+| `restConfig`, `deathMove` | Configure supported rest slots/moves and death-move choices; lifecycle and resolution remain code-owned. `restConfig` is also the declaration of a rest choice or downtime action (task RD1, [Rest and downtime actions (RD1)](#rest-and-downtime-actions-rd1)). |
 | `repostRoll {where, count, prompt, label?, consequence?, unavailable?, as?}` | Task H1, after-roll rules only (their own steps, not a template). The player picks `count` (1-100) of the event roll's kept dice that `where` (with `die` in scope) selects, and the host posts the roll again as a new roll without them; at least one selected die must remain. See [Multi-target dice (H1)](#multi-target-dice-h1). |
 | `editDice {roll, operation, where, value?, as?, anyPool?}` | Select from the finite referenced roll pool using a boolean `where` predicate with `die` in scope. `reroll`, `double`, `set` or `remove` edits only selected dice; only `set` takes `value`. Preserve unaffected dice and provenance. This is the declarative surface for dice-pool/reroll predicates, not a feature-specific handler. An edit of `event.roll` after a roll is applied by the host and binds no `as` ([Posted-roll changes](#posted-roll-changes-g2a)). `anyPool: true` (task I4b) lets a posted-roll edit select Combo Strike and subtracted dice too ([Dice selection](#dice-selection-dice-of-a-pool-and-damage-rerolls-i4b)). |
 | `selectDice {prompt, roll, where?, min, max, maxLimit?, as}` | Task I4b. A dice picker over the dice of `roll` for which `where` holds (`die` in scope; every die without it). Binds the picked positions in `roll.dice` (`die.index`), ascending, as a number array of at most `max`. See [Dice selection](#dice-selection-dice-of-a-pool-and-damage-rerolls-i4b). |
@@ -2695,6 +2695,83 @@ converts too but stays on v1 through the rest/downtime hold-back rule (its downt
 Slayer foundation stays v1 for `ResourceDef.session` and `ResourceDef.sessionHope` (L2). Coverage floor 851/994 (849 before I8, after K4: the
 Seraph and Warlock entries now convert in the coverage count).
 
+### Rest and downtime actions (RD1)
+
+Task RD1 runs v2 rest choices (v1 `Automation.rest`, `RestBenefit`) and downtime actions (v1 `timing: "downtime"`, `ActionDef.downtime`)
+in the rest dialog. The rest resolution stays code-owned (`daggerheart/rest.ts`): it reads each rule's `restConfig` as a declaration
+and runs the rule's other steps on the rest's copy of the sheet (`daggerheart/rest-v2.ts`) at the point of the rest that its event or
+downtime timing names. The rest is then saved like a v1 rest (a sheet save, or the host's rest request when the host has a part in it),
+so no host round trip comes before the rest's dice. No handler and no feature name is involved.
+
+**Rest hooks, in order.** These are the points of v1's `resolveRestOnSheet`, and RD2-RD5, J5 and K4 build on them:
+
+1. Core: the previous rest's `lockedHp` effects of duration `rest` are released (J5's brew locks), the companion returns (long rest),
+   and `event.rest.start` is read: the marked HP, Stress and Armor Slots and the Hope as the rest starts.
+2. `rest.started` rules (after v1's extra-move benefits): choices that add moves (`restConfig.extraMoves`) or reroll the rest's dice.
+3. The moves, one per slot: the core moves, then the downtime actions (v1 and v2), each followed by the move benefits and then the
+   `rest.move` rules whose `restConfig.move` names that move (without one, after every move), with `event.rest.move` and `event.rest.ally`.
+4. `rest.completed` rules: the other choices, after the moves and before the rest's own changes.
+5. Core: the long-rest `loss`, Wild Surge, effect expiry (`effect.expired` consequences), resource `reset`s and counter refreshes
+   ("Period resets" under [Persisted automation state](#persisted-automation-state)); the effects the rest created stay until the next rest.
+6. `rest.ended` rules: their conditions are read here, after the resets (where v1 reads `noRecovery`); their steps run after v1's
+   post-rest brews (Mutagens), as v1 runs its `noRecovery` benefits.
+
+A downtime action's `restConfig.additional` gives it a slot of its own that uses neither of the two moves (v1 `downtime.additional`,
+J5's Mutagens), offered only that action. A K4 party grant needs no hook of its own: the rest dialog lists the downtime actions and rest
+choices of every active v2 source, effects included, so an `Effect.linked {to: party}` effect that carries the action offers it to each
+member. A post-rest brew (J5) runs as a v1 brew does today; a v2 brew can use `rest.ended` or an `additional` move, whichever keeps its
+order (its HP cost is marked after the resets either way).
+
+**Rest choices.** A rule on a rest event with `activation: "optional"` is a switch of the rest dialog (v1's "passive benefits"), on by
+`defaultOn`; an `automatic` one always applies and is not offered; `required` is rejected (code `trigger`). The dialog offers a choice
+whose `restConfig.rest` (if any) is the rest's kind and whose requirements, costs and uses can be met (v1 hides a blocked benefit); its
+`condition` is read only as its event fires, and a false condition skips it silently (v1 `condition`: `armorMarked`, `noArmorMarked`,
+`noRecovery`). A choice's `restConfig` may declare `rest`; on `rest.started` also `extraMoves` (a slot per move while it is on) and
+`reroll` (every rest die rolled twice, the higher kept), which the rest reads before the moves; on `rest.move` also `move` and `bonus`
+(the named move recovers that much more, named in its line as v1 does). `longMovesInShort` belongs to a passive rule only. A passive rule's `restConfig` (`extraMoves`, `longMovesInShort`) holds for every rest.
+
+**Downtime actions.** An action rule with `timing: "downtime"` is a move of the rest dialog (the sheet hides it; `timing: "rest"` is
+listed nowhere, as in v1). It is offered while its condition holds and its requirements, costs and uses can be met, as `<source>:
+<texts.button or label>`. Its `restConfig` may declare `rest`, `additional` and one of `table` (rolled after the steps: `repeat` once for
+the number of results, then `dice` per result, reading `outcomes[total - 1]` clamped to the list), `craft` (a consumable catalog ID the
+host adds to the inventory, `OnlineSessionServer.craftRecipeConsumables`, within the carry cap) and `forage` (the host rolls the foraged
+consumable). The host reads `craft` and `forage` from a v1 action's `downtime` or a v2 rule's `restConfig` alike
+(`hostDowntimeMoves`), keyed by the move ID the dialog sends: `act:<legacy key>|<action ID>` for v1, `act:<legacy key>|<rule ID>` for v2
+(an invalid v2 source refuses the rest). The host's rest check reads a v2 passive `restConfig.longMovesInShort` like v1's
+(`BoneValorRules.longMovesInShort`).
+
+**What the rest runs.** A rest rule's steps run on the rest's copy of the sheet: `require`, `spend`, `use`, `change` of a core track
+(gain Hope; clear or mark HP, Stress or Armor, with the healing floor and Overflowing as v1), `change` of a character pool or local
+resource (clamped to its capacity), `applyEffect`/`removeEffect` of the resting character, `consumeItem`, `roll`, `table`, `report`,
+`branch` and `let`. Rolls go through the rest's roller, so the rest's dice record and reroll apply. Any other step fails the rest with
+its name. The report line is v1's: `<source>: <label>: <what it did>` (`spent ...`, `gained N Hope`, `cleared N Stress`, `gained <effect>`,
+`ended <effect>`, report texts; `used` when nothing happened), and `texts.report` rewrites it as in v1. `HOLD_BACK_RULES` keeps v1 any
+downtime action or rest benefit with a field v1's rest ignores but whose v2 form asks for something (a roll, a sent roll, damage, an
+amount); no maintained entry has one.
+
+**Validation** (TypeScript and Java, conformance fixtures `RD1: ...`): `restConfig` directly in a passive rule, a rule on a rest event or
+a downtime (or rest) action rule, at most one in a non-passive rule, with only the fields its rule kind reads (code `context`); `bonus`
+requires `move`, and a downtime move has at most one of `table`, `craft` and `forage` (code `value`).
+
+**Effects a rest creates** (an applied effect of a rest move or choice) last until the next rest: this rest neither ends them nor
+runs their `effect.expired` consequences (`applyRest`'s `keep`, as v1 keeps them by adding them back).
+
+**Accepted differences.** A table's repeat line shows the evaluated dice (`1d4+2`) where v1 shows them as written (`1d4+@instinct`); an
+effect a v2 rest rule applies names its source (as every v2 run does) where v1 named the source and action; on a sheet that mixes v1 and
+v2 sources, the v2 moves, switches and extra slots follow the v1 ones (each in v1's source order).
+
+**Entries.** 29 entries run live: the 13 the rest/downtime hold-back rule held since R3, which already converted (Arcane Stuffing,
+Gyre Cap, Martyr's Grass, Mucin of Slipperiness, Paragon's Chain, the two Alconite Crystals, Croakroot Pad, Quill of Memory, Tome of
+Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entry with its Favor tribute), and 16 that now convert
+(the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
+Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Still v1, with their owners: Mutagens (J5, `mutagens`), Martial
+Preparation (K4, `partyDowntime`), Shapeshifter (I6, `ancestryChoice`), Clank (RD5, `creation`), Duneborne (RD3, `restReroll`), and the
+benefits that need RD2's fields (`consumeItem`, `minHope`, `chooseAlly`, `castBeforeRest`, `excludesEffect`, `RestMoveModifier`: the
+Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket, Recovery, Safe Haven, Armorer, Soothing Speech). Browser
+parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
+`OnlineSessionServerTest.v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap`, the live Forager test and
+`BoneValorRulesTest.v2LongMovesInShortAllowsOneLongRestMoveLikeV1`. Coverage floor 928/994 (912 before RD1, after K8).
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -3122,10 +3199,11 @@ Allowlisted context:
   The six identity fields are optional on input and default to `""`/`false`. A present field must
   have its declared type. A roll with `weapon: false` must not supply a weapon name, range or
   `ownWeapon: true`, and a half-set `spellCard`/`spellDomain` pair is rejected.
-- `rest.completed` provides `event.rest.kind`; damage events provide
+- The rest events (`rest.started`, `rest.move`, `rest.completed`, `rest.ended`) provide `event.rest.kind` and `event.rest.start.{hp,stress,armor,hope}`
+  (task RD1); damage events provide
   `event.damage.{amount,severity,markedHp,type}`. `candidate` exists only in target filters,
   and `die` only in dice-edit predicates/value expressions. Additional event scopes include
-  `rest.move` (`event.rest.move`), `damage.dealt` (`event.damage.amount/type`), `hp.marked`
+  `rest.move` (`event.rest.move`, `event.rest.ally`), `damage.dealt` (`event.damage.amount/type`), `hp.marked`
   (`event.marked.{count,damage,stress}`, see [Effect lifecycle](#effect-lifecycle-g3a)), `action.used`, `attack.made` and effect lifecycle events. Unavailable
   contexts are validation errors.
 
@@ -3837,8 +3915,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **912/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **928/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

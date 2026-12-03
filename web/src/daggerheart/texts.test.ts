@@ -39,7 +39,10 @@ describe('catalog button labels', () => {
       if (!value || typeof value !== 'object') return;
       const record = value as Record<string, unknown>;
       const name = typeof record.name === 'string' ? record.name : owner;
-      if (name && /\.(?:actions|conditionalActions)\[\d+\]$/.test(path) && typeof record.label === 'string') {
+      // v2 action rules (converted maintained entries, task R3 onwards) are checked as their v1 actions were.
+      const v2Action = /\.rules\[\d+\]$/.test(path) && typeof record.trigger === 'object' && record.trigger !== null
+        && (record.trigger as { type?: unknown }).type === 'action';
+      if (name && (/\.(?:actions|conditionalActions)\[\d+\]$/.test(path) || v2Action) && typeof record.label === 'string') {
         const template = record.texts && typeof record.texts === 'object'
           && 'button' in record.texts && typeof record.texts.button === 'string' ? record.texts.button : undefined;
         const button = actionButtonText(template, record.label, { source: name }, '');
