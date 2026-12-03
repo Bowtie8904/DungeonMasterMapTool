@@ -316,7 +316,9 @@ saved sheets with the rest. A `rest.started` choice can cast an action of its so
 `"cast": "<action rule ID>"` (Safe Haven); an effect may carry its own passive `restConfig` (`extraMoves`, `longMovesInShort`).
 A rule on the event `rest.reported` (`"activation": "optional"`) is offered on each die of a posted short-rest report and rerolls it
 with `{ "type": "rerollRestDie", "keep": "higher" }` (Oasis). `{ "type": "refreshUses", "through": "long" }` in an action refreshes the
-character's other rest-limited uses (Cockerel Claw Tea).
+character's other rest-limited uses (Cockerel Claw Tea). `{ "type": "restoreUse", "prompt": "..." }` in an action or after-roll rule
+lets the player restore one spent limited use (rest, scene or session) of the character or of another character, as the host lists
+them in Online Play (Invigoration, after its Hope dice roll shows a 6).
 
 An incoming-damage mitigation option is a `damage.before` rule; the Take damage dialog reads its steps as declarations and
 resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate Minor damage"):

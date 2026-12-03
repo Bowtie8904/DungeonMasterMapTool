@@ -161,6 +161,29 @@ final class SplendorActions {
                 .put("max", max).put("per", counter.path("per").asText());
     }
 
+    /** Task Z5: whether a limited use (a v1 usage key or a {@code v2:} counter key) belongs to a DM-managed effect of the sheet. */
+    static boolean dmManagedUse(JsonNode sheet, String key) {
+        String source = key.startsWith(V2_COUNTER) ? key.substring(V2_COUNTER.length()) : key;
+        if (!source.startsWith("effect:")) return false;
+        String rest = source.substring("effect:".length());
+        int end = rest.length();
+        for (char stop : new char[] {':', '/'}) if (rest.indexOf(stop) >= 0) end = Math.min(end, rest.indexOf(stop));
+        String id = rest.substring(0, end);
+        for (JsonNode effect : sheet.path("effects"))
+            if (id.equals(effect.path("id").asText()) && effect.path("dmManaged").asBoolean()) return true;
+        return false;
+    }
+
+    /**
+     * Task Z5: the uses spent of the limited use {@code key} (a v1 {@code usage} key or a {@code v2:} counter key, as the listing
+     * names it) on the sheet, or 0 when it has none.
+     */
+    static int spentUses(JsonNode sheet, String key) {
+        ObjectNode counter = v2Counter(sheet, key);
+        if (counter != null) return Math.max(0, counter.path("used").asInt());
+        return key.startsWith(V2_COUNTER) ? 0 : Math.max(0, sheet.path("usage").path(key).path("used").asInt());
+    }
+
     static void restore(ObjectNode sheet, String key) {
         ObjectNode counter = v2Counter(sheet, key);
         if (counter != null) {

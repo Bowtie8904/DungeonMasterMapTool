@@ -77,6 +77,8 @@ final class AutomationValidator {
     static final String REPLACE_ANCESTRY_CONTEXT = "replaceAncestry requires an action rule";
     /** Task Z2: a use refresh (v1 {@code refreshUses}) runs from an action rule or a rest choice (run by the rest dialog). */
     static final String REFRESH_USES_CONTEXT = "refreshUses requires an action rule or a rest choice";
+    /** Task Z5: a use restore (v1 Invigoration) runs from an action rule or an after-roll rule. */
+    static final String RESTORE_USE_CONTEXT = "restoreUse requires an action rule or an after-roll rule";
     /** Task Z2: a rest report reroll is offered on the report's dice and rerolls only there. */
     static final String REROLL_REST_DIE_CONTEXT = "rerollRestDie must be directly in a rest.reported rule";
     /** The context message of an effect.expired rule step the effect lifecycle cannot apply itself (task G3h). */
@@ -759,9 +761,11 @@ final class AutomationValidator {
                 && (!presentation.get("noReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
                     || !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(text(trigger, "phase")))))
             throw reject(path + "/presentation/noReport", "presentation", "noReport must be true and only applies to action and after-roll rules");
+        // Task Z5: an after-roll rule may report only its own lines too (Zone of Protection's activation).
         if (present(presentation, "explicitReport")
-                && (!presentation.get("explicitReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE) || !"action".equals(triggerType)))
-            throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action rules");
+                && (!presentation.get("explicitReport").equals(com.fasterxml.jackson.databind.node.BooleanNode.TRUE)
+                    || !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(text(trigger, "phase")))))
+            throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action and after-roll rules");
         if (present(presentation, "confirm") && !userInvoked(trigger))
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
         boolean option = false;
@@ -1216,6 +1220,8 @@ final class AutomationValidator {
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
         if ("replaceAncestry".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", REPLACE_ANCESTRY_CONTEXT);
         if ("refreshUses".equals(type) && !"action".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REFRESH_USES_CONTEXT);
+        if ("restoreUse".equals(type) && !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(phase)))
+            throw reject(path, "context", RESTORE_USE_CONTEXT);
         if ("rerollRestDie".equals(type) && (!"event".equals(triggerType) || !"rest.reported".equals(text(trigger, "event"))))
             throw reject(path, "context", REROLL_REST_DIE_CONTEXT);
         if ("helpAlly".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", HELP_ALLY_CONTEXT);

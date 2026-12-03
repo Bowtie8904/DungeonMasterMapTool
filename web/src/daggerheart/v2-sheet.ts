@@ -22,7 +22,7 @@ import { commitRun, costText, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OP
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
   rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
-import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../automation-v2/schema';
+import { CATEGORIES, type Automation, type Category, type Rule, type SpentUse, type Step } from '../automation-v2/schema';
 import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
 import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import { formatActionReport, parseActionReport } from './action-summary';
@@ -56,6 +56,8 @@ export interface V2SheetOptions {
   party?: () => readonly PartyMember[];
   /** Task K7: snapshots of the party members a workflow can act on (host-linked copies), by actor ID. */
   actors?: () => Record<string, ActorSnapshot>;
+  /** Task Z5: the character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
+  selfUses?: () => readonly SpentUse[];
   /** Interaction providers for a run titled `title`. Defaults to themed in-app dialogs. */
   interactions?: (title: string, rollTitle?: string, rollSource?: RollSource) => Interactions;
   /**
@@ -156,7 +158,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
   const linked = opts.actors?.();
   const all = linked || actors ? { ...linked, ...actors } : undefined;
   const ancestries = loadedAncestryCatalog();
+  const selfUses = opts.selfUses?.();
   return { ...sheetContext(c, { sources, fear: { value: opts.gmFear?.() ?? 0, max: 12 }, interactions, party: opts.party?.(), ...all && { actors: all },
+    ...selfUses?.length && { selfUses },
     ...ancestries && { ancestries } }),
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
     // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).

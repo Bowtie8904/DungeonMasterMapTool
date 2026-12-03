@@ -43,9 +43,12 @@ function customCard(c: CharacterSheet, id: string, name: string): DomainCard {
 /** A grimoire whose v1 spells all convert (its live copy is v2 throughout), renamed with its spells. */
 const grimoire = entries(v1Files, 'domain-cards').find(item => item.spells?.length && item.spells.some(spell => spell.automation)
   && isV2(live('domain-cards', item.id).spells?.find(spell => spell.automation)?.automation))!;
-/** A card whose v1 automation does not convert and is not held back (its live copy stayed v1). */
-const unconvertible = entries(v1Files, 'domain-cards').find(item => item.automation && !item.spells?.length
-  && !isV2(live('domain-cards', item.id).automation) && !holdBackRuleReason({ automation: item.automation }))!;
+/**
+ * A card whose v1 automation does not convert and is not held back. Task Z5 converted the last maintained ones, so it is a card with
+ * a mitigation option carrying v1's `protectionZone` field, which no catalog source carries and which does not convert.
+ */
+const unconvertible = { ...entries(v1Files, 'domain-cards').find(item => item.automation && !item.spells?.length)!,
+  automation: { mitigation: [{ id: 'zone', label: 'Zone', protectionZone: true }] } } as typeof grimoire;
 /**
  * An item that converts but is held back because a live path cannot run its v2 form: a downtime action with a sent roll, which v1's
  * rest ignores (task RD1: the rest dialog runs the other maintained downtime actions as v2, so no catalog item is held any more).

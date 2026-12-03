@@ -3509,8 +3509,8 @@ character as actor, the source records `expected` as the rest's own sheet holds 
 a source of the resting character that declares the step with a `target` (403 otherwise) and refuses an operation on the resting
 character itself (400). A cleared character's armor reacts as v1's host made it for Armorer: a v2 armor's `armor.cleared` rules run in
 the batch (Z4's target armor clears, their lines join the rest report) and a v1 armor's `overflowHope` is given by the rest handler.
-`handleFeature` answers a batch rejection with its status. (The resting character's own armor clears in the rest still read only v1's
-`overflowHope`, as before Z2; a v2 armor's `armor.cleared` rules are not run by the rest dialog.)
+`handleFeature` answers a batch rejection with its status. (Task Z5 verified that the rest dialog does run a v2 armor's `armor.cleared` rules for the resting
+character's own Armor clears and fixed the host's rest check for them; see [Z5: last entries](#z5-last-entries).)
 
 **Pre-rest cast (`restConfig.cast`).** A `rest.started` choice may name an action rule (action timing) of its own source (code
 `reference` otherwise; `context` on another rule kind; TS and Java validators, JSON Schema, conformance fixtures `Z2: ...`). While the
@@ -4749,8 +4749,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **992/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4, 987 after Z1, 992 after Z2). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **994/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3, 978 after Z3, 982 after Z4, 987 after Z1, 992 after Z2, 994 after Z5). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.
@@ -4896,6 +4896,102 @@ pinned in `z4-batches.json` and replayed by `AutomationBatchZ4Test`, which also 
 Reservoir Plate through the incoming-damage rewards and refills the live Unleash Chaos on a new session. The v1 host tests of Hideous
 Retribution and Unleash Chaos drive v1-only endpoints and are pinned to the v1 catalog (`V1_ENGINE_TESTS`). Additive wire changes
 only (roll tags); `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
+
+### Z5: last entries
+
+Task Z5 converts the last two blocked entries with one reusable step and two small extensions, and no registered handler or feature
+name. Floor **994/994** (992 before Z5, after Z2): every maintained automation entry converts; Invigoration and Zone of Protection
+are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
+
+**Extensions** (each in `schema.ts`, the JSON Schema, both validators where a constraint applies, and the shared conformance fixtures
+`Z5: ...`):
+- *Step `restoreUse {prompt}`* (an action or after-roll rule, code `context` "restoreUse requires an action rule or an after-roll
+  rule"): the player picks one spent limited use of the acting character or of another character with a host-linked copy, offered
+  as "<character>: <feature> (<used>/<max> used, <period>)" (the acting character's first), and the run emits `{type: "restoreUse",
+  source, holder, key, used, name, actorName}` and lowers the staged listing; no spent use fails with v1's "Choose a feature with a
+  spent limited use.". The listing is the new `spentUses` of a host-linked copy (`LinkedActors`, `linkedSpentUses`): v1's Splendor
+  listing (`splendorLimitedFeature`) of every v1 `usage` entry and v2 counter of a rest, scene or session period, keyed as v1 keyed
+  them (`v2:<source>/<counter>` for a counter), with the source's name, the uses spent and their maximum, without the text (at most
+  200; a DM-managed effect's use is never listed, so its name stays private). A copy's `spentUses` go only to the character's own
+  player and to players of a character holding a source with a `restoreUse` step (`linkedActorsMessage(player)`,
+  `holdsRestoreUse`: its own automation or a domain card's catalog automation); every other player's copy leaves them out. Only
+  the changed character's copy is rebuilt on a change, as before. The sheet's own uses are read from its own copy
+  (`v2SelfUses` -> `V2SheetOptions.selfUses` -> `sheetContext({selfUses})`); `ActorSnapshot.spentUses` is not readable by
+  expressions. The batch (`AutomationBatch`, operation `restoreUse`) loads the holder's saved sheet (`automationBatchTargetIds`; 403
+  for a disabled or sheetless character), accepts the operation only from a rule of the run's source that declares the step (403),
+  never in a claim (400), and refuses it when the live sheet no longer shows the listed uses spent (409, "That limited feature use
+  changed while this workflow was running") and a use of a DM-managed effect (403); it then lowers that use by one (`SplendorActions.restore`, v1's restore). The report
+  line is "<character>: restored one use of <feature>".
+- *`presentation.explicitReport` on after-roll rules* (TS and Java validators, message "explicitReport must be true and only applies
+  to action and after-roll rules"): an after-roll rule may report only its own `report` lines, as an action rule may.
+- *Claimed effects bind the inviting character's pool*: a claimed effect's `sourceKey` is `claim:<inviter>:<source>` (G3b2); the
+  host's `LinkedGrants` reads its `bindPool {actor: "source"}` binding at that source of the inviter (`sourceBindings`), so its
+  mirror holds the inviter's pool and its drops are spent there (Z1's mirror, unchanged otherwise).
+
+**v1 conversion.**
+- `splendorAction: "invigoration"` (a roll trigger, beside `containsDie` and `usesSource`): the trigger's steps are one `restoreUse`
+  ("Restore one spent limited feature use"); its `containsDie` remains the trigger's condition on the posted roll's faces.
+- A host-owned action's untyped `resourceRoll` whose faces a roll trigger of the same card reads (`on:
+  "featureAction:card:<this card>:<action id>"` with `containsDie`; `sides` must be 6 and `bonusPerDie` absent, as v1 rolled
+  `<amount>d6` alone): v1's host rolled that roll as plain dice by the card's name; v2 asks the amount (1 to the Hope held), posts
+  `requestChatRoll {count: results.amount, sides: 6, action}` (a plain roll without `spent` or damage: tagged only
+  `featureAction:<card>:<action>`, which the trigger selects, plus `v2plain`, so v1's card-named roll context of Invigoration in
+  rollbuttons.ts (`rollContext`, which treats v1's host roll as damage dice) leaves it alone) with v1's card lines "Selected N hope. <report text>" as its
+  `consequence`, and pays the amount. A typed one, or one no trigger of the card reads, still rejects (`v1-unsupported`; v1 rolled
+  it as damage for every other card). No catalog entry has another.
+- `splendorAction: "zone"` (after the card's own Spellcast success, as v1's host checked): the source's use, then `change set` of
+  the card's pool `protection` (which must be declared with max 6; `v1-reference` otherwise) to 6, the marker effect "Zone of
+  Protection source" (until the long rest, `replaceKey` as v1 replaced it by name, lasting while the pool holds a step), v1's line
+  "Zone of Protection activated with Protection 1. Allies in the zone can join below." (`explicitReport`) and the invitation of the
+  claim "Join Zone of Protection" (`allowSourceOwner`, v1's). The claimed effect "Zone of Protection" requires the marker of that cast
+  (`requiresSourceEffect`, K9), binds the caster's pool (`bindPool {actor: "source"}`, Z1), lasts while it holds a step, and its
+  optional, default-on `damage.before` rule spends one step, reduces the damage by `7 - steps` and reports v1's host line "Zone of
+  Protection: reduced damage by N; increased the shared Protection value.". Z1's mirror can only be lowered by its holders, so the
+  pool holds the zone's remaining steps (6 at the cast) rather than v1's rising value: the Protection value 1 to 6 is `7 - steps`,
+  and the sixth use spends the last step, which ends the claimed zones and the marker, as v1 ended the zone above 6. The pool keeps
+  v1's declaration (0 to 6, 0 after a long rest; 0 is no zone in both).
+
+**Rest repair and `armor.cleared` (carried item Z2/Z4).** The resting character's own Armor clears in a rest (the dialog's Repair
+move, a rest rule's `change clear` of Armor) already ran the equipped v2 armor's `armor.cleared` rules in the browser
+(`armorOverflowHope` in rest.ts and rest-v2.ts, as Z4 said; Z2's note that only v1's `overflowHope` ran there was wrong), once per
+clear. The host's rest request, which a rest with host work commits, does not run them again for the resting character (it trusts
+the rest's sheet, as for v1's), but its rest check (`BoneValorRules.restGrantsHope`) bounded the Hope a rest may gain by Prepare
+unless the armor held v1's `overflowHope`, so such a rest was refused ("The selected downtime moves do not grant that much Hope.")
+when the live Reservoir Plate's rule gained Hope. It now also exempts an active armor with an `armor.cleared` rule that gains Hope.
+
+**Differences from v1.** The zone's card shows its remaining steps (6 to 1) instead of v1's value (1 to 6); the claimed zone's
+dialog row reads the same value v1 showed. A zone use is committed with the damage's sheet save (the holder's mirror drop, settled
+on the caster's pool) where v1's host advanced the value in the damage's own transaction; two allies applying the zone from the same
+stale value can both reduce by it (v1 refused the second, "Protection changed. Reopen incoming damage."), and a drop the caster's
+pool no longer holds is refused. The caster's marker is removed by the last step (and by the long rest), as v1 removed it.
+
+**A v1 zone across the change.** Until the one-time data migration runs, a zone v1's host started keeps v1's meaning beside the v2
+card: its caster holds v1's marker (`protectionZoneSource`, no key) and the rising value, the allies hold v1 zone effects
+(`protectionZone`), and v1's host path still advances, reconciles and ends them (the v2 card reads none of them); a v2 cast replaces
+v1's marker by name, which ends the v1 zone and its effects visibly. The migration (`endProtectionZones` in data-migration.ts) ends
+an active v1 zone instead of letting the v2 card read its value as remaining steps: it removes the caster's v1 marker and every v1
+zone effect and sets the pool to 0, each reported as a finding, and the verification accepts exactly those changes.
+
+Invigoration lists only characters with a host-linked copy (the caster's own uses from its copy),
+without the features' text; offline it has nothing to restore (v1 required the host too). Its restore report line follows the v2
+runtime ("Ally: restored one use of Second Wind" for v1's "Ally: restored one use of Second Wind."), titled by the trigger's label.
+
+**Parity.** `z5-last-entries.test.ts` compares both entries with their archived v1 originals: the conversion and the plain-roll
+rule's rejections, the zone's cast (use, steps, marker, line, invitation and batch), the claimed zone's damage over four amounts and
+all six values against v1's host-made zone effect (HP marked, severity, v1's host line, one step spent per use) and its end after the
+sixth, Invigoration's Hope roll (amount, Hope paid, plain d6 dice, v1's card lines, the trigger's tag and face gate), the restore
+(the offered listing, the operation, the staged listing, the line and the batch) and its failure without a spent use.
+`OnlineSessionServerTest.liveV2ZoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses` runs the live zone through the server
+(cast batch with a posted roll, the recorded marker, claims by an ally and the caster, six damage saves settled on the caster's pool,
+the end of every zone and the marker, the spent use), `liveV2InvigorationRestoresAnAlliesSpentUseListedInItsHostLinkedCopy` the
+live restore (a bystander's copies without spent uses, the restorer's listing without the DM-managed effect, 409 stale, 403 a
+DM-managed use, 403 undeclared, 200, 409 replay), `anActiveV1ZoneKeepsV1sRisingValueBesideTheLiveV2CardUntilItEndsOrIsRecast` the
+interim before the migration (v1's rising value through its end, and a v2 cast ending a v1 zone),
+`restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1` the rest check with the v1 and live armor, and data-migration.test.ts (an active
+v1 Zone of Protection) the migration's end of a zone on the caster's and an ally's sheets. The v1 host tests of Invigoration's
+live-counter restore and of Zone of Protection drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`).
+Additive wire changes only (`spentUses` of a host-linked copy, a batch operation); `OnlineProtocol.VERSION` and
+`RemoteCompatibility.VERSION` are unchanged.
 
 Run the focused foundation checks with `npm test -- automation-v2` in `web`.
 Build/resource validation follows the browser contract in [`ARCHITECTURE.md`](ARCHITECTURE.md#browser-resources-and-validation).

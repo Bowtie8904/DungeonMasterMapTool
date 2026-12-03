@@ -33,7 +33,7 @@ final class AutomationBatch {
     private static final Set<String> OPERATIONS = Set.of("spend", "change", "changeFear", "use", "consumeItem",
             "setState", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode",
             "clearMode", "report", "roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll",
-            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "helpAlly");
+            "rollModifier", "rollOutcome", "dualityDice", "rollReward", "repostRoll", "grant", "startCountdown", "hostRoll", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly");
     /** Task I5: the effect lifetime that only sheet edit mode ends (it reverses the effect's {@code permanentGrants}). */
     static final String PERMANENT = "permanent";
     /** Task I5: the most slots one recorded permanent grant adds, and the most a track holds after it. */
@@ -605,6 +605,35 @@ final class AutomationBatch {
                             if (periods.contains(usage.path(id).path("per").asText()) && !id.equals(own)) usage.remove(id);
                     dmmt.online.automation.SavedAutomationState.resetCounters(sheet, periods, key);
                     changed.add(actorId);
+                }
+                case "restoreUse" -> {
+                    // Task Z5 (v1 Invigoration's restore): one spent limited use (a v1 usage entry or a v2 counter of a rest, scene
+                    // or session period) of the acting character or of another character loaded into the batch is restored, only from
+                    // a rule of the run's source that declares the step, and only while the live sheet still shows the uses listed.
+                    if (claim != null) reject(400, "A claim cannot restore uses.", actorId);
+                    closed(op, Set.of("type", "source", "holder", "key", "used", "name", "actorName"),
+                            Set.of("type", "source", "holder", "key", "used", "name"));
+                    String key = sourceKey(op, sourceMetadata, actorId);
+                    if (!key.equals(run.source())) reject(400, "A use restore must come from the source of its rule.", actorId);
+                    dmmt.online.automation.SourceAutomation.V2 runRules = posted != null ? posted.rulesOf(run.source(), sourceKey)
+                            : rulesOfSource == null ? null : rulesOfSource.apply(run.source());
+                    if (!declaresAnyStep(runRules, run.rule(), "restoreUse")) reject(403, "This rule cannot restore uses.", actorId);
+                    String holder = text(op.path("holder"), "use holder", 1, 300);
+                    ObjectNode target = targetSheet(sheets, holder, actorId);
+                    String use = text(op.path("key"), "limited use", 1, 1000);
+                    int used = boundedInt(op.path("used"), "spent uses", 1, 1000000, actorId);
+                    text(op.path("name"), "limited use name", 0, 1000);
+                    if (op.has("actorName")) text(op.path("actorName"), "character name", 0, 1000);
+                    // A DM-managed effect's uses are never listed, so a restore of one is refused.
+                    if (SplendorActions.dmManagedUse(target, use)) reject(403, "That limited feature use cannot be restored.", actorId);
+                    if (SplendorActions.spentUses(target, use) != used)
+                        reject(409, "That limited feature use changed while this workflow was running. Reopen it and try again.", actorId);
+                    try {
+                        SplendorActions.restore(target, use);
+                    } catch (IllegalArgumentException e) {
+                        reject(409, e.getMessage(), actorId);
+                    }
+                    changed.add(holder);
                 }
                 case "rerollRestDie" -> {
                     // Task Z2 (v1 restReroll): checked against the stored rest report and applied by the caller.
@@ -2121,6 +2150,14 @@ final class AutomationBatch {
     private static boolean declaresStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type) {
         if (rules == null) return false;
         for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules("action"))
+            if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
+        return false;
+    }
+
+    /** Task Z5: whether the rule {@code ruleId} (of any trigger) holds a step of {@code type}, nested steps included. */
+    private static boolean declaresAnyStep(dmmt.online.automation.SourceAutomation.V2 rules, String ruleId, String type) {
+        if (rules == null) return false;
+        for (dmmt.online.automation.SourceAutomation.Rule rule : rules.rules())
             if (rule.id().equals(ruleId) && hasStep(rule.steps(), type)) return true;
         return false;
     }

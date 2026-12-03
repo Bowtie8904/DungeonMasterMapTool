@@ -31,7 +31,7 @@ import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
-import { rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
+import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
 import type { Step as V2Step } from '../automation-v2/schema';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
@@ -241,6 +241,8 @@ export interface SheetViewOptions {
   v2Party?: () => readonly PartyMember[];
   /** Task K7: snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
   v2Actors?: () => Record<string, import('../automation-v2/evaluate').ActorSnapshot>;
+  /** Task Z5: this character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
+  v2SelfUses?: () => readonly import('../automation-v2/schema').SpentUse[];
   /**
    * Task G3h: registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
    * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.
@@ -623,6 +625,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.v2CommitReports && { commitReports: true },
     ...opts.v2Party && { party: opts.v2Party },
     ...opts.v2Actors && { actors: opts.v2Actors },
+    ...opts.v2SelfUses && { selfUses: opts.v2SelfUses },
     rollBlocker: () => c.pendingDeathRoll ? 'Resolve pending Risk It All recovery in chat before rolling.' : undefined,
     ...opts.actorId && { actorId: opts.actorId },
     // Task K1: a v2 help rule's button opens the core Help an Ally dialog with it selected.
@@ -701,7 +704,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    const post = () => sendRoll(actionTag.join(','), undefined, rollSource, undefined, { tags: actionTag, ...(rollSource && { rollSource }) })({
+    // Task Z5: a roll tagged for a feature action is marked as a v2 plain roll, which v1's card-named roll contexts
+    // (rollbuttons.ts rollContext) leave alone.
+    const plainTags = actionTag.length ? [...actionTag, V2_PLAIN_ROLL_TAG] : actionTag;
+    const post = () => sendRoll(plainTags.join(','), undefined, rollSource, undefined, { tags: plainTags, ...(rollSource && { rollSource }) })({
       label: request.label.slice(0, 80), expression: `${base}+${dice}`, ...consequence,
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],

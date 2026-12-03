@@ -417,7 +417,9 @@ export function linkedActorSnapshot(linked: LinkedActor): ActorSnapshot {
       armor: { marked: linked.armorTrack.on, max: linked.armorTrack.slots }, hope: { current: linked.hope.on, max: linked.hope.slots },
       permanentHp: { marked: linked.permanentHp, max: linked.hp.slots } },
     effects: linked.effects.map(effect => ({ id: effect.id, key: effect.key, ...effect.source !== undefined && { source: effect.source },
-      ...effect.protected && { protected: true }, ...effect.group !== undefined && { group: effect.group } })) };
+      ...effect.protected && { protected: true }, ...effect.group !== undefined && { group: effect.group } })),
+    // Task Z5: the spent limited uses the host lists (`restoreUse`).
+    ...Array.isArray(linked.spentUses) && { spentUses: linked.spentUses } };
 }
 
 const catalogId = (row: { catalog?: { id?: unknown } } | undefined) => typeof row?.catalog?.id === 'string' ? row.catalog.id : undefined;
@@ -435,6 +437,8 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   party?: RuntimeContext['party'];
   /** Task I6: the served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
   ancestries?: readonly AncestryCatalogEntry[];
+  /** Task Z5: the character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
+  selfUses?: readonly import('./schema').SpentUse[];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
   return contextFor(c, sheetActor(c, actor), options);
@@ -447,7 +451,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
   const quantities: Record<string, number> = {};
   for (const item of c.inventory) if (typeof item.instanceId === 'string') quantities[item.instanceId] = item.qty;
   const state: WorkflowState = {
-    actors: { ...options.actors, [actor]: self },
+    actors: { ...options.actors, [actor]: options.selfUses?.length ? { ...self, spentUses: options.selfUses } : self },
     fear: options.fear ?? { value: 0, max: 12 },
     sources: (() => { const sources = readAutomationState(c)?.sources ?? {}; return copyState ? structuredClone(sources) : sources; })(),
     quantities,

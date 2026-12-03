@@ -28,7 +28,7 @@ export function applyLinkedActors(linked: LinkedActors, message: LinkedActorsMes
  * player character; `connected` tells whether its player is online.
  */
 export function v2HostSheetOptions(actorId: string, save: () => SheetSave | undefined, actors: () => readonly Actor[],
-  connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party' | 'v2WatchSaves' | 'v2Actors'> {
+  connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onV2Commit' | 'v2CommitReports' | 'v2Party' | 'v2WatchSaves' | 'v2Actors' | 'v2SelfUses'> {
   const party = (): PartyMember[] => actors().filter(actor => !actor.disabled && actor.id !== actorId && !!actor.ownerId)
     .map(actor => ({ id: actor.id, name: actor.name, connected: connected(actor.ownerId) }));
   // Task K8: every other active actor, NPC tokens included; those without a host-linked copy are known by identity only
@@ -42,6 +42,8 @@ export function v2HostSheetOptions(actorId: string, save: () => SheetSave | unde
         const copy = linked.get(member.id);
         return copy ? [[member.id, { ...linkedActorSnapshot(copy), name: member.name, connected: member.connected }]] : [];
       })) }) },
+    // Task Z5: the character's own spent limited uses, as the host lists them in its copy.
+    ...linked && { v2SelfUses: () => linked.get(actorId)?.spentUses ?? [] },
     v2CommitReports: true,
     // Task G3h: the sheet's browser-run watch rules run after each saved local change (the host runs its own, `isHostWatch`).
     v2WatchSaves: listener => save()?.onSaved?.(listener),

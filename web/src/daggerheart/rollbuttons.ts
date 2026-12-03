@@ -57,6 +57,12 @@ export interface RollButtonHost {
   supportsDeathMoveOptions?: () => boolean;
 }
 
+/**
+ * Task Z5: the tag of a plain chat roll a v2 rule posted (`requestChatRoll` without damage or spent resource), which v1's
+ * card-named roll contexts below never claim: the v2 Invigoration's Hope dice carry v1's `featureAction:` tag for its own trigger.
+ */
+export const V2_PLAIN_ROLL_TAG = 'v2plain';
+
 /** Context of a finished duality or damage roll. */
 export function rollContext(m: RollMessage): RollContext | null {
   if (m.deathMove) return null;
@@ -65,7 +71,7 @@ export function rollContext(m: RollMessage): RollContext | null {
   if (m.kind !== 'duality' && m.source?.split(',').includes('damage')) {
     return { source: m.source, hope: 0, fear: 0, total: m.total, weapon: m.weapon, kind: 'damage', resourceOnes, dice: m.rolls as number[], deathrun: m.deathrun, damageSource: m.rollSource?.name };
   }
-  if (m.kind !== 'duality' && (m.source?.includes('featureAction:card:Redirect:use')
+  if (m.kind !== 'duality' && !m.source?.split(',').includes(V2_PLAIN_ROLL_TAG) && (m.source?.includes('featureAction:card:Redirect:use')
       || m.source?.split(',').some(tag => tag === 'card:Invigoration' || tag.endsWith('/Invigoration'))
       || m.source?.split(',').some(tag => tag.startsWith('featureAction:') && tag.includes('Invigoration:'))))
     return { source: m.source, hope: 0, fear: 0, total: m.total, kind: 'damage', dice: m.rolls as number[] };
