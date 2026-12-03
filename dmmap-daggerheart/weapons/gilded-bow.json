@@ -1,0 +1,40 @@
+{
+ "id": "gilded-bow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Gilded Bow",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Self-Correcting",
+  "text": "When you roll a 1 on a damage die, it deals 6 damage instead."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 0,
+      "dropLowest": 0,
+      "onesAs": 6,
+      "label": "Self-Correcting"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "id": "delerium-grasp",
+ "name": "Delerium Grasp",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 2,
+ "recall": 1,
+ "text": "Contaminated Cinder Grasp\n\nMake a Spellcast Roll against a target within Melee range. On a success, give the GM a Fear to have the target instantly burst into eldritch flames, taking d12+3 magic damage using your proficiency and become temporarily *Consumed by Octarine Flame*. If the target takes Severe damage from this attack, they must mark a Stress or gain 1 Contamination Level.\n\n When a creature acts while *Consumed by Octarin*e Flame, they must take an additional 2d6 magic damage and mark a Stress if they are still *Consumed by Octarine Flame* at the end of their action.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-ongoing",
+    "label": "Ongoing flames: 2d6 damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 2,
+       "sides": 6
+      },
+      "fixed": true,
+      "damageType": "magic"
+     }
+    ],
+    "texts": {
+     "button": "Ongoing flames: 2d6 damage",
+     "chatButton": "Ongoing flames: 2d6 damage",
+     "roll": "Ongoing flames: 2d6 damage",
+     "reportTitle": "{source} - Ongoing flames: 2d6 damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Delerium Grasp: give the GM a Fear, roll d12+3 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Delerium Grasp",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Delerium Grasp: give the GM a Fear, roll d12+3 damage",
+      "count": {
+       "expr": "max(0, actor.stats.proficiency)"
+      },
+      "sides": 12,
+      "bonus": 3,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

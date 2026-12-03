@@ -1,0 +1,51 @@
+{
+ "id": "warp-pendant",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Warp Pendant",
+ "rarity": "Legendary",
+ "text": "Once per rest, mark a Stress to teleport to a location you can clearly see.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Teleport",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Teleport",
+     "chatButton": "Teleport",
+     "roll": "Teleport",
+     "reportTitle": "{source} - Teleport"
+    }
+   }
+  ]
+ }
+}

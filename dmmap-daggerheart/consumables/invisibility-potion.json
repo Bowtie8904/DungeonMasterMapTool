@@ -1,0 +1,46 @@
+{
+ "id": "invisibility-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Invisibility Potion",
+ "rarity": "Legendary",
+ "text": "You are Hidden until you deal damage to another creature or until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Invisible",
+       "name": "Invisible",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "You are Hidden until you deal damage to another creature or until your next rest.",
+       "ends": [
+        {
+         "event": "damage.dealt"
+        }
+       ]
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

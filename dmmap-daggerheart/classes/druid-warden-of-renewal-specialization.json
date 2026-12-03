@@ -1,0 +1,92 @@
+{
+ "id": "druid-warden-of-renewal-specialization",
+ "name": "Druid: Warden of Renewal",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of Renewal if you want to use powerful magic to heal your party.",
+ "parent": "Druid",
+ "stage": "specialization",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Regenerative Reach",
+   "text": "You can target creatures within Very Close range with your “Regeneration” feature.",
+   "type": "subclass"
+  },
+  {
+   "name": "Warden’s Protection",
+   "text": "Once per long rest, **spend 2 Hope** to clear 2 Hit Points on **1d4** allies within Close range.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Warden’s Protection",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        },
+        "as": "reportRoll"
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": {
+         "expr": "results.reportRoll.total"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Clear 2 HP on each of up to {amount} allies within Close range.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Warden’s Protection",
+       "chatButton": "Warden’s Protection",
+       "roll": "Warden’s Protection"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

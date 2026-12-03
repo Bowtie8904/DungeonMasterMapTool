@@ -1,0 +1,71 @@
+{
+ "id": "rootslicer-gauntlet",
+ "image": "/item-icons/delapouite/gloves.svg",
+ "name": "Rootslicer Gauntlet",
+ "rarity": "Uncommon",
+ "text": "You have advantage on attacks and Reaction Rolls against plant-based creatures and hazards. Each time you use this feature and still fail the roll, the GM gains a Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-attack",
+    "label": "Rootslicer Gauntlet",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
+    "texts": {
+     "option": "Advantage against plant-based creatures and hazards"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "attack"
+    }
+   },
+   {
+    "id": "option-reaction",
+    "label": "Rootslicer Gauntlet",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
+    "texts": {
+     "option": "Advantage against plant-based creatures and hazards"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "reaction"
+    }
+   }
+  ]
+ }
+}

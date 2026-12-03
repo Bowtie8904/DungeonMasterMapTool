@@ -1,0 +1,50 @@
+{
+ "id": "bannerbound-mail",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Bannerbound Mail",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Steady the Line",
+  "text": "When an ally within Close range spends Hope, you may mark an Armor Slot to gain 1 Hope yourself."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Steady the Line",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "When an ally within Close range spends Hope.",
+    "texts": {
+     "button": "Steady the Line",
+     "chatButton": "Steady the Line",
+     "roll": "Steady the Line",
+     "reportTitle": "{source} - Steady the Line"
+    }
+   }
+  ]
+ }
+}

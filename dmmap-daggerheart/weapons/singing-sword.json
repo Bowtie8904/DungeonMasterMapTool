@@ -1,0 +1,76 @@
+{
+ "id": "singing-sword",
+ "image": "/item-icons/lorc/sparkling-sabre.svg",
+ "name": "Singing Sword",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Bolstering",
+  "text": "When you critically succeed on an attack, all PCs within Close range gain a Hope."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-bolstering",
+    "label": "Bolstering: PCs within Close range gain a Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "You critically succeeded on an attack with this weapon.",
+    "texts": {
+     "chatButton": "Bolstering: PCs within Close range gain a Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-bolstering-claim-hope"
+     ]
+    }
+   },
+   {
+    "id": "trigger-bolstering-claim-hope",
+    "label": "Within Close range: gain 1 Hope",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

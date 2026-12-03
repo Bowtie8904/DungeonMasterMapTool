@@ -1,0 +1,77 @@
+{
+ "id": "lean-on-me",
+ "name": "Lean on Me",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 3,
+ "recall": 1,
+ "text": "Once per long rest, when you console or inspire an ally who failed an action roll, you can both clear 2 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Lean on Me: console or inspire an ally",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Console or inspire an ally",
+     "chatButton": "Lean on Me: console or inspire an ally",
+     "roll": "Lean on Me: console or inspire an ally"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-stress"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-use-claim-stress",
+    "label": "Consoled ally: clear 2 Stress",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ]
+   }
+  ]
+ }
+}

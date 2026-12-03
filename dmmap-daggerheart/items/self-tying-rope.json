@@ -1,0 +1,7 @@
+{
+ "id": "self-tying-rope",
+ "image": "/item-icons/delapouite/rope-coil.svg",
+ "name": "Self-Tying Rope",
+ "rarity": "Uncommon",
+ "text": "You can command this rope to tie or untie itself."
+}

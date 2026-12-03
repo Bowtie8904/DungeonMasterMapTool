@@ -1,0 +1,17 @@
+{
+ "id": "legendary-battleaxe",
+ "image": "/item-icons/lorc/battle-axe.svg",
+ "name": "Legendary Battleaxe",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 12,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

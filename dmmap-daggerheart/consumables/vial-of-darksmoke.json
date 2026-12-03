@@ -1,0 +1,45 @@
+{
+ "id": "vial-of-darksmoke",
+ "image": "/item-icons/lorc/bottle-vapors.svg",
+ "name": "Vial of Darksmoke",
+ "rarity": "Uncommon",
+ "text": "When an adversary attacks you, use this vial and roll a number of d6s equal to your Agility. Add the highest result to your Evasion against the attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Add to Evasion against this attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Vial of Darksmoke: Evasion against this attack",
+      "count": {
+       "expr": "max(0, actor.stats.traits.Agility)"
+      },
+      "sides": 6,
+      "keep": 1,
+      "base": {
+       "label": "Evasion",
+       "value": {
+        "expr": "actor.stats.evasion"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Add to Evasion against this attack",
+     "chatButton": "Add to Evasion against this attack",
+     "roll": "Add to Evasion against this attack",
+     "reportTitle": "{source} - Add to Evasion against this attack"
+    }
+   }
+  ]
+ }
+}

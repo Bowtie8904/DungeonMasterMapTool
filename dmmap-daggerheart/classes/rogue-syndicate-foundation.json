@@ -1,0 +1,20 @@
+{
+ "id": "rogue-syndicate-foundation",
+ "name": "Rogue: Syndicate",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Syndicate if you want to have a web of contacts everywhere you go.",
+ "parent": "Rogue",
+ "stage": "foundation",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Well-Connected",
+   "text": "When you arrive in a prominent town or environment, you know somebody who calls this place home. Give them a name, note how you think they could be useful, and choose one fact from the following list:\n\n- They owe me a favor, but they’ll be hard to find.\n\n- They’re going to ask for something in exchange.\n\n- They’re always in a great deal of trouble.\n\n- We used to be together. It’s a long story.\n\n- We didn’t part on great terms.",
+   "type": "subclass"
+  }
+ ]
+}

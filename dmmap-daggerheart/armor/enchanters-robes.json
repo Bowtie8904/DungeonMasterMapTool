@@ -1,0 +1,52 @@
+{
+ "id": "enchanters-robes",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Enchanter’s Robes",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Mnemonic",
+  "text": "Once per scene, you can recall a domain card from your vault without paying its Recall Cost."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Mnemonic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Mnemonic",
+     "chatButton": "Mnemonic",
+     "roll": "Mnemonic",
+     "reportTitle": "{source} - Mnemonic"
+    }
+   }
+  ]
+ }
+}

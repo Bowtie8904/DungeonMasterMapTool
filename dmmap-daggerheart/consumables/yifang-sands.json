@@ -1,0 +1,42 @@
+{
+ "id": "yifang-sands",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Yifang Sands",
+ "rarity": "Rare",
+ "text": "When this black powder catches fire or experiences a strong concussive force, it ignites and explodes, dealing 3d10 magic damage to any creature within Close range. Creatures outside Very Close range can halve the damage with a successful Agility Reaction Roll (16).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Ignite: 3d10 magic damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 3,
+       "sides": 10
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Ignite: 3d10 magic damage",
+     "chatButton": "Ignite: 3d10 magic damage",
+     "roll": "Ignite: 3d10 magic damage",
+     "reportTitle": "{source} - Ignite: 3d10 magic damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

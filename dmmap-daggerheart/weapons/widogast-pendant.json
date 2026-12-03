@@ -1,0 +1,21 @@
+{
+ "id": "widogast-pendant",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Widogast Pendant",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 5,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Timebending",
+  "text": "You choose the target of your attack after making your attack roll."
+ }
+}

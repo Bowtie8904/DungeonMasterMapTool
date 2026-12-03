@@ -1,0 +1,41 @@
+{
+ "id": "dust-of-echoed-silence",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Dust of Echoed Silence",
+ "rarity": "Rare",
+ "text": "When you scatter this dust, the area within Close range of you is silenced for the scene or until the dust is dispersed by strong wind. Creatures within that area can’t speak or cast spells.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Scatter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Echoed Silence",
+       "name": "Echoed Silence",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The area within Close range of you is silenced for the scene or until strong wind disperses the dust; creatures there can’t speak or cast spells."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Scatter",
+     "chatButton": "Scatter",
+     "roll": "Scatter",
+     "reportTitle": "{source} - Scatter"
+    }
+   }
+  ]
+ }
+}

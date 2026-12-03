@@ -1,0 +1,159 @@
+{
+ "id": "strategic-approach",
+ "name": "Strategic Approach",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 2,
+ "recall": 1,
+ "text": "After a long rest, place a number of tokens equal to your Knowledge on this card (minimum 1). The first time you move within Close range of an adversary and make an attack against them, you can spend one token to choose one of the following options:\n\n- You make the attack with advantage.\n- You clear a Stress on an ally within Melee range of the adversary.\n- You add a **d8** to your damage roll.\nWhen you take a long rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "strategic",
+      "label": "Strategic Approach tokens",
+      "initial": 0,
+      "pool": "strategic",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(1, actor.stats.traits.Knowledge)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-spend",
+    "label": "First Close attack: clear eligible ally Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "strategic"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "First Close attack: clear eligible ally Stress",
+     "chatButton": "First Close attack: clear eligible ally Stress",
+     "roll": "First Close attack: clear eligible ally Stress",
+     "reportTitle": "{source} - First Close attack: clear eligible ally Stress"
+    }
+   },
+   {
+    "id": "option-strategic-advantage",
+    "label": "Strategic Approach: first Close attack advantage",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "strategic"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Only the first Close attack against this adversary; choose one card benefit.",
+    "texts": {
+     "option": "Advantage on your first Close attack"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "strategic-advantage"
+    }
+   },
+   {
+    "id": "option-strategic-d8",
+    "label": "Strategic Approach: +d8 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "strategic"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
+    "texts": {
+     "option": "Add a d8 to damage"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "strategic-d8"
+    }
+   }
+  ]
+ }
+}

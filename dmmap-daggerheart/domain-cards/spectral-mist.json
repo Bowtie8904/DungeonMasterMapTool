@@ -1,0 +1,140 @@
+{
+ "id": "spectral-mist",
+ "name": "Spectral Mist",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 5,
+ "recall": 0,
+ "text": "**Spend 2 Hope** to conjure an eerie mist that turns you and allies of your choice within Close range momentarily incorporeal. While a creature is incorporeal, they can move through solid objects and are immune to physical damage. They become corporeal again after they pass through a solid object or make an action roll. Otherwise, this effect lasts until the end of the scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Spectral Mist",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Spectral Mist",
+       "name": "Spectral Mist",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "Incorporeal: move through solid objects and immune to physical damage. Remove after passing through a solid object.",
+       "ends": [
+        {
+         "event": "action.used"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-immunity",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Spectral Mist: physical immunity",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "Remove after passing through a solid object.",
+          "texts": {
+           "option": "Immune to physical damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Spectral Mist",
+     "chatButton": "Spectral Mist",
+     "roll": "Spectral Mist"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-mist"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-mist",
+    "label": "Within Close range: gain Spectral Mist",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Spectral Mist",
+       "name": "Spectral Mist",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "Incorporeal: move through solid objects and immune to physical damage. Remove after passing through a solid object.",
+       "ends": [
+        {
+         "event": "action.used"
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-immunity",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Spectral Mist: physical immunity",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "Remove after passing through a solid object.",
+          "texts": {
+           "option": "Immune to physical damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

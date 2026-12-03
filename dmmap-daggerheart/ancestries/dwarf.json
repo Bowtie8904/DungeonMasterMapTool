@@ -1,0 +1,109 @@
+{
+ "id": "dwarf",
+ "name": "Dwarf",
+ "text": "Dwarves are most easily recognized as short humanoids with square frames, dense musculature, and thick hair.",
+ "features": [
+  {
+   "name": "Thick Skin",
+   "text": "When you take Minor damage, you can **mark 2 Stress** instead of marking a Hit Point.",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-thick-skin",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Thick Skin",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
+      "description": "Only against Minor damage.",
+      "texts": {
+       "option": "Mark 2 Stress instead of a Hit Point"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Increased Fortitude",
+   "text": "**Spend 3 Hope** to halve incoming physical damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Increased Fortitude",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Increased Fortitude",
+       "chatButton": "Increased Fortitude",
+       "roll": "Increased Fortitude"
+      }
+     },
+     {
+      "id": "mitigation-fortitude",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Increased Fortitude",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "texts": {
+       "option": "Halve incoming physical damage"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

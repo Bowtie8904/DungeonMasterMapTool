@@ -1,0 +1,51 @@
+{
+ "id": "iron-dagger-pendant",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Iron Dagger Pendant",
+ "rarity": "Legendary",
+ "text": "Once per long rest, you can spend a Hope to tell the pendant a creature’s name. The pendant gently pulls you toward that creature’s current location until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

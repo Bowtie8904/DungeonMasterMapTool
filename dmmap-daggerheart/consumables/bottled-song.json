@@ -1,0 +1,61 @@
+{
+ "id": "bottled-song",
+ "image": "/item-icons/lorc/spiral-bottle.svg",
+ "name": "Bottled Song",
+ "rarity": "Common",
+ "text": "Opening the bottle releases a beautiful melody. All creatures within Very Close range clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Open the bottle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Open the bottle",
+     "chatButton": "Open the bottle",
+     "roll": "Open the bottle",
+     "reportTitle": "{source} - Open the bottle"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-stress"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-use-claim-stress",
+    "label": "Within Very Close range: clear 1 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

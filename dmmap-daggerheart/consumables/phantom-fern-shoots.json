@@ -1,0 +1,61 @@
+{
+ "id": "phantom-fern-shoots",
+ "image": "/item-icons/delapouite/fern.svg",
+ "name": "Phantom Fern Shoots",
+ "rarity": "Uncommon",
+ "text": "Eaten raw, these shoots remove the effect of most poisons, but leave you Lightheaded for 1 hour. While Lightheaded, roll a d8 as your disadvantage die. Craft into: Phantom Fern Tea.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat raw",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lightheaded",
+       "name": "Lightheaded",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The effect of most poisons is removed, but for 1 hour you roll a d8 as your disadvantage die.",
+       "automation": {
+        "rules": [
+         {
+          "id": "effect-disadvantage-die",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "any",
+           "activation": "automatic"
+          },
+          "steps": [
+           {
+            "type": "dualityDice",
+            "operation": "disadvantageDie",
+            "size": 8
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat raw",
+     "chatButton": "Eat raw",
+     "roll": "Eat raw",
+     "reportTitle": "{source} - Eat raw"
+    }
+   }
+  ]
+ }
+}

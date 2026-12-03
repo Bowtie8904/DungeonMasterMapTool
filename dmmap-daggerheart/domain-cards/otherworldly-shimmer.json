@@ -1,0 +1,45 @@
+{
+ "id": "otherworldly-shimmer",
+ "name": "Otherworldly Shimmer",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 3,
+ "recall": 1,
+ "text": "Contaminated Hypnotic Shimmer\n\nMake a Spellcast Roll against all adversaries in front of you within Close range. Once per rest on a success, create an illusion of otherworldly colors and lights that temporarily Enthralls targets you succeed against. While Enthralled, they cannot use reactions and cannot take any other actions until they clear the condition. You can give the GM a Fear to make an *Enthralled* target mark 1d4 Stress, once per target.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Otherworldly Shimmer",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Otherworldly Shimmer",
+     "chatButton": "Otherworldly Shimmer",
+     "roll": "Otherworldly Shimmer"
+    }
+   }
+  ]
+ }
+}

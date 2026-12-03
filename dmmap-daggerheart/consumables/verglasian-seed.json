@@ -1,0 +1,44 @@
+{
+ "id": "verglasian-seed",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Verglasian Seed",
+ "rarity": "Common",
+ "text": "You can use this ice shard to instantly freeze an area of water up to Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Instantly froze an area of water up to Close range.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

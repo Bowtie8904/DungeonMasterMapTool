@@ -1,0 +1,76 @@
+{
+ "id": "freeborne",
+ "name": "Freeborne",
+ "text": "Being part of a freeborne community means you’re from a collective that once lived under tyrannical rule but is now liberated.",
+ "features": [
+  {
+   "name": "Unbound",
+   "text": "Once per session when you roll with **Fear**, you can change it into a roll with Hope instead.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Unbound",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Unbound",
+       "chatButton": "Unbound",
+       "roll": "Unbound"
+      }
+     },
+     {
+      "id": "trigger-hope",
+      "label": "Unbound: change Fear into Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "rollOutcome",
+        "outcome": "hope"
+       }
+      ],
+      "description": "The GM does not gain Fear.",
+      "texts": {
+       "chatButton": "Unbound: change Fear into Hope"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

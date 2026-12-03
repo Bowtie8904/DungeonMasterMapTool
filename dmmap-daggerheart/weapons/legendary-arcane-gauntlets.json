@@ -1,0 +1,17 @@
+{
+ "id": "legendary-arcane-gauntlets",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Legendary Arcane Gauntlets",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 12,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

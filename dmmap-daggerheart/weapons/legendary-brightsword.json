@@ -1,0 +1,17 @@
+{
+ "id": "legendary-brightsword",
+ "image": "/item-icons/lorc/shining-sword.svg",
+ "name": "Legendary Brightsword",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 12,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

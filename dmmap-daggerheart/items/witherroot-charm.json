@@ -1,0 +1,117 @@
+{
+ "id": "witherroot-charm",
+ "image": "/item-icons/delapouite/tribal-pendant.svg",
+ "name": "Witherroot Charm",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can ignore all damage from a psychic attack. You then have disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm of psychic residue.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-downtime-narrative",
+    "label": "Purge the charm",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Psychic Residue"
+     }
+    ],
+    "texts": {
+     "button": "Purge the charm",
+     "chatButton": "Purge the charm",
+     "roll": "Purge the charm",
+     "reportTitle": "{source} - Purge the charm"
+    }
+   },
+   {
+    "id": "mitigation-psychic",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Witherroot Charm: ignore psychic attack",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Psychic Residue",
+       "name": "Psychic Residue",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Disadvantage on Presence Reaction Rolls until you take a downtime move to purge the charm.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-residue",
+          "label": "Psychic Residue",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "disadvantage"
+           }
+          ],
+          "texts": {
+           "option": "Disadvantage on Presence Reaction Rolls",
+           "applied": "{source} - Psychic Residue"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "residue"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "description": "Afterwards you have disadvantage on Presence Reaction Rolls until you purge the charm.",
+    "texts": {
+     "option": "Ignore all damage from a psychic attack"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,84 @@
+{
+ "id": "sun-tree-sap",
+ "image": "/item-icons/lorc/dripping-honey.svg",
+ "name": "Sun Tree Sap",
+ "rarity": "Rare",
+ "text": "Consume this sap to roll a d6. On a result of 5–6, clear 2 HP. On a result of 2–4, clear 3 Stress. On a result of 1, see through the veil of death and return changed, gaining one scar.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Consume",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 1,
+        "text": "You see through the veil of death and return changed, gaining a scar.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "mark",
+          "resource": {
+           "track": "scars"
+          },
+          "amount": 1
+         }
+        ]
+       },
+       {
+        "min": 2,
+        "max": 4,
+        "text": "Clear 3 Stress.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 3
+         }
+        ]
+       },
+       {
+        "min": 5,
+        "max": 6,
+        "text": "Clear 2 HP.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 2
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Consume",
+     "chatButton": "Consume",
+     "roll": "Consume",
+     "reportTitle": "{source} - Consume"
+    }
+   }
+  ]
+ }
+}

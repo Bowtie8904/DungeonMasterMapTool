@@ -1,0 +1,105 @@
+{
+ "id": "shadowhunter",
+ "name": "Shadowhunter",
+ "cardType": "Ability",
+ "domain": "Midnight",
+ "level": 8,
+ "recall": 2,
+ "text": "Your prowess is enhanced under the cover of shadow. While you’re shrouded in low light or darkness, you gain a +1 bonus to your Evasion and make attack rolls with advantage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Shadowhunter: shrouded\"))"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "action-enter",
+    "label": "Shadowhunter: enter low light or darkness",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Shadowhunter: shrouded",
+       "name": "Shadowhunter: shrouded",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "End this effect when no longer shrouded in low light or darkness."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Enter low light or darkness"
+    }
+   },
+   {
+    "id": "action-leave",
+    "label": "Shadowhunter: leave shadow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Shadowhunter: shrouded\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Shadowhunter: shrouded"
+     }
+    ],
+    "texts": {
+     "button": "Leave shadow"
+    }
+   },
+   {
+    "id": "option-attack",
+    "label": "Shadowhunter: attack in shadow",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "attack"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Shadowhunter: shrouded\"))"
+    }
+   }
+  ]
+ }
+}

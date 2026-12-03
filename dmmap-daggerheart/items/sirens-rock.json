@@ -1,0 +1,44 @@
+{
+ "id": "sirens-rock",
+ "image": "/item-icons/lorc/stone-sphere.svg",
+ "name": "Siren’s Rock",
+ "rarity": "Rare",
+ "text": "Once per rest you can place this weathered and barnacle-laden stone in seawater. Creatures within Close range must succeed on a Presence Reaction Roll (12) or become temporarily Enraptured. Enraptured creatures can’t make attack rolls and must mark a Stress to move anywhere except toward the stone.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

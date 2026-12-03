@@ -1,0 +1,59 @@
+{
+ "id": "bladed-star",
+ "image": "/item-icons/lorc/shuriken.svg",
+ "name": "Bladed Star",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Rebounding",
+  "text": "When you throw this weapon, it returns to your hand. On a failed attack, you can reroll your attack with disadvantage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-rebounding",
+    "label": "Rebounding: reroll with disadvantage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality",
+      "withDisadvantage": true
+     }
+    ],
+    "description": "Use only after a failed attack with this weapon.",
+    "texts": {
+     "chatButton": "Rebounding: reroll with disadvantage"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+    }
+   }
+  ]
+ }
+}

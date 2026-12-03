@@ -1,0 +1,42 @@
+{
+ "id": "dormant-sigil-armor",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Dormant Sigil Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 14,
+  "severe": 29
+ },
+ "feature": {
+  "name": "Runesleep",
+  "text": "If you rest without any marked Armor Slots, clear 1 Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-runesleep",
+    "label": "Runesleep: clear 1 Stress (no Armor Slots marked)",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "event.rest.start.armor == 0"
+    }
+   }
+  ]
+ }
+}

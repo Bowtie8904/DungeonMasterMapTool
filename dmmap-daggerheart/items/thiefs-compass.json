@@ -1,0 +1,7 @@
+{
+ "id": "thiefs-compass",
+ "image": "/item-icons/lorc/compass.svg",
+ "name": "Thief’s Compass",
+ "rarity": "Uncommon",
+ "text": "This compass points the way toward the nearest exit while indoors and the closest entrance while outdoors."
+}

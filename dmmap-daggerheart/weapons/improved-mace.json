@@ -1,0 +1,17 @@
+{
+ "id": "improved-mace",
+ "image": "/item-icons/delapouite/flanged-mace.svg",
+ "name": "Improved Mace",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

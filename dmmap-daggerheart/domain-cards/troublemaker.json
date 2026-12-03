@@ -1,0 +1,82 @@
+{
+ "id": "troublemaker",
+ "name": "Troublemaker",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 2,
+ "recall": 2,
+ "text": "When you taunt or provoke a target within Far range, make a **Presence Roll** against them. Once per rest on a success, roll a number of **d4s** equal to your Proficiency. The target must mark Stress equal to the highest result rolled.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Troublemaker: Presence Roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Presence",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Presence Roll",
+     "chatButton": "Troublemaker: Presence Roll",
+     "roll": "Troublemaker: Presence Roll"
+    }
+   },
+   {
+    "id": "trigger-stress",
+    "label": "Successful Troublemaker: roll target Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Troublemaker:use",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Successful Troublemaker: roll target Stress",
+      "count": {
+       "expr": "max(0, actor.stats.proficiency)"
+      },
+      "sides": 4,
+      "keep": 1,
+      "consequence": "The target marks {result} Stress, equal to the highest d4 rolled.",
+      "action": "stress"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

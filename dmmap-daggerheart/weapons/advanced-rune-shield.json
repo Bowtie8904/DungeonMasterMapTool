@@ -1,0 +1,38 @@
+{
+ "id": "advanced-rune-shield",
+ "image": "/item-icons/lorc/magic-shield.svg",
+ "name": "Advanced Rune Shield",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+3 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 3
+     }
+    ]
+   }
+  ]
+ }
+}

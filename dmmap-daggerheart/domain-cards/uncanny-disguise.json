@@ -1,0 +1,173 @@
+{
+ "id": "uncanny-disguise",
+ "name": "Uncanny Disguise",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 1,
+ "recall": 0,
+ "text": "When you have a few minutes to prepare, you can **mark a Stress** to don the facade of any humanoid you can picture clearly in your mind. While disguised, you have advantage on Presence Rolls to avoid scrutiny.\n\nPlace a number of tokens equal to your Spellcast trait on this card. When you take an action while disguised, spend a token from this card. After the action that spends the last token is resolved, the disguise drops.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "disguise",
+      "label": "Disguise tokens",
+      "initial": 0,
+      "pool": "disguise"
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Disguise",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "disguise"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "disguise"
+      },
+      "amount": {
+       "expr": "max(0, actor.stats.spellcast)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Uncanny Disguise",
+       "name": "Uncanny Disguise",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "While disguised, spend a token on each action roll, not reactions. The disguise ends after the last token is spent. Advantage on Presence rolls to avoid scrutiny.",
+       "while": {
+        "expr": "resources[\"disguise\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "resources",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "resource",
+            "id": "disguise",
+            "label": "Disguise tokens",
+            "initial": 0,
+            "pool": "disguise"
+           }
+          ]
+         },
+         {
+          "id": "option-act",
+          "label": "Disguise: spend a token",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "spend",
+            "resource": {
+             "resource": "disguise"
+            },
+            "amount": 1
+           }
+          ],
+          "description": "The disguise drops after the last token.",
+          "texts": {
+           "option": "Spend a Disguise token on an action roll",
+           "applied": "{source} - Disguise: spend a token"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "act"
+          },
+          "condition": {
+           "expr": "(!contains(event.roll.tags, \"reaction\"))"
+          }
+         },
+         {
+          "id": "option-scrutiny",
+          "label": "Disguise: avoid scrutiny",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Presence",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "While disguised.",
+          "texts": {
+           "option": "Advantage on Presence rolls to avoid scrutiny",
+           "applied": "{source} - Disguise: avoid scrutiny"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "scrutiny"
+          },
+          "condition": {
+           "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Disguise",
+     "chatButton": "Disguise",
+     "roll": "Disguise",
+     "reportTitle": "{source} - Disguise"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "godlings-pomelo",
+ "image": "/item-icons/delapouite/orange.svg",
+ "name": "Godling’s Pomelo",
+ "rarity": "Legendary",
+ "text": "You can eat this citrus fruit to clear all Hit Points and Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-eat",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

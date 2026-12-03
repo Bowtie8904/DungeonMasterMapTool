@@ -1,0 +1,79 @@
+{
+ "id": "blossomveil-petal",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Blossomveil Petal",
+ "rarity": "Common",
+ "text": "You have advantage on your next Presence Reaction Roll until a short or long rest. The petal is destroyed in sunlight.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Blossomveil Petal",
+       "name": "Blossomveil Petal",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Advantage on your next Presence Reaction Roll until a short or long rest. The petal is destroyed in sunlight.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-petal",
+          "label": "Blossomveil Petal",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Blossomveil Petal"
+           }
+          ],
+          "description": "Presence Reaction Rolls only; the petal is destroyed in sunlight.",
+          "texts": {
+           "option": "Advantage on a Presence Reaction Roll"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "petal"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

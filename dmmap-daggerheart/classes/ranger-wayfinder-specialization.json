@@ -1,0 +1,20 @@
+{
+ "id": "ranger-wayfinder-specialization",
+ "name": "Ranger: Wayfinder",
+ "kind": "subclass",
+ "domains": [
+  "Bone",
+  "Sage"
+ ],
+ "text": "Play the Wayfinder if you want to hunt your prey and strike with deadly force.",
+ "parent": "Ranger",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Elusive Predator",
+   "text": "When your *Focus* makes an attack against you, you gain a +2 bonus to your Evasion against the attack.",
+   "type": "subclass"
+  }
+ ]
+}

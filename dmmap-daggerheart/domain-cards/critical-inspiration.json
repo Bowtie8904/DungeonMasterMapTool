@@ -1,0 +1,85 @@
+{
+ "id": "critical-inspiration",
+ "name": "Critical Inspiration",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 3,
+ "recall": 1,
+ "text": "Once per rest, when you critically succeed on an attack, all allies within Very Close range can clear a Stress or gain a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Critical Inspiration: critical attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Critical attack",
+     "chatButton": "Critical Inspiration: critical attack",
+     "roll": "Critical Inspiration: critical attack"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-stress",
+      "action-use-claim-hope"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-stress",
+    "label": "Within Very Close range: clear 1 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use-claim-hope",
+    "label": "Within Very Close range: gain 1 Hope",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

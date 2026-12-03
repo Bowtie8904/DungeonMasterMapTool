@@ -1,0 +1,17 @@
+{
+ "id": "legendary-cutlass",
+ "image": "/item-icons/lorc/crossed-sabres.svg",
+ "name": "Legendary Cutlass",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

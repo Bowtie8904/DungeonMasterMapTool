@@ -1,0 +1,17 @@
+{
+ "id": "improved-cutlass",
+ "image": "/item-icons/lorc/crossed-sabres.svg",
+ "name": "Improved Cutlass",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "spellbound-bangles",
+ "image": "/item-icons/lorc/linked-rings.svg",
+ "name": "Spellbound Bangles",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

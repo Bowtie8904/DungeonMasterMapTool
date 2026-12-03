@@ -1,0 +1,59 @@
+{
+ "id": "swift-step",
+ "name": "Swift Step",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 10,
+ "recall": 2,
+ "text": "When an attack made against you fails, clear a Stress. If you can’t clear a Stress, gain a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-stress",
+    "label": "Attack fails: clear Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Attack fails: clear Stress",
+     "chatButton": "Attack fails: clear Stress",
+     "roll": "Attack fails: clear Stress",
+     "reportTitle": "{source} - Attack fails: clear Stress"
+    }
+   },
+   {
+    "id": "action-hope",
+    "label": "Attack fails and no Stress to clear: gain Hope",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Attack fails and no Stress to clear: gain Hope",
+     "chatButton": "Attack fails and no Stress to clear: gain Hope",
+     "roll": "Attack fails and no Stress to clear: gain Hope",
+     "reportTitle": "{source} - Attack fails and no Stress to clear: gain Hope"
+    }
+   }
+  ]
+ }
+}

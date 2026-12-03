@@ -1,0 +1,44 @@
+{
+ "id": "stonemasons-fortune",
+ "image": "/item-icons/lorc/stone-block.svg",
+ "name": "Stonemason’s Fortune",
+ "rarity": "Uncommon",
+ "text": "When you throw this gray brick on the ground, it immediately grows into a 6-foot-tall, 10-foot-wide, and 2-foot-deep wall of solid stone.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Throw",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "A 6-foot-tall, 10-foot-wide, 2-foot-deep wall of solid stone grows from the brick.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw",
+     "chatButton": "Throw",
+     "roll": "Throw",
+     "reportTitle": "{source} - Throw"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,81 @@
+{
+ "id": "birdfolk",
+ "name": "Birdfolk",
+ "text": "Avians resemble antropomorphic birds with strong wings and incredibly acute sight.",
+ "features": [
+  {
+   "name": "Hawkeye",
+   "text": "When you make an Attack Roll at Close range or further distance, you can **spend 2 Hope** to reroll your Hope Die.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Hawkeye: reroll Hope Die",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "hope"
+       }
+      ],
+      "description": "Attack Roll at Close range or further.",
+      "texts": {
+       "chatButton": "Hawkeye: reroll Hope Die"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Sprint Flight",
+   "text": "You can fly. While flying, you can **mark a Stress** to move from Far distance as part of your action without making an Agility Roll.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Sprint Flight",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Sprint Flight",
+       "chatButton": "Sprint Flight",
+       "roll": "Sprint Flight"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

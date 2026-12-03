@@ -1,0 +1,17 @@
+{
+ "id": "advanced-rope-dart",
+ "image": "/item-icons/delapouite/rope-dart.svg",
+ "name": "Advanced Rope Dart",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

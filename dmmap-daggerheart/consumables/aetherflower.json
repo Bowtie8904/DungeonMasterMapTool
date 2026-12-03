@@ -1,0 +1,40 @@
+{
+ "id": "aetherflower",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Aetherflower",
+ "rarity": "Common",
+ "text": "This flower is sensitive to magic, and will point in the direction of the strongest source of magic within Very Close range. It withers when you take your first rest after harvesting it. Craft into: Aetherflower Tea.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-sense",
+    "label": "Sense magic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The flower points toward the strongest source of magic within Very Close range.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Sense magic",
+     "chatButton": "Sense magic",
+     "roll": "Sense magic",
+     "reportTitle": "{source} - Sense magic"
+    }
+   }
+  ]
+ }
+}

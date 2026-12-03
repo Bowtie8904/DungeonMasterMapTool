@@ -1,0 +1,42 @@
+{
+ "id": "runes-of-fortification",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Runes of Fortification",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 17,
+  "severe": 43
+ },
+ "feature": {
+  "name": "Painful",
+  "text": "Each time you mark an Armor Slot, you must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-painful",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Painful",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "armorCost",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Painful",
+     "option": "Mark a Stress for each Armor Slot marked"
+    }
+   }
+  ]
+ }
+}

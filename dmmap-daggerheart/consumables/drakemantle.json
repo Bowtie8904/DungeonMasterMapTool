@@ -1,0 +1,70 @@
+{
+ "id": "drakemantle",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Drakemantle",
+ "rarity": "Legendary",
+ "text": "You can use this enchanted ancient dragon hide to gain draconic characteristics until the end of the scene, when the hide falls aways in tatters. Until then, you can fly and gain a +5 bonus to your damage thresholds and a +1 bonus to your Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drakemantle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Damage Thresholds +5, Proficiency +1",
+       "name": "Damage Thresholds +5, Proficiency +1",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Your damage thresholds increase by 5 and your Proficiency increases by 1.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": 5
+           }
+          ]
+         },
+         {
+          "id": "modifiers-1",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "proficiency",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drakemantle",
+     "chatButton": "Drakemantle",
+     "roll": "Drakemantle"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "bravesword",
+ "image": "/item-icons/lorc/broadsword.svg",
+ "name": "Bravesword",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d12",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Brave",
+  "text": "−1 to Evasion; +3 to Severe damage threshold"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "severeThreshold",
+      "value": 3
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "id": "scaffold-web",
+ "image": "/item-icons/lorc/spider-web.svg",
+ "name": "Scaffold Web",
+ "rarity": "Rare",
+ "text": "When a structure within Very Close range of you is collapsing you can make an Agility Reaction Roll (14) to deploy this fast-acting membrane and prevent it. The GM can spend a Fear to break it again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Prevent the collapse (Agility Reaction 14)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Agility",
+      "reaction": true,
+      "difficulty": 14,
+      "as": "actionRoll"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Prevent the collapse (Agility Reaction 14)",
+     "chatButton": "Prevent the collapse (Agility Reaction 14)",
+     "roll": "Prevent the collapse (Agility Reaction 14)",
+     "reportTitle": "{source} - Prevent the collapse (Agility Reaction 14)"
+    }
+   }
+  ]
+ }
+}

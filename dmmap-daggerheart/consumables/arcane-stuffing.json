@@ -1,0 +1,31 @@
+{
+ "id": "arcane-stuffing",
+ "image": "/item-icons/delapouite/powder-bag.svg",
+ "name": "Arcane Stuffing",
+ "rarity": "Uncommon",
+ "text": "When you stuff a dead creature with this magic-infused sawdust as a downtime move, it becomes an animate servant, as if by the Book of Exota “Create Construct” feature.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Narrative downtime move",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Narrative downtime move",
+     "chatButton": "Narrative downtime move",
+     "roll": "Narrative downtime move",
+     "reportTitle": "{source} - Narrative downtime move"
+    }
+   }
+  ]
+ }
+}

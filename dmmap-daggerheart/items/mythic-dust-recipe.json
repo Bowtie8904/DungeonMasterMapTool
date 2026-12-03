@@ -1,0 +1,31 @@
+{
+ "id": "mythic-dust-recipe",
+ "image": "/item-icons/lorc/tied-scroll.svg",
+ "name": "Mythic Dust Recipe",
+ "rarity": "Legendary",
+ "text": "As a downtime move, you can use a handful of fine gold dust to craft Mythic Dust.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Craft Mythic Dust",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "craft": "mythic-dust"
+     }
+    ],
+    "texts": {
+     "button": "Craft Mythic Dust",
+     "chatButton": "Craft Mythic Dust",
+     "roll": "Craft Mythic Dust",
+     "reportTitle": "{source} - Craft Mythic Dust"
+    }
+   }
+  ]
+ }
+}

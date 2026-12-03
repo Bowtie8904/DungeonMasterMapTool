@@ -1,0 +1,33 @@
+{
+ "id": "etheric-anchor",
+ "image": "/item-icons/lorc/anchor.svg",
+ "name": "Etheric Anchor",
+ "rarity": "Uncommon",
+ "text": "While carrying this anchor you can mark 2 Stress to automatically succeed on a Reaction Roll against the effects of spatial distortions or other hostile geography.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Succeed vs spatial distortion",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Succeed vs spatial distortion",
+     "chatButton": "Succeed vs spatial distortion",
+     "roll": "Succeed vs spatial distortion",
+     "reportTitle": "{source} - Succeed vs spatial distortion"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "id": "legendary-gambeson-armor",
+ "image": "/item-icons/lorc/armor-vest.svg",
+ "name": "Legendary Gambeson Armor",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 11,
+  "severe": 32
+ },
+ "feature": {
+  "name": "Flexible",
+  "text": "+1 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

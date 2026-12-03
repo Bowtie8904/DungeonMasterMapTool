@@ -1,0 +1,65 @@
+{
+ "id": "fungril",
+ "name": "Fungril",
+ "text": "Fungril resemble humanoid mushrooms.",
+ "features": [
+  {
+   "name": "Fungril Network",
+   "text": "Make an **Instinct Roll** (**12**) to use your mycelial array to speak with others of your ancestry. On a success, you can communicate across any distance.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Fungril Network",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Instinct",
+        "difficulty": 12,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Fungril Network",
+       "chatButton": "Fungril Network",
+       "roll": "Fungril Network"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Death Connection",
+   "text": "While touching a corpse that died recently, you can **mark a Stress** to extract one memory from the corpse related to a specific emotion or sensation of your choice.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Death Connection",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Death Connection",
+       "chatButton": "Death Connection",
+       "roll": "Death Connection"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

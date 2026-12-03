@@ -1,0 +1,38 @@
+{
+ "id": "improved-rune-shield",
+ "image": "/item-icons/lorc/magic-shield.svg",
+ "name": "Improved Rune Shield",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 2,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+2 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ }
+}

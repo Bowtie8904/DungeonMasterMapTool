@@ -1,0 +1,51 @@
+{
+ "id": "plant-dominion",
+ "name": "Plant Dominion",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 9,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (18)**. Once per long rest on a success, you reshape the natural world, changing the surrounding plant life anywhere within Far range of you. For example, you can grow trees instantly, clear a path through dense vines, or create a wall of roots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Plant Dominion",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Plant Dominion",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 18
+  }
+ }
+}

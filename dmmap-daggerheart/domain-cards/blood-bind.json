@@ -1,0 +1,64 @@
+{
+ "id": "blood-bind",
+ "name": "Blood Bind",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-spotlight",
+    "label": "Bound target spotlighted: damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 10
+      },
+      "damageType": "magic"
+     }
+    ],
+    "texts": {
+     "button": "Bound target spotlighted: damage",
+     "chatButton": "Bound target spotlighted: damage",
+     "roll": "Bound target spotlighted: damage",
+     "reportTitle": "{source} - Bound target spotlighted: damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "trigger-bind",
+    "label": "Successful Blood Bind: mark Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Blood Bind",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Target becomes Restrained and Vulnerable; spotlight damage and termination are table-managed.",
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 6,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success, **mark a Stress** as you slow the target’s vitality. The target is temporarily **Restrained** and temporarily **Vulnerable**. Each time the target is spotlighted while either of these conditions persists on them, the target takes **d10** magic damage using your Proficiency. The spell ends early on the target if you use it again."
+}

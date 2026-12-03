@@ -1,0 +1,83 @@
+{
+ "id": "seraph-winged-sentinel-foundation",
+ "name": "Seraph: Winged Sentinel",
+ "kind": "subclass",
+ "domains": [
+  "Splendor",
+  "Valor"
+ ],
+ "text": "Play the Winged Sentinel if you want to take flight and strike crushing blows from the sky.",
+ "parent": "Seraph",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Wings of Light",
+   "text": "You can fly. While flying, you can do the following:\n\n- **Mark a Stress** to pick up and carry another willing creature approximately your size or smaller.\n\n- **Spend a Hope** to deal an extra **1d8** damage on a successful attack.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-carry",
+      "label": "Carry willing creature while flying",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Carry willing creature while flying",
+       "chatButton": "Carry willing creature while flying",
+       "roll": "Carry willing creature while flying"
+      }
+     },
+     {
+      "id": "option-wings",
+      "label": "Wings of Light",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": {
+          "expr": "hasFeature(\"Power of the Gods\") ? (12) : (8)"
+         }
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful attack while flying.",
+      "texts": {
+       "option": "Deal an extra 1d8 damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "wings"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "shape-material",
+ "name": "Shape Material",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 5,
+ "recall": 1,
+ "text": "**Spend a Hope** to shape a section of natural material you’re touching (such as stone, ice, or wood) to suit your purpose. The area of the material can be no larger than you. For example, you can form a rudimentary tool or create a door.\n\nYou can only affect the material within Close range of where you’re touching it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shape Material",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shape Material",
+     "chatButton": "Shape Material",
+     "roll": "Shape Material"
+    }
+   }
+  ]
+ }
+}

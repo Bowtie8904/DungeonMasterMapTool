@@ -1,0 +1,99 @@
+{
+ "id": "wine-of-discourse",
+ "image": "/item-icons/delapouite/wine-bottle.svg",
+ "name": "Wine of Discourse",
+ "rarity": "Common",
+ "text": "When one or more creatures share a conversation while sharing this bottle of wine, each one gains a +1 bonus to Presence and Knowledge Rolls until the bottle is finished.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Share the bottle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Wine of Discourse",
+       "name": "Wine of Discourse",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 to Presence and Knowledge Rolls while sharing this bottle in conversation. Remove this effect when the bottle is finished.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-presence",
+          "label": "Wine of Discourse",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Presence",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           }
+          ],
+          "description": "While sharing the bottle in conversation.",
+          "texts": {
+           "option": "+1 to Presence and Knowledge Rolls"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "presence"
+          }
+         },
+         {
+          "id": "option-knowledge",
+          "label": "Wine of Discourse",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Knowledge",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           }
+          ],
+          "description": "While sharing the bottle in conversation.",
+          "texts": {
+           "option": "+1 to Presence and Knowledge Rolls"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "knowledge"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Share the bottle",
+     "chatButton": "Share the bottle",
+     "roll": "Share the bottle",
+     "reportTitle": "{source} - Share the bottle"
+    }
+   }
+  ]
+ }
+}

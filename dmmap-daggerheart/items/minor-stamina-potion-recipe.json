@@ -1,0 +1,31 @@
+{
+ "id": "minor-stamina-potion-recipe",
+ "image": "/item-icons/lorc/tied-scroll.svg",
+ "name": "Minor Stamina Potion Recipe",
+ "rarity": "Common",
+ "text": "As a downtime move, you can use the bone of a creature to craft a Minor Stamina Potion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Craft a Minor Stamina Potion",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "craft": "minor-stamina-potion"
+     }
+    ],
+    "texts": {
+     "button": "Craft a Minor Stamina Potion",
+     "chatButton": "Craft a Minor Stamina Potion",
+     "roll": "Craft a Minor Stamina Potion",
+     "reportTitle": "{source} - Craft a Minor Stamina Potion"
+    }
+   }
+  ]
+ }
+}

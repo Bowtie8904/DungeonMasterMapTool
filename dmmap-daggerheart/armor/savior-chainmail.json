@@ -1,0 +1,45 @@
+{
+ "id": "savior-chainmail",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Savior Chainmail",
+ "tier": 4,
+ "armor": {
+  "score": 8,
+  "major": 18,
+  "severe": 48
+ },
+ "feature": {
+  "name": "Difficult",
+  "text": "−1 to all character traits and Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "traits",
+      "value": -1
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "id": "bladed-fan",
+ "image": "/item-icons/delapouite/handheld-fan.svg",
+ "name": "Bladed Fan",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Parry",
+  "text": "When you are attacked, roll this weapon’s damage dice. If any of the attacker’s damage dice rolled the same value as your dice, the matching results are discarded from the attacker’s damage dice before the damage you take is totaled."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-parry",
+    "label": "Parry",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Parry: discard matching attacker damage dice",
+      "count": {
+       "expr": "max(1, actor.stats.proficiency)"
+      },
+      "sides": 8
+     }
+    ],
+    "texts": {
+     "button": "Parry",
+     "chatButton": "Parry",
+     "roll": "Parry",
+     "reportTitle": "{source} - Parry"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "legendary-hand-crossbow",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Legendary Hand Crossbow",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

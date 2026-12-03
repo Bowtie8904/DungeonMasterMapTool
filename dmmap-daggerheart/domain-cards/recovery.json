@@ -1,0 +1,95 @@
+{
+ "id": "recovery",
+ "name": "Recovery",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 6,
+ "recall": 1,
+ "text": "During a short rest, you can choose a long rest downtime move instead. You can **spend a Hope** to let an ally do the same.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-config",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "longMovesInShort": true
+     }
+    ]
+   },
+   {
+    "id": "rest-ally",
+    "label": "Spend 1 Hope: allow an ally one long-rest move",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "short"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose an ally",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "allies"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Recovery",
+         "name": "Recovery",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceSource",
+         "automation": {
+          "rules": [
+           {
+            "id": "rest-config",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "restConfig",
+              "longMovesInShort": true
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.ally"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

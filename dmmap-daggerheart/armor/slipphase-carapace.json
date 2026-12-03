@@ -1,0 +1,64 @@
+{
+ "id": "slipphase-carapace",
+ "image": "/item-icons/lorc/armoured-shell.svg",
+ "name": "Slipphase Carapace",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Phasebound",
+  "text": "Once per scene, when you would take damage, you may mark two Armor Slots to instead take no damage, vanish and reappear at a point you can see within Close range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-phase",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Phasebound",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 2
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "description": "Once per scene, instead of taking damage.",
+    "texts": {
+     "name": "Phasebound",
+     "option": "Take no damage and teleport within Close range"
+    }
+   }
+  ]
+ }
+}

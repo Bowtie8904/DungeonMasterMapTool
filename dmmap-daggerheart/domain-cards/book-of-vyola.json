@@ -1,0 +1,63 @@
+{
+ "id": "book-of-vyola",
+ "name": "Book of Vyola",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 8,
+ "recall": 2,
+ "text": "***Memory Delve:*** Make a **Spellcast Roll** against a target within Far range. On a success, peer into the target’s mind and ask the GM a question. The GM describes any memories the target has pertaining to the answer.\n\n***Shared Clarity:*** Once per long rest, **spend a Hope** to choose two willing creatures. When one of them would mark Stress, they can choose between the two of them who marks it. This spell lasts until their next rest.",
+ "spells": [
+  {
+   "name": "Memory Delve",
+   "text": "Make a **Spellcast Roll** against a target within Far range. On a success, peer into the target’s mind and ask the GM a question. The GM describes any memories the target has pertaining to the answer."
+  },
+  {
+   "name": "Shared Clarity",
+   "text": "Once per long rest, **spend a Hope** to choose two willing creatures. When one of them would mark Stress, they can choose between the two of them who marks it. This spell lasts until their next rest.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Shared Clarity",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Shared Clarity",
+       "chatButton": "Shared Clarity",
+       "roll": "Shared Clarity",
+       "reportTitle": "{source} - Shared Clarity"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

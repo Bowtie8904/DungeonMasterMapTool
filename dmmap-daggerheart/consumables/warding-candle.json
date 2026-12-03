@@ -1,0 +1,41 @@
+{
+ "id": "warding-candle",
+ "image": "/item-icons/lorc/candle-holder.svg",
+ "name": "Warding Candle",
+ "rarity": "Common",
+ "text": "You can light this candle to fill an area within Close range with a halo of light. A creature outside the halo can’t enter it if they have ill intent toward a creature within it. The candle burns for an hour.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Light the candle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Warding Candle",
+       "name": "Warding Candle",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "For an hour, a halo of light fills the area within Close range; a creature outside with ill intent toward someone inside can’t enter it."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Light the candle",
+     "chatButton": "Light the candle",
+     "roll": "Light the candle",
+     "reportTitle": "{source} - Light the candle"
+    }
+   }
+  ]
+ }
+}

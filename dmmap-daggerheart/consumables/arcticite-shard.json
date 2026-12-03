@@ -1,0 +1,42 @@
+{
+ "id": "arcticite-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Arcticite Shard",
+ "rarity": "Rare",
+ "text": "Choose a point within Far range. All targets within Close range of that point must succeed on a Reaction Roll (16) or take 3d6 magic damage and become temporarily Restrained by ice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Throw: 3d6 magic damage (Restrained)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 3,
+       "sides": 6
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw: 3d6 magic damage (Restrained)",
+     "chatButton": "Throw: 3d6 magic damage (Restrained)",
+     "roll": "Throw: 3d6 magic damage (Restrained)",
+     "reportTitle": "{source} - Throw: 3d6 magic damage (Restrained)"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

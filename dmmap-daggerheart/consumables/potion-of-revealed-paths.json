@@ -1,0 +1,41 @@
+{
+ "id": "potion-of-revealed-paths",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Potion of Revealed Paths",
+ "rarity": "Rare",
+ "text": "Drinking this potion while looking at a creature allows you to use the Thought Delver spell on them unlimited times during the scene, using Instinct as the spellcast trait if you don’t have one.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Revealed Paths",
+       "name": "Revealed Paths",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Use the Thought Delver spell on the creature you looked at unlimited times this scene, using Instinct as the Spellcast trait if you don’t have one."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

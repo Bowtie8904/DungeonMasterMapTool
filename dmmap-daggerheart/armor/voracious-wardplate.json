@@ -1,0 +1,46 @@
+{
+ "id": "voracious-wardplate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Voracious Wardplate",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 15,
+  "severe": 35
+ },
+ "feature": {
+  "name": "Hungry Sigils",
+  "text": "You may mark any number of Armor Slots to reduce magic damage. When you reduce magic damage to zero, you must roll your duality dice. On a result with Fear, you mark two HP as the armor struggles to contain the magic."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-sigils",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Hungry Sigils",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "description": "If it reduces damage to zero, roll duality dice; Fear marks 2 HP (resolve by hand).",
+    "texts": {
+     "name": "Hungry Sigils",
+     "option": "Mark any number of Armor Slots against magic damage"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "id": "stormthread-habit",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Stormthread Habit",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Absorbing",
+  "text": "Once per scene when you take magic damage, you can clear an Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Absorbing",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "When you take magic damage.",
+    "texts": {
+     "button": "Absorbing",
+     "chatButton": "Absorbing",
+     "roll": "Absorbing",
+     "reportTitle": "{source} - Absorbing"
+    }
+   }
+  ]
+ }
+}

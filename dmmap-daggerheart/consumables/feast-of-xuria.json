@@ -1,0 +1,64 @@
+{
+ "id": "feast-of-xuria",
+ "image": "/item-icons/delapouite/meal.svg",
+ "name": "Feast of Xuria",
+ "rarity": "Legendary",
+ "text": "You can eat this meal to clear all HP and Stress and gain 1d4 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll2"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll2.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

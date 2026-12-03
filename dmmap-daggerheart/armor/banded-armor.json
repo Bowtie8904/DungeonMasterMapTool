@@ -1,0 +1,57 @@
+{
+ "id": "banded-armor",
+ "image": "/item-icons/lorc/layered-armor.svg",
+ "name": "Banded Armor",
+ "tier": 1,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 16
+ },
+ "feature": {
+  "name": "Bulky",
+  "text": "−1 to Evasion; when you take Severe damage, you must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   },
+   {
+    "id": "mitigation-bulky",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Bulky",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "finalSevere"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "markStress",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Bulky",
+     "option": "-1 to Evasion; Severe damage costs a Stress"
+    }
+   }
+  ]
+ },
+ "starter": true
+}

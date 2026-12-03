@@ -1,0 +1,45 @@
+{
+ "id": "earthkin",
+ "name": "Earthkin",
+ "text": "Earthkin are humanoids whose bodies are made of flesh and earth.",
+ "features": [
+  {
+   "name": "Stoneskin",
+   "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "armorScore",
+        "value": 1
+       }
+      ]
+     },
+     {
+      "id": "modifiers-1",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Immovable",
+   "text": "While you’re touching the ground, you can’t be lifted or moved against your will."
+  }
+ ]
+}

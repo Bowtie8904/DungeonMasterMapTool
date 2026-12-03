@@ -1,0 +1,42 @@
+{
+ "id": "cane-sword",
+ "image": "/item-icons/skoll/telescopic-baton.svg",
+ "name": "Cane Sword",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Retractable",
+  "text": "The blade can be hidden in the cane to avoid detection."
+ },
+ "_editorOriginal": {
+  "id": "cane-sword",
+  "image": "/item-icons/delapouite/wood-stick.svg",
+  "name": "Cane Sword",
+  "tier": 2,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Finesse",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d8",
+    "bonus": 4,
+    "type": "physical"
+   },
+   "burden": "One-Handed"
+  },
+  "feature": {
+   "name": "Retractable",
+   "text": "The blade can be hidden in the cane to avoid detection."
+  }
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "id": "improved-leather-armor",
+ "image": "/item-icons/delapouite/leather-armor.svg",
+ "name": "Improved Leather Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ }
+}

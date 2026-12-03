@@ -1,0 +1,109 @@
+{
+ "id": "resonant-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Resonant Harness",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 15,
+  "severe": 40
+ },
+ "feature": {
+  "name": "Vitreous",
+  "text": "When you would take Severe or greater damage, you can mark 2 Armor Slots to negate that damage. If you do, you gain a −5 penalty to your damage thresholds until you choose to repair your armor as a downtime move."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-repair",
+    "label": "Repair Vitreous armor",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Vitreous Cracked\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Vitreous Cracked"
+     }
+    ],
+    "texts": {
+     "button": "Repair Vitreous armor",
+     "chatButton": "Repair Vitreous armor",
+     "roll": "Repair Vitreous armor",
+     "reportTitle": "{source} - Repair Vitreous armor"
+    }
+   },
+   {
+    "id": "mitigation-vitreous",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Vitreous",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 2
+     },
+     {
+      "type": "damageGate",
+      "gate": "severity",
+      "severity": [
+       "severe",
+       "massive"
+      ]
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Vitreous Cracked",
+       "name": "Vitreous Cracked",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "-5 to your damage thresholds until you repair your armor as a downtime move.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": -5
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "description": "Your damage thresholds drop by 5 until you repair the armor.",
+    "texts": {
+     "name": "Vitreous",
+     "option": "Negate Severe or greater damage"
+    }
+   }
+  ]
+ }
+}

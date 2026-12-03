@@ -1,0 +1,53 @@
+{
+ "id": "brigandine-armor",
+ "image": "/item-icons/lorc/layered-armor.svg",
+ "name": "Brigandine Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 6,
+  "severe": 12
+ },
+ "feature": {
+  "name": "Lined",
+  "text": "Mark a Stress to negate Minor damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-lined",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Lined",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "severity",
+      "severity": [
+       "minor"
+      ]
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "texts": {
+     "name": "Lined",
+     "option": "Negate Minor damage"
+    }
+   }
+  ]
+ },
+ "starter": true
+}

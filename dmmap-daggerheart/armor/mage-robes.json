@@ -1,0 +1,35 @@
+{
+ "id": "mage-robes",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Mage Robes",
+ "tier": 1,
+ "armor": {
+  "score": 2,
+  "major": 4,
+  "severe": 10
+ },
+ "feature": {
+  "name": "Enchanted",
+  "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": {
+       "expr": "actor.base.spellcast"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "starter": true
+}

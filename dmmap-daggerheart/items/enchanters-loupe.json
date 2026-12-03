@@ -1,0 +1,7 @@
+{
+ "id": "enchanters-loupe",
+ "image": "/item-icons/lorc/microscope-lens.svg",
+ "name": "Enchanter’s Loupe",
+ "rarity": "Uncommon",
+ "text": "You can use this loupe to see through illusions and enchantments."
+}

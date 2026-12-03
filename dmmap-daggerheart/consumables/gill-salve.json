@@ -1,0 +1,41 @@
+{
+ "id": "gill-salve",
+ "image": "/item-icons/delapouite/cloth-jar.svg",
+ "name": "Gill Salve",
+ "rarity": "Uncommon",
+ "text": "You can apply this salve to your neck to breathe underwater for a number of minutes equal to your level.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Apply",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Water Breathing",
+       "name": "Water Breathing",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Breathe underwater for a number of minutes equal to your level."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Apply",
+     "chatButton": "Apply",
+     "roll": "Apply",
+     "reportTitle": "{source} - Apply"
+    }
+   }
+  ]
+ }
+}

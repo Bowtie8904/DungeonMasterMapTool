@@ -1,0 +1,24 @@
+{
+ "id": "gem-of-insight",
+ "image": "/item-icons/lorc/gems.svg",
+ "name": "Gem of Insight",
+ "rarity": "Legendary",
+ "text": "You can attach this gem to a weapon, allowing you to use your Instinct when making an attack with that weapon.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "trait": "Instinct"
+     }
+    ]
+   }
+  ]
+ }
+}

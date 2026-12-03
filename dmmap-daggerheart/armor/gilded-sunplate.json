@@ -1,0 +1,61 @@
+{
+ "id": "gilded-sunplate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Gilded Sunplate",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 12,
+  "severe": 26
+ },
+ "feature": {
+  "name": "Resplendent",
+  "text": "Once per scene when you spend Hope, you can clear an Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Resplendent",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "When you spend Hope.",
+    "texts": {
+     "button": "Resplendent",
+     "chatButton": "Resplendent",
+     "roll": "Resplendent",
+     "reportTitle": "{source} - Resplendent"
+    }
+   }
+  ]
+ }
+}

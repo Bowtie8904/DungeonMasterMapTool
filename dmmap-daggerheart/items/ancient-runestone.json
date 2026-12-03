@@ -1,0 +1,137 @@
+{
+ "id": "ancient-runestone",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Ancient Runestone",
+ "rarity": "Uncommon",
+ "text": "Trace this forgotten rune with your finger and spend a Hope to roll a d6.\n\n1: mark a Stress.\n2–3: nothing happens.\n4–5: you gain advantage on your next Spellcast Roll.\n6: clear all Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Trace the rune",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 1,
+        "text": "Mark a Stress.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "mark",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         }
+        ]
+       },
+       {
+        "min": 2,
+        "max": 3,
+        "text": "Nothing happens.",
+        "steps": []
+       },
+       {
+        "min": 4,
+        "max": 5,
+        "text": "Advantage on your next Spellcast Roll.",
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Runestone: Spellcast Advantage",
+           "name": "Runestone: Spellcast Advantage",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Advantage on your next Spellcast Roll.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-advantage",
+              "label": "Runestone advantage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "spellcast",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "dualityDice",
+                "operation": "advantage"
+               },
+               {
+                "type": "removeEffect",
+                "key": "Runestone: Spellcast Advantage"
+               }
+              ],
+              "description": "Your next Spellcast Roll.",
+              "texts": {
+               "name": "Runestone",
+               "option": "Advantage on a Spellcast Roll",
+               "applied": "{source} - Runestone advantage"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "advantage"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "min": 6,
+        "max": 6,
+        "text": "Clear all Stress.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": "all"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Trace the rune",
+     "chatButton": "Trace the rune",
+     "roll": "Trace the rune",
+     "reportTitle": "{source} - Trace the rune"
+    }
+   }
+  ]
+ }
+}

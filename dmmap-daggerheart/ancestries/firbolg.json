@@ -1,0 +1,143 @@
+{
+ "id": "firbolg",
+ "name": "Firbolg",
+ "text": "Firbolgs are bovine humanoids typically recognized by their broad noses and long, drooping ears.",
+ "features": [
+  {
+   "name": "Charge",
+   "text": "When you succeed on an Agility Roll to move from Far or Very Far range into Melee range with one or more targets, you can **mark a Stress** to deal **1d12** physical damage to all targets within Melee range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Charge damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 12
+        },
+        "fixed": true,
+        "damageType": "physical"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Damage",
+       "chatButton": "Charge damage",
+       "roll": "Charge damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "trigger-charge",
+      "label": "Charge: roll damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Charge: roll damage",
+        "count": 1,
+        "sides": 12,
+        "damage": "physical",
+        "consequence": "physical damage. Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+        "action": "charge"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+      "texts": {
+       "chatButton": "Charge: roll damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Unshakable",
+   "text": "When you would mark a Stress, roll a **d6**. On a result of 6, don’t mark it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Unshakable",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "as": "check_use"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.check_use.total != 6"
+        },
+        "then": [
+         {
+          "type": "change",
+          "operation": "mark",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 1
+         },
+         {
+          "type": "report",
+          "text": "Marked 1 Stress.",
+          "values": {}
+         }
+        ],
+        "else": [
+         {
+          "type": "report",
+          "text": "No Stress marked.",
+          "values": {}
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Unshakable",
+       "chatButton": "Unshakable",
+       "roll": "Unshakable"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

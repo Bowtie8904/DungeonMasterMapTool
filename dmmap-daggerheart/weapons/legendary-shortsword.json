@@ -1,0 +1,53 @@
+{
+ "id": "legendary-shortsword",
+ "image": "/item-icons/lorc/pointy-sword.svg",
+ "name": "Legendary Shortsword",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Paired",
+  "text": "+5 to primary weapon damage to targets within Melee range"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-primary-damage",
+    "label": "Paired",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 5
+     }
+    ],
+    "description": "Primary weapon only; targets within Melee range.",
+    "texts": {
+     "name": "Paired",
+     "option": "+5 to primary weapon damage",
+     "applied": "{source} - Paired"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "primary-damage"
+    }
+   }
+  ]
+ }
+}

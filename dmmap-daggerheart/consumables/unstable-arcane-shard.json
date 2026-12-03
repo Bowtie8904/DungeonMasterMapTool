@@ -1,0 +1,85 @@
+{
+ "id": "unstable-arcane-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Unstable Arcane Shard",
+ "rarity": "Common",
+ "text": "You can make a Finesse Roll to throw this shard at a group of adversaries within Far range. Targets you succeed against take 1d20 magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Throw (Finesse)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "throw",
+      "trait": "Finesse",
+      "attack": true,
+      "weapon": "action-damage",
+      "weaponEffect": "Unstable Arcane Shard: damage",
+      "as": "actionRoll"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Unstable Arcane Shard: damage",
+       "name": "Unstable Arcane Shard: damage",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Targets you succeeded against take 1d20 magic damage. Roll it from the attack result or here; remove this effect if every target was missed.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Roll 1d20 magic damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 1,
+             "sides": 20
+            },
+            "fixed": true,
+            "damageType": "magic"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Unstable Arcane Shard: damage"
+           }
+          ],
+          "texts": {
+           "button": "Roll 1d20 magic damage",
+           "chatButton": "Roll 1d20 magic damage",
+           "roll": "Roll 1d20 magic damage",
+           "reportTitle": "{source} - Roll 1d20 magic damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw (Finesse)",
+     "chatButton": "Throw (Finesse)",
+     "roll": "Throw (Finesse)",
+     "reportTitle": "{source} - Throw (Finesse)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "moonlight-orb",
+ "image": "/item-icons/lorc/ball-glow.svg",
+ "name": "Moonlight Orb",
+ "rarity": "Uncommon",
+ "text": "You can shatter this orb to make the area within Very Far range appear as though it’s moonlit nighttime for the next 24 hours.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shatter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The area within Very Far range appears moonlit for the next 24 hours.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shatter",
+     "chatButton": "Shatter",
+     "roll": "Shatter",
+     "reportTitle": "{source} - Shatter"
+    }
+   }
+  ]
+ }
+}

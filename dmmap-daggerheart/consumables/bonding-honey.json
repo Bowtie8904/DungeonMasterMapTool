@@ -1,0 +1,44 @@
+{
+ "id": "bonding-honey",
+ "image": "/item-icons/delapouite/honey-jar.svg",
+ "name": "Bonding Honey",
+ "rarity": "Legendary",
+ "text": "This honey can be used to glue two objects together permanently.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Glued two objects together permanently.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

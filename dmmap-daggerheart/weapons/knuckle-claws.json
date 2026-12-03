@@ -1,0 +1,21 @@
+{
+ "id": "knuckle-claws",
+ "image": "/item-icons/lorc/steel-claws.svg",
+ "name": "Knuckle Claws",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 8,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Doubled Up",
+  "text": "When you make an attack with your primary weapon, you can deal damage to another target within Melee range."
+ }
+}

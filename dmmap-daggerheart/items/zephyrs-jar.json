@@ -1,0 +1,7 @@
+{
+ "id": "zephyrs-jar",
+ "image": "/item-icons/delapouite/covered-jar.svg",
+ "name": "Zephyr’s Jar",
+ "rarity": "Uncommon",
+ "text": "You can open this empty jar during inclement weather to capture the storm and leave behind clear skies. The storm remains inside until unleashed by reopening the jar."
+}

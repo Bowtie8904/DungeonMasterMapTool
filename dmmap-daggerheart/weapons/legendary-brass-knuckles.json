@@ -1,0 +1,17 @@
+{
+ "id": "legendary-brass-knuckles",
+ "image": "/item-icons/delapouite/brass-knuckles.svg",
+ "name": "Legendary Brass Knuckles",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

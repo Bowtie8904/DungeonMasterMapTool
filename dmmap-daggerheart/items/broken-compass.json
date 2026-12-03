@@ -1,0 +1,6 @@
+{
+ "id": "broken-compass",
+ "image": "/item-icons/lorc/compass.svg",
+ "name": "a seemingly broken compass",
+ "text": "A compass that does not seem to point where it should."
+}

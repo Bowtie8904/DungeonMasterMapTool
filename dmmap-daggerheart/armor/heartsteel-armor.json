@@ -1,0 +1,93 @@
+{
+ "id": "heartsteel-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Heartsteel Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 12,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Tempered Spirit",
+  "text": "If you begin a scene with more Hope than the GM has Fear, gain +1 Armor Score and +1 Evasion for that scene."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Tempered Spirit: began the scene with more Hope than Fear",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Tempered Spirit",
+       "name": "Tempered Spirit",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "+1 Armor Score and +1 Evasion for this scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "armorScore",
+            "value": 1
+           }
+          ]
+         },
+         {
+          "id": "modifiers-1",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Tempered Spirit: began the scene with more Hope than Fear",
+     "chatButton": "Tempered Spirit: began the scene with more Hope than Fear",
+     "roll": "Tempered Spirit: began the scene with more Hope than Fear",
+     "reportTitle": "{source} - Tempered Spirit: began the scene with more Hope than Fear"
+    }
+   }
+  ]
+ }
+}

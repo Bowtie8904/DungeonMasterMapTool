@@ -1,0 +1,47 @@
+{
+ "id": "bloodstone-plate-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Bloodstone Plate Armor",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 35
+ },
+ "feature": {
+  "name": "Bloodthirsty",
+  "text": "When you critically succeed on a weapon attack within Melee range, clear a Hit Point."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-bloodthirsty",
+    "label": "Bloodthirsty: clear 1 HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Bloodthirsty: clear 1 HP"
+    },
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+    }
+   }
+  ]
+ }
+}

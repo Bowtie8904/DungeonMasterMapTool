@@ -1,0 +1,166 @@
+{
+ "id": "summoner-necromancy-specialization",
+ "name": "Summoner: Necromancy",
+ "kind": "subclass",
+ "parent": "Summoner",
+ "stage": "specialization",
+ "spellcastTrait": "Knowledge",
+ "domains": ["Blood", "Splendor"],
+ "text": "Add protective and terrifying ghosts to your summons.",
+ "features": [
+  {
+   "name": "Third Circle - Ghosts",
+   "type": "subclass",
+   "text": "You can summon Ghosts using your Third Circle.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-3",
+        "pool": "summoner-circle-3",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "summoner-circle-3",
+        "name": "Ghost"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ghostly Protectors",
+   "type": "subclass",
+   "text": "While you have any Ghosts summoned, your Evasion has a +1 bonus as they swirl around you in protection.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-3",
+        "pool": "summoner-circle-3",
+        "access": "read"
+       }
+      ]
+     },
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": {
+         "expr": "min(1, resources[\"summoner-circle-3\"])"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Spectral Terror",
+   "type": "subclass",
+   "text": "Make a Spellcast Roll against a target within Far range. On a success, one of your Ghosts flies to the target to scare it, causing it to mark a Stress. That Ghost then disappears.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-3",
+        "pool": "summoner-circle-3",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-roll",
+      "label": "Spellcast roll",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "roll",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       }
+      ]
+     },
+     {
+      "id": "trigger-hit",
+      "label": "Spectral Terror: target marks 1 Stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:feat:Spectral Terror",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-circle-3"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "The target marks 1 Stress",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "description": "Confirm success against a target within Far range.",
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  }
+ ]
+}

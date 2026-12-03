@@ -1,0 +1,21 @@
+{
+ "id": "hammer-of-exota",
+ "image": "/item-icons/lorc/flat-hammer.svg",
+ "name": "Hammer of Exota",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Eruptive",
+  "text": "On a successful attack against a target within Melee range, all other adversaries within Very Close range must succeed on a reaction roll (14) or take half damage."
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "id": "siphoning-gauntlets",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Siphoning Gauntlets",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Lifestealing",
+  "text": "On a successful attack, roll a d6. On a result of 6, clear a Hit Point or clear a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-lifestealing",
+    "label": "Lifestealing: roll a d6",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Lifestealing: roll a d6",
+      "options": [
+       {
+        "id": "hp",
+        "label": "clear a Hit Point on a 6"
+       },
+       {
+        "id": "stress",
+        "label": "clear a Stress on a 6"
+       }
+      ],
+      "min": 1,
+      "max": 1,
+      "as": "choice"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.choice, \"hp\")"
+      },
+      "then": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.choice, \"stress\")"
+      },
+      "then": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "description": "Use after a successful attack with this weapon. Choose what a 6 clears, then roll.",
+    "texts": {
+     "chatButton": "Lifestealing: roll a d6"
+    }
+   }
+  ]
+ }
+}

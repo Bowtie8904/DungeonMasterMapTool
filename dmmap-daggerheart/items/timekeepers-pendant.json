@@ -1,0 +1,23 @@
+{
+ "id": "timekeepers-pendant",
+ "image": "/item-icons/skoll/pocket-watch.svg",
+ "name": "Timekeeper’s Pendant",
+ "rarity": "Legendary",
+ "text": "You can choose an additional downtime move each rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-config",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     }
+    ]
+   }
+  ]
+ }
+}

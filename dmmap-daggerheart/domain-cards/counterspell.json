@@ -1,0 +1,72 @@
+{
+ "id": "counterspell",
+ "name": "Counterspell",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reaction",
+    "label": "Counterspell: Spellcast Reaction",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "reaction",
+      "trait": "spellcast",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Spellcast Reaction",
+     "chatButton": "Counterspell: Spellcast Reaction",
+     "roll": "Counterspell: Spellcast Reaction"
+    }
+   },
+   {
+    "id": "trigger-stop",
+    "label": "Successful Counterspell: stop effect and vault",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Counterspell:reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The magical effect stops and its consequences are avoided.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "moveCard",
+      "operation": "vault"
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 3,
+ "recall": 2,
+ "text": "You can interrupt a magical effect taking place by making a reaction roll using your Spellcast trait. On a success, the effect stops and any consequences are avoided, and this card is placed in your vault."
+}

@@ -1,0 +1,77 @@
+{
+ "id": "love-guard",
+ "image": "/item-icons/delapouite/heart-armor.svg",
+ "name": "Love Guard",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 16
+ },
+ "feature": {
+  "name": "Helper",
+  "text": "The first time you spend Hope to help an ally in a scene, you and the ally gain +1 Evasion until the end of that scene."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "help-evasion",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpEvasion",
+      "amount": 1,
+      "counter": "source"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Helper: spent Hope to help an ally",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "helpAlly",
+      "die": 6
+     }
+    ],
+    "texts": {
+     "button": "Helper: spent Hope to help an ally",
+     "chatButton": "Helper: spent Hope to help an ally",
+     "roll": "Helper: spent Hope to help an ally",
+     "reportTitle": "{source} - Helper: spent Hope to help an ally"
+    }
+   }
+  ]
+ }
+}

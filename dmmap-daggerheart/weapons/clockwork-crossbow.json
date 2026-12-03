@@ -1,0 +1,59 @@
+{
+ "id": "clockwork-crossbow",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Clockwork Crossbow",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 11,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Quick",
+  "text": "When you make an attack, you can mark a Stress to target another creature within range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-quick",
+    "label": "Quick: target another creature",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Quick",
+     "option": "Target another creature with this attack",
+     "applied": "{source} - Quick: target another creature"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "quick"
+    }
+   }
+  ]
+ }
+}

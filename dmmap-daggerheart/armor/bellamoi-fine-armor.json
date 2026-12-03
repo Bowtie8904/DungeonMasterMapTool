@@ -1,0 +1,32 @@
+{
+ "id": "bellamoi-fine-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Bellamoi Fine Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Gilded",
+  "text": "+1 to Presence"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Presence",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

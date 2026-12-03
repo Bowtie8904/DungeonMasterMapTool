@@ -1,0 +1,129 @@
+{
+ "id": "inspirational-words",
+ "name": "Inspirational Words",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 1,
+ "recall": 1,
+ "text": "Your speech is imbued with power. After a long rest, place a number of tokens on this card equal to your Presence. When you speak with an ally, you can spend a token from this card to give them one benefit from the following options:\n\n- Your ally clears a Stress.\n- Your ally clears a Hit Point.\n- Your ally gains a Hope.\nWhen you take a long rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "inspiration",
+      "label": "Inspiration tokens",
+      "initial": 0,
+      "pool": "inspiration",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(0, actor.stats.traits.Presence)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-give",
+    "label": "Give ally a benefit",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "inspiration"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Give ally a benefit",
+     "chatButton": "Give ally a benefit",
+     "roll": "Give ally a benefit",
+     "reportTitle": "{source} - Give ally a benefit"
+    },
+    "invite": {
+     "rules": [
+      "action-give-claim-stress",
+      "action-give-claim-hp",
+      "action-give-claim-hope"
+     ]
+    }
+   },
+   {
+    "id": "action-give-claim-stress",
+    "label": "Ally clears 1 Stress",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "The ally clears 1 Stress."
+     }
+    ]
+   },
+   {
+    "id": "action-give-claim-hp",
+    "label": "Ally clears 1 HP",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "The ally clears 1 Hit Point."
+     }
+    ]
+   },
+   {
+    "id": "action-give-claim-hope",
+    "label": "Ally gains 1 Hope",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "The ally gains 1 Hope."
+     }
+    ]
+   }
+  ]
+ }
+}

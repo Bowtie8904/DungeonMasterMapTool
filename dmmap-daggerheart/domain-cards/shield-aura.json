@@ -1,0 +1,114 @@
+{
+ "id": "shield-aura",
+ "name": "Shield Aura",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 8,
+ "recall": 2,
+ "text": "**Mark a Stress** to cast a protective aura on a target within Very Close range. When the target marks an Armor Slot, they reduce the severity of the attack by an additional threshold. If this spell causes a creature who would be damaged to instead mark no Hit Points, the effect ends.\n\nYou can only hold Shield Aura on one creature at a time.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shield Aura",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Shield Aura",
+        "target": {
+         "expr": "locals.target"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Shield Aura",
+         "name": "Shield Aura",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSourceEverywhere",
+         "text": "When the chosen actor marks an Armor Slot, reduce the attack's severity by one additional threshold. Ends if this reduction prevents all HP marking, or the caster casts Shield Aura again.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-aura",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Shield Aura",
+            "steps": [
+             {
+              "type": "damageGate",
+              "gate": "armorMarked"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "armorSeverity",
+              "amount": 1
+             },
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+              },
+              "then": [
+               {
+                "type": "removeEffect",
+                "key": "Shield Aura"
+               }
+              ]
+             }
+            ],
+            "description": "When the chosen actor marks an Armor Slot; ends if it prevents all HP marking.",
+            "texts": {
+             "option": "Reduce attack severity by one additional threshold"
+            }
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Shield Aura",
+     "chatButton": "Shield Aura",
+     "roll": "Shield Aura"
+    }
+   }
+  ]
+ }
+}

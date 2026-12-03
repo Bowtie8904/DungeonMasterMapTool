@@ -1,0 +1,67 @@
+{
+ "id": "umbral-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Umbral Potion",
+ "rarity": "Uncommon",
+ "text": "Until your next long rest you can spend a Hope to snuff out a nonmagical or magical light within Far range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Umbral Potion",
+       "name": "Umbral Potion",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Until your next long rest, you can spend a Hope to snuff out a non-magical or magical light within Far range.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-snuff",
+          "label": "Snuff out a light",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "Snuff out a light",
+           "chatButton": "Snuff out a light",
+           "roll": "Snuff out a light",
+           "reportTitle": "{source} - Snuff out a light"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

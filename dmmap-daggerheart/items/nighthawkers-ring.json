@@ -1,0 +1,44 @@
+{
+ "id": "nighthawkers-ring",
+ "image": "/item-icons/delapouite/ring.svg",
+ "name": "Nighthawker’s Ring",
+ "rarity": "Common",
+ "text": "Spend a Hope to activate the gemstone in this ring until the end of the scene. While active, the gemstone changes color to indicate the wearer’s proximity to hidden treasure: warm colors for near, cool colors for far.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Activate gemstone",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Treasure Sense",
+       "name": "Treasure Sense",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Until the end of the scene the gemstone shows proximity to hidden treasure: warm colors for near, cool colors for far."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Activate gemstone",
+     "chatButton": "Activate gemstone",
+     "roll": "Activate gemstone",
+     "reportTitle": "{source} - Activate gemstone"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "id": "never-upstaged",
+ "name": "Never Upstaged",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 6,
+ "recall": 2,
+ "text": "When you mark 1 or more Hit Points from an attack, you can **mark a Stress** to place a number of tokens equal to the number of Hit Points you marked on this card. On your next successful attack, gain a +5 bonus to your damage roll for each token on this card, then clear all tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "upstaged",
+      "label": "Never Upstaged tokens",
+      "initial": 0,
+      "pool": "upstaged",
+      "reset": {
+       "per": "rest"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-clear",
+    "label": "Clear tokens",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "upstaged"
+      },
+      "amount": "all"
+     }
+    ],
+    "texts": {
+     "button": "Clear tokens",
+     "chatButton": "Clear tokens",
+     "roll": "Clear tokens",
+     "reportTitle": "{source} - Clear tokens"
+    }
+   },
+   {
+    "id": "option-upstaged",
+    "label": "Never Upstaged: spend ALL tokens",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "resources[\"upstaged\"] * 5"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "upstaged"
+      },
+      "amount": "all"
+     }
+    ],
+    "description": "On your next successful attack.",
+    "texts": {
+     "option": "Spend all tokens for +5 damage each"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "upstaged",
+     "optionValue": 0
+    },
+    "condition": {
+     "expr": "(resources[\"upstaged\"] > 0)"
+    }
+   },
+   {
+    "id": "mitigation-tokens",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "When marking HP from an attack: gain tokens",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.damage.markedHp > 0"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "upstaged"
+        },
+        "operation": "gain",
+        "amount": {
+         "expr": "event.damage.markedHp"
+        },
+        "as": "tokens"
+       },
+       {
+        "type": "report",
+        "text": "{source}: gained {tokens} Never Upstaged tokens.",
+        "values": {
+         "tokens": {
+          "expr": "results.tokens"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "description": "Only when you mark 1 or more Hit Points from an attack.",
+    "texts": {
+     "option": "Gain a token per Hit Point marked"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,146 @@
+{
+ "id": "share-the-burden",
+ "name": "Share the Burden",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 6,
+ "recall": 0,
+ "text": "Once per rest, take on the Stress from a willing creature within Melee range. The target describes what intimate knowledge or emotions telepathically leak from their mind in this moment between you. Transfer any number of their marked Stress to you, then gain a Hope for each Stress transferred.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Share the Burden",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "One willing creature within Melee range can transfer marked Stress to you. Gain 1 Hope for each Stress received.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Share the Burden",
+     "chatButton": "Share the Burden",
+     "roll": "Share the Burden"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-transfer"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-transfer",
+    "label": "Transfer Stress",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.stress.marked >= 1 && event.claim.source.tracks.stress.available >= 1"
+      },
+      "unavailable": "There is no Stress to transfer."
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Stress to transfer",
+      "min": 1,
+      "max": {
+       "expr": "min(actor.tracks.stress.marked, event.claim.source.tracks.stress.available)"
+      },
+      "maxLimit": 1000,
+      "as": "amount"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "mark",
+      "amount": {
+       "expr": "results.amount"
+      },
+      "target": {
+       "expr": "event.claim.source"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "results.amount"
+      },
+      "target": {
+       "expr": "event.claim.source"
+      },
+      "as": "hope"
+     },
+     {
+      "type": "report",
+      "text": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       },
+       "from": {
+        "expr": "actor.name"
+       },
+       "to": {
+        "expr": "event.claim.source.name"
+       },
+       "hope": {
+        "expr": "results.hope"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "id": "transcendent-union",
+ "name": "Transcendent Union",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 10,
+ "recall": 1,
+ "text": "Once per long rest, **spend 5 Hope** to cast this spell on two or more willing creatures. Until your next rest, when a creature connected by this union would mark Stress or Hit Points, the connected creatures can choose who marks it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Transcendent Union",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 5
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Transcendent Union",
+     "chatButton": "Transcendent Union",
+     "roll": "Transcendent Union"
+    }
+   }
+  ]
+ }
+}

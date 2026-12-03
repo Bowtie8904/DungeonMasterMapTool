@@ -1,0 +1,79 @@
+{
+ "id": "gravefaith-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Gravefaith Harness",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 28
+ },
+ "feature": {
+  "name": "Grim Confidence",
+  "text": "Once per scene when you mark an Armor Slot, you may gain 1 Hope. If you do, the next attack against you has advantage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-grim",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Grim Confidence",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1,
+      "as": "hopeGained"
+     },
+     {
+      "type": "report",
+      "text": "Grim Confidence: gained {gained} Hope.",
+      "values": {
+       "gained": {
+        "expr": "results.hopeGained"
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Grim Confidence: the next attack against you has advantage."
+     }
+    ],
+    "description": "Once per scene, when you mark an Armor Slot.",
+    "texts": {
+     "name": "Grim Confidence",
+     "option": "Gain 1 Hope; the next attack against you has advantage"
+    }
+   }
+  ]
+ }
+}

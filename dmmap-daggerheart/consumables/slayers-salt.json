@@ -1,0 +1,44 @@
+{
+ "id": "slayers-salt",
+ "image": "/item-icons/lorc/salt-shaker.svg",
+ "name": "Slayer’s Salt",
+ "rarity": "Common",
+ "text": "You can spread this salt in a line along windowsills or thresholds to create a magical barrier that undead creatures can’t cross until the line is broken.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Spread",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Created a line of salt that undead creatures can’t cross until it is broken.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Spread",
+     "chatButton": "Spread",
+     "roll": "Spread",
+     "reportTitle": "{source} - Spread"
+    }
+   }
+  ]
+ }
+}

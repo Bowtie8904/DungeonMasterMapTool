@@ -1,0 +1,34 @@
+{
+ "id": "chokehold",
+ "name": "Chokehold",
+ "cardType": "Ability",
+ "domain": "Midnight",
+ "level": 3,
+ "recall": 1,
+ "text": "When you position yourself behind a creature who’s about your size, you can **mark a Stress** to pull them into a chokehold, making them temporarily *Vulnerable*.\n\nWhen a creature attacks a target who is *Vulnerable* in this way, they deal an extra **2d6** damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Chokehold",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Chokehold",
+     "chatButton": "Chokehold",
+     "roll": "Chokehold"
+    }
+   }
+  ]
+ }
+}

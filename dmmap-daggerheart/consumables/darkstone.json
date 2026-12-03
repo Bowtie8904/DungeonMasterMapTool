@@ -1,0 +1,42 @@
+{
+ "id": "darkstone",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Darkstone",
+ "rarity": "Uncommon",
+ "text": "If this onyx stone is exposed to magical light, it explodes, dealing 2d6 magic damage to any creature within Very Close range of it that fails an Agility Reaction Roll (14).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Exposed to magical light: 2d6 magic damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 2,
+       "sides": 6
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Exposed to magical light: 2d6 magic damage",
+     "chatButton": "Exposed to magical light: 2d6 magic damage",
+     "roll": "Exposed to magical light: 2d6 magic damage",
+     "reportTitle": "{source} - Exposed to magical light: 2d6 magic damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

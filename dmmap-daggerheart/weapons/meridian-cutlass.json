@@ -1,0 +1,57 @@
+{
+ "id": "meridian-cutlass",
+ "image": "/item-icons/lorc/crossed-sabres.svg",
+ "name": "Meridian Cutlass",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Dueling",
+  "text": "When there are no other creatures within Close range of the target, gain advantage on your attack roll against them."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-dueling",
+    "label": "Dueling: target is isolated",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "No other creatures within Close range of the target.",
+    "texts": {
+     "name": "Dueling",
+     "option": "Advantage on attacks against an isolated target",
+     "applied": "{source} - Dueling: target is isolated"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "dueling"
+    }
+   }
+  ]
+ }
+}

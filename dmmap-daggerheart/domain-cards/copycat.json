@@ -1,0 +1,72 @@
+{
+ "id": "copycat",
+ "name": "Copycat",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 9,
+ "recall": 3,
+ "text": "Once per long rest, this card can mimic the features of another domain card of level 8 or lower in another player’s loadout. **Spend Hope equal to half the card’s level** to gain access to the feature. It lasts until your next rest or they place the card in their vault.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Copycat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "borrowCard",
+      "prompt": "Copycat - choose a domain card",
+      "maxLevel": 8,
+      "as": "copied"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "ceil(results.copied.level / 2)"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "report",
+      "text": "Copied {card} from {from}; ends on any rest or when that actor vaults the original card.",
+      "values": {
+       "card": {
+        "expr": "results.copied.name"
+       },
+       "from": {
+        "expr": "results.copied.from"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Copycat",
+     "chatButton": "Copycat",
+     "roll": "Copycat"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "id": "valor-touched",
+ "name": "Valor-Touched",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 7,
+ "recall": 1,
+ "text": "When 4 or more of the domain cards in your loadout are from the Valor domain, gain the following benefits:\n\n- +1 bonus to your Armor Score\n- When you mark 1 or more Hit Points without marking an Armor Slot, clear an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Valor\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "damage-reward-1",
+    "trigger": {
+     "type": "event",
+     "event": "damage.after"
+    },
+    "condition": {
+     "expr": "(event.damage.markedHp >= 1) && (loadoutCount(\"Valor\") >= 4) && (event.damage.armorMarked == 0)"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "armor"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "armorCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: cleared {cleared} Armor Slot{plural}.",
+      "values": {
+       "cleared": {
+        "expr": "results.armorCleared"
+       },
+       "plural": {
+        "expr": "results.armorCleared == 1 ? \"\" : \"s\""
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

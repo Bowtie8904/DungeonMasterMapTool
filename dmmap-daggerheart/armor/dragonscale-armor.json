@@ -1,0 +1,68 @@
+{
+ "id": "dragonscale-armor",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Dragonscale Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Impenetrable",
+  "text": "Once per short rest, when you would mark your last Hit Point, you can instead mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "shortRest"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-impenetrable",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Impenetrable",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "lastHp"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "replaceHp"
+     }
+    ],
+    "description": "Once per short rest, when you would mark your last Hit Point.",
+    "texts": {
+     "name": "Impenetrable",
+     "option": "Mark a Stress instead of your last Hit Point"
+    }
+   }
+  ]
+ }
+}

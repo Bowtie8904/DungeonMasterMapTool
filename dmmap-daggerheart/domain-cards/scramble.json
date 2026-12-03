@@ -1,0 +1,45 @@
+{
+ "id": "scramble",
+ "name": "Scramble",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 3,
+ "recall": 1,
+ "text": "Once per rest, when a creature within Melee range would deal damage to you, you can avoid the attack and safely move out of Melee range of the enemy.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Scramble",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Scramble",
+     "chatButton": "Scramble",
+     "roll": "Scramble"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "id": "gyre-cap",
+ "image": "/item-icons/lorc/mushroom.svg",
+ "name": "Gyre Cap",
+ "rarity": "Uncommon",
+ "text": "Brewed into a tea as a downtime move, these mushrooms give any drinker advantage on Instinct rolls and disadvantage on Presence rolls until their next rest. Craft into: Potion of Spiraling Vision.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Brew Gyre Cap tea",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Gyre Cap Tea",
+       "name": "Gyre Cap Tea",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Advantage on Instinct rolls and disadvantage on Presence rolls until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-instinct",
+          "label": "Gyre Cap Tea",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Instinct",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Until your next rest.",
+          "texts": {
+           "option": "Advantage on Instinct rolls",
+           "applied": "{source} - Gyre Cap Tea"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "instinct"
+          }
+         },
+         {
+          "id": "option-presence",
+          "label": "Gyre Cap Tea: clouded presence",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Presence",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "disadvantage"
+           }
+          ],
+          "description": "Until your next rest.",
+          "texts": {
+           "name": "Gyre Cap Tea",
+           "option": "Disadvantage on Presence rolls",
+           "applied": "{source} - Gyre Cap Tea: clouded presence"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "presence"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Brew tea",
+     "chatButton": "Brew Gyre Cap tea",
+     "roll": "Brew Gyre Cap tea",
+     "reportTitle": "{source} - Brew Gyre Cap tea"
+    }
+   }
+  ]
+ }
+}

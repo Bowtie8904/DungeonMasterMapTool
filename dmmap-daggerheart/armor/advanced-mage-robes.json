@@ -1,0 +1,34 @@
+{
+ "id": "advanced-mage-robes",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Advanced Mage Robes",
+ "tier": 3,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 22
+ },
+ "feature": {
+  "name": "Enchanted",
+  "text": "Gain a bonus to your damage thresholds equal to your Spellcast trait."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": {
+       "expr": "actor.base.spellcast"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "id": "returning-ring",
+ "image": "/item-icons/delapouite/ring.svg",
+ "name": "Returning Ring",
+ "rarity": "Uncommon",
+ "text": "When you throw your primary weapon while wearing this ring, the weapon appears in your hand immediately after the attack."
+}

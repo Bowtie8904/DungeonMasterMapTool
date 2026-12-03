@@ -1,0 +1,111 @@
+{
+ "id": "midnight-touched",
+ "name": "Midnight-Touched",
+ "cardType": "Ability",
+ "domain": "Midnight",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Midnight domain, gain the following benefits:\n\n- Once per rest, when you have 0 Hope and the GM would gain a Fear, you can gain a Hope instead.\n- When you make a successful attack, you can **mark a Stress** to add the result of your Fear Die to your damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-hope",
+    "label": "Midnight-Touched: gain Hope instead of GM Fear",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Midnight\") >= 4"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gain Hope instead of GM Fear"
+    }
+   },
+   {
+    "id": "option-fear-damage",
+    "label": "Midnight-Touched: add attack Fear die",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Fear Die",
+      "min": 1,
+      "max": 20,
+      "default": 1,
+      "initialFrom": "attackFear",
+      "as": "quantity",
+      "inline": true
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "results.quantity"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful attack; confirm the Fear die when not rolling damage from its chat result.",
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "fear-damage",
+     "optionValue": 0
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Midnight\") >= 4)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "id": "harrowbone-armor",
+ "image": "/item-icons/delapouite/abdominal-armor.svg",
+ "name": "Harrowbone Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 21
+ },
+ "feature": {
+  "name": "Resilient",
+  "text": "Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-resilient",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Resilient",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "lastArmor"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "success": 6
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "saveArmor",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Resilient",
+     "option": "Roll a d6 before marking your last Armor Slot; on a 6 reduce severity by one threshold"
+    }
+   }
+  ]
+ },
+ "_editorOriginal": {
+  "id": "harrowbone-armor",
+  "image": "/item-icons/lorc/backbone-shell.svg",
+  "name": "Harrowbone Armor",
+  "tier": 2,
+  "armor": {
+   "score": 4,
+   "major": 9,
+   "severe": 21
+  },
+  "feature": {
+   "name": "Resilient",
+   "text": "Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot."
+  },
+  "automation": {
+   "mitigation": [
+    {
+     "id": "resilient",
+     "label": "Resilient",
+     "passive": true,
+     "when": {
+      "lastArmor": true
+     },
+     "roll": {
+      "sides": 6,
+      "success": 6
+     },
+     "saveArmor": 1,
+     "texts": {
+      "name": "Resilient",
+      "option": "Roll a d6 before marking your last Armor Slot; on a 6 reduce severity by one threshold"
+     }
+    }
+   ]
+  }
+ }
+}

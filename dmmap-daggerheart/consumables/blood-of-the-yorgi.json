@@ -1,0 +1,44 @@
+{
+ "id": "blood-of-the-yorgi",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Blood of the Yorgi",
+ "rarity": "Uncommon",
+ "text": "You can drink this blood to disappear from where you are and immediately reappear at a point you can see within Very Far range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Disappeared and reappeared at a point you can see within Very Far range.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

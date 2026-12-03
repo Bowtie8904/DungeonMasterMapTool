@@ -1,0 +1,31 @@
+{
+ "id": "minor-health-potion-recipe",
+ "image": "/item-icons/lorc/tied-scroll.svg",
+ "name": "Minor Health Potion Recipe",
+ "rarity": "Common",
+ "text": "As a downtime move, you can use a vial of blood to craft a Minor Health Potion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-downtime-narrative",
+    "label": "Craft a Minor Health Potion",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "craft": "minor-health-potion"
+     }
+    ],
+    "texts": {
+     "button": "Craft a Minor Health Potion",
+     "chatButton": "Craft a Minor Health Potion",
+     "roll": "Craft a Minor Health Potion",
+     "reportTitle": "{source} - Craft a Minor Health Potion"
+    }
+   }
+  ]
+ }
+}

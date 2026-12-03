@@ -1,0 +1,17 @@
+{
+ "id": "advanced-hand-runes",
+ "image": "/item-icons/lorc/magic-palm.svg",
+ "name": "Advanced Hand Runes",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

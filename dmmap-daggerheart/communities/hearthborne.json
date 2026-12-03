@@ -1,0 +1,106 @@
+{
+ "id": "hearthborne",
+ "name": "Hearthborne",
+ "text": "Being part of a hearthborne community means you come from humble origins, having lived in a modest village or quaint countryside.",
+ "features": [
+  {
+   "name": "Close-Knit",
+   "text": "Once per long rest, you can **spend any number of Hope** to grant an ally within Far range an equal number of Hope.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Close-Knit",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": false,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "locals.target.tracks.hope.current < locals.target.tracks.hope.max"
+          },
+          "unavailable": "The ally cannot receive that much Hope."
+         },
+         {
+          "type": "requestAmount",
+          "prompt": "Hope to give",
+          "min": 1,
+          "maxLimit": 1000,
+          "as": "amount",
+          "unavailable": "The ally cannot receive that much Hope.",
+          "max": {
+           "expr": "min(actor.tracks.hope.current, locals.target.tracks.hope.max - locals.target.tracks.hope.current)"
+          }
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": {
+           "expr": "results.amount"
+          }
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "results.amount"
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Close-Knit",
+       "chatButton": "Close-Knit",
+       "roll": "Close-Knit"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

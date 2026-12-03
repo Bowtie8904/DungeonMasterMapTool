@@ -1,0 +1,38 @@
+{
+ "id": "legendary-halberd",
+ "image": "/item-icons/delapouite/sharp-halberd.svg",
+ "name": "Legendary Halberd",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 11,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Cumbersome",
+  "text": "−1 to Finesse"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Finesse",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

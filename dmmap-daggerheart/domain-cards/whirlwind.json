@@ -1,0 +1,52 @@
+{
+ "id": "whirlwind",
+ "name": "Whirlwind",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "When you make a successful attack against a target within Very Close range, you can **spend a Hope** to use the attack against all other targets within Very Close range. All additional adversaries you succeed against with this ability take half damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Whirlwind",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Use this attack against all other targets within Very Close range; additional adversaries hit take half damage.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "description": "Use the attack against other targets within Very Close range; additional adversaries hit take half damage.",
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

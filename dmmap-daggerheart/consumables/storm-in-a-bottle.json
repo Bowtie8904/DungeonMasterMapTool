@@ -1,0 +1,43 @@
+{
+ "id": "storm-in-a-bottle",
+ "image": "/item-icons/lorc/bottled-bolt.svg",
+ "name": "Storm in a Bottle",
+ "rarity": "Rare",
+ "text": "When this bottle is opened or broken, all creatures in Close range must succeed on an Agility Reaction Roll (15) or be struck by lightning for 3d10+3 physical damage. Unsecured objects are scattered and broken.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Open or break: 3d10+3 physical damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 3,
+       "sides": 10,
+       "bonus": 3
+      },
+      "fixed": true,
+      "damageType": "physical"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Open or break: 3d10+3 physical damage",
+     "chatButton": "Open or break: 3d10+3 physical damage",
+     "roll": "Open or break: 3d10+3 physical damage",
+     "reportTitle": "{source} - Open or break: 3d10+3 physical damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "id": "primer-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Primer Shard",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Locked On",
+  "text": "On a successful attack, your next attack against the same target with your primary weapon automatically succeeds."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-locked-on",
+    "label": "Locked On: next primary attack succeeds",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Locked On",
+       "name": "Locked On",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Your next attack against the same target with your primary weapon automatically succeeds.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-success",
+          "label": "Locked On: automatically succeeds against the same target",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "primaryWeapon",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "removeEffect",
+            "key": "Locked On"
+           }
+          ],
+          "description": "Only the target you locked on to, with your primary weapon.",
+          "texts": {
+           "name": "Locked On",
+           "option": "Next attack against the same target automatically succeeds",
+           "applied": "{source} - Locked On: automatically succeeds against the same target"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "success"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "description": "Use after a successful attack with this weapon.",
+    "texts": {
+     "chatButton": "Locked On: next primary attack succeeds"
+    }
+   }
+  ]
+ }
+}

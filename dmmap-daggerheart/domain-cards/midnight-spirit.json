@@ -1,0 +1,112 @@
+{
+ "id": "midnight-spirit",
+ "name": "Midnight Spirit",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 2,
+ "recall": 1,
+ "text": "**Spend a Hope** to summon a humanoid-sized spirit that can move or carry things for you until your next rest.\n\nYou can also send it to attack an adversary. When you do, make a **Spellcast Roll** against a target within Very Far range. On a success, the spirit moves into Melee range with that target. Roll a number of **d6s** equal to your Spellcast trait and deal that much magic damage to the target. The spirit then dissipates. You can only have one spirit at a time.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Midnight Spirit",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Midnight Spirit",
+       "name": "Midnight Spirit",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "One summoned spirit. It dissipates after dealing its attack damage."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Midnight Spirit",
+     "chatButton": "Midnight Spirit",
+     "roll": "Midnight Spirit"
+    }
+   },
+   {
+    "id": "action-attack",
+    "label": "Midnight Spirit: attack Spellcast",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Midnight Spirit\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "requestRoll",
+      "action": "attack",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Attack: Spellcast",
+     "chatButton": "Midnight Spirit: attack Spellcast",
+     "roll": "Midnight Spirit: attack Spellcast"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Midnight Spirit damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Midnight Spirit:attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      },
+      "spellcastCount": true
+     },
+     {
+      "type": "removeEffect",
+      "key": "Midnight Spirit"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Midnight Spirit\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

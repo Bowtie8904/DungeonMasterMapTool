@@ -1,0 +1,59 @@
+{
+ "id": "legendary-rapier",
+ "image": "/item-icons/lorc/piercing-sword.svg",
+ "name": "Legendary Rapier",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Quick",
+  "text": "When you make an attack, you can mark a Stress to target another creature within range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-quick",
+    "label": "Quick: target another creature",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Quick",
+     "option": "Target another creature with this attack",
+     "applied": "{source} - Quick: target another creature"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "quick"
+    }
+   }
+  ]
+ }
+}

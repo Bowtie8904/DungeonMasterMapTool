@@ -1,0 +1,55 @@
+{
+ "id": "spirit-seeker",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Spirit Seeker",
+ "rarity": "Rare",
+ "text": "Hold out this willow wand and spend a Hope to sense the location of the nearest dead or undead creature larger than a cat within Far range. You can additionally mark a stress for each dead or undead creature you want to exclude from the search.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-sense",
+    "label": "Sense the nearest dead",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Sense the nearest dead",
+     "chatButton": "Sense the nearest dead",
+     "roll": "Sense the nearest dead",
+     "reportTitle": "{source} - Sense the nearest dead"
+    }
+   },
+   {
+    "id": "action-exclude",
+    "label": "Exclude a creature",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Exclude a creature",
+     "chatButton": "Exclude a creature",
+     "roll": "Exclude a creature",
+     "reportTitle": "{source} - Exclude a creature"
+    }
+   }
+  ]
+ }
+}

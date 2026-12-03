@@ -1,0 +1,58 @@
+{
+ "id": "soul-chain",
+ "image": "/item-icons/lorc/crossed-chains.svg",
+ "name": "Soul Chain",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 5,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Draining",
+  "text": "On a successful attack, you can spend a Hope to force the target to mark a Stress. If they do, you clear a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-draining",
+    "label": "Draining: target marks a Stress, you clear a Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful attack with this weapon; only if the target marks the Stress.",
+    "texts": {
+     "chatButton": "Draining: target marks a Stress, you clear a Stress"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "id": "arcane-scalpel",
+ "image": "/item-icons/lorc/scalpel.svg",
+ "name": "Arcane Scalpel",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 2,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Incorporeal",
+  "text": "The scalpel deals its wounds magically to the target at a distance as direct damage."
+ }
+}

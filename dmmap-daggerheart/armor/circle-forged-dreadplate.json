@@ -1,0 +1,56 @@
+{
+ "id": "circle-forged-dreadplate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Circle-Forged Dreadplate",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 14,
+  "severe": 38
+ },
+ "feature": {
+  "name": "Accursed",
+  "text": "When you mark any number of Hit Points from an attack, roll a d4. On a result of 4, the attacker must mark an equal number of Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-accursed",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Accursed",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "Accursed: rolled {total} (on a 4 the attacker marks Stress equal to the HP you marked)",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "description": "When you mark Hit Points from an attack.",
+    "texts": {
+     "name": "Accursed",
+     "option": "Roll a d4; on a 4 the attacker marks equal Stress"
+    }
+   }
+  ]
+ }
+}

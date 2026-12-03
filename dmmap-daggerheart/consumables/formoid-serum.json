@@ -1,0 +1,41 @@
+{
+ "id": "formoid-serum",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Formoid Serum",
+ "rarity": "Legendary",
+ "text": "You can drink this potion to become a swarm of 16 million ants until the end of the scene. You keep and have access to all equipment, loot, and features.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Ant Swarm",
+       "name": "Ant Swarm",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "You are a swarm of 16 million ants until the end of the scene, keeping access to all equipment, loot and features."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

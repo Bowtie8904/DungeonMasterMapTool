@@ -1,0 +1,80 @@
+{
+ "id": "veilcloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Veilcloak",
+ "rarity": "Rare",
+ "text": "While wearing this, you have advantage on Finesse Rolls made while in darkness. You can also spend a Hope once per long rest to make it shine with dim light up to Close range. Creatures outside that range must mark a Stress to see inside.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-use",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Shine dim light",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "action-use"
+     }
+    ],
+    "texts": {
+     "button": "Shine dim light",
+     "chatButton": "Shine dim light",
+     "roll": "Shine dim light",
+     "reportTitle": "{source} - Shine dim light"
+    }
+   },
+   {
+    "id": "option-advantage",
+    "label": "Veilcloak",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Finesse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "texts": {
+     "option": "Advantage on Finesse Rolls in darkness"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage"
+    }
+   }
+  ]
+ }
+}

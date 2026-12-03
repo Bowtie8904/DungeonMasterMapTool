@@ -1,0 +1,127 @@
+{
+ "id": "blood-hunter-order-of-the-lycan-foundation",
+ "name": "Blood Hunter: Order of the Lycan",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Werewolf",
+   "text": "You gain the Werewolf Transformation card. Your rolls to perceive via hearing and scent have advantage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-hearing-scent",
+      "label": "Hearing or scent",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Hearing and scent only.",
+      "texts": {
+       "option": "Advantage on perception rolls"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "hearing-scent"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Control the Beast",
+   "text": "While in your Wolf Form, you can apply that form’s bonus die to your Agility and Strength Action Rolls.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-agility",
+      "label": "Wolf Form bonus",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 10
+        }
+       }
+      ],
+      "description": "Agility and Strength action rolls while in Wolf Form.",
+      "texts": {
+       "option": "Apply Wolf Form bonus die to the roll"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "agility"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Wolf Form\")) && (!contains(event.roll.tags, \"attack\")) && (!contains(event.roll.tags, \"reaction\"))"
+      }
+     },
+     {
+      "id": "option-strength",
+      "label": "Wolf Form bonus",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Strength",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": 10
+        }
+       }
+      ],
+      "description": "Agility and Strength action rolls while in Wolf Form.",
+      "texts": {
+       "option": "Apply Wolf Form bonus die to the roll"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "strength"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Wolf Form\")) && (!contains(event.roll.tags, \"attack\")) && (!contains(event.roll.tags, \"reaction\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

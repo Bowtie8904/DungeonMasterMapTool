@@ -1,0 +1,129 @@
+{
+ "id": "faerie",
+ "name": "Faerie",
+ "text": "Faeries are winged humanoid creatures with insectile features.",
+ "features": [
+  {
+   "name": "Luckbender",
+   "text": "Once per session, after you or a willing ally within Close range makes an action roll, you can **spend 3 Hope** to reroll the Duality Dice.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Luckbender: roll Duality Dice",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Roll Duality Dice",
+       "chatButton": "Luckbender: roll Duality Dice",
+       "roll": "Luckbender: roll Duality Dice"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Luckbender: reroll Duality Dice",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "any",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "You or a willing ally within Close range made an action roll.",
+      "texts": {
+       "chatButton": "Luckbender: reroll Duality Dice"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Wings",
+   "text": "You can fly. While flying, you can **mark a Stress** after an adversary makes an attack against you to gain a +2 bonus to your Evasion against that attack.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Wings",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Wings",
+       "chatButton": "Wings",
+       "roll": "Wings"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

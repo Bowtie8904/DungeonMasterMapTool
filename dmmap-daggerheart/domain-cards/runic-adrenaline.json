@@ -1,0 +1,142 @@
+{
+ "id": "runic-adrenaline",
+ "name": "Runic Adrenaline",
+ "cardType": "Ability",
+ "domain": "Blood",
+ "level": 8,
+ "recall": 1,
+ "text": "Your practice of blood magic has seeped into your bloodstream, enhancing your vitals in moments of urgency. When you roll with advantage, use a **d8** instead of a d6 as your advantage die if you have 1 or more Hit Points marked.\n\nAfter you make a Strength, an Agility, or a Finesse roll, you can **mark a Hit Point** to roll 1d8 and add it to the result.",
+ "automation": {
+  "rules": [
+   {
+    "id": "help-die",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "actor.tracks.hp.marked >= 1"
+    },
+    "steps": [
+     {
+      "type": "helpDie",
+      "die": 8
+     }
+    ]
+   },
+   {
+    "id": "option-advantage",
+    "label": "Runic Adrenaline: d8 advantage (HP marked)",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "required",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantageDie",
+      "size": 8
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage"
+    },
+    "condition": {
+     "expr": "(actor.tracks.hp.marked >= 1)"
+    }
+   },
+   {
+    "id": "trigger-strength",
+    "label": "Runic Adrenaline: mark HP, add d8",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Strength",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-agility",
+    "label": "Runic Adrenaline: mark HP, add d8",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-finesse",
+    "label": "Runic Adrenaline: mark HP, add d8",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Finesse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

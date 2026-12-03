@@ -1,0 +1,46 @@
+{
+ "id": "backsies-stone",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Backsies Stone",
+ "rarity": "Rare",
+ "text": "You can swallow this stone and spend all your Hope (minimum 1) to unsay the last sentence you spoke within this scene. Reality is altered so that the words were never said, and all their consequences are undone.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Swallow: unsay your last sentence",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "actor.tracks.hope.current"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Swallow: unsay your last sentence",
+     "chatButton": "Swallow: unsay your last sentence",
+     "roll": "Swallow: unsay your last sentence",
+     "reportTitle": "{source} - Swallow: unsay your last sentence"
+    }
+   }
+  ]
+ }
+}

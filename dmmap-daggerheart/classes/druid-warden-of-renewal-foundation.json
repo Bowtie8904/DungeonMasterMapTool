@@ -1,0 +1,142 @@
+{
+ "id": "druid-warden-of-renewal-foundation",
+ "name": "Druid: Warden of Renewal",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of Renewal if you want to use powerful magic to heal your party.",
+ "parent": "Druid",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Clarity of Nature",
+   "text": "Once per long rest, you can create a space of natural serenity within Close range. When you spend a few minutes resting within the space, clear Stress equal to your Instinct, distributed as you choose between you and your allies.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Clarity of Nature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": {
+         "expr": "actor.stats.traits.Instinct"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Clear {amount} Stress in total, distributed between you and your allies after resting in the space.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Clarity of Nature",
+       "chatButton": "Clarity of Nature",
+       "roll": "Clarity of Nature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Regeneration",
+   "text": "Touch a creature and **spend 3 Hope**. That creature clears **1d4** Hit Points.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Regeneration",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 4
+          },
+          "as": "stepRoll0"
+         },
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": {
+           "expr": "max(0, results.stepRoll0.total)"
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Regeneration",
+       "chatButton": "Regeneration",
+       "roll": "Regeneration"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "id": "redthorn-saliva",
+ "image": "/item-icons/lorc/poison-bottle.svg",
+ "name": "Redthorn Saliva",
+ "rarity": "Uncommon",
+ "text": "You can apply this saliva to a weapon that deals physical damage to add a d12 to your next damage roll with that weapon.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-coating",
+    "label": "Redthorn Saliva",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 12
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "Physical weapon only; apply the coating before the attack.",
+    "texts": {
+     "option": "Add a d12 to your next damage roll with the coated weapon"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "coating"
+    }
+   }
+  ]
+ }
+}

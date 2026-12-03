@@ -1,0 +1,94 @@
+{
+ "id": "cloaking-blast",
+ "name": "Cloaking Blast",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 7,
+ "recall": 2,
+ "text": "When you make a successful **Spellcast Roll** to cast a different spell, you can **spend a Hope** to become *Cloaked*. While *Cloaked*, you remain unseen if you are stationary when an adversary moves to where they would normally see you. When you move into or within an adversary’s line of sight or make an attack, you are no longer *Cloaked*.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Become Cloaked",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Cloaked",
+       "name": "Cloaked",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Unseen while stationary. Remove when moving into or within an adversary line of sight; ends automatically when attacking.",
+       "ends": [
+        {
+         "event": "attack.made"
+        }
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "button": "Become Cloaked",
+     "chatButton": "Become Cloaked",
+     "roll": "Become Cloaked",
+     "reportTitle": "{source} - Become Cloaked"
+    }
+   },
+   {
+    "id": "trigger-cloak",
+    "label": "Become Cloaked",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Cloaked",
+       "name": "Cloaked",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Unseen while stationary. Remove when moving into or within an adversary line of sight; ends automatically when attacking.",
+       "ends": [
+        {
+         "event": "attack.made"
+        }
+       ]
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (!contains(event.roll.tags, \"card:Cloaking Blast\"))"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

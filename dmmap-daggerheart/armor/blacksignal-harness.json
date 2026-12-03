@@ -1,0 +1,62 @@
+{
+ "id": "blacksignal-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Blacksignal Harness",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 16,
+  "severe": 39
+ },
+ "feature": {
+  "name": "Beacon of Despair",
+  "text": "When you have marked at least half of your Armor Slots, all enemies gain advantage on their attacks against you."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "armor-half-enter",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Beacon of Despair\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Beacon of Despair",
+       "name": "Beacon of Despair",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "stack",
+       "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
+      }
+     }
+    ]
+   },
+   {
+    "id": "armor-half-exit",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Beacon of Despair",
+      "fromSource": true
+     }
+    ]
+   }
+  ]
+ }
+}

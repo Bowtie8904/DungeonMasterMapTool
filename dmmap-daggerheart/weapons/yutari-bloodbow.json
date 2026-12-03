@@ -1,0 +1,40 @@
+{
+ "id": "yutari-bloodbow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Yutari Bloodbow",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Brutal",
+  "text": "When you roll the maximum value on a damage die, roll an additional damage die."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 0,
+      "dropLowest": 0,
+      "explode": "once",
+      "label": "Brutal"
+     }
+    ]
+   }
+  ]
+ }
+}

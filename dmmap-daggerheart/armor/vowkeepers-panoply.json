@@ -1,0 +1,115 @@
+{
+ "id": "vowkeepers-panoply",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Vowkeeper’s Panoply",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Oathbound",
+  "text": "Choose a vow when you don the armor. While pursuing it, gain +2 Evasion. Break it and immediately lose this bonus and mark all Armor Slots."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "equip-effect",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id)"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Oathbound\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Oathbound",
+       "name": "Oathbound",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "stack",
+       "text": "+2 Evasion while pursuing your vow. Use Break vow when you break it.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 2
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "unequip-effect",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id)"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Oathbound",
+      "fromSource": true
+     }
+    ]
+   },
+   {
+    "id": "action-break",
+    "label": "Break vow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Oathbound\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "change",
+      "operation": "mark",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": {
+       "expr": "max(0, actor.tracks.armor.available)"
+      }
+     },
+     {
+      "type": "removeEffect",
+      "key": "Oathbound"
+     }
+    ],
+    "texts": {
+     "button": "Break vow",
+     "chatButton": "Break vow",
+     "roll": "Break vow",
+     "reportTitle": "{source} - Break vow"
+    }
+   }
+  ]
+ }
+}

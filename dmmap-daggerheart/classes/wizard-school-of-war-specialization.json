@@ -1,0 +1,47 @@
+{
+ "id": "wizard-school-of-war-specialization",
+ "name": "Wizard: School of War",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "Play the School of War if you want to utilize trained magic for violence.",
+ "parent": "Wizard",
+ "stage": "specialization",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Conjure Shield",
+   "text": "You can maintain a protective barrier of magic. While you have at least 2 Hope, you add your Proficiency to your Evasion.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(actor.tracks.hope.current >= 2)"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": {
+         "expr": "actor.base.proficiency"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Fueled by Fear",
+   "text": "The extra magic damage from your “Face Your Fear” feature increases to **2d10**.",
+   "type": "subclass"
+  }
+ ]
+}

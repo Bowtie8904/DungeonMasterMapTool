@@ -1,0 +1,38 @@
+{
+ "id": "legendary-round-shield",
+ "image": "/item-icons/willdabeast/round-shield.svg",
+ "name": "Legendary Round Shield",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Protective",
+  "text": "+4 to Armor Score"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 4
+     }
+    ]
+   }
+  ]
+ }
+}

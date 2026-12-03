@@ -1,0 +1,60 @@
+{
+ "id": "bard-troubadour-specialization",
+ "name": "Bard: Troubadour",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "Play the Troubadour if you want to play music to bolster your allies.",
+ "parent": "Bard",
+ "stage": "specialization",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Maestro",
+   "text": "Your rallying songs steel the courage of those who listen. When you give a Rally Die to an ally, they can gain a Hope or clear a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "claim-feat-Rally-hope",
+      "label": "Maestro: gain 1 Hope",
+      "trigger": {
+       "type": "claim",
+       "invitedBy": "feat:Rally"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ]
+     },
+     {
+      "id": "claim-feat-Rally-stress",
+      "label": "Maestro: clear 1 Stress",
+      "trigger": {
+       "type": "claim",
+       "invitedBy": "feat:Rally"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

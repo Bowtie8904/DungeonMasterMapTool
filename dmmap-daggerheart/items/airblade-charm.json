@@ -1,0 +1,75 @@
+{
+ "id": "airblade-charm",
+ "image": "/item-icons/lorc/winged-sword.svg",
+ "name": "Airblade Charm",
+ "rarity": "Uncommon",
+ "text": "You can attach this charm to a weapon with a Melee range. Three times per rest, you can activate the charm and attack a target within Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "requires": {
+       "range": "Melee"
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "option-airblade",
+           "max": 3,
+           "per": "rest"
+          }
+         ]
+        },
+        {
+         "id": "option-airblade",
+         "label": "Airblade Charm: attack within Close range",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "attack",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "use",
+           "counter": "option-airblade"
+          }
+         ],
+         "description": "Needs the Melee weapon the charm is attached to.",
+         "texts": {
+          "option": "Attack a target within Close range"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "airblade",
+          "optionOwnUses": true
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

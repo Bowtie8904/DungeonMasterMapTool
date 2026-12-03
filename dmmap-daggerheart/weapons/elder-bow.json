@@ -1,0 +1,38 @@
+{
+ "id": "elder-bow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Elder Bow",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Powerful",
+  "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 1,
+      "dropLowest": 1
+     }
+    ]
+   }
+  ]
+ }
+}

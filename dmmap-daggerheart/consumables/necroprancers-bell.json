@@ -1,0 +1,44 @@
+{
+ "id": "necroprancers-bell",
+ "image": "/item-icons/lorc/ringing-bell.svg",
+ "name": "Necroprancer’s Bell",
+ "rarity": "Legendary",
+ "text": "You can break this rusted, clapperless bell against the ground to summon a skeletal steed that climbs out of the earth and serves you until the next sunrise.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Break",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "A skeletal steed climbs out of the earth and serves you until the next sunrise.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Break",
+     "chatButton": "Break",
+     "roll": "Break",
+     "reportTitle": "{source} - Break"
+    }
+   }
+  ]
+ }
+}

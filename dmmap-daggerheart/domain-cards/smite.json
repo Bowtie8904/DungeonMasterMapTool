@@ -1,0 +1,232 @@
+{
+ "id": "smite",
+ "name": "Smite",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 5,
+ "recall": 2,
+ "text": "Once per rest, **spend 3 Hope** to charge your powerful smite. When you next successfully attack with a weapon, double the result of your damage roll. This attack deals magic damage regardless of the weapon’s damage type.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Smite",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Smite",
+       "name": "Smite",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Use on the damage roll of your next successful weapon attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Smite: double weapon damage (magic)",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "multiplier": 2,
+            "magic": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Smite"
+           }
+          ],
+          "description": "Your next successful weapon attack.",
+          "texts": {
+           "option": "Double your weapon damage as magic damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "condition": {
+           "expr": "(!contains(event.roll.tags, \"spelldamage\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Smite",
+     "chatButton": "Smite",
+     "roll": "Smite"
+    }
+   },
+   {
+    "id": "option-charge",
+    "label": "Smite: charge next successful weapon attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Smite",
+       "name": "Smite",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Use on the damage roll of your next successful weapon attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Smite: double weapon damage (magic)",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "multiplier": 2,
+            "magic": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Smite"
+           }
+          ],
+          "description": "Your next successful weapon attack.",
+          "texts": {
+           "option": "Double your weapon damage as magic damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "condition": {
+           "expr": "(!contains(event.roll.tags, \"spelldamage\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "description": "The attack deals magic damage.",
+    "texts": {
+     "option": "Charge your next weapon attack to deal double damage",
+     "optionNote": "then stays active as an effect"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charge"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Smite\")) && (!hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
+    }
+   },
+   {
+    "id": "option-charge-active",
+    "label": "Smite: charge next successful weapon attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     }
+    ],
+    "description": "The attack deals magic damage.",
+    "texts": {
+     "option": "Charge your next weapon attack to deal double damage",
+     "optionNote": "active - no cost"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charge"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Smite\")) && (hasEffect(\"Smite\")) && (!contains(event.roll.tags, \"spellcast\"))"
+    }
+   }
+  ]
+ }
+}

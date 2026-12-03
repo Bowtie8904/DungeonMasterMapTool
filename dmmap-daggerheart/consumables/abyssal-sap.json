@@ -1,0 +1,86 @@
+{
+ "id": "abyssal-sap",
+ "image": "/item-icons/lorc/dripping-honey.svg",
+ "name": "Abyssal Sap",
+ "rarity": "Uncommon",
+ "text": "You can throw a vial of this sap at a target within Far range to have the effect of the Vicious Entangle spell.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Throw (Finesse)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "throw",
+      "trait": "Finesse",
+      "attack": true,
+      "weapon": "action-damage",
+      "weaponEffect": "Abyssal Sap: Vicious Entangle",
+      "as": "actionRoll"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Abyssal Sap: Vicious Entangle",
+       "name": "Abyssal Sap: Vicious Entangle",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "On a success, roots and vines deal 1d8+1 physical damage and temporarily Restrain the target. Roll it from the attack result or here; remove this effect if the attack missed.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Roll 1d8+1 physical damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 1,
+             "sides": 8,
+             "bonus": 1
+            },
+            "fixed": true,
+            "damageType": "physical"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Abyssal Sap: Vicious Entangle"
+           }
+          ],
+          "texts": {
+           "button": "Roll 1d8+1 physical damage",
+           "chatButton": "Roll 1d8+1 physical damage",
+           "roll": "Roll 1d8+1 physical damage",
+           "reportTitle": "{source} - Roll 1d8+1 physical damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw (Finesse)",
+     "chatButton": "Throw (Finesse)",
+     "roll": "Throw (Finesse)",
+     "reportTitle": "{source} - Throw (Finesse)"
+    }
+   }
+  ]
+ }
+}

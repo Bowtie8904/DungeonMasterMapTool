@@ -1,0 +1,69 @@
+{
+ "id": "tarrasque-sinew",
+ "image": "/item-icons/delapouite/bow-string.svg",
+ "name": "Tarrasque Sinew",
+ "rarity": "Rare",
+ "text": "When you string a bow without a feature with this powerful cord, it gains the following feature. Titan-Slayer: You gain a +1 bonus to your Proficiency for damage rolls with this weapon when you hit a creature more than twice your size.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "requires": {
+       "noFeature": true,
+       "nameIncludes": [
+        "bow"
+       ]
+      },
+      "feature": {
+       "name": "Titan-Slayer",
+       "text": "You gain a +1 bonus to your Proficiency for damage rolls with this weapon when you hit a creature more than twice your size."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "option-titan-slayer",
+         "label": "Titan-Slayer",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "damage",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": 0
+          },
+          {
+           "type": "outgoingDamage",
+           "proficiency": 1
+          }
+         ],
+         "description": "Only when you hit a creature more than twice your size.",
+         "texts": {
+          "name": "Tarrasque Sinew",
+          "option": "+1 Proficiency to damage",
+          "applied": "{source} - Titan-Slayer"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "titan-slayer"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

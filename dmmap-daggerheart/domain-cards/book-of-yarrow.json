@@ -1,0 +1,92 @@
+{
+ "id": "book-of-yarrow",
+ "name": "Book of Yarrow",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 10,
+ "recall": 2,
+ "text": "***Timejammer:*** Make a **Spellcast Roll (18)**. On a success, time temporarily slows to a halt for everyone within Far range except for you. It resumes the next time you make an action roll that targets another creature.\n\n***Magic Immunity:*** **Spend 5 Hope** to become immune to magic damage until your next rest.",
+ "spells": [
+  {
+   "name": "Timejammer",
+   "text": "Make a **Spellcast Roll (18)**. On a success, time temporarily slows to a halt for everyone within Far range except for you. It resumes the next time you make an action roll that targets another creature.",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "spellcastDifficulty": 18
+    }
+   }
+  },
+  {
+   "name": "Magic Immunity",
+   "text": "**Spend 5 Hope** to become immune to magic damage until your next rest.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Magic Immunity",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 5
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Magic Immunity",
+         "name": "Magic Immunity",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Immune to magic damage until your next rest.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-immune",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Magic Immunity",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"magic\""
+              },
+              "unavailable": "Magic damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "negate"
+             }
+            ],
+            "description": "Until your next rest.",
+            "texts": {
+             "option": "Immune to magic damage"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Magic Immunity",
+       "chatButton": "Magic Immunity",
+       "roll": "Magic Immunity",
+       "reportTitle": "{source} - Magic Immunity"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

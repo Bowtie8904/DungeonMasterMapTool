@@ -1,0 +1,38 @@
+{
+ "id": "advanced-fighting-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Advanced Fighting Cloak",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Padded",
+  "text": "+4 to damage thresholds"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 4
+     }
+    ]
+   }
+  ]
+ }
+}

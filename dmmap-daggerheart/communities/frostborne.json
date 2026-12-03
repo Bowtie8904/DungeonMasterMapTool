@@ -1,0 +1,35 @@
+{
+ "id": "frostborne",
+ "name": "Frostborne",
+ "text": "Being part of a frostborne community means you come from a place of snow and ice.",
+ "features": [
+  {
+   "name": "Hardy",
+   "text": "When you take a rest, you clear a Hit Point.",
+   "automation": {
+    "rules": [
+     {
+      "id": "rest-recovery",
+      "label": "clear 1 HP",
+      "trigger": {
+       "type": "event",
+       "event": "rest.completed",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

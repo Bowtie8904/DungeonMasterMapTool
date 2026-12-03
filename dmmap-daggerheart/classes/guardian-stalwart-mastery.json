@@ -1,0 +1,66 @@
+{
+ "id": "guardian-stalwart-mastery",
+ "name": "Guardian: Stalwart",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "Play the Stalwart if you want to take heavy blows and keep fighting.",
+ "parent": "Guardian",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Undaunted",
+   "text": "Gain a permanent +3 bonus to your damage thresholds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Loyal Protector",
+   "text": "When an ally within Close range has 2 or fewer Hit Points and would take damage, you can **mark a Stress** to sprint to their side and take the damage instead.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Loyal Protector",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Loyal Protector",
+       "chatButton": "Loyal Protector",
+       "roll": "Loyal Protector"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

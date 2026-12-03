@@ -1,0 +1,45 @@
+{
+ "id": "ridgeborne",
+ "name": "Ridgeborne",
+ "text": "Being part of a ridgeborne community means you’ve called the rocky peaks and sharp cliffs of the mountainside home.",
+ "features": [
+  {
+   "name": "Steady",
+   "text": "You have advantage on rolls to traverse dangerous cliffs and ledges, navigate harsh environments, and use your survival knowledge.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-advantage",
+      "label": "Steady",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Dangerous cliffs and ledges, harsh environments, survival knowledge.",
+      "texts": {
+       "option": "Advantage on survival and traversal"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

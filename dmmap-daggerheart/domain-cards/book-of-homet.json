@@ -1,0 +1,111 @@
+{
+ "id": "book-of-homet",
+ "name": "Book of Homet",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 7,
+ "recall": 0,
+ "text": "***Pass Through:*** Make a **Spellcast Roll (13)**. Once per rest on a success, you and all creatures touching you can pass through a wall or door within Close range. The effect ends once everyone is on the other side.\n\n***Plane Gate:*** Make a **Spellcast Roll (14)**. Once per long rest on a success, open a gateway to a location in another dimension or plane of existence you’ve been to before. This gateway lasts until your next rest.",
+ "spells": [
+  {
+   "name": "Pass Through",
+   "text": "Make a **Spellcast Roll (13)**. Once per rest on a success, you and all creatures touching you can pass through a wall or door within Close range. The effect ends once everyone is on the other side.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Pass Through",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Pass Through",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 13)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 13,
+     "spellcastCounter": "source"
+    }
+   }
+  },
+  {
+   "name": "Plane Gate",
+   "text": "Make a **Spellcast Roll (14)**. Once per long rest on a success, open a gateway to a location in another dimension or plane of existence you’ve been to before. This gateway lasts until your next rest.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Plane Gate",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Plane Gate",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 14)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 14,
+     "spellcastCounter": "source"
+    }
+   }
+  }
+ ]
+}

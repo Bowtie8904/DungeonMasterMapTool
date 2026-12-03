@@ -1,0 +1,87 @@
+{
+ "id": "wild-fortress",
+ "name": "Wild Fortress",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "fortress",
+      "label": "Fortress marked HP (ends at 3)",
+      "initial": 0,
+      "pool": "fortress",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "action-hit",
+    "label": "Fortress marks a Hit Point",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "fortress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Fortress marks a Hit Point",
+     "chatButton": "Fortress marks a Hit Point",
+     "roll": "Fortress marks a Hit Point",
+     "reportTitle": "{source} - Fortress marks a Hit Point"
+    }
+   },
+   {
+    "id": "trigger-cast",
+    "label": "Grow Wild Fortress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Wild Fortress",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "fortress"
+      },
+      "amount": "all"
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 5,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (13)**. On a success, **spend 2 Hope** to grow a natural barricade in the shape of a dome that you and one ally can take cover within. While inside the dome, a creature can’t be targeted by attacks and can’t make attacks. Attacks made against the dome automatically succeed. The dome has a Major damage threshold of 15 and a Severe damage threshold of 30, and lasts until it marks 3 Hit Points. Place tokens on this card to represent marking Hit Points."
+}

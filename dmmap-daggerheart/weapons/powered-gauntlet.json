@@ -1,0 +1,64 @@
+{
+ "id": "powered-gauntlet",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Powered Gauntlet",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Knowledge",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Charged",
+  "text": "Mark a Stress to gain a +1 bonus to your Proficiency on a primary weapon attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-charged",
+    "label": "Charged: +1 Proficiency",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "proficiency": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "The bonus applies to this attack's damage.",
+    "texts": {
+     "name": "Charged",
+     "option": "+1 Proficiency on a primary weapon attack",
+     "applied": "{source} - Charged: +1 Proficiency"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charged"
+    }
+   }
+  ]
+ }
+}

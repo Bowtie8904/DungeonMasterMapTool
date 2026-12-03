@@ -1,0 +1,34 @@
+{
+ "id": "dreamers-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Dreamer’s Shard",
+ "rarity": "Uncommon",
+ "text": "During a long rest, you can use this crystal to induce a prophetic dream, giving a hint to a question that is worrying you. When you do this, you must succeed on an Instinct Reaction Roll (14) or be trapped in a nightmare, paralyzed until someone wakes you. The shard shatters if you fail the reaction roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-dream",
+    "label": "Prophetic dream (Instinct Reaction 14)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "dream",
+      "trait": "Instinct",
+      "reaction": true,
+      "difficulty": 14,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Prophetic dream (Instinct Reaction 14)",
+     "chatButton": "Prophetic dream (Instinct Reaction 14)",
+     "roll": "Prophetic dream (Instinct Reaction 14)",
+     "reportTitle": "{source} - Prophetic dream (Instinct Reaction 14)"
+    }
+   }
+  ]
+ }
+}

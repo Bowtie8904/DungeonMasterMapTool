@@ -1,0 +1,476 @@
+{
+ "id": "sorcerer-elemental-origin-mastery",
+ "name": "Sorcerer: Elemental Origin",
+ "kind": "subclass",
+ "domains": [
+  "Arcana",
+  "Midnight"
+ ],
+ "text": "Play the Elemental Origin if you want to channel raw magic to take the shape of a particular element.",
+ "parent": "Sorcerer",
+ "stage": "mastery",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Transcendence",
+   "text": "Once per long rest, you can transform into a physical manifestation of your element. When you do, describe your transformation and choose two of the following benefits to gain until your next rest:\n\n- +4 bonus to your Severe threshold\n\n- +1 bonus to a character trait of your choice\n\n- +1 bonus to your Proficiency\n\n- +2 bonus to your Evasion",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Transcendence",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "choose",
+        "prompt": "Choose exactly 2 different benefits.",
+        "min": 2,
+        "max": 2,
+        "as": "benefits",
+        "options": [
+         {
+          "id": "severe",
+          "label": "+4 Severe threshold"
+         },
+         {
+          "id": "trait",
+          "label": "+1 to a trait"
+         },
+         {
+          "id": "proficiency",
+          "label": "+1 Proficiency"
+         },
+         {
+          "id": "evasion",
+          "label": "+2 Evasion"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"severe\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Transcendence: Severe threshold",
+           "name": "Transcendence: Severe threshold",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "severeThreshold",
+                "value": 4
+               }
+              ]
+             }
+            ]
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Gained Transcendence: Severe threshold: +4 Severe threshold."
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"trait\")"
+        },
+        "then": [
+         {
+          "type": "choose",
+          "prompt": "Choose a trait to increase.",
+          "options": [
+           {
+            "id": "Agility",
+            "label": "Agility"
+           },
+           {
+            "id": "Strength",
+            "label": "Strength"
+           },
+           {
+            "id": "Finesse",
+            "label": "Finesse"
+           },
+           {
+            "id": "Instinct",
+            "label": "Instinct"
+           },
+           {
+            "id": "Presence",
+            "label": "Presence"
+           },
+           {
+            "id": "Knowledge",
+            "label": "Knowledge"
+           }
+          ],
+          "min": 1,
+          "max": 1,
+          "as": "trait"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Agility\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Agility)",
+             "name": "Transcendence: Trait (Agility)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Agility",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Agility): +1 to a trait (Agility)."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Strength\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Strength)",
+             "name": "Transcendence: Trait (Strength)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Strength",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Strength): +1 to a trait (Strength)."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Finesse\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Finesse)",
+             "name": "Transcendence: Trait (Finesse)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Finesse",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Finesse): +1 to a trait (Finesse)."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Instinct\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Instinct)",
+             "name": "Transcendence: Trait (Instinct)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Instinct",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Instinct): +1 to a trait (Instinct)."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Presence\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Presence)",
+             "name": "Transcendence: Trait (Presence)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Presence",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Presence): +1 to a trait (Presence)."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Knowledge\")"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Transcendence: Trait (Knowledge)",
+             "name": "Transcendence: Trait (Knowledge)",
+             "kind": "buff",
+             "duration": "rest",
+             "stacking": "replaceKey",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "trait.Knowledge",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Gained Transcendence: Trait (Knowledge): +1 to a trait (Knowledge)."
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"proficiency\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Transcendence: Proficiency",
+           "name": "Transcendence: Proficiency",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "proficiency",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Gained Transcendence: Proficiency: +1 Proficiency."
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"evasion\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Transcendence: Evasion",
+           "name": "Transcendence: Evasion",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 2
+               }
+              ]
+             }
+            ]
+           }
+          }
+         },
+         {
+          "type": "report",
+          "text": "Gained Transcendence: Evasion: +2 Evasion."
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Transcendence",
+       "chatButton": "Transcendence",
+       "roll": "Transcendence"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

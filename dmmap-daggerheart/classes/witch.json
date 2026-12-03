@@ -1,0 +1,126 @@
+{
+ "id": "witch",
+ "name": "Witch",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Sage",
+  "Dread"
+ ],
+ "text": "As a witch, you use detailed knowledge of magical craft to weave spells that bolster your allies and hex your enemies.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Witch’s Charm",
+   "text": "When you or an ally within Far range fails an action roll, you can **spend 3 Hope** to change it into a success with Fear instead.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Witch’s Charm",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Witch’s Charm",
+       "chatButton": "Witch’s Charm",
+       "roll": "Witch’s Charm"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hex",
+   "text": "**Mark a Stress** to temporarily *Hex* a target within Far range. While *Hexed*, the target gains a penalty to their damage rolls and Difficulty equal to your tier. The maximum number of creatures you can *Hex* at one time is equal to your Spellcast trait.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Hex",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Hex",
+       "chatButton": "Hex",
+       "roll": "Hex"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Commune",
+   "text": "Once per long rest during a moment of calm, you can commune with an ancestor, a deity, a spirit, or an otherworldly being. Ask them a question, then roll a number of **d6s** equal to your Spellcast trait. Choose one of the results and reference the chart below for the effect.\n\n- **1-3:** You taste a flavor, smell a scent, or feel a sensation relevant to the answer.\n- **4-5:** You hear sounds or see a vision relevant to the answer.\n- **6:** You psychically experience a scene relevant to the answer as if you were there.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Commune",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Commune",
+        "count": {
+         "expr": "max(0, actor.base.spellcast)"
+        },
+        "sides": 6,
+        "minimumCount": 1,
+        "unavailable": "Requires a positive Spellcast trait to roll dice"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Commune",
+       "chatButton": "Commune",
+       "roll": "Commune"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

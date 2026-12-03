@@ -1,0 +1,62 @@
+{
+ "id": "bard-wordsmith-mastery",
+ "name": "Bard: Wordsmith",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "Play the Wordsmith if you want to use clever wordplay and captivate crowds.",
+ "parent": "Bard",
+ "stage": "mastery",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Epic Poetry",
+   "text": "Your Rally Die increases to a **d10**. Additionally, when you Help an Ally, you can narrate the moment as if you were writing the tale of their heroism in a memoir. When you do, roll a **d10** as your advantage die.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "help-die",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "helpDie",
+        "die": 10
+       }
+      ]
+     },
+     {
+      "id": "action-help",
+      "label": "Help an Ally: roll d10 advantage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "helpAlly",
+        "die": 10
+       }
+      ],
+      "texts": {
+       "button": "Help an Ally: roll d10 advantage",
+       "chatButton": "Help an Ally: roll d10 advantage",
+       "roll": "Help an Ally: roll d10 advantage"
+      },
+      "description": "Narrate the moment as if writing the tale of your ally's heroism in a memoir."
+     }
+    ]
+   }
+  }
+ ]
+}

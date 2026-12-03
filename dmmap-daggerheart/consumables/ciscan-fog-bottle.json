@@ -1,0 +1,75 @@
+{
+ "id": "ciscan-fog-bottle",
+ "image": "/item-icons/lorc/bottle-vapors.svg",
+ "name": "Ciscan Fog Bottle",
+ "rarity": "Uncommon",
+ "text": "You can break this jar to fill the area within Close range with magical mist. A creature who enters the mist clears a Stress and becomes Hidden.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Break the bottle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "Magical mist fills the area within Close range; a creature who enters it clears a Stress and becomes Hidden.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Break the bottle",
+     "chatButton": "Break the bottle",
+     "roll": "Break the bottle",
+     "reportTitle": "{source} - Break the bottle"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-mist"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-use-claim-mist",
+    "label": "Enter the mist: clear 1 Stress (Hidden)",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

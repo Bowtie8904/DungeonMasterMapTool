@@ -1,0 +1,136 @@
+{
+ "id": "teleport",
+ "name": "Teleport",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 5,
+ "recall": 2,
+ "text": "Once per long rest, you can instantly teleport yourself and any number of willing targets within Close range to a place you’ve been before. Choose one of the following options, then make a **Spellcast Roll (16)**:\n\n- If you know the place very well, gain a +3 bonus.\n- If you’ve visited the place frequently, gain a +1 bonus.\n- If you’ve visited the place infrequently, gain no modifier.\n- If you’ve only been there once, gain a −2 penalty.\nOn a success, you appear where you were intending to go. On a failure, you appear off course, with the range of failure determining how far off course.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "rest-use",
+    "label": "Teleport",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Teleport",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\")"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "option-familiar",
+    "label": "Teleport: know it very well",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "source:card:Teleport",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 3
+     }
+    ],
+    "description": "Spellcast Roll; takes you and willing targets within Close range.",
+    "texts": {
+     "option": "Teleport to a place you know very well"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "familiar",
+     "selectionGroup": "teleport-familiarity"
+    }
+   },
+   {
+    "id": "option-frequent",
+    "label": "Teleport: frequent visits",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "source:card:Teleport",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "description": "Spellcast Roll; takes you and willing targets within Close range.",
+    "texts": {
+     "option": "Teleport to a place you visit frequently"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "frequent",
+     "selectionGroup": "teleport-familiarity"
+    }
+   },
+   {
+    "id": "option-once",
+    "label": "Teleport: visited only once",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "source:card:Teleport",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -2
+     }
+    ],
+    "description": "Spellcast Roll; takes you and willing targets within Close range.",
+    "texts": {
+     "option": "Teleport to a place you visited only once"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "once",
+     "selectionGroup": "teleport-familiarity"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 16,
+   "spellcastCounter": "source"
+  }
+ }
+}

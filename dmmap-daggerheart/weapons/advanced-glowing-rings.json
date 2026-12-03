@@ -1,0 +1,17 @@
+{
+ "id": "advanced-glowing-rings",
+ "image": "/item-icons/lorc/linked-rings.svg",
+ "name": "Advanced Glowing Rings",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 8,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

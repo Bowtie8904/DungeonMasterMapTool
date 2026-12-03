@@ -1,0 +1,134 @@
+{
+ "id": "foraged-charm",
+ "image": "/item-icons/delapouite/tribal-pendant.svg",
+ "name": "Foraged Luck Charm",
+ "rarity": "Foraged",
+ "text": "Reroll any die.",
+ "foraged": true,
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Prepare luck charm",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Foraged Luck Charm",
+       "name": "Foraged Luck Charm",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Reroll one die from a chat result.",
+       "automation": {
+        "rules": [
+         {
+          "id": "trigger-reroll",
+          "label": "Use foraged luck charm: reroll a die",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "any",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "selectDice",
+            "roll": {
+             "expr": "event.roll"
+            },
+            "prompt": "Select one die to reroll, keeping the new result.",
+            "where": {
+             "expr": "die.pool != \"maximized\""
+            },
+            "min": 1,
+            "max": 1,
+            "as": "dice"
+           },
+           {
+            "type": "forEach",
+            "collection": {
+             "expr": "event.roll.dice"
+            },
+            "item": "die",
+            "maxIterations": 1000,
+            "steps": [],
+            "collect": {
+             "expr": "contains(results.dice, locals.die.index) ? locals.die.pool : \"\""
+            },
+            "as": "pickedPools"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "contains(results.pickedPools, \"hope\")"
+            },
+            "then": [
+             {
+              "type": "dualityDice",
+              "operation": "reroll",
+              "die": "hope"
+             }
+            ],
+            "else": [
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "contains(results.pickedPools, \"fear\")"
+              },
+              "then": [
+               {
+                "type": "dualityDice",
+                "operation": "reroll",
+                "die": "fear"
+               }
+              ],
+              "else": [
+               {
+                "type": "editDice",
+                "roll": {
+                 "expr": "event.roll"
+                },
+                "operation": "reroll",
+                "where": {
+                 "expr": "contains(results.dice, die.index)"
+                },
+                "anyPool": true
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "type": "removeEffect",
+            "key": "Foraged Luck Charm"
+           }
+          ],
+          "texts": {
+           "chatButton": "Use foraged luck charm: reroll a die"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Prepare luck charm",
+     "chatButton": "Prepare luck charm",
+     "roll": "Prepare luck charm",
+     "reportTitle": "{source} - Prepare luck charm"
+    }
+   }
+  ]
+ }
+}

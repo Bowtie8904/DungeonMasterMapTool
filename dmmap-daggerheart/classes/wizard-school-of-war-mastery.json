@@ -1,0 +1,75 @@
+{
+ "id": "wizard-school-of-war-mastery",
+ "name": "Wizard: School of War",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "Play the School of War if you want to utilize trained magic for violence.",
+ "parent": "Wizard",
+ "stage": "mastery",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Thrive in Chaos",
+   "text": "When you succeed on an attack, you can **mark a Stress** after rolling damage to force the target to mark an additional Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Thrive in Chaos",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Thrive in Chaos",
+       "chatButton": "Thrive in Chaos",
+       "roll": "Thrive in Chaos"
+      }
+     },
+     {
+      "id": "trigger-use",
+      "label": "Thrive in Chaos",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Use after a successful attack. The target marks an additional Hit Point.",
+      "texts": {
+       "chatButton": "Thrive in Chaos"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Have No Fear",
+   "text": "The extra magic damage from your “Face Your Fear” feature increases to **3d10**.",
+   "type": "subclass"
+  }
+ ]
+}

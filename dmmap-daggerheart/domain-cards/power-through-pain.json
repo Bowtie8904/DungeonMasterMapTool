@@ -1,0 +1,31 @@
+{
+ "id": "power-through-pain",
+ "name": "Power Through Pain",
+ "cardType": "Ability",
+ "domain": "Blood",
+ "level": 1,
+ "recall": 1,
+ "text": "If you have at least one Hit Point marked, you gain a bonus to your damage rolls. The bonus equals twice your number of marked Hit Points.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.tracks.hp.marked * 2"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

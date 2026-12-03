@@ -1,0 +1,32 @@
+{
+ "id": "woven-net",
+ "image": "/item-icons/lorc/fishing-net.svg",
+ "name": "Woven Net",
+ "rarity": "Common",
+ "text": "You can make a Finesse Roll using this net to trap a small creature. A trapped target can break free with a successful Attack Roll (16).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Trap a creature",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Finesse",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Trap a creature",
+     "chatButton": "Trap a creature",
+     "roll": "Trap a creature",
+     "reportTitle": "{source} - Trap a creature"
+    }
+   }
+  ]
+ }
+}

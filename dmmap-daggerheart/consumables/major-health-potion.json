@@ -1,0 +1,49 @@
+{
+ "id": "major-health-potion",
+ "image": "/item-icons/delapouite/health-potion.svg",
+ "name": "Major Health Potion",
+ "rarity": "Rare",
+ "text": "Clear 1d4+2 HP.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4,
+       "bonus": 2
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

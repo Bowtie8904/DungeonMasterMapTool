@@ -1,0 +1,103 @@
+{
+ "id": "pastries-of-warmth",
+ "image": "/item-icons/delapouite/croissant.svg",
+ "name": "Pastries of Warmth",
+ "rarity": "Rare",
+ "text": "A basket contains 4 pastries. When you consume a pastry, you don’t take damage or mark Stress from exposure to cold until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "warmth_pastries",
+      "label": "Pastries left in the basket",
+      "initial": 4,
+      "pool": "warmth_pastries",
+      "max": 4
+     }
+    ]
+   },
+   {
+    "id": "action-eat",
+    "label": "Eat a pastry",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "warmth_pastries"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Pastry Warmth",
+       "name": "Pastry Warmth",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "You don’t take damage or mark Stress from exposure to cold until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-cold",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "label": "Pastry Warmth: cold exposure",
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "Until your next rest.",
+          "texts": {
+           "option": "No damage from exposure to cold"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "resources[\"warmth_pastries\"] <= 0"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "warmth_pastries"
+        },
+        "operation": "set",
+        "amount": 4
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Eat a pastry",
+     "chatButton": "Eat a pastry",
+     "roll": "Eat a pastry",
+     "reportTitle": "{source} - Eat a pastry"
+    }
+   }
+  ]
+ }
+}

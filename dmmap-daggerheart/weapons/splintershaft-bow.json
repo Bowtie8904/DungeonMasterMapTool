@@ -1,0 +1,60 @@
+{
+ "id": "splintershaft-bow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Splintershaft Bow",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Volleyed",
+  "text": "Spend a Hope to target a group of creatures within range. Targets you succeed against take half damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-volleyed",
+    "label": "Volleyed: target a group",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Targets you succeed against take half damage.",
+    "texts": {
+     "name": "Volleyed",
+     "option": "Target a group of creatures within range",
+     "applied": "{source} - Volleyed: target a group"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "volleyed"
+    }
+   }
+  ]
+ }
+}

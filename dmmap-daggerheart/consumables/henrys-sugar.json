@@ -1,0 +1,67 @@
+{
+ "id": "henrys-sugar",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Henry’s Sugar",
+ "rarity": "Uncommon",
+ "text": "For this scene, you can mark a Stress to see through an object, or see its reverse side.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Henry’s Sugar",
+       "name": "Henry’s Sugar",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For this scene, you can mark a Stress to see through an object or see its reverse side.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-see",
+          "label": "See through an object",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "See through an object",
+           "chatButton": "See through an object",
+           "roll": "See through an object",
+           "reportTitle": "{source} - See through an object"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

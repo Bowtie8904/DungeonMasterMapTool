@@ -1,0 +1,44 @@
+{
+ "id": "shadowangler-lure",
+ "image": "/item-icons/delapouite/fishing-lure.svg",
+ "name": "Shadowangler Lure",
+ "rarity": "Rare",
+ "text": "Once per rest you can activate this lure and cause it to glow. Any creature within Far range must make an Instinct Reaction Roll (12). On a failure, they move in to Very Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

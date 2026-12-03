@@ -1,0 +1,17 @@
+{
+ "id": "advanced-wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Advanced Wand",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

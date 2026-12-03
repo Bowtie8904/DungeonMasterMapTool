@@ -1,0 +1,21 @@
+{
+ "id": "legendary-grappler",
+ "image": "/item-icons/lorc/grapple.svg",
+ "name": "Legendary Grappler",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Hooked",
+  "text": "On a successful attack, you can pull the target into Melee range."
+ }
+}

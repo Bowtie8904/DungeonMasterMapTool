@@ -1,0 +1,43 @@
+{
+ "id": "flickerfly-blade",
+ "image": "/item-icons/lorc/winged-sword.svg",
+ "name": "Flickerfly Blade",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Sharpwing",
+  "text": "Gain a bonus to your damage rolls equal to your Agility."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.base.traits.Agility"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

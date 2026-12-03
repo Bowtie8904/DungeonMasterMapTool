@@ -1,0 +1,17 @@
+{
+ "id": "improved-hand-crossbow",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Improved Hand Crossbow",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

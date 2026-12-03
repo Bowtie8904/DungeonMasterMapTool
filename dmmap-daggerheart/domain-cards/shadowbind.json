@@ -1,0 +1,9 @@
+{
+ "id": "shadowbind",
+ "name": "Shadowbind",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 2,
+ "recall": 0,
+ "text": "Make a **Spellcast Roll** against all adversaries within Very Close range. Targets you succeed against are temporarily *Restrained* as their shadow binds them in place."
+}

@@ -1,0 +1,243 @@
+{
+ "id": "mending-touch",
+ "name": "Mending Touch",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "You lay your hands upon a creature and channel healing magic to close their wounds. When you can take a few minutes to focus on the target you’re helping, you can **spend 2 Hope** to clear a Hit Point or a Stress on them.\n\nOnce per long rest, when you spend this healing time learning something new about them or revealing something about yourself, you can clear 2 Hit Points or 2 Stress on them instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-hp",
+    "label": "Clear 1 HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 1 HP",
+     "chatButton": "Clear 1 HP",
+     "roll": "Clear 1 HP",
+     "reportTitle": "{source} - Clear 1 HP"
+    }
+   },
+   {
+    "id": "action-stress",
+    "label": "Clear 1 Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 1 Stress",
+     "chatButton": "Clear 1 Stress",
+     "roll": "Clear 1 Stress",
+     "reportTitle": "{source} - Clear 1 Stress"
+    }
+   },
+   {
+    "id": "action-greater-hp",
+    "label": "Clear 2 HP (once per long rest)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 2,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 2 HP (once per long rest)",
+     "chatButton": "Clear 2 HP (once per long rest)",
+     "roll": "Clear 2 HP (once per long rest)",
+     "reportTitle": "{source} - Clear 2 HP (once per long rest)"
+    }
+   },
+   {
+    "id": "action-greater-stress",
+    "label": "Clear 2 Stress (once per long rest)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear 2 Stress (once per long rest)",
+     "chatButton": "Clear 2 Stress (once per long rest)",
+     "roll": "Clear 2 Stress (once per long rest)",
+     "reportTitle": "{source} - Clear 2 Stress (once per long rest)"
+    }
+   }
+  ]
+ }
+}

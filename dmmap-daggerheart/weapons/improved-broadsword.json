@@ -1,0 +1,41 @@
+{
+ "id": "improved-broadsword",
+ "image": "/item-icons/lorc/broadsword.svg",
+ "name": "Improved Broadsword",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Reliable",
+  "text": "+1 to attack rolls"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

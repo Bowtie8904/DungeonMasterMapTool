@@ -1,0 +1,41 @@
+{
+ "id": "octarine-brace",
+ "name": "Octarine Brace",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 3,
+ "recall": 1,
+ "text": "Contaminated Brace\n\nWhen you mark an Armor Slot to reduce incoming damage, you can give the GM a Fear to mark any number of additional Armor Slots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-octarine",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Octarine Brace",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "description": "Give the GM a Fear.",
+    "texts": {
+     "option": "Mark any number of additional Armor Slots for a Fear"
+    }
+   }
+  ]
+ }
+}

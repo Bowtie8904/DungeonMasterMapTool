@@ -1,0 +1,32 @@
+{
+ "id": "legendary-chainmail-armor",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Legendary Chainmail Armor",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 15,
+  "severe": 40
+ },
+ "feature": {
+  "name": "Heavy",
+  "text": "−1 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "legendary-spear",
+ "image": "/item-icons/lorc/spears.svg",
+ "name": "Legendary Spear",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 12,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "vial-of-crystal-waters",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Vial of Crystal Waters",
+ "rarity": "Common",
+ "text": "Drink these waters to switch out a domain card in your vault without spending the Recall Cost.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Switched out a domain card in your vault without spending the Recall Cost.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "id": "witherroot-tonic",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Witherroot Tonic",
+ "rarity": "Rare",
+ "text": "The next spell you cast this scene that deals damage marks an additional 1d4 HP on one of its targets.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Witherroot Tonic",
+       "name": "Witherroot Tonic",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The next spell you cast this scene that deals damage marks an additional 1d4 HP on one of its targets.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-roll",
+          "label": "Damaging spell: roll 1d4 extra HP",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestChatRoll",
+            "label": "Witherroot Tonic: additional HP the target marks",
+            "count": 1,
+            "sides": 4
+           },
+           {
+            "type": "removeEffect",
+            "key": "Witherroot Tonic"
+           }
+          ],
+          "texts": {
+           "button": "Damaging spell: roll 1d4 extra HP",
+           "chatButton": "Damaging spell: roll 1d4 extra HP",
+           "roll": "Damaging spell: roll 1d4 extra HP",
+           "reportTitle": "{source} - Damaging spell: roll 1d4 extra HP"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "channelstone",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Channelstone",
+ "rarity": "Uncommon",
+ "text": "You can use this stone to take a spell or grimoire from your vault, use it once, and return it to your vault.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Took a spell or grimoire from the vault to use once; return it to the vault afterwards.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

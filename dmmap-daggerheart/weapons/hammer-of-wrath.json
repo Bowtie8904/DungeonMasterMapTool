@@ -1,0 +1,64 @@
+{
+ "id": "hammer-of-wrath",
+ "image": "/item-icons/delapouite/warhammer.svg",
+ "name": "Hammer of Wrath",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Devastating",
+  "text": "Before you make an attack roll, you can mark a Stress to use a d20 as your damage die."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-devastating",
+    "label": "Devastating: d20 damage die",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "damageDie": 20
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Before you make the attack roll.",
+    "texts": {
+     "name": "Devastating",
+     "option": "Use a d20 as your damage die",
+     "applied": "{source} - Devastating: d20 damage die"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "devastating"
+    }
+   }
+  ]
+ }
+}

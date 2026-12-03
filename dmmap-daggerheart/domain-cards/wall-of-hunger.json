@@ -1,0 +1,40 @@
+{
+ "id": "wall-of-hunger",
+ "name": "Wall of Hunger",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 7,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (10)**. On a success, you can **spend a Hope** to create a visible wall of writhing necrotic energy between two points within Far range. The wall lasts until you mark a Hit Point or cast this spell again. A creature inside the wall when it appears or that passes through it must mark 2 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Wall of Hunger",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Wall of Hunger",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 10
+  }
+ }
+}

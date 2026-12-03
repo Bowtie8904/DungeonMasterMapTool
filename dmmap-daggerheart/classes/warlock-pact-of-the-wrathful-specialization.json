@@ -1,0 +1,265 @@
+{
+ "id": "warlock-pact-of-the-wrathful-specialization",
+ "name": "Warlock: Pact Of The Wrathful",
+ "kind": "subclass",
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "Play the Pact of the Wrathful if you want to destroy those who act against you.",
+ "parent": "Warlock",
+ "stage": "specialization",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Menacing Reach",
+   "text": "**Spend a Favor** to increase the range of your primary weapon by one step (such as Melee to Very Close or Very Close to Close) to a maximum of Very Far range. This effect ends when you make a successful attack with that weapon.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Increase weapon range",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "present(weaponName(\"primary\"))"
+        },
+        "unavailable": "Equip a primary weapon first"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "(lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))) != \"\""
+        },
+        "unavailable": "The primary weapon has no supported range."
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Menacing Reach\")"
+        },
+        "unavailable": "Menacing Reach is already active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Menacing Reach",
+         "name": "Menacing Reach",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "text": "{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.",
+         "bindings": {
+          "weapon": {
+           "expr": "coalesce(weaponName(\"primary\"), \"\")"
+          },
+          "range": {
+           "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+          },
+          "normal": {
+           "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+          }
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.",
+        "values": {
+         "weapon": {
+          "expr": "coalesce(weaponName(\"primary\"), \"\")"
+         },
+         "range": {
+          "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+         },
+         "normal": {
+          "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Increase weapon range",
+       "chatButton": "Increase weapon range",
+       "roll": "Increase weapon range"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "trigger-end",
+      "label": "Menacing Reach: end after successful attack",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "primaryWeapon"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Menacing Reach"
+       }
+      ],
+      "texts": {
+       "chatButton": "Menacing Reach: end after successful attack"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Menacing Reach\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Diminish My Foes",
+   "text": "When you succeed with Hope on an action roll against a target, you can **spend any number of Favor** to force the target to mark an equal number of Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Diminish My Foes",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Favor to spend",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"favor\"]"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough Favor",
+        "submit": "Diminish My Foes"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "report",
+        "text": "After a successful action roll with Hope, the target marks {amount} Stress.",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Diminish My Foes",
+       "chatButton": "Diminish My Foes",
+       "roll": "Diminish My Foes"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "trigger-use",
+      "label": "Diminish My Foes",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Favor to spend",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"favor\"]"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough Favor",
+        "submit": "Diminish My Foes"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "report",
+        "text": "After a successful action roll with Hope, the target marks {amount} Stress.",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         }
+        }
+       }
+      ],
+      "description": "Only after a successful action roll against a target.",
+      "texts": {
+       "chatButton": "Diminish My Foes"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && ((!event.roll.successKnown || event.roll.total >= event.roll.difficulty))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

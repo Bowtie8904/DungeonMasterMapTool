@@ -1,0 +1,60 @@
+{
+ "id": "bug-hunters-aegis",
+ "image": "/item-icons/willdabeast/round-shield.svg",
+ "name": "Bug Hunter’s Aegis",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Swatter",
+  "text": "+1 to Armor Score; mark a Stress to knock a flying creature smaller than you within Melee range to the ground."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Swatter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Swatter",
+     "chatButton": "Swatter",
+     "roll": "Swatter",
+     "reportTitle": "{source} - Swatter"
+    }
+   }
+  ]
+ }
+}

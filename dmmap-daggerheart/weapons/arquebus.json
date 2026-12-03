@@ -1,0 +1,41 @@
+{
+ "id": "arquebus",
+ "image": "/item-icons/skoll/musket.svg",
+ "name": "Arquebus",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Reloading",
+  "text": "After you make an attack, roll a d6. On a result of 1, you must mark a Stress to reload this weapon before you can fire it again."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "reloading",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "reloading",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "fail": 1
+     }
+    ]
+   }
+  ]
+ }
+}

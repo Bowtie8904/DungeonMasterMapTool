@@ -1,0 +1,41 @@
+{
+ "id": "featherbone",
+ "image": "/item-icons/lorc/broken-bone.svg",
+ "name": "Featherbone",
+ "rarity": "Rare",
+ "text": "You can use this bone to control your falling speed for a number of minutes equal to your level.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Featherbone",
+       "name": "Featherbone",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Control your falling speed for a number of minutes equal to your level."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

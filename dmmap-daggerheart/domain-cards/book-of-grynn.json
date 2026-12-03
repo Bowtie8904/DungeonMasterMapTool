@@ -1,0 +1,137 @@
+{
+ "id": "book-of-grynn",
+ "name": "Book of Grynn",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 4,
+ "recall": 2,
+ "text": "***Arcane Deflection:*** Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.\n\n***Time Lock:*** Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell.\n\n***Wall of Flame:*** Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+ "spells": [
+  {
+   "name": "Arcane Deflection",
+   "text": "Once per long rest, **spend a Hope** to negate the damage of an attack targeting you or an ally within Very Close range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-deflect",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Arcane Deflection: negate attack damage",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
+      "description": "Once per long rest; an ally must be within Very Close range.",
+      "texts": {
+       "option": "Negate an attack's damage to you or a nearby ally"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Time Lock",
+   "text": "Target an object within Far range. That object stops in time and space exactly where it is until your next rest. If a creature tries to move it, make a **Spellcast Roll** against them to maintain this spell."
+  },
+  {
+   "name": "Wall of Flame",
+   "text": "Make a **Spellcast Roll (15)**. On a success, create a temporary wall of magical flame between two points within Far range. All creatures in its path must choose a side to be on, and anything that subsequently passes through the wall takes **4d10+3** magic damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-damage",
+      "label": "Creature passes through wall: damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 4,
+         "sides": 10,
+         "bonus": 3
+        },
+        "fixed": true,
+        "damageType": "magic"
+       }
+      ],
+      "texts": {
+       "button": "Creature passes through wall: damage",
+       "chatButton": "Creature passes through wall: damage",
+       "roll": "Creature passes through wall: damage",
+       "reportTitle": "{source} - Creature passes through wall: damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "trigger-damage",
+      "label": "Successful Wall of Flame: passage damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Wall of Flame",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Successful Wall of Flame: passage damage",
+        "count": 4,
+        "sides": 10,
+        "bonus": 3,
+        "damage": "magic",
+        "consequence": "magic damage. Use for a creature subsequently passing through the wall, not for casting it.",
+        "action": "damage"
+       }
+      ],
+      "description": "Use for a creature subsequently passing through the wall, not for casting it.",
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 15
+    }
+   }
+  }
+ ]
+}

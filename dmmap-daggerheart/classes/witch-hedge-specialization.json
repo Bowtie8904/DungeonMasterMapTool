@@ -1,0 +1,232 @@
+{
+ "id": "witch-hedge-specialization",
+ "name": "Witch: Hedge",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Dread"
+ ],
+ "text": "Play the Hedge if you want to use your craft to empower yourself and your party.",
+ "parent": "Witch",
+ "stage": "specialization",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Walk Between Worlds",
+   "text": "During a moment of calm, make a **Spellcast Roll (13)**. Once per rest on a success, you can **mark a Stress** to step beyond the veil of death and converse with any nearby spirits. Place a number of tokens equal to your Spellcast trait on this card and remove one each time a spirit answers a question. When the last token is removed or at the end of the scene, you return to the Mortal Realm in the same spot you left it.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "walk-between-worlds",
+        "label": "Tokens",
+        "initial": 0,
+        "pool": "walk-between-worlds",
+        "reset": {
+         "per": "rest"
+        },
+        "cardOnly": true,
+        "while": {
+         "expr": "hasEffect(\"Walk Between Worlds\")"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Walk Between Worlds (13)",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "spellcast",
+        "difficulty": 13,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Spellcast (13)",
+       "chatButton": "Walk Between Worlds (13)",
+       "roll": "Walk Between Worlds (13)"
+      }
+     },
+     {
+      "id": "action-spend",
+      "label": "Spirit answers: spend a token",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Walk Between Worlds\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "walk-between-worlds"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Spirit answers: spend a token",
+       "chatButton": "Spirit answers: spend a token",
+       "roll": "Spirit answers: spend a token"
+      }
+     },
+     {
+      "id": "trigger-enter",
+      "label": "Step beyond the veil",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:feat:Walk Between Worlds",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "resource": "walk-between-worlds"
+        },
+        "amount": "all"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "walk-between-worlds"
+        },
+        "amount": {
+         "expr": "max(0, actor.base.spellcast)"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Walk Between Worlds",
+         "name": "Walk Between Worlds",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Converse with nearby spirits. Spend one token per answer; return to the same spot when the last token is spent or the scene ends.",
+         "while": {
+          "expr": "resources[\"walk-between-worlds\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "walk-between-worlds",
+              "pool": "walk-between-worlds",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Step beyond the veil"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  },
+  {
+   "name": "Vexing Malison",
+   "text": "You have advantage on attacks against *Hexed* creatures.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-hexed",
+      "label": "Vexing Malison: Hexed target",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Only when attacking a Hexed creature.",
+      "texts": {
+       "option": "Advantage against Hexed creatures"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "hexed"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

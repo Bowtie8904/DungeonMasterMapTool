@@ -1,0 +1,67 @@
+{
+ "id": "forceful-push",
+ "name": "Forceful Push",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Make an attack with your primary weapon against a target within Melee range. On a success, you deal damage and knock them back to Close range. On a success with Hope, add a **d6** to your damage roll.\n\nAdditionally, you can **spend a Hope** to make them temporarily *Vulnerable*.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-vulnerable",
+    "label": "Make target Vulnerable",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Make target Vulnerable",
+     "chatButton": "Make target Vulnerable",
+     "roll": "Make target Vulnerable",
+     "reportTitle": "{source} - Make target Vulnerable"
+    }
+   },
+   {
+    "id": "option-push",
+    "label": "Forceful Push",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      }
+     }
+    ],
+    "description": "Primary weapon Melee attack; knockback is resolved manually.",
+    "texts": {
+     "option": "Add a d6 to damage on a success with Hope"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "push"
+    },
+    "condition": {
+     "expr": "(event.roll.attackOutcome == \"hope\" || event.roll.attackOutcome == \"critical\")"
+    }
+   }
+  ]
+ }
+}

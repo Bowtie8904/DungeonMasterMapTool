@@ -1,0 +1,197 @@
+{
+ "id": "heros-powder",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Hero’s Powder",
+ "rarity": "Rare",
+ "text": "When you inhale this powder, you can add a d4 to one action or reaction roll of your choice in the same scene. Each time you witness death before you do so, the die size increases to d6, d8, etc., up to d20.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Inhale",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Hero’s Powder",
+       "name": "Hero’s Powder",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Add a die to one action or reaction roll of your choice this scene. Each time you witness death before using it, the die grows (d4, d6, d8, d10, d12, d20); choose the current size in the roll dialog.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-action",
+          "label": "Hero’s Powder",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "choose",
+            "prompt": "Die size",
+            "as": "dieSize",
+            "min": 1,
+            "max": 1,
+            "options": [
+             {
+              "id": "4",
+              "label": "d4"
+             },
+             {
+              "id": "6",
+              "label": "d6"
+             },
+             {
+              "id": "8",
+              "label": "d8"
+             },
+             {
+              "id": "10",
+              "label": "d10"
+             },
+             {
+              "id": "12",
+              "label": "d12"
+             },
+             {
+              "id": "20",
+              "label": "d20"
+             }
+            ],
+            "inline": {
+             "default": "4",
+             "ariaLabel": "{sourceAction} die size"
+            }
+           },
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": {
+              "expr": "coalesce(first(results.dieSize), \"4\") == \"4\" ? 4 : (coalesce(first(results.dieSize), \"4\") == \"6\" ? 6 : (coalesce(first(results.dieSize), \"4\") == \"8\" ? 8 : (coalesce(first(results.dieSize), \"4\") == \"10\" ? 10 : (coalesce(first(results.dieSize), \"4\") == \"12\" ? 12 : (20)))))"
+             }
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Hero’s Powder"
+           }
+          ],
+          "description": "Once this scene; the die grows with each death you witness before using it.",
+          "texts": {
+           "option": "Add a die to an action or reaction roll"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "action",
+           "optionDice": {
+            "count": 1,
+            "sides": 4
+           }
+          }
+         },
+         {
+          "id": "option-reaction",
+          "label": "Hero’s Powder",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "choose",
+            "prompt": "Die size",
+            "as": "dieSize",
+            "min": 1,
+            "max": 1,
+            "options": [
+             {
+              "id": "4",
+              "label": "d4"
+             },
+             {
+              "id": "6",
+              "label": "d6"
+             },
+             {
+              "id": "8",
+              "label": "d8"
+             },
+             {
+              "id": "10",
+              "label": "d10"
+             },
+             {
+              "id": "12",
+              "label": "d12"
+             },
+             {
+              "id": "20",
+              "label": "d20"
+             }
+            ],
+            "inline": {
+             "default": "4",
+             "ariaLabel": "{sourceAction} die size"
+            }
+           },
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": {
+              "expr": "coalesce(first(results.dieSize), \"4\") == \"4\" ? 4 : (coalesce(first(results.dieSize), \"4\") == \"6\" ? 6 : (coalesce(first(results.dieSize), \"4\") == \"8\" ? 8 : (coalesce(first(results.dieSize), \"4\") == \"10\" ? 10 : (coalesce(first(results.dieSize), \"4\") == \"12\" ? 12 : (20)))))"
+             }
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Hero’s Powder"
+           }
+          ],
+          "description": "Once this scene; the die grows with each death you witness before using it.",
+          "texts": {
+           "option": "Add a die to an action or reaction roll"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "reaction",
+           "optionDice": {
+            "count": 1,
+            "sides": 4
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Inhale",
+     "chatButton": "Inhale",
+     "roll": "Inhale",
+     "reportTitle": "{source} - Inhale"
+    }
+   }
+  ]
+ }
+}

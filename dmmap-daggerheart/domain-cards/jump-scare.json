@@ -1,0 +1,40 @@
+{
+ "id": "jump-scare",
+ "name": "Jump Scare",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 6,
+ "recall": 1,
+ "text": "When you deal magic damage to a target, you can **mark a Stress** to teleport into Melee range with them. When you do, they are *Vulnerable* until they mark 1 or more Hit Points.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Jump Scare",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Jump Scare"
+    },
+    "condition": {
+     "expr": "(event.roll.magic)"
+    }
+   }
+  ]
+ }
+}

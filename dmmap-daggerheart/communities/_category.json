@@ -1,0 +1,23 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "communities",
+ "label": "Communities",
+ "order": [
+  "duneborne",
+  "freeborne",
+  "frostborne",
+  "hearthborne",
+  "highborne",
+  "loreborne",
+  "orderborne",
+  "reborne",
+  "ridgeborne",
+  "seaborne",
+  "slyborne",
+  "underborne",
+  "wanderborne",
+  "warborne",
+  "wildborne"
+ ]
+}

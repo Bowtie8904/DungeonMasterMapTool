@@ -1,0 +1,44 @@
+{
+ "id": "crystals-from-beyond",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Crystals from Beyond",
+ "rarity": "Rare",
+ "text": "These azure stones contain the essence of other worlds. If broken by magic damage, they cause plants and animals within Close range to mutate into alien forms.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Break with magic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Plants and animals within Close range mutate into alien forms.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Break with magic",
+     "chatButton": "Break with magic",
+     "roll": "Break with magic",
+     "reportTitle": "{source} - Break with magic"
+    }
+   }
+  ]
+ }
+}

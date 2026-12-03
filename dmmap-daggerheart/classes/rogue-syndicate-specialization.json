@@ -1,0 +1,183 @@
+{
+ "id": "rogue-syndicate-specialization",
+ "name": "Rogue: Syndicate",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Syndicate if you want to have a web of contacts everywhere you go.",
+ "parent": "Rogue",
+ "stage": "specialization",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Contacts Everywhere",
+   "text": "Once per session, you can briefly call on a shady contact. Choose one of the following benefits and describe what brought them here to help you in this moment:\n\n- They provide 1 handful of gold, a unique tool, or a mundane object that the situation requires.\n\n- On your next action roll, their help provides a +3 bonus to the result of your Hope or Fear Die.\n\n- The next time you deal damage, they snipe from the shadows, adding **2d8** to your damage roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Contacts Everywhere",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Contacts Everywhere",
+         "name": "Contacts Everywhere",
+         "kind": "buff",
+         "duration": "session",
+         "stacking": "replaceKey",
+         "text": "Choose one benefit from Contacts Everywhere; using it ends this effect.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-damage",
+            "label": "Contacts Everywhere: 2d8 damage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "dice": {
+               "count": 2,
+               "sides": 8
+              }
+             },
+             {
+              "type": "removeEffect",
+              "key": "Contacts Everywhere"
+             }
+            ],
+            "description": "Choose one benefit; using it ends this effect.",
+            "texts": {
+             "option": "Deal 2d8 damage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           },
+           {
+            "id": "trigger-hope",
+            "label": "Contacts Everywhere: +3 Hope die",
+            "trigger": {
+             "type": "roll",
+             "phase": "after",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "group": "Contacts Everywhere",
+             "groupScope": "actor"
+            },
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.roll.hasDuality"
+              },
+              "unavailable": "This feature requires a Duality roll."
+             },
+             {
+              "type": "dualityDice",
+              "operation": "bonus",
+              "die": "hope",
+              "value": 3
+             },
+             {
+              "type": "removeEffect",
+              "key": "Contacts Everywhere"
+             }
+            ],
+            "texts": {
+             "chatButton": "Contacts Everywhere: +3 Hope die"
+            },
+            "condition": {
+             "expr": "(hasEffect(\"Contacts Everywhere\"))"
+            }
+           },
+           {
+            "id": "trigger-fear",
+            "label": "Contacts Everywhere: +3 Fear die",
+            "trigger": {
+             "type": "roll",
+             "phase": "after",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "group": "Contacts Everywhere",
+             "groupScope": "actor"
+            },
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.roll.hasDuality"
+              },
+              "unavailable": "This feature requires a Duality roll."
+             },
+             {
+              "type": "dualityDice",
+              "operation": "bonus",
+              "die": "fear",
+              "value": 3
+             },
+             {
+              "type": "removeEffect",
+              "key": "Contacts Everywhere"
+             }
+            ],
+            "texts": {
+             "chatButton": "Contacts Everywhere: +3 Fear die"
+            },
+            "condition": {
+             "expr": "(hasEffect(\"Contacts Everywhere\"))"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Contacts Everywhere",
+       "chatButton": "Contacts Everywhere",
+       "roll": "Contacts Everywhere"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

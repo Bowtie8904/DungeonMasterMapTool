@@ -1,0 +1,58 @@
+{
+ "id": "not-good-enough",
+ "name": "Not Good Enough",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-reroll",
+    "label": "Not Good Enough: reroll 1s and 2s",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+      },
+      "unavailable": "Select dice from a damage roll."
+     },
+     {
+      "type": "selectDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "prompt": "Select any number of damage dice below 3 to reroll. New results replace the selected dice, even if lower.",
+      "where": {
+       "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\" && die.face > 0 && die.face < 3"
+      },
+      "min": 1,
+      "max": 1000,
+      "as": "dice"
+     },
+     {
+      "type": "editDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "operation": "reroll",
+      "where": {
+       "expr": "contains(results.dice, die.index)"
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "When you roll your damage dice, you can reroll any 1s or 2s."
+}

@@ -1,0 +1,58 @@
+{
+ "id": "piercing-arrows",
+ "image": "/item-icons/lorc/barbed-arrow.svg",
+ "name": "Piercing Arrows",
+ "rarity": "Common",
+ "text": "Three times per rest when you succeed on an attack with one of these arrows, you can add your Proficiency to the damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "option-piercing",
+      "max": 3,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "option-piercing",
+    "label": "Piercing Arrows",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "option-piercing"
+     }
+    ],
+    "description": "Only a successful attack with one of these arrows.",
+    "texts": {
+     "option": "Add your Proficiency to damage"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "piercing",
+     "optionOwnUses": true
+    }
+   }
+  ]
+ }
+}

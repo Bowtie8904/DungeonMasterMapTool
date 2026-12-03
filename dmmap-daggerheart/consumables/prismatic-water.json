@@ -1,0 +1,35 @@
+{
+ "id": "prismatic-water",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Prismatic Water",
+ "rarity": "Legendary",
+ "text": "Drinking this water has unpredictable effects. Roll your Duality Dice. On a roll with Hope, you permanently gain a Hope slot. On a roll with Fear, you lose 2 Hope and cross out a Hope slot. On a critical success, you also gain a +1 bonus to a trait of your choice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-drink",
+    "label": "Drink: roll Duality Dice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "drink",
+      "as": "actionRoll"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink: roll Duality Dice",
+     "chatButton": "Drink: roll Duality Dice",
+     "roll": "Drink: roll Duality Dice",
+     "reportTitle": "{source} - Drink: roll Duality Dice"
+    }
+   }
+  ]
+ }
+}

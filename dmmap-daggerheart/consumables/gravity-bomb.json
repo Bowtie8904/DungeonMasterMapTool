@@ -1,0 +1,44 @@
+{
+ "id": "gravity-bomb",
+ "image": "/item-icons/lorc/rolling-bomb.svg",
+ "name": "Gravity Bomb",
+ "rarity": "Uncommon",
+ "text": "You can throw this peach-sized mechanical orb at a point within Far range. It implodes and pulls all creatures and objects within Close range of that point into Melee range with it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Throw",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Pulled all creatures and objects within Close range of the point into Melee range with the bomb.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw",
+     "chatButton": "Throw",
+     "roll": "Throw",
+     "reportTitle": "{source} - Throw"
+    }
+   }
+  ]
+ }
+}

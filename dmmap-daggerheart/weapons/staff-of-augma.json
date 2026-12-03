@@ -1,0 +1,108 @@
+{
+ "id": "staff-of-augma",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Staff of Augma",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Catalytic",
+  "text": "On a successful attack, you can mark a Stress to give an ally within Close range a +3 bonus to their next attack roll."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-catalytic",
+    "label": "Catalytic: ally gains +3 to next attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful attack with this weapon.",
+    "texts": {
+     "chatButton": "Catalytic: ally gains +3 to next attack"
+    },
+    "invite": {
+     "rules": [
+      "trigger-catalytic-claim-catalytic"
+     ]
+    }
+   },
+   {
+    "id": "trigger-catalytic-claim-catalytic",
+    "label": "Ally within Close range: +3 to your next attack roll",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Catalytic",
+       "name": "Catalytic",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "+3 bonus to your next attack roll.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready - already used up"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 3
+           },
+           {
+            "type": "removeEffect",
+            "key": "Catalytic"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

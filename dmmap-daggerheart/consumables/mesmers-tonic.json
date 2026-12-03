@@ -1,0 +1,41 @@
+{
+ "id": "mesmers-tonic",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Mesmer’s Tonic",
+ "rarity": "Rare",
+ "text": "When you drink this tonic, the only thing you can hear until your next rest are the surface thoughts of creatures within Very Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Mesmer’s Tonic",
+       "name": "Mesmer’s Tonic",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until your next rest, the only thing you can hear is the surface thoughts of creatures within Very Close range."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

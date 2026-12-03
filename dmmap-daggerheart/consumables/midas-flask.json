@@ -1,0 +1,44 @@
+{
+ "id": "midas-flask",
+ "image": "/item-icons/lorc/bubbling-flask.svg",
+ "name": "Midas Flask",
+ "rarity": "Rare",
+ "text": "You can pour this small flask of alchemical liquid over a mundane item to instantly transmute it into a handful of gold.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Pour",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Transmuted a mundane item into a handful of gold; add it to your gold.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Pour",
+     "chatButton": "Pour",
+     "roll": "Pour",
+     "reportTitle": "{source} - Pour"
+    }
+   }
+  ]
+ }
+}

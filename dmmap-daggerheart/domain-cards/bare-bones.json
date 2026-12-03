@@ -1,0 +1,44 @@
+{
+ "id": "bare-bones",
+ "name": "Bare Bones",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "When you choose not to equip armor, you have a base Armor Score of 3 + your Strength and use the following as your base damage thresholds:\n\n- ***Tier 1:*** 9/19\n- ***Tier 2:*** 11/24\n- ***Tier 3:*** 13/31\n- ***Tier 4:*** 15/38",
+ "automation": {
+  "rules": [
+   {
+    "id": "unarmored-base",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "unarmoredBase",
+      "score": 3,
+      "trait": "Strength",
+      "thresholdsByTier": {
+       "1": [
+        9,
+        19
+       ],
+       "2": [
+        11,
+        24
+       ],
+       "3": [
+        13,
+        31
+       ],
+       "4": [
+        15,
+        38
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

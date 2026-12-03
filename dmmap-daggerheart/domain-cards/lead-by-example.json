@@ -1,0 +1,79 @@
+{
+ "id": "lead-by-example",
+ "name": "Lead by Example",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 9,
+ "recall": 3,
+ "text": "When you deal damage to an adversary, you can **mark a Stress** and describe how you encourage your allies. The next PC to make an attack against that adversary can clear a Stress or gain a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Lead by Example",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Lead by Example"
+    },
+    "invite": {
+     "rules": [
+      "trigger-use-claim-stress",
+      "trigger-use-claim-hope"
+     ]
+    }
+   },
+   {
+    "id": "trigger-use-claim-stress",
+    "label": "Next attack against this adversary: clear 1 Stress",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ]
+   },
+   {
+    "id": "trigger-use-claim-hope",
+    "label": "Next attack against this adversary: gain 1 Hope",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

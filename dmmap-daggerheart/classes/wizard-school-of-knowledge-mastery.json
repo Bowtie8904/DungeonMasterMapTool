@@ -1,0 +1,46 @@
+{
+ "id": "wizard-school-of-knowledge-mastery",
+ "name": "Wizard: School of Knowledge",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "Play the School of Knowledge if you want a keen understanding of the world around you.",
+ "parent": "Wizard",
+ "stage": "mastery",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Brilliant",
+   "text": "Take an additional domain card of your level or lower from a domain you have access to.",
+   "type": "subclass"
+  },
+  {
+   "name": "Honed Expertise",
+   "text": "When you use an Experience, roll a **d6**. On a result of 5 or higher, you can use it without spending Hope.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "experience-refund",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "experienceRefund",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "diceText": "1d6",
+        "min": 5
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

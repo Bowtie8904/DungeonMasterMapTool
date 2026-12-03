@@ -1,0 +1,58 @@
+{
+ "id": "eldritch-flesh",
+ "name": "Eldritch Flesh",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 8,
+ "recall": 1,
+ "text": "Gain a +1 bonus to your damage thresholds for each Stress you have marked.\n\nAdditionally, when you roll with Fear, you can **spend 2 Hope** to clear an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": {
+       "expr": "actor.tracks.stress.marked * 1"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-clear",
+    "label": "Roll with Fear: clear Armor",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Roll with Fear: clear Armor",
+     "chatButton": "Roll with Fear: clear Armor",
+     "roll": "Roll with Fear: clear Armor",
+     "reportTitle": "{source} - Roll with Fear: clear Armor"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "id": "book-of-illiat",
+ "name": "Book of Illiat",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 2,
+ "text": "***Slumber:*** Make a **Spellcast Roll** against a target within Very Close range. On a success, they’re *Asleep* until they take damage or the GM spends a **Fear** on their turn to clear this condition.\n\n***Arcane Barrage:*** Once per rest, **spend any number of Hope** and shoot magical projectiles that strike a target of your choice within Close range. Roll a number of **d6s** equal to the Hope spent and deal that much magic damage to the target.\n\n***Telepathy:*** **Spend a Hope** to open a line of mental communication with one target you can see. This connection lasts until your next rest or you cast Telepathy again.",
+ "spells": [
+  {
+   "name": "Slumber",
+   "text": "Make a **Spellcast Roll** against a target within Very Close range. On a success, they’re *Asleep* until they take damage or the GM spends a **Fear** on their turn to clear this condition."
+  },
+  {
+   "name": "Arcane Barrage",
+   "text": "Once per rest, **spend any number of Hope** and shoot magical projectiles that strike a target of your choice within Close range. Roll a number of **d6s** equal to the Hope spent and deal that much magic damage to the target.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Arcane Barrage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Hope to spend",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough hope",
+        "submit": "Spend Hope and roll"
+       },
+       {
+        "type": "requestChatRoll",
+        "label": "Arcane Barrage",
+        "count": {
+         "expr": "results.amount"
+        },
+        "sides": 6,
+        "spent": "Hope",
+        "damage": "magic"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Telepathy",
+   "text": "**Spend a Hope** to open a line of mental communication with one target you can see. This connection lasts until your next rest or you cast Telepathy again.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Telepathy",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Telepathy",
+       "chatButton": "Telepathy",
+       "roll": "Telepathy",
+       "reportTitle": "{source} - Telepathy"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

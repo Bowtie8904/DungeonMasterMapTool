@@ -1,0 +1,38 @@
+{
+ "id": "ego-blade",
+ "image": "/item-icons/lorc/relic-blade.svg",
+ "name": "Ego Blade",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d12",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Pompous",
+  "text": "You must have a Presence of 0 or lower to use this weapon."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "weapon-restriction",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponRestriction",
+      "trait": "Presence",
+      "max": 0
+     }
+    ]
+   }
+  ]
+ }
+}

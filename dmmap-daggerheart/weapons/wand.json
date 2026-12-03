@@ -1,0 +1,18 @@
+{
+ "id": "wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Wand",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 1,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

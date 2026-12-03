@@ -1,0 +1,17 @@
+{
+ "id": "legendary-dagger",
+ "image": "/item-icons/lorc/plain-dagger.svg",
+ "name": "Legendary Dagger",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

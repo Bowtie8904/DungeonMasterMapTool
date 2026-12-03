@@ -1,0 +1,15 @@
+{
+ "id": "runebinders-plate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Runebinders Plate",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 11,
+  "severe": 24
+ },
+ "feature": {
+  "name": "Integrated Wards",
+  "text": "You can mark an armor slot to reduce direct damage."
+ }
+}

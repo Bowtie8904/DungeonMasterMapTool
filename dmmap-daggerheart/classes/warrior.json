@@ -1,0 +1,188 @@
+{
+ "id": "warrior",
+ "name": "Warrior",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Blade",
+  "Bone"
+ ],
+ "text": "As a warrior, you run into battle without hesitation or caution, knowing you can strike down whatever enemy stands in your path.",
+ "startingHp": 6,
+ "startingEvasion": 11,
+ "features": [
+  {
+   "name": "No Mercy",
+   "text": "**Spend 3 Hope** to gain a +1 bonus to your attack rolls until your next rest.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-activate",
+      "label": "No Mercy",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "No Mercy",
+         "name": "No Mercy",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "+1 bonus to attack rolls."
+        }
+       }
+      ],
+      "texts": {
+       "button": "No Mercy",
+       "chatButton": "No Mercy",
+       "roll": "No Mercy"
+      }
+     },
+     {
+      "id": "option-no-mercy",
+      "label": "No Mercy",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "No Mercy",
+         "name": "No Mercy",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "+1 bonus to attack rolls."
+        }
+       }
+      ],
+      "description": "Until your next rest.",
+      "texts": {
+       "option": "+1 to attack rolls",
+       "optionNote": "then stays active as an effect"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "no-mercy"
+      },
+      "condition": {
+       "expr": "(!hasEffect(\"No Mercy\"))"
+      }
+     },
+     {
+      "id": "option-no-mercy-active",
+      "label": "No Mercy",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ],
+      "description": "Until your next rest.",
+      "texts": {
+       "option": "+1 to attack rolls",
+       "optionNote": "active - no cost"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "no-mercy"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"No Mercy\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Attack of Opportunity",
+   "text": "If an adversary within Melee range attempts to leave that range, make a reaction roll using a trait of your choice against their Difficulty. Choose one effect on a success, or two if you critically succeed:\n\n- They can’t move from where they are.\n\n- You deal damage to them equal to your primary weapon’s damage.\n\n- You move with them.",
+   "type": "class"
+  },
+  {
+   "name": "Combat Training",
+   "text": "You ignore burden when equipping weapons. When you deal physical damage, you gain a bonus to your damage roll equal to your level.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "ignore-weapon-burden",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "ignoreWeaponBurden"
+       }
+      ]
+     },
+     {
+      "id": "option-training",
+      "label": "Combat Training",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "actor.level"
+        }
+       }
+      ],
+      "description": "Physical damage only.",
+      "texts": {
+       "option": "Add your level to physical damage"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "training"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

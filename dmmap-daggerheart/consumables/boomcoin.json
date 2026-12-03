@@ -1,0 +1,83 @@
+{
+ "id": "boomcoin",
+ "image": "/item-icons/delapouite/coins.svg",
+ "name": "Boomcoin",
+ "rarity": "Uncommon",
+ "text": "Spend a Hope to activate the coin and start a Countdown (4). When the countdown triggers, the coin explodes, dealing 3d6 physical damage to all targets within Very Close range. Targets outside Melee range that succeed on an Agility Reaction Roll (12) take no damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Activate (Countdown 4)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Boomcoin Countdown",
+       "name": "Boomcoin Countdown",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Countdown (4). When it triggers, the coin explodes for 3d6 physical damage to all targets within Very Close range; targets outside Melee range that succeed on an Agility Reaction Roll (12) take no damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Countdown triggers: 3d6 physical damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 3,
+             "sides": 6
+            },
+            "fixed": true,
+            "damageType": "physical"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Boomcoin Countdown"
+           }
+          ],
+          "texts": {
+           "button": "Countdown triggers: 3d6 physical damage",
+           "chatButton": "Countdown triggers: 3d6 physical damage",
+           "roll": "Countdown triggers: 3d6 physical damage",
+           "reportTitle": "{source} - Countdown triggers: 3d6 physical damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Activate (Countdown 4)",
+     "chatButton": "Activate (Countdown 4)",
+     "roll": "Activate (Countdown 4)",
+     "reportTitle": "{source} - Activate (Countdown 4)"
+    }
+   }
+  ]
+ }
+}

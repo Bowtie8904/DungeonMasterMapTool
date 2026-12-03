@@ -1,0 +1,60 @@
+{
+ "id": "runes-of-ruination",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Runes of Ruination",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d20",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Painful",
+  "text": "Each time you make a successful attack, you must mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-painful",
+    "label": "Painful: mark a Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "required",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Required for every successful attack.",
+    "texts": {
+     "name": "Painful",
+     "option": "Mark a Stress on each successful attack",
+     "applied": "{source} - Painful: mark a Stress"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "painful"
+    }
+   }
+  ]
+ }
+}

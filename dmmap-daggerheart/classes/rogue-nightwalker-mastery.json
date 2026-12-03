@@ -1,0 +1,67 @@
+{
+ "id": "rogue-nightwalker-mastery",
+ "name": "Rogue: Nightwalker",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Nightwalker if you want to manipulate shadows to maneuver through the environment.",
+ "parent": "Rogue",
+ "stage": "mastery",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Fleeting Shadow",
+   "text": "Gain a permanent +1 bonus to your Evasion. You can use your “Shadow Stepper” feature to move within Very Far range.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Vanishing Act",
+   "text": "**Mark a Stress** to become *Cloaked* at any time. When *Cloaked* from this feature, you automatically clear the *Restrained* condition if you have it. You remain *Cloaked* in this way until you roll with Fear or until your next rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Vanishing Act",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Vanishing Act",
+       "chatButton": "Vanishing Act",
+       "roll": "Vanishing Act"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

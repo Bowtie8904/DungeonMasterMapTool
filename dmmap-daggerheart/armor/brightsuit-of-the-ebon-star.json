@@ -1,0 +1,32 @@
+{
+ "id": "brightsuit-of-the-ebon-star",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Brightsuit of the Ebon Star",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 29
+ },
+ "feature": {
+  "name": "Shared Protection",
+  "text": "-1 Evasion; If another person within Close range who is also wearing a Brightsuit takes damage, you can mark any number of Armor Slots to reduce their damage taken."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}
