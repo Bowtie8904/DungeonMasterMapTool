@@ -162,6 +162,12 @@ final class ChatCards {
             ObjectNode companion = companionWeapon(sheet);
             if (companion != null) entries.add(companion);
         }
+        // An active effect's replacement weapon and granted features (a v1 Beastform or a v2 form, task J1) are on the sheet too.
+        for (JsonNode effect : sheet.path("effects")) {
+            if ("weapon".equals(category) && effect.path("weapon").isObject()) entries.add(effect.get("weapon"));
+            if ("feature".equals(category)) effect.path("features").forEach(entries::add);
+        }
+        entries.removeIf(entry -> !entry.isObject() || entry.path("name").asText("").isBlank());
         return entries;
     }
 

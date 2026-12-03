@@ -561,7 +561,15 @@ export function transformationLabel(c: CharacterSheet): string | undefined {
 }
 
 export function activeFeatures(c: CharacterSheet): Feature[] {
-  return [...c.features, ...companionFeatures(c), ...c.effects.filter(e => actorAutomationAvailable(e.sourceActorId)).flatMap(e => e.features ?? [])];
+  return [...c.features, ...companionFeatures(c), ...c.effects.filter(e => actorAutomationAvailable(e.sourceActorId)).flatMap(e => effectFeatures(e))];
+}
+
+/**
+ * The features an effect grants, each with a source: a v2 effect's features (`Effect.features`, task J1) name none, so they carry
+ * the effect's name, as v1's form features carry their form's name.
+ */
+export function effectFeatures(e: Pick<ActiveEffect, 'name' | 'features'>): Feature[] {
+  return (e.features ?? []).map(f => typeof f.source === 'string' ? f : { ...f, source: e.name });
 }
 
 export function activeWeapons(c: CharacterSheet): Weapon[] {
