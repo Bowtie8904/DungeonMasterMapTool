@@ -30,7 +30,11 @@ nested JSON tree with raw keys. This editor is generated from a description of t
    round-trips unchanged.
 6. **Problems are shown on the step, in words, with a fix button.** The game's own validator runs on every change; its
    JSON Pointer diagnostics are mapped to the card and step they belong to.
-7. **Try before saving.** "Test it" runs a behaviour on a sample character and shows what the player sees, a chat
+7. **Every text is explicit.** After task TX (ledger "Explicit texts") every player-visible text is stored in the entry
+   or in the shared `dmmap-daggerheart/texts.json`; nothing falls back to a code default. The editor shows each
+   required text field filled in, prefills them for a new behaviour from its name, and on a rename offers to update
+   texts that contain the old name.
+8. **Try before saving.** "Test it" runs a behaviour on a sample character and shows what the player sees, a chat
    preview and a step-by-step explanation, without touching the session.
 
 ## Architecture
@@ -94,7 +98,7 @@ and a trace of which conditions passed and what each step did.
 
 | ID | Scope | Depends | Model |
 |---|---|---|---|
-| CE1 | Descriptors for every trigger, event, step type and field, plus the coverage test against the JSON Schema and the plain-words summary generator. | C1 | Opus |
+| CE1 | Descriptors for every trigger, event, step type and field, plus the coverage test against the JSON Schema and the plain-words summary generator. | TX3 | Opus |
 | CE2 | Formula patterns for conditions and number sources, two-way, with a test that every maintained expression either maps exactly back to itself or stays a custom formula. | CE1 | Opus |
 | CE3 | Host: per-entry overwrite and save-as-new endpoint (revision 409, atomic write, backup before overwrite, unique name and id, broadcast, DM-only), replacing the append-only rule; Customize copy becomes Save as new. | C1 | Opus |
 | CE4 | Editor screens: entry list, Basics, Automation (cards, steps, picker, number sources, conditions, texts), checks mapped from validator diagnostics, expert view; in the DM compendium. | CE1, CE2, CE3 | Opus |
@@ -102,7 +106,8 @@ and a trace of which conditions passed and what each step did.
 | CE6 | Round-trip guarantee: every maintained entry loads into the editor and saves back deep-equal; a scripted edit of each common step type validates. Docs (USER_GUIDE, DAGGERHEART_DATA, ONLINE_PLAY). | CE4 | Sonnet |
 | CE7 | Usability pass with the user and a non-technical GM; wording and layout fixes. | CE5, CE6 | user + Opus |
 
-CE1 and CE3 can run in parallel; CE2 follows CE1; CE4 needs all three.
+CE1 waits for the explicit-texts task (TX1–TX3); CE3 can start right after C1 and run in parallel; CE2 follows CE1;
+CE4 needs all three.
 
 ## Decisions
 
