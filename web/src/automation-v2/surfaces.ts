@@ -37,8 +37,10 @@ export interface ResourceView {
   max?: number;
   /** Highest value it may hold now: its maximum minus what the rest of its group holds, when it declares a groupMax. */
   room?: number;
-  /** Shared header group of grouped resources. */
+  /** Shared header group of grouped resources: they render as v1's circular slot widget (`resourceGroupField`). */
   group?: string;
+  /** The group's total limit (`groupMax`), for the widget's "group: total / limit" tooltip. */
+  groupMax?: number;
   /** Shown only on its own row or card, never in the sheet header (`cardOnly` step or `presentation.cardOnly` rule). */
   cardOnly?: boolean;
 }
@@ -279,11 +281,14 @@ export async function resourceViews(ctx: RuntimeContext, source: RuntimeSource):
       const shown = step.display === undefined ? undefined : number(await probe(ctx, source, step.display));
       const max = step.max === undefined ? undefined : number(await probe(ctx, source, step.max));
       let room: number | undefined;
+      let groupMax: number | undefined;
       if (step.group !== undefined && step.groupMax !== undefined) {
         try { room = await resourceRoom(ctx, source, step); } catch { room = undefined; }
+        try { groupMax = number(await probe(ctx, source, step.groupMax)); } catch { groupMax = undefined; }
       }
       views.push({ id: step.id, label: step.label, value, ...shown !== undefined && { shown }, ...max !== undefined && { max }, ...room !== undefined && { room },
-        ...step.group && { group: step.group }, ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
+        ...step.group && { group: step.group }, ...groupMax !== undefined && { groupMax },
+        ...(step.cardOnly || rule.presentation?.cardOnly) && { cardOnly: true } });
     }
   }
   return views;

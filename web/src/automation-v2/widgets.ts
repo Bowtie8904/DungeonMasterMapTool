@@ -21,6 +21,42 @@ export type ResourceAdjust = (resource: ResourceView, value: number) => Promise<
  * otherwise it is read-only.
  */
 export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTMLElement {
+  return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, resourceInput(view, adjust));
+}
+
+/**
+ * Grouped resources (`resource.group`), shaped like v1's `resourceGroupControls`: one circular slot per resource (its label
+ * visually hidden, read by assistive technology) in a `dh-resource-group` whose tooltip is "group: total / groupMax".
+ */
+export function resourceGroupField(views: readonly ResourceView[], adjust?: ResourceAdjust): HTMLElement {
+  const group = views[0].group ?? views[0].label;
+  const limit = views.find(view => view.groupMax !== undefined)?.groupMax;
+  const total = views.reduce((n, view) => n + view.value, 0);
+  const title = limit === undefined ? group : `${group}: ${total} / ${Math.max(0, limit)}`;
+  return el('div', { class: 'dh-resource-group', role: 'group', ariaLabel: group, title },
+    ...views.map(view => el('label', { class: 'dh-resource-slot' }, el('span', { class: 'dh-resource-slot-label' }, view.label),
+      resourceInput(view, adjust))));
+}
+
+/**
+ * The fields of a source's resources in declaration order: an ungrouped one as `resourceField`, each group once, where its
+ * first member is, as `resourceGroupField` (`wrapGroup` frames it, as v1's card row "group [circles]").
+ */
+export function resourceFields(views: readonly ResourceView[], adjust?: ResourceAdjust,
+  wrapGroup: (group: string, widget: HTMLElement) => HTMLElement = (_group, widget) => widget): HTMLElement[] {
+  const seen = new Set<string>();
+  return views.flatMap(view => {
+    if (view.group === undefined) return [resourceField(view, adjust)];
+    if (seen.has(view.group)) return [];
+    seen.add(view.group);
+    return [wrapGroup(view.group, resourceGroupField(views.filter(other => other.group === view.group), adjust))];
+  });
+}
+
+/** v1's card row of a resource group: the group name and its circles. */
+const groupRow = (group: string, widget: HTMLElement) => el('div', { class: 'row' }, group, widget);
+
+function resourceInput(view: ResourceView, adjust?: ResourceAdjust): HTMLInputElement {
   // A displayed value (the step's `display`) is a read-only presentation of the stored one.
   if (view.shown !== undefined) adjust = undefined;
   const input = el('input', { type: 'number', min: '0', step: '1', value: String(view.shown ?? view.value), ariaLabel: view.label,
@@ -33,7 +69,7 @@ export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTML
     input.disabled = true;
     try { await adjust(view, input.valueAsNumber); } finally { input.disabled = false; }
   });
-  return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, input);
+  return input as HTMLInputElement;
 }
 
 /** Read-only counter of an active effect: its label and "value / dMax" (or "Inactive"). */
@@ -122,16 +158,15 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
   editState?: (view: StateFieldView, value: number | string | undefined) => Promise<string | undefined>, adjust?: ResourceAdjust): HTMLElement | null {
   const { layout } = view;
   const resources = part === 'actions' ? [] : view.resources;
-  const field = (resource: ResourceView) => resourceField(resource, adjust);
   if (part === 'resources') {
     if (!resources.length) return null;
-    row.replaceChildren(...resources.map(field));
+    row.replaceChildren(...resourceFields(resources, adjust, groupRow));
     return row;
   }
   const fields = editState ? view.stateFields : [];
   if (!resources.length && !view.modes.length && !view.entities.length && !view.effectCounters.length && !layout.loose.length
     && !layout.groups.length && !layout.trailing.length && !fields.length) return null;
-  row.replaceChildren(...resources.map(field), ...view.modes.map(modeField), ...view.entities.map(entityField),
+  row.replaceChildren(...resourceFields(resources, adjust, groupRow), ...view.modes.map(modeField), ...view.entities.map(entityField),
     ...view.effectCounters.map(effectCounterField),
     ...layout.loose.map(action => actionButton(action, run)));
   for (const group of layout.groups)

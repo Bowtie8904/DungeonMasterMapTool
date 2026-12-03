@@ -65,7 +65,7 @@ import { automationKind } from '../automation-v2/catalog';
 import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
-import { inlineMessage, resourceField } from '../automation-v2/widgets';
+import { inlineMessage, resourceField, resourceGroupField } from '../automation-v2/widgets';
 import type { RollRewardBonus, V2Commit } from '../automation-v2/surfaces';
 import type { RollData } from '../automation-v2/evaluate';
 import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../automation-v2/runtime';
@@ -1815,16 +1815,15 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
             }
             const grouped = new Set([...groups.values()].flat());
             // Set by hand like a v1 resource input, committed through the v2 commit path; read-only without one.
-            const field = (entry: (typeof resources)[number]) => resourceField(entry.resource,
-              opts.onV2Commit && !opts.readOnly?.() ? async (resource, value) => {
-                await v2AdjustResource(c, v2Options, entry.source.key, resource.id, value);
-                render(false);
-              } : undefined);
+            const adjust = (sourceKey: string) => opts.onV2Commit && !opts.readOnly?.() ? async (resource: { id: string }, value: number) => {
+              await v2AdjustResource(c, v2Options, sourceKey, resource.id, value);
+              render(false);
+            } : undefined;
             host.replaceChildren(
-              ...resources.filter(entry => !grouped.has(entry)).map(entry => vital(entry.resource.label, field(entry))),
+              ...resources.filter(entry => !grouped.has(entry)).map(entry => vital(entry.resource.label, resourceField(entry.resource, adjust(entry.source.key)))),
+              // v1's circular group widget (resourceGroupControls), in the same vital box.
               ...[...groups.values()].map(entries => vital(entries[0].resource.group!,
-                el('div', { class: 'dh-resource-group', role: 'group', ariaLabel: entries[0].resource.group },
-                  ...entries.map(field)), 'resource-group-vital')),
+                resourceGroupField(entries.map(entry => entry.resource), adjust(entries[0].source.key)), 'resource-group-vital')),
               ...rows.flatMap(row => row.counters.filter(counter => !counter.cardOnly))
                 .map(counter => vital(counter.label, el('output', { ariaLabel: counter.label }, counter.text))),
             );
