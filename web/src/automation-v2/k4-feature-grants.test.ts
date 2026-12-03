@@ -68,9 +68,9 @@ describe('K4 feature grants', () => {
     const live = (id: string, name: string) => liveEntry(id).features!.find(f => f.name === name)!.automation as object;
     expect(live('druid-warden-of-the-elements-foundation', 'Elemental Incarnation')).toHaveProperty('presentation.groupGrantedFeatures', true);
     expect(live('druid-warden-of-the-elements-specialization', 'Elemental Aura')).toHaveProperty('presentation.grantsFeatures.3', 'Elemental Aura: Air');
-    // Stance Fighter converts since RD5; Martial Preparation is a downtime action (RD1).
+    // Stance Fighter converts since RD5; Martial Preparation is live since RD3.
     expect(live('brawler-martial-artist-foundation', 'Stance Fighter')).toHaveProperty('presentation.grantsFeatures', ['Focus']);
-    expect(live('warrior-call-of-the-slayer-mastery', 'Martial Preparation')).toHaveProperty('partyDowntime', true);
+    expect(live('warrior-call-of-the-slayer-mastery', 'Martial Preparation')).toHaveProperty('rules'); // task RD3 released it
     expect(live('bard-troubadour-foundation', 'Gifted Performer')).toHaveProperty('presentation.groupGrantedFeatures', true);
   });
 

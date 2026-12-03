@@ -62,7 +62,7 @@ import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
 import { automationKind } from '../automation-v2/catalog';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField } from '../automation-v2/widgets';
@@ -2690,10 +2690,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
       const tracked = s.automation?.automaticRestUse;
       const blocked = tracked && (!loadout || !opts.supportsDomainCardAutomation?.() || usesLeft(c, `${cardKey}/${s.name}`, s.automation!) === 0);
-      sp.disabled = !loadout || !canCastDomain(c) || !!blocked;
+      const spent = spellcastCounterSpent(c, s.automation); // task RD3: a v2 card's Spellcast counter (v1 automaticRestUse)
+      sp.disabled = !loadout || !canCastDomain(c) || !!blocked || spent;
       if (tracked && !loadout) sp.title = 'Move this card to your active loadout to cast.';
       else if (tracked && !opts.supportsDomainCardAutomation?.()) sp.title = 'Update the host to track this spell.';
-      else if (blocked) sp.title = 'No uses remaining until rest.';
+      else if (blocked || spent) sp.title = 'No uses remaining until rest.';
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(s.automation)));
       acts.append(sp);
     }
@@ -2719,10 +2720,11 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
       const tracked = d.automation?.automaticRestUse;
       const blocked = tracked && (!opts.supportsDomainCardAutomation?.() || usesLeft(c, cardKey, d.automation!) === 0);
-      sp.disabled = !loadout || !canCastDomain(c) || !!blocked;
+      const spent = spellcastCounterSpent(c, d.automation); // task RD3
+      sp.disabled = !loadout || !canCastDomain(c) || !!blocked || spent;
       if (tracked && !loadout) sp.title = 'Move this card to your active loadout to cast.';
       else if (tracked && !opts.supportsDomainCardAutomation?.()) sp.title = 'Update the host to track this spell.';
-      else if (blocked) sp.title = 'No uses remaining until rest.';
+      else if (blocked || spent) sp.title = 'No uses remaining until rest.';
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }

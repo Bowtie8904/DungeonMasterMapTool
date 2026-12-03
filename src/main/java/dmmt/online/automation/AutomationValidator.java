@@ -576,6 +576,10 @@ final class AutomationValidator {
         texts(automation.get("texts"), path + "/texts");
         // Task N2: an editable state field names a declared number state (optional or not), once.
         Set<String> fields = new HashSet<>();
+        // Task RD3: the counter the card's Spellcast roll spends is declared by the source.
+        JsonNode spellcastCounter = automation.path("presentation").get("spellcastCounter");
+        if (spellcastCounter != null && spellcastCounter.isTextual() && !declared.counters.contains(spellcastCounter.textValue()))
+            throw reject(path + "/presentation/spellcastCounter", "reference", "Undeclared counter \"" + spellcastCounter.textValue() + "\"");
         JsonNode stateFields = automation.path("presentation").path("stateFields");
         for (int i = 0; i < stateFields.size(); i++) {
             String at = path + "/presentation/stateFields/" + i + "/state";

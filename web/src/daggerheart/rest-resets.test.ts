@@ -62,8 +62,13 @@ const PICKS: Pick[] = [
   { slot: 'card', category: 'domain-cards', id: 'twilight-toll' }, // rest
   { slot: 'feature', category: 'classes', id: 'assassin-poisoners-guild-foundation', feature: 'Toxic Concoctions' }, // longRest
   { slot: 'feature', category: 'transformations', id: 'vampire', feature: 'Feed' }, // loss 1
+  // Task RD3: session resources (cleared at a new session; the Slayer's also converted into Hope) and long-rest resets to a value.
+  { slot: 'heritage', category: 'communities', id: 'seaborne', feature: 'Know the Tide' }, // session
+  { slot: 'feature', category: 'classes', id: 'warrior-call-of-the-slayer-foundation', feature: 'Slayer' }, // session + sessionHope
+  { slot: 'card', category: 'domain-cards', id: 'strategic-approach' }, // longRest, resetValue and minimumReset
+  { slot: 'card', category: 'domain-cards', id: 'inspirational-words' }, // longRest, resetValue
 ];
-const POOLS = { twilight: 3, poison: 4, feedTokens: 5 };
+const POOLS = { twilight: 3, poison: 4, feedTokens: 5, tide: 3, 'slayer-dice': 4, strategic: 0, inspiration: 0 };
 
 function place(c: CharacterSheet, pick: Pick, entry: CompendiumEntry): void {
   switch (pick.slot) {
@@ -123,6 +128,7 @@ function v1Sheet(): CharacterSheet {
   c.mancer = { done: true };
   c.level = 5;
   c.hope.on = 3;
+  c.proficiency.on = 4; // the Slayer Dice pool holds up to the Proficiency
   for (const pick of PICKS) place(c, pick, lookup(v1Files, pick));
   for (const { row } of rows(c)) expect(isV2(row.automation), row.name).toBe(false);
   spendV1(c);
@@ -174,7 +180,9 @@ interface PeriodFixture {
   v1: CharacterSheet;
   v2: CharacterSheet;
   /** What the host's `resetPeriod` leaves on each sheet: `usage` (the same on both) and the v2 sheet's v2 counters. */
-  after: Record<HostEvent, { usage: CharacterSheet['usage']; counters: Record<string, Record<string, CounterState>> }>;
+  after: Record<HostEvent, { usage: CharacterSheet['usage']; counters: Record<string, Record<string, CounterState>>;
+    /** The pools of POOLS and the Hope the host leaves on both sheets (task RD3: session resources and sessionHope). */
+    pools: Record<string, number>; hope: number }>;
 }
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/period-resets.json', import.meta.url));
 
@@ -213,10 +221,11 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
   it('resets each pool by its declared period and loss, as v1 resets the v1 resources', () => {
     const short = structuredClone(v2);
     apply(short, 'shortRest');
-    expect(pools(short)).toEqual({ twilight: 0, poison: 4, feedTokens: 5 });
+    expect(pools(short)).toEqual({ ...POOLS, twilight: 0 });
     const long = structuredClone(v2);
     apply(long, 'longRest');
-    expect(pools(long)).toEqual({ twilight: 0, poison: 0, feedTokens: 4 });
+    // Task RD3: Strategic Approach resets to max(1, Knowledge total); Inspirational Words to the Presence total.
+    expect(pools(long)).toEqual({ ...POOLS, twilight: 0, poison: 0, feedTokens: 4, strategic: 1, inspiration: expect.any(Number) });
   });
 
   it('recovers a sheet saved by a rest taken before this fix: the next rest refreshes its spent counters', () => {
@@ -246,7 +255,11 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
       const periods = resetPeriods(event);
       const c = structuredClone(v2);
       resetAutomationCounters(c, periods);
-      return [event, { usage: Object.fromEntries(Object.entries(v1.usage).filter(([, use]) => !periods.has(use.per))), counters: v2Counters(c) }];
+      // v1's host: a new session clears every session resource (the Slayer Dice first become Hope, capped by the Hope slots).
+      const session = event === 'session';
+      return [event, { usage: Object.fromEntries(Object.entries(v1.usage).filter(([, use]) => !periods.has(use.per))), counters: v2Counters(c),
+        pools: session ? { ...POOLS, tide: 0, 'slayer-dice': 0 } : { ...POOLS },
+        hope: session ? Math.min(v1.hope.slots, v1.hope.on + POOLS['slayer-dice']) : v1.hope.on }];
     }));
     writeFileSync(FIXTURE, `${JSON.stringify({ description: 'Written by web/src/daggerheart/rest-resets.test.ts: a sheet of v1 '
       + 'originals with every limit spent (v1), the same sheet with the live catalog copies (v2), and what the host\'s scene end and '
@@ -371,23 +384,54 @@ describe('v2 resource loss and reset follow v1 applyRest exactly', () => {
     }
   });
 
-  it('converts no minimumReset or resetValue: the converter rejects them, so no converted resource loses its floor', () => {
-    for (const field of [{ minimumReset: 1 }, { resetValue: 2 }]) {
+  it('resets to max(minimumReset, resetValue or the initial value) like v1 (task RD3), clamped by the following sync', () => {
+    // [initial, max, resetValue, minimumReset, value, rest]: a fixed value, a trait total, a floor above and below the value, and a
+    // value kept by a short rest when the reset is for a long rest.
+    const cases: Array<[number, number | undefined, number | string | undefined, number | undefined, number, 'short' | 'long', 'rest' | 'longRest']> = [
+      [0, undefined, 3, undefined, 9, 'long', 'longRest'], [0, undefined, '@total_knowledge', 1, 0, 'long', 'longRest'],
+      [0, undefined, '@total_presence', undefined, 4, 'long', 'longRest'], [2, 8, undefined, 5, 1, 'short', 'rest'],
+      [2, 3, 6, undefined, 1, 'long', 'longRest'], [0, undefined, 4, 1, 7, 'short', 'longRest'], [3, undefined, undefined, 1, 9, 'long', 'rest'],
+    ];
+    for (const [initial, max, resetValue, minimumReset, value, kind, resetOn] of cases) {
+      const v1Auto: Automation = { resources: [{ id: 'charge', label: 'Charge', initial, ...max !== undefined && { max }, resetOn,
+        ...resetValue !== undefined && { resetValue }, ...minimumReset !== undefined && { minimumReset } }] };
+      const sheets = [v1Auto, convert(v1Auto)].map(automation => {
+        const c = emptyCharacter('Charger');
+        c.features.push({ source: 'Test', name: 'Charger', text: '', automation: automation as Automation });
+        c.resources = { charge: value };
+        expect(syncAutomationState(c)).toBeUndefined();
+        return c;
+      });
+      for (const c of sheets) { applyRest(c, kind); syncDerived(c); }
+      const label = JSON.stringify([initial, max, resetValue, minimumReset, value, kind, resetOn]);
+      expect(sheets[1].resources!.charge, label).toBe(sheets[0].resources!.charge);
+      if (minimumReset !== undefined && (kind === 'long' || resetOn === 'rest')) expect(sheets[1].resources!.charge, label).toBeGreaterThanOrEqual(minimumReset);
+    }
+  });
+
+  it('rejects resetValue and minimumReset without resetOn, and a session resource that also resets at a rest (v1 reads them separately)', () => {
+    for (const resource of [{ resetValue: 2 }, { minimumReset: 1 }, { sessionReset: 1 }, { sessionHope: true }, { session: true, resetOn: 'rest' }]) {
       let error: unknown;
-      try { convert({ resources: [{ id: 'charge', label: 'Charge', initial: 0, resetOn: 'rest', ...field }] }); } catch (e) { error = e; }
-      expect(error, JSON.stringify(field)).toBeInstanceOf(CatalogValidationError);
+      try { convert({ resources: [{ id: 'charge', label: 'Charge', initial: 0, ...resource }] }); } catch (e) { error = e; }
+      expect(error, JSON.stringify(resource)).toBeInstanceOf(CatalogValidationError);
     }
-    // So every v1 original holding one is still v1 in the maintained catalogs.
-    let held = 0;
-    for (const [index, category] of CATEGORIES.entries()) {
-      const live = liveFiles[index].entries;
-      for (const original of v1Files[index].entries) {
-        if (!/"(minimumReset|resetValue)"/.test(JSON.stringify(original))) continue;
-        held++;
-        const current = live.find(item => item.id === original.id)!;
-        expect(JSON.stringify(current).includes('"rules"'), `${category}/${original.id}`).toBe(false);
-      }
-    }
-    expect(held).toBeGreaterThan(0);
+  });
+
+  it('converts a session resource to a session reset and sessionHope to a session.started rule', () => {
+    const converted = convert({ resources: [{ id: 'dice', label: 'Dice', initial: 0, max: '@proficiency', session: true, sessionHope: true },
+      { id: 'chaos', label: 'Chaos', initial: 0, session: true, sessionReset: '@spellcast' }] });
+    const steps = converted.rules.flatMap(rule => rule.steps).filter(step => step.type === 'resource') as Array<Extract<Rule['steps'][number], { type: 'resource' }>>;
+    expect(steps.map(step => step.reset)).toEqual([{ per: 'session', to: 0 }, { per: 'session', to: { expr: 'max(0, actor.base.spellcast)' } }]);
+    const rule = converted.rules.find(item => item.id === 'session-hope-dice')!;
+    expect(rule.trigger).toEqual({ type: 'event', event: 'session.started' });
+    expect(rule.steps).toEqual([{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: 'resources["dice"]' } }]);
+    // A rest never resets a session resource (v1 has no rest reset for it).
+    const c = emptyCharacter('Rester');
+    c.features.push({ source: 'Test', name: 'Dice', text: '', automation: converted as unknown as Automation });
+    c.proficiency.on = 4;
+    c.resources = { dice: 3, chaos: 2 };
+    expect(syncAutomationState(c)).toBeUndefined();
+    applyRest(c, 'long');
+    expect([c.resources.dice, c.resources.chaos]).toEqual([3, 2]);
   });
 });

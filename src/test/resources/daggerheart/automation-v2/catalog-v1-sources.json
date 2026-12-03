@@ -9107,6 +9107,119 @@
      ]
     }
    },
+   "warrior-call-of-the-slayer-foundation": {
+    "/features/name=Slayer/automation": {
+     "classResourceOnly": true,
+     "hopeReward": {
+      "resource": "slayer-dice",
+      "amount": 1,
+      "roll": "action"
+     },
+     "resources": [
+      {
+       "id": "slayer-dice",
+       "label": "Slayer Dice",
+       "initial": 0,
+       "max": "@proficiency",
+       "session": true,
+       "sessionHope": true
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "slayer-attack",
+       "label": "Slayer Dice",
+       "roll": "attack",
+       "dice": "1d6",
+       "diceResource": "slayer-dice",
+       "quantity": {
+        "resource": "slayer-dice",
+        "label": "Slayer Dice to spend"
+       },
+       "cost": {
+        "slayer-dice": 1
+       },
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       }
+      },
+      {
+       "id": "slayer-damage",
+       "label": "Slayer Dice",
+       "roll": "damage",
+       "dice": "1d6",
+       "diceResource": "slayer-dice",
+       "quantity": {
+        "resource": "slayer-dice",
+        "label": "Slayer Dice to spend"
+       },
+       "cost": {
+        "slayer-dice": 1
+       },
+       "texts": {
+        "option": "Spend Slayer Dice on the roll"
+       }
+      }
+     ]
+    }
+   },
+   "warrior-call-of-the-slayer-mastery": {
+    "/features/name=Martial Preparation/automation": {
+     "partyDowntime": true,
+     "actions": [
+      {
+       "id": "train",
+       "label": "Train together: gain a d6 Slayer Die",
+       "texts": {
+        "button": "Train together: gain a d6 Slayer Die",
+        "chatButton": "Train together: gain a d6 Slayer Die",
+        "roll": "Train together: gain a d6 Slayer Die"
+       },
+       "timing": "downtime",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "slayer-dice",
+         "amount": 1,
+         "fallbackEffect": {
+          "name": "Martial Preparation: Slayer Die",
+          "kind": "buff",
+          "until": "manual",
+          "unique": true,
+          "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+          "rollOptions": [
+           {
+            "id": "attack",
+            "label": "Slayer Die",
+            "roll": "attack",
+            "dice": "1d6",
+            "diceResource": "slayer-dice",
+            "endEffect": "Martial Preparation: Slayer Die",
+            "texts": {
+             "name": "Martial Preparation",
+             "option": "Spend the Slayer Die on an attack or damage roll"
+            }
+           },
+           {
+            "id": "damage",
+            "label": "Slayer Die",
+            "roll": "damage",
+            "dice": "1d6",
+            "diceResource": "slayer-dice",
+            "endEffect": "Martial Preparation: Slayer Die",
+            "texts": {
+             "name": "Martial Preparation",
+             "option": "Spend the Slayer Die on an attack or damage roll"
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
    "warrior-call-of-the-slayer-specialization": {
     "/features/name=Weapon Specialist/automation": {
      "uses": {
@@ -9967,6 +10080,55 @@
        "description": "Dangerous cliffs and ledges, harsh environments, survival knowledge.",
        "texts": {
         "option": "Advantage on survival and traversal"
+       }
+      }
+     ]
+    }
+   },
+   "seaborne": {
+    "/features/name=Know the Tide/automation": {
+     "resources": [
+      {
+       "id": "tide",
+       "label": "Tide",
+       "initial": 0,
+       "max": "@level",
+       "session": true
+      }
+     ],
+     "rollTriggers": [
+      {
+       "id": "gain",
+       "label": "Gain Tide token",
+       "texts": {
+        "chatButton": "Gain Tide token"
+       },
+       "on": "duality",
+       "when": "fear",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "tide",
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "tide",
+       "label": "Spend Tide token",
+       "roll": "action",
+       "value": 1,
+       "quantity": {
+        "resource": "tide",
+        "label": "Tide tokens"
+       },
+       "cost": {
+        "tide": 1
+       },
+       "texts": {
+        "option": "Spend Tide tokens for a bonus"
        }
       }
      ]
@@ -16687,6 +16849,24 @@
      ]
     }
    },
+   "book-of-homet": {
+    "/spells/name=Pass Through/automation": {
+     "spellcastDifficulty": 13,
+     "automaticRestUse": true,
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     }
+    },
+    "/spells/name=Plane Gate/automation": {
+     "spellcastDifficulty": 14,
+     "automaticRestUse": true,
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     }
+    }
+   },
    "book-of-illiat": {
     "/spells/name=Arcane Barrage/automation": {
      "uses": {
@@ -16900,6 +17080,32 @@
     },
     "/spells/name=Mysterious Mist/automation": {
      "spellcastDifficulty": 13
+    }
+   },
+   "book-of-vagras": {
+    "/spells/name=Runic Lock/automation": {
+     "spellcastDifficulty": 15,
+     "automaticRestUse": true,
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     }
+    },
+    "/spells/name=Arcane Door/automation": {
+     "spellcastDifficulty": 13,
+     "conditionalRollTriggers": [
+      {
+       "id": "portal",
+       "label": "Successful Arcane Door: spend Hope",
+       "on": "card:Arcane Door",
+       "when": "success",
+       "difficulty": 13,
+       "cost": {
+        "hope": 1
+       },
+       "description": "Portal travel and closure are table-managed."
+      }
+     ]
     }
    },
    "book-of-vyola": {
@@ -18298,6 +18504,32 @@
      ]
     }
    },
+   "disintegration-wave": {
+    "/automation": {
+     "spellcastDifficulty": 18,
+     "automaticRestUse": true,
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "conditionalRollTriggers": [
+      {
+       "id": "targets",
+       "label": "Disintegration Wave: mark Stress and kill one eligible target",
+       "on": "card:Disintegration Wave",
+       "successIfKnown": true,
+       "repeatable": true,
+       "usesSource": false,
+       "cost": {
+        "stress": 1
+       },
+       "report": {
+        "text": "Choose one GM-identified adversary within Far range with Difficulty 18 or lower to kill. Mark 1 Stress; repeat this option once per target you choose."
+       }
+      }
+     ]
+    }
+   },
    "divination": {
     "/automation": {
      "uses": {
@@ -18510,6 +18742,46 @@
         "type": "magic"
        },
        "hostOwned": true
+      }
+     ]
+    }
+   },
+   "fane-of-the-wilds": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "fane",
+       "label": "Fane of the Wilds tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@cards_sage"
+      }
+     ],
+     "conditionalRollTriggers": [
+      {
+       "id": "bonus",
+       "label": "Fane of the Wilds: spend tokens",
+       "on": "spellcast",
+       "repeatable": true,
+       "selectAmount": {
+        "resource": "fane",
+        "label": "Tokens to spend",
+        "addToRoll": true
+       }
+      },
+      {
+       "id": "crit",
+       "label": "Critical Sage spell: gain a token",
+       "on": "spellcast",
+       "criticalOnly": true,
+       "spellDomain": "Sage",
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "fane",
+         "amount": 1
+        }
+       ]
       }
      ]
     }
@@ -19460,6 +19732,81 @@
             "description": "After you fail an action roll."
            }
           ]
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "inspirational-words": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "inspiration",
+       "label": "Inspiration tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@total_presence"
+      }
+     ],
+     "actions": [
+      {
+       "id": "give",
+       "label": "Give ally a benefit",
+       "texts": {
+        "button": "Give ally a benefit",
+        "chatButton": "Give ally a benefit",
+        "roll": "Give ally a benefit",
+        "reportTitle": "{source} - Give ally a benefit"
+       },
+       "cost": {
+        "inspiration": 1
+       },
+       "chatBenefits": [
+        {
+         "id": "stress",
+         "label": "Ally clears 1 Stress",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "clear",
+           "resource": "stress",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally clears 1 Stress."
+         }
+        },
+        {
+         "id": "hp",
+         "label": "Ally clears 1 HP",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "clear",
+           "resource": "hp",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally clears 1 Hit Point."
+         }
+        },
+        {
+         "id": "hope",
+         "label": "Ally gains 1 Hope",
+         "exclusiveClaim": true,
+         "steps": [
+          {
+           "op": "gain",
+           "resource": "hope",
+           "amount": 1
+          }
+         ],
+         "report": {
+          "text": "The ally gains 1 Hope."
          }
         }
        ]
@@ -20769,6 +21116,76 @@
      ]
     }
    },
+   "restoration": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "restoration",
+       "label": "Restoration tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@total_spellcast"
+      }
+     ],
+     "actions": [
+      {
+       "id": "hp",
+       "label": "Clear 2 HP",
+       "texts": {
+        "button": "Clear 2 HP",
+        "chatButton": "Clear 2 HP",
+        "roll": "Clear 2 HP",
+        "reportTitle": "{source} - Clear 2 HP"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "hp",
+         "amount": 2
+        }
+       ],
+       "cost": {
+        "restoration": 1
+       },
+       "target": "actor"
+      },
+      {
+       "id": "stress",
+       "label": "Clear 2 Stress",
+       "texts": {
+        "button": "Clear 2 Stress",
+        "chatButton": "Clear 2 Stress",
+        "roll": "Clear 2 Stress",
+        "reportTitle": "{source} - Clear 2 Stress"
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 2
+        }
+       ],
+       "cost": {
+        "restoration": 1
+       },
+       "target": "actor"
+      },
+      {
+       "id": "other",
+       "label": "Heal or clear condition",
+       "texts": {
+        "button": "Heal or clear condition",
+        "chatButton": "Heal or clear condition",
+        "roll": "Heal or clear condition",
+        "reportTitle": "{source} - Heal or clear condition"
+       },
+       "cost": {
+        "restoration": 1
+       }
+      }
+     ]
+    }
+   },
    "resurrection": {
     "/automation": {
      "spellcastDifficulty": 20,
@@ -21135,6 +21552,17 @@
        "splendorAction": "secondWind"
       }
      ]
+    }
+   },
+   "sensory-projection": {
+    "/automation": {
+     "spellcastDifficulty": 15,
+     "uses": {
+      "max": 1,
+      "per": "rest"
+     },
+     "automaticRestUse": true,
+     "automaticRestUseOnAttempt": true
     }
    },
    "shadowhunter": {
@@ -21909,6 +22337,71 @@
      ]
     }
    },
+   "strategic-approach": {
+    "/automation": {
+     "resources": [
+      {
+       "id": "strategic",
+       "label": "Strategic Approach tokens",
+       "initial": 0,
+       "resetOn": "longRest",
+       "resetValue": "@total_knowledge",
+       "minimumReset": 1
+      }
+     ],
+     "actions": [
+      {
+       "id": "spend",
+       "label": "First Close attack: clear eligible ally Stress",
+       "texts": {
+        "button": "First Close attack: clear eligible ally Stress",
+        "chatButton": "First Close attack: clear eligible ally Stress",
+        "roll": "First Close attack: clear eligible ally Stress",
+        "reportTitle": "{source} - First Close attack: clear eligible ally Stress"
+       },
+       "target": "actor",
+       "cost": {
+        "strategic": 1
+       },
+       "steps": [
+        {
+         "op": "clear",
+         "resource": "stress",
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "rollOptions": [
+      {
+       "id": "strategic-advantage",
+       "label": "Strategic Approach: first Close attack advantage",
+       "roll": "attack",
+       "advantage": "advantage",
+       "cost": {
+        "strategic": 1
+       },
+       "description": "Only the first Close attack against this adversary; choose one card benefit.",
+       "texts": {
+        "option": "Advantage on your first Close attack"
+       }
+      },
+      {
+       "id": "strategic-d8",
+       "label": "Strategic Approach: +d8 damage",
+       "roll": "damage",
+       "dice": "1d8",
+       "cost": {
+        "strategic": 1
+       },
+       "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
+       "texts": {
+        "option": "Add a d8 to damage"
+       }
+      }
+     ]
+    }
+   },
    "stunning-sunlight": {
     "/automation": {
      "conditionalRollTriggers": [
@@ -22058,6 +22551,55 @@
        }
       }
      ]
+    }
+   },
+   "teleport": {
+    "/automation": {
+     "spellcastDifficulty": 16,
+     "automaticRestUse": true,
+     "automaticRestUseOnAttempt": true,
+     "rollOptions": [
+      {
+       "id": "familiar",
+       "label": "Teleport: know it very well",
+       "roll": "card:Teleport",
+       "value": 3,
+       "exclusive": "teleport-familiarity",
+       "usesSource": false,
+       "texts": {
+        "option": "Teleport to a place you know very well"
+       },
+       "description": "Spellcast Roll; takes you and willing targets within Close range."
+      },
+      {
+       "id": "frequent",
+       "label": "Teleport: frequent visits",
+       "roll": "card:Teleport",
+       "value": 1,
+       "exclusive": "teleport-familiarity",
+       "usesSource": false,
+       "texts": {
+        "option": "Teleport to a place you visit frequently"
+       },
+       "description": "Spellcast Roll; takes you and willing targets within Close range."
+      },
+      {
+       "id": "once",
+       "label": "Teleport: visited only once",
+       "roll": "card:Teleport",
+       "value": -2,
+       "exclusive": "teleport-familiarity",
+       "usesSource": false,
+       "texts": {
+        "option": "Teleport to a place you visited only once"
+       },
+       "description": "Spellcast Roll; takes you and willing targets within Close range."
+      }
+     ],
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     }
     }
    },
    "tempest": {

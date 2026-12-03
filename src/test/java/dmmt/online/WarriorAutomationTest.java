@@ -12,6 +12,8 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+// Task RD3 released the Slayer mastery as v2 (the party grant is a v2 effect, K4HostTest); these keep testing v1's synchronizeDowntime on the
+// pre-R3 v1 catalog, which still runs v1 sources until task M.
 class WarriorAutomationTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -19,7 +21,7 @@ class WarriorAutomationTest {
     void grantsDowntimeToEverySheetWithoutDuplicatingOrResettingEarnedDice() throws Exception {
         ObjectNode warrior = MAPPER.createObjectNode();
         var features = warrior.putArray("features");
-        for (var entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "classes.json").toFile()).path("entries"))
+        for (var entry : MAPPER.readTree(V1Catalogs.directory().resolve("classes.json").toFile()).path("entries"))
             if ("warrior-call-of-the-slayer-mastery".equals(entry.path("id").asText()))
                 features.addAll((com.fasterxml.jackson.databind.node.ArrayNode) entry.path("features").deepCopy());
         ObjectNode ally = MAPPER.createObjectNode();
@@ -48,7 +50,7 @@ class WarriorAutomationTest {
     void preservesAndIdentifiesExistingGrantsWhenSourceIsDisabledWithoutGrantingNewOnes() throws Exception {
         ObjectNode warrior = MAPPER.createObjectNode();
         var features = warrior.putArray("features");
-        for (var entry : MAPPER.readTree(Path.of("dmmap-daggerheart", "classes.json").toFile()).path("entries"))
+        for (var entry : MAPPER.readTree(V1Catalogs.directory().resolve("classes.json").toFile()).path("entries"))
             if ("warrior-call-of-the-slayer-mastery".equals(entry.path("id").asText()))
                 features.addAll((com.fasterxml.jackson.databind.node.ArrayNode) entry.path("features").deepCopy());
         ObjectNode ally = MAPPER.createObjectNode();

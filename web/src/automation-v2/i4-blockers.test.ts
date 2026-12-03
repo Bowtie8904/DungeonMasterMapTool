@@ -57,22 +57,12 @@ describe('I4 blockers', () => {
     expect(convertRow(file, category, id, field, list)).toBe('converted');
   });
 
-  it.each([
-    // [file, entry, the first unconverted field, its inventory owner]
-    // I8 converted hopeReward; the pool's session reset (ResourceDef.session, L2) still holds the foundation.
-    ['classes.json', 'warrior-call-of-the-slayer-foundation', 'session', 'L2'],
-  ] as const)('%s %s stays v1 for %s (owner %s), not for an I4 field', (file, id, field, owner) => {
-    const raw = JSON.parse(v1CatalogText(file)) as Row;
-    const { legacy } = loadCatalogSources({ ...raw, entries: [entryOf(file, id)] });
-    expect(legacy.length).toBeGreaterThan(0);
-    expect(legacy[0].diagnostics[0].message).toBe(`Unsupported v1 field "${field}"; no lossless conversion is defined`);
-    expect(legacy.flatMap(source => source.owners)).toContain(owner);
-  });
-
   it('converts the I4 entries that no other owner holds', () => {
     for (const [file, id] of [['classes.json', 'sorcerer-primal-origin-foundation'], ['classes.json', 'warrior-call-of-the-slayer-specialization'],
       // Task K4 converted partyDowntime: Martial Preparation converts (it stays v1 by a hold-back rule, see k4-party-downtime.test.ts).
       ['classes.json', 'warrior-call-of-the-slayer-mastery'],
+      // Task RD3 converted the Slayer foundation's session resource and sessionHope.
+      ['classes.json', 'warrior-call-of-the-slayer-foundation'],
       // Fearsome Attack's card: I2 converted Deathless Embrace's patronDice.
       ['classes.json', 'warlock-pact-of-the-wrathful-mastery'],
       ['consumables.json', 'foraged-charm'], ['domain-cards.json', 'not-good-enough'],

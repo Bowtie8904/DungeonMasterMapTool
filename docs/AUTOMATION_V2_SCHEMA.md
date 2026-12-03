@@ -2849,7 +2849,7 @@ difference from v1: the Fear button of a table with no GM Fear is disabled with 
 
 **Entries.** Seraph Winged Sentinel (Ethereal Visage) converts and is released in the catalog. The Warlock class entry (Favor)
 converts too but stays on v1 through the rest/downtime hold-back rule (its downtime move waits for the L2b rest dialog), and the
-Slayer foundation stays v1 for `ResourceDef.session` and `ResourceDef.sessionHope` (L2). Coverage floor 851/994 (849 before I8, after K4: the
+Slayer foundation stayed v1 for `ResourceDef.session` and `ResourceDef.sessionHope` until RD3 released it. Coverage floor 851/994 (849 before I8, after K4: the
 Seraph and Warlock entries now convert in the coverage count).
 
 ### Rest and downtime actions (RD1)
@@ -2922,7 +2922,7 @@ v2 sources, the v2 moves, switches and extra slots follow the v1 ones (each in v
 Gyre Cap, Martyr's Grass, Mucin of Slipperiness, Paragon's Chain, the two Alconite Crystals, Croakroot Pad, Quill of Memory, Tome of
 Ancient Knowledge, Witherroot Charm, Resonant Harness and the Warlock class entry with its Favor tribute), and 16 that now convert
 (the Elf, Frostborne, Dormant Sigil Armor, Patchwork Bastion, Trollhide Cuirass, Blessed Anlace, Premium Bedroll, Insomniac's Periapt,
-Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (converted by I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (RD3, `restReroll`), and the
+Temporal Sanctuary, Timekeeper's Pendant, Forager, the Potioncraft Kit and the four recipes). Mutagens (J5) and Martial Preparation (K4) convert later (see [J5 and party downtime](#j5-and-party-downtime)). Still v1, with their owners: Shapeshifter (converted by I6, `ancestryChoice`), Clank (converted by RD5, `creation`), Duneborne (`restReroll`, a named RD3 blocker), and the
 benefits that needed RD2's fields: Potion of Stability, Sleeping Sap, Sweet Moss, Pipeweed, Hopekeeper Locket and Soothing Speech
 converted in RD2 ([Rest gating and targets (RD2)](#rest-gating-and-targets-rd2)); Recovery, Safe Haven and Armorer keep named blockers there. Browser
 parity: `rd1-rest.test.ts` (each live entry and the rest order against its v1 original, the K4 effect hook, the conversion); host:
@@ -3246,6 +3246,95 @@ then hydrates and saves the sheet back unchanged and keeps the replaced ancestry
 the first feature of any other served ancestry). No v1 test is pinned (no v1 endpoint serves the Shapeshifter). The v1 paths (view.ts's
 ancestry button, rest.ts's `ancestryChoice` pick, `ancestry-choice.ts`) stay for v1 sources until task M.
 
+### Resets and rest-coupled state (RD3)
+
+Task RD3 converts v1's reset fields and the rest-coupled fields that can be expressed with the agreed primitives, and adds the host
+producers for `session.started` and `scene.ended`. **Floor 977/994** (966 before RD3, after I6). No handler and no feature name is involved.
+
+**Resource resets** (`ResourceDef`, one `resource` step each; v1 reads them in `applyRest` and the host's `resetPeriod`):
+- `resetValue` and `minimumReset` (read by v1 only beside `resetOn`; without it the converter rejects them as inert) become
+  `reset.to = max(minimumReset, resetValue or the initial value)`, written unclamped like v1 and clamped by the rest's resource sync
+  (`periodResourceResets`, "Period resets"). Parity: `rest-resets.test.ts` runs v1 and the converted source through short and long rests over
+  combinations of fixed values, trait totals and floors.
+- `session` becomes `reset {per: "session", to: 0}`, with `sessionReset` `to: <amount>` (v1's host sets such a resource to that amount at a
+  new session, otherwise clears it to 0). A v2 resource has one reset period, so a resource that also has `resetOn` is rejected
+  (`v1-ambiguous`; no catalog entry has both); `sessionReset` and `sessionHope` without `session`, and `resetValue`/`minimumReset` without
+  `resetOn`, are rejected as inert fields v1 ignores.
+- `sessionHope` becomes a rule `session-hope-<id>` on the event `session.started` (no activation, no condition) whose single step is
+  `change {track: hope} gain` of the pool's value. Hope is capped by its slots, as v1's `gainTrack`.
+
+**Host producers.** `OnlineSessionServer.resetPeriod` (the DM's scene end and new session) now, for every non-disabled character with a saved
+sheet and before the v1 session resources: (1) runs the events `scene.ended` (a new session ends the scene too) and, for a new session,
+`session.started` (`PassiveStatFold.runHostEvent`): the automatic rules of active runnable v2 sources whose condition holds, in source and rule
+order, with `change` steps of a core track (`hope`, `hp`, `stress`, `armor`) or a shared pool (amounts evaluated in the source's scope, pools
+clamped to their capacity) and `report` steps; any other step, a local resource and an expression resource reference fail the rule visibly
+("cannot run on the host" in the session message), and a source that cannot run (invalid automation or saved state) that holds a rule of the
+event is reported the same way; (2) resets the v2 resources whose `reset.per` is among the event's periods (`scene`; a new session also
+`session`), pools and local resources (`PassiveStatFold.periodResets`, the Java twin of `periodResourceResets`), after the events, since a
+rule reads the value a reset clears. The message lists them with the character ("reset <pool> to <n>", "gained n Hope"). The browser never runs
+these events (it has no producer for them), and a v2 rest never resets a `session` resource. A v1 source the sheet itself holds keeps
+v1's session reset by its own `session` resources (the host reads them from the sheet as well as from the catalog files, since a converted
+catalog no longer lists them).
+
+**Spellcast rest limits (`automaticRestUse`).** A domain card or grimoire spell with `uses` and a whole `spellcastDifficulty` that has
+`automaticRestUse` becomes an automatic after-roll rule `rest-use` on the roll of its own name (`card:<name>`: a duality Spellcast roll that is
+not a reaction and is critical or reaches the difficulty; with `automaticRestUseOnAttempt` every such roll) with the step `use {counter:
+"source"}` and no report, and `presentation.spellcastCounter: "source"`, a new automation presentation field naming a declared counter
+(code `reference` otherwise, in both validators, conformance fixtures `RD3: ...`): the sheet's prose Spellcast roll button is disabled while the
+counter has no use left, as v1 blocked it. The roll is sent first; the host does not re-check the use (user decisions: no round trip before a
+roll, no anti-cheat). A spell of a grimoire is converted with its own name (the loader and the converter pass it as the entry name, so the
+rule matches the spell's `card:<name>` roll tag). Cards: Disintegration Wave, Sensory Projection, Teleport, Pass Through and Plane Gate (Book of
+Homet), Runic Lock (Book of Vagras). Accepted difference: v1's host also refused a Spellcast roll of a card outside the active loadout; the v2
+button is disabled there too (the sheet's own gate) and the host does not check.
+
+**Entries released (11, floor 957 to 968):** Seaborne (`session`), the Slayer foundation (`session`, `sessionHope`), Strategic Approach, Inspirational
+Words, Restoration, Fane of the Wilds (`resetValue`, `minimumReset`), Disintegration Wave, Sensory Projection, Teleport, Book of Homet and
+Book of Vagras (`automaticRestUse`).
+
+**The Slayer mastery is live (J5 follow-up).** The foundation's pool is v2 now, so the `HOLD_BACK_RULES` rule that held Martial Preparation
+(`partyDowntime`: a shared move that falls back from a pool another source defines) is removed, and so is the `fallbackEffect` clause of the rest
+hold (the converted fallback is a plain `branch` that the rest dialog runs, as `k4-party-downtime.test.ts` compares with v1). The catalog entry
+`warrior-call-of-the-slayer-mastery` is rewritten as v2. A sheet that already held the feature gets no grant from the host (its watch rule fires
+on the enter edge), so the one-time migration (`data-migration.ts`, `addPartyGrants`) records the grant effect for every held v2 feature with a
+`party-downtime-grant` rule, as the host's watch rule stores it (id `watch-<random>`, `until`, `source`, `sourceActorId`, the feature's instance key
+as `sourceKey`, empty `params`), once, and leaves a dismissed or held grant alone; the verification ignores the effect it adds. Test: the
+`data-migration.test.ts` case "the party downtime grant of a held Martial Preparation".
+
+**Group room.** A period reset clamps each pool to its own maximum and then the group room once over every reset value, in v1's resource order
+(`PassiveStatFold.clampGroupRoom`, as the browser's `sharedPoolInitials` does after `periodResourceResets`): two pools of one group reset to 2
+from 5 and 0 both hold 2 (`HostPeriodResetsTest`, `rd3-resets.test.ts`). The resets are evaluated before the event rules; when one cannot be
+evaluated the event rules are skipped for that character (no Hope gain that the next reset would repeat), a change that moves nothing prints no
+line, and only a local resource whose value changes is saved.
+
+**Named blockers (no conversion in RD3):**
+- `ActionDef.refreshUses` (Cockerel Claw Tea). v1 deletes the `usage` entries of the short/rest (long: and long-rest) periods except the action's
+  own, and a v2 source's saved counters of those periods. **Proposed reusable extension:** a step `refreshUses {through: "short" | "long"}` whose
+  operation resets the counters of those periods of every source (v2 `counters`, the legacy `usage` map while it exists, the acting source's own
+  counters kept), applied by the browser commit and by `AutomationBatch` (`SavedAutomationState.resetCounters` is the host's twin), with its
+  report line "refreshed N limited feature uses as if after a <long|short> rest". The v1 path stays until then.
+- `Automation.restReroll` (Duneborne's Oasis). The reroll is an after-rest chat button (v1 `/api/feature-action {restDie}`) that rewrites a posted
+  public short-rest report (the die's value, the line of the report, the resting ally's track) and spends the use. **Proposed extension:** a
+  rest report is a chat card with rule-visible dice (`restDice`), and a chat-triggered rule `{type: "event", event: "rest.reported"}` (optional,
+  shown on the report for every character holding the source) whose step `rerollRestDie {keep: "higher"}` produces a batch operation that the
+  host applies to the stored report and the recipient's sheet in one transaction, refusing a stale or already rerolled die.
+- `EffectDef.rest` / `EffectDef.consumeLongRestMove` (Recovery, Safe Haven). A v2 effect can carry a passive `restConfig` rule, but the two
+  entries that use these fields are held by RD2's extensions first: Recovery grants the effect to a chosen ally in the rest request
+  (`chooseAlly`, `hostOwned`) and Safe Haven casts a host action before the rest (`castBeforeRest`, which also needs `EffectDef.rest.extraMoves`).
+  **Proposed extension:** with RD2's cross-actor rest operations and a rest-started host action request, a long-rest move taken in a short rest
+  is an effect `ends` on the `rest.move` event whose `event.rest.move` is a long move (the end events already include `rest.move`), and
+  `consumeLongRestMove` is `restConfig {longMovesInShort}` on the effect plus that end.
+- Unleash Chaos keeps `castTokens`/`spentTokenDamage` (G3x); its `session`/`sessionReset` convert now. Zone of Protection keeps
+  `protectionZone` (K9/L); its `resetValue` converts now.
+
+**Host tests of the live v2 entries** (the counterparts of the six `V1_ENGINE_TESTS` pins): `v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly`, `v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly`, `v2FaneGainsATokenOncePerCriticalSpellcastRoll` and `v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice` (Teleport, Pass Through, Runic Lock), through real batches on v2 sheets.
+
+**Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
+session/sessionHope conversion, the rejection cases), `rd3-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
+reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineSessionServerTest.
+sceneEndAndNewSessionMatchTheSharedPeriodResetFixture` (v1 and v2 sheets of the shared fixture, both left with the same session pools and Hope),
+`HostPeriodResetsTest` (the event producer, the period resets, the visible refusals). The shared fixture `period-resets.json` now also carries
+the Hope and pools the host leaves.
+
 ### Persisted automation state
 
 Task B stores generic source-namespaced state on the saved sheet as `CharacterSheet.automationState`,
@@ -3391,14 +3480,14 @@ On a rest, v2 `resource` declarations follow v1's rest rules for `resetOn` and `
 each active source's resource with a `loss` loses it (floored at 0) where v1 applies `longRestLoss`, before
 the rest ends any effect, so Wild Surge's zeroing and `effect.expired` consequences see the reduced value. After
 the effects ended, every resource whose `reset.per` is among the rest's periods is set to `reset.to`, else its
-initial value, floored at 0 (v1 `max(minimumReset ?? 0, resetValue ?? initial)`; the converter rejects
-`minimumReset` and `resetValue`, so a resource holding one stays v1). A pool is written unclamped, as v1 writes
+initial value, floored at 0 (v1 `max(minimumReset ?? 0, resetValue ?? initial)`: the converter writes it as `reset.to`,
+`max(minimumReset, resetValue or the initial value)`, task RD3). A pool is written unclamped, as v1 writes
 its resources, and the rest's resource sync clamps it to its maximum and group room; a local resource, which no
 sync re-clamps, is clamped to its maximum when reset. Local resources of every source are reset (v1 also resets vaulted cards' resources); a shared
 pool is reset once per key by its defining active source, else by the last inactive source sharing it. A
-value that cannot be evaluated is left unchanged. The host's scene end and new session do not reset v2
-resources: v1 has no scene-reset resources, and v1's session resources (`ResourceDef.session`,
-`sessionReset`) do not convert, so a converted resource's `reset.per` is always a rest period.
+value that cannot be evaluated is left unchanged. A resource whose `reset.per` is `session` (v1 `session`) is not touched by a rest;
+the host resets it at a new session, and a `scene` reset resource at a scene end and a new session (task RD3, "Resets and rest-coupled
+state (RD3)" below).
 
 ### Shared and cross-source pools
 
@@ -4392,8 +4481,8 @@ deferring work to the finished A2 task. D2 is still incomplete: every remaining 
 which v1 ignored, are D2 work too. D2 converts them as documented no-ops, or removes only the inert
 field. The entry must not be removed. The coverage test loads every
 automation-bearing maintained entry independently, names each unsupported entry and owner on
-failure, and enforces a monotonic floor of **966/994** converted entries (up from the reviewed
-566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6). The 994 total (`automationEntries`) is pinned by the same test; removing or
+failure, and enforces a monotonic floor of **977/994** converted entries (up from the reviewed
+566/994 baseline, 592 after D2-c1, 610 before G2a and N2, 627 after both, 629 after F3's partial merge, 635 after G2b, 640 after G2d's partial merge, 679 after G2c, 700 after G3a, 703 after G2e and G3f, 705 after G3d's partial merge, 706 after F4, 740 after G3e, 758 after G3b2, 762 after G3h, 763 after G3c, 765 after K5, 767 after I3 and H1, 769 after I5, 774 after I4b, 775 after I7, 779 after J0, 783 after K2, 817 after L1, 818 after J3, 823 after J4, 833 after L2a, 836 after J2, 837 after K3, 844 after K1, 846 after J1, 849 after K4, 851 after I8, 875 after L2b and F3's completion, which converted nothing new: the floor stays 875, 887 after K7, 904 after L2c, 912 after K8, 928 after RD1, 931 after G3x, 935 after K9, 938 after L3, 944 after RD2, 955 after RD4, 957 after J5, 965 after RD5, 966 after I6, 977 after RD3). The 994 total (`automationEntries`) is pinned by the same test; removing or
 de-automating entries to raise the ratio is not allowed. A conversion counts only when the whole entry's
 automation converts; unsupported or ambiguous sources remain visible through `loadCatalogSources`
 and are never silently approximated.

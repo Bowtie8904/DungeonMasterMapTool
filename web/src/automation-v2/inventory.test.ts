@@ -306,7 +306,9 @@ describe('v1 inventory vocabulary', () => {
       // Task J1 converted the Beastform categories.
       && !key.startsWith('BeastformDef.')
       // Task RD1 converted the rest benefits (RestBenefit, inherited fields included).
-      && !key.startsWith('RestBenefit.') && !key.startsWith('RestMoveModifier.'))).toEqual([]);
+      && !key.startsWith('RestBenefit.') && !key.startsWith('RestMoveModifier.')
+      // Task RD3 converted the session and rest reset fields of a resource.
+      && !['ResourceDef.session', 'ResourceDef.sessionReset', 'ResourceDef.sessionHope', 'ResourceDef.resetValue', 'ResourceDef.minimumReset'].includes(key))).toEqual([]);
     expect(['RollOption.costConditions', 'RollOption.chatOnly', 'RollTrigger.chatOnly']
       .filter(key => OVERRIDES[key].convertedBy !== 'D')).toEqual([]);
     // Task RD1 delivered the rest benefit's inherited costConditions (D2 delivered the action's).

@@ -522,6 +522,10 @@ class Validator {
     // Task N2: an editable state field names a declared number state (optional or not), once. Task I3: or an enum state (a
     // choice field); `once` (an optional state only) makes the field read-only once it holds a value.
     const fields = new Set<string>();
+    // Task RD3: the counter the card's Spellcast roll spends is declared by the source.
+    const spellcastCounter: unknown = automation.presentation?.spellcastCounter;
+    if (typeof spellcastCounter === 'string' && !declared.counters.has(spellcastCounter))
+      reject(`${path}/presentation/spellcastCounter`, 'reference', `Undeclared counter "${spellcastCounter}"`);
     automation.presentation?.stateFields?.forEach((field, i) => {
       const at = `${path}/presentation/stateFields/${i}/state`;
       const type = declared.states.get(field.state);

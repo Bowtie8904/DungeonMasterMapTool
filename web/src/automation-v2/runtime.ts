@@ -2929,8 +2929,8 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
     }
   }
   // v1 writes max(minimumReset ?? 0, resetValue ?? initial) unclamped; its syncResources (and v2's materializeSharedPools for a
-  // pool) clamp it to the maximum and group room afterwards. minimumReset and resetValue never convert (the converter rejects
-  // them), so the floor is 0 and the value is `reset.to` (native v2 only) or the initial value.
+  // pool) clamp it to the maximum and group room afterwards. The converter writes minimumReset and resetValue into `reset.to` (task RD3),
+  // so the value is `reset.to` or the initial value, at least 0.
   const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => step.reset!.to === undefined
     ? exec.unclampedInitial(source, id) : Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
   for (const source of sources)

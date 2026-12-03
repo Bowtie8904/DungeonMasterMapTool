@@ -38,6 +38,7 @@ import { convertV1EffectInstance } from './convert-v1';
 import { CatalogValidationError, isObject, type Diagnostic } from './diagnostics';
 import { holdBackRuleReason } from './hold-back';
 import { inspectAutomation, owningTasks } from './inventory';
+import { randomId } from '../random-id';
 import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
 import { sheetSources } from './dispatch';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
@@ -432,6 +433,40 @@ function sheetSourcesByName(sheet: Row): Array<{ name: string; automation: Json 
     ...spellsOf(row).map(spell => ({ name: String(spell.name), automation: spell.automation }))]));
 }
 
+/**
+ * Task RD3 (the J5 follow-up): a sheet that already holds a v2 feature with a party downtime grant (Martial Preparation) gets the
+ * grant effect now, since the host applies it only when the feature is gained (its watch rule fires on the enter edge). The effect is
+ * stored as the host's watch rule stores it (the definition without `duration`, plus id, until, source, sourceActorId, sourceKey and
+ * empty params), so the host's party-link reconciliation and the exit rule find it by the feature's instance key. A sheet that already
+ * holds the grant (a dismissed one is not re-applied by the rule either, but a held one is not doubled) is left alone.
+ */
+function addPartyGrants(sheet: Row, ctx: SheetContext, findings: Finding[]): string[] {
+  const added: string[] = [];
+  const effects: Json[] = Array.isArray(sheet.effects) ? sheet.effects : [];
+  for (const { list } of LISTS) for (const row of rowsOf(sheet, list)) {
+    const automation = row.automation;
+    if (!hasRules(automation) || !Array.isArray((automation as Row).rules)) continue;
+    const rule = ((automation as Row).rules as Json[]).find(item => isObject(item) && item.id === 'party-downtime-grant');
+    const step = isObject(rule) && Array.isArray(rule.steps) ? rule.steps.find(item => isObject(item) && item.type === 'applyEffect') : undefined;
+    const definition = isObject(step) && isObject(step.effect) ? step.effect : undefined;
+    if (!definition || typeof definition.key !== 'string') continue;
+    const where = `${list} "${String(row.name)}" (party grant)`;
+    const key = instanceKey(sheet, `feat:${String(row.name)}`) ?? (typeof row.instanceId === 'string' ? row.instanceId : undefined);
+    if (!key) {
+      findings.push({ owner: ctx.owner, where, status: 'stays-v1', reason: 'The feature has no instance ID, so its party grant cannot be recorded; it is applied when the feature is next gained', owners: [] });
+      continue;
+    }
+    if (effects.some(effect => isObject(effect) && effect.key === definition.key && effect.sourceKey === key)) continue;
+    const { duration, ...rest } = structuredClone(definition) as Row;
+    const id = `watch-${randomId()}`;
+    added.push(id);
+    effects.push({ ...rest, id, until: duration, source: String(row.name), sourceActorId: ctx.actor, sourceKey: key, params: {} } as Json);
+    findings.push({ owner: ctx.owner, where, status: 'converted', reason: 'Party downtime grant recorded for the held feature (task RD3)' });
+  }
+  if (effects.length && !Array.isArray(sheet.effects)) sheet.effects = effects;
+  return added;
+}
+
 /** Stored effect instances: DM effects, Vitality and every other instance (task Q3). */
 function convertEffects(sheet: Row, ctx: SheetContext, findings: Finding[]): void {
   if (!Array.isArray(sheet.effects)) return;
@@ -642,6 +677,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     const owner = `character ${sheet.campaign}/${sheet.actor} (${sheet.name})`;
     const ctx: SheetContext = { owner, catalogs: catalogsAfter, files: filesAfter, names, actor: sheet.actor, campaign: rowsDone.get(sheet.campaign)! };
     convertEffects(json, ctx, findings);
+    const granted = addPartyGrants(json, ctx, findings);
     const reported = new Set(findings.filter(finding => finding.status !== 'converted' && finding.status !== 'followed-catalog')
       .map(finding => /"(.*)"/.exec(finding.where)?.[1] ?? ''));
     residualV1(json, ctx, findings, reported);
@@ -653,7 +689,8 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     try {
       const before = observe(sheet.json, catalogsBefore, sheet.name);
       const after = observe(json, catalogsAfter, sheet.name);
-      plan.differences = differences(before, after);
+      // The grants this migration records are expected changes of the effect list, not a verification failure.
+      plan.differences = differences(before, after).filter(line => !granted.some(id => line.includes(`(${id}):`)));
       if (plan.differences.length) {
         // Tell the sheet's own conversion apart from the catalogs': the unchanged sheet against the converted catalogs.
         const catalogOnly = differences(before, observe(sheet.json, catalogsAfter, sheet.name));

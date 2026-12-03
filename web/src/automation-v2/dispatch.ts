@@ -13,7 +13,7 @@ import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue,
 import { automationKind } from './catalog';
 import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
-import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
+import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
@@ -250,6 +250,22 @@ export function applyPeriodResourceResets(c: CharacterSheet, periods: ReadonlySe
     const resources = record.resources ??= {};
     for (const [id, value] of values) resources[id] = value;
   }
+}
+
+/**
+ * Task RD3 (`presentation.spellcastCounter`, v1 `automaticRestUse`): whether the v2 source `automation` of the sheet declares a
+ * Spellcast roll counter that has no use left, so the card's prose Spellcast roll button is blocked. False for a v1 source, a
+ * source without the field or a counter that cannot be read.
+ */
+export function spellcastCounterSpent(c: CharacterSheet, automation: object | undefined): boolean {
+  // Only a source that declares the counter pays for the source lookup (the sheet asks this once per Spellcast button it renders).
+  if (!automation || typeof (automation as { presentation?: { spellcastCounter?: unknown } }).presentation?.spellcastCounter !== 'string') return false;
+  const all = sheetSources(c);
+  const source = all.sources.find(item => item.automation === automation);
+  const counter = source?.automation.presentation?.spellcastCounter;
+  if (!source || counter === undefined) return false;
+  const uses = counterUses(contextFor(c, lazyActor(c, 'self'), { sources: all.sources }, false), source, counter);
+  return uses.ok && uses.used >= uses.max;
 }
 
 const traitValues = (pick:(name: TraitName) => number) =>

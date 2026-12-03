@@ -2773,6 +2773,21 @@ class OnlineSessionServerTest {
      * the live catalogs.
      */
     private static final java.util.Set<String> V1_ENGINE_TESTS = java.util.Set.of(
+            // Task RD3 released Seaborne (session), Fane of the Wilds (resetValue), the Slayer foundation (session, sessionHope), Teleport,
+            // Book of Homet and Book of Vagras (automaticRestUse) as v2. These drive v1-only endpoints (/api/roll-reward, v1 roll triggers,
+            // v1 featureUses on a posted roll). Live v2 counterparts: v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly,
+            // v2FaneGainsATokenOncePerCriticalSpellcastRoll, v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice (Teleport, Homet,
+            // Runic Lock) and v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly.
+            // Task RD3 released the Slayer mastery (Martial Preparation) as v2: these test v1's WarriorAutomation.synchronizeDowntime on the
+            // sheet read and stale legacy grants (the live v2 grant is K4HostTest and the migration test of data-migration.test.ts).
+            "martialPreparationAccessIsPersistedForOfflineCampaignActorsOnSheetRead",
+            "staleLegacyPartyDowntimeActionIsRejectedWhileSourceIsDisabled",
+            "tideFearReactionIsCappedIdempotentAndSessionOnlyAndDedicatedD20KeepsDualityAndRewards",
+            "teleportConsumesLongRestUseOnFailedAndSuccessfulAttemptsIncludingCopiedCards",
+            "faneCriticalRewardAcceptsSageSpellcastsButRejectsOtherRollsAndDuplicateClaims",
+            "hometSpellsTrackOnlySuccessfulRollsSeparately",
+            "runicLockConsumesItsRestUseOnlyOnSuccess",
+            "slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly",
             // Task RD1 released the Warlock class entry (Favor) and Superior Alconite Crystal as v2 (their downtime moves run in the rest
             // dialog). These test v1's /api/roll-reward "favor" value and v1's host expendOn on a posted roll; the live v2 behaviour is
             // v2WarlockFavorRewardIsExclusiveAndClosesTheClaimInOneTransaction and v2SuperiorAlconiteExpendsItsChargeThroughTheAfterRollBatch.
@@ -6139,6 +6154,211 @@ class OnlineSessionServerTest {
                 var refused = automationBatchHttp(cookie, favorBatch("reward-actor", other, 13));
                 assertEquals(400, refused.statusCode(), refused.body());
                 assertEquals(13, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("favor").asInt());
+            }
+        } finally { ws.abort(); }
+    }
+
+    // ---- Task RD3: the live v2 counterparts of the six tests pinned to v1 (Tide, Teleport, Fane, Homet, Runic Lock, Slayer) ----
+
+    /** A posted duality roll of the actor with the given source tags whose dice satisfy {@code wanted} (hope, fear or equal), tried up to 80 times. */
+    private JsonNode rd3Roll(WebSocket ws, Inbox inbox, String actorId, String source, String wanted) throws Exception {
+        for (int i = 0; i < 80; i++) {
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+2\",\"source\":\"" + source + "\",\"actorId\":\""
+                    + actorId + "\",\"contributions\":[{\"label\":\"Hope\",\"expression\":\"1d12\"},{\"label\":\"Fear\",\"expression\":\"1d12\"},"
+                    + "{\"label\":\"Modifier\",\"expression\":\"2\"}]}", true).join();
+            JsonNode candidate = inbox.next("roll");
+            int hope = candidate.path("rolls").path(0).asInt(), fear = candidate.path("rolls").path(1).asInt();
+            if ("any".equals(wanted) || "hope".equals(wanted) && hope > fear || "fear".equals(wanted) && fear > hope || "equal".equals(wanted) && hope == fear)
+                return candidate;
+        }
+        throw new AssertionError("No " + wanted + " roll in 80 tries.");
+    }
+
+    private ObjectNode rd3Batch(String actorId, String rule, String key, String kind, String name, JsonNode roll) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId).put("rule", rule).put("label", name);
+        request.putObject("source").put("key", key).put("name", name);
+        request.putObject("sources").putObject(key).putNull("expected").put("kind", kind).put("name", name);
+        request.putArray("operations");
+        ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+        reference.set("rolls", roll.path("rolls").deepCopy());
+        if (roll.has("total")) reference.set("total", roll.path("total").deepCopy());
+        return request;
+    }
+
+    private void rd3Pool(ObjectNode request, String key, String actorId, String pool, int before, int amount) {
+        ObjectNode change = request.withArray("operations").addObject().put("type", "change");
+        change.putObject("resource").putObject("resource").put("actor", actorId).put("pool", pool);
+        change.put("operation", "gain").put("requested", amount).put("amount", amount).put("before", before).put("after", before + amount);
+    }
+
+    private ObjectNode rd3UseBatch(String actorId, String key, String kind, String name, JsonNode roll, String per) {
+        ObjectNode request = rd3Batch(actorId, "rest-use", key, kind, name, roll);
+        request.withArray("operations").addObject().put("type", "use").put("source", key).put("counter", "source")
+                .put("used", 1).put("max", 1).put("per", per);
+        return request;
+    }
+
+    private void rd3SetInstance(ObjectNode sheet, String list, String name, String instanceId) {
+        for (JsonNode row : sheet.path(list)) if (name.equals(row.path("name").asText())) ((ObjectNode) row).put("instanceId", instanceId);
+    }
+
+    private ObjectNode rd3SlayerClaim(JsonNode roll, int before) {
+        ObjectNode claim = rd3Batch("reward-actor", "hope-reward-pool", "slayer", "feature", "Slayer", roll);
+        claim.withArray("operations").addObject().put("type", "rollReward").put("source", "slayer").put("instead", true);
+        rd3Pool(claim, "slayer", "reward-actor", "slayer-dice", before, 1);
+        return claim;
+    }
+
+    /**
+     * Task RD3: the live v2 Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
+     * Die instead of Hope and closes the claim; unspent dice become Hope (capped) only at a new session, never at a scene end, and are
+     * cleared once (the v1 test slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly pins v1's /api/roll-reward).
+     */
+    @Test
+    void v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Warrior").ownerId(playerId()).build());
+        ObjectNode sheet = warriorSheet("Slayer");
+        for (JsonNode feature : sheet.path("features"))
+            if ("Slayer".equals(feature.path("name").asText())) assertTrue(feature.path("automation").has("rules"), "the live Slayer feature is v2");
+        sheet.put("name", "Warrior");
+        sheet.putObject("proficiency").put("on", 3).put("total", 3).put("slots", 6);
+        rd3SetInstance(sheet, "features", "Slayer", "slayer");
+        sheet.withObject("/resources").put("slayer-dice", 1);
+        sheet.withObject("/hope").put("on", 6);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action,attack", "hope");
+            var response = automationBatchHttp(cookie, rd3SlayerClaim(roll, 1));
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+            assertEquals(2, saved.path("resources").path("slayer-dice").asInt());
+            assertEquals(6, saved.path("hope").path("on").asInt());
+            // One claim per roll: neither the Hope claim nor a second Slayer Die.
+            assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
+            assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, rd3SlayerClaim(roll, 2)).statusCode()));
+            // A reaction roll, a critical and a roll with Fear are refused by the claim's own host checks.
+            for (String[] other : new String[][] {{"reaction,action", "hope"}, {"action", "equal"}, {"action", "fear"}}) {
+                JsonNode refusedRoll = rd3Roll(ws, inbox, "reward-actor", other[0], other[1]);
+                assertTrue(List.of(400, 403).contains(automationBatchHttp(cookie, rd3SlayerClaim(refusedRoll, 2)).statusCode()), other[0] + " " + other[1]);
+            }
+        } finally { ws.abort(); }
+        ObjectNode stored = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(2, stored.path("resources").path("slayer-dice").asInt());
+        stored.withObject("/hope").put("on", 3);
+        store.saveSheet(campaign.getId(), "reward-actor", stored.toString());
+        assertNull(server.endScene());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("slayer-dice").asInt());
+        assertNull(server.newSession());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(0, saved.path("resources").path("slayer-dice").asInt());
+        assertEquals(5, saved.path("hope").path("on").asInt());
+        assertNull(server.newSession());
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+    }
+
+    /** Task RD3: the live v2 Seaborne: Tide is gained on a Fear roll up to the level, and cleared at a new session only. */
+    @Test
+    void v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sailor").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        assertTrue(sheet.path("heritage").get(0).path("automation").has("rules"), "the live Seaborne feature is v2");
+        sheet.put("name", "Sailor");
+        sheet.putObject("proficiency").put("on", 3).put("total", 3).put("slots", 6);
+        rd3SetInstance(sheet, "heritage", "Know the Tide", "tide");
+        sheet.withObject("/resources").put("tide", 2);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        assertNull(server.endScene());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action", "fear");
+            ObjectNode gain = rd3Batch("reward-actor", "trigger-gain", "tide", "heritage", "Know the Tide", roll);
+            rd3Pool(gain, "tide", "reward-actor", "tide", 2, 1);
+            var response = automationBatchHttp(cookie, gain);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+            // The pool holds at most the level (3): a further gain is refused.
+            JsonNode more = rd3Roll(ws, inbox, "reward-actor", "action", "fear");
+            ObjectNode over = rd3Batch("reward-actor", "trigger-gain", "tide", "heritage", "Know the Tide", more);
+            rd3Pool(over, "tide", "reward-actor", "tide", 3, 1);
+            assertTrue(automationBatchHttp(cookie, over).statusCode() >= 400);
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+        } finally { ws.abort(); }
+        assertNull(server.newSession());
+        assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+    }
+
+    /** Task RD3: the live v2 Fane of the Wilds: a critical Sage spellcast gains a token (a claim, once per roll). */
+    @Test
+    void v2FaneGainsATokenOncePerCriticalSpellcastRoll() throws Exception {
+        ObjectNode sheet = sageArcanaSheet("Fane of the Wilds");
+        for (String list : List.of("loadout", "vault")) rd3SetInstance(sheet, list, "Fane of the Wilds", "fane");
+        sheet.withObject("/resources").put("fane", 0);
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sage").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action,spellcast,card:Vicious Entangle", "equal");
+            ObjectNode claim = rd3Batch("reward-actor", "trigger-crit", "fane", "card", "Fane of the Wilds", roll);
+            rd3Pool(claim, "fane", "reward-actor", "fane", 0, 1);
+            var response = automationBatchHttp(cookie, claim);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("fane").asInt());
+            assertTrue(automationBatchHttp(cookie, claim).statusCode() >= 400, "one claim per roll");
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("fane").asInt());
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task RD3: the live v2 Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
+     * the source's counter commits with its roll, is stored with its period, and cannot be spent twice (a stale or exhausted use is
+     * refused). Which rolls spend it is the rule's condition, which the roll card checks (rd3-resets.test.ts against v1's host rule).
+     */
+    @Test
+    void v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Caster").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("loadout");
+        sheet.putArray("vault");
+        for (String id : List.of("teleport", "book-of-homet", "book-of-vagras")) {
+            JsonNode card = java.util.stream.StreamSupport.stream(
+                    MAPPER.readTree(compendiumDir.resolve("domain-cards.json").toFile()).path("entries").spliterator(), false)
+                    .filter(item -> id.equals(item.path("id").asText())).findFirst().orElseThrow();
+            ((ObjectNode) card).put("instanceId", id);
+            sheet.withArray("loadout").add(card.deepCopy());
+        }
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        record Case(String key, String kind, String name, String per) { }
+        try {
+            inbox.next("hello");
+            for (Case spend : List.of(new Case("teleport", "card", "Teleport", "longRest"), new Case("book-of-homet/spell:Pass Through", "spell", "Pass Through", "rest"),
+                    new Case("book-of-vagras/spell:Runic Lock", "spell", "Runic Lock", "rest"))) {
+                JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action,spellcast,card:" + spend.name(), "any");
+                ObjectNode use = rd3UseBatch("reward-actor", spend.key(), spend.kind(), spend.name(), roll, spend.per());
+                var response = automationBatchHttp(cookie, use);
+                assertEquals(200, response.statusCode(), spend.name() + ": " + response.body());
+                JsonNode record = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("automationState").path("sources").path(spend.key());
+                assertEquals(1, record.path("counters").path("source").path("used").asInt(), spend.name());
+                assertEquals(spend.per(), record.path("counters").path("source").path("per").asText(), spend.name());
+                // The same use again (now stale, and exhausted) is refused.
+                ((ObjectNode) use.path("sources").path(spend.key())).set("expected", record);
+                assertEquals(409, automationBatchHttp(cookie, use).statusCode(), spend.name());
+                assertNull(server.endScene());
+                assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("automationState").path("sources")
+                        .path(spend.key()).path("counters").path("source").path("used").asInt(), spend.name() + " survives a scene end");
             }
         } finally { ws.abort(); }
     }
@@ -12112,6 +12332,11 @@ class OnlineSessionServerTest {
                 JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
                 assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
                 assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
+                // Task RD3: session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
+                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule), on both sheets alike.
+                expected.path("pools").fields().forEachRemaining(pool ->
+                        assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
+                assertEquals(expected.path("hope").asInt(), saved.path("hope").path("on").asInt(), event + " Hope of " + actor);
             }
             JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2"));
             ObjectNode counters = MAPPER.createObjectNode();
