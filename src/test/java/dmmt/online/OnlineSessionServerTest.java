@@ -8655,6 +8655,45 @@ class OnlineSessionServerTest {
         assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains("Life Ward from caster consumed")));
     }
 
+    /**
+     * Task RD4: a character last saved before RD4 (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
+     * IDs) while the host's catalog holds the v2 copies: every death move still works, and the sources' uses still count once.
+     */
+    @Test
+    void aSheetSavedBeforeRd4StillTakesEveryDeathMove() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("old").name("Old").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        ((ObjectNode) sheet.path("hp")).put("on", 6);
+        ((ObjectNode) sheet.path("hope")).put("on", 4).put("total", 6);
+        sheet.putArray("effects");
+        for (String field : List.of("features", "heritage", "inventory")) sheet.putArray(field);
+        JsonNode card = null, armor = null;
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("domain-cards.json").toFile()).path("entries"))
+            if ("battle-hardened".equals(entry.path("id").asText())) card = entry;
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("armor.json").toFile()).path("entries"))
+            if ("hallowed-heroplate".equals(entry.path("id").asText())) armor = entry;
+        assertNotNull(card);
+        assertNotNull(armor);
+        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Battle-Hardened").set("automation", card.path("automation").deepCopy()));
+        sheet.set("activeArmor", MAPPER.createObjectNode().put("name", "Hallowed Heroplate").put("score", 7).put("major", 13).put("severe", 35)
+                .set("automation", armor.path("automation").deepCopy()));
+        store.saveSheet(campaign.getId(), "old", sheet.toString());
+        String cookie = cookie();
+        var options = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/death-move/old"))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, options.statusCode(), options.body());
+        assertTrue(options.body().contains("battleHardened"), options.body());
+        diceSeed(0);
+        var avoid = deathMoveHttp(cookie, "old", "battleHardened");
+        assertEquals(200, avoid.statusCode(), avoid.body());
+        ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "old"));
+        ((ObjectNode) saved.path("hp")).put("on", 6);
+        assertEquals(200, saveDeathSheet(cookie, "old", saved).statusCode());
+        assertEquals(400, deathMoveHttp(cookie, "old", "battleHardened").statusCode());
+        var blaze = deathMoveHttp(cookie, "old", "avoid");
+        assertEquals(200, blaze.statusCode(), blaze.body());
+    }
+
     /** Task RD4: the uses a v2 death-move source has spent (its saved {@code source} counter), by its row's instance. */
     private static int v2Uses(JsonNode sheet, JsonNode row) {
         assertFalse(row.path("instanceId").asText().isEmpty(), row.path("name").asText() + " has an instance");

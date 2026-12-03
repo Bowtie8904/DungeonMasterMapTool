@@ -2213,10 +2213,15 @@ public final class OnlineSessionServer {
     }
 
     private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
+        return deathSources(sheet, new ArrayList<>());
+    }
+
+    /** Task RD4: the death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
+    private List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
         if (catalogs != null) catalogs.requireReadable();
-        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation);
+        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
         JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
         if (copycat != null && copycat.path("borrowedCard").isObject()) {
             String name = copycat.path("borrowedCard").path("card").path("name").asText();
@@ -2224,9 +2229,10 @@ public final class OnlineSessionServer {
             // Task RD4: a borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
             String instance = copycat.path("instanceId").asText("");
             DeathMoves.Source borrowed = DeathMoves.source(key, name, featureSource(sheet, key).path("automation"), copycat, "domain-cards",
-                    instance.isEmpty() ? "" : instance + "/borrowed", "borrowed");
+                    instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
             if (borrowed != null) sources.add(borrowed);
         }
+        for (String problem : problems) LOG.warning("Death moves: " + problem);
         return sources;
     }
 
@@ -2238,6 +2244,10 @@ public final class OnlineSessionServer {
      * wins over a stored v1 copy as any catalog copy does ({@link DeathMoves#source}; an invalid v2 copy is refused).
      */
     static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName) {
+        return deathSources(sheet, catalogByName, new ArrayList<>());
+    }
+
+    static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName, List<String> problems) {
         List<DeathMoves.Source> sources = new ArrayList<>();
         for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
             JsonNode values = sheet.path(field);
@@ -2254,7 +2264,7 @@ public final class OnlineSessionServer {
                         : "inventory".equals(field) ? "item" : "heritage".equals(field) ? "heritage" : "feature";
                 DeathMoves.Source source = DeathMoves.source(kind + ":" + name, name,
                         catalogByName == null ? entry.path("automation") : catalogByName.apply(name), entry, category,
-                        entry.path("instanceId").asText(""), sourceKind);
+                        entry.path("instanceId").asText(""), sourceKind, problems);
                 if (source != null) sources.add(source);
             }
         }
@@ -2267,7 +2277,9 @@ public final class OnlineSessionServer {
         try {
             Campaign.Actor actor = ownedActor(playerId, ctx.pathParam("id"));
             ObjectNode sheet = storedSheet(actor.getId());
-            json(ctx, 200, DeathMoves.options(sheet, deathSources(sheet)));
+            List<String> problems = new ArrayList<>();
+            List<DeathMoves.Source> sources = deathSources(sheet, problems);
+            json(ctx, 200, DeathMoves.options(sheet, sources, problems));
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
         } catch (IOException e) {

@@ -39,14 +39,22 @@ final class DeathMoves {
     /**
      * Task RD4: the death-move source of a row, read from its automation copy: v1's {@code automation.deathMove}, or a v2 source's
      * death-move declaration ({@code deathMove {kind, moves?, bonus?, counter?}} in an unconditional passive rule), or null. A v2 copy
-     * that does not validate is refused visibly (the host cannot mirror it). {@code instance} and {@code sourceKind} identify the
-     * source's saved automation state for its counter.
+     * the host cannot validate is left out (death is never blocked by one source): its problem is added to {@code problems}, which
+     * the death-move options show. {@code instance} and {@code sourceKind} identify the source's saved automation state for its
+     * counter; a row without an instance ID (a sheet saved before it had one) keeps its use in v1's {@code usage}.
      */
-    static Source source(String key, String name, JsonNode copy, JsonNode entry, String category, String instance, String sourceKind) {
+    static Source source(String key, String name, JsonNode copy, JsonNode entry, String category, String instance, String sourceKind,
+                         List<String> problems) {
         SourceAutomation automation = SourceAutomation.of(copy);
         if (automation.isV1()) return automation.v1().path("deathMove").isObject() ? new Source(key, name, automation.v1(), entry) : null;
         if (!automation.isV2() || !declaresDeathMove(automation.raw())) return null;
-        SourceAutomation.V2 v2 = automation.v2(category, name);
+        SourceAutomation.V2 v2;
+        try {
+            v2 = automation.v2(category, name);
+        } catch (IllegalArgumentException e) {
+            problems.add(name + " is left out of the death moves: " + e.getMessage());
+            return null;
+        }
         for (SourceAutomation.Rule rule : v2.rules("passive")) {
             if (rule.condition() != null) continue;
             for (JsonNode step : rule.steps()) {
@@ -61,10 +69,13 @@ final class DeathMoves {
                     for (SourceAutomation.Declaration declaration : v2.declarations().counters())
                         if (declaration.id().equals(id)) {
                             JsonNode declared = declaration.step().node();
-                            counter = new Counter(instance, sourceKind, name, id, declared.path("max").asInt(), declared.path("per").asText());
+                            counter = new Counter(instance == null ? "" : instance, sourceKind, name, id,
+                                    declared.path("max").asInt(), declared.path("per").asText());
                         }
-                    if (counter == null || instance == null || instance.isEmpty())
-                        throw new IllegalArgumentException("The death move of " + name + " has no saved use counter. Save the sheet and try again.");
+                    if (counter == null) {
+                        problems.add(name + " is left out of the death moves: its use counter \"" + id + "\" is not declared.");
+                        return null;
+                    }
                 }
                 return new Source(key, name, shaped, entry, counter);
             }
@@ -89,6 +100,7 @@ final class DeathMoves {
      */
     private static int used(JsonNode sheet, Source source) {
         Counter counter = source.counter();
+        if (counter.instance().isEmpty()) return sheet.path("usage").path(source.key()).path("used").asInt(0);
         JsonNode record = sheet.path("automationState").path("sources").path(counter.instance());
         if (record.isObject() && !record.path("legacy").asBoolean(false))
             return record.path("counters").path(counter.id()).path("used").asInt(0);
@@ -102,6 +114,11 @@ final class DeathMoves {
     private static void spend(ObjectNode sheet, Source source) {
         Counter counter = source.counter();
         int used = used(sheet, source);
+        if (counter.instance().isEmpty()) {
+            // A row without an instance ID keeps its use where v1 kept it; the browser seeds the v2 record from it once it assigns one.
+            sheet.withObject("/usage").putObject(source.key()).put("used", used + 1).put("per", counter.per());
+            return;
+        }
         JsonNode state = sheet.path("automationState");
         if (state.isObject() && state.path("version").asInt(-1) != 1)
             throw new IllegalArgumentException("The character has no supported automation state. Save the sheet and try again.");
@@ -167,6 +184,16 @@ final class DeathMoves {
             if (reason != null) bonus.put("disabled", reason);
         }
         result.put("undying", sources.stream().anyMatch(s -> "undying".equals(s.kind())));
+        return result;
+    }
+
+    /** Task RD4: the options, with the sources left out of them ({@link #source}) as notes the death-move dialog shows. */
+    static ObjectNode options(ObjectNode sheet, List<Source> sources, List<String> problems) {
+        ObjectNode result = options(sheet, sources);
+        if (!problems.isEmpty()) {
+            ArrayNode notes = result.putArray("problems");
+            problems.forEach(notes::add);
+        }
         return result;
     }
 

@@ -438,3 +438,19 @@ describe('RD4 batches for the host (read by AutomationBatchRD4Test)', () => {
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));
   });
 });
+
+describe('RD4 Life Ward borrowed by Copycat (the generic borrowed-card path, task J3)', () => {
+  it('keeps its targeted action, the ward\'s declaration and stacking, and validates as a card', async () => {
+    const { prepareBorrowedCard } = await import('./copycat');
+    const { validateCatalog } = await import('../automation-v2/validate');
+    const borrowed = prepareBorrowedCard(liveEntry('domain-cards', 'life-ward') as never);
+    const automation = borrowed.automation as unknown as Automation;
+    expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', label: 'Fixture',
+      entries: [{ id: 'copied', name: 'Life Ward', automation }] })).not.toThrow();
+    const rule = automation.rules.find(item => item.id === 'action-use')!;
+    expect(rule.steps.map(step => step.type)).toEqual(['spend', 'selectTargets', 'forEach']);
+    const ward = JSON.stringify(rule);
+    expect(ward).toContain('"stacking":"replaceSourceEverywhere"');
+    expect(ward).toContain('{"type":"deathMove","kind":"lifeWard"}');
+  });
+});

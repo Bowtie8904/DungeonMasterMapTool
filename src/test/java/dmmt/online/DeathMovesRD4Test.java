@@ -178,15 +178,43 @@ class DeathMovesRD4Test {
         assertEquals("No uses remaining until your next long rest.", take(saved, request("battleHardened"), 2).error());
     }
 
+    /** A v2 copy the host cannot validate leaves out only that source, with a note; every other move stays available. */
     @Test
-    void aV2CopyTheHostCannotValidateIsRefusedVisibly() throws Exception {
+    void aV2CopyTheHostCannotValidateIsLeftOutWithANoteAndNeverBlocksDeath() throws Exception {
         ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
         for (JsonNode rule : v2.path("loadout").path(0).path("automation").path("rules"))
             for (JsonNode step : rule.path("steps"))
                 if ("deathMove".equals(step.path("type").asText()) && step.has("kind")) ((ObjectNode) step).put("kind", "lifeWard");
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> sources(v2));
-        assertTrue(error.getMessage().contains("Battle-Hardened"), error.getMessage());
-        assertTrue(error.getMessage().contains("lifeWard death move is declared by an effect"), error.getMessage());
+        List<String> problems = new java.util.ArrayList<>();
+        List<DeathMoves.Source> sources = OnlineSessionServer.deathSources(v2, null, problems);
+        assertEquals(8, sources.size());
+        assertTrue(sources.stream().noneMatch(source -> source.name().equals("Battle-Hardened")));
+        assertEquals(1, problems.size());
+        assertTrue(problems.get(0).contains("Battle-Hardened"), problems.get(0));
+        assertTrue(problems.get(0).contains("lifeWard death move is declared by an effect"), problems.get(0));
+        JsonNode options = DeathMoves.options(v2, sources, problems);
+        assertEquals(problems.get(0), options.path("problems").path(0).asText());
+        assertEquals("This death move is not available on the character.", take(v2.deepCopy(), request("battleHardened"), 1).error());
+        assertEquals(null, take(v2, request("avoid"), 1).error());
+    }
+
+    /**
+     * A row saved before it had an instance ID (a pre-RD4 sheet whose row the host now reads as the v2 catalog copy) keeps its use in
+     * v1's usage: Battle-Hardened and Blessed still work, once, and never block the other moves.
+     */
+    @Test
+    void aRowWithoutAnInstanceIdKeepsItsUseInV1Usage() throws Exception {
+        ObjectNode v2 = sheet(Path.of("dmmap-daggerheart"));
+        for (JsonNode row : v2.path("loadout")) ((ObjectNode) row).remove("instanceId");
+        ((ObjectNode) v2.path("activeArmor")).remove("instanceId");
+        assertEquals(9, sources(v2).size());
+        assertEquals(null, take(v2, request("battleHardened"), 1).error());
+        assertEquals(1, v2.path("usage").path("card:Battle-Hardened").path("used").asInt());
+        assertFalse(v2.has("automationState"));
+        ((ObjectNode) v2.path("hp")).put("on", 6);
+        assertEquals("No uses remaining until your next long rest.", take(v2, request("battleHardened"), 2).error());
+        assertEquals(null, take(v2, request("risk").put("blessedHope", 1), 3).error());
+        assertEquals(1, v2.path("usage").path("armor:Hallowed Heroplate").path("used").asInt());
     }
 
     @Test

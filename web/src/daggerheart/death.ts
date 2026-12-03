@@ -7,6 +7,8 @@ export interface DeathOptions {
   options: Array<{ move: string; label: string; key?: string; disabled?: string }>;
   bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string }>;
   undying: boolean;
+  /** Task RD4: sources the host left out of the death moves (it cannot use their automation), shown as notes. */
+  problems?: string[];
 }
 
 export function recoverableHp(c: CharacterSheet): number {
