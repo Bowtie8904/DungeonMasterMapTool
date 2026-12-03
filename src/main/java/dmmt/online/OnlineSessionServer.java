@@ -2135,12 +2135,37 @@ public final class OnlineSessionServer {
             // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
             if (!LinkedActors.hasCharacter(sheet)) return null;
             ObjectNode copy = LinkedActors.snapshot(actor.getId(), actor.getName(), sheet);
-            // Task Z5: the character's spent limited uses (restoreUse), as v1 Invigoration's listing named them.
+            // Task Z5: the character's spent limited uses (restoreUse), as v1 Invigoration's listing named them. They go only to the
+            // character's own player and to players of a character that can restore a use (linkedActorsMessage).
             copy.set("spentUses", linkedSpentUses(sheet));
+            if (holdsRestoreUse(sheet)) linkedRestorers.add(actor.getId());
+            else linkedRestorers.remove(actor.getId());
             return copy;
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** Task Z5: the party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses). */
+    private final Set<String> linkedRestorers = new java.util.HashSet<>();
+
+    /**
+     * Task Z5: whether a sheet holds a source that declares a {@code restoreUse} step: in its own automation, or in the catalog
+     * automation of one of its domain cards (a stored sheet may keep a catalog card's automation as a reference).
+     */
+    private boolean holdsRestoreUse(JsonNode sheet) {
+        if (sheet.toString().contains("\"restoreUse\"")) return true;
+        for (String field : List.of("loadout", "vault"))
+            for (JsonNode card : sheet.path(field)) {
+                String name = card.path("name").asText("");
+                if (name.isBlank()) continue;
+                try {
+                    if (catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
+                } catch (IllegalArgumentException e) {
+                    // An unreadable catalog grants nothing here.
+                }
+            }
+        return false;
     }
 
     /** Task Z5: the most spent limited uses a host-linked copy lists. */
@@ -2178,6 +2203,7 @@ public final class OnlineSessionServer {
     private Map<String, ObjectNode> linkedCopies() {
         if (!campaign.getId().equals(linkedCampaignId)) {
             linkedCopies.clear();
+            linkedRestorers.clear();
             // A copy of the actor list: the desktop host edits the campaign's actors on its own thread.
             for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new)) {
                 ObjectNode copy = linkedActor(actor, null);
@@ -2200,17 +2226,38 @@ public final class OnlineSessionServer {
         }
         Map<String, ObjectNode> copies = linkedCopies();
         ObjectNode copy = linkedActor(actor, saved);
-        if (copy == null) copies.remove(actor.getId());
-        else copies.put(actor.getId(), copy);
-        String message = linkedActorsMessage();
-        for (Client client : clients.values()) sendLatestTo(client.ctx, LINKED_ACTORS_KEY, message);
+        if (copy == null) {
+            copies.remove(actor.getId());
+            linkedRestorers.remove(actor.getId());
+        } else copies.put(actor.getId(), copy);
+        Map<String, String> messages = new java.util.HashMap<>();
+        for (Client client : clients.values())
+            sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
     }
 
     private static final String LINKED_ACTORS_KEY = "linkedActors";
 
-    /** Task K7: the full set of host-linked copies (on joining and after each sheet change). */
-    private String linkedActorsMessage() {
-        return LinkedActors.message(List.copyOf(linkedCopies().values()), List.of(), true).toString();
+    /**
+     * Task K7: the full set of host-linked copies (on joining and after each sheet change) for the player {@code playerId}. Task Z5: a
+     * copy's spent uses are kept for the character's own player and, when the player has a character that can restore a use
+     * ({@code restoreUse}), for every copy; otherwise they are left out.
+     */
+    private String linkedActorsMessage(String playerId) {
+        Map<String, ObjectNode> copies = linkedCopies();
+        Set<String> own = new java.util.HashSet<>();
+        for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new))
+            if (playerId != null && playerId.equals(actor.getOwnerId())) own.add(actor.getId());
+        boolean restorer = own.stream().anyMatch(linkedRestorers::contains);
+        List<ObjectNode> list = new ArrayList<>();
+        copies.forEach((id, copy) -> {
+            if (restorer || own.contains(id) || !copy.has("spentUses")) list.add(copy);
+            else {
+                ObjectNode hidden = copy.deepCopy();
+                hidden.remove("spentUses");
+                list.add(hidden);
+            }
+        });
+        return LinkedActors.message(list, List.of(), true).toString();
     }
 
     private void validateDeathSave(ObjectNode saved, ObjectNode previous) {
@@ -8166,7 +8213,7 @@ public final class OnlineSessionServer {
             hello.put("sheetActionRebase", true);
             hello.put("handouts", true);
             sendTo(ctx, hello.toString());
-            sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage());
+            sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
             sendHandouts(handouts(), client);
             if (audioJson != null) {
                 sendTo(ctx, audioJson);

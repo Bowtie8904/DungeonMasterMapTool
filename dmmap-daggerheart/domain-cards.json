@@ -9875,7 +9875,6 @@
          "expr": "results.amount"
         },
         "sides": 6,
-        "spent": "Hope",
         "consequence": "Selected {amount} hope. If any die shows 6, restore one spent limited feature use.",
         "values": {
          "amount": {

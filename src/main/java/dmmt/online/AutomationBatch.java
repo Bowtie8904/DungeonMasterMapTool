@@ -624,6 +624,8 @@ final class AutomationBatch {
                     int used = boundedInt(op.path("used"), "spent uses", 1, 1000000, actorId);
                     text(op.path("name"), "limited use name", 0, 1000);
                     if (op.has("actorName")) text(op.path("actorName"), "character name", 0, 1000);
+                    // A DM-managed effect's uses are never listed, so a restore of one is refused.
+                    if (SplendorActions.dmManagedUse(target, use)) reject(403, "That limited feature use cannot be restored.", actorId);
                     if (SplendorActions.spentUses(target, use) != used)
                         reject(409, "That limited feature use changed while this workflow was running. Reopen it and try again.", actorId);
                     try {

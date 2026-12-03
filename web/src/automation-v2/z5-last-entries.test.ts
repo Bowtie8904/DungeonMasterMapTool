@@ -12,6 +12,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
+import { rollContext, V2_PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
 import { convertV1Automation } from './convert-v1';
@@ -102,7 +103,7 @@ describe('Z5 conversion', () => {
     expect(named({ actions: [{ ...action, resourceRoll: { ...action.resourceRoll, sides: 8 } }], conditionalRollTriggers: [reader] })).toThrow(/as d6/);
     const rule = named({ actions: [action], conditionalRollTriggers: [reader] })().rules.find(item => item.id === 'action-roll')!;
     expect(rule.steps.find(step => step.type === 'requestChatRoll')).toEqual({ type: 'requestChatRoll', label: 'Roll', count: { expr: 'results.amount' },
-      sides: 6, spent: 'Hope', consequence: 'Selected {amount} hope.', values: { amount: { expr: 'results.amount' } }, action: 'roll' });
+      sides: 6, consequence: 'Selected {amount} hope.', values: { amount: { expr: 'results.amount' } }, action: 'roll' });
   });
 });
 
@@ -209,6 +210,13 @@ describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)
     expect(actionReport(sheetContext(c, { sources }), src, rule, result, { actor: c.name }).lines).toEqual(['Ally: restored one use of Second Wind']);
     const request = buildBatch(before, result, { actor: 'self', actors: { self: CASTER, [ALLY]: ALLY }, source: src, sources, rule: 'trigger-restore-use' });
     expect(request.operations).toEqual([{ type: 'restoreUse', source: src.key, holder: ALLY, key: 'v2:card-9/source', used: 1, name: 'Second Wind', actorName: 'Ally' }]);
+  });
+
+  it('its v2 plain roll is no v1 Invigoration roll context, while v1\'s host roll of the same tag still is', () => {
+    const roll = (source: string) => ({ id: 1, ts: 1, from: 'P', fromId: 'p', actorId: 'pc-1', expression: '0+2d6', rolls: [6, 2], total: 8,
+      kind: 'dice', source }) as never;
+    expect(rollContext(roll('featureAction:card:Invigoration:restore'))).toMatchObject({ kind: 'damage', dice: [6, 2] });
+    expect(rollContext(roll(`featureAction:card:Invigoration:restore,${V2_PLAIN_ROLL_TAG}`))).toBeNull();
   });
 
   it('fails with v1\'s message when no character has a spent use', async () => {

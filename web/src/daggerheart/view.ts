@@ -31,7 +31,7 @@ import { dmEffectModifierTags, dmEffectUses } from './dm-effects';
 import { characterFeatureGroups } from './feature-groups';
 import { isManualOverride, removeManualOverride, setManualStat } from './engine';
 import { weaponAttackBlocker, weaponDamageRules, weaponProfiles, weaponWithProfile } from './engine';
-import { rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
+import { rerollRequestFor, V2_PLAIN_ROLL_TAG, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
 import type { Step as V2Step } from '../automation-v2/schema';
 import { useConsumableUnit, withSelectedAmount } from './engine';
 import { resourceGroupRoom, summonCircles, summonEntities, summonLimits, summonProblem } from './engine';
@@ -704,7 +704,10 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    const post = () => sendRoll(actionTag.join(','), undefined, rollSource, undefined, { tags: actionTag, ...(rollSource && { rollSource }) })({
+    // Task Z5: a roll tagged for a feature action is marked as a v2 plain roll, which v1's card-named roll contexts
+    // (rollbuttons.ts rollContext) leave alone.
+    const plainTags = actionTag.length ? [...actionTag, V2_PLAIN_ROLL_TAG] : actionTag;
+    const post = () => sendRoll(plainTags.join(','), undefined, rollSource, undefined, { tags: plainTags, ...(rollSource && { rollSource }) })({
       label: request.label.slice(0, 80), expression: `${base}+${dice}`, ...consequence,
       contributions: [...(request.base ? [{ label: request.base.label, expression: String(base) }] : []),
         { label: `${sourceLabel ?? rollSource?.name ?? request.label} ${dice}`.slice(0, 120), expression: dice }],

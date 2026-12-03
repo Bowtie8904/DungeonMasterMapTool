@@ -2718,6 +2718,79 @@ class OnlineSessionServerTest {
     }
 
     /**
+     * Task Z5, the interim before the one-time migration: a zone v1's host started (its caster's marker, the rising Protection value in
+     * the pool `protection`, the allies' v1 zone effects) keeps v1's meaning after the catalog's Zone of Protection became v2. The ally's
+     * damage reduces by the stored value and raises it on the caster (never read as remaining steps), and at 6 the zone ends on every
+     * sheet, as v1's did; a v2 cast replaces the v1 marker by name, which ends the v1 zone visibly (its effects are removed).
+     */
+    @Test
+    void anActiveV1ZoneKeepsV1sRisingValueBesideTheLiveV2CardUntilItEndsOrIsRecast() throws Exception {
+        String ally = allyCookie("zone-player");
+        campaign.getActors().add(Campaign.Actor.builder().id("zoner").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("protected").name("Ally").ownerId("zone-player").build());
+        ObjectNode caster = bloodSheet("zone-of-protection");
+        ObjectNode card = (ObjectNode) caster.path("loadout").path(0);
+        assertTrue(card.path("automation").has("rules"), "the live Zone of Protection ships as v2");
+        card.put("instanceId", "zone-card");
+        caster.putObject("resources").put("protection", 5);
+        caster.withArray("effects").addObject().put("id", "zone-act").put("name", "Zone of Protection source").put("kind", "buff")
+                .put("until", "longRest").put("sourceKey", "card:Zone of Protection").put("protectionZoneSource", true);
+        store.saveSheet(campaign.getId(), "zoner", caster.toString());
+        ObjectNode recipient = bloodSheet();
+        recipient.putObject("armorTrack").put("on", 0).put("slots", 3);
+        recipient.withArray("effects").add(SplendorActions.zoneEffect(recipient, "zoner", "zone-act", 5));
+        store.saveSheet(campaign.getId(), "protected", recipient.toString());
+        for (int value = 5; value <= 6; value++) {
+            ObjectNode before = (ObjectNode) savedSheet("protected");
+            JsonNode effect = before.path("effects").path(0);
+            assertEquals(value, effect.path("mitigation").path(0).path("reduce").asInt());
+            ObjectNode body = MAPPER.createObjectNode().put("actorId", "protected");
+            ObjectNode damage = body.putObject("incomingDamage").put("report", "Protected damage");
+            damage.set("sheet", before.deepCopy());
+            ObjectNode input = damage.putObject("input").put("damage", 12).put("type", "physical").put("armor", false);
+            String key = "effect:" + effect.path("id").asText();
+            input.putArray("selected").add(key + "/protection");
+            damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 0).put("final", 0)
+                    .putArray("applied").addObject().put("key", key).put("id", "protection");
+            var response = featureHttp(ally, body);
+            assertEquals(200, response.statusCode(), response.body());
+            if (value < 6) assertEquals(value + 1, savedSheet("zoner").path("resources").path("protection").asInt());
+        }
+        assertTrue(savedSheet("protected").path("effects").isEmpty());
+        assertEquals(0, savedSheet("zoner").path("resources").path("protection").asInt());
+        assertTrue(savedSheet("zoner").path("effects").isEmpty());
+        // Another v1 zone, then a v2 cast: its marker replaces v1's by name and the v1 zone's effects end.
+        ObjectNode again = (ObjectNode) savedSheet("zoner");
+        again.putObject("resources").put("protection", 2);
+        again.withArray("effects").addObject().put("id", "zone-act-2").put("name", "Zone of Protection source").put("kind", "buff")
+                .put("until", "longRest").put("sourceKey", "card:Zone of Protection").put("protectionZoneSource", true);
+        store.saveSheet(campaign.getId(), "zoner", again.toString());
+        ObjectNode held = (ObjectNode) savedSheet("protected");
+        held.withArray("effects").add(SplendorActions.zoneEffect(held, "zoner", "zone-act-2", 2));
+        store.saveSheet(campaign.getId(), "protected", held.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            JsonNode roll = splendorRoll(ws, inbox, "zoner", "Zone of Protection", "2d12+30");
+            ObjectNode cast = k8Batch("zoner", "zone-card", "Zone of Protection", "card", "trigger-activate", roll);
+            inviting(cast, "Zone of Protection", "zone-card", "trigger-activate");
+            sourceUse(cast, "zone-card", "longRest");
+            ObjectNode steps = cast.withArray("operations").addObject().put("type", "change");
+            steps.putObject("resource").putObject("resource").put("actor", "zoner").put("pool", "protection");
+            steps.put("operation", "set").put("requested", 6).put("amount", 6).put("before", 2).put("after", 6);
+            cast.withArray("operations").addObject().put("type", "removeEffect").put("holder", "zoner").put("id", "zone-act-2")
+                    .put("key", "Zone of Protection source").put("reason", "replaced");
+            cast.withArray("operations").addObject().put("type", "applyEffect").put("holder", "zoner").put("id", "zone-marker")
+                    .put("source", "zone-card").<ObjectNode>set("effect", appliedEffect(card, "trigger-activate").deepCopy()).putObject("params");
+            var response = automationBatchHttp(cookie, cast);
+            assertEquals(200, response.statusCode(), response.body());
+            assertTrue(savedSheet("protected").path("effects").isEmpty(), "the v1 zone ended with its marker");
+            assertEquals(6, savedSheet("zoner").path("resources").path("protection").asInt());
+        } finally { ws.abort(); }
+    }
+
+    /**
      * Task Z5: the live Invigoration is v2 (the v1 tests above drive v1's feature endpoint and are pinned to the v1 catalog). The host
      * lists each character's spent limited uses in its host-linked copy (a DM-managed effect's use left out); after the card's Hope dice
      * roll the trigger's batch restores one use of another character through that listing, refuses a use no longer spent as listed
@@ -2747,6 +2820,16 @@ class OnlineSessionServerTest {
         curse.putObject("counters").putObject("dm").put("used", 1).put("per", "session");
         store.saveSheet(campaign.getId(), "limited", target.toString());
         String restoreKey = "v2:" + key + "/source";
+        // The limited character belongs to another player; a third player has no character that can restore a use.
+        allyCookie("limited-player");
+        campaign.actor("limited").setOwnerId("limited-player");
+        String bystander = allyCookie("bystander");
+        Inbox seen = new Inbox();
+        WebSocket watcher = connect(bystander, seen);
+        try {
+            for (JsonNode copy : seen.next("linkedActors").path("actors"))
+                assertFalse(copy.has("spentUses"), "a player without a restoring character sees no spent uses: " + copy);
+        } finally { watcher.abort(); }
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -2772,6 +2855,9 @@ class OnlineSessionServerTest {
                 return request;
             };
             assertEquals(409, automationBatchHttp(cookie, restore.apply(2)).statusCode());
+            ObjectNode secret = restore.apply(1);
+            ((ObjectNode) secret.withArray("operations").get(0)).put("key", "v2:effect:curse/dm");
+            assertEquals(403, automationBatchHttp(cookie, secret).statusCode());
             ObjectNode undeclared = restore.apply(1);
             undeclared.put("rule", "action-restore").remove("roll");
             assertEquals(403, automationBatchHttp(cookie, undeclared).statusCode());

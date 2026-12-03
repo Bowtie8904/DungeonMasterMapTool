@@ -5797,7 +5797,7 @@ class SourceConverter {
           if (added.trim()) line += ` ${added}`;
         }
         rule.steps.push(amount, { type: 'requestChatRoll', label, count: formula('results.amount'), sides,
-          spent: resource === 'stress' ? 'Stress' : 'Hope', consequence: line.slice(0, 1000), values: { amount: formula('results.amount') }, action });
+          consequence: line.slice(0, 1000), values: { amount: formula('results.amount') }, action });
         return { amount: resource };
       }
       rule.steps.push(amount,

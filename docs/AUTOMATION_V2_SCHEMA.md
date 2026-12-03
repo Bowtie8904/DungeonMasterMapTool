@@ -4912,12 +4912,15 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
   spent limited use.". The listing is the new `spentUses` of a host-linked copy (`LinkedActors`, `linkedSpentUses`): v1's Splendor
   listing (`splendorLimitedFeature`) of every v1 `usage` entry and v2 counter of a rest, scene or session period, keyed as v1 keyed
   them (`v2:<source>/<counter>` for a counter), with the source's name, the uses spent and their maximum, without the text (at most
-  200; a DM-managed effect's use is never listed, so its name stays private). The sheet's own uses are read from its own copy
+  200; a DM-managed effect's use is never listed, so its name stays private). A copy's `spentUses` go only to the character's own
+  player and to players of a character holding a source with a `restoreUse` step (`linkedActorsMessage(player)`,
+  `holdsRestoreUse`: its own automation or a domain card's catalog automation); every other player's copy leaves them out. Only
+  the changed character's copy is rebuilt on a change, as before. The sheet's own uses are read from its own copy
   (`v2SelfUses` -> `V2SheetOptions.selfUses` -> `sheetContext({selfUses})`); `ActorSnapshot.spentUses` is not readable by
   expressions. The batch (`AutomationBatch`, operation `restoreUse`) loads the holder's saved sheet (`automationBatchTargetIds`; 403
   for a disabled or sheetless character), accepts the operation only from a rule of the run's source that declares the step (403),
   never in a claim (400), and refuses it when the live sheet no longer shows the listed uses spent (409, "That limited feature use
-  changed while this workflow was running"); it then lowers that use by one (`SplendorActions.restore`, v1's restore). The report
+  changed while this workflow was running") and a use of a DM-managed effect (403); it then lowers that use by one (`SplendorActions.restore`, v1's restore). The report
   line is "<character>: restored one use of <feature>".
 - *`presentation.explicitReport` on after-roll rules* (TS and Java validators, message "explicitReport must be true and only applies
   to action and after-roll rules"): an after-roll rule may report only its own `report` lines, as an action rule may.
@@ -4931,8 +4934,9 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
 - A host-owned action's untyped `resourceRoll` whose faces a roll trigger of the same card reads (`on:
   "featureAction:card:<this card>:<action id>"` with `containsDie`; `sides` must be 6 and `bonusPerDie` absent, as v1 rolled
   `<amount>d6` alone): v1's host rolled that roll as plain dice by the card's name; v2 asks the amount (1 to the Hope held), posts
-  `requestChatRoll {count: results.amount, sides: 6, spent: "Hope", action}` (no damage; tagged
-  `featureAction:<card>:<action>`, which the trigger selects) with v1's card lines "Selected N hope. <report text>" as its
+  `requestChatRoll {count: results.amount, sides: 6, action}` (a plain roll without `spent` or damage: tagged only
+  `featureAction:<card>:<action>`, which the trigger selects, plus `v2plain`, so v1's card-named roll context of Invigoration in
+  rollbuttons.ts (`rollContext`, which treats v1's host roll as damage dice) leaves it alone) with v1's card lines "Selected N hope. <report text>" as its
   `consequence`, and pays the amount. A typed one, or one no trigger of the card reads, still rejects (`v1-unsupported`; v1 rolled
   it as damage for every other card). No catalog entry has another.
 - `splendorAction: "zone"` (after the card's own Spellcast success, as v1's host checked): the source's use, then `change set` of
@@ -4959,9 +4963,16 @@ when the live Reservoir Plate's rule gained Hope. It now also exempts an active 
 dialog row reads the same value v1 showed. A zone use is committed with the damage's sheet save (the holder's mirror drop, settled
 on the caster's pool) where v1's host advanced the value in the damage's own transaction; two allies applying the zone from the same
 stale value can both reduce by it (v1 refused the second, "Protection changed. Reopen incoming damage."), and a drop the caster's
-pool no longer holds is refused. The caster's marker is removed by the last step (and by the long rest), as v1 removed it. A v1
-zone active during the one-time data migration keeps running on v1's host path (its effects are v1 instances); its caster's pool then
-reads as steps until the next cast. Invigoration lists only characters with a host-linked copy (the caster's own uses from its copy),
+pool no longer holds is refused. The caster's marker is removed by the last step (and by the long rest), as v1 removed it.
+
+**A v1 zone across the change.** Until the one-time data migration runs, a zone v1's host started keeps v1's meaning beside the v2
+card: its caster holds v1's marker (`protectionZoneSource`, no key) and the rising value, the allies hold v1 zone effects
+(`protectionZone`), and v1's host path still advances, reconciles and ends them (the v2 card reads none of them); a v2 cast replaces
+v1's marker by name, which ends the v1 zone and its effects visibly. The migration (`endProtectionZones` in data-migration.ts) ends
+an active v1 zone instead of letting the v2 card read its value as remaining steps: it removes the caster's v1 marker and every v1
+zone effect and sets the pool to 0, each reported as a finding, and the verification accepts exactly those changes.
+
+Invigoration lists only characters with a host-linked copy (the caster's own uses from its copy),
 without the features' text; offline it has nothing to restore (v1 required the host too). Its restore report line follows the v2
 runtime ("Ally: restored one use of Second Wind" for v1's "Ally: restored one use of Second Wind."), titled by the trigger's label.
 
@@ -4973,8 +4984,11 @@ sixth, Invigoration's Hope roll (amount, Hope paid, plain d6 dice, v1's card lin
 `OnlineSessionServerTest.liveV2ZoneOfProtectionClaimsSpendTheCastersStepsAndEndAfterSixUses` runs the live zone through the server
 (cast batch with a posted roll, the recorded marker, claims by an ally and the caster, six damage saves settled on the caster's pool,
 the end of every zone and the marker, the spent use), `liveV2InvigorationRestoresAnAlliesSpentUseListedInItsHostLinkedCopy` the
-live restore (the copy's listing without the DM-managed effect, 409 stale, 403 undeclared, 200, 409 replay) and
-`restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1` the rest check with the v1 and live armor. The v1 host tests of Invigoration's
+live restore (a bystander's copies without spent uses, the restorer's listing without the DM-managed effect, 409 stale, 403 a
+DM-managed use, 403 undeclared, 200, 409 replay), `anActiveV1ZoneKeepsV1sRisingValueBesideTheLiveV2CardUntilItEndsOrIsRecast` the
+interim before the migration (v1's rising value through its end, and a v2 cast ending a v1 zone),
+`restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1` the rest check with the v1 and live armor, and data-migration.test.ts (an active
+v1 Zone of Protection) the migration's end of a zone on the caster's and an ally's sheets. The v1 host tests of Invigoration's
 live-counter restore and of Zone of Protection drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`).
 Additive wire changes only (`spentUses` of a host-linked copy, a batch operation); `OnlineProtocol.VERSION` and
 `RemoteCompatibility.VERSION` are unchanged.

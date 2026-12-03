@@ -618,6 +618,57 @@ describe('held Prayer Dice of a v1 Seraph (task Z3)', () => {
   });
 });
 
+/** Task Z5: a caster with an active v1 Zone of Protection (Protection 3, v1's marker) and an ally holding v1's zone effect. */
+function withZone(): { f: Fixture; caster: string; ally: string } {
+  const f = fixture();
+  const zed = played('Zed', 'Seraph');
+  zed.loadout.push(link(cardFrom(v1('domain-cards', 'zone-of-protection'), zed), 'domain-cards', 'zone-of-protection'));
+  zed.resources = { protection: 3 };
+  zed.effects.push({ id: 'zone-act', name: 'Zone of Protection source', kind: 'buff', until: 'longRest', sourceKey: 'card:Zone of Protection',
+    protectionZoneSource: true } as unknown as ActiveEffect);
+  const yan = played('Yan', 'Guardian');
+  yan.effects.push({ id: 'zone-1', name: 'Zone of Protection', kind: 'buff', until: 'manual', sourceActorId: 'zed', sourceKey: 'card:Zone of Protection',
+    protectionZone: true, activationId: 'zone-act', requiresSourceEffect: 'Zone of Protection source',
+    text: 'Reduce damage by the shared Protection value; each use increases it.',
+    mitigation: [{ id: 'protection', label: 'Zone of Protection', reduce: 3, defaultOn: true, protectionZone: true }] } as unknown as ActiveEffect);
+  const caster = join(f.options.campaigns, 'westmarch', 'sheets', 'zed.json');
+  const ally = join(f.options.campaigns, 'westmarch', 'sheets', 'yan.json');
+  writeFileSync(caster, `${JSON.stringify(saved(zed), null, 2)}\n`);
+  writeFileSync(ally, `${JSON.stringify(saved(yan), null, 2)}\n`);
+  const campaign = join(f.options.campaigns, 'westmarch', 'campaign.json');
+  const json = JSON.parse(readFileSync(campaign, 'utf8')) as { actors: Array<{ id: string; name: string }> };
+  json.actors.push({ id: 'zed', name: 'Zed' }, { id: 'yan', name: 'Yan' });
+  writeFileSync(campaign, JSON.stringify(json, null, 2));
+  return { f, caster, ally };
+}
+
+describe('an active v1 Zone of Protection (task Z5)', () => {
+  it('ends with the migration instead of being read as remaining steps: marker, pool and allies\' zone effects, reported', () => {
+    const { f, caster, ally } = withZone();
+    const plan = planMigration(f.options);
+    expect(plan.blockers).toEqual([]);
+    const zed = plan.characters.find(item => item.name === 'Zed')!;
+    const yan = plan.characters.find(item => item.name === 'Yan')!;
+    expect(zed.differences).toEqual([]);
+    expect(yan.differences).toEqual([]);
+    expect(zed.verified && yan.verified).toBe(true);
+    expect(zed.findings.filter(item => item.where.startsWith('effects ') || item.where.startsWith('pool ')).map(item => [item.where, item.status, item.reason])).toEqual([
+      ['effects "Zone of Protection source" (zone-act)', 'converted', 'Active v1 Zone of Protection ended (its caster casts it again with the converted card)'],
+      ['pool protection', 'converted', 'Zone of Protection\'s Protection value 3 reset to 0 with the ended zone (the converted card counts remaining steps)']]);
+    expect(yan.findings.filter(item => item.where.includes('zone-1')).map(item => item.status)).toEqual(['converted']);
+    expect(migrate(f.options).blockers).toEqual([]);
+    const storedCaster = JSON.parse(readFileSync(caster, 'utf8')) as Record<string, any>;
+    const storedAlly = JSON.parse(readFileSync(ally, 'utf8')) as Record<string, any>;
+    expect(storedCaster.resources.protection).toBe(0);
+    expect(storedCaster.effects).toEqual([]);
+    expect(storedAlly.effects).toEqual([]);
+    // The card is v2 now: a cast starts a new zone.
+    expect(isV2(storedCaster.loadout[0].automation ?? live('domain-cards', 'zone-of-protection').automation)).toBe(true);
+    // A second run changes nothing.
+    expect(planMigration(f.options).characters.filter(item => item.after && ['Zed', 'Yan'].includes(item.name))).toEqual([]);
+  });
+});
+
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/q3-data-migration.json', import.meta.url));
 function fixtureContent() {
   const f = fixture();

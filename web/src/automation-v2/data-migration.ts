@@ -468,6 +468,40 @@ function addPartyGrants(sheet: Row, ctx: SheetContext, findings: Finding[]): str
   return added;
 }
 
+/**
+ * Task Z5: an active v1 Zone of Protection ends with the migration. v1's host kept the zone's rising Protection value (1 to 6) in the
+ * caster's pool `protection`, marked the cast with a "Zone of Protection source" effect (`protectionZoneSource`) and gave each ally a
+ * zone effect (`protectionZone`) that only v1's host advances. The converted card reads that pool as the zone's remaining steps, so the
+ * zone is ended instead of reinterpreted: the caster's marker goes, its pool returns to 0 (no zone, as after v1's long rest) and every
+ * v1 zone effect is removed; the caster casts it again with its v2 card. Returns the removed effect IDs and the pool's value before its reset, if it was reset
+ * (expected changes of the verification).
+ */
+function endProtectionZones(sheet: Row, ctx: SheetContext, findings: Finding[]): { effects: string[]; pool?: number } {
+  const removed: string[] = [];
+  let pool: number | undefined;
+  if (!Array.isArray(sheet.effects)) return { effects: removed, pool };
+  const v1 = (effect: Json, field: string) => isObject(effect) && effect.key === undefined && effect[field] === true;
+  const caster = sheet.effects.some((effect: Json) => v1(effect, 'protectionZoneSource'));
+  sheet.effects = sheet.effects.filter((effect: Json) => {
+    const marker = v1(effect, 'protectionZoneSource'), zone = v1(effect, 'protectionZone');
+    if (!marker && !zone) return true;
+    const row = effect as Row;
+    removed.push(String(row.id));
+    findings.push({ owner: ctx.owner, where: `effects "${String(row.name)}" (${String(row.id)})`, status: 'converted',
+      reason: marker ? 'Active v1 Zone of Protection ended (its caster casts it again with the converted card)'
+        : 'v1 Zone of Protection effect removed: the zone of its caster ends with the migration' });
+    return false;
+  });
+  const resources = isObject(sheet.resources) ? sheet.resources : undefined;
+  if (caster && resources && typeof resources.protection === 'number' && resources.protection !== 0) {
+    findings.push({ owner: ctx.owner, where: 'pool protection', status: 'converted',
+      reason: `Zone of Protection's Protection value ${String(resources.protection)} reset to 0 with the ended zone (the converted card counts remaining steps)` });
+    pool = resources.protection;
+    resources.protection = 0;
+  }
+  return { effects: removed, pool };
+}
+
 /** Stored effect instances: DM effects, Vitality and every other instance (task Q3). */
 function convertEffects(sheet: Row, ctx: SheetContext, findings: Finding[]): void {
   if (!Array.isArray(sheet.effects)) return;
@@ -681,8 +715,9 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
   for (const [sheet, { json, findings }] of converted) {
     const owner = `character ${sheet.campaign}/${sheet.actor} (${sheet.name})`;
     const ctx: SheetContext = { owner, catalogs: catalogsAfter, files: filesAfter, names, actor: sheet.actor, campaign: rowsDone.get(sheet.campaign)! };
+    const zones = endProtectionZones(json, ctx, findings);
     convertEffects(json, ctx, findings);
-    const granted = addPartyGrants(json, ctx, findings);
+    const granted = [...addPartyGrants(json, ctx, findings), ...zones.effects];
     const reported = new Set(findings.filter(finding => finding.status !== 'converted' && finding.status !== 'followed-catalog')
       .map(finding => /"(.*)"/.exec(finding.where)?.[1] ?? ''));
     residualV1(json, ctx, findings, reported);
@@ -695,7 +730,10 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
       const before = observe(sheet.json, catalogsBefore, sheet.name);
       const after = observe(json, catalogsAfter, sheet.name);
       // The grants this migration records are expected changes of the effect list, not a verification failure.
-      plan.differences = differences(before, after).filter(line => !granted.some(id => line.includes(`(${id}):`)));
+      // So is an ended v1 Zone of Protection (its effects and its caster's pool, task Z5).
+      plan.differences = differences(before, after).filter(line => !granted.some(id => line.includes(`(${id}):`))
+        && !(zones.pool !== undefined && (line.startsWith('pool protection:')
+          || line.endsWith(`: uses -; resources ${zones.pool}; state - before, none after`))));
       if (plan.differences.length) {
         // Tell the sheet's own conversion apart from the catalogs': the unchanged sheet against the converted catalogs.
         const catalogOnly = differences(before, observe(sheet.json, catalogsAfter, sheet.name));
