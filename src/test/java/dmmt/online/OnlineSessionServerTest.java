@@ -2548,7 +2548,9 @@ class OnlineSessionServerTest {
             "summonerAidOfTheSpiritsDistributesExactlyTwoHopeToOtherPlayersAndPaysItsCost",
             "summonerHallowedHopeRollsTheExtraHopeDieSpendsItAndDismissesTheManifestationWhenEmpty",
             "summonerHopefulStrikeUsesTheArchangelDieOnlyWithAThirdCircleAndSpendsOneAngel",
-            "summonerHungerSpendsACorpseOnlyOnASuccessfulCastAndReportsManualDamage");
+            "summonerHungerSpendsACorpseOnlyOnASuccessfulCastAndReportsManualDamage",
+            // The Necromancy mastery (L2b converted its Knightly Bulwark; K7 released it): its v2 Deathly Warrior is in k7-host-linked-actors.test.ts.
+            "summonerDeathKnightRequiresTheFourthCircleConvertsHopeToFearAndRejectsDuplicateUse");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 

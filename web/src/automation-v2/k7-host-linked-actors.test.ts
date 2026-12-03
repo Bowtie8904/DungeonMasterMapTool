@@ -70,8 +70,7 @@ const SOURCE = (c: CharacterSheet, name?: string): RuntimeSource => {
 };
 
 /** A Summoner of the subclass with the live (v2) class and subclass entries, holding `circles` Entities by circle. */
-function summoner(subclass: 'necromancy' | 'theurgy', circles: Record<string, number>): CharacterSheet {
-  const stages = subclass === 'necromancy' ? ['foundation'] : ['foundation', 'specialization'];
+function summoner(subclass: 'necromancy' | 'theurgy', circles: Record<string, number>, stages = subclass === 'necromancy' ? ['foundation'] : ['foundation', 'specialization']): CharacterSheet {
   const c = bare('Caster');
   c.level = 8; c.className = 'Summoner'; c.subclass = subclass === 'necromancy' ? 'Necromancy' : 'Theurgy';
   for (const e of v1Catalog<{ entries: Entry[] }>('classes').entries.filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
@@ -275,6 +274,82 @@ describe('K7 Splendor healing kinds match v1\'s host (resolveSplendorAction)', (
     const { result } = await run(c, { a, b }, 'trigger-heal', { targets: ['a', 'b'], amounts: [2, 1] },
       { roll: posted(SPELLCAST('Salvation Beam'), 17, 9, 8) });
     expect([track(result, 'a', 'hp'), track(result, 'b', 'hp'), track(result, 'self', 'stress')]).toEqual([1, 1, 6]);
+  });
+});
+
+// The v2 counterparts of v1 host tests K7 pinned to the v1 catalog (OnlineSessionServerTest.V1_ENGINE_TESTS): shared uses and
+// configured report texts of live v2 sources.
+describe('K7 shared uses and configured report texts on live v2 sources', () => {
+  /** Runs `rule` and keeps the run's saved source state on the sheet, as the committed batch does. */
+  async function used(c: CharacterSheet, rule: string, answers: Answers) {
+    const ally = bare('Ally'); ally.hp.on = 3; ally.stress.on = 3;
+    const outcome = await run(c, { ally }, rule, answers);
+    c.automationState ??= { version: 1, sources: {} };
+    if (outcome.result.status === 'completed')
+      for (const [key, state] of Object.entries(outcome.result.state.sources))
+        if (state.counters) c.automationState!.sources[key] = { ...c.automationState!.sources[key], source: structuredClone(state.source),
+          counters: structuredClone(state.counters) };
+    return outcome.result;
+  }
+
+  it('Sparing Touch\'s two actions share one use per long rest (v1 devoutSparingTouchHasTwoSharedUses...)', async () => {
+    const c = caster('classes', 'seraph-divine-wielder-foundation', 'Sparing Touch');
+    c.hp.on = 3;
+    expect((await used(c, 'action-hp', { targets: ['self'] })).status).toBe('completed');
+    expect(await used(c, 'action-stress', { targets: ['ally'] })).toMatchObject({ status: 'failed', diagnostics: [{ code: 'exhausted' }] });
+  });
+
+  it('Mending Touch shares the upgrade\'s use but not the base healing (v1 mendingTouchSharesUpgradeLimitButNotBaseHealing)', async () => {
+    const c = caster('domain-cards', 'mending-touch');
+    c.hope.on = 6;
+    expect((await used(c, 'action-greater-hp', { targets: ['ally'] })).status).toBe('completed');
+    expect(await used(c, 'action-greater-stress', { targets: ['ally'] })).toMatchObject({ status: 'failed', diagnostics: [{ code: 'exhausted' }] });
+    const base = await used(c, 'action-stress', { targets: ['ally'] });
+    expect(base.status).toBe('completed');
+    // Each run here starts from the sheet's 6 Hope (only the counters are carried): the base action pays its 2 Hope.
+    expect(track(base, 'self', 'hope')).toBe(4);
+  });
+
+  /** Close-Knit with the v1 `texts` of the pinned v1 host tests (closeKnitReport). */
+  async function closeKnit(texts?: Record<string, unknown>) {
+    const c = bare('Giver');
+    const f = entry('communities', 'hearthborne').features!.find(item => item.name === 'Close-Knit')!;
+    const automation = structuredClone(f.automation!) as V1Automation & { actions: Array<Record<string, unknown>> };
+    if (texts) automation.actions[0].texts = texts;
+    c.heritage.push({ name: f.name, text: f.text ?? '', source: 'Hearthborne', automation: convert(automation, 'communities') as never });
+    expect(syncAutomationState(c)).toBeUndefined();
+    c.hope.on = 4;
+    const ally = bare('Ally'); ally.hope.on = 1;
+    const { ctx, src, rule, result } = await run(c, { ally }, 'action-use', { targets: ['ally'], amounts: [3] });
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    return actionReport(ctx, src, rule, result, { actor: 'Giver', origin: 'Hearthborne' });
+  }
+
+  it('keeps the default title and lines without configured texts (v1 closeKnitReportKeepsDefaultTextWithoutConfiguredTexts)', async () => {
+    expect(await closeKnit()).toEqual({ title: 'Hearthborne - Close-Knit', lines: ['spent 3 Hope', 'Ally: gained 3 Hope'] });
+  });
+
+  it('replaces the title and lines with configured texts (v1 configuredReportTextsReplaceTitleAndLinesOfHostActions)', async () => {
+    const report = await closeKnit({ reportTitle: '{actor} shares warmth', report: ['{actor} gave {label}', '{effects}', '{{kept}}'] });
+    expect(report.title).toBe('Giver shares warmth');
+    // The v2 report keeps its leading cost line ("spent 3 Hope") before the configured lines.
+    expect(report.lines.slice(0, 2)).toEqual(['spent 3 Hope', 'Giver gave Close-Knit']);
+    // v1 printed an unknown placeholder ({missing}) literally; the converter rejects it, so only the escaped braces are kept.
+    expect(report.lines.at(-1)).toBe('{kept}');
+    expect(report.lines.length).toBeGreaterThan(2);
+  });
+
+  it('Deathly Warrior turns an attack with Hope into Fear, gives Fear and adds the Death Knight 2d12 (v1 summonerDeathKnight...)', async () => {
+    const c = summoner('necromancy', { 'summoner-circle-4': 1 }, ['foundation', 'specialization', 'mastery']);
+    const { result } = await run(c, {}, 'trigger-charge', {}, { roll: posted(['action', 'attack'], 15, 9, 4) }, 'Deathly Warrior');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(result.operations.map(op => op.type)).toEqual(expect.arrayContaining(['rollOutcome', 'changeFear', 'applyEffect']));
+    expect(result.operations.find(op => op.type === 'rollOutcome')).toMatchObject({ outcome: 'fear' });
+    expect(result.state.actors.self.effects.map(effect => effect.key)).toContain('Deathly Warrior damage');
+    // v1 requires a Death Knight (the Fourth Circle).
+    const none = await run(summoner('necromancy', { 'summoner-circle-4': 0 }, ['foundation', 'specialization', 'mastery']), {}, 'trigger-charge', {},
+      { roll: posted(['action', 'attack'], 15, 9, 4) }, 'Deathly Warrior');
+    expect(none.result.status).not.toBe('completed');
   });
 });
 

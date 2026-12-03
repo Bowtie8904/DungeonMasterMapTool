@@ -102,6 +102,20 @@ class AutomationBatchK7Test {
         }
     }
 
+    /** Sparing Touch's two actions share one use per long rest (v1 devoutSparingTouchHasTwoSharedUses...): a second use is refused. */
+    @Test
+    void aSharedUseIsSpentOnceAndASecondUseIsRefused() throws Exception {
+        JsonNode scenario = scenarios().get(4);
+        assertEquals("Sparing Touch clears two of the caster's own HP", scenario.path("name").asText());
+        Map<String, ObjectNode> sheets = sheets(scenario);
+        AutomationBatch.apply(scenario.path("request"), "pc-1", sheets, 0);
+        String key = scenario.path("request").path("source").path("key").asText();
+        assertEquals(1, sheets.get("pc-1").path("automationState").path("sources").path(key).path("counters").path("source").path("used").asInt());
+        AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
+                () -> AutomationBatch.apply(scenario.path("request"), "pc-1", sheets, 0));
+        assertEquals(409, rejection.status());
+    }
+
     @Test
     void anotherCharacterMissingFromTheBatchIsRefused() throws Exception {
         JsonNode scenario = scenarios().get(1);
@@ -113,18 +127,19 @@ class AutomationBatchK7Test {
     }
 
     @Test
-    void theLinkedCopyCarriesIdentityTracksHpFloorAndEffects() throws Exception {
+    void theLinkedCopyCarriesIdentityTracksHpFloorAndEffectsButNoDmManagedEffect() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"level": 4, "hp": {"on": 3, "slots": 6}, "stress": {"on": 1, "slots": 6}, "hope": {"on": 2, "slots": 6},
                  "armorTrack": {"on": 0, "slots": 3}, "permanentHp": 1,
                  "effects": [{"id": "e1", "name": "Shield", "lockedHp": 1, "sourceKey": "card-1", "sourceActorId": "pc-1"},
-                             {"id": "e2", "key": "boon", "name": "Boon", "dmManaged": true, "group": "g"}]}""");
+                             {"id": "e2", "key": "curse", "name": "Secret Curse", "dmManaged": true, "group": "g", "lockedHp": 1},
+                             {"id": "e3", "key": "forever", "name": "Forever", "until": "permanent"}]}""");
         ObjectNode copy = LinkedActors.snapshot("pc-2", "Ally", sheet);
         assertEquals(MAPPER.readTree("""
                 {"id": "pc-2", "name": "Ally", "level": 4, "hp": {"on": 3, "slots": 6}, "stress": {"on": 1, "slots": 6},
                  "hope": {"on": 2, "slots": 6}, "armorTrack": {"on": 0, "slots": 3}, "permanentHp": 1,
                  "effects": [{"id": "e1", "key": "Shield", "source": "card-1", "sourceActorId": "pc-1"},
-                             {"id": "e2", "key": "boon", "group": "g", "protected": true}], "lockedHp": 1}"""), copy);
+                             {"id": "e3", "key": "forever", "protected": true}], "lockedHp": 2}"""), copy);
         JsonNode message = LinkedActors.message(List.of(copy), List.of("pc-9"), false);
         assertEquals("linkedActors", message.path("type").asText());
         assertEquals("pc-9", message.path("removed").path(0).asText());

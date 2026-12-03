@@ -2089,10 +2089,14 @@ now (`HELD_BACK` is empty).
 
 **Data (`linkedActors`).** The host sends every client a copy of each active campaign actor with a saved player sheet (`LinkedActors.snapshot`):
 `{id, name, level, hp, stress, hope, armorTrack ({on, slots} each), permanentHp, lockedHp, effects: [{id, key, source?, sourceActorId?, group?,
-protected?}]}` (an effect's `key`, else a v1 effect's name; `source` its `sourceKey`; `lockedHp` the sum of its effects' locked HP). The message
-`{type: "linkedActors", full, actors, removed}` carries all copies on joining (`full: true`, after `hello`) and one actor's copy after every change of
-its sheet (`sheetChanged`, so every save path and batch), or its ID in `removed` when it is disabled or has no player sheet. No host request precedes
-an action or a roll. The sheet keeps the copies (`v2-host.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
+protected?}]}` (an effect's `key`, else a v1 effect's name; `source` its `sourceKey`; `protected` a permanent effect; `lockedHp` the sum of its
+effects' locked HP). A DM-managed effect is never listed (a secret curse's name stays private; no automation reads another character's DM
+effects), though its locked HP counts. The message `{type: "linkedActors", full: true, actors, removed: []}` always carries the whole set: on
+joining (after `hello`) and after every change of a sheet (`sheetChanged`, so every save path and batch). The host keeps the copies in memory while
+clients are connected (built from the store when the first client joins, then updated from each saved sheet, the batch's or feature action's own
+sheet where the caller has it), builds and enqueues every set under the server lock (so a joining client's set and a later change's set stay in
+order), and queues it under one outbox key (`sendLatest`), so a newer set replaces one still queued and a burst of saves queues one message per
+connection. No host request precedes an action or a roll. The sheet keeps the copies (`v2-host.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
 (`linkedActorSnapshot` in dispatch.ts; derived stats and traits read 0, as a claim's inviting character) that every run of the sheet's context holds
 in `state.actors` (`V2SheetOptions.actors`, `SheetViewOptions.v2Actors`), each with its member's `connected`. Additive: an older client ignores the
 message; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
@@ -2153,7 +2157,10 @@ restatement of v1's host (`applyFeatureSteps`, `resolveFeatureTargets`, `resolve
 `k7-host-linked-batches.json`; `AutomationBatchK7Test` replays them on the host on the start sheets (every character's tracks, effects and the
 Summoner's circles as v1's host left them), refuses a stale copy (409) and a target missing from the batch (403), and checks
 `LinkedActors.snapshot`. The v1 host tests of these entries drive v1's feature endpoint and are pinned to the v1 catalog
-(`OnlineSessionServerTest.V1_ENGINE_TESTS`); `splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter` covers the live Invigoration restore.
+(`OnlineSessionServerTest.V1_ENGINE_TESTS`); `splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter` covers the live Invigoration restore,
+and the K7 tests run their shared uses (Sparing Touch, Mending Touch: `aSharedUseIsSpentOnceAndASecondUseIsRefused` on the host) and configured
+report texts (Close-Knit) on live v2 sources. A configured report line with an unknown placeholder, which v1 printed literally, is rejected by the
+converter.
 The released Summoner entries are covered by J0's batches (`j0-summon-batches.json`, regenerated with the v2 class entry) and, for Hallowed
 Hope's extra Hope die, `AutomationBatchG2eTest`.
 

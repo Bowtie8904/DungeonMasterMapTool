@@ -30,6 +30,8 @@ final class LinkedActors {
         for (JsonNode effect : sheet.path("effects")) {
             if (!effect.isObject()) continue;
             locked += Math.max(0, effect.path("lockedHp").asInt());
+            // A DM-managed effect (a secret curse) stays private: no automation reads another character's DM effects.
+            if (effect.path("dmManaged").asBoolean()) continue;
             String key = effect.path("key").asText("");
             ObjectNode copy = effects.addObject().put("id", effect.path("id").asText(""))
                     .put("key", key.isEmpty() ? effect.path("name").asText("") : key);
@@ -37,7 +39,7 @@ final class LinkedActors {
             if (source != null) copy.put("source", source);
             if (effect.path("sourceActorId").isTextual()) copy.put("sourceActorId", effect.path("sourceActorId").asText());
             if (effect.path("group").isTextual() && !effect.path("group").asText().isEmpty()) copy.put("group", effect.path("group").asText());
-            if (effect.path("dmManaged").asBoolean() || "permanent".equals(effect.path("until").asText())) copy.put("protected", true);
+            if ("permanent".equals(effect.path("until").asText())) copy.put("protected", true);
         }
         out.put("lockedHp", locked);
         return out;
