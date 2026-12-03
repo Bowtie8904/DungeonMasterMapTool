@@ -18,7 +18,18 @@
         "player": "",
         "level": 1,
         "evasion": 0,
-        "effects": [],
+        "effects": [
+          {
+            "id": "generated-weapon",
+            "key": "generated-weapon",
+            "name": "I Am The Weapon",
+            "kind": "buff",
+            "stacking": "replaceKey",
+            "text": "+1 Evasion while Brawler's Strike is your only active weapon.",
+            "until": "manual",
+            "source": "Brawler's Strike"
+          }
+        ],
         "usage": {},
         "armorTrack": {
           "slots": 0,
@@ -356,7 +367,18 @@
         "player": "",
         "level": 1,
         "evasion": 0,
-        "effects": [],
+        "effects": [
+          {
+            "id": "generated-weapon",
+            "key": "generated-weapon",
+            "name": "Swipe",
+            "kind": "buff",
+            "stacking": "replaceKey",
+            "text": "+1 Proficiency, +1 Evasion while Tail Swipe is your only active weapon.",
+            "until": "manual",
+            "source": "Tail Swipe"
+          }
+        ],
         "usage": {},
         "armorTrack": {
           "slots": 0,

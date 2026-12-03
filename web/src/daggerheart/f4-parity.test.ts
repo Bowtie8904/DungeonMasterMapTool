@@ -56,9 +56,12 @@ describe('F4 unarmedWeapon parity (I Am The Weapon)', () => {
     expect(c1.activeWeapons[0]).toMatchObject({ name: "Brawler's Strike", trait: 'Instinct', damage: 'd8+d6', range: 'Melee', generated: 'brawler' });
     expect(derivedStats(c2).evasion).toBe(derivedStats(c1).evasion);
     expect(derivedStats(c2).evasion).toBe(11);
-    // v1 grants the bonus as an effect named after the feature; v2 as the feature's own modifier with the same label.
+    // v1 grants the bonus as an effect named after the feature; v2 as the feature's own modifier with the same label, shown as a
+    // display-only buff with v1's name, kind and text (it carries no modifiers, so the bonus counts once).
+    const buff = (c: CharacterSheet) => c.effects.map(({ name, kind, text, until }) => ({ name, kind, text, until }));
     expect(c1.effects.map(e => e.name)).toEqual(['I Am The Weapon']);
-    expect(c2.effects).toEqual([]);
+    expect(buff(c2)).toEqual(buff(c1));
+    expect(c2.effects[0].modifiers).toBeUndefined();
     const label = (c: CharacterSheet) => statBreakdown(c).evasion.filter(part => part.value === 1).map(part => part.label);
     expect(label(c2)).toEqual(label(c1));
   });

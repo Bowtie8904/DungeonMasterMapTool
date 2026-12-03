@@ -72,7 +72,7 @@ import type { NestedRuns, PartyMember, RollRequest as V2RollRequest } from '../a
 import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
   requestedRollTrait, requestedRollTags, v2AllyDamageReactions, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2RestRerolls, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
-import { generatedWeaponTraitChoice } from './generated-weapon';
+import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers, generatedWeaponTraitChoice } from './generated-weapon';
 import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
@@ -2226,14 +2226,16 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       const manual = isManualOverride(e);
       // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
       const vitality = isVitalityEffect(e) || isPermanentEffect(e);
-      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || !!e.earthAuraGrant || (manual || vitality) && !canEdit();
+      const weaponBuff = e.id === GENERATED_WEAPON_EFFECT;
+      dismiss.disabled = !!e.dmManaged || !!e.lockedHp || !!e.earthAuraGrant || weaponBuff || (manual || vitality) && !canEdit();
       if (e.dmManaged) dismiss.title = 'Only the DM can remove this effect.';
+      if (weaponBuff) dismiss.title = `Ends when ${e.source ?? 'the generated weapon'} is no longer your only active weapon.`;
       if (manual && !canEdit()) dismiss.title = 'Enable edit mode to remove the manual adjustments.';
       if (vitality && !canEdit()) dismiss.title = `Enable edit mode to remove ${e.name} and reverse its benefits.`;
       if (e.earthAuraGrant) dismiss.title = 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.';
       if (e.lockedHp) dismiss.title = 'This HP lock ends only when you rest.';
       dismiss.addEventListener('click', () => {
-        if (e.dmManaged || (manual || vitality) && !canEdit()) return;
+        if (e.dmManaged || weaponBuff || (manual || vitality) && !canEdit()) return;
         if (isPermanentEffect(e)) removePermanentEffect(c, e, canEdit());
         else if (vitality) removeVitality(c, e, canEdit());
         else if (manual) removeManualOverride(c, e);
@@ -2244,7 +2246,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         const v = m.traitValue ? `${m.traitValue} (${signed(traitTotal(c, m.traitValue))})`
           : m.dice ? `${typeof m.value === 'number' && m.value ? signed(m.value) : ''}${signedDice(m.dice)}` : typeof m.value === 'number' ? signed(m.value) : String(m.value);
         return m.stat ? `${m.stat.replace('trait.', '')} ${v}` : `next ${(m.roll ?? '').replace('trait:', '')} roll ${v}`;
-      }), ...dmEffectModifierTags(e)];
+      }), ...generatedWeaponEffectModifiers(c, e).map(m => `${m.stat.replace('trait.', '')} ${signed(m.value)}`), ...dmEffectModifierTags(e)];
       const dmUses = dmEffectUses(c, e);
       return el(
         'div', { class: `feat${e.kind === 'buff' ? ' hope' : ''}`, style: e.kind === 'debuff' ? 'border-left:3px solid var(--hp, #c55)' : '' },
