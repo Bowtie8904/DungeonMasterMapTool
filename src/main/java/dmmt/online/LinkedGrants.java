@@ -61,14 +61,19 @@ final class LinkedGrants {
         return marker.path("sourceActorId").asText() + ":" + marker.path("grantId").asText();
     }
 
-    /** Task Z1: a grant's item rows, without the browser-assigned {@code instanceId}. */
+    /**
+     * Task Z1: a grant's item rows as the host owns them: the marker, name and quantity (fields the browser's normalizer adds or
+     * rewrites on load, such as {@code instanceId}, are no change of the item).
+     */
     private static List<JsonNode> items(JsonNode sheet) {
         List<JsonNode> out = new ArrayList<>();
         for (JsonNode item : sheet.path("inventory")) {
             if (!item.has(ITEM)) continue;
-            ObjectNode copy = item.deepCopy();
-            copy.remove("instanceId");
-            out.add(copy);
+            ObjectNode owned = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            owned.set(ITEM, item.get(ITEM).deepCopy());
+            owned.set("name", item.path("name").deepCopy());
+            owned.set("qty", item.path("qty").deepCopy());
+            out.add(owned);
         }
         return out;
     }
@@ -174,7 +179,7 @@ final class LinkedGrants {
 
     /**
      * Task Z1: where a character's pool is stored for the source that applied an effect ({@code PassiveStatFold.sourcePool}): its key
-     * and whether that source is still active.
+     * whether the character still holds that source, and the pool's value (its declared initial value when nothing is stored).
      */
     interface SourcePools {
         PassiveStatFold.SourcePool locate(ObjectNode sheet, String sourceKey, String pool);
@@ -227,8 +232,8 @@ final class LinkedGrants {
                 ObjectNode caster = binding == null ? null : party.get(binding.applier());
                 if (caster == null) throw new IllegalArgumentException("The character whose pool this spends is unavailable. Refresh the sheet.");
                 PassiveStatFold.SourcePool pool = pools.locate(caster, binding.sourceKey(), binding.pool());
-                int held = caster.path("resources").path(pool.key()).asInt(0);
-                if (!pool.active() || spend > held)
+                int held = (int) Math.floor(Math.max(0, pool.value()));
+                if (!pool.held() || spend > held)
                     throw new IllegalArgumentException("That pool changed on the host. Refresh before spending.");
                 caster.withObject("/resources").put(pool.key(), (int) (held - spend));
             });
@@ -237,8 +242,9 @@ final class LinkedGrants {
 
     /**
      * Task Z1: writes every party sheet's mirrors of other characters' pools: for each v2 effect instance whose automation binds
-     * its applier's pool ({@code bindPool {actor: "source"}}), the applier's pool while the source that applied the effect is
-     * active, else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
+     * its applier's pool ({@code bindPool {actor: "source"}}), the applier's pool (its declared initial value when nothing is
+     * stored) while the applier still holds the source that applied the effect, vaulted or not (v1's linked pools ignored a vaulted
+     * card), else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
      * kept as it is.
      */
     static void mirrorSourcePools(Map<String, ObjectNode> party, SourcePools pools) {
@@ -250,7 +256,7 @@ final class LinkedGrants {
                     ObjectNode caster = party.get(binding.applier());
                     if (caster == null) { kept.add(binding.key()); continue; }
                     PassiveStatFold.SourcePool pool = pools.locate(caster, binding.sourceKey(), binding.pool());
-                    needed.put(binding.key(), pool.active() ? Math.max(0, caster.path("resources").path(pool.key()).asInt(0)) : 0);
+                    needed.put(binding.key(), pool.held() ? (int) Math.floor(Math.max(0, pool.value())) : 0);
                 }
             List<String> stale = new ArrayList<>();
             sheet.path("resources").fieldNames().forEachRemaining(key -> {

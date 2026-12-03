@@ -83,15 +83,31 @@ public final class PassiveStatFold {
 
     /**
      * Task Z1: where the pool {@code pool} that the source {@code sourceKey} (an instance key) applied an effect with is stored on this
-     * sheet ({@link #poolKey}, so a Copycat borrowed card's namespace applies), and whether that source is still a runnable, active
-     * source here. A source that is gone or cannot run is inactive and keeps the pool ID as its key.
+     * sheet ({@link #poolKey}, so a Copycat borrowed card's namespace applies), whether the character still holds that source as a
+     * runnable v2 source (active or not, as v1's linked pools ignored a vaulted card), and the pool's value: the stored number, else
+     * its defining source's declared initial value (as {@code poolValue} reads it), else 0. A source that is gone or cannot run is
+     * not held and keeps the pool ID as its key.
      */
-    public record SourcePool(String key, boolean active) { }
+    public record SourcePool(String key, boolean held, double value) { }
 
     public SourcePool sourcePool(String sourceKey, String pool) {
-        for (Source source : prepare().ordered)
-            if (source.key().equals(sourceKey)) return new SourcePool(poolKey(source, pool), source.active());
-        return new SourcePool(pool, false);
+        for (Source source : prepare().ordered) {
+            if (!source.key().equals(sourceKey)) continue;
+            String key = poolKey(source, pool);
+            JsonNode stored = sheet.path("resources").get(key);
+            if (stored != null && stored.isNumber()) return new SourcePool(key, true, stored.doubleValue());
+            Definition definition = definition(key);
+            double value = 0;
+            if (definition != null) {
+                try {
+                    value = new Exec(definition.source()).initialValue(definition.id());
+                } catch (Failure | EvaluationException error) {
+                    value = 0;
+                }
+            }
+            return new SourcePool(key, true, value);
+        }
+        return new SourcePool(pool, false, 0);
     }
 
     /** {@code prefix} is the legacy resource ID prefix of a Copycat borrowed card and its spells (also its pool namespace). */

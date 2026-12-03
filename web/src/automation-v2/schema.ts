@@ -388,7 +388,7 @@ export type Step =
    * Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. Task Z1:
    * `actor: "source"` binds, in a held effect instance that names its applier (`sourceActorId`), the pool of that character:
    * the holder reads and spends a host-kept mirror of it (`sourcePoolKey`), which the host keeps equal to that character's pool
-   * while the source that applied the effect is active (else 0) and whose spends it applies to that pool. Such a pool can only
+   * while that character still holds the source that applied the effect (else 0) and whose spends it applies to that pool. Such a pool can only
    * fall. Without an applier (any other source, an effect applied locally) it binds the holder's own pool. `label` names the
    * pool in costs (the holder has no definition of it).
    */

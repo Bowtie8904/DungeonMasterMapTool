@@ -2343,7 +2343,9 @@ Invisibility convert and are rewritten in the maintained catalogs.
   once per grant on the grant's holder (`linkedItemCreated` on the stored grant, so a stale save cannot create a second one); whoever holds the
   row has the copy of `effect` (stored as K2's copies, `linkedFrom`, reissued while it holds the item, as v1 did); the row is removed when the
   grant is no longer held, when its quantity is not 1 and when a second row of the same grant appears. It moves only by an inventory transfer:
-  a sheet save that adds, removes or changes such a row is refused (`LinkedGrants.validateSave`, the browser's `instanceId` aside), and the
+  a sheet save that adds, removes or changes such a row's marker, name or quantity is refused (`LinkedGrants.validateSave`; fields the
+  browser's normalizer adds on load are no change), a transfer to a disabled or non-player character is refused (the host reconciles the
+  party only; a holder disabled later keeps the row until re-enabled), and the
   host's catalog hydration never takes it for a catalog item of its name. A disabled caster's row stays where it is. The batch accepts an
   `applyEffect` of an itemHolder grant only from an action rule of the run's own source that applies such a grant of that key (403 otherwise).
 - *Binding of the applying character's pool* `bindPool {actor: "source", label?}`: in a held effect instance that names its applier
@@ -2351,13 +2353,16 @@ Invisibility convert and are rewritten in the maintained catalogs.
   `source:<applier>:<pool>` (`sourcePoolKey`; without an applier it binds the holder's own pool). Reads see the mirror (absent: 0); a change can
   only lower it (its capacity is its value). The host writes the mirror on every saved change and batch of the party
   (`LinkedGrants.mirrorSourcePools`, before the effect lifecycle and again after the linked grants): the applier's pool under the key its
-  applying source keeps it at (`PassiveStatFold.sourcePool`, so a Copycat namespace applies) while that source is active, else 0; a mirror no
+  applying source keeps it at (`PassiveStatFold.sourcePool`, so a Copycat namespace applies; nothing stored reads the pool's declared
+  initial value) while the applier still holds that source, a vaulted card included (v1's linked pools ignored a vaulted card; a vaulted
+  Invisibility still ends, as v1's `InvisibilityEffects` zeroes its pool), else 0; a mirror no
   effect binds is removed, a disabled applier's mirror kept. Every drop of a mirror since the stored sheet is a spend the host applies to the
   applier's pool first (`settleSourcePools`; a rise is no spend and is written back; a spend the pool no longer holds is refused), whatever
   path saved it: a roll option's batch (whose `before` must equal the stored mirror: 409 when stale) or a sheet save after the damage dialog
   applied an option's cost. The batch accepts the key (`AutomationBatch.POOL_KEY`) when the run's source binds it with
-  write access (`PassiveStatFold.poolWrite`). `label` names the pool in cost lines and blockers (`sourcePoolLabel`); a host-settled damage
-  (`MitigationRules.legacyOption`) refuses such a cost visibly.
+  write access (`PassiveStatFold.poolWrite`). `label` names the pool in cost lines and blockers (`sourcePoolLabel`). A damage the host
+  resolves (`MitigationRules.legacyOption`) spends it from the committed sheet's mirror, and the same commit's normalization takes it off
+  the applier's pool.
 - *Catalog conversion leaves out an action trigger's defaults*: `loadCatalogSources` (the rewrite, the on-load conversion, stored copies, the
   one-time migration) and `convertV1Catalog` write `compactAutomation` of the converter's output, an action trigger without `timing: "action"`
   and `visibility: "sheet"`, which every reader reads for an absent field. It keeps a DM testing character that holds every class and domain

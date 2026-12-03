@@ -2419,6 +2419,52 @@ class OnlineSessionServerTest {
     }
 
     @Test
+    void liveV2TalismanTokensAreSpentInAHostResolvedDamage() throws Exception {
+        // Task Z1: a damage the host resolves (here because a Stress-clearing option is also chosen) on the talisman's holder spends the
+        // creator's tokens from the committed sheet's mirror, and the same commit takes them off the creator's pool, as v1's mirror did.
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Witch").ownerId(playerId()).build());
+        JsonNode imbue = z1Scenario("imbue the Enchanted Talisman");
+        store.saveSheet(campaign.getId(), "pc-1", imbue.path("start").path("pc-1").toString());
+        String cookie = cookie();
+        var response = automationBatchHttp(cookie, (ObjectNode) imbue.path("request").deepCopy());
+        assertEquals(200, response.statusCode(), response.body());
+        ObjectNode stored = (ObjectNode) savedSheet("pc-1");
+        assertEquals(3, stored.path("resources").path("source:pc-1:enchanted-talisman").asInt());
+        String copy = null;
+        for (JsonNode effect : stored.path("effects"))
+            if ("Enchanted Talisman benefits".equals(effect.path("name").asText())) copy = "effect:" + effect.path("id").asText();
+        assertNotNull(copy);
+        stored.withArray("effects").add(MAPPER.readTree("""
+                {"id":"calm","key":"Calm","name":"Calm","kind":"buff","until":"manual","stacking":"replaceKey","source":"Calm","params":{},
+                 "automation":{"rules":[{"id":"calm","label":"Calm","trigger":{"type":"event","event":"damage.before","activation":"optional"},
+                   "steps":[{"type":"damageGate","gate":"marksHp"},{"type":"change","resource":{"track":"stress"},"operation":"clear","amount":1}]}]}}
+                """));
+        stored.withObject("/stress").put("on", 2);
+        store.saveSheet(campaign.getId(), "pc-1", stored.toString());
+        ObjectNode before = (ObjectNode) savedSheet("pc-1");
+        ObjectNode next = before.deepCopy();
+        next.withObject("/hp").put("on", before.path("hp").path("on").asInt() + 1);
+        next.withObject("/resources").put("source:pc-1:enchanted-talisman", 2);
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "pc-1");
+        ObjectNode damage = body.putObject("incomingDamage").put("report", "Talisman damage");
+        damage.set("sheet", next);
+        ObjectNode input = damage.putObject("input").put("damage", 10).put("type", "physical").put("armor", false);
+        input.putArray("selected").add(copy + "/mitigation-protect").add("effect:calm/calm");
+        input.putObject("quantities").put(copy + "/mitigation-protect", 1);
+        ArrayNode applied = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 1).put("hpBeforeReplace", 2)
+                .put("final", 2).putArray("applied");
+        applied.addObject().put("key", copy).put("id", "mitigation-protect");
+        applied.addObject().put("key", "effect:calm").put("id", "calm");
+        response = featureHttp(cookie, body);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode after = savedSheet("pc-1");
+        assertEquals(2, after.path("resources").path("enchanted-talisman").asInt());
+        assertEquals(2, after.path("resources").path("source:pc-1:enchanted-talisman").asInt());
+        assertEquals(1, after.path("stress").path("on").asInt());
+    }
+
+    @Test
     void liveV2InvisibilityTokensAreSpentByTheRecipientsBatch() throws Exception {
         // Task Z1: the live Invisibility is v2 (the v1 test below is pinned to the v1 catalog). As v1: the cast gives the chosen character
         // the effect and the caster its Spellcast total in tokens; the recipient's action roll spends one of the caster's tokens (here in

@@ -11,7 +11,9 @@ import { describe, expect, it } from 'vitest';
 import { v1Catalog, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage, type DamageInput } from '../daggerheart/damage';
-import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
+import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
+import { updateCharacterAutomation } from '../daggerheart/persist';
+import { convertStoredCopies } from '../daggerheart/stored-copies';
 import { availableRollOptions, syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { buildBatch } from './batch';
@@ -259,6 +261,28 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
       const out = damage(sheets, 'Lifeblood Talisman', { damage: amount, type: 'physical', armor: false });
       expect([out.v2.result.hp, out.v2.result.error === null], `${amount}`).toEqual([out.v1.result.hp, out.v1.result.error === null]);
       expect([sheets.v2.hp.on, sheets.v2.hope.on], `${amount}`).toEqual([sheets.v1.hp.on, sheets.v1.hope.on]);
+    }
+  });
+});
+
+describe('Z1 the linked item on load', () => {
+  it('loading, normalizing and refreshing a sheet leaves the host-owned item row (marker, name, quantity) as stored', () => {
+    const live = (file: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../dmmap-daggerheart/${file}.json`, import.meta.url)), 'utf8'));
+    const files = ['classes', 'domain-cards', 'items', 'consumables', 'weapons', 'armor', 'ancestries', 'communities', 'transformations'].map(live);
+    for (const name of ['Enchanted Talisman', 'Lifeblood Talisman', 'Rune Ward']) {
+      // The row LinkedGrants.synchronizeItems writes.
+      const row = { name, qty: 1, type: 'gear', image: '/item-icons/lorc/rune-stone.svg', note: 'Host note.',
+        linkedItem: { sourceActorId: CASTER, grantId: 'grant-1' } };
+      const stored = JSON.parse(JSON.stringify({ ...bare('Holder'), inventory: [row] }));
+      const c = normalizeSheet(stored, 'Holder');
+      updateCharacterAutomation(c, files);
+      convertStoredCopies(c, files);
+      expect(syncAutomationState(c)).toBeUndefined();
+      const saved = JSON.parse(JSON.stringify(c)) as CharacterSheet;
+      const item = saved.inventory.find(entry => entry.linkedItem)!;
+      // LinkedGrants.validateSave compares exactly these; the item never takes a catalog entry's automation by its name.
+      expect([item.name, item.qty, item.linkedItem], name).toEqual([row.name, row.qty, row.linkedItem]);
+      expect(item.automation, name).toBeUndefined();
     }
   });
 });

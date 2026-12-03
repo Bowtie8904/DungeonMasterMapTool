@@ -6752,6 +6752,8 @@ public final class OnlineSessionServer {
         disabledSources.keySet().removeAll(warriors.keySet());
         WarriorAutomation.synchronizeDowntime(warriors, disabledSources);
         InvisibilityEffects.synchronize(warriors);
+        // Task Z1: v1's pass zeroes a vaulted Invisibility card's pool; the holders' mirrors follow at once.
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
         warriors.forEach((id, sheet) -> {
             if (!sheet.equals(before.get(id))) changes.put(id, sheet);
@@ -7577,6 +7579,9 @@ public final class OnlineSessionServer {
             ObjectNode target = storedSheet(targetActor.getId());
             if (target.isEmpty())
                 throw new IllegalArgumentException("Create and save the receiving character first.");
+            // Task Z1: a linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
+            if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !hasPlayerSheet(targetActor)))
+                throw new IllegalArgumentException("A linked item can only be given to an active player character.");
             int remaining = ChatCards.remaining(source, card);
             if (remaining <= 0)
                 throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");

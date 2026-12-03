@@ -154,9 +154,8 @@ public final class MitigationRules {
         if (id == null) throw new IllegalArgumentException("This mitigation uses a cost the host cannot apply.");
         for (SourceAutomation.Declaration declaration : automation.declarations().bindings()) {
             if (!id.equals(declaration.id())) continue;
-            // Task Z1: a mirror of the applying character's pool is settled by the save that lowers it, not by the host's damage.
-            if ("source".equals(declaration.step().node().path("actor").asText(null)))
-                throw new IllegalArgumentException("This mitigation spends another character's pool, which the host cannot settle with this damage. Apply it in a separate damage.");
+            // Task Z1: a binding of the applying character's pool (actor "source") is spent from the holder's mirror, which the committed
+            // sheet lowers; the host's normalization of the same commit applies that drop to the applier's pool (LinkedGrants).
             return declaration.pool();
         }
         for (SourceAutomation.Declaration declaration : automation.declarations().resources())
