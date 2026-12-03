@@ -21,6 +21,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
   };
   const description = el('p', {}, descriptions.blaze);
   const fields = el('div', { class: 'dh-roll-options' });
+  const notes = el('div', {});
   let options = basicDeathOptions();
   let extras: () => DeathMoveExtras = () => ({});
   let validateExtras: () => string | undefined = () => undefined;
@@ -75,7 +76,7 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     }
   });
   backdrop.append(el('div', { class: 'dh-rolldlg dh-option-rolldlg', role: 'dialog', ariaLabel: 'Death move', ariaModal: 'true' },
-    el('h4', {}, `${c.name} - Death move`), select, description, fields,
+    el('h4', {}, `${c.name} - Death move`), select, description, fields, notes,
     el('p', { class: 'muted' }, 'The result is shared publicly in chat. Discuss the choice with your GM before confirming.'),
     error, el('div', { class: 'acts' }, cancel, confirm)));
   root.append(backdrop);
@@ -85,6 +86,8 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     void load().then(result => {
       if (!backdrop.isConnected) return;
       options = result;
+      // Task RD4: a source the host could not use is left out; the base moves stay available.
+      notes.replaceChildren(...(result.problems ?? []).map(problem => el('p', { class: 'muted' }, problem)));
       select.replaceChildren(...result.options.map(o => el('option', { value: o.move }, `${o.label}${o.disabled ? ` — ${o.disabled}` : ''}`)));
       select.value = result.options.some(o => o.move === initial) ? initial! : result.options[0]?.move ?? '';
       select.disabled = false;

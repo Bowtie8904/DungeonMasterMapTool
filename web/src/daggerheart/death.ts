@@ -7,6 +7,8 @@ export interface DeathOptions {
   options: Array<{ move: string; label: string; key?: string; disabled?: string }>;
   bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string }>;
   undying: boolean;
+  /** Task RD4: sources the host left out of the death moves (it cannot use their automation), shown as notes. */
+  problems?: string[];
 }
 
 export function recoverableHp(c: CharacterSheet): number {
@@ -24,6 +26,16 @@ export function basicDeathOptions(): DeathOptions {
 
 export function canMakeDeathMove(c: CharacterSheet): boolean {
   return c.hp.slots > 0 && (c.permanentHp ?? 0) < c.hp.slots && c.hp.on === c.hp.slots && !c.pendingDeathRoll && !c.effects.some(e => e.unconsciousHp !== undefined);
+}
+
+/**
+ * Why a death-move action's button cannot open the death-move dialog now (v1 `actionBlocker`'s death-move checks; task RD4 reads it for
+ * a v2 `deathMove {move}` action).
+ */
+export function deathActionBlocker(c: CharacterSheet): string | undefined {
+  if (c.hp.slots > 0 && (c.permanentHp ?? 0) >= c.hp.slots) return 'All Hit Points are permanently marked; this character has crossed the veil of death.';
+  if (c.hp.on < c.hp.slots || c.pendingDeathRoll) return 'Requires all HP marked and no pending death recovery';
+  return undefined;
 }
 
 export function syncDeathState(c: CharacterSheet): void {

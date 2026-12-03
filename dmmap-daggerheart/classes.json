@@ -6745,31 +6745,71 @@
      "text": "You have another death move option: Spectral Form. When you choose this option, you clear a Hit Point, your body becomes spectral, you have resistance to physical damage, and you can pass through objects. This form ends if you clear any more Hit Points. It also ends if you mark your last Hit Point, which forces you to take a different death move. You’re shunted to the nearest open space if you’re inside an object when the form ends.",
      "type": "subclass",
      "automation": {
-      "deathMove": {
-       "kind": "spectral"
-      },
-      "actions": [
+      "rules": [
        {
-        "id": "use",
+        "id": "death-move",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "deathMove",
+          "kind": "spectral"
+         }
+        ]
+       },
+       {
+        "id": "action-use",
         "label": "Spectral Form death move",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "deathMove",
+          "move": "spectral"
+         }
+        ],
         "texts": {
          "button": "Death move"
-        },
-        "deathMove": "spectral"
-       }
-      ],
-      "mitigation": [
+        }
+       },
        {
-        "id": "spectral",
-        "label": "Spectral Form",
-        "description": "Only while in spectral form.",
-        "requiresEffect": "Spectral Form",
-        "when": {
-         "type": "physical"
+        "id": "mitigation-spectral",
+        "trigger": {
+         "type": "event",
+         "event": "damage.before",
+         "activation": "optional"
         },
-        "halve": true,
+        "label": "Spectral Form",
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Spectral Form\")"
+          },
+          "unavailable": "Required effect is no longer active"
+         },
+         {
+          "type": "require",
+          "when": {
+           "expr": "event.damage.type == \"physical\""
+          },
+          "unavailable": "Physical damage only"
+         },
+         {
+          "type": "adjustDamage",
+          "operation": "halve"
+         }
+        ],
+        "description": "Only while in spectral form.",
         "texts": {
          "option": "Resist physical damage"
+        },
+        "condition": {
+         "expr": "hasEffect(\"Spectral Form\")"
         }
        }
       ]

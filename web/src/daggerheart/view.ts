@@ -622,6 +622,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.actorId && { actorId: opts.actorId },
     // Task K1: a v2 help rule's button opens the core Help an Ally dialog with it selected.
     helpAlly: choice => { void helpDialog(choice).catch((e: Error) => opts.onLog?.(`Could not open Help an Ally: ${e.message}`)); },
+    // Task RD4: a v2 death-move action opens the core death-move dialog with its move chosen.
+    deathMove: move => deathDialog(move),
   };
   opts.v2WatchSaves?.(previous => { void v2WatchRules(c, v2Options, previous).catch(error => console.warn('Watch rules:', error)); });
   /** v2 roll options for a roll dialog; `tags` are the dialog's current roll tags. */

@@ -2213,18 +2213,26 @@ public final class OnlineSessionServer {
     }
 
     private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
+        return deathSources(sheet, new ArrayList<>());
+    }
+
+    /** Task RD4: the death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
+    private List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
         if (catalogs != null) catalogs.requireReadable();
-        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation);
+        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
         JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
         if (copycat != null && copycat.path("borrowedCard").isObject()) {
             String name = copycat.path("borrowedCard").path("card").path("name").asText();
             String key = "card:Copycat/" + name;
-            JsonNode borrowed = storedV1(featureSource(sheet, key).path("automation"));
-            if (borrowed.path("deathMove").isObject())
-                sources.add(new DeathMoves.Source(key, name, borrowed, copycat));
+            // Task RD4: a borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
+            String instance = copycat.path("instanceId").asText("");
+            DeathMoves.Source borrowed = DeathMoves.source(key, name, featureSource(sheet, key).path("automation"), copycat, "domain-cards",
+                    instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
+            if (borrowed != null) sources.add(borrowed);
         }
+        for (String problem : problems) LOG.warning("Death moves: " + problem);
         return sources;
     }
 
@@ -2232,10 +2240,14 @@ public final class OnlineSessionServer {
      * The sheet's death-move sources other than Copycat's borrowed card, read as before R2 (P4 carried item 3): with a
      * compendium folder only the catalog copy counts, found by name in file order ({@code catalogByName}, null without a
      * folder, when the stored copy is read), so a hand-added row's stored {@code deathMove} does not count. The copy is read
-     * through the P4 accessor: {@code deathMove} is not converted (task L2), so a v2 copy, which wins over a stored v1 copy
-     * as any catalog copy does, defines no death move.
+     * through the P4 accessor: a v1 copy's {@code automation.deathMove}, or (task RD4) a v2 copy's death-move declaration, which
+     * wins over a stored v1 copy as any catalog copy does ({@link DeathMoves#source}; an invalid v2 copy is refused).
      */
     static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName) {
+        return deathSources(sheet, catalogByName, new ArrayList<>());
+    }
+
+    static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName, List<String> problems) {
         List<DeathMoves.Source> sources = new ArrayList<>();
         for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
             JsonNode values = sheet.path(field);
@@ -2245,9 +2257,15 @@ public final class OnlineSessionServer {
                 String name = entry.path("name").asText();
                 String kind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? "item" : "feat";
-                JsonNode automation = storedV1(catalogByName == null ? entry.path("automation") : catalogByName.apply(name));
-                if (automation.path("deathMove").isObject())
-                    sources.add(new DeathMoves.Source(kind + ":" + name, name, automation, entry));
+                String category = "loadout".equals(field) ? "domain-cards" : "activeArmor".equals(field) ? "armor"
+                        : "inventory".equals(field) ? ("consumable".equals(entry.path("type").asText()) ? "consumables" : "items")
+                        : featureCategory(entry);
+                String sourceKind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
+                        : "inventory".equals(field) ? "item" : "heritage".equals(field) ? "heritage" : "feature";
+                DeathMoves.Source source = DeathMoves.source(kind + ":" + name, name,
+                        catalogByName == null ? entry.path("automation") : catalogByName.apply(name), entry, category,
+                        entry.path("instanceId").asText(""), sourceKind, problems);
+                if (source != null) sources.add(source);
             }
         }
         return sources;
@@ -2259,7 +2277,9 @@ public final class OnlineSessionServer {
         try {
             Campaign.Actor actor = ownedActor(playerId, ctx.pathParam("id"));
             ObjectNode sheet = storedSheet(actor.getId());
-            json(ctx, 200, DeathMoves.options(sheet, deathSources(sheet)));
+            List<String> problems = new ArrayList<>();
+            List<DeathMoves.Source> sources = deathSources(sheet, problems);
+            json(ctx, 200, DeathMoves.options(sheet, sources, problems));
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
         } catch (IOException e) {
@@ -6489,7 +6509,8 @@ public final class OnlineSessionServer {
             boolean removed = false;
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
-                if (effect.path("lifeWard").asBoolean() && casterId.equals(effect.path("sourceActorId").asText())) {
+                // Task RD4: a v1 ward or a v2 effect that declares deathMove lifeWard.
+                if (DeathMoves.isLifeWard(effect) && casterId.equals(effect.path("sourceActorId").asText())) {
                     effects.remove(i);
                     removed = true;
                     anyRemoved = true;
@@ -6603,7 +6624,7 @@ public final class OnlineSessionServer {
             if (slots > 0 && on >= slots && sheet.path("effects") instanceof ArrayNode effects) {
                 for (int i = 0; i < effects.size(); i++) {
                     JsonNode effect = effects.get(i);
-                    if (!effect.path("lifeWard").asBoolean()) continue;
+                    if (!DeathMoves.isLifeWard(effect)) continue;
                     Campaign.Actor caster = campaign.actor(effect.path("sourceActorId").asText());
                     effects.remove(i);
                     int cleared = DeathMoves.clearHp(sheet, 1);

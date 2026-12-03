@@ -2901,7 +2901,10 @@ class OnlineSessionServerTest {
             // Task G3x rewrote the Druid class entry as v2 (Cannonball's featureAction converted); these test v1's /api/feature claim and
             // trigger paths. The live v2 behaviour: liveV2CannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait and
             // liveV2BeastformMeleeTriggersUseTheFormWeaponAndClaimOncePerRoll.
-            "cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait", "beastformMeleeTriggersUseTheFormWeaponInsteadOfEquippedWeapons");
+            "cannonballInvitationCanBeClaimedByExactlyOneAllyUsingTheChosenTrait", "beastformMeleeTriggersUseTheFormWeaponInsteadOfEquippedWeapons",
+            // Task RD4 rewrote Life Ward as v2 (a targeted action whose ward effect declares deathMove lifeWard); v1's feature endpoint
+            // (its Life Ward branch) stays for v1 sources. The live v2 behaviour: liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp.
+            "deathExtensionsLifeWardSupportsOfflineAlliesRecastLongRestAndLastHpSaves");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -8485,7 +8488,9 @@ class OnlineSessionServerTest {
             assertEquals(3, saved.path("hp").path("on").asInt());
             assertEquals(1, saved.path("stress").path("on").asInt());
             assertEquals(2, saved.path("hope").path("on").asInt());
-            assertEquals(1, saved.path("usage").path("armor:Hallowed Heroplate").path("used").asInt());
+            // Task RD4: the live Hallowed Heroplate is v2, so Blessed's use is its source counter (v1 kept it in usage).
+            assertEquals(1, v2Uses(saved, saved.path("activeArmor")));
+            assertFalse(saved.path("usage").has("armor:Hallowed Heroplate"));
             assertEquals(1, store.historyTail(campaign.getId(), 10).size());
             assertFalse(saved.has("pendingDeathRoll"));
             assertEquals(409, saveDeathSheet(cookie, "dying", sheet).statusCode());
@@ -8587,8 +8592,118 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /** Task RD4: the live Life Ward's batch: 3 Hope (from {@code hope}) and the card's ward effect on {@code target}. */
+    private ObjectNode lifeWardBatch(JsonNode effect, String target, int hope, String id) {
+        ObjectNode request = k8Batch("caster", "ward", "Life Ward", "card", "action-use", null);
+        ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 3).put("before", hope).put("after", hope - 3);
+        spend.putObject("resource").putObject("resource").put("actor", "caster").put("track", "hope");
+        ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", target).put("id", id).put("source", "ward");
+        apply.set("effect", effect.deepCopy());
+        apply.putObject("params");
+        return request;
+    }
+
+    /**
+     * Task RD4: the live Life Ward is v2 (the v1 test above is pinned to the v1 catalog): its batch gives an offline ally the ward
+     * (stacking replaceSourceEverywhere, so a recast moves it), the caster's long rest ends every ward the caster gave, and at the
+     * ally's full-HP death trigger the ward clears 1 HP instead of a death move, as v1's host did with its lifeWard flag.
+     */
+    @Test
+    void liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp() throws Exception {
+        splendorActor("caster", "Life Ward");
+        ObjectNode caster = k8Card("caster", "ward");
+        JsonNode effect = k8Effect(caster.path("loadout").path(0).path("automation"), "action-use");
+        campaign.getPlayers().add(Campaign.Player.builder().id("offline").name("Offline player").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("offline").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("other").name("Other").ownerId("offline").build());
+        ObjectNode ally = communitySheet("Seaborne");
+        ally.putArray("effects");
+        store.saveSheet(campaign.getId(), "ally", ally.toString());
+        store.saveSheet(campaign.getId(), "other", ally.toString());
+        String cookie = cookie();
+        var cast = automationBatchHttp(cookie, lifeWardBatch(effect, "ally", 6, "ward-1"));
+        assertEquals(200, cast.statusCode(), cast.body());
+        JsonNode warded = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects");
+        assertEquals(1, warded.size());
+        assertTrue(DeathMoves.isLifeWard(warded.path(0)));
+        assertEquals("caster", warded.path(0).path("sourceActorId").asText());
+        // A recast moves the ward: the host removes the caster's ward from the ally it did not stage.
+        cast = automationBatchHttp(cookie, lifeWardBatch(effect, "other", 3, "ward-2"));
+        assertEquals(200, cast.statusCode(), cast.body());
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").isEmpty());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "other")).path("effects").size());
+        // The caster's long rest ends every ward the caster gave (not the holder's).
+        caster = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "caster"));
+        caster.put("longRestRevision", caster.path("longRestRevision").asInt() + 1);
+        ((ObjectNode) caster.path("hope")).put("on", 6);
+        var rest = saveDeathSheet(cookie, "caster", caster);
+        assertEquals(200, rest.statusCode(), rest.body());
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "other")).path("effects").isEmpty());
+        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains("long rest ended all Life Wards")));
+        // At the ally's last HP the ward clears 1 HP instead of a death move and ends.
+        cast = automationBatchHttp(cookie, lifeWardBatch(effect, "ally", 6, "ward-3"));
+        assertEquals(200, cast.statusCode(), cast.body());
+        campaign.actor("ally").setOwnerId(playerId());
+        ObjectNode dying = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        ((ObjectNode) dying.path("hp")).put("on", dying.path("hp").path("slots").asInt());
+        var save = saveDeathSheet(cookie, "ally", dying);
+        assertEquals(200, save.statusCode(), save.body());
+        JsonNode awake = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
+        assertEquals(awake.path("hp").path("slots").asInt() - 1, awake.path("hp").path("on").asInt());
+        assertTrue(awake.path("effects").isEmpty());
+        assertEquals(400, deathMoveHttp(cookie, "ally", "avoid").statusCode());
+        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains("Life Ward from caster consumed")));
+    }
+
+    /**
+     * Task RD4: a character last saved before RD4 (its Battle-Hardened and Hallowed Heroplate rows hold the v1 copies, without instance
+     * IDs) while the host's catalog holds the v2 copies: every death move still works, and the sources' uses still count once.
+     */
+    @Test
+    void aSheetSavedBeforeRd4StillTakesEveryDeathMove() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("old").name("Old").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        ((ObjectNode) sheet.path("hp")).put("on", 6);
+        ((ObjectNode) sheet.path("hope")).put("on", 4).put("total", 6);
+        sheet.putArray("effects");
+        for (String field : List.of("features", "heritage", "inventory")) sheet.putArray(field);
+        JsonNode card = null, armor = null;
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("domain-cards.json").toFile()).path("entries"))
+            if ("battle-hardened".equals(entry.path("id").asText())) card = entry;
+        for (JsonNode entry : MAPPER.readTree(V1Catalogs.directory().resolve("armor.json").toFile()).path("entries"))
+            if ("hallowed-heroplate".equals(entry.path("id").asText())) armor = entry;
+        assertNotNull(card);
+        assertNotNull(armor);
+        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Battle-Hardened").set("automation", card.path("automation").deepCopy()));
+        sheet.set("activeArmor", MAPPER.createObjectNode().put("name", "Hallowed Heroplate").put("score", 7).put("major", 13).put("severe", 35)
+                .set("automation", armor.path("automation").deepCopy()));
+        store.saveSheet(campaign.getId(), "old", sheet.toString());
+        String cookie = cookie();
+        var options = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/death-move/old"))
+                .header("Cookie", cookie).GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, options.statusCode(), options.body());
+        assertTrue(options.body().contains("battleHardened"), options.body());
+        diceSeed(0);
+        var avoid = deathMoveHttp(cookie, "old", "battleHardened");
+        assertEquals(200, avoid.statusCode(), avoid.body());
+        ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "old"));
+        ((ObjectNode) saved.path("hp")).put("on", 6);
+        assertEquals(200, saveDeathSheet(cookie, "old", saved).statusCode());
+        assertEquals(400, deathMoveHttp(cookie, "old", "battleHardened").statusCode());
+        var blaze = deathMoveHttp(cookie, "old", "avoid");
+        assertEquals(200, blaze.statusCode(), blaze.body());
+    }
+
+    /** Task RD4: the uses a v2 death-move source has spent (its saved {@code source} counter), by its row's instance. */
+    private static int v2Uses(JsonNode sheet, JsonNode row) {
+        assertFalse(row.path("instanceId").asText().isEmpty(), row.path("name").asText() + " has an instance");
+        return sheet.path("automationState").path("sources").path(row.path("instanceId").asText()).path("counters").path("source").path("used").asInt();
+    }
+
     private JsonNode deathFeature(JsonNode node, String name) {
-        if (name.equals(node.path("name").asText()) && node.path("automation").path("deathMove").isObject())
+        // Task RD4: a v1 automation.deathMove or a v2 death-move declaration.
+        if (name.equals(node.path("name").asText()) && (node.path("automation").path("deathMove").isObject()
+                || node.path("automation").toString().contains("\"type\":\"deathMove\"")))
             return node.deepCopy();
         for (JsonNode child : node) {
             JsonNode found = deathFeature(child, name);
@@ -8635,7 +8750,9 @@ class OnlineSessionServerTest {
         saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
         assertEquals(5, saved.path("hp").path("on").asInt());
         assertEquals(4, saved.path("hope").path("on").asInt());
-        assertEquals(1, saved.path("usage").path("card:Battle-Hardened").path("used").asInt());
+        // Task RD4: the live Battle-Hardened is v2, so its use is its source counter (v1 kept it in usage).
+        assertEquals(1, v2Uses(saved, saved.path("loadout").get(0)));
+        assertFalse(saved.path("usage").has("card:Battle-Hardened"));
         ((ObjectNode) saved.path("hp")).put("on", 6);
         assertEquals(200, saveDeathSheet(cookie, "hero", saved).statusCode());
         assertEquals(400, deathMoveHttp(cookie, "hero", "battleHardened").statusCode());

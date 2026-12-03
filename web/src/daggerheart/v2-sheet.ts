@@ -27,6 +27,7 @@ import { inlineMessage, rollOptionRow, rollTriggerButton, sourceRow } from '../a
 import { formatActionReport, parseActionReport } from './action-summary';
 import { sourceInstances } from './automation-state';
 import { companionAvailable, companionWeapon } from './companion';
+import { deathActionBlocker } from './death';
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from './druid';
 import { fetchCompendiumCategory } from './compendium';
 import type { CharacterSheet, TraitName } from './data';
@@ -111,6 +112,11 @@ export interface V2SheetOptions {
    * button does. Without it, a help rule's button tells the player that Help an Ally is unavailable here.
    */
   helpAlly?: (choice: { source: string; rule: string }) => void;
+  /**
+   * Task RD4: opens the core death-move dialog with `move` chosen, as v1's death-move action button does. Without it, a death-move
+   * action's button tells the player that death moves are unavailable here.
+   */
+  deathMove?: (move: string) => void;
 }
 
 const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions) =>
@@ -158,7 +164,9 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
         return domainCastBlocker(c)!;
       try { requestedRollTrait(c, request.trait); return undefined; }
       catch (error) { return (error as Error).message; }
-    } };
+    },
+    // Task RD4: a death-move action is offered as v1's death-move button is.
+    deathMoveAvailability: () => deathActionBlocker(c) };
 }
 
 const interactionsFor = (opts: V2SheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
@@ -379,6 +387,13 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
       else show('Help an Ally is not available here.');
       return;
     }
+    // Task RD4: a death-move action opens the core death-move dialog with its move chosen, as v1's death-move button does.
+    const death = deathMoveStep(rule);
+    if (death) {
+      if (opts.deathMove) opts.deathMove(death.move!);
+      else show('Death moves are not available here.');
+      return;
+    }
     const message = await v2RunAction(c, opts, { sourceKey: initial.key, ruleId: rule.id, changed: rule.label ?? initial.name,
       rowLabel: input.label, ...input.rollSource && { rollSource: input.rollSource } });
     if (message) show(message);
@@ -530,6 +545,12 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   } };
 }
 
+/** Task RD4: the `deathMove {move}` step of a death-move action (directly in an action rule), if the rule is one. */
+export function deathMoveStep(rule: Rule): Extract<Step, { type: 'deathMove' }> | undefined {
+  return rule.trigger.type === 'action'
+    ? rule.steps.find((step): step is Extract<Step, { type: 'deathMove' }> => step.type === 'deathMove' && step.move !== undefined) : undefined;
+}
+
 /** Task K1: the `helpAlly` step of a help rule (directly in an action rule), if the rule is one. */
 export function helpStep(rule: Rule): Extract<Step, { type: 'helpAlly' }> | undefined {
   return rule.trigger.type === 'action' ? rule.steps.find((step): step is Extract<Step, { type: 'helpAlly' }> => step.type === 'helpAlly') : undefined;
@@ -620,6 +641,8 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     if (!source || !latest) return `${input.changed} changed. Try again.`;
     // Task K1: a help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
     if (helpStep(latest)) return 'Use Help an Ally to choose the ally to help.';
+    // Task RD4: a death-move action is resolved by the core death-move dialog.
+    if (deathMoveStep(latest)) return 'Use the Death move dialog to resolve this feature and its costs.';
     const label = latest.label ?? source.name;
     const labels = sourceLabels(c, source);
     // The cost and blocker a damage dialog enforces, read from the sheet as it is when asked.

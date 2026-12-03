@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -13,13 +14,141 @@ final class DeathMoves {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private DeathMoves() {}
 
-    record Source(String key, String name, JsonNode automation, JsonNode entry) {
+    /**
+     * A death-move source: its v1 {@code automation} (or, task RD4, a v2 declaration in v1's shape: {@code {deathMove: {kind, moves,
+     * bonus}}}) and, for a v2 declaration whose use the host spends, the source's saved counter ({@code counter}).
+     */
+    record Source(String key, String name, JsonNode automation, JsonNode entry, Counter counter) {
+        Source(String key, String name, JsonNode automation, JsonNode entry) {
+            this(key, name, automation, entry, null);
+        }
         String kind() { return automation.path("deathMove").path("kind").asText(); }
         boolean applies(String move) {
             for (JsonNode value : automation.path("deathMove").path("moves"))
                 if (move.equals(value.asText())) return true;
             return false;
         }
+    }
+
+    /**
+     * Task RD4: the counter a v2 death-move declaration names, kept in the source's record of the sheet's {@code automationState}
+     * ({@code instance} is the source instance key, {@code sourceKind}/{@code sourceName} its record's identity).
+     */
+    record Counter(String instance, String sourceKind, String sourceName, String id, int max, String per) { }
+
+    /**
+     * Task RD4: the death-move source of a row, read from its automation copy: v1's {@code automation.deathMove}, or a v2 source's
+     * death-move declaration ({@code deathMove {kind, moves?, bonus?, counter?}} in an unconditional passive rule), or null. A v2 copy
+     * the host cannot validate is left out (death is never blocked by one source): its problem is added to {@code problems}, which
+     * the death-move options show. {@code instance} and {@code sourceKind} identify the source's saved automation state for its
+     * counter; a row without an instance ID (a sheet saved before it had one) keeps its use in v1's {@code usage}.
+     */
+    static Source source(String key, String name, JsonNode copy, JsonNode entry, String category, String instance, String sourceKind,
+                         List<String> problems) {
+        SourceAutomation automation = SourceAutomation.of(copy);
+        if (automation.isV1()) return automation.v1().path("deathMove").isObject() ? new Source(key, name, automation.v1(), entry) : null;
+        if (!automation.isV2() || !declaresDeathMove(automation.raw())) return null;
+        SourceAutomation.V2 v2;
+        try {
+            v2 = automation.v2(category, name);
+        } catch (IllegalArgumentException e) {
+            problems.add(name + " is left out of the death moves: " + e.getMessage());
+            return null;
+        }
+        for (SourceAutomation.Rule rule : v2.rules("passive")) {
+            if (rule.condition() != null) continue;
+            for (JsonNode step : rule.steps()) {
+                if (!"deathMove".equals(step.path("type").asText()) || !step.has("kind")) continue;
+                ObjectNode shaped = MAPPER.createObjectNode();
+                ObjectNode deathMove = shaped.putObject("deathMove").put("kind", step.path("kind").asText());
+                if (step.has("moves")) deathMove.set("moves", step.get("moves").deepCopy());
+                if (step.has("bonus")) deathMove.put("bonus", step.path("bonus").asInt());
+                Counter counter = null;
+                if (step.has("counter")) {
+                    String id = step.path("counter").asText();
+                    for (SourceAutomation.Declaration declaration : v2.declarations().counters())
+                        if (declaration.id().equals(id)) {
+                            JsonNode declared = declaration.step().node();
+                            counter = new Counter(instance == null ? "" : instance, sourceKind, name, id,
+                                    declared.path("max").asInt(), declared.path("per").asText());
+                        }
+                    if (counter == null) {
+                        problems.add(name + " is left out of the death moves: its use counter \"" + id + "\" is not declared.");
+                        return null;
+                    }
+                }
+                return new Source(key, name, shaped, entry, counter);
+            }
+        }
+        return null;
+    }
+
+    /** Task RD4: whether a v2 automation has a death-move declaration (a top-level {@code deathMove} with a kind in a passive rule). */
+    private static boolean declaresDeathMove(JsonNode automation) {
+        for (JsonNode rule : automation.path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText())) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("deathMove".equals(step.path("type").asText()) && step.has("kind")) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Task RD4: the uses a v2 death-move source has spent: its saved counter, or, while the source has no v2 record yet (a sheet saved
+     * while the source was v1: no record or v1's legacy mirror), v1's {@code usage} entry of the source, which the browser seeds the
+     * record's {@code source} counter from on its next sync ({@code seededRecord}).
+     */
+    private static int used(JsonNode sheet, Source source) {
+        Counter counter = source.counter();
+        if (counter.instance().isEmpty()) return sheet.path("usage").path(source.key()).path("used").asInt(0);
+        JsonNode record = sheet.path("automationState").path("sources").path(counter.instance());
+        if (record.isObject() && !record.path("legacy").asBoolean(false))
+            return record.path("counters").path(counter.id()).path("used").asInt(0);
+        return "source".equals(counter.id()) ? sheet.path("usage").path(source.key()).path("used").asInt(0) : 0;
+    }
+
+    /**
+     * Task RD4: spends one use of a v2 death-move source in its saved automation state, as a batch {@code use} operation does. A source
+     * without a v2 record yet gets one seeded as the browser seeds it (v1's usage, plus this use).
+     */
+    private static void spend(ObjectNode sheet, Source source) {
+        Counter counter = source.counter();
+        int used = used(sheet, source);
+        if (counter.instance().isEmpty()) {
+            // A row without an instance ID keeps its use where v1 kept it; the browser seeds the v2 record from it once it assigns one.
+            sheet.withObject("/usage").putObject(source.key()).put("used", used + 1).put("per", counter.per());
+            return;
+        }
+        JsonNode state = sheet.path("automationState");
+        if (state.isObject() && state.path("version").asInt(-1) != 1)
+            throw new IllegalArgumentException("The character has no supported automation state. Save the sheet and try again.");
+        ObjectNode automationState = state instanceof ObjectNode existing ? existing : sheet.putObject("automationState").put("version", 1);
+        ObjectNode sources = automationState.path("sources") instanceof ObjectNode existing ? existing : automationState.putObject("sources");
+        ObjectNode record;
+        if (sources.path(counter.instance()) instanceof ObjectNode existing && !existing.path("legacy").asBoolean(false)) {
+            record = existing;
+        } else {
+            if (!sources.has(counter.instance()) && sources.size() >= 5000)
+                throw new IllegalArgumentException("The character has reached the 5000-source automation-state limit.");
+            record = sources.putObject(counter.instance());
+            record.putObject("source").put("kind", counter.sourceKind()).put("name", counter.sourceName());
+        }
+        ObjectNode counters = record.path("counters") instanceof ObjectNode existing ? existing : record.putObject("counters");
+        counters.putObject(counter.id()).put("used", used + 1).put("per", counter.per());
+    }
+
+    /**
+     * Whether a held effect is a Life Ward: v1's {@code lifeWard} flag, or (task RD4) a v2 instance whose automation declares
+     * {@code deathMove {kind: "lifeWard"}} in an unconditional passive rule (validated when the batch applied it).
+     */
+    static boolean isLifeWard(JsonNode effect) {
+        if (effect.path("lifeWard").asBoolean()) return true;
+        for (JsonNode rule : effect.path("automation").path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("deathMove".equals(step.path("type").asText()) && "lifeWard".equals(step.path("kind").asText())) return true;
+        }
+        return false;
     }
 
     record Result(String title, String consequence, DiceRoller.Result dice,
@@ -58,6 +187,16 @@ final class DeathMoves {
         return result;
     }
 
+    /** Task RD4: the options, with the sources left out of them ({@link #source}) as notes the death-move dialog shows. */
+    static ObjectNode options(ObjectNode sheet, List<Source> sources, List<String> problems) {
+        ObjectNode result = options(sheet, sources);
+        if (!problems.isEmpty()) {
+            ArrayNode notes = result.putArray("problems");
+            problems.forEach(notes::add);
+        }
+        return result;
+    }
+
     private static String title(String move) {
         return switch (move) {
             case "blaze" -> "Blaze of Glory";
@@ -75,6 +214,9 @@ final class DeathMoves {
         JsonNode uses = source.automation().path("uses");
         if (uses.isObject() && sheet.path("usage").path(source.key()).path("used").asInt() >= uses.path("max").asInt(1))
             return "No uses remaining until your next " + ("longRest".equals(uses.path("per").asText()) ? "long rest." : "rest.");
+        // Task RD4: a v2 source's use is its saved counter.
+        if (source.counter() != null && used(sheet, source) >= source.counter().max())
+            return "No uses remaining until your next " + ("longRest".equals(source.counter().per()) ? "long rest." : "rest.");
         if (List.of("hopeSpend", "battleHardened").contains(source.kind()) && sheet.path("hope").path("on").asInt() < 1)
             return "Not enough Hope.";
         if ("mask".equals(source.kind()) && sheet.path("resources").path("death-mask").asInt() < 1)
@@ -89,6 +231,10 @@ final class DeathMoves {
     private static void use(ObjectNode sheet, Source source) {
         String reason = blocker(sheet, source);
         if (reason != null) throw new IllegalArgumentException(reason);
+        if (source.counter() != null) {
+            spend(sheet, source);
+            return;
+        }
         JsonNode uses = source.automation().path("uses");
         if (!uses.isObject()) return;
         ObjectNode counter = sheet.withObject("/usage").withObjectProperty(source.key());

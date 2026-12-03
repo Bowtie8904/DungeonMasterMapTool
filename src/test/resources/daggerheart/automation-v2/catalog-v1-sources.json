@@ -1849,6 +1849,27 @@
      ]
     }
    },
+   "hallowed-heroplate": {
+    "/automation": {
+     "deathMove": {
+      "kind": "hopeSpend",
+      "moves": [
+       "risk"
+      ]
+     },
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Blessed",
+       "deathMove": "risk"
+      }
+     ]
+    }
+   },
    "harrowbone-armor": {
     "/automation": {
      "mitigation": [
@@ -3641,6 +3662,38 @@
          "amount": 1
         }
        ]
+      }
+     ]
+    }
+   },
+   "blood-hunter-order-of-the-ghost-slayer-mastery": {
+    "/features/name=Spectral Form/automation": {
+     "deathMove": {
+      "kind": "spectral"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Spectral Form death move",
+       "texts": {
+        "button": "Death move"
+       },
+       "deathMove": "spectral"
+      }
+     ],
+     "mitigation": [
+      {
+       "id": "spectral",
+       "label": "Spectral Form",
+       "description": "Only while in spectral form.",
+       "requiresEffect": "Spectral Form",
+       "when": {
+        "type": "physical"
+       },
+       "halve": true,
+       "texts": {
+        "option": "Resist physical damage"
+       }
       }
      ]
     }
@@ -10025,6 +10078,23 @@
      ]
     }
    },
+   "cathartoid-egg": {
+    "/automation": {
+     "deathMove": {
+      "kind": "egg"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Break Cathartoid Egg (death move)",
+       "texts": {
+        "button": "Break egg (death move)"
+       },
+       "deathMove": "egg"
+      }
+     ]
+    }
+   },
    "channelstone": {
     "/automation": {
      "actions": [
@@ -10524,6 +10594,48 @@
          }
         }
        ]
+      }
+     ]
+    }
+   },
+   "doomsday-potion": {
+    "/automation": {
+     "actions": [
+      {
+       "id": "drink",
+       "label": "Drink",
+       "texts": {
+        "button": "Drink",
+        "chatButton": "Drink",
+        "roll": "Drink",
+        "reportTitle": "{source} - Drink"
+       },
+       "doomsday": {
+        "effect": {
+         "name": "Invincible",
+         "kind": "buff",
+         "until": "scene",
+         "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+         "modifiers": [
+          {
+           "stat": "proficiency",
+           "value": "@proficiency"
+          }
+         ],
+         "mitigation": [
+          {
+           "id": "invincible",
+           "label": "Invincible",
+           "passive": true,
+           "negate": true,
+           "texts": {
+            "option": "Immune to all damage"
+           },
+           "description": "Until the end of the scene; then make a death move."
+          }
+         ]
+        }
+       }
       }
      ]
     }
@@ -15110,6 +15222,24 @@
      ]
     }
    },
+   "battle-hardened": {
+    "/automation": {
+     "deathMove": {
+      "kind": "battleHardened"
+     },
+     "uses": {
+      "max": 1,
+      "per": "longRest"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Instead of death move: clear HP",
+       "deathMove": "battleHardened"
+      }
+     ]
+    }
+   },
    "battle-monster": {
     "/automation": {
      "actions": [
@@ -18721,6 +18851,43 @@
      ]
     }
    },
+   "life-ward": {
+    "/automation": {
+     "deathMove": {
+      "kind": "lifeWard"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "Life Ward",
+       "texts": {
+        "button": "Life Ward",
+        "chatButton": "Life Ward",
+        "roll": "Life Ward"
+       },
+       "target": "actor",
+       "cost": {
+        "hope": 3
+       },
+       "steps": [
+        {
+         "op": "effect",
+         "effect": {
+          "name": "Life Ward",
+          "kind": "buff",
+          "until": "manual",
+          "lifeWard": true,
+          "text": "Clear 1 HP instead of making a death move. Ends when used, when the caster recasts Life Ward, or on the caster's long rest (not the target's)."
+         }
+        }
+       ]
+      }
+     ],
+     "manual": [
+      "Choose an ally within Close range; map coordinates do not establish range automatically."
+     ]
+    }
+   },
    "manifest-wall": {
     "/automation": {
      "spellcastDifficulty": 15,
@@ -21566,6 +21733,20 @@
      ]
     }
    },
+   "unbreakable": {
+    "/automation": {
+     "deathMove": {
+      "kind": "unbreakable"
+     },
+     "actions": [
+      {
+       "id": "use",
+       "label": "At last HP: clear HP",
+       "deathMove": "unbreakable"
+      }
+     ]
+    }
+   },
    "uncanny-disguise": {
     "/automation": {
      "resources": [
@@ -24037,6 +24218,49 @@
      ]
     }
    },
+   "mask-of-the-dance-master": {
+    "/automation": {
+     "deathMove": {
+      "kind": "mask",
+      "moves": [
+       "risk",
+       "avoid"
+      ],
+      "bonus": 1
+     },
+     "resources": [
+      {
+       "id": "death-mask",
+       "label": "Mask tokens",
+       "initial": 0,
+       "max": 4
+      }
+     ],
+     "actions": [
+      {
+       "id": "gain-token",
+       "label": "Gain Mask token (confirm nearby death)",
+       "texts": {
+        "button": "Gain Mask token (confirm nearby death)",
+        "chatButton": "Gain Mask token (confirm nearby death)",
+        "roll": "Gain Mask token (confirm nearby death)",
+        "reportTitle": "{source} - Gain Mask token (confirm nearby death)"
+       },
+       "steps": [
+        {
+         "op": "gain",
+         "resource": "death-mask",
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "manual": [
+      "Confirm that a living creature died within Melee range before gaining a token; adjust Mask tokens manually with GM approval to correct the counter (0–4).",
+      "Confirm the mask is worn before spending one token for the optional death-move Hope bonus. Other health-related rolls and their token spending remain manual; ordinary action rolls do not spend Mask tokens automatically."
+     ]
+    }
+   },
    "mask-of-the-dead-court": {
     "/automation": {
      "actions": [
@@ -24299,6 +24523,17 @@
      ]
     }
    },
+   "phoenix-feather": {
+    "/automation": {
+     "deathMove": {
+      "kind": "hopeBonus",
+      "moves": [
+       "avoid"
+      ],
+      "bonus": 1
+     }
+    }
+   },
    "piercing-arrows": {
     "/automation": {
      "rollOptions": [
@@ -24490,6 +24725,17 @@
        }
       }
      ]
+    }
+   },
+   "reliquary-of-the-sightless-saint": {
+    "/automation": {
+     "deathMove": {
+      "kind": "hopeBonus",
+      "moves": [
+       "risk"
+      ],
+      "bonus": 1
+     }
     }
    },
    "ring-of-resistance": {
@@ -25646,6 +25892,13 @@
        }
       }
      ]
+    }
+   },
+   "reanimated": {
+    "/features/name=Won’t Stay Dead/automation": {
+     "deathMove": {
+      "kind": "undying"
+     }
     }
    },
    "vampire": {

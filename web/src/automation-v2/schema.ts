@@ -328,6 +328,8 @@ export const HELP_DICE = [4, 6, 8, 10, 12, 20, 100] as const;
 export type HelpDie = typeof HELP_DICE[number];
 export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 'spectral', 'egg',
   'battleHardened', 'lifeWard', 'unbreakable'] as const;
+/** Task RD4: the moves a death-move action opens the core death-move dialog with (v1 `ActionDef.deathMove`). */
+export const DEATH_MOVES = ['risk', 'avoid', 'spectral', 'egg', 'battleHardened', 'unbreakable'] as const;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
@@ -598,7 +600,13 @@ export type Step =
    */
   | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean; rest?: 'short' | 'long'; move?: string; bonus?: number;
       reroll?: true; additional?: true; table?: RestTable; craft?: string; forage?: true }
-  | { type: 'deathMove'; kind: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number }
+  /**
+   * A death-move declaration (`kind`, directly in an unconditional passive rule; `lifeWard` only in an effect) the code-owned death
+   * resolution reads, with the source's `counter` a use of the option spends (task RD4); or a death-move action (`move`, directly in
+   * an action rule), whose button opens the core death-move dialog with that move chosen.
+   */
+  | { type: 'deathMove'; kind?: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number; counter?: string;
+      move?: typeof DEATH_MOVES[number] }
   | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue; detail?: NumberValue }[];
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
       min: NumberValue; max: NumberValue; maxLimit?: number; as: string;

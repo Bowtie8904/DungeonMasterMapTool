@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { v1CatalogText } from '../catalog-fixtures';
 import { actionBlocker, routeDeathAction, sheetActions, type Automation } from './engine';
 import { emptyCharacter } from './data';
 import { pips } from './view';
@@ -7,10 +7,12 @@ import { pips } from './view';
 afterEach(() => vi.unstubAllGlobals());
 
 describe('death action routing and permanent pips', () => {
+  // Task RD4: the maintained death-move entries are v2 now; this v1 routing reads their archived v1 originals (rd4-death.test.ts runs
+  // the live v2 actions).
   it('routes every catalog equipment/card death action to the shared host dialog instead of local automation', () => {
     const seen = new Set<string>();
     for (const category of ['armor', 'domain-cards', 'consumables', 'classes']) {
-      const data = JSON.parse(readFileSync(new URL(`../../../dmmap-daggerheart/${category}.json`, import.meta.url), 'utf8'));
+      const data = JSON.parse(v1CatalogText(category));
       const sources = data.entries.flatMap((entry: { automation?: Automation; features?: Array<{ automation?: Automation }> }) => [entry, ...(entry.features ?? [])]);
       for (const source of sources as Array<{ automation?: Automation }>) {
         const actions = sheetActions(source.automation);

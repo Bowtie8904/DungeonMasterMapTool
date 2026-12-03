@@ -54,6 +54,12 @@ final class AutomationValidator {
     static final String TRANSFORM_CONTEXT = "transform requires an action rule";
     /** The context message of a misplaced counter maximum (task G3h). */
     static final String COUNTER_MAX_CONTEXT = "counterMax must be directly in an unconditional passive rule";
+    /** Task RD4: a death-move declaration ({@code kind}), read by the code-owned death resolution, and a death-move action ({@code move}). */
+    static final String DEATH_MOVE_CONTEXT = "A death-move declaration (kind) must be directly in an unconditional passive rule";
+    static final String DEATH_MOVE_ACTION_CONTEXT = "A death-move action (move) must be directly in an action rule";
+    static final String LIFE_WARD_CONTEXT = "A lifeWard death move is declared by an effect, every other death-move kind by a source";
+    static final String DEATH_MOVE_SHAPE = "deathMove needs a kind (a death-move declaration) or a move (a death-move action)";
+    static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus or counter";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
     static final String ENTITY_POOL_CONTEXT = "entityPool must be directly in an unconditional passive rule";
     static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
@@ -414,6 +420,8 @@ final class AutomationValidator {
         List<String[]> entityPools = new ArrayList<>();
         // Task J1: the forms this source declares, as "<group>/<name>".
         Set<String> forms = new HashSet<>();
+        // Task RD4: a source declares at most one death move.
+        boolean deathMoveDeclared = false;
         for (int i = 0; i < rules.size(); i++) {
             JsonNode rule = rules.get(i);
             // Task F4: a generated weapon is source configuration the sheet reads without running the rule.
@@ -461,6 +469,34 @@ final class AutomationValidator {
                         if (counter == null && "counter".equals(type(candidate)) && counterId.equals(text(candidate, "id"))) counter = candidate;
                     if (counter == null) throw reject(at, "reference", "Undeclared counter \"" + counterId + "\"");
                     if (!counter.path("max").isNumber()) throw reject(at, "value", "The counter of helpEvasion needs a literal maximum");
+                }
+                if ("deathMove".equals(kind)) {
+                    // Task RD4: a death-move action opens the core dialog; a declaration is read by the code-owned death resolution.
+                    String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
+                    JsonNode trigger = rule.get("trigger");
+                    if (present(step, "move")) {
+                        if (present(step, "kind") || present(step, "moves") || present(step, "bonus") || present(step, "counter"))
+                            throw reject(at, "value", DEATH_MOVE_FIELDS);
+                        if (!"action".equals(type(trigger)) || !"action".equals(trigger.path("timing").asText("action")))
+                            throw reject(at, "context", DEATH_MOVE_ACTION_CONTEXT);
+                    } else {
+                        if (!present(step, "kind")) throw reject(at, "value", DEATH_MOVE_SHAPE);
+                        if (!"passive".equals(type(trigger)) || present(rule, "condition")) throw reject(at, "context", DEATH_MOVE_CONTEXT);
+                        String deathKind = text(step, "kind");
+                        if ("lifeWard".equals(deathKind) != (effectDepth > 0)) throw reject(at, "context", LIFE_WARD_CONTEXT);
+                        if (deathMoveDeclared) throw reject(at, "duplicate", "A source declares at most one death move");
+                        deathMoveDeclared = true;
+                        if (present(step, "counter")) {
+                            if (List.of("hopeBonus", "undying", "lifeWard").contains(deathKind))
+                                throw reject(at + "/counter", "value", "A " + deathKind + " death move spends no use; remove counter");
+                            String counterId = text(step, "counter");
+                            JsonNode counter = null;
+                            for (JsonNode other : rules) for (JsonNode candidate : list(other, "steps"))
+                                if (counter == null && "counter".equals(type(candidate)) && counterId.equals(text(candidate, "id"))) counter = candidate;
+                            if (counter == null) throw reject(at + "/counter", "reference", "Undeclared counter \"" + counterId + "\"");
+                            if (!counter.path("max").isNumber()) throw reject(at + "/counter", "value", "The counter of a death move needs a literal maximum");
+                        }
+                    }
                 }
                 if ("entityPool".equals(kind)) {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
@@ -1093,7 +1129,9 @@ final class AutomationValidator {
         }
         boolean passive = "passive".equals(triggerType);
         // Task RD1: a rest choice and a downtime action declare how they change the rest with `restConfig` too.
-        if (PASSIVE_ONLY.contains(type) && !passive && !("restConfig".equals(type) && restRule(trigger)))
+        // Task RD4: a death-move action (`move`) is a step of an action rule.
+        if (PASSIVE_ONLY.contains(type) && !passive && !("restConfig".equals(type) && restRule(trigger))
+                && !("deathMove".equals(type) && present(step, "move")))
             throw reject(path, "context", type + " requires a passive rule");
         if ("grant".equals(type) && "source".equals(text(step, "lifetime")) != passive)
             throw reject(path + "/lifetime", "context", "Source-lifetime grants require a passive rule; permanent grants require an event or action");
@@ -1566,6 +1604,9 @@ final class AutomationValidator {
                 }
                 case "reloading" -> dice(step.get("dice"), at + "/dice", context);
                 case "restConfig" -> restConfig(step, at, context, topLevel);
+                case "deathMove" -> {
+                    if (!topLevel) throw reject(at, "context", present(step, "move") ? DEATH_MOVE_ACTION_CONTEXT : DEATH_MOVE_CONTEXT);
+                }
                 case "tokenLight", "tokenMovement" -> {
                     if (!topLevel || !"passive".equals(type(context.trigger())))
                         throw reject(at, "context", "Token light and movement markers must be directly in a passive rule");
