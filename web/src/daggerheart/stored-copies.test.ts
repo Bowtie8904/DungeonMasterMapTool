@@ -98,7 +98,8 @@ function load(saved: unknown, files = liveFiles): CharacterSheet {
 
 describe('custom sheet rows (stored copies no catalog names)', () => {
   const saved = customSheet();
-  const before = observed(normalizeSheet(structuredClone(saved), 'Homebrew'));
+  // What v1's engine derived from the unconverted rows (v1 automation is no longer read on a sheet, task M2).
+  const before = { stats: { evasion: 1, armorSlots: 4, loadoutMax: 5, major: 11, proficiency: 1, severe: 17 }, traits: [0, 0, 0] };
 
   it('are not named by any catalog, so the host reads only their stored copy', () => {
     const names = catalogNames(liveFiles);
@@ -170,7 +171,8 @@ const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/a
 function fixtureContent() {
   const stored = JSON.parse(JSON.stringify(customSheet()));
   const converted = JSON.parse(JSON.stringify(load(stored)));
-  const values = observed(normalizeSheet(structuredClone(stored), 'Homebrew'));
+  // The browser's derived values: v1's engine read them from the stored rows; since task M2 they come from the converted rows.
+  const values = observed(load(stored));
   return { description: 'Task Q1, written by web/src/daggerheart/stored-copies.test.ts: a played sheet whose rows hold v1 copies '
     + 'no catalog names (stored), the same sheet after the browser converted them on load (converted), and the browser\'s '
     + 'derived values. Asserted by stored-copies.test.ts and Q1StoredCopiesTest.', stored, converted,

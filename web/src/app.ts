@@ -6,7 +6,7 @@ import { emoteCommand } from './chat-command';
 import { iconButton } from './icons';
 import { noticeDialog } from './dialogs';
 import { LogEntry, renderLogEntry } from './chat';
-import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { applyFeatureState, applyInventory, autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { applyImportedPortrait } from './token-artwork';
 import { basicDeathOptions } from './daggerheart/death';
 import { INVENTORY_DRAG, postCard, postCompendiumCard, transferable, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
@@ -23,8 +23,6 @@ import { ChatActionReports } from './chat-action-reports';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities } from './daggerheart/compendium';
 import { CompendiumPanel } from './compendium';
 import { pickActor } from './actor-picker';
-import { openCopycat } from './daggerheart/copycat-view';
-import { openSplendorAction } from './daggerheart/splendor-view';
 import { setDisabledCopycatSources } from './daggerheart/copycat';
 import type { CharacterSheet } from './daggerheart/data';
 import type { DrawMode } from './tools';
@@ -891,21 +889,6 @@ export class App {
     this.toolButtons.forEach((button, id) => {
       if (id === 'ink' || id === 'effects' || id === 'measure') button.setAttribute('aria-expanded', 'false');
     });
-  }
-
-  private async useSheetFeature(actorId: string, character: CharacterSheet, save: SheetSave, key: string, actionId: string, amount?: number, allocations?: Array<{ actorId: string; amount: number }>): Promise<void> {
-    await save.flush();
-    const target = featureTarget(character, key, actionId);
-    let targetActorId: string | undefined;
-    if (target === 'actor' || target === 'anyActor') {
-      const ward = isLifeWard(character, key);
-      if (ward && !this.conn.deathMoveOptions) throw new Error('This host does not support Life Ward. Update the host.');
-      const candidates = (this.store.state?.actors ?? []).filter(a => !a.disabled && (ward ? a.id !== actorId : (target === 'anyActor' || this.connectedPlayers.has(a.ownerId)) && (amount === undefined || a.id !== actorId)));
-      const selected = await pickActor(candidates, ward ? 'Life Ward - choose an ally within Close range' : 'Choose a character', 'Select target', ward || target === 'anyActor');
-      if (!selected) return;
-      targetActorId = selected.id;
-    }
-    await useSheetAction(save, { actorId, key, actionId, amount, ...(allocations ? { allocations } : {}), ...(targetActorId ? { targetActorId } : {}), ...(isLifeWard(character, key) ? { confirmRange: true } : {}) });
   }
 
   private selectTool(): void {
@@ -1803,14 +1786,12 @@ export class App {
               this.scheduleRollActions();
               return result.warning;
             },
-            onFeature: (key, actionId, amount, allocations) => this.useSheetFeature(a.id, character, changed, key, actionId, amount, allocations),
             supportsHelpAlly: () => this.conn.helpAlly,
-            onHelpAlly: async (targetActorId, helpAlly, choice) => {
+            onHelpAlly: async (targetActorId, helpAlly) => {
               if (!this.conn.isOpen) throw new Error('Not connected. The ally was not helped.');
               if (!this.conn.helpAlly) throw new Error('Update the host to use Help an Ally.');
               await changed.flush();
-              await useSheetAction(changed, { actorId: a.id, key: choice?.key ?? '', actionId: choice?.action.id ?? 'help',
-                targetActorId, helpAlly });
+              await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'help', targetActorId, helpAlly });
             },
             restActors: () => (this.store.state?.actors ?? []).filter(actor => !actor.disabled && actor.id !== a.id && !!actor.ownerId),
             onRest: async (rest, rebase) => {
@@ -1819,20 +1800,7 @@ export class App {
               await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'rest', rest },
                 rebase ? sheet => ({ actorId: a.id, key: '', actionId: 'rest', rest: rebase(sheet) }) : undefined);
             },
-            supportsSpecialCardActions: () => this.conn.specialCardActions,
             gmFear: () => this.store.state?.fear ?? 0,
-            onSpecialCard: async (key, actionId, choice) => {
-              await changed.flush();
-              await useSheetAction(changed, { actorId: a.id, key, actionId, ...choice });
-            },
-            onCopycat: (key, actionId) => openCopycat(character, a.id, key, actionId, changed),
-            onSplendor: async (key, action) => {
-              await changed.flush();
-              await openSplendorAction(character, a.id, action, this.store.state?.actors ?? [], async choice => {
-                await changed.flush();
-                await useSheetAction(changed, { actorId: a.id, key, actionId: action.id, ...choice });
-              });
-            },
             onDamageTaken: async (severity) => {
               await changed.flush();
               await damageTaken(a.id, severity);

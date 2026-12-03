@@ -6,10 +6,9 @@ import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPair
 import { syncResources } from './engine';
 import { applyTestingBuild, defaultTestingBuild } from './testing';
 import { loadRulesData } from './rules';
-import { activeCardSources, prepareBorrowedCard } from './copycat';
+import { prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
-import { automationKind } from '../automation-v2/catalog';
 import { convertStoredCopies } from './stored-copies';
 import { companionDeclaration } from './companion';
 import { stanceCatalog } from './creation-declarations';
@@ -27,61 +26,13 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     }
   };
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
-  // Only missing rest and damage-mitigation metadata is added to equipment; existing GM-authored mechanics are preserved.
+  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
+  // damage-mitigation metadata is no longer merged into v1 rows.
   const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('./engine').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry?.image && !item.image) item.image = entry.image;
-      const rules = entry?.automation;
-      // The metadata below is v1 fields merged into a v1 row (task R1): a v2 block is never mixed with v1 keys, in either
-      // direction. A v1 row of a now-v2 entry keeps its own v1 automation, like any other existing equipment mechanics.
-      if (!rules || automationKind(rules) === 'v2' || item.automation !== undefined && automationKind(item.automation) === 'v2') continue;
-      for (const definition of (rules.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])) {
-        if (!definition.disadvantageDie) continue;
-        for (const effect of [...c.effects, ...(item.automation?.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])])
-          if (effect.name === definition.name) effect.disadvantageDie = definition.disadvantageDie;
-      }
-      if (rules.helpAllyEvasion !== undefined) {
-        item.automation ??= {};
-        item.automation.helpAllyEvasion = rules.helpAllyEvasion;
-        item.automation.actions = structuredClone(rules.actions);
-      }
-      if (rules.helpAllyDie) {
-        item.automation ??= {};
-        item.automation.helpAllyDie = structuredClone(rules.helpAllyDie);
-      }
-      if (rules.deathMove) {
-        item.automation ??= {};
-        item.automation.deathMove = structuredClone(rules.deathMove);
-        if (rules.resources) item.automation.resources = structuredClone(rules.resources);
-      }
-      if (rules.rest && !item.automation?.rest) {
-        item.automation ??= {};
-        item.automation.rest = structuredClone(rules.rest);
-      }
-      if (rules.mitigation && !item.automation?.mitigation) {
-        item.automation ??= {};
-        item.automation.mitigation = structuredClone(rules.mitigation);
-      }
-      for (const option of rules.rollOptions ?? []) {
-        if (option.roll !== 'reaction') continue;
-        item.automation ??= {};
-        const options = item.automation.rollOptions ??= [];
-        if (!options.some((current) => current.id === option.id)) options.push(structuredClone(option));
-      }
-      for (const action of rules.actions ?? []) {
-        if (!action.timing && !action.deathMove && !rules.deathMove) continue;
-        item.automation ??= {};
-        const actions = item.automation.actions ??= [];
-        const current = actions.find((a) => a.id === action.id);
-        if (!current) actions.push(structuredClone(action));
-        else {
-          current.timing ??= action.timing;
-          current.deathMove ??= action.deathMove;
-          if (action.downtime && !current.downtime) current.downtime = structuredClone(action.downtime);
-        }
-      }
     }
   };
   restMetadata('weapons', [...c.activeWeapons, ...c.carriedWeapons]);
@@ -135,68 +86,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       if (entry) f.automation = entry.automation;
     }
   }
-  if (c.features.some(f => f.name === 'Focus' && f.automation?.actions?.some(a => a.refocus))) {
-    const previous = c.usage['feat:Stance Fighter:action:refocus'];
-    if (previous) {
-      const current = c.usage['feat:Focus:action:refocus'];
-      c.usage['feat:Focus:action:refocus'] = { ...previous, used: Math.max(previous.used, current?.used ?? 0) };
-      delete c.usage['feat:Stance Fighter:action:refocus'];
-    }
-  }
-  const stances = c.features.flatMap(f => stanceCatalog(f.automation));
-  for (const feature of [...c.features, ...c.heritage]) {
-    const pool = feature.automation?.dicePool;
-    if (!pool) continue;
-    const dice = c.effects.filter(e => e.dicePool === pool.id);
-    if (dice.length && feature.automation?.uses?.per === 'session') {
-      c.usage[`feat:${feature.name}`] ??= { used: 1, per: 'session' };
-    }
-    for (const die of dice) {
-      const value = die.counter?.value;
-      if (value === undefined) continue;
-      for (const trigger of die.rollTriggers ?? []) trigger.label = `Prayer die: +${value}`;
-      for (const mitigation of die.mitigation ?? []) mitigation.label = `Prayer die: reduce by ${value}`;
-    }
-  }
-  for (const effect of c.effects.filter(e => e.stance)) {
-    const stance = stances.find(s => s.name === effect.name);
-    if (!stance) continue;
-    effect.text = stance.effect.text;
-  }
-  const effectDefinitions = [...c.features, ...c.heritage].flatMap(f => f.automation?.actions ?? [])
-    .flatMap(a => a.steps ?? []).flatMap(step => step.effect ? [step.effect] : []);
-  for (const effect of c.effects) {
-    const definition = effectDefinitions.find(e => e.name === effect.name);
-    for (const mitigation of effect.mitigation ?? []) {
-      const current = definition?.mitigation?.find(m => m.id === mitigation.id);
-      if (current?.description) mitigation.description = current.description;
-    }
-  }
   syncResources(c);
-}
-
-function automationSources(c: CharacterSheet): Array<{ key: string; automation?: import('./engine').Automation }> {
-  return [
-    ...c.features.map((item) => ({ key: `feat:${item.name}`, automation: item.automation })),
-    ...c.heritage.map((item) => ({ key: `feat:${item.name}`, automation: item.automation })),
-    ...activeCardSources(c).map(source => ({ key: source.key, automation: source.auto })),
-    ...c.activeWeapons.map((item) => ({ key: `weapon:${item.name}`, automation: item.automation })),
-    ...c.carriedWeapons.map((item) => ({ key: `weapon:${item.name}`, automation: item.automation })),
-    ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, automation: c.activeArmor.automation }] : []),
-    ...c.carriedArmor.map((item) => ({ key: `armor:${item.name}`, automation: item.automation })),
-    ...c.vault.map((item) => ({ key: `card:${item.name}`, automation: item.automation })),
-    ...c.inventory.map((item) => ({ key: `item:${item.name}`, automation: item.automation })),
-  ];
-}
-
-export function featureTarget(c: CharacterSheet, key: string, actionId: string): import('./engine').ActionDef['target'] {
-  const source = automationSources(c).find(source => source.key === key);
-  const action = [...(source?.automation?.actions ?? []), ...(source?.automation?.conditionalActions ?? [])].find(item => item.id === actionId);
-  return action?.target;
-}
-
-export function isLifeWard(c: CharacterSheet, key: string): boolean {
-  return automationSources(c).some(source => source.key === key && source.automation?.deathMove?.kind === 'lifeWard');
 }
 
 export interface FeatureSheetState {

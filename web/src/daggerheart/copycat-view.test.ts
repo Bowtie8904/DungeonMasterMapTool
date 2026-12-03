@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { chooseCopycatCard, openCopycat } from './copycat-view';
-import * as api from '../api';
+import { chooseCopycatCard } from './copycat-view';
 import { emptyCharacter, type DomainCard } from './data';
 
 class Element {
@@ -75,27 +74,6 @@ it('filters cards case-insensitively and restores all cards when search is clear
   expect(rows.every(row => !row.hidden)).toBe(true);
   await dialog.querySelectorAll('button').find(button => button.text() === 'Cancel')!.click();
   await closed;
-});
-
-it('flushes before listing and submits the chosen source through the host before refreshing', async () => {
-  const body = dom();
-  const c = emptyCharacter('Caster');
-  c.hope.on = 3;
-  const fetch = vi.spyOn(api, 'hostFetch').mockResolvedValue(new Response(JSON.stringify({
-    cards: [{ actorId: 'other', actorName: 'Other', card: card('Borrowed', 3) }],
-  })));
-  const submit = vi.spyOn(api, 'useFeature').mockResolvedValue(undefined);
-  const save = { flush: vi.fn(async () => {}), refresh: vi.fn(async () => {}) };
-  const closed = openCopycat(c, 'caster', 'card:Copycat', 'use', save);
-  await vi.waitFor(() => expect(body.querySelectorAll('dialog')).toHaveLength(1));
-  expect(save.flush).toHaveBeenCalledOnce();
-  expect(fetch).toHaveBeenCalledWith('/api/copycat/caster', { credentials: 'same-origin' });
-  await body.querySelectorAll('dialog')[0].querySelectorAll('button').find(button => button.text() === 'Copy (2 Hope)')!.click();
-  await closed;
-  expect(submit).toHaveBeenCalledWith({ actorId: 'caster', key: 'card:Copycat', actionId: 'use',
-    copyActorId: 'other', copyCardName: 'Borrowed' });
-  expect(save.flush).toHaveBeenCalledTimes(2);
-  expect(save.refresh).toHaveBeenCalledOnce();
 });
 
 it('disables unaffordable copies and leaves Hope untouched when submission fails or is canceled', async () => {

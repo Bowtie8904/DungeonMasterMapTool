@@ -3,7 +3,7 @@ import { emptyCharacter, normalizeSheet } from './data';
 import { derivedStats, statBreakdown, syncDerived } from './engine';
 import { migrateVitality, removeVitality } from './vitality';
 
-it('migrates legacy benefits once without adding HP or Stress twice, using normal effect modifiers', () => {
+it('migrates legacy benefits once without adding HP or Stress twice, as a v2 permanent instance', () => {
   const c = emptyCharacter('Hero');
   c.vitalityBenefits = ['hp', 'thresholds'];
   c.hp.slots = 7;
@@ -11,7 +11,8 @@ it('migrates legacy benefits once without adding HP or Stress twice, using norma
   migrateVitality(c);
   migrateVitality(c);
   expect(c.effects).toHaveLength(1);
-  expect(c.effects[0]).toMatchObject({ name: 'Vitality', kind: 'buff', vitality: true, manualChanges: { hp: 1 } });
+  expect(c.effects[0]).toMatchObject({ name: 'Vitality', kind: 'buff', vitality: true, until: 'permanent' });
+  expect(c.effects[0].permanentGrants).toEqual([expect.objectContaining({ stat: 'hp', slots: 1 })]);
   expect(c.hp.slots).toBe(7);
   expect(derivedStats(c).major).toBe(before.major + 2);
   expect(derivedStats(c).severe).toBe(before.severe + 2);

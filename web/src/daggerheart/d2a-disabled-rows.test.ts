@@ -1,6 +1,7 @@
-// D2-a: roll option and trigger rows that v1 shows disabled with an actionBlocker message (selectAmount minimum,
+// D2-a: roll option and trigger rows that v1 showed disabled with an actionBlocker message (selectAmount minimum,
 // resourceRoll, Spellcast actionRoll and sendRoll dice, rest/downtime timing). v2 converts each to a leading `require`
 // step that the roll panel shows as a disabled row with the same message; the rest of the row stays as it was.
+// The v1 half of these parity checks was retired with the v1 engine (task M2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -11,7 +12,7 @@ import type { Category, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
-import { actionBlocker, type Automation, type RollTrigger } from './engine';
+import type { Automation } from './engine';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
@@ -91,11 +92,11 @@ const SCENARIOS: Scenario[] = [
       { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free STRESS' }] },
 ];
 
-function sheet(automation: Automation, version: 1 | 2, apply: (c: Sheet) => void): Sheet {
+function sheet(automation: Automation, apply: (c: Sheet) => void): Sheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = 4; c.stress.on = 2; c.stress.slots = 6;
-  c.features = [{ source: 'Class', name: 'Ward', text: '', automation: version === 1 ? automation : converted(automation) }];
+  c.features = [{ source: 'Class', name: 'Ward', text: '', automation: converted(automation) }];
   apply(c);
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -106,10 +107,10 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 describe('D2-a disabled roll option rows', () => {
   it.each(SCENARIOS.flatMap(scenario => scenario.states.map(state => [scenario.name, state.label, scenario, state] as const)))(
     '%s: %s', async (_name, _label, scenario, state) => {
-      const seen: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      {
+        const version = 2;
         const { body } = installFakeDom();
-        const c = sheet(scenario.automation, version, state.apply);
+        const c = sheet(scenario.automation, state.apply);
         const ui = render(c);
         await settle();
         await ui.root.querySelector('div.trait')!.click();
@@ -129,18 +130,16 @@ describe('D2-a disabled roll option rows', () => {
           transcript.request = ui.rolls[0] && { expression: ui.rolls[0].expression,
             contributions: ui.rolls[0].contributions?.map(part => [part.label, part.expression]) };
         }
-        seen.push(transcript);
         expect(transcript.disabled, `v${version} disabled`).toBe(state.blocked !== null);
         if (state.blocked !== null) expect(transcript.message, `v${version} message`).toBe(state.blocked);
         else expect(ui.rolls, `v${version} sends`).toHaveLength(1);
       }
-      expect(seen[1]).toEqual(seen[0]);
     });
 
   it('keeps a blocked row out of the roll even when it is the only default', async () => {
-    for (const version of [1, 2] as const) {
+    {
       const { body } = installFakeDom();
-      const c = sheet(withOption({ selectAmount: { resource: 'hope', label: 'Hope' }, defaultOn: true }), version, sheetCharacter => { sheetCharacter.hope.on = 0; });
+      const c = sheet(withOption({ selectAmount: { resource: 'hope', label: 'Hope' }, defaultOn: true }), sheetCharacter => { sheetCharacter.hope.on = 0; });
       const ui = render(c);
       await settle();
       await ui.root.querySelector('div.trait')!.click();
@@ -167,14 +166,12 @@ describe('D2-a disabled roll option rows', () => {
     reject({ timing: 'later' });
   });
 
-  it('shows the same disabled button and message for a rest or downtime roll trigger as v1', async () => {
+  it('shows a disabled button and the rest-dialog message for a rest or downtime roll trigger', async () => {
     for (const timing of ['rest', 'downtime'] as const) {
       const trigger = { id: 'late', label: 'Late', on: 'attack' as const, timing };
       const auto: Automation = { rollTriggers: [trigger] };
-      const v1 = sheet(auto, 1, () => undefined);
-      expect(actionBlocker(v1, 'k', auto, trigger as RollTrigger)).toBe('Choose this move in the rest dialog');
       installFakeDom();
-      const v2 = sheet(auto, 2, () => undefined);
+      const v2 = sheet(auto, () => undefined);
       const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack', expression: '1d12+1d12',
         rolls: [7, 5], total: 12, source: 'attack,action', ref: 'r1' };
       const posted = postedRoll(v2, message)!;
@@ -191,7 +188,7 @@ describe('D2-a disabled roll option rows', () => {
   it('converts an action-timing roll trigger to a plain trigger with no blocker', async () => {
     installFakeDom();
     const auto: Automation = { rollTriggers: [{ id: 'now', label: 'Now', on: 'attack', timing: 'action' }] };
-    const c = sheet(auto, 2, () => undefined);
+    const c = sheet(auto, () => undefined);
     const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack', expression: '1d12+1d12',
       rolls: [7, 5], total: 12, source: 'attack,action', ref: 'r1' };
     const posted = postedRoll(c, message)!;

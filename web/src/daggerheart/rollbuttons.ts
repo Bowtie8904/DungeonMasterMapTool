@@ -13,7 +13,6 @@ import { actionButtonText, type RollActionSection, type RollContext } from './en
 import type { RollRequest, SheetBus } from './view';
 import type { V2ChatAction } from './v2-sheet';
 import type { RollRewardBonus } from '../automation-v2/surfaces';
-import { criticalMeleeBonus } from './brawler';
 import type { Actor } from '../protocol';
 
 export interface RollButtonSheet {
@@ -419,16 +418,15 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
     if (rolledActor && withHope && m.fromId === host.playerId && host.supportsRollRewards?.() && m.rewardClaimed === false) {
       const { character: c, save } = rolledActor.sheet;
-      const extra = criticalMeleeBonus(c, m.weapon, critical, attackDamageContext(m)?.profile);
       // Task F4: v2 roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
       try { bonus = rolledActor.sheet.bus.v2RollReward?.(m as RollMessage) ?? bonus; }
       catch (error) { reportRewardProblem(host, `sheet:${rolledActor.actorId}`, (error as Error).message); }
       for (const problem of bonus.problems ?? []) reportRewardProblem(host, `${rolledActor.actorId}:${problem.source}`, problem.message);
-      const hope = 1 + extra.hope + bonus.hope;
+      const hope = 1 + bonus.hope;
       const stressBonus = critical ? bonus.stress : 0;
       const reward = el('button', { class: 'small primary', type: 'button' },
-        critical ? `Gain ${hope} Hope / Clear ${1 + extra.stress + stressBonus} Stress` : `Gain ${hope} Hope`);
+        critical ? `Gain ${hope} Hope / Clear ${1 + stressBonus} Stress` : `Gain ${hope} Hope`);
       reward.disabled = claiming || (c.hope.on >= c.hope.slots && (!critical || c.stress.on <= 0));
       reward.title = reward.disabled ? 'Already at maximum Hope with no available reward' : 'Claim this roll reward once';
       reward.addEventListener('click', async () => {

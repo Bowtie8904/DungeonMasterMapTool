@@ -1,19 +1,17 @@
 import type { Step, Trait } from '../automation-v2/schema';
 import { readAutomationState, sourceInstances } from './automation-state';
-import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName, type Weapon } from './data';
-import { addEffect, automationSources, traitTotal, type ActiveEffect } from './engine';
+import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName } from './data';
+import { automationSources, traitTotal, type ActiveEffect } from './engine';
 
 type GeneratedWeaponStep = Extract<Step, { type: 'generatedWeapon' }>;
 
 /**
- * Where a source-granted weapon comes from (task F4): a v1 `unarmedWeapon` template or a v2 `generatedWeapon` step. The first
- * active source in sheet order that declares one grants it, as v1 did.
+ * Where a source-granted weapon comes from (task F4): a v2 `generatedWeapon` step. The first active source in sheet order that
+ * declares one grants it. Task M2: a v1 `unarmedWeapon` template no longer grants one.
  */
-export type GeneratedWeaponSpec =
-  | { kind: 'v1'; weapon: Omit<Weapon, 'trait'> }
-  | { kind: 'v2'; automation: object; step: GeneratedWeaponStep };
+export type GeneratedWeaponSpec = { kind: 'v2'; automation: object; step: GeneratedWeaponStep };
 
-/** The v1 effect that gave the v1 weapon its +1 Evasion; a v2 source declares its own modifiers on the step instead. */
+/** The source of the v1 effect that gave the v1 weapon its +1 Evasion: a stored one is removed (the v2 step carries its modifiers). */
 export const V1_EFFECT_SOURCE = 'Brawler unarmed weapon';
 
 /**
@@ -42,7 +40,6 @@ function v2Step(automation: unknown): GeneratedWeaponStep | undefined {
 
 export function generatedWeaponSpec(c: CharacterSheet): GeneratedWeaponSpec | undefined {
   for (const automation of automationSources(c)) {
-    if (automation.unarmedWeapon) return { kind: 'v1', weapon: automation.unarmedWeapon };
     const step = v2Step(automation);
     if (step) return { kind: 'v2', automation, step };
   }
@@ -65,7 +62,7 @@ function savedTrait(c: CharacterSheet, automation: object, state: string): Trait
  * The trait of a v2 generated weapon: its fixed trait, else the source state's saved choice, else the trait the weapon was
  * generated with before (kept while the player has not chosen, as v1 kept its first default), else the highest trait.
  */
-function v2Trait(c: CharacterSheet, spec: Extract<GeneratedWeaponSpec, { kind: 'v2' }>, previous?: TraitName): TraitName {
+function v2Trait(c: CharacterSheet, spec: GeneratedWeaponSpec, previous?: TraitName): TraitName {
   const trait = spec.step.trait;
   if (typeof trait === 'string') return trait as Trait;
   return savedTrait(c, spec.automation, trait.state) ?? previous ?? highestTrait(c);
@@ -79,7 +76,7 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
   const spec = generatedWeaponSpec(c);
   c.carriedWeapons = c.carriedWeapons.filter(w => !w.generated);
   const real = c.activeWeapons.filter(w => !w.generated);
-  if (spec?.kind !== 'v1' || real.length) c.effects = c.effects.filter(e => e.source !== V1_EFFECT_SOURCE);
+  c.effects = c.effects.filter(e => e.source !== V1_EFFECT_SOURCE);
   if (!spec || real.length) {
     c.activeWeapons = real;
     syncGeneratedWeaponEffect(c, undefined);
@@ -87,17 +84,6 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
   }
   const previous = c.activeWeapons.find(isSourceWeapon);
   const instanceId = previous?.instanceId;
-  if (spec.kind === 'v1') {
-    const trait = c.brawlerTrait ?? c.activeWeapons.find(w => w.generated)?.trait ?? highestTrait(c);
-    c.brawlerTrait = trait;
-    c.activeWeapons = [{ ...structuredClone(spec.weapon), trait, generated: SOURCE_WEAPON, ...(instanceId ? { instanceId } : {}) }];
-    if (!c.effects.some(e => e.source === V1_EFFECT_SOURCE)) addEffect(c, {
-      name: 'I Am The Weapon', kind: 'buff', text: '+1 Evasion while Brawler\'s Strike is your only active weapon.',
-      modifiers: [{ stat: 'evasion', value: 1 }],
-    }, V1_EFFECT_SOURCE);
-    syncGeneratedWeaponEffect(c, undefined);
-    return;
-  }
   const { name, slot, range, damage, damageType, hands, tier } = spec.step;
   c.activeWeapons = [{ name, slot, range, damage, damageType, hands, tier, trait: v2Trait(c, spec, previous?.trait),
     generated: SOURCE_WEAPON, ...(instanceId ? { instanceId } : {}) }];
@@ -111,7 +97,7 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
 export function generatedWeaponEffectModifiers(c: CharacterSheet, effect: Pick<ActiveEffect, 'id'>): Array<{ stat: string; value: number }> {
   if (effect.id !== GENERATED_WEAPON_EFFECT) return [];
   const spec = generatedWeaponSpec(c);
-  return spec?.kind !== 'v2' ? [] : (spec.step.steps ?? [])
+  return !spec ? [] : (spec.step.steps ?? [])
     .flatMap(item => item.type === 'modify' && typeof item.value === 'number' ? [{ stat: item.stat, value: item.value }] : []);
 }
 
@@ -126,7 +112,7 @@ function grantingSourceName(c: CharacterSheet, automation: object, fallback: str
  * Weapon"): present while the weapon is the only active weapon and declares own modify steps, named after the granting source,
  * with v1's text. It carries no modifiers, so neither stat fold counts it twice; an unchanged buff keeps its place in the list.
  */
-function syncGeneratedWeaponEffect(c: CharacterSheet, spec: Extract<GeneratedWeaponSpec, { kind: 'v2' }> | undefined): void {
+function syncGeneratedWeaponEffect(c: CharacterSheet, spec: GeneratedWeaponSpec | undefined): void {
   const index = c.effects.findIndex(e => e.id === GENERATED_WEAPON_EFFECT);
   const modify = spec ? (spec.step.steps ?? []).filter(item => item.type === 'modify') : [];
   if (!spec || !modify.length) {
@@ -145,27 +131,21 @@ function syncGeneratedWeaponEffect(c: CharacterSheet, spec: Extract<GeneratedWea
 }
 
 /**
- * How the player chooses the trait of a source-granted weapon: the v1 sheet field, or the declared state of a v2 source (written
- * through the v2 commit path). Undefined when the trait is fixed or no source grants the weapon.
+ * How the player chooses the trait of a source-granted weapon: the declared state of a v2 source (written through the v2 commit
+ * path). Undefined when the trait is fixed or no source grants the weapon.
  */
-export function generatedWeaponTraitChoice(c: CharacterSheet):
-  | { kind: 'v1' }
-  | { kind: 'v2'; automation: object; state: string }
-  | undefined {
+export function generatedWeaponTraitChoice(c: CharacterSheet): { kind: 'v2'; automation: object; state: string } | undefined {
   const spec = generatedWeaponSpec(c);
   if (!spec) return undefined;
-  if (spec.kind === 'v1') return { kind: 'v1' };
   return typeof spec.step.trait === 'object' ? { kind: 'v2', automation: spec.automation, state: spec.step.trait.state } : undefined;
 }
 
-/** The name of the generated weapon an automation block (v1 or v2) grants, if any. */
+/** The name of the generated weapon a v2 automation block grants, if any. */
 export function grantedWeaponName(automation: unknown): string | undefined {
-  const v1 = (automation as { unarmedWeapon?: { name?: unknown } } | undefined)?.unarmedWeapon;
-  if (v1 && typeof v1.name === 'string') return v1.name;
   return v2Step(automation)?.name;
 }
 
-/** Whether an automation block (v1 or v2) grants a generated weapon of this name; the weapon row shows that source's text. */
+/** Whether an automation block grants a generated weapon of this name; the weapon row shows that source's text. */
 export function grantsWeapon(automation: unknown, name: string): boolean {
   return grantedWeaponName(automation) === name;
 }

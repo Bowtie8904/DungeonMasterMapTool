@@ -1,7 +1,8 @@
 // O2: v2 passive roll modifiers fold into roll bonuses, defaults, previews, dialog rows and breakdowns with v1 parity.
-// Each scenario builds a v1-only sheet, then the same sheet with every subset of sources converted to v2 through
-// convert-v1.ts, and compares the roll bonus (value, dice, labels, order, chat sources) of every kind of roll and the
-// rendered roll dialog (heading, applied line, preview, sent expression and breakdown).
+// Each scenario builds a v1 sheet and converts every source to v2 through convert-v1.ts. v1 modifiers were retired
+// (task M2), so the v1 half of the comparison is gone: the snapshots hold the roll bonuses (value, dice, labels, order,
+// chat sources) and rendered roll dialogs (heading, applied line, preview, sent expression and breakdown) that the
+// v1-only sheet produced, checked equal to the v1 engine's output when v1 was retired.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { passiveRollModifierValues } from '../automation-v2/dispatch';
@@ -132,7 +133,7 @@ function bonusView(c: CharacterSheet) {
     const weapon = roll.weapon === undefined ? undefined : c.activeWeapons[roll.weapon];
     const bonus = rollBonus(c, roll.targets, weapon, false, { tags: roll.tags ?? roll.targets });
     return [roll.name, { value: bonus.value, dice: bonus.dice, names: bonus.names, contributions: bonus.contributions,
-      applied: bonus.applied, problems: bonus.problems }];
+      problems: bonus.problems }];
   }));
 }
 
@@ -143,26 +144,16 @@ const SCENARIOS: Scenario[] = [
   { hope: 2, hpMarked: 1, stressMarked: 1, armorMarked: 5, rage: false, blades: 2, armor: true, level: 8 },
 ];
 
-const SUBSETS: ReadonlyArray<readonly string[]> = [
-  SOURCES.map(ref => ref.id),
-  ...SOURCES.map(ref => [ref.id]),
-  SOURCES.filter((_, i) => i % 2 === 0).map(ref => ref.id),
-  SOURCES.filter((_, i) => i % 2 === 1).map(ref => ref.id),
-];
+const ALL: ReadonlySet<string> = new Set(SOURCES.map(ref => ref.id));
 
 describe('O2 v2 passive roll modifiers in roll bonuses', () => {
-  it.each(SCENARIOS.map((scenario, i) => ({ i, scenario })))('matches the v1-only roll bonus for every v1/v2 mix (scenario $i)', ({ scenario }) => {
-    const expected = bonusView(withV2(v1Sheet(scenario), new Set()));
-    for (const subset of SUBSETS) {
-      const c = withV2(v1Sheet(scenario), new Set(subset));
-      expect(bonusView(c), `v2 sources: ${subset.join(', ')}`).toEqual(expected);
-    }
+  it.each(SCENARIOS.map((scenario, i) => ({ i, scenario })))('matches the v1-only roll bonus with every source in v2 (scenario $i)', ({ scenario }) => {
+    expect(bonusView(withV2(v1Sheet(scenario), ALL))).toMatchSnapshot();
   });
 
   it('includes conditional, effect-gated, weapon-scoped and dice modifiers in the compared bonuses', () => {
-    const all = new Set(SOURCES.map(ref => ref.id));
-    const on = bonusView(withV2(v1Sheet(SCENARIOS[1]), all)) as Record<string, { value: number; names: string[]; dice: string[] }>;
-    const off = bonusView(withV2(v1Sheet(SCENARIOS[0]), all)) as typeof on;
+    const on = bonusView(withV2(v1Sheet(SCENARIOS[1]), ALL)) as Record<string, { value: number; names: string[]; dice: string[] }>;
+    const off = bonusView(withV2(v1Sheet(SCENARIOS[0]), ALL)) as typeof on;
     // Hope (hopeMin), full Armor (armorFull), Rage (effect gate) and the Blade count (loadout gate) all switch on.
     expect(on['trait roll'].names).toContain('Steady Footing +3');
     expect(off['trait roll'].names).not.toContain('Steady Footing +3');
@@ -304,16 +295,9 @@ describe('O2 rendered roll dialogs', () => {
   it.each([[1, 'Agility'], [1, 'Strength'], [3, 'Strength'], [6, 'Agility']])(
     'shows the same heading, applied line, preview and sent roll for a %i-Hope %s roll with every source in v2', async (hope, trait) => {
       const scenario = { ...SCENARIOS[1], hope, level: hope === 3 ? 3 : 4 };
-      const v1 = await dialogView(withV2(v1Sheet(scenario), new Set()), traitTile(trait));
-      expect(v1.text).toContain('Applied:');
-      for (const subset of [SOURCES.map(ref => ref.id), SOURCES.filter((_, i) => i % 2 === 1).map(ref => ref.id)]) {
-        const v2 = await dialogView(withV2(v1Sheet(scenario), new Set(subset)), traitTile(trait));
-        expect(v2.options).toEqual(v1.options);
-        expect(v2.sent.contributions).toEqual(v1.sent.contributions);
-        expect(v2.sent.expression).toEqual(v1.sent.expression);
-        expect({ ...v2, sent: undefined }).toEqual({ ...v1, sent: undefined });
-        expect(v2.sent).toEqual(v1.sent);
-      }
+      const v2 = await dialogView(withV2(v1Sheet(scenario), ALL), traitTile(trait));
+      expect(v2.text).toContain('Applied:');
+      expect(v2).toMatchSnapshot();
     });
 
   it('shows the same weapon attack and damage dialogs', async () => {
@@ -322,11 +306,7 @@ describe('O2 rendered roll dialogs', () => {
         await root.buttons('Equipment')[0].click();
         await root.querySelectorAll('button').filter(button => button.text().startsWith(name))[weapon].click();
       };
-      const v1 = await dialogView(withV2(v1Sheet(scenario), new Set()), open);
-      for (const subset of [SOURCES.map(ref => ref.id), SOURCES.filter((_, i) => i % 2 === 0).map(ref => ref.id)]) {
-        const v2 = await dialogView(withV2(v1Sheet(scenario), new Set(subset)), open);
-        expect(v2, `${name} ${weapon}`).toEqual(v1);
-      }
+      expect(await dialogView(withV2(v1Sheet(scenario), ALL), open)).toMatchSnapshot(`${name} ${weapon} ${scenario.level}`);
     }
   });
 
@@ -341,19 +321,17 @@ describe('O2 rendered roll dialogs', () => {
 });
 
 describe('O2 reaction buttons and feature-action rolls', () => {
-  // `rollDuality` seeds a reaction button's first bonus with tags ['reaction', ..., 'action'], and v1 modifiers match any
-  // target tag, so `roll: 'action'` modifiers apply to that first bonus. The v2 passive fold sees the same tags and
-  // matches action, reaction and damage targets by tag as well, so both agree before and after the dialog recomputes.
-  it('applies action-scoped modifiers to the first bonus of a reaction button alike in v1 and v2, and agrees after recompute', async () => {
+  // `rollDuality` seeds a reaction button's first bonus with tags ['reaction', ..., 'action'], and v1 modifiers matched any
+  // target tag, so `roll: 'action'` modifiers applied to that first bonus. The v2 passive fold sees the same tags and
+  // matches action, reaction and damage targets by tag as well; the snapshots hold what v1 produced.
+  it('applies action-scoped modifiers to the first bonus of a reaction button as v1 did, and after recompute', async () => {
     const seeded = ['reaction', 'action'];
     const recomputed = ['reaction'];
-    const v1 = withV2(v1Sheet(SCENARIOS[1]), new Set());
-    for (const subset of [SOURCES.map(ref => ref.id), SOURCES.filter((_, i) => i % 2 === 1).map(ref => ref.id)]) {
-      const v2 = withV2(v1Sheet(SCENARIOS[1]), new Set(subset));
-      expect(rollBonus(v1, seeded, undefined, false).names).toContain('Ward +1');
-      expect(rollBonus(v2, seeded, undefined, false, { tags: seeded })).toEqual(rollBonus(v1, seeded, undefined, false));
-      expect(rollBonus(v2, recomputed, undefined, false)).toEqual(rollBonus(v1, recomputed, undefined, false));
-    }
+    const v2 = withV2(v1Sheet(SCENARIOS[1]), ALL);
+    const first = rollBonus(v2, seeded, undefined, false, { tags: seeded });
+    expect(first.names).toContain('Ward +1');
+    expect(first).toMatchSnapshot('seeded');
+    expect(rollBonus(v2, recomputed, undefined, false)).toMatchSnapshot('recomputed');
     // The rendered reaction button sends the same roll immediately.
     const sent = async (c: CharacterSheet) => {
       const { body } = installFakeDom();
@@ -371,10 +349,10 @@ describe('O2 reaction buttons and feature-action rolls', () => {
       const { ref: _ref, ...request } = rolls[0];
       return { heading, text: dialog.text(), request };
     };
-    const expected = await sent(withV2(v1Sheet(SCENARIOS[1]), new Set()));
-    expect(expected.heading).toContain('Reaction (+');
-    expect(expected.text).toContain('Ward +1');
-    expect(await sent(withV2(v1Sheet(SCENARIOS[1]), new Set(SOURCES.map(ref => ref.id))))).toEqual(expected);
+    const reaction = await sent(withV2(v1Sheet(SCENARIOS[1]), ALL));
+    expect(reaction.heading).toContain('Reaction (+');
+    expect(reaction.text).toContain('Ward +1');
+    expect(reaction).toMatchSnapshot('sent');
   });
 
 });
@@ -396,12 +374,8 @@ describe('O2 invalid dice and single-use modifiers', () => {
     expect(bonus.problems?.[0].problem).toMatch(/dice must be a whole number of dice.*0d4/);
   });
 
-  it('rejects single-use (consume) roll modifiers in the converter and never folds them', () => {
+  it('rejects single-use (consume) roll modifiers in the converter', () => {
     expect(() => convertV1Automation({ modifiers: [{ roll: 'attack', value: 1, consume: true }] }, 'classes', '/f'))
       .toThrow('Consumable/prepared modifiers');
-    const c = emptyCharacter('Prepared');
-    c.effects.push({ id: 'p', name: 'Potion', kind: 'buff', until: 'manual', modifiers: [{ roll: 'attack', value: 3, consume: true }] } as ActiveEffect);
-    expect(rollBonus(c, ['action', 'attack'], undefined, false)).toMatchObject({ value: 0, names: [], applied: [] });
-    expect(rollBonus(c, ['action', 'attack'], undefined, true)).toMatchObject({ value: 3 });
   });
 });

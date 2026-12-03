@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryConflict, getSheet, saveSheet } from '../api';
-import { applyFeatureState, applyInventory, autosave, featureTarget, loadCharacter, saveImportedCharacter, updateCharacterAutomation } from './persist';
+import { applyFeatureState, applyInventory, autosave, loadCharacter, saveImportedCharacter, updateCharacterAutomation } from './persist';
 import { emptyCharacter, mockCharacter } from './data';
-import type { CompendiumFile } from './compendium';
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');
@@ -110,15 +109,6 @@ describe('chat inventory synchronization', () => {
     expect(vi.mocked(saveSheet).mock.calls[0][1].notes).toBe('Pending edit');
   });
 
-  it('finds targeted nested grimoire actions and conditional card actions', () => {
-    const c = mockCharacter();
-    c.loadout = [{ name: 'Book', domain: 'Codex', level: 1, type: 'Grimoire', recall: 0, text: '',
-      spells: [{ name: 'Armor', text: '', automation: { actions: [{ id: 'cast', label: 'Cast', target: 'actor' }] } }],
-      automation: { conditionalActions: [{ id: 'other', label: 'Other', target: 'actor' }] } }];
-    expect(featureTarget(c, 'card:Book/Armor', 'cast')).toBe('actor');
-    expect(featureTarget(c, 'card:Book', 'other')).toBe('actor');
-    expect(featureTarget(c, 'card:Book/Missing', 'cast')).toBeUndefined();
-  });
   it('refreshes the full sheet live without saving it back or overwriting a pending edit', async () => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('document', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
@@ -239,41 +229,6 @@ describe('chat inventory synchronization', () => {
     expect(c.permanentHp).toBe(2);
   });
 
-  it('refreshes death metadata and routes gear actions while preserving GM modifiers', () => {
-    const c = mockCharacter();
-    c.inventory = [{ name: 'Mask', type: 'gear', qty: 1, automation: { modifiers: [{ stat: 'evasion', value: 2 }] } }];
-    updateCharacterAutomation(c, [{ format: 'dmmap-daggerheart', version: 1, label: 'Items', category: 'items', entries: [{ id: 'mask', name: 'Mask', automation: {
-      deathMove: { kind: 'mask', bonus: 1, moves: ['avoid', 'risk'] },
-      resources: [{ id: 'death-mask', label: 'Tokens', initial: 0, max: 4 }],
-      actions: [{ id: 'gain', label: 'Gain token', steps: [{ op: 'gain', resource: 'death-mask', amount: 1 }] }],
-    } }] }]);
-    expect(c.inventory[0].automation?.deathMove?.kind).toBe('mask');
-    expect(c.resources?.['death-mask']).toBe(0);
-    expect(c.inventory[0].automation?.actions).toHaveLength(1);
-    expect(c.inventory[0].automation?.modifiers).toEqual([{ stat: 'evasion', value: 2 }]);
-  });
-  it('adds reaction-only gear options without replacing existing custom mechanics or duplicating options', () => {
-    const c = mockCharacter();
-    c.inventory = [{ name: 'Anchoring Hook', type: 'gear', qty: 1, automation: {
-      modifiers: [{ stat: 'evasion', value: 2 }],
-    } }];
-    const files: CompendiumFile[] = [{
-      format: 'dmmap-daggerheart', version: 1, label: 'Items', category: 'items', entries: [{
-        id: 'anchoring-hook', name: 'Anchoring Hook', automation: {
-          rollOptions: [{ id: 'anchor', label: 'Avoid forced movement', roll: 'reaction', advantage: 'advantage' }],
-        },
-      }],
-    }];
-    updateCharacterAutomation(c, files);
-    const rules = c.inventory[0].automation!;
-    expect(rules.rollOptions).toHaveLength(1);
-    rules.rollOptions![0].label = 'GM label';
-    updateCharacterAutomation(c, files);
-    expect(rules.rollOptions).toHaveLength(1);
-    expect(rules.rollOptions![0].label).toBe('GM label');
-    expect(rules.modifiers).toEqual([{ stat: 'evasion', value: 2 }]);
-  });
-
   it('merges DM domain additions without replacing pending card edits on ordinary inventory updates', () => {
     const c = mockCharacter();
     c.notes = 'Pending notes';
@@ -287,30 +242,6 @@ describe('chat inventory synchronization', () => {
     expect(c.vault).toEqual([]);
     expect(c.loadout).toBe(loadout);
     expect(c.notes).toBe('Pending notes');
-  });
-
-  it('adds missing rest metadata to saved gear without overwriting GM rules', () => {
-    const c = mockCharacter();
-    c.inventory = [{ name: 'Custom recipe', type: 'gear', qty: 1, automation: {
-      actions: [{ id: 'craft', label: 'GM label', cost: { stress: 2 } }],
-      modifiers: [{ stat: 'evasion', value: 3 }],
-    } }];
-    const files: CompendiumFile[] = [{
-      format: 'dmmap-daggerheart', version: 1, label: 'Items', category: 'items', entries: [{ id: 'recipe', name: 'Custom recipe', automation: {
-        actions: [{ id: 'craft', label: 'Craft', timing: 'downtime', cost: { stress: 1 } }],
-        rest: { extraMoves: 1 },
-      } }],
-    }];
-    updateCharacterAutomation(c, files);
-    const a = c.inventory[0].automation!;
-    expect(a.actions![0]).toEqual({ id: 'craft', label: 'GM label', cost: { stress: 2 }, timing: 'downtime' });
-    expect(a.modifiers).toEqual([{ stat: 'evasion', value: 3 }]);
-    expect(a.rest).toEqual({ extraMoves: 1 });
-    a.rest = { extraMoves: 2 };
-    a.actions![0].timing = 'action';
-    updateCharacterAutomation(c, files);
-    expect(a.rest).toEqual({ extraMoves: 2 });
-    expect(a.actions![0].timing).toBe('action');
   });
 
   it('never attaches compendium automation to custom items', () => {

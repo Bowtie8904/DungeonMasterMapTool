@@ -6,7 +6,7 @@ import {
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
 } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
-import { availableRollTriggers, runAction, type ActiveEffect, type Automation } from './engine';
+import type { ActiveEffect, Automation } from './engine';
 import { autosave, loadCharacter } from './persist';
 import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
@@ -212,7 +212,8 @@ describe('source instance identity', () => {
 
   it('keeps generated and rebuilt rows on their existing IDs', () => {
     const c = blank();
-    c.features = [feature('Brawler', { unarmedWeapon: { name: 'Fists', range: 'Melee', damage: 'd8', damageType: 'phys' } })];
+    c.features = [feature('Brawler', { rules: [{ id: 'weapon', trigger: { type: 'passive' }, steps: [{ type: 'generatedWeapon', name: 'Fists',
+      slot: 'Primary', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 2, tier: 1, trait: 'Strength' }] }] })];
     syncBrawler(c);
     syncAutomationState(c);
     const fists = c.activeWeapons[0].instanceId!;
@@ -333,10 +334,8 @@ describe('legacy feature-state migration', () => {
     const legacy = catalog.entries[index].automation as Automation;
     const c = blank();
     c.inventory = [{ name: 'Red Nose of Hope', type: 'gear', qty: 1, automation: structuredClone(legacy) }];
-    const trigger = availableRollTriggers(c, { source: 'trait:Presence', hope: 3, fear: 9, total: 12 })
-      .find(t => t.source === 'Red Nose of Hope')!;
-    expect(runAction(c, trigger.key, trigger.automation, trigger.trigger, trigger.source)).toBeTruthy();
-    expect(c.usage).toEqual({ 'item:Red Nose of Hope:action:hope': { used: 1, per: 'longRest' } });
+    // The usage v1 recorded for the spent trigger (v1 roll triggers retired, task M2).
+    c.usage = { 'item:Red Nose of Hope:action:hope': { used: 1, per: 'longRest' } };
     syncAutomationState(c);
     const key = c.inventory[0].instanceId!;
     expect(sources(c)[key]).toMatchObject({ legacy: true, counters: { 'trigger-hope': { used: 1, per: 'longRest' } } });

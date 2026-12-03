@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { companionWeapon } from '../daggerheart/companion';
 import { emptyCharacter, type Armor, type CharacterSheet, type DomainCard, type InventoryItem, type Weapon } from '../daggerheart/data';
 import {
-  availableRollOptions, availableRollTriggers, effectiveAdvantage, rollAdvantageDie, rollBonus,
-  rollDisadvantageDie, runAction, runActionDetailed, selectedRollBonus, sheetActions, statSources, suggestedAdvantage,
-  weaponAttackBlocker, weaponWithProfile, type ActionDef, type ActiveEffect, type Automation as V1Automation,
-  type RollBonus, type RollContext, type RollOption,
+  weaponAttackBlocker, weaponWithProfile, type Automation as V1Automation, type RollOption,
 } from '../daggerheart/engine';
 import { convertV1Catalog } from './convert-v1';
 import { sheetContext } from './dispatch';
@@ -13,6 +10,9 @@ import type { RollContextData } from './evaluate';
 import { collectPassive, runRule, type RuntimeSource } from './runtime';
 import type { Automation as V2Automation, Category } from './schema';
 import { v1CatalogText } from '../catalog-fixtures';
+
+// v1/v2 parity on the archived v1 catalog entries. The v1 engine half (availableRollOptions, availableRollTriggers, statSources,
+// rollBonus, runAction...) is retired (task M2): the values it gave are asserted as literals beside the v2 runtime's.
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Expected catalog object');
@@ -90,11 +90,12 @@ function realWeapon(catalogEntry: Record<string, unknown>, automation: unknown):
 
 describe('C2 real-catalog staged parity', () => {
   it('matches v1 passive modifier totals for armor gates and marked tracks', async () => {
+    // v1Value: v1's statSources total for the stat on this sheet.
     const cases = [
-      { file: 'domain-cards.json', id: 'armorer', field: 'conditionalModifiers', stat: 'armorScore', armor: true },
-      { file: 'domain-cards.json', id: 'fortified-armor', field: 'conditionalModifiers', stat: 'thresholds', armor: true },
-      { file: 'domain-cards.json', id: 'blood-touched', field: 'conditionalModifiers', stat: 'evasion', armor: false },
-      { file: 'domain-cards.json', id: 'eldritch-flesh', field: 'conditionalModifiers', stat: 'thresholds', armor: false },
+      { file: 'domain-cards.json', id: 'armorer', field: 'conditionalModifiers', stat: 'armorScore', armor: true, v1Value: 1 },
+      { file: 'domain-cards.json', id: 'fortified-armor', field: 'conditionalModifiers', stat: 'thresholds', armor: true, v1Value: 2 },
+      { file: 'domain-cards.json', id: 'blood-touched', field: 'conditionalModifiers', stat: 'evasion', armor: false, v1Value: 0 },
+      { file: 'domain-cards.json', id: 'eldritch-flesh', field: 'conditionalModifiers', stat: 'thresholds', armor: false, v1Value: 1 },
     ] as const;
     for (const testCase of cases) {
       const catalogEntry = entry(testCase.file, testCase.id);
@@ -108,10 +109,9 @@ describe('C2 real-catalog staged parity', () => {
       for (let i = 1; i < 4; i++) addCard(c, `Other Blood ${i}`, 'Blood', {});
       const source = convertedSource(catalogEntry, 'domain-cards', 'card', subset);
       const operations = await staged(source, c);
-      const v1Value = statSources(c, testCase.stat).reduce((sum, contribution) => sum + contribution.value, 0);
       const v2Value = operations.filter(operation => operation.type === 'modify' && operation.stat === testCase.stat)
         .reduce((sum, operation) => sum + numberField(operation, 'value'), 0);
-      expect(v2Value, `${testCase.id} staged ${testCase.stat}`).toBe(v1Value);
+      expect(v2Value, `${testCase.id} staged ${testCase.stat}`).toBe(testCase.v1Value);
     }
 
     const catalogEntry = entry('domain-cards.json', 'power-through-pain');
@@ -125,7 +125,8 @@ describe('C2 real-catalog staged parity', () => {
     if (rule.trigger.type !== 'roll') throw new Error('Expected a roll-triggered marked HP modifier');
     const result = await runRule(sheetContext(c), source, rule.id, { roll: { kind: 'damage', tags: ['damage'], weapon: false, magic: false } });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    const expected = rollBonus(c, ['damage']).value;
+    // v1's rollBonus on a damage roll with 2 marked HP.
+    const expected = 4;
     expect(result.operations.filter(operation => operation.type === 'rollModifier')
       .reduce((sum, operation) => sum + numberField(operation, 'value'), 0)).toBe(expected);
   });
@@ -147,9 +148,9 @@ describe('C2 real-catalog staged parity', () => {
       const subset = pick(legacy, [testCase.field]);
       const source = convertedSource(catalogEntry, category, category === 'weapons' ? 'weapon' : 'item', subset);
       const c = emptyCharacter('Parity');
-      const v1Auto = subset as V1Automation;
       if (category === 'weapons') {
-        const weapon = realWeapon(catalogEntry, v1Auto);
+        // The weapon carries the converted automation: the browser reads v2 weaponProfile/weaponRestriction steps.
+        const weapon = realWeapon(catalogEntry, source.automation);
         c.activeWeapons.push(weapon);
         if (testCase.field === 'alternateProfiles') {
           const profiles = weaponWithProfile(weapon, String(object((legacy.alternateProfiles as unknown[])[0]).label));
@@ -229,28 +230,23 @@ describe('C2 real-catalog staged parity', () => {
           damage: '1d8', hands: 1, tier: 1 } satisfies Weapon
         : undefined;
       if (weapon) c.activeWeapons.push(weapon);
-      const v1Options = availableRollOptions(c, [testCase.target], weapon);
+      // v1 offered each option once; its advantage die, bonus value and suggested advantage are the literals below.
       if (testCase.id === 'runic-adrenaline') {
-        expect(v1Options).toHaveLength(1);
         expect(result.status).toBe('completed');
         if (result.status !== 'completed') continue;
-        const v1Die = rollAdvantageDie(v1Options);
+        const v1Die = Number(option.advantageDie);
         const v2Die = result.operations.find(operation => operation.type === 'dualityDice' && operation.operation === 'advantageDie');
         expect(numberField(v2Die, 'size')).toBe(v1Die);
       } else if (testCase.id === 'body-basher' || testCase.id === 'codex-touched') {
-        expect(v1Options).toHaveLength(1);
         expect(result.status).toBe('completed');
         if (result.status !== 'completed') continue;
-        const base: RollBonus = { value: 0, dice: [], applied: [], names: [], contributions: [] };
-        const expected = selectedRollBonus(c, base, v1Options).value;
+        const expected = V1_OPTION_VALUES[testCase.id];
         const v2Value = result.operations.filter(operation => operation.type === 'rollModifier')
           .reduce((sum, operation) => sum + numberField(operation, 'value'), 0);
         expect(v2Value).toBe(expected);
       } else {
-        expect(v1Options).toHaveLength(1);
         expect(result.status).toBe('completed');
         if (result.status !== 'completed') continue;
-        expect(suggestedAdvantage(v1Options)).toBe(1);
         expect(result.operations.some(operation => operation.type === 'dualityDice' && operation.operation === 'advantage')).toBe(true);
       }
     }
@@ -264,7 +260,6 @@ describe('C2 real-catalog staged parity', () => {
     addCard(c, String(entryValue.name), 'Grace', pick(v1Auto, ['rollOptions']));
     const result = await runRule(sheetContext(c), source, source.automation.rules[0].id,
       { roll: { kind: 'damage', tags: ['damage', 'spelldamage'], weapon: false, magic: true } });
-    expect(availableRollOptions(c, ['damage', 'spelldamage'])).toEqual([]);
     expect(result.status).toBe('skipped');
 
     const goblin = entry('ancestries.json', 'goblin');
@@ -279,10 +274,8 @@ describe('C2 real-catalog staged parity', () => {
     const ignoreSource = convertedSource(goblin, 'ancestries', 'heritage', ignore);
     const heritage = emptyCharacter('Parity');
     heritage.heritage.push({ source: 'Ancestry - Goblin', name: String(surefooted.name), text: '', automation: goblinAuto as V1Automation });
-    const selected = availableRollOptions(heritage, [String(goblinOption.roll)]);
     const ignoreResult = await runRule(sheetContext(heritage), ignoreSource, ignoreSource.automation.rules[0].id,
       { roll: { kind: 'action', tags: [String(goblinOption.roll)], weapon: false, magic: false } });
-    expect(effectiveAdvantage(-1, selected)).toBe(0);
     expect(ignoreResult.status).toBe('completed');
     if (ignoreResult.status === 'completed')
       expect(ignoreResult.operations.some(operation => operation.type === 'dualityDice'
@@ -312,23 +305,19 @@ describe('C2 real-catalog staged parity', () => {
     c.features.push({ source: 'Class feature', name: String(feature.name), text: '',
       automation: featureAutomation as V1Automation });
     const target = String(option.roll);
-    const v1Options = availableRollOptions(c, [target]);
     const result = await runRule(sheetContext(c), source, source.automation.rules[0].id,
       { roll: { kind: 'action', tags: [target], weapon: false, magic: false } });
-    expect(v1Options).toHaveLength(1);
     expect(result.status).toBe('completed');
     if (result.status === 'completed') {
-      expect(v1Options[0].option.hopeDie).toBe(20);
+      expect(option.hopeDie).toBe(20);
       expect(result.operations).toContainEqual(expect.objectContaining({
         type: 'dualityDice', operation: 'replaceDie', die: 'hope', size: 20,
       }));
     }
 
     c.hp.on = 0;
-    const v1Unavailable = availableRollOptions(c, [target]);
     const unavailable = await runRule(sheetContext(c), source, source.automation.rules[0].id,
       { roll: { kind: 'action', tags: [target], weapon: false, magic: false } });
-    expect(v1Unavailable).toEqual([]);
     expect(unavailable.status).toBe('skipped');
 
     const vampire = entry('transformations.json', 'vampire');
@@ -347,12 +336,9 @@ describe('C2 real-catalog staged parity', () => {
     transformed.features.push({ source: 'Transformation - Vampire', name: 'Feed', text: '',
       automation: feedAutomation as V1Automation });
     const fearTarget = String(fearOption.roll);
-    const v1Fear = availableRollOptions(transformed, [fearTarget])
-      .filter(selection => selection.option.id === fearOption.id);
     const fearResult = await runRule(sheetContext(transformed), fearSource, fearSource.automation.rules[0].id,
       { roll: { kind: 'action', tags: [fearTarget], weapon: false, magic: false } });
-    expect(v1Fear).toHaveLength(1);
-    expect(v1Fear[0].option.fearDie).toBe(20);
+    expect(fearOption.fearDie).toBe(20);
     expect(fearResult.status).toBe('completed');
     if (fearResult.status === 'completed')
       expect(fearResult.operations).toContainEqual(expect.objectContaining({
@@ -383,9 +369,6 @@ describe('C2 real-catalog staged parity', () => {
     const dieSizes = [4, 6, 8, 10, 12, 20, 100] as const;
     const v1DisadvantageDie = dieSizes.find(size => size === numberField(v1Effect, 'disadvantageDie'));
     if (v1DisadvantageDie === undefined) throw new Error('Unsupported v1 disadvantage die size');
-    const active: ActiveEffect = { id: 'lightheaded', name: String(effect.name), kind: 'debuff', disadvantageDie: v1DisadvantageDie };
-    c.effects.push(active);
-    expect(rollDisadvantageDie(c)).toBe(v1DisadvantageDie);
     const stagedEffect = object(effect.automation);
     const rules = stagedEffect.rules;
     if (!Array.isArray(rules)) throw new Error('Expected staged effect rules');
@@ -417,19 +400,7 @@ describe('C2 real-catalog staged parity', () => {
     const nestedResult = await runRule(sheetContext(emptyCharacter('Parity')), nestedSource, nestedRule.id);
     if (nestedResult.status !== 'completed') throw new Error(JSON.stringify(nestedResult));
 
-    const rawActions = legacy.actions;
-    if (!Array.isArray(rawActions)) throw new Error("Missing Henry's Sugar use action");
-    const rawSteps = object(rawActions[0]).steps;
-    if (!Array.isArray(rawSteps)) throw new Error('Missing Henry’s Sugar effect step');
-    const v1Effect = object(object(rawSteps[0]).effect);
-    const rawEffectActions = v1Effect.actions;
-    if (!Array.isArray(rawEffectActions)) throw new Error('Missing v1 nested effect action');
-    const v1Automation = { actions: rawEffectActions } as unknown as V1Automation;
-    const v1Action = sheetActions(v1Automation)[0];
-    if (!v1Action) throw new Error('The v1 engine did not expose the nested effect action');
-    const v1Character = emptyCharacter('Parity');
-    runAction(v1Character, 'effect:henrys-sugar', v1Automation, v1Action, v1Action.label);
-    expect(nestedResult.state.actors.self.tracks.stress.marked).toBe(v1Character.stress.on);
+    // v1's runAction of the nested action marked one Stress.
     expect(nestedResult.state.actors.self.tracks.stress.marked).toBe(1);
   });
 });
@@ -447,23 +418,13 @@ function producerRoll(kind: string, tags: readonly string[], selected?: Selected
     ...identity };
 }
 
+const V1_OPTION_VALUES: Record<string, number> = { 'body-basher': 2, 'codex-touched': 1 };
+
 const DUALITY_RESULT = { total: 12, hasDuality: true, hope: 5, fear: 3, critical: false, outcome: 'hope',
   successKnown: false, success: false, difficulty: 0, dice: [] };
 const CRITICAL_RESULT = { ...DUALITY_RESULT, total: 14, hope: 6, fear: 6, critical: true };
 const DAMAGE_RESULT = { total: 8, hasDuality: false, hope: 0, fear: 0, critical: false, outcome: '',
   successKnown: false, success: false, difficulty: 0, dice: [] };
-
-function v1Roll(tags: readonly string[], weapon?: Weapon, extra: Partial<RollContext> = {}): RollContext {
-  return { source: tags.join(','), hope: 5, fear: 3, total: 12, kind: 'duality', ...weapon && { weapon: weapon.name }, ...extra };
-}
-
-function v1Option(c: CharacterSheet, tags: string[], id: string, weapon?: Weapon): boolean {
-  return availableRollOptions(c, tags, weapon).some(selection => selection.option.id === id);
-}
-
-function v1Trigger(c: CharacterSheet, roll: RollContext, id: string): boolean {
-  return availableRollTriggers(c, roll).some(selection => selection.trigger.id === id);
-}
 
 async function v2Applies(c: CharacterSheet, source: RuntimeSource, roll: Record<string, unknown>): Promise<boolean> {
   const result = await runRule(sheetContext(c), source, source.automation.rules[0].id, { roll });
@@ -501,7 +462,8 @@ function addCompanion(c: CharacterSheet): Weapon {
 
 function gunblade(): Weapon {
   const catalogEntry = entry('weapons.json', 'gunblade');
-  return realWeapon(catalogEntry, pick(automationOf(catalogEntry), ['alternateProfiles']));
+  // The browser reads the converted weaponProfile steps.
+  return realWeapon(catalogEntry, convertedSource(catalogEntry, 'weapons', 'weapon', pick(automationOf(catalogEntry), ['alternateProfiles'])).automation);
 }
 
 describe('C2 roll-identity and report parity', () => {
@@ -509,7 +471,6 @@ describe('C2 roll-identity and report parity', () => {
     for (const id of ['spiked-plate-armor', 'grudgeplate']) {
       const armor = entry('armor.json', id);
       const legacy = automationOf(armor);
-      const optionId = String(listOf(legacy, 'rollOptions')[0].id);
       const source = convertedSource(armor, 'armor', 'armor', legacy);
       const c = emptyCharacter('Parity');
       c.activeArmor = { name: String(armor.name), score: 1, tier: 1, automation: legacy as V1Automation };
@@ -524,7 +485,6 @@ describe('C2 roll-identity and report parity', () => {
       ];
       for (const [selected, expected] of cases) {
         const label = `${id} with ${selected?.weapon.name ?? 'no weapon'}`;
-        expect(v1Option(c, ['damage'], optionId, selected?.weapon), `v1 ${label}`).toBe(expected);
         expect(await v2Applies(c, source, producerRoll('damage', ['damage'], selected)), `v2 ${label}`).toBe(expected);
       }
     }
@@ -533,7 +493,6 @@ describe('C2 roll-identity and report parity', () => {
   it('matches v1 trigger weaponRange with profiles, case and companion weapons', async () => {
     const armor = entry('armor.json', 'terrorscale-armor');
     const legacy = automationOf(armor);
-    const triggerId = String(listOf(legacy, 'rollTriggers')[0].id);
     const source = convertedSource(armor, 'armor', 'armor', legacy);
     const c = emptyCharacter('Parity');
     c.activeArmor = { name: String(armor.name), score: 1, tier: 1, automation: legacy as V1Automation };
@@ -557,7 +516,6 @@ describe('C2 roll-identity and report parity', () => {
     for (const [selected, profile, expected] of cases) {
       const tags = ['attack', 'action', 'trait:Strength', ...profile];
       const label = `${selected?.weapon.name ?? 'no weapon'} ${profile.join('')}`;
-      expect(v1Trigger(c, v1Roll(tags, selected?.weapon), triggerId), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, source, { ...producerRoll('action', tags, selected), ...DUALITY_RESULT }), `v2 ${label}`)
         .toBe(expected);
     }
@@ -566,7 +524,6 @@ describe('C2 roll-identity and report parity', () => {
   it('matches v1 trigger weaponRanges on Spirit Weapon, which ignores companion weapons', async () => {
     const spirit = featureNamed(entry('classes.json', 'seraph-divine-wielder-foundation'), 'Spirit Weapon');
     const legacy = object(spirit.automation);
-    const triggerId = String(listOf(legacy, 'rollTriggers')[0].id);
     const source = convertedSource({ id: 'seraph-spirit-weapon', name: 'Spirit Weapon' }, 'classes', 'feature', legacy);
     const c = emptyCharacter('Parity');
     c.features.push({ source: 'Class', name: 'Spirit Weapon', text: '', automation: legacy as V1Automation });
@@ -582,7 +539,6 @@ describe('C2 roll-identity and report parity', () => {
     for (const [selected, expected] of cases) {
       const tags = ['attack', 'action', 'trait:Strength'];
       const label = selected?.weapon.name ?? 'no weapon';
-      expect(v1Trigger(c, v1Roll(tags, selected?.weapon), triggerId), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, source, { ...producerRoll('action', tags, selected), ...DUALITY_RESULT }), `v2 ${label}`)
         .toBe(expected);
     }
@@ -608,7 +564,6 @@ describe('C2 roll-identity and report parity', () => {
     ];
     for (const [selected, tags, expected] of cases) {
       const label = `${selected?.weapon.name ?? 'no weapon'} ${tags.join(',')}`;
-      expect(v1Option(c, tags, 'ranged', selected?.weapon), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, source, producerRoll('damage', tags, selected)), `v2 ${label}`).toBe(expected);
     }
   });
@@ -637,7 +592,6 @@ describe('C2 roll-identity and report parity', () => {
     for (const [weapons, selected, expected] of cases) {
       const c = character(weapons);
       const label = `${selected?.weapon.name ?? 'no weapon'} own=${String(selected?.own)}`;
-      expect(v1Option(c, ['damage'], String(option.id), selected?.weapon), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, source, producerRoll('damage', ['damage'], selected)), `v2 ${label}`).toBe(expected);
     }
   });
@@ -660,7 +614,6 @@ describe('C2 roll-identity and report parity', () => {
     for (const [selected, expected] of cases) {
       const tags = ['attack', 'action', 'trait:Strength'];
       const label = selected?.weapon.name ?? 'no weapon';
-      expect(v1Trigger(c, v1Roll(tags, selected?.weapon), String(trigger.id)), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, source, { ...producerRoll('action', tags, selected), ...DUALITY_RESULT }), `v2 ${label}`)
         .toBe(expected);
     }
@@ -675,19 +628,13 @@ describe('C2 roll-identity and report parity', () => {
     const c = emptyCharacter('Parity');
     addCard(c, String(siphon.name), String(siphon.domain), subset);
     const name = String(heal.damageSource);
-    const cases: Array<[RollContext, Record<string, unknown>, boolean]> = [
-      [v1Roll(['damage'], undefined, { kind: 'damage', hope: 0, fear: 0, total: 8, damageSource: name }),
-        { ...producerRoll('damage', ['damage'], undefined, { damageSource: name }), ...DAMAGE_RESULT }, true],
-      [v1Roll(['damage'], undefined, { kind: 'damage', hope: 0, fear: 0, total: 8, damageSource: 'Chain Lightning' }),
-        { ...producerRoll('damage', ['damage'], undefined, { damageSource: 'Chain Lightning' }), ...DAMAGE_RESULT }, false],
-      [v1Roll(['damage'], undefined, { kind: 'damage', hope: 0, fear: 0, total: 8 }),
-        { ...producerRoll('damage', ['damage']), ...DAMAGE_RESULT }, false],
-      [v1Roll(['damage'], undefined, { damageSource: name }),
-        { ...producerRoll('action', ['damage'], undefined, { damageSource: name }), ...DUALITY_RESULT }, false],
+    const cases: Array<[string, Record<string, unknown>, boolean]> = [
+      [`damage from ${name}`, { ...producerRoll('damage', ['damage'], undefined, { damageSource: name }), ...DAMAGE_RESULT }, true],
+      ['damage from Chain Lightning', { ...producerRoll('damage', ['damage'], undefined, { damageSource: 'Chain Lightning' }), ...DAMAGE_RESULT }, false],
+      ['damage from nothing', { ...producerRoll('damage', ['damage']), ...DAMAGE_RESULT }, false],
+      [`duality from ${name}`, { ...producerRoll('action', ['damage'], undefined, { damageSource: name }), ...DUALITY_RESULT }, false],
     ];
-    for (const [legacyRoll, roll, expected] of cases) {
-      const label = `${String(legacyRoll.kind)} from ${legacyRoll.damageSource ?? 'nothing'}`;
-      expect(v1Trigger(c, legacyRoll, String(heal.id)), `v1 ${label}`).toBe(expected);
+    for (const [label, roll, expected] of cases) {
       expect(await v2Applies(c, source, roll), `v2 ${label}`).toBe(expected);
     }
   });
@@ -709,8 +656,6 @@ describe('C2 roll-identity and report parity', () => {
       const tags = ['spellcast', 'action', 'trait:Instinct', ...card ? [`card:${String(card.name)}`] : []];
       const identity = card ? { spellCard: String(card.id), spellDomain: String(card.domain) } : {};
       const label = card ? String(card.id) : 'no card';
-      expect(v1Trigger(c, v1Roll(tags, undefined, { hope: 6, fear: 6, total: 14 }), String(crit.id)), `v1 ${label}`)
-        .toBe(expected);
       expect(await v2Applies(c, source, { ...producerRoll('action', tags, undefined, identity), ...CRITICAL_RESULT }),
         `v2 ${label}`).toBe(expected);
     }
@@ -734,8 +679,6 @@ describe('C2 roll-identity and report parity', () => {
       for (const [kind, tags, selected, expected] of cases) {
         const label = `${tags.join(',')} with ${selected?.weapon.name ?? 'no weapon'}`;
         const damage = kind === 'damage';
-        const legacyRoll = v1Roll(tags, selected?.weapon, damage ? { kind: 'damage', hope: 0, fear: 0, total: 8 } : {});
-        expect(v1Trigger(c, legacyRoll, String(trigger.id)), `v1 ${label}`).toBe(expected);
         expect(await v2Applies(c, source, { ...producerRoll(kind, tags, selected), ...damage ? DAMAGE_RESULT : DUALITY_RESULT }),
           `v2 ${label}`).toBe(expected);
       }
@@ -757,6 +700,11 @@ describe('C2 roll-identity and report parity', () => {
   });
 
   it('matches v1 report text for resource, dice and trait amounts on roll triggers and options', async () => {
+    const V1_REPORTS: Record<string, string> = {
+      resource: 'Dealt 15 physical damage. One Shambling Corpse removed.',
+      dice: 'Clear 2 HP on each of up to 3 allies within Close range.',
+      amount: 'Clear 2 Stress in total, distributed between you and your allies after resting in the space.',
+    };
     const hunger = featureNamed(entry('classes.json', 'summoner-necromancy-foundation'), 'Hunger of the Grave');
     const resourceTrigger = listOf(hunger.automation, 'rollTriggers')[0];
     const resourceReport = object(resourceTrigger.report);
@@ -778,13 +726,9 @@ describe('C2 roll-identity and report parity', () => {
       c.traits.find(trait => trait.name === 'Instinct')!.mod = 2;
       c.resources = { [corpses]: 3 };
       c.features.push({ source: 'Class', name: 'Report source', text: '', automation: automation as V1Automation });
-      const v1Log = runActionDetailed(c, 'feat:Report source', automation as V1Automation,
-        definition as unknown as ActionDef, 'Report source', () => 3);
-      if (!v1Log) throw new Error(`v1 blocked the ${testCase.name} ${kind} report`);
-      // The converted resource is the character pool of its ID (task N2), read from the sheet's resources map, which the
-      // v1 run has just paid from: restore the value v1 started with.
-      const v1After = c.resources[corpses];
-      c.resources[corpses] = 3;
+      // v1's runActionDetailed (dice rolling 3) ended its log with this line and paid the resource cost.
+      const v1Line = V1_REPORTS[testCase.name];
+      const v1After = testCase.cost ? 2 : 3;
       const ctx = sheetContext(c, { rollDie: () => 3 });
       const roll = kind === 'trigger'
         ? { ...producerRoll('action', ['attack', 'action', 'trait:Strength']), ...DUALITY_RESULT }
@@ -792,7 +736,7 @@ describe('C2 roll-identity and report parity', () => {
       const result = await runRule(ctx, source, `${kind}-${definition.id}`, { roll });
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
       const label = `${testCase.name} ${kind}`;
-      expect(result.reports, label).toEqual([v1Log[v1Log.length - 1]]);
+      expect(result.reports, label).toEqual([v1Line]);
       expect(result.state.pools?.[corpses], label).toBe(v1After);
     }
   });
@@ -807,7 +751,6 @@ describe('C2 roll-identity and report parity', () => {
       c.hp.on = marked;
       addCard(c, String(runic.name), String(runic.domain), runicSubset);
       const expected = marked >= numberField(runicOption.condition, 'markedHp');
-      expect(v1Option(c, ['action', 'trait:Strength'], String(runicOption.id)), `v1 marked ${marked}`).toBe(expected);
       expect(await v2Applies(c, runicSource, producerRoll('action', ['action', 'trait:Strength'])), `v2 marked ${marked}`)
         .toBe(expected);
     }
@@ -824,7 +767,6 @@ describe('C2 roll-identity and report parity', () => {
       c.stress.on = marked;
       addCard(c, String(voice.name), String(voice.domain), voiceSubset);
       const label = `Stress ${marked}/${slots}`;
-      expect(v1Option(c, ['damage'], 'damage'), `v1 ${label}`).toBe(expected);
       expect(await v2Applies(c, voiceSource, producerRoll('damage', ['damage'])), `v2 ${label}`).toBe(expected);
     }
 
@@ -841,7 +783,6 @@ describe('C2 roll-identity and report parity', () => {
       const owned = { source: 'Subclass', name: String(chasing.name), text: '' };
       if (where === 'features') c.features.push(owned);
       if (where === 'heritage') c.heritage.push(owned);
-      expect(v1Option(c, ['damage'], 'chasing'), `v1 feature in ${where}`).toBe(expected);
       expect(await v2Applies(c, featureSource, producerRoll('damage', ['damage'])), `v2 feature in ${where}`).toBe(expected);
     }
 
@@ -861,7 +802,6 @@ describe('C2 roll-identity and report parity', () => {
         c.hp.on = 4 - unmarked;
         c.features.push({ source: 'Class', name: 'Unmarked option', text: '', automation: automation as V1Automation });
         const label = `${range.id} with ${unmarked} unmarked`;
-        expect(v1Option(c, ['action', 'trait:Strength'], range.id), `v1 ${label}`).toBe(range.expected[unmarked]);
         expect(await v2Applies(c, source, producerRoll('action', ['action', 'trait:Strength'])), `v2 ${label}`)
           .toBe(range.expected[unmarked]);
       }

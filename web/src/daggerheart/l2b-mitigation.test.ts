@@ -1,11 +1,13 @@
 // Task L2b: the remaining MitigationOption fields of automation v2 sources (report, reportRoll, hiddenRoll, destroyResourceOnMax,
 // giveFear, clearStress, gainTokens, gainHope, markStress, loadoutDomain, patronDice, reflectHp, recoveryChoice, consumeItem and
-// quantity). Every converting field and every catalog option that converts with them is resolved through v1's real code
-// (`computeDamage`/`applyDamage` with the v1 option) and through its converted `damage.before` rule, over randomized damage,
-// sheets, pools, quantities, recovery choices, dice and selections: the arithmetic, the dice the dialog rolls and shows, blockers,
-// costs, the applied pools, Hope, Stress and items, and the report must match. The host half is MitigationRulesTest and
-// OnlineSessionServerTest (the options the host settles itself).
+// quantity). Every converting field and every catalog option that converts with them is resolved through its converted
+// `damage.before` rule over randomized damage, sheets, pools, quantities, recovery choices, dice and selections. v1's mitigation
+// code is retired (task M2): what v1 resolved (the arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied
+// pools, Hope, Stress and items, and the report) is pinned as a digest of that trace, recorded from the v1 option on the last v1
+// engine (it equalled the converted rule's trace there). The host half is MitigationRulesTest and OnlineSessionServerTest (the
+// options the host settles itself).
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
@@ -126,45 +128,59 @@ const flags = (m: ReturnType<typeof availableMitigations>[number]) => [m.option.
   !!m.option.hiddenRoll, !!m.option.reportRoll, m.option.giveFear ?? 0, !!m.option.quantity, !!m.option.recoveryChoice, m.option.markStress ?? 0,
   m.option.consumeItem ?? false];
 
-function compare(name: string, v1: Automation, category: Category, seed: number, runs: number): number {
+/** A digest of everything a resolution showed and applied, comparable with the trace v1 recorded. */
+const digest = (trace: unknown[]) => createHash('sha1').update(JSON.stringify(trace)).digest('hex');
+
+/** Resolves the converted options over randomized sheets and damage; returns the applied count and the trace's digest. */
+function resolve(name: string, v1: Automation, category: Category, seed: number, runs: number): { applied: number; digest: string } {
   const v2 = convert(v1, category);
   const slot = SLOTS[category];
+  const trace: unknown[] = [];
   let applied = 0;
   for (let run = 0; run < runs; run++) {
-    const c1 = sheet(name, v1, random(seed * 1000 + run), slot), c2 = sheet(name, v2, random(seed * 1000 + run), slot, v1.resources ?? []);
-    const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
-    expect(o2.map(flags), name).toEqual(o1.map(flags));
-    expect(o2.every(m => !m.v2?.problem), `${name}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
+    const c = sheet(name, v2, random(seed * 1000 + run), slot, v1.resources ?? []);
+    const options = availableMitigations(c);
+    expect(options.every(m => !m.v2?.problem), `${name}: ${options.map(m => m.v2?.problem).join('; ')}`).toBe(true);
+    trace.push(options.map(flags));
     const next = random(seed * 7919 + run);
     for (let attempt = 0; attempt < 3; attempt++) {
       const type = next(2) ? 'magic' as const : 'physical' as const;
-      const picks = o1.map(() => next(2) === 0);
-      const quantities = o1.map(() => 1 + next(3));
+      const picks = options.map(() => next(2) === 0);
+      const quantities = options.map(() => 1 + next(3));
       const recovery = [undefined, 'hope', 'stress'][next(3)];
       const base = { damage: next(31), type, armor: next(2) === 1, armorCount: 1 + next(4), ...recovery && { recovery } };
-      const input = (options: typeof o1): DamageInput => ({ ...base, selected: new Set(options.filter((_, i) => picks[i]).map(m => m.id)), rolls: {},
-        quantities: Object.fromEntries(options.map((m, i) => [m.id, quantities[i]])) });
-      for (const [i, m] of o1.entries())
-        expect(mitigationBlocker(c2, o2[i], type, base.damage), `${name} ${m.option.id} blocker`).toBe(mitigationBlocker(c1, m, type, base.damage));
-      const roll = seed * 31 + run * 7 + attempt;
-      const d1 = dice(roll), d2 = dice(roll);
-      const r1 = computeDamage(c1, o1, input(o1), d1), r2 = computeDamage(c2, o2, input(o2), d2);
-      expect(normalized(r2, o2.map(m => m.id)), `${name} run ${run}/${attempt} ${JSON.stringify(base)}`)
-        .toEqual(normalized(r1, o1.map(m => m.id)));
-      if (r1.error || base.damage <= 0) continue;
-      const s1 = applyDamage(c1, r1, type, d1), s2 = applyDamage(c2, r2, type, d2);
-      expect(s2, `${name} report`).toBe(s1);
-      expect(state(c2), `${name} sheet`).toEqual(state(c1));
-      expect(sheetSources(c2).problems, `${name} sources`).toEqual([]);
+      const input: DamageInput = { ...base, selected: new Set(options.filter((_, i) => picks[i]).map(m => m.id)), rolls: {},
+        quantities: Object.fromEntries(options.map((m, i) => [m.id, quantities[i]])) };
+      trace.push(options.map(m => mitigationBlocker(c, m, type, base.damage)));
+      const d = dice(seed * 31 + run * 7 + attempt);
+      const r = computeDamage(c, options, input, d);
+      trace.push(normalized(r, options.map(m => m.id)));
+      if (r.error || base.damage <= 0) continue;
+      trace.push(applyDamage(c, r, type, d), state(c));
+      expect(sheetSources(c).problems, `${name} sources`).toEqual([]);
       applied++;
-      // A spent item or changed pool changes what the next resolution offers in the same way.
-      const after1 = availableMitigations(c1), after2 = availableMitigations(c2);
-      expect(after2.map(m => [m.option.label, mitigationBlocker(c2, m, type, base.damage)]), `${name} after applying`)
-        .toEqual(after1.map(m => [m.option.label, mitigationBlocker(c1, m, type, base.damage)]));
+      // A spent item or changed pool changes what the next resolution offers.
+      trace.push(availableMitigations(c).map(m => [m.option.label, mitigationBlocker(c, m, type, base.damage)]));
     }
   }
-  return applied;
+  return { applied, digest: digest(trace) };
 }
+
+/** The trace digests of the catalog options, recorded from their v1 options on the last v1 engine. */
+const V1_CATALOG_DIGESTS: Record<string, string> = {
+  'Resonant Aegis': '80ede670c67f30ec9f3118636ab75739a23774ea', 'Prismhide Armor': '0e88f36b27fc514747a0e43d7ee5c5e9cdb7fcf5',
+  'Briarforged Armor': '311998c420f83ca8d0bbd9d194403b32d86dcbf8', 'Ruinwake Aegis': 'caefaeef9b35277330b77e010256e19160ee92f0',
+  'Brightnerv Vest': '2345a880f668508ef28850067b7e1149a80d4728', 'Gravefaith Harness': 'ed1686d8cd4883aabe3d53a28863aa31bd332b7c',
+  'Banded Armor': '555312c419785e7d0baf7f1a54c7b5519cbcdaed', 'Improved Banded Armor': '9dcd651cf55b1caa661a691bffb20b019864a898',
+  'Advanced Banded Armor': '10399167463699014aafafa6e87676d0787c6553', 'Legendary Banded Armor': '3a904730ccb884aa94a3fc67f0e60784c7002ffa',
+  'Godbound Laminar': '3c9ffc017f9f8a98eae9c0ecc80b53b2341929b6', 'Knightly Bulwark': '8f40505a3ca5193b9c05637a81f514a52fce7b37',
+  'Not Done Yet': 'a14f1ce63d3f7d5e5cbdaa9553f9c2e7b4a7197b', 'Eye for an Eye': 'f378023160f6c644d6560478b5e2c1aee360e2e1',
+  'Deadly Vengeance': 'b3f7cf64ec030577b934ca1f71d58e50bf0084a3', 'Mirror of Marigold': 'efb6d8f01282df926026c46602959a098a0275aa',
+  'Dark Army': 'ad1fe0c4f6054aae05e133661c90ce5698eef3f2', 'Never Upstaged': '051b540aea127f36e0aa09780039a1c70c00f59f',
+  'Octarine Brace': '067d1993346b80955e82258c394f39874d6cc93e', 'Rise Up': '27df7a687d4091d3d33d26058e6596da193f4ee6',
+  'Spellcharge': '390151f5846954b4a01b500118973e0783a342ed', 'Splendor-Touched': '2be395092e3b8439ae881d4118a41da97278e9e5',
+  'Thorn Skin': 'e05b4176d62956800d5dab6ba6c54b7a4b271e5b', 'Unyielding Armor': 'a6216ea8202a6d53ab74a4111154325a9e7f60d7',
+};
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
 const L2B = ['report', 'reportRoll', 'hiddenRoll', 'destroyResourceOnMax', 'giveFear', 'clearStress', 'gainTokens', 'gainHope', 'markStress',
@@ -228,20 +244,25 @@ describe('L2b mitigation: the remaining options resolve like their v1 options', 
   });
 
   it('resolves every converting field exactly like v1 over randomized damage, sheets, pools and selections', () => {
-    expect(compare('Ward', FIELDS, 'classes', 1, 120)).toBeGreaterThan(50);
-    expect(compare('Ward', FIELDS, 'armor', 3, 30)).toBeGreaterThan(10);
-    expect(compare('Item', ITEM, 'items', 2, 60)).toBeGreaterThan(30);
+    const fields = resolve('Ward', FIELDS, 'classes', 1, 120), armor = resolve('Ward', FIELDS, 'armor', 3, 30), item = resolve('Item', ITEM, 'items', 2, 60);
+    expect(fields.applied).toBeGreaterThan(50);
+    expect(armor.applied).toBeGreaterThan(10);
+    expect(item.applied).toBeGreaterThan(30);
+    // Recorded from the v1 options on the last v1 engine.
+    expect([fields.digest, armor.digest, item.digest]).toEqual(['af703823055acf1829cf4d35d7b751e124bffd6b',
+      'a988e56e406aac563eb5ecf88b8819f313ae8f08', '76f8713246223a9624dd9ac5ce2c36b1118a8e61']);
   }, 240_000);
 
   it('resolves every converting catalog option exactly like v1', () => {
     const sources = catalogSources();
     expect(sources.length).toBeGreaterThanOrEqual(24);
     const slots = new Set<Slot>();
-    sources.forEach(({ name, automation, category }, i) => {
+    const digests = sources.map(({ name, automation, category }, i) => {
       slots.add(SLOTS[category]);
-      compare(name, automation, category, 100 + i, 40);
+      return [name, resolve(name, automation, category, 100 + i, 40).digest];
     });
     expect([...slots].sort()).toEqual(['armor', 'card', 'feature', 'item']);
+    expect(Object.fromEntries(digests)).toEqual(V1_CATALOG_DIGESTS);
   }, 240_000);
 
   it('shows the declared quantity and recovery controls and asks the host for the hidden roll as v1 does', () => {

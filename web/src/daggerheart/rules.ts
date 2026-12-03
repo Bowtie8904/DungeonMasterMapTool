@@ -61,13 +61,11 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
 }
 
 /**
- * Whether a source's automation replaces the character's ancestry keeping one feature: v1 `ancestryChoice` or (task I6) a v2
- * `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
+ * Whether a source's automation replaces the character's ancestry keeping one feature: (task I6) a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
  */
 export function replacesAncestry(automation: Automation | undefined): boolean {
   const v2 = (automation as { rules?: unknown } | undefined)?.rules;
-  if (Array.isArray(v2)) return JSON.stringify(v2).includes('"type":"replaceAncestry"');
-  return !!automation?.actions?.some((a) => a.ancestryChoice);
+  return Array.isArray(v2) && JSON.stringify(v2).includes('"type":"replaceAncestry"');
 }
 
 export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: string): Feature[] {
@@ -471,11 +469,10 @@ export function subclassStageOf(c: CharacterSheet): Stage {
   return STAGES[Math.min(n, 2)];
 }
 
-/** Whether a feature's automation offers a Combo Strike option: a v1 roll option, or a v2 rule with a Combo `outgoingDamage` step. */
+/** Whether a feature's automation offers a Combo Strike option: a v2 rule with a Combo `outgoingDamage` step. */
 function offersCombo(automation: unknown): boolean {
-  const source = automation as { rollOptions?: Array<{ combo?: boolean }>; rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
-  return !!source?.rollOptions?.some(option => option.combo)
-    || !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
+  const source = automation as { rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
+  return !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
 }
 
 /** How often an advancement can still be picked when reaching {@code level} (the tier of that level and below). */

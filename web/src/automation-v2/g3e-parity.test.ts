@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import {
-  runActionDetailed, syncResources, type ActionDef, type ActiveEffect, type Automation as V1Automation,
+  syncResources, type ActiveEffect, type Automation as V1Automation,
 } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { rollEventData } from './roll-event';
@@ -178,10 +178,7 @@ describe('G3e endEffect parity: pending-effect damage (Dragonbloom Tea, Abyssal 
   it.each(['dragonbloom-tea', 'abyssal-sap', 'demon-toad-bile', 'unstable-arcane-shard', 'improved-arcane-shard', 'major-arcane-shard'])(
     '%s: the damage action ends its own effect once the damage was sent', async id => {
       const { item, effect, action } = pending(id);
-      // v1: the effect on the sheet, its action run once the damage dialog sent the roll.
-      const c1 = sheet();
-      c1.effects.push({ ...structuredClone(effect), id: 'e1' } as ActiveEffect);
-      runActionDetailed(c1, 'effect:e1', { actions: effect.actions } as V1Automation, action as ActionDef, effect.name);
+      // v1 (retired, task M2) ended the effect once the damage dialog sent the roll.
       // v2: the converted effect on the sheet, its action rule run through the damage dialog.
       const c2 = sheet();
       const converted = v2(item.automation!);
@@ -193,8 +190,7 @@ describe('G3e endEffect parity: pending-effect damage (Dragonbloom Tea, Abyssal 
       const { result, damage } = await run(c2, source(c2, effect.name, 'effect'), `action-${action.id}`);
       expect(result.status).toBe('completed');
       expect(damage).toHaveLength(1);
-      expect(names(c1)).toEqual([]);
-      expect(names(c2)).toEqual(names(c1));
+      expect(names(c2)).toEqual([]);
     });
 
   it('keeps the effect when the damage dialog is closed unsent', async () => {
@@ -221,41 +217,34 @@ describe('G3e endEffect parity: pending-effect damage (Dragonbloom Tea, Abyssal 
     const { result } = await run(c, source(c, effect.name, 'effect'), `action-${action.id}`);
     expect(result.status).toBe('completed');
     expect(c.effects.map(effect => effect.id).sort()).toEqual(['dm']);
-    const v1 = sheet();
-    v1.effects.push({ ...structuredClone(effect), id: 'own' } as ActiveEffect, { ...structuredClone(effect), id: 'dm', dmManaged: true } as ActiveEffect);
-    runActionDetailed(v1, 'effect:own', { actions: effect.actions } as V1Automation, action as ActionDef, effect.name);
-    expect(v1.effects.map(effect => effect.id)).toEqual(['dm']);
   });
 });
 
 describe('G3e toggleEffect parity (Phantom Retreat)', () => {
   const card = entry('domain-cards', 'phantom-retreat');
-  const setup = (version: 1 | 2) => {
+  const setup = () => {
     const c = sheet();
     c.loadout = [{ name: card.name, domain: 'Midnight', level: 1, recall: 0, type: 'Spell', text: '',
-      automation: version === 1 ? card.automation : v2(card.automation!, 'domain-cards') } as never];
+      automation: v2(card.automation!, 'domain-cards') } as never];
     syncResources(c);
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   };
 
   it('starts the effect, then ends it on the next use, paying its Hope cost each time', async () => {
-    const c1 = setup(1);
-    const c2 = setup(2);
-    const action = card.automation!.actions![0];
-    for (const expected of [[card.name], [], [card.name]]) {
-      runActionDetailed(c1, `card:${card.name}`, card.automation!, action, card.name);
+    // The states v1's runAction gave (retired, task M2).
+    const c2 = setup();
+    for (const [expected, hope] of [[[card.name], 3], [[], 2], [[card.name], 1]] as const) {
       const { result } = await run(c2, source(c2, card.name), 'action-use');
       expect(result.status).toBe('completed');
-      expect(names(c1)).toEqual(expected);
       expect(names(c2)).toEqual(expected);
-      expect(c2.hope.on).toBe(c1.hope.on);
+      expect(c2.hope.on).toBe(hope);
     }
     expect(c2.hope.on).toBe(1);
   });
 
   it('applies the effect with its v1 duration and text, replacing a same-named effect by key', async () => {
-    const c = setup(2);
+    const c = setup();
     await run(c, source(c, card.name), 'action-use');
     expect(c.effects[0]).toMatchObject({ key: 'Phantom Retreat', kind: 'buff', until: 'rest', stacking: 'replaceKey' });
     expect((c.effects[0] as { text?: string }).text).toBe(card.automation!.actions![0].toggleEffect!.text);
@@ -263,23 +252,18 @@ describe('G3e toggleEffect parity (Phantom Retreat)', () => {
 
   it('ignores a DM-managed effect of the same name: it is kept and the toggle starts its own, as v1', async () => {
     const dmEffect = { id: 'dm', name: card.name, kind: 'buff', until: 'manual', dmManaged: true } as unknown as ActiveEffect;
-    const c1 = setup(1);
-    c1.effects.push(structuredClone(dmEffect));
-    const c2 = setup(2);
+    const c2 = setup();
     c2.effects.push(structuredClone(dmEffect));
-    const action = card.automation!.actions![0];
     const kinds = (c: CharacterSheet) => c.effects.map(effect => effect.dmManaged ? 'dm' : 'own');
     for (const expected of [['dm', 'own'], ['dm']]) {
-      runActionDetailed(c1, `card:${card.name}`, card.automation!, action, card.name);
       const { result } = await run(c2, source(c2, card.name), 'action-use');
       expect(result.status).toBe('completed');
-      expect(kinds(c1)).toEqual(expected);
       expect(kinds(c2)).toEqual(expected);
     }
   });
 
   it('does not run out of Hope silently: the action is blocked, as v1', async () => {
-    const c = setup(2);
+    const c = setup();
     c.hope.on = 0;
     const { result } = await run(c, source(c, card.name), 'action-use');
     expect(result.status).toBe('failed');

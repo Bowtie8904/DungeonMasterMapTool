@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { availableRollOptions, derivedStats, syncDerived, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
+import { derivedStats, syncDerived, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { v1CatalogText } from '../catalog-fixtures';
 import { loadCatalogSources } from './catalog';
@@ -138,24 +138,26 @@ describe('K2 linked grants (witchGrant -> Effect.linked)', () => {
 
   it.each(GRANTS.map(grant => [grant.kind, grant] as const))('%s: a recipient\'s v2 copy gives the same totals and roll option as v1\'s linked effect', async (kind, { feature }) => {
     const grant = applied(feature).v2;
-    const c1 = holding(fixture().v1Linked[kind]);
+    // v1's linked effect (its fold and roll options are retired, task M2) gave V1_LINKED's modifiers and its one roll option.
     const c2 = holding(linkedCopy(grant, 'witch', 'grant', 'feat:' + feature, feature));
-    expect(derivedStats(c2)).toEqual(derivedStats(c1));
+    const plain = sheet();
+    syncDerived(plain);
+    const base = derivedStats(plain);
+    expect(derivedStats(c2)).toEqual(kind === 'circle' ? { ...base, evasion: base.evasion + 2, major: base.major + 2, severe: base.severe + 2 } : base);
     const tags = kind === 'circle' ? ['attack', 'action', 'trait:Agility'] : ['spellcast', 'action', 'trait:Presence'];
-    const v1 = availableRollOptions(c1, tags).filter(option => option.source === V1_LINKED[kind].name);
-    expect(v1.map(option => [option.option.label, option.option.value, option.option.defaultOn])).toHaveLength(1);
+    const v1 = (V1_LINKED[kind].rollOptions as { label: string; value: number; defaultOn: boolean }[]).map(option => [option.label, option.value, option.defaultOn]);
+    expect(v1).toHaveLength(1);
     const ctx = sheetContext(c2, { sources: sheetSources(c2).sources });
     const event = sheetRollEvent(c2, { tags });
     const views = (await rollOptionViews(ctx, sheetSources(c2).sources, event.roll, event.meta, () => ({ actor: c2.name })))
       .filter(view => view.name === V1_LINKED[kind].name);
     expect(views.map(view => [view.text, view.value, view.checked]))
-      .toEqual(v1.map(option => [option.option.label, option.option.value, option.option.defaultOn]));
+      .toEqual(v1);
     // Not offered on other rolls, as v1.
     const other = kind === 'circle' ? ['spellcast', 'action', 'trait:Presence'] : ['attack', 'action', 'trait:Agility'];
     const otherEvent = sheetRollEvent(c2, { tags: other });
     expect((await rollOptionViews(ctx, sheetSources(c2).sources, otherEvent.roll, otherEvent.meta, () => ({ actor: c2.name })))
       .filter(view => view.name === V1_LINKED[kind].name)).toEqual([]);
-    expect(availableRollOptions(c1, other).filter(option => option.source === V1_LINKED[kind].name)).toEqual([]);
   });
 });
 

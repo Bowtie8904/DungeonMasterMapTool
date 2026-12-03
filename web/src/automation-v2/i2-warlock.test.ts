@@ -1,15 +1,14 @@
 // Task I2: Warlock Patron Dice (`ActionDef.patronDice`) and Favor spending (`ActionDef.spendFavor`, also on a roll trigger), with the
 // level-based Patron Die. v1 resolves them on the Online Play host (`OnlineSessionServer.resolveWarlockAction`, covered by
-// `OnlineSessionServerTest.warlockPatronActionsValidateSpendRollHealAndShareRestLimits`); the browser's v1 side is `actionBlocker`,
-// `availableRollTriggers` and `patronSides`. `v1Host` below restates the host's code for the browser test; `OnlineSessionServerTest.warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp` runs the real v1 host on the pinned scenarios' dice and compares (report wording is not compared: v2 words its lines differently). The batches the v2 runtime builds are pinned in
+// `OnlineSessionServerTest.warlockPatronActionsValidateSpendRollHealAndShareRestLimits`); the browser's v1 side was `actionBlocker`,
+// `availableRollTriggers` and `patronSides` (retired in task M2; what they gave is asserted as literals). `v1Host` below restates the host's code for the browser test; `OnlineSessionServerTest.warlockV1HostAndV2BatchesLeaveTheSameFavorAndHp` runs the real v1 host on the pinned scenarios' dice and compares (report wording is not compared: v2 words its lines differently). The batches the v2 runtime builds are pinned in
 // a fixture that `AutomationBatchI2Test` replays against the host. `Automation.hopeReward` converts since task I8 (see i8-parity.test.ts).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { actionBlocker, availableRollTriggers, sheetActions, syncResources, type Automation as V1Automation } from '../daggerheart/engine';
-import { patronSides } from '../daggerheart/warlock';
+import { syncResources, type Automation as V1Automation } from '../daggerheart/engine';
 import { v1CatalogText } from '../catalog-fixtures';
 import { buildBatch } from './batch';
 import { convertV1Automation } from './convert-v1';
@@ -166,9 +165,8 @@ describe('I2 conversion', () => {
 describe('I2 browser parity: availability', () => {
   it.each(MODES)('%s: Favor shortage and Favor available read as v1 does', async (_mode, name, ruleId) => {
     for (const favor of [0, 1, 5]) {
-      const c1 = sheet(1, 3, favor);
-      const auto = c1.features.find(f => f.name === name)!.automation!;
-      const v1 = actionBlocker(c1, `feat:${name}`, auto, sheetActions(auto)[0]);
+      // v1's actionBlocker refused Patron Dice and Favor spending without Favor.
+      const v1 = favor < 1 ? 'Not enough Favor' : null;
       const c2 = sheet(2, 3, favor);
       const src = source(c2, name);
       const v2 = await ruleBlocker(sheetContext(c2, { sources: sheetSources(c2).sources }), src, rule(src.automation, ruleId));
@@ -178,11 +176,11 @@ describe('I2 browser parity: availability', () => {
 
   it('level 5 turns the Patron Die from a d6 into a d8, as patronSides does', async () => {
     for (const level of [1, 4, 5, 9]) {
-      const c1 = sheet(1, level);
+      const sides = level >= 5 ? 8 : 6;
       const c2 = sheet(2, level);
       const { result } = await run(c2, 'Deathless Embrace', 'action-use', 2, [1, 1]);
       const roll = result.operations.find(op => op.type === 'roll') as unknown as { roll: { roll: { dice: Array<{ sides: number }> } } };
-      expect(roll.roll.roll.dice.map(die => die.sides), `level ${level}`).toEqual([patronSides(c1), patronSides(c1)]);
+      expect(roll.roll.roll.dice.map(die => die.sides), `level ${level}`).toEqual([sides, sides]);
     }
   });
 });
@@ -232,11 +230,8 @@ describe('I2 host parity: the staged result equals v1\'s host result', () => {
     used.automationState = { version: 1, sources: structuredClone(first.result.state.sources) } as never;
     const again = source(used, 'Deathless Embrace');
     const v2 = await ruleBlocker(sheetContext(used, { sources: sheetSources(used).sources }), again, rule(again.automation, 'action-use'));
-    const c1 = sheet(1, 3);
-    c1.usage['feat:Deathless Embrace'] = { used: 1, per: 'rest' };
-    const auto = c1.features.find(f => f.name === 'Deathless Embrace')!.automation!;
-    expect(v2).toBe(actionBlocker(c1, 'feat:Deathless Embrace', auto, sheetActions(auto)[0]));
-    expect(v2).toBeTruthy();
+    // v1's actionBlocker for a spent once-per-rest use.
+    expect(v2).toBe('No uses left until a rest');
   });
 
   it('rejects an amount outside 1..max like v1 (the dialog bounds), without paying anything', async () => {
@@ -253,23 +248,20 @@ describe('I2 host parity: the staged result equals v1\'s host result', () => {
 
 describe('I2 Diminish My Foes roll trigger parity', () => {
   const duality = (hope: number, fear: number, total: number, difficulty?: number, tags = ['action']) => ({ hope, fear, total, difficulty, tags });
-  const contexts: Array<[string, ReturnType<typeof duality>, string?]> = [
-    ['a Hope action roll', duality(10, 3, 15)],
-    ['a Hope attack action roll', duality(10, 3, 15, undefined, ['attack', 'action'])],
-    ['a Fear roll', duality(2, 3, 15)],
-    ['a critical roll', duality(5, 5, 15)],
-    ['a missed roll with Hope', duality(10, 3, 15, 99)],
-    ['a met difficulty', duality(10, 3, 15, 15)],
-    ['a Hope reaction roll', duality(10, 3, 15, undefined, ['reaction'])],
-    ['a damage roll', duality(10, 3, 15, undefined, ['damage'])],
+  // The last column is how often v1's availableRollTriggers (retired, task M2) listed the trigger.
+  const contexts: Array<[string, ReturnType<typeof duality>, number]> = [
+    ['a Hope action roll', duality(10, 3, 15), 1],
+    ['a Hope attack action roll', duality(10, 3, 15, undefined, ['attack', 'action']), 1],
+    ['a Fear roll', duality(2, 3, 15), 0],
+    ['a critical roll', duality(5, 5, 15), 0],
+    ['a missed roll with Hope', duality(10, 3, 15, 99), 0],
+    ['a met difficulty', duality(10, 3, 15, 15), 1],
+    ['a Hope reaction roll', duality(10, 3, 15, undefined, ['reaction']), 0],
+    ['a damage roll', duality(10, 3, 15, undefined, ['damage']), 0],
   ];
-  it.each(contexts)('is offered on %s exactly when v1 offers it', async (_name, roll) => {
+  it.each(contexts)('is offered on %s exactly when v1 offers it', async (_name, roll, v1) => {
     const damage = roll.tags.includes('damage');
     const kind = damage ? 'damage' : roll.tags.includes('reaction') ? 'reaction' : 'action';
-    const c1 = sheet(1, 3);
-    const v1 = availableRollTriggers(c1, { source: roll.tags.join(','), hope: roll.hope, fear: roll.fear, total: roll.total,
-      ...roll.difficulty !== undefined && { difficulty: roll.difficulty }, ...damage && { kind: 'damage' } })
-      .filter(item => item.source === 'Diminish My Foes').length;
     const c2 = sheet(2, 3);
     const sources = sheetSources(c2).sources;
     const posted = rollEventData(rollEventContext({ kind, tags: roll.tags }), {

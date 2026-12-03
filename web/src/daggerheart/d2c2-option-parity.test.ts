@@ -1,5 +1,6 @@
 // D2-c2: v1/v2 parity of the roll-option fields `linkedDamageTrait`, `linkedDamageMultiplier`, `allResourceDice` and `combo`
-// on the real sheet and its roll dialogs, including composition with the D2-c1 outgoing damage fields.
+// on the real sheet and its roll dialogs, including composition with the D2-c1 outgoing damage fields. The v1 half was
+// retired with the v1 engine (task M2); the snapshots hold the transcripts v1 produced.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -34,7 +35,7 @@ interface Spec {
 }
 
 /** Plays one roll with the given options and records everything a player can observe. */
-async function play(options: object[], version: 1 | 2, spec: Spec) {
+async function play(options: object[], spec: Spec) {
   const { body } = installFakeDom();
   const automation = { resources: [{ id: 'pool', label: 'Pool', initial: 0 }], rollOptions: options.map(option => ({ ...option })) } as unknown as Automation;
   const c = emptyCharacter('Hero');
@@ -43,11 +44,11 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   c.proficiency.on = 2;
   c.traits.find(trait => trait.name === 'Strength')!.mod = spec.strength ?? 3;
   c.loadout = [{ name: 'Ward', level: 1, domain: 'Splendor', type: 'Ability', recall: 0, text: '',
-    automation: version === 1 ? automation : converted(automation) }];
+    automation: converted(automation) }];
   c.activeWeapons.push({ ...(spec.weapon ?? SWORD) });
   c.resources = { pool: spec.pool ?? 0 };
   expect(syncAutomationState(c)).toBeUndefined();
-  const before = { stress: c.stress.on, pool: c.resources.pool };
+  const before = { pool: c.resources.pool };
   const rolls: RollRequest[] = [];
   const commit = vi.fn(async (_request: V2CommitRequest) => true);
   const bus = new SheetBus();
@@ -76,17 +77,13 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   const send = dialog.buttons('Roll to chat')[0];
   const blocker = send.disabled ? dialog.querySelector('div.error')?.text() : undefined;
   if (!send.disabled) { await send.click(); await settle(); }
-  let net: { stress: number; pool: number };
-  if (version === 1) net = { stress: c.stress.on - before.stress, pool: c.resources.pool };
-  else {
-    net = { stress: 0, pool: before.pool };
-    for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
-      const ref = op.resource as { track?: string; resource?: { track?: string; resource?: string; pool?: string } } | undefined;
-      const track = ref?.track ?? ref?.resource?.track;
-      if (op.type === 'spend' && track === 'stress' && typeof op.amount === 'number') net.stress += op.amount;
-      // The converted resource is the character pool of its ID (task N2).
-      if (ref?.resource?.pool === 'pool' && typeof op.after === 'number') net.pool = op.after;
-    }
+  const net = { stress: 0, pool: before.pool };
+  for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
+    const ref = op.resource as { track?: string; resource?: { track?: string; resource?: string; pool?: string } } | undefined;
+    const track = ref?.track ?? ref?.resource?.track;
+    if (op.type === 'spend' && track === 'stress' && typeof op.amount === 'number') net.stress += op.amount;
+    // The converted resource is the character pool of its ID (task N2).
+    if (ref?.resource?.pool === 'pool' && typeof op.after === 'number') net.pool = op.after;
   }
   const [request] = rolls;
   return { states, preview, blocker, sent: rolls.length, net,
@@ -94,11 +91,11 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
       weaponDamage: request.weaponDamage, contributions: request.contributions?.map(part => [part.label, part.expression, part.notes]) } };
 }
 
+/** Plays the roll in v2 and checks it against the transcript v1 produced (kept as a snapshot when v1 was retired, task M2). */
 async function same(options: object[], spec: Spec) {
-  const v1 = await play(options, 1, spec);
-  const v2 = await play(options, 2, spec);
-  expect(v2).toEqual(v1);
-  return v1;
+  const v2 = await play(options, spec);
+  expect(v2).toMatchSnapshot();
+  return v2;
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -176,17 +173,13 @@ describe('D2-c2 allResourceDice', () => {
     expect(result.request?.contributions?.some(part => part[1] === '0+3d8' && String(part[0]).includes('Sigil'))).toBe(true);
   });
 
-  it('shows an empty pool unusable, where v1 lets the row be ticked and then blocks the send (documented difference)', async () => {
-    const v1 = await play([sigil], 1, { roll: 'damage', pool: 0 });
-    const v2 = await play([sigil], 2, { roll: 'damage', pool: 0 });
-    // v1: the row is ticked and the send is blocked. v2: the row cannot be ticked, so the plain weapon damage is all that can be sent.
-    expect(v1.blocker).toBe('Ward: no dice left');
-    expect(v1.sent).toBe(0);
-    expect(v1.states[0][0]).toContain('Sigil: roll ALL d8s');
+  it('shows an empty pool unusable, where v1 let the row be ticked and then blocked the send (documented difference)', async () => {
+    const v2 = await play([sigil], { roll: 'damage', pool: 0 });
+    // v2: the row cannot be ticked, so the plain weapon damage is all that can be sent.
     expect(v2.states[0]).toEqual(['Ward - Sigil: roll ALL d8sWard: no dice left', true, '']);
     expect(v2.sent).toBe(1);
     expect(v2.request?.expression).toBe('2d8');
-    for (const result of [v1, v2]) expect(result.net.pool).toBe(0);
+    expect(v2.net.pool).toBe(0);
   });
 
   it.each([
@@ -277,14 +270,14 @@ describe('D2-c2 combo', () => {
 
   it('keeps offering the Combo advancement for a converted feature', () => {
     const feature = { source: 'Class', name: 'Brawler', text: '', automation: undefined as unknown as Automation };
-    for (const version of [1, 2] as const) {
+    {
       const c = emptyCharacter('Hero');
       const automation = { rollOptions: [combo] } as unknown as Automation;
-      c.features = [{ ...feature, automation: version === 1 ? automation : converted(automation, 'classes') }];
+      c.features = [{ ...feature, automation: converted(automation, 'classes') }];
       expect(advancementLeft(c, 'combo', 2)).toBe(1);
       const { combo: _flag, ...plain } = combo;
       const without = { rollOptions: [plain] } as unknown as Automation;
-      c.features = [{ ...feature, automation: version === 1 ? without : converted(without, 'classes') }];
+      c.features = [{ ...feature, automation: converted(without, 'classes') }];
       expect(advancementLeft(c, 'combo', 2)).toBe(0);
     }
   });
@@ -297,7 +290,7 @@ describe('D2-c2 combo', () => {
 describe('D2-c2 hopeDice on roll options and triggers is a no-op, as in v1', () => {
   const option = { id: 'o', label: 'Bonus', roll: 'attack', value: 2, cost: { stress: 1 } };
 
-  it('plays an option with hopeDice exactly like one without it, in v1 and in v2', async () => {
+  it('plays an option with hopeDice exactly like one without it', async () => {
     const plain = await same([option], { roll: 'attack' });
     const dice = await same([{ ...option, hopeDice: { sides: 6, type: 'magic' } }], { roll: 'attack' });
     expect(dice).toEqual(plain);

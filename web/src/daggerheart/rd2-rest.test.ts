@@ -1,15 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { compactAutomation, convertV1Automation } from '../automation-v2/convert-v1';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { addEffect, syncDerived, type Automation, type RestKind } from './engine';
-import { resolveRest, restPassives } from './rest';
+import { syncDerived, type Automation, type RestKind } from './engine';
+import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
-import { compare, dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheets, state, v1Files, type Pick } from './rest-parity-support';
+import { dice, isV2, liveFiles, lookup, optionsFor, picksFor, sheets, state, v1Files, type Pick } from './rest-parity-support';
 
 // Task RD2: the rest benefit gates and item use (`consumeItem`, `minHope`, the requirement fields) and the move modifiers. Every
-// maintained entry RD2 makes live is compared with its v1 original (the dialog offers the same moves, switches and slots, and resolving
-// the same picks with the same dice leaves the same sheet and report lines); the gate fields are compared on hand-built sources, each
-// in the state that meets it and the state that does not, and the fields that keep a named blocker reject with their code.
+// maintained entry RD2 made live was compared with its v1 original; since v1 rest automation is retired (task M2) the live side alone
+// is rested and its dialog, report lines and sheet are pinned by snapshot (recorded from the v2 results the parity tests had matched
+// against v1). The gate fields are checked on hand-built converted sources, each in the state that meets it and the state that does
+// not, and the fields that keep a named blocker reject with their code.
+
+/** Rests the live (v2) sheet with the picks and dice and returns what the v1 parity compared. */
+function compare(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
+  allies?: boolean[]; setup?: (c: CharacterSheet) => void } = {}) {
+  const v2 = sheets(picks, options.setup).v2;
+  for (const pick of picks) expect(isV2(lookup(liveFiles, pick).automation), pick.id).toBe(true);
+  const view = { slots: restSlots(v2, kind).map(slot => `${slot.label}: ${slot.moves.map(move => move.label).join(' | ')}`),
+    passives: restPassives(v2, kind).map(item => [item.label, item.defaultOn]) };
+  const o = optionsFor(v2, kind, options.switches ?? {});
+  const slots = restSlots(v2, kind, o).map(slot => slot.label);
+  const r2 = resolveRest(v2, kind, picksFor(v2, kind, moves, o, options.allies), o, dice(...options.faces ?? [3, 5, 2]));
+  expect({ view, slots, lines: r2.lines, dice: r2.dice, state: state(v2) }).toMatchSnapshot();
+  return { v2, r2 };
+}
 
 const stability = { slot: 'consumable', category: 'consumables', id: 'potion-of-stability' } as const;
 const sap = { slot: 'consumable', category: 'consumables', id: 'sleeping-sap' } as const;
@@ -29,9 +44,10 @@ const labelsOf = (c: CharacterSheet, kind: RestKind) => restPassives(c, kind).ma
 describe('the live consumable rest benefits (RD2) match their v1 originals', () => {
   it("Potion of Stability adds a move slot and is used up, as v1's", () => {
     for (const kind of ['short', 'long'] as const) {
-      const { v1, v2 } = sheets([stability], wounded);
-      const [label] = labelsOf(v1, kind);
-      expect(labelsOf(v2, kind)).toEqual([label]);
+      const { v2 } = sheets([stability], wounded);
+      const labels = labelsOf(v2, kind);
+      expect(labels).toHaveLength(1);
+      const [label] = labels;
       // Off: two slots and nothing consumed; on: a third slot, taken, and one potion used.
       compare([stability], kind, ['', ''], { setup: wounded });
       const moves = kind === 'short' ? [TEND, STRESS, PREPARE] : ['Tend to All Wounds (clear all HP)', 'Clear All Stress', PREPARE];
@@ -42,9 +58,9 @@ describe('the live consumable rest benefits (RD2) match their v1 originals', () 
   });
 
   it('Sleeping Sap clears all Stress in a long rest only and is used up', () => {
-    const { v1 } = sheets([sap], wounded);
-    expect(labelsOf(v1, 'short')).toEqual([]);
-    const [label] = labelsOf(v1, 'long');
+    const { v2: before } = sheets([sap], wounded);
+    expect(labelsOf(before, 'short')).toEqual([]);
+    const [label] = labelsOf(before, 'long');
     const { v2 } = compare([sap], 'long', ['', ''], { setup: wounded, switches: { [label]: true } });
     expect(v2.stress.on).toBe(0);
     expect(v2.inventory.find(item => item.name === 'Sleeping Sap')!.qty).toBe(1);
@@ -53,31 +69,28 @@ describe('the live consumable rest benefits (RD2) match their v1 originals', () 
   });
 
   it('Sweet Moss clears 1d10 HP or Stress and uses up one moss per switch', () => {
-    const { v1 } = sheets([moss], wounded);
+    const { v2: fresh } = sheets([moss], wounded);
     for (const kind of ['short', 'long'] as const) {
-      const labels = labelsOf(v1, kind);
+      const labels = labelsOf(fresh, kind);
       expect(labels).toHaveLength(2);
-      // v1's line also spells out the dice ("cleared 4 HP (1d10) (1d10 = 4)"); v2's names what changed, and the die is in the rest's dice.
       for (const switches of [{}, { [labels[0]]: true }, { [labels[1]]: true }, { [labels[0]]: true, [labels[1]]: true }]) {
-        const { r2 } = compare([moss], kind, ['', ''], { setup: wounded, switches, faces: [4, 7, 2], lines: line => line.replace(/ \(1d10\) \(1d10 = \d+\)$/, '') });
+        const { r2 } = compare([moss], kind, ['', ''], { setup: wounded, switches, faces: [4, 7, 2] });
         // The die of a clearing roll carries the track it clears (the rest card shows the recovery), as v1's does.
         for (const die of r2.dice ?? []) expect(die.resource).toBeDefined();
       }
     }
     // Both switches use two moss; one moss cannot pay for two, as in v1 (the rest fails and changes nothing).
-    const { v1: one, v2: two } = sheets([moss], c => { wounded(c); c.inventory[0].qty = 1; });
-    const o = (c: CharacterSheet) => optionsFor(c, 'short', Object.fromEntries(labelsOf(c, 'short').map(label => [label, true])));
-    for (const c of [one, two]) {
-      const before = structuredClone(c);
-      expect(() => resolveRest(c, 'short', [], o(c), dice(3))).toThrow();
-      expect(state(c)).toEqual(state(before));
-    }
+    const { v2: c } = sheets([moss], c => { wounded(c); c.inventory[0].qty = 1; });
+    const o = optionsFor(c, 'short', Object.fromEntries(labelsOf(c, 'short').map(label => [label, true])));
+    const before = structuredClone(c);
+    expect(() => resolveRest(c, 'short', [], o, dice(3))).toThrow();
+    expect(state(c)).toEqual(state(before));
   });
 
   it('Pipeweed adds its bonus to Clear Stress and uses up the pipeweed only with that move, with no line of its own', () => {
-    const { v1 } = sheets([pipeweed], wounded);
-    const [label] = labelsOf(v1, 'short');
-    expect(labelsOf(v1, 'long')).toEqual([]);
+    const { v2: fresh } = sheets([pipeweed], wounded);
+    const [label] = labelsOf(fresh, 'short');
+    expect(labelsOf(fresh, 'long')).toEqual([]);
     const { v2, r2 } = compare([pipeweed], 'short', [STRESS, ''], { setup: wounded, switches: { [label]: true }, faces: [3] });
     expect(v2.inventory.find(item => item.name === 'Pipeweed')!.qty).toBe(1);
     expect(r2.lines).toHaveLength(1);
@@ -91,28 +104,24 @@ describe('the live consumable rest benefits (RD2) match their v1 originals', () 
 
 describe('the live Hopekeeper Locket (RD2) matches v1', () => {
   it('imbues in a long rest only with the Hope the rest started with, and keeps its zero-Hope action', () => {
-    const { v1 } = sheets([locket], wounded);
-    expect(labelsOf(v1, 'short')).toEqual([]);
-    const [label] = labelsOf(v1, 'long');
+    const { v2: fresh } = sheets([locket], wounded);
+    expect(labelsOf(fresh, 'short')).toEqual([]);
+    const [label] = labelsOf(fresh, 'long');
     for (const hope of [6, 4, 1]) {
       const setup = (c: CharacterSheet) => { wounded(c); c.hope.on = hope; };
-      // v1 reports the skip as "<source>: requires 6 Hope; skipped."; v2 names the benefit in its lines too.
-      const { v2, r2 } = compare([locket], 'long', ['', ''], { setup, switches: { [label]: true },
-        lines: line => line.replace(`: ${label.split(': ')[1]}: requires`, ': requires') });
+      const { v2, r2 } = compare([locket], 'long', ['', ''], { setup, switches: { [label]: true } });
       expect(v2.hope.on).toBe(hope >= 6 ? 5 : hope);
       expect(r2.lines.some(line => line.includes('requires 6 Hope; skipped.'))).toBe(hope < 6);
       compare([locket], 'long', ['', ''], { setup });
     }
     // The Hope the rest started with counts, not the Hope its moves gain (Prepare gains one before the benefit applies).
     const setup = (c: CharacterSheet) => { wounded(c); c.hope.on = 5; };
-    const { v2 } = compare([locket], 'long', [PREPARE, ''], { setup, switches: { [label]: true },
-      lines: line => line.replace(`: ${label.split(': ')[1]}: requires`, ': requires') });
+    const { v2 } = compare([locket], 'long', [PREPARE, ''], { setup, switches: { [label]: true } });
     expect(v2.hope.on).toBe(6);
   });
 
-  it('differs from v1 only at 0 Hope, where v1 hides the switch (its cost cannot be paid) and v2 offers it and reports the skip (accepted)', () => {
-    const { v1, v2 } = sheets([locket], c => { wounded(c); c.hope.on = 0; });
-    expect(labelsOf(v1, 'long')).toEqual([]);
+  it('offers the switch at 0 Hope (where v1 hid it) and reports the skip (accepted)', () => {
+    const { v2 } = sheets([locket], c => { wounded(c); c.hope.on = 0; });
     const [label] = labelsOf(v2, 'long');
     const result = resolveRest(v2, 'long', [], optionsFor(v2, 'long', { [label]: true }), dice(2));
     expect(result.lines.join('\n')).toContain('requires 6 Hope; skipped.');
@@ -146,29 +155,29 @@ describe('the live Soothing Speech move modifier (RD2) matches v1', () => {
   });
 });
 
-/** A feature source holding `automation` as v1 and as its conversion, and the sheets resting with each. */
+/** A feature source holding the conversion of v1 `automation`, and the sheet resting with it. */
 function inline(automation: Automation, setup: (c: CharacterSheet) => void = () => undefined, category: 'classes' | 'items' = 'classes') {
   const converted = convertV1Automation(automation, category, '/automation', new Map());
-  const make = (value: unknown) => {
-    const c = emptyCharacter('Inline');
-    c.mancer = { done: true };
-    c.level = 5;
-    c.hp.slots = 6; c.stress.slots = 6; c.hope.slots = 6; c.armorTrack.slots = 4;
-    if (category === 'items') c.inventory.push({ name: 'Charm', note: '', type: 'gear', qty: 2, automation: value as Automation });
-    else c.features.push({ source: 'Test', name: 'Charm', text: '', automation: value as Automation });
-    setup(c);
-    syncAutomationState(c);
-    syncDerived(c);
-    return c;
-  };
-  return { v1: make(structuredClone(automation)), v2: make(structuredClone(converted)), converted };
+  const c = emptyCharacter('Inline');
+  c.mancer = { done: true };
+  c.level = 5;
+  c.hp.slots = 6; c.stress.slots = 6; c.hope.slots = 6; c.armorTrack.slots = 4;
+  const value = structuredClone(converted) as unknown as Automation;
+  if (category === 'items') c.inventory.push({ name: 'Charm', note: '', type: 'gear', qty: 2, automation: value });
+  else c.features.push({ source: 'Test', name: 'Charm', text: '', automation: value });
+  setup(c);
+  syncAutomationState(c);
+  syncDerived(c);
+  return { v2: c, converted };
 }
 
 const benefit = (extra: Record<string, unknown>) => ({ rest: { passives: [{ id: 'b', label: 'B', defaultOn: true,
   steps: [{ op: 'gain', resource: 'hope', amount: 1 }], ...extra }] } }) as Automation;
 
 describe('rest benefit gates (RD2) hide the benefit like v1 and leave its steps alone', () => {
-  const effect = (name: string) => (c: CharacterSheet) => { addEffect(c, { name, kind: 'buff', until: 'manual', text: 'x' }, 'Test'); };
+  const effect = (name: string) => (c: CharacterSheet) => {
+    c.effects.push({ id: `e-${name}`, key: name, name, kind: 'buff', stacking: 'replaceKey', until: 'manual', text: 'x', source: 'Test' } as never);
+  };
   const feature = (name: string) => (c: CharacterSheet) => { c.features.push({ source: 'Test', name, text: '' }); };
   const cases: Array<{ gate: Record<string, unknown>; met: (c: CharacterSheet) => void; unmet: (c: CharacterSheet) => void;
     automation?: Record<string, unknown> }> = [
@@ -184,15 +193,15 @@ describe('rest benefit gates (RD2) hide the benefit like v1 and leave its steps 
       automation: { resources: [{ id: 'charge', label: 'Charge', initial: 0, max: 2 }] } },
   ];
   for (const item of cases) it(`offers a benefit with ${Object.keys(item.gate)[0]} exactly when v1 does`, () => {
-    for (const state of [item.met, item.unmet]) for (const kind of ['short', 'long'] as const) {
+    for (const [state, met] of [[item.met, true], [item.unmet, false]] as const) for (const kind of ['short', 'long'] as const) {
       const automation = { ...item.automation, ...benefit(item.gate) } as Automation;
-      const { v1, v2, converted } = inline(automation, c => { c.hope.on = 1; state(c); });
+      const { v2, converted } = inline(automation, c => { c.hope.on = 1; state(c); });
       expect(converted.rules.some(rule => rule.steps[0]?.type === 'require'), 'a leading require step').toBe(true);
-      expect(labelsOf(v2, kind)).toEqual(labelsOf(v1, kind));
-      const r1 = resolveRest(v1, kind, [], {}, dice(2));
+      expect(labelsOf(v2, kind)).toEqual(met ? ['Charm: B'] : []);
+      const hope = v2.hope.on;
       const r2 = resolveRest(v2, kind, [], {}, dice(2));
-      expect(r2.lines.map(line => line.replace('Charm: B: ', 'Charm: B: '))).toEqual(r1.lines);
-      expect(v2.hope.on).toBe(v1.hope.on);
+      expect(r2.lines).toEqual(met ? ['Charm: B: gained 1 Hope'] : []);
+      expect(v2.hope.on).toBe(hope + (met ? 1 : 0));
     }
     // The unmet state hides the switch; the met state offers it.
     const automation = { ...item.automation, ...benefit(item.gate) } as Automation;
@@ -244,14 +253,12 @@ describe('rest benefit consumeItem and minHope (RD2) place their steps like v1 a
 
   it('runs a v2 consuming benefit against v1\'s on a hand-built item, down to the last one', () => {
     const automation = { rest: { passives: [{ id: 'b', label: 'B', defaultOn: true, consumeItem: true, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] } } as Automation;
-    const { v1, v2 } = inline(automation, c => { c.hope.on = 0; c.inventory[0].qty = 1; }, 'items');
-    const r1 = resolveRest(v1, 'short', [], {}, dice(2));
+    const { v2 } = inline(automation, c => { c.hope.on = 0; c.inventory[0].qty = 1; }, 'items');
     const r2 = resolveRest(v2, 'short', [], {}, dice(2));
-    expect(r2.lines).toEqual(r1.lines);
-    expect(state(v2)).toEqual(state(v1));
+    expect(r2.lines).toEqual(['Charm: B: gained 1 Hope']);
+    expect(v2.hope.on).toBe(1);
     expect(v2.inventory[0].qty).toBe(0);
     // Used up, the benefit is no longer offered (v1 lists only an item still held).
-    expect(labelsOf(v2, 'short')).toEqual(labelsOf(v1, 'short'));
     expect(labelsOf(v2, 'short')).toEqual([]);
   });
 
@@ -259,12 +266,12 @@ describe('rest benefit consumeItem and minHope (RD2) place their steps like v1 a
     const automation = { rest: { passives: [{ id: 'b', label: 'B', defaultOn: true, rest: 'long', minHope: 4, consumeItem: true, cost: { hope: 1 },
       steps: [{ op: 'clear', resource: 'stress', amount: 'all' }] }] } } as Automation;
     for (const hope of [6, 4, 3]) {
-      const { v1, v2 } = inline(automation, c => { c.hope.on = hope; c.stress.on = 3; }, 'items');
-      const r1 = resolveRest(v1, 'long', [{ move: '' }, { move: '' }], {}, dice(2));
+      const { v2 } = inline(automation, c => { c.hope.on = hope; c.stress.on = 3; }, 'items');
       const r2 = resolveRest(v2, 'long', [{ move: '' }, { move: '' }], {}, dice(2));
-      expect(state(v2)).toEqual(state(v1));
       expect(v2.inventory[0].qty).toBe(hope >= 4 ? 1 : 2);
-      expect(r2.lines.length).toBe(r1.lines.length);
+      expect(v2.hope.on).toBe(hope >= 4 ? hope - 1 : hope);
+      expect(v2.stress.on).toBe(hope >= 4 ? 0 : 3);
+      expect(r2.lines).toHaveLength(1);
       if (hope < 4) expect(r2.lines.join('\n')).toContain('requires 4 Hope; skipped.');
     }
     // minHope is read only where v1 reads it.
@@ -303,24 +310,19 @@ describe('rest move modifiers (RD2) convert to automatic rest.move rules', () =>
   it('applies the bonus only to a move aimed at an ally and not otherwise, in the rest that names it', () => {
     const automation = { rest: { modifiers: [{ move: 'tend', rest: 'short', target: 'ally', bonus: 2 }] } } as Automation;
     for (const [kind, ally] of [['short', true], ['short', false], ['long', true]] as Array<[RestKind, boolean]>) {
-      const { v1, v2 } = inline(automation, c => { c.hp.on = 4; });
+      const { v2 } = inline(automation, c => { c.hp.on = 4; });
       const moves = kind === 'short' ? [TEND] : ['Tend to All Wounds (clear all HP)'];
-      const r1 = resolveRest(v1, kind, picksFor(v1, kind, moves, {}, [ally]), {}, dice(2));
       const r2 = resolveRest(v2, kind, picksFor(v2, kind, moves, {}, [ally]), {}, dice(2));
-      expect(r2.lines).toEqual(r1.lines);
-      expect(r2.lines.join('\n').includes('+2 Charm')).toBe(kind === 'short' && ally);
-    }
+      expect(r2.lines.join('\n').includes('+2 Charm')).toBe(kind === 'short' && ally);    }
   });
 
   it('keeps the other rest-move benefits of v1\'s order: modifier, then the move\'s own benefits', () => {
-    const { v1, v2 } = inline({ rest: {
+    const { v2 } = inline({ rest: {
       modifiers: [{ move: 'stress', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }],
       passives: [{ id: 'b', label: 'B', defaultOn: true, move: 'stress', steps: [{ op: 'clear', resource: 'hp', amount: 1 }] }] } } as Automation,
     c => { c.hope.on = 1; c.hp.on = 3; c.stress.on = 4; });
-    const r1 = resolveRest(v1, 'short', picksFor(v1, 'short', [STRESS], {}), {}, dice(2));
     const r2 = resolveRest(v2, 'short', picksFor(v2, 'short', [STRESS], {}), {}, dice(2));
-    expect(r2.lines).toEqual(r1.lines);
-    expect(state(v2)).toEqual(state(v1));
+    expect({ lines: r2.lines, state: state(v2) }).toMatchSnapshot();
   });
 });
 

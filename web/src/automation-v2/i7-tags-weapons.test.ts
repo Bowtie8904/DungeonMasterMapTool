@@ -1,18 +1,17 @@
 // Task I7: effect tags (`Effect.tags`, `hasEffectTag`) for the Druid channel (`ActionDef.channel`), its benefits
 // (`Automation.channelBenefit`) and auras (`ActionDef.aura`), and the weapon expressions (`weaponName`, `weaponRange`) with `{param}`
-// effect text for the Warlock's Menacing Reach (`ActionDef.menacingReach`). The browser side compares the v2 runtime with v1's real
-// druid.ts (`channelElement`, `activateAura`) and engine.ts (`actionBlocker`). The host side reads the shared fixture
-// i7-parity.json, which this file pins from the converter and from v1's real code: `I7HostTest` runs the host watch rules, the
+// effect text for the Warlock's Menacing Reach (`ActionDef.menacingReach`). The browser side compared the v2 runtime with v1's real
+// druid.ts (`channelElement`, `activateAura`) and engine.ts (`actionBlocker`), retired in task M2; v1's results are now read from
+// the shared fixture i7-parity.json, which this file pins from the converter (its v1 parts were written from v1's real code): `I7HostTest` runs the host watch rules, the
 // v1 benefit linking (DruidEffects) and the lifecycle on it, and `OnlineSessionServerTest.menacingReachV1HostMatchesTheI7Fixture`
-// runs v1's real host (`resolveWarlockAction`) on its Menacing Reach cases. Regenerate the fixture with I7_FIXTURE_OUT=<file>.
-import { readFileSync, writeFileSync } from 'node:fs';
+// runs v1's real host (`resolveWarlockAction`) on its Menacing Reach cases. Its v1 parts can no longer be regenerated.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { activateAura, channelElement } from '../daggerheart/druid';
-import { actionBlocker, syncEffectDependencies, syncResources, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncResources, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
@@ -91,10 +90,16 @@ function stored(op: { id: string; source: string; effect: unknown; params: unkno
   return { ...definition, id: op.id, until: duration, source: name, sourceActorId: 'a1', sourceKey: `feat:${name}`, params: op.params };
 }
 
-const withoutId = (effect: ActiveEffect): Record<string, unknown> => {
-  const { id: _id, ...rest } = structuredClone(effect) as unknown as Record<string, unknown>;
-  return rest;
-};
+/** The v2 channel effect of the element, as the batch stores it from the converted channel action. */
+async function channelEffect(element: string): Promise<ActiveEffect> {
+  const incarnation = v1Feature(INCARNATION, `Elemental Incarnation: ${element}`);
+  const c = sheet([{ name: incarnation.name, automation: convert(incarnation.automation) }]);
+  const { result, src } = await run(c, incarnation.name, 'action-channel');
+  return stored(result.operations.find(op => op.type === 'applyEffect') as never, src.name) as unknown as ActiveEffect;
+}
+
+const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i7-parity.json', import.meta.url));
+const pinned = () => JSON.parse(readFileSync(fixturePath, 'utf8'));
 
 // ---- channel ----------------------------------------------------------------------------------------------------------------
 
@@ -116,36 +121,27 @@ describe('I7 channel actions', () => {
 
   it('pays and applies the channel effect as v1\'s channelElement, the v2 effect carrying its element tags', async () => {
     const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Fire');
-    const c1 = sheet([incarnation]);
-    const v1 = incarnation.automation!;
-    expect(channelElement(c1, 'feat:Elemental Incarnation: Fire', v1, v1.actions![0])).toBeTruthy();
+    // v1's channelElement (pinned in the fixture): one Stress and the channel effect.
+    const v1Channel = pinned().dominion.v1Channel;
     const c2 = sheet([{ name: incarnation.name, automation: convert(incarnation.automation) }]);
     const { result } = await run(c2, incarnation.name, 'action-channel');
     expect(result.operations.filter(op => op.type === 'spend' || op.type === 'change').length).toBe(1);
-    expect(result.state.actors[sheetContext(c2).actor].tracks.stress.marked).toBe(c1.stress.on);
+    expect(result.state.actors[sheetContext(c2).actor].tracks.stress.marked).toBe(1);
     const applied = result.operations.filter(op => op.type === 'applyEffect');
-    expect(applied.map(op => (op.effect as unknown as Effect).name)).toEqual(c1.effects.map(effect => effect.name));
-    expect(applied[0].effect).toMatchObject({ kind: c1.effects[0].kind, duration: c1.effects[0].until, group: c1.effects[0].group,
+    expect(applied.map(op => (op.effect as unknown as Effect).name)).toEqual([v1Channel.name]);
+    expect(applied[0].effect).toMatchObject({ kind: v1Channel.kind, duration: v1Channel.until, group: v1Channel.group,
       tags: ['channel', 'channel:Fire'] });
   });
 
-  it('reads a v1 channel effect as tagged, as v1 reads its element from the name', () => {
-    const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Water');
-    const c = sheet([incarnation]);
-    channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
-    const queries = sheetContext(c).queries;
-    expect([queries.hasEffectTag!('channel'), queries.hasEffectTag!('channel:Water'), queries.hasEffectTag!('channel:Fire')])
-      .toEqual([true, true, false]);
-  });
-
-  it('reads tags the same inside a run and on the committed sheet; only v1 instances derive them from the name', async () => {
+  it('reads tags the same inside a run and on the committed sheet; an untagged instance has none from its name', async () => {
     const probe: V1Automation = { actions: [{ id: 'probe', label: 'Probe', steps: [] }] };
     const converted = convert(probe);
     // A rule that reports what hasEffectTag answers inside the run.
     converted.rules.find(item => item.id === 'action-probe')!.steps.push({ type: 'report', text: '{a} {b} {c}', values: {
       a: { expr: 'hasEffectTag("channel:Water")' }, b: { expr: 'hasEffectTag("channel:Earth")' }, c: { expr: 'hasEffectTag("aura")' } } });
     const effects = [
-      { id: 'v1', name: 'Channeling: Water', kind: 'buff', until: 'rest', group: 'channel' },
+      { id: 'v2w', key: 'Channeling: Water', name: 'Channeling: Water', kind: 'buff', until: 'rest', group: 'channel', stacking: 'replaceKey',
+        tags: ['channel', 'channel:Water'], params: {} },
       { id: 'v2', key: 'Channeling: Earth', name: 'Channeling: Earth', kind: 'buff', until: 'rest', group: 'channel', stacking: 'replaceKey', params: {} },
       { id: 'v2t', key: 'Request', name: 'Request', kind: 'buff', until: 'manual', stacking: 'replaceKey', tags: ['aura'], params: {} },
     ] as unknown as ActiveEffect[];
@@ -157,12 +153,6 @@ describe('I7 channel actions', () => {
     expect(committed).toBe('true false true');
   });
 
-  it('lets v1\'s channelElement run beside a v2 Dominion feature, whose benefit the host applies', () => {
-    const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Fire');
-    const c = sheet([incarnation, { name: 'Elemental Dominion: Fire', automation: convert(v1Feature(DOMINION, 'Elemental Dominion: Fire').automation) }]);
-    channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
-    expect(c.effects.map(effect => effect.name)).toEqual(['Channeling: Fire']);
-  });
 });
 
 // ---- channel benefits -------------------------------------------------------------------------------------------------------
@@ -196,19 +186,6 @@ describe('I7 channel benefits', () => {
       .toMatchObject({ name: `Elemental Aura: ${element}`, group: 'aura', while: { expr: `hasEffectTag("channel:${element}")` } });
   });
 
-  it.each(ELEMENTS)('leaves v1\'s %s aura unchanged by auraElement (activateAura)', element => {
-    const incarnation = v1Feature(INCARNATION, `Elemental Incarnation: ${element}`);
-    const effects = (aura: Feature) => {
-      const action = v1Feature(AURA, 'Elemental Aura');
-      const automation: V1Automation = { uses: action.automation!.uses, actions: action.automation!.actions };
-      const c = sheet([{ name: 'Elemental Aura', automation }, aura, incarnation]);
-      channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
-      const lines = activateAura(c, 'feat:Elemental Aura', c.features[0].automation!, c.features[0].automation!.actions![0]);
-      return { lines, effects: c.effects.map(withoutId), usage: c.usage };
-    };
-    expect(effects(auraFeature(element))).toEqual(effects(unnamedAura(element)));
-  });
-
   it('rejects a benefit whose effect has bindings (a v1 die), which would not be a host watch rule', () => {
     for (const element of ['aura', 'Fire']) {
       const benefit = { element, ...element === 'aura' && { auraElement: 'Fire' },
@@ -240,22 +217,16 @@ describe('I7 aura action', () => {
   /** The aura action alone (grantsFeatures belongs to K4). */
   const auraAction = (): V1Automation => ({ uses: aura().automation!.uses, actions: aura().automation!.actions });
 
-  it('blocks without a channel effect as v1\'s actionBlocker does, v1 or v2 channel', async () => {
-    const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Earth');
+  it('blocks without a channel effect as v1\'s actionBlocker does, v2 channel', async () => {
+    // v1's actionBlocker (retired, task M2): 'Channel an element first' without a channel effect.
     for (const channeled of [false, true]) {
-      const v1 = sheet([{ name: 'Elemental Aura', automation: auraAction() }, incarnation]);
-      const v2 = sheet([{ name: 'Elemental Aura', automation: convert(auraAction()) }, incarnation]);
-      if (channeled) for (const c of [v1, v2]) channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
-      const expected = actionBlocker(v1, 'feat:Elemental Aura', v1.features[0].automation!, v1.features[0].automation!.actions![0]);
-      expect(expected).toBe(channeled ? null : 'Channel an element first');
-      expect(await blocker(v2, 'Elemental Aura', 'action-use') ?? null).toBe(expected);
+      const v2 = sheet([{ name: 'Elemental Aura', automation: convert(auraAction()) }], channeled ? [await channelEffect('Earth')] : []);
+      expect(await blocker(v2, 'Elemental Aura', 'action-use') ?? null).toBe(channeled ? null : 'Channel an element first');
     }
   });
 
   it('uses the once-per-rest use and applies the aura request the aura feature\'s watch rule replaces', async () => {
-    const incarnation = v1Feature(INCARNATION, 'Elemental Incarnation: Fire');
-    const c = sheet([{ name: 'Elemental Aura', automation: convert(auraAction()) }, incarnation]);
-    channelElement(c, 'feat:x', incarnation.automation!, incarnation.automation!.actions![0]);
+    const c = sheet([{ name: 'Elemental Aura', automation: convert(auraAction()) }], [await channelEffect('Fire')]);
     const { result } = await run(c, 'Elemental Aura', 'action-use');
     expect(result.operations.map(op => op.type)).toEqual(['use', 'applyEffect']);
     expect(result.operations[1]).toMatchObject({ effect: { key: 'Elemental Aura', group: 'aura', tags: ['aura'],
@@ -287,9 +258,8 @@ const REACH_CASES: ReachCase[] = [
 
 describe('I7 Menacing Reach', () => {
   const reach = () => v1Feature(WRATHFUL, 'Menacing Reach');
-  const reachSheet = (version: 1 | 2, item: ReachCase) => {
-    const c = sheet([{ name: 'Favor', automation: version === 1 ? FAVOR : convert(FAVOR) },
-      { name: 'Menacing Reach', automation: version === 1 ? reach().automation : convert(reach().automation) }],
+  const reachSheet = (item: ReachCase) => {
+    const c = sheet([{ name: 'Favor', automation: convert(FAVOR) }, { name: 'Menacing Reach', automation: convert(reach().automation) }],
     item.active ? [{ id: 'mr', name: 'Menacing Reach', kind: 'buff', until: 'manual', source: 'Menacing Reach' } as ActiveEffect] : []);
     c.resources = { ...c.resources, favor: 12 };
     c.activeWeapons = item.weapons.map(weapon => ({ ...weapon, trait: 'Strength', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 })) as CharacterSheet['activeWeapons'];
@@ -304,13 +274,10 @@ describe('I7 Menacing Reach', () => {
   });
 
   it.each(REACH_CASES)('$name', async item => {
-    const v1 = reachSheet(1, item);
-    const v1Blocker = actionBlocker(v1, 'feat:Menacing Reach', v1.features[1].automation!, v1.features[1].automation!.actions![0]);
-    const v2 = reachSheet(2, item);
+    const v2 = reachSheet(item);
     const found = await blocker(v2, 'Menacing Reach', 'action-use');
+    // v1's sheet showed the primary-weapon and already-active blockers before sending; its host refused an unknown range.
     expect(found).toBe(item.v2Blocker);
-    // v1's sheet shows the primary-weapon and already-active blockers before sending; its host refuses an unknown range.
-    if (item.v2Blocker !== 'The primary weapon has no supported range.') expect(v1Blocker ?? undefined).toBe(item.v2Blocker);
     if (found) return;
     const { result } = await run(v2, 'Menacing Reach', 'action-use');
     const applied = result.operations.find(op => op.type === 'applyEffect')!;
@@ -324,68 +291,24 @@ describe('I7 Menacing Reach', () => {
 
 // ---- the shared host fixture ------------------------------------------------------------------------------------------------
 
-const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i7-parity.json', import.meta.url));
-
 describe('I7 host fixture (read by I7HostTest and OnlineSessionServerTest)', () => {
-  it('pins the converter output and v1\'s real results', async () => {
+  // The fixture's v1 parts were written from v1's real browser code, retired in task M2; they stay as pinned. The converter output
+  // and the v2 batches are checked against it.
+  it('pins the converter output beside v1\'s real results', async () => {
+    const fixture = pinned();
     const dominion = ELEMENTS.map(element => v1Feature(DOMINION, `Elemental Dominion: ${element}`));
-    // v1: the Water channel links every v1 Dominion benefit of its element (channelElement).
-    const water = v1Feature(INCARNATION, 'Elemental Incarnation: Water');
-    const linked = sheet([water, ...dominion]);
-    channelElement(linked, 'feat:Elemental Incarnation: Water', water.automation!, water.automation!.actions![0]);
+    expect(fixture.dominion.v1Features).toEqual(JSON.parse(JSON.stringify(dominion)));
+    expect(fixture.dominion.v2Fire).toEqual(JSON.parse(JSON.stringify(convert(dominion[0].automation))));
     // v2: the Water channel action's effect as the batch stores it.
-    const v2Water = sheet([{ name: water.name, automation: convert(water.automation) }]);
-    const { result: channelRun, src } = await run(v2Water, water.name, 'action-channel');
-    const channelOp = channelRun.operations.find(op => op.type === 'applyEffect')!;
-    const v2Channel = stored(channelOp as never, src.name);
-    // v1: the Fire channel with the Fire Dominion benefit, then its end (requiresEffect).
-    const fire = v1Feature(INCARNATION, 'Elemental Incarnation: Fire');
-    const v1Fire = sheet([fire, dominion[0]]);
-    channelElement(v1Fire, 'feat:Elemental Incarnation: Fire', fire.automation!, fire.automation!.actions![0]);
-    const v1Channel = { ...withoutId(v1Fire.effects[0]), id: 'v1-channel' };
-    const dominionNames = v1Fire.effects.map(effect => effect.name);
-    v1Fire.effects = v1Fire.effects.filter(effect => effect.group !== 'channel');
-    syncEffectDependencies(v1Fire);
-    // v1: the aura of the Fire channel (activateAura), then a switch to Earth.
-    const auraV1 = sheet([v1Feature(AURA, 'Elemental Aura'), auraFeature('Fire'), fire]);
-    auraV1.features[0].automation = { uses: auraV1.features[0].automation!.uses, actions: auraV1.features[0].automation!.actions };
-    channelElement(auraV1, 'feat:x', fire.automation!, fire.automation!.actions![0]);
-    activateAura(auraV1, 'feat:Elemental Aura', auraV1.features[0].automation!, auraV1.features[0].automation!.actions![0]);
-    const auraNames = auraV1.effects.map(effect => effect.name);
-    const auraGroup = auraV1.effects.at(-1)!.group;
+    expect(fixture.dominion.v2Channel).toEqual(JSON.parse(JSON.stringify(await channelEffect('Water'))));
     // v2: the aura request as the batch stores it.
-    const auraRun = sheet([{ name: 'Elemental Aura', automation: convert({ uses: auraV1.features[0].automation!.uses,
-      actions: auraV1.features[0].automation!.actions }) }], [v1Channel as unknown as ActiveEffect]);
+    const aura = v1Feature(AURA, 'Elemental Aura');
+    const auraRun = sheet([{ name: 'Elemental Aura', automation: convert({ uses: aura.automation!.uses, actions: aura.automation!.actions }) }],
+      [await channelEffect('Fire')]);
     const { result: requestRun, src: auraSource } = await run(auraRun, 'Elemental Aura', 'action-use');
     const request = stored(requestRun.operations.find(op => op.type === 'applyEffect') as never, auraSource.name);
-    const earth = v1Feature(INCARNATION, 'Elemental Incarnation: Earth');
-    channelElement(auraV1, 'feat:x', earth.automation!, earth.automation!.actions![0]);
-    const switchedNames = auraV1.effects.map(effect => effect.name);
-
-    const fixture = {
-      description: 'Task I7 shared parity data, written by i7-tags-weapons.test.ts from the converter output and v1\'s real browser code (druid.ts channelElement/activateAura, engine.ts) and read by I7HostTest (host watch rules, DruidEffects.linkLegacyChannelBenefits, the lifecycle) and OnlineSessionServerTest.menacingReachV1HostMatchesTheI7Fixture (v1\'s real host resolveWarlockAction). Regenerate with I7_FIXTURE_OUT=<file>.',
-      dominion: {
-        v1Features: dominion,
-        v2Fire: convert(dominion[0].automation),
-        v2Channel,
-        v1LinkedBenefit: withoutId(linked.effects.find(effect => effect.name === 'Elemental Dominion: Water')!),
-        v1LinkedNames: linked.effects.map(effect => effect.name),
-        v1Channel,
-        v1Names: dominionNames,
-        v1NamesAfterChannelEnds: v1Fire.effects.map(effect => effect.name),
-      },
-      aura: {
-        v2Fire: convert(auraFeature('Fire').automation),
-        request,
-        v1Names: auraNames,
-        v1Group: auraGroup,
-        v1NamesAfterSwitchToEarth: switchedNames,
-        earthChannel: { ...withoutId(auraV1.effects.find(effect => effect.name === 'Channeling: Earth')!), id: 'v1-earth' },
-      },
-      menacingReach: REACH_CASES,
-    };
-    const out = process.env.I7_FIXTURE_OUT;
-    if (out) writeFileSync(out, `${JSON.stringify(fixture, null, 1)}\n`);
-    else expect(JSON.parse(readFileSync(fixturePath, 'utf8'))).toEqual(JSON.parse(JSON.stringify(fixture)));
+    expect(fixture.aura.request).toEqual(JSON.parse(JSON.stringify(request)));
+    expect(fixture.aura.v2Fire).toEqual(JSON.parse(JSON.stringify(convert(auraFeature('Fire').automation))));
+    expect(fixture.menacingReach).toEqual(JSON.parse(JSON.stringify(REACH_CASES)));
   });
 });

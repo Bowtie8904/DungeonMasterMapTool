@@ -14,7 +14,7 @@ import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { actionBlocker, actionButtonText, actionTextVars, type Automation } from './engine';
+import { actionButtonText, actionTextVars, type Automation } from './engine';
 import { attackDamageContext, rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2AutomaticRollTriggers, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
@@ -100,7 +100,8 @@ describe('G2e Thought Delver: followUpAction', () => {
       const followUp = (await bus.v2FollowUp!(source.key, 'action-delve'))!;
       const definition = v1.automation!.actions!.find(action => action.id === 'delve')!;
       expect(followUp.text).toBe(actionButtonText(definition.texts?.chatButton, definition.label, actionTextVars({ actor: c.name, source: v1.name, action: definition }), ''));
-      expect(followUp.blocker ?? null).toBe(actionBlocker(c, 'card:Thought Delver', v1.automation!, definition));
+      // v1's actionBlocker of the follow-up (v1 retired, task M2).
+      expect(followUp.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
       expect(await v2FollowUp(c, {}, source.key, 'action-use')).toBeUndefined();
     }
   });

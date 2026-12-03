@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter, normalizeSheet } from './data';
 import { canMakeDeathMove, syncDeathState } from './death';
-import { actionBlocker, applyRest, runActionDetailed, syncDerived } from './engine';
-import { availableMitigations } from './damage';
+import { applyRest, syncDerived } from './engine';
 import { applyFeatureState } from './persist';
 import { resolveRest } from './rest';
 
@@ -23,16 +22,15 @@ describe('death moves and scars', () => {
     expect(canMakeDeathMove(c)).toBe(true);
     c.permanentHp = 6;
     expect(canMakeDeathMove(c)).toBe(false);
-    expect(actionBlocker(c, 'feat', {}, { id: 'risk', label: 'Risk', deathMove: 'risk' }))
-      .toBe('All Hit Points are permanently marked; this character has crossed the veil of death.');
     c.permanentHp = 0;
     expect(canMakeDeathMove(c)).toBe(true);
   });
-  it('preserves permanent HP through manual clipping, action healing and repeated long rests', () => {
+  // (The v1 action-healing half of this test was retired with the v1 engine, task M2.)
+  it('preserves permanent HP through manual clipping and repeated long rests', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6; c.permanentHp = 2;
-    const action = { id: 'heal', label: 'Heal', steps: [{ op: 'clear' as const, resource: 'hp', amount: 'all' }] };
-    expect(runActionDetailed(c, 'heal', {}, action, 'Heal')).toEqual(['cleared 4 HP']);
+    c.hp.on = 0;
+    syncDeathState(c);
     expect(c.hp.on).toBe(2);
     const reloaded = normalizeSheet(JSON.parse(JSON.stringify(c)), c.name);
     expect(reloaded.permanentHp).toBe(2);
@@ -53,14 +51,12 @@ describe('death moves and scars', () => {
     expect(c.hp.on).toBe(2);
   });
 
-  it('gates Spectral resistance and ends the form on further recovery or full HP', () => {
+  // (The v1 mitigation gated on Spectral Form was retired with v1 mitigation, task M2.)
+  it('ends the Spectral form on further recovery or full HP', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = 5; c.hp.slots = 6;
-    c.features.push({ name: 'Spectral', source: 'test', text: '', automation: { mitigation: [{ id: 'spectral', label: 'Spectral', requiresEffect: 'Spectral Form', halve: true }] } });
     const effect = { id: 'spectral', name: 'Spectral Form', kind: 'buff' as const, spectralHp: 5, phaseMovement: true };
-    expect(availableMitigations(c)).toHaveLength(0);
     c.effects.push(effect);
-    expect(availableMitigations(c)).toHaveLength(1);
     c.hp.on = 4;
     syncDeathState(c);
     expect(c.effects).toHaveLength(0);

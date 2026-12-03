@@ -1,4 +1,4 @@
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ResourceView, SourceView } from '../automation-v2/surfaces';
 import { sourceRow } from '../automation-v2/widgets';
@@ -61,40 +61,6 @@ class Element {
 }
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-it('shows the four Summoning circles as one header widget with a level-capped total', () => {
-  vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  vi.stubGlobal('HTMLInputElement', Element);
-  vi.stubGlobal('HTMLTextAreaElement', Element);
-  const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
-  const c = emptyCharacter('Summoner');
-  c.mancer = { done: true };
-  c.className = 'Summoner';
-  c.subclass = 'Necromancy';
-  c.level = 3;
-  c.features = catalog.entries.filter(e => e.id === 'summoner' || e.id === 'summoner-necromancy-foundation')
-    .flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), text: f.text ?? '', source: `Class feature - ${e.name}` })));
-  syncDerived(c);
-  c.resources!['summoner-circle-1'] = 1;
-  c.resources!['summoner-circle-2'] = 1;
-  const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  const widgets = root.querySelectorAll('div').filter(d => d.className === 'dh-resource-group');
-  expect(widgets).toHaveLength(1);
-  const widget = widgets[0];
-  expect(widget.ariaLabel).toBe('Summoning circles');
-  expect(widget.querySelectorAll('span').map(s => s.text())).toEqual(['First Circle', 'Second Circle', 'Third Circle', 'Fourth Circle']);
-  const inputs = widget.querySelectorAll('input');
-  expect(inputs.map(i => i.value)).toEqual(['1', '1', '0', '0']);
-  expect(widget.querySelectorAll('output')).toHaveLength(0);
-  expect(widget.title).toBe('Summoning circles: 2 / 3');
-  inputs[2].value = '5';
-  inputs[2].listeners.get('change')?.();
-  expect(c.resources!['summoner-circle-3']).toBe(1);
-  expect(root.querySelectorAll('input').filter(i => i.ariaLabel === 'Fourth Circle')).toHaveLength(1);
-});
-
 function stubDom(): void {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -129,20 +95,18 @@ const slots = (widget: Element) => widget.children.map(child => {
     aria: input.ariaLabel, value: input.value };
 });
 
+// v1's header circles (v1 resources) were retired (task M2); the v2 widget keeps v1's structure, asserted as literals.
 it('renders a v2 Summoner\'s circles in the header as the same circular widget as v1', async () => {
   stubDom();
-  const v1 = renderSheetView({ character: summoner(v1CatalogText('classes')), onRoll: () => true }) as unknown as Element;
   const v2 = renderSheetView({ character: summoner(liveCatalogText('classes')), onRoll: () => true, onV2Commit: async () => true }) as unknown as Element;
   await flush();
-  const [v1Widget] = groupsOf(v1);
   const v2Widgets = groupsOf(v2);
   expect(v2Widgets).toHaveLength(1);
   const [widget] = v2Widgets;
-  expect(widget.ariaLabel).toBe(v1Widget.ariaLabel);
-  expect(widget.title).toBe(v1Widget.title);
+  expect(widget.ariaLabel).toBe('Summoning circles');
   expect(widget.title).toBe('Summoning circles: 2 / 3');
-  expect(slots(widget)).toEqual(slots(v1Widget));
-  expect(slots(widget).map(slot => slot.value)).toEqual(['1', '1', '0', '0']);
+  expect(slots(widget)).toEqual(['First', 'Second', 'Third', 'Fourth'].map((name, i) => ({ slot: 'label.dh-resource-slot',
+    label: 'span.dh-resource-slot-label', text: `${name} Circle`, input: 'input', aria: `${name} Circle`, value: i < 2 ? '1' : '0' })));
   // Every circle input sits in a fixed-size circular slot (style.css .dh-resource-slot: 36px, border-radius 50%); none is a
   // free label + default-width input, which spilled out of the header.
   const circleInputs = v2.querySelectorAll('input').filter(i => /Circle$/.test(i.ariaLabel));

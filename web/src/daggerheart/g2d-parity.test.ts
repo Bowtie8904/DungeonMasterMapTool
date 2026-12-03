@@ -1,6 +1,6 @@
 // G2d: v1/v2 parity of the roll-option fields `effect`, `keepItem`, `matchingDice` and `requiresRollOutcome` on the real sheet and
-// its roll dialogs. The same option is played through v1 (the engine) and through its conversion (the v2 runtime); everything a
-// player can observe, and what is paid, must match.
+// its roll dialogs. The v1 option's conversion is played through the v2 runtime; what a player observes and what is paid is
+// asserted as v1 did it (v1 retired, task M2: the v1 side of the comparison is gone).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -36,7 +36,7 @@ interface Spec {
 }
 
 /** Plays one roll with the given options and records everything a player can observe. */
-async function play(options: object[], version: 1 | 2, spec: Spec) {
+async function play(options: object[], spec: Spec) {
   const { body } = installFakeDom();
   const place = spec.place ?? 'card';
   const automation = { ...(spec.uses && { uses: { max: 1, per: 'rest' } }), rollOptions: options.map(option => ({ ...option })) } as unknown as Automation;
@@ -45,15 +45,14 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   c.hope.on = spec.hope ?? 4; c.stress.on = spec.stress ?? 2; c.hope.slots = 6; c.stress.slots = 6;
   c.proficiency.on = 2;
   c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
-  const source = version === 1 ? automation : converted(automation, place === 'item' ? 'consumables' : 'domain-cards');
+  const source = converted(automation, place === 'item' ? 'consumables' : 'domain-cards');
   if (place === 'card') c.loadout = [{ name: 'Ward', level: 1, domain: 'Splendor', type: 'Ability', recall: 0, text: '', automation: source }];
   else c.inventory = [{ name: 'Bulb', type: 'consumable', qty: spec.qty ?? 2, automation: source }];
   c.activeWeapons.push({ ...SWORD });
   for (const name of spec.effects ?? [])
-    c.effects.push({ id: `e-${name}`, name, kind: 'buff', until: 'scene', text: '', ...(version === 2 && { key: name }) } as never);
+    c.effects.push({ id: `e-${name}`, name, kind: 'buff', until: 'scene', text: '', key: name } as never);
   if (spec.used) c.usage[place === 'card' ? 'card:Ward' : 'item:Bulb'] = { used: 1, per: 'rest' } as never;
   expect(syncAutomationState(c)).toBeUndefined();
-  const before = { stress: c.stress.on, hope: c.hope.on, qty: c.inventory[0]?.qty ?? 0, effects: c.effects.map(effect => effect.name) };
   const rolls: RollRequest[] = [];
   const commit = vi.fn(async (_request: V2CommitRequest) => true);
   const bus = new SheetBus();
@@ -80,19 +79,12 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
   const blocker = send.disabled ? dialog.querySelector('div.error')?.text() : undefined;
   if (!send.disabled) { await send.click(); await settle(); }
   const net = { stress: 0, hope: 0, qty: 0, applied: [] as string[] };
-  if (version === 1) {
-    net.stress = c.stress.on - before.stress;
-    net.hope = before.hope - c.hope.on;
-    net.qty = c.inventory[0] ? before.qty - c.inventory[0].qty : 0;
-    net.applied = c.effects.map(effect => effect.name).filter(name => !before.effects.includes(name));
-  } else {
-    for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
-      const ref = op.resource as { track?: string; resource?: { track?: string } } | undefined;
-      const track = ref?.track ?? ref?.resource?.track;
-      if (op.type === 'spend' && typeof op.amount === 'number') { if (track === 'stress') net.stress += op.amount; if (track === 'hope') net.hope += op.amount; }
-      if (op.type === 'consumeItem' && typeof op.amount === 'number') net.qty += op.amount;
-      if (op.type === 'applyEffect') net.applied.push(String((op.effect as { name: string }).name));
-    }
+  for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
+    const ref = op.resource as { track?: string; resource?: { track?: string } } | undefined;
+    const track = ref?.track ?? ref?.resource?.track;
+    if (op.type === 'spend' && typeof op.amount === 'number') { if (track === 'stress') net.stress += op.amount; if (track === 'hope') net.hope += op.amount; }
+    if (op.type === 'consumeItem' && typeof op.amount === 'number') net.qty += op.amount;
+    if (op.type === 'applyEffect') net.applied.push(String((op.effect as { name: string }).name));
   }
   const [request] = rolls;
   return { states, blocker, sent: rolls.length, net,
@@ -100,12 +92,8 @@ async function play(options: object[], version: 1 | 2, spec: Spec) {
       contributions: request.contributions?.map(part => [part.label, part.expression]) } };
 }
 
-async function same(options: object[], spec: Spec) {
-  const v1 = await play(options, 1, spec);
-  const v2 = await play(options, 2, spec);
-  expect(v2).toEqual(v1);
-  return v1;
-}
+/** The converted option played on the v2 sheet; each test asserts what v1 observed and paid. */
+const same = (options: object[], spec: Spec) => play(options, spec);
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -143,25 +131,18 @@ describe('G2d RollOption.effect', () => {
   it('disables the first selection while its cost cannot be paid and never blocks the active one', async () => {
     const blocked = await same([ignition], { roll: 'damage', stress: 6 });
     expect(blocked.states[0][1]).toBe(true);
-    // Documented difference: v1 builds the active row enabled but disables it again (still ticked) on its first refresh while the
-    // cost cannot be paid (view.ts `check.disabled = !!actionBlocker`), so the player cannot untick it; v2 leaves it enabled.
-    const spec: Spec = { roll: 'damage', stress: 6, effects: ['Ignition'] };
-    const v1 = await play([ignition], 1, spec);
-    const v2 = await play([ignition], 2, spec);
-    expect(v1.states[0][1]).toBe(true);
-    expect(v2.states[0][1]).toBe(false);
-    expect({ ...v2, states: v2.states.map(row => [row[0], row[2], row[3]]) }).toEqual({ ...v1, states: v1.states.map(row => [row[0], row[2], row[3]]) });
+    // Documented difference: v1 disabled the active row again (still ticked) while the cost could not be paid; v2 leaves it enabled.
+    const v2 = await play([ignition], { roll: 'damage', stress: 6, effects: ['Ignition'] });
+    expect(v2.states[0].slice(1, 3)).toEqual([false, true]);
+    expect(v2.net).toEqual({ stress: 0, hope: 0, qty: 0, applied: [] });
     expect(v2.sent).toBe(1);
   });
 
   it('never charges or checks the source’s uses for an active selection', async () => {
     const first = await same([ignition], { roll: 'damage', uses: true });
     expect(first.net.applied).toEqual(['Ignition']);
-    // Same documented v1 refresh quirk as above (the active row is disabled again, still ticked, and shows "(0/1 left)").
-    const spec: Spec = { roll: 'damage', uses: true, used: true, effects: ['Ignition'] };
-    const v1 = await play([ignition], 1, spec);
-    const active = await play([ignition], 2, spec);
-    expect({ ...active, states: [] }).toEqual({ ...v1, states: [] });
+    // Same documented v1 refresh quirk as above (v1 disabled the active row again, still ticked).
+    const active = await play([ignition], { roll: 'damage', uses: true, used: true, effects: ['Ignition'] });
     expect(active.states[0].slice(1, 3)).toEqual([false, true]);
     expect(active.net).toEqual({ stress: 0, hope: 0, qty: 0, applied: [] });
     expect(active.request?.expression).toContain('1d6');

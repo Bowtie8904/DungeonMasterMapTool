@@ -1,4 +1,5 @@
-// D2-c1: entry-level v1/v2 parity of the maintained catalog entries whose last open field this task converted.
+// D2-c1: entry-level v1/v2 parity of the maintained catalog entries whose last open field this task converted. The v1
+// half was retired with the v1 engine (task M2); the snapshots hold the transcripts v1 produced.
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Catalog } from '../automation-v2/convert-v1';
@@ -9,7 +10,7 @@ import type { Category } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
-import { availableRollTriggers, type Automation } from './engine';
+import type { Automation } from './engine';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
@@ -64,11 +65,11 @@ function baseCharacter(): Sheet {
   return c;
 }
 
-function hostedCharacter(entry: CatalogEntry, host: Host, version: 1 | 2): Sheet {
+function hostedCharacter(entry: CatalogEntry, host: Host): Sheet {
   const raw = host === 'feature' ? entry.features!.find(feature => feature.automation)!.automation!
     : host === 'attach' ? (entry.automation as unknown as { attach: { automation: Automation } }).attach.automation : entry.automation!;
   const category: Category = host === 'feature' ? 'classes' : host === 'card' ? 'domain-cards' : host === 'weapon' ? 'weapons' : 'items';
-  const automation = version === 1 ? raw : converted(raw, category);
+  const automation = converted(raw, category);
   const c = baseCharacter();
   const sword = { ...SWORD };
   if (host === 'feature') c.features = [{ source: 'Class', name: 'Host', text: '', automation }];
@@ -90,14 +91,13 @@ function hostedCharacter(entry: CatalogEntry, host: Host, version: 1 | 2): Sheet
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('D2-c1 maintained entries completed by the damage-option conversion', () => {
-  it.each(COMPLETED.map(item => [item.id, item] as const))('plays %s identically in v1 and v2', async (_id, spec) => {
+  it.each(COMPLETED.map(item => [item.id, item] as const))('plays %s as v1 did', async (_id, spec) => {
     const entry = catalogEntry(spec.file, spec.id);
     const transcripts: unknown[] = [];
-    for (const version of [1, 2] as const) {
+    {
       const { body } = installFakeDom();
-      const c = hostedCharacter(entry, spec.host, version);
+      const c = hostedCharacter(entry, spec.host);
       spec.setup?.(c);
-      const before = [c.hope.on, c.stress.on];
       const ui = render(c);
       await settle();
       const primary = c.activeWeapons.find(weapon => weapon.slot === 'Primary')!;
@@ -120,20 +120,17 @@ describe('D2-c1 maintained entries completed by the damage-option conversion', (
       const blocked = send.disabled ? dialog.querySelector('div.error')?.text() : undefined;
       if (!blocked) { await send.click(); await settle(); }
       const [request] = ui.rolls;
-      let net = [c.hope.on - before[0], c.stress.on - before[1]];
-      if (version === 2) {
-        net = [0, 0];
-        for (const run of ui.commit.mock.calls.flatMap(call => call[0].runs)) for (const op of run.result.operations) {
-          const track = (op.resource as { resource?: { track?: string } } | undefined)?.resource?.track ?? (op.resource as { track?: string } | undefined)?.track;
-          if (op.type === 'spend' && typeof op.amount === 'number' && (track === 'hope' || track === 'stress'))
-            net[track === 'hope' ? 0 : 1] += track === 'hope' ? -op.amount : op.amount;
-        }
+      const net = [0, 0];
+      for (const run of ui.commit.mock.calls.flatMap(call => call[0].runs)) for (const op of run.result.operations) {
+        const track = (op.resource as { resource?: { track?: string } } | undefined)?.resource?.track ?? (op.resource as { track?: string } | undefined)?.track;
+        if (op.type === 'spend' && typeof op.amount === 'number' && (track === 'hope' || track === 'stress'))
+          net[track === 'hope' ? 0 : 1] += track === 'hope' ? -op.amount : op.amount;
       }
       transcripts.push({ rows, preview, blocked, sent: ui.rolls.length, net,
         request: request && { label: request.label, source: request.source, expression: request.expression,
           contributions: request.contributions?.map(part => [part.label, part.expression, part.notes]) } });
     }
-    expect(transcripts[1]).toEqual(transcripts[0]);
+    expect(transcripts[0]).toMatchSnapshot();
     expect((transcripts[0] as { rows: string[] }).rows.length).toBeGreaterThan(0);
   });
 
@@ -142,26 +139,22 @@ describe('D2-c1 maintained entries completed by the damage-option conversion', (
     const seen: number[] = [];
     for (const weapon of [SWORD, { ...SWORD, name: 'Staff', damageType: 'magic' as const, trait: 'Instinct' as const }]) {
       const transcripts: unknown[] = [];
-      for (const version of [1, 2] as const) {
+      {
         installFakeDom();
         const c = baseCharacter();
         c.activeWeapons.push({ ...weapon });
-        const automation = version === 1 ? entry.automation! : converted(entry.automation!, 'domain-cards');
+        const automation = converted(entry.automation!, 'domain-cards');
         c.loadout = [{ name: 'Jump Scare', level: 6, domain: 'Dread', type: 'Ability', recall: 1, text: '', automation }];
         expect(syncAutomationState(c)).toBeUndefined();
         const source = weapon.damageType === 'magic' ? 'damage,magicdamage' : 'damage';
         const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'damage', label: `${weapon.name} damage`,
           expression: '1d8', rolls: [5], total: 5, source, weapon: weapon.name, ref: 'r1' };
-        if (version === 1) transcripts.push(availableRollTriggers(c, { source, hope: 0, fear: 0, total: 5, kind: 'damage', weapon: weapon.name })
-          .map(item => [item.trigger.id, item.trigger.label, item.trigger.cost]));
-        else {
-          const posted = postedRoll(c, message)!;
-          const views = await rollTriggerViews(sheetContext(c), sheetSources(c).sources, posted.roll, posted.meta, () => ({ actor: c.name }));
-          transcripts.push(views.map(view => [view.rule.id.replace(/^trigger-/, ''), view.rule.label,
-            Object.fromEntries(view.cost.map(part => [(part.pool as { track: string }).track, part.amount]))]));
-        }
+        const posted = postedRoll(c, message)!;
+        const views = await rollTriggerViews(sheetContext(c), sheetSources(c).sources, posted.roll, posted.meta, () => ({ actor: c.name }));
+        transcripts.push(views.map(view => [view.rule.id.replace(/^trigger-/, ''), view.rule.label,
+          Object.fromEntries(view.cost.map(part => [(part.pool as { track: string }).track, part.amount]))]));
       }
-      expect(transcripts[1]).toEqual(transcripts[0]);
+      expect(transcripts[0]).toMatchSnapshot();
       seen.push((transcripts[0] as unknown[]).length);
     }
     expect(seen).toEqual([0, 1]);

@@ -1,6 +1,6 @@
 // Task I3: v1 `EffectDef.group` (named effect groups, Druid channels) and `Automation.elementChoice` (Sorcerer Elementalist).
 // The effect-group parity runs the shared fixture effect-group-parity.json (also asserted by the host, EffectGroupParityTest)
-// through the v1 engine and the v2 runtime; the element choice compares creation, the saved choice and the sheet field of the
+// through the v2 runtime (v1's engine is retired, task M2); the element choice compares creation, the saved choice and the sheet field of the
 // archived v1 entry with the rewritten v2 entry.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { runActionDetailed, type ActionDef, type ActiveEffect, type Automation as V1Automation } from '../daggerheart/engine';
+import type { ActionDef, ActiveEffect, Automation as V1Automation } from '../daggerheart/engine';
 import { buildCharacter, creationProblems, elementChoices, emptyChoices, type RulesData } from '../daggerheart/rules';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -64,15 +64,7 @@ describe('I3 effect group conversion', () => {
 
 describe('I3 effect group parity (effect-group-parity.json)', () => {
   it.each(fixture.cases)('$name', async ({ effects, removed, kept }) => {
-    const label = fixture.action.label;
-    // v1: the browser's runAction applies the effect step through addEffect.
-    const c1 = sheet(effects);
-    const v1Automation: V1Automation = { actions: [structuredClone(fixture.action)] };
-    c1.features = [{ source: 'Subclass foundation', name: fixture.source.name, text: '', automation: v1Automation }];
-    expect(runActionDetailed(c1, `feat:${fixture.source.name}`, v1Automation, v1Automation.actions![0], label)).toBeTruthy();
-    expect(c1.effects.slice(0, -1).map(effect => effect.id)).toEqual(kept);
-    expect(c1.effects.at(-1)!.name).toBe(fixture.v2Effect.name);
-
+    // v1's runAction (retired, task M2) kept the fixture's `kept` effects and added the new one.
     // v2: the converted rule through the runtime; its removals and the new effect are the batch operations.
     const c2 = sheet(effects);
     c2.features = [{ source: 'Subclass foundation', name: fixture.source.name, text: '',
@@ -96,13 +88,6 @@ describe('I3 effect group parity (effect-group-parity.json)', () => {
       { id: 'new', key: fixture.v2Effect.key, source: source.key, group: 'channel' }]);
   });
 
-  it('lets v1\'s addEffect replace a stored v2 instance of its group', () => {
-    const c = sheet([{ id: 'v2', key: 'Channeling: Water', name: 'Channeling: Water', kind: 'buff', until: 'rest', stacking: 'replaceKey',
-      group: 'channel', sourceKey: 'f2', params: {} } as unknown as ActiveEffect]);
-    const automation: V1Automation = { actions: [structuredClone(fixture.action)] };
-    runActionDetailed(c, `feat:${fixture.source.name}`, automation, automation.actions![0], fixture.action.label);
-    expect(c.effects.map(effect => effect.name)).toEqual(['Channeling: Fire']);
-  });
 });
 
 // ---- Automation.elementChoice -------------------------------------------------------------------------------------------

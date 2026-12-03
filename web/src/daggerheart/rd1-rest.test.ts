@@ -1,23 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { compactAutomation, convertV1Automation } from '../automation-v2/convert-v1';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { addEffect, type RestKind } from './engine';
+import { type RestKind } from './engine';
 import { availableMoves, resolveRest, restPassives, restSlots } from './rest';
 import { restStart } from './rest-v2';
 import { syncAutomationState } from './automation-state';
 
-// Task RD1: v2 rest choices and downtime actions in the rest dialog. Every maintained entry RD1 makes live is compared with its v1
-// original: the rest dialog offers the same moves, switches and slots (by label), and resolving the same picks with the same dice
-// leaves the same sheet and the same report lines. The rest's order (v1 resolveRestOnSheet: extra-move benefits, moves and their
-// benefits, the other benefits, the rest's own loss, expiry and resets, then the noRecovery benefits) is checked on one sheet holding
-// a benefit of every point.
+// Task RD1: v2 rest choices and downtime actions in the rest dialog. Every maintained entry RD1 made live was compared with its v1
+// original; since v1 rest automation is retired (task M2) the live side alone is rested and its dialog, report lines and sheet are
+// pinned by snapshot (recorded from the v2 results the parity tests had matched against v1). The rest's order (v1
+// resolveRestOnSheet: extra-move benefits, moves and their benefits, the other benefits, the rest's own loss, expiry and resets, then
+// the noRecovery benefits) is checked on one sheet holding a benefit of every point.
 
-import { compare, liveFiles, lookup, optionsFor, sheets, uses, v1Files, type Pick } from './rest-parity-support';
+import { dice, liveFiles, lookup, optionsFor, picksFor, sheets, state, uses, v1Files, type Pick } from './rest-parity-support';
 
 const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 'Favor' } as const;
 
+/** Rests the live (v2) sheet with the picks and dice and returns what the v1 parity compared. */
+function rest(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
+  setup?: (c: CharacterSheet) => void } = {}) {
+  const c = sheets(picks, options.setup).v2;
+  const view = { slots: restSlots(c, kind).map(slot => `${slot.label}: ${slot.moves.map(move => move.label).join(' | ')}`),
+    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]) };
+  const o = optionsFor(c, kind, options.switches ?? {});
+  const slots = restSlots(c, kind, o).map(slot => slot.label);
+  const r = resolveRest(c, kind, picksFor(c, kind, moves, o), o, dice(...options.faces ?? [3, 5, 2]));
+  return { c, r, snapshot: { view, slots, lines: r.lines, dice: r.dice, state: state(c) } };
+}
+
+/** A v2 instance of an effect a source applied (the retired v1 addEffect's shape). */
+const pushEffect = (c: CharacterSheet, name: string, source: string, text: string, automation?: unknown) => {
+  c.effects.push({ id: `e-${name}`, key: name, name, kind: 'debuff', stacking: 'replaceKey', until: 'manual', text, source,
+    ...automation ? { automation } : {} } as never);
+};
+const vitreous = (c: CharacterSheet) => pushEffect(c, 'Vitreous Cracked', 'Resonant Harness', '-5',
+  { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'thresholds', value: -5 }] }] });
+const residue = (c: CharacterSheet) => pushEffect(c, 'Psychic Residue', 'Witherroot Charm', 'Disadvantage.');
+
 describe('v2 downtime actions in the rest dialog (RD1)', () => {
-  it('runs every newly live downtime move like its v1 original', () => {
+  it('runs every newly live downtime move as its v1 original did', () => {
     const cases: Array<{ pick: Pick; setup?: (c: CharacterSheet) => void; kind?: RestKind }> = [
       { pick: warlock, setup: c => { c.resources = { favor: 1 }; } },
       { pick: { slot: 'consumable', category: 'consumables', id: 'arcane-stuffing' } },
@@ -33,34 +54,31 @@ describe('v2 downtime actions in the rest dialog (RD1)', () => {
       { pick: { slot: 'item', category: 'items', id: 'minor-stamina-potion-recipe' } },
       { pick: { slot: 'item', category: 'items', id: 'vial-of-darksmoke-recipe' } },
       { pick: { slot: 'card', category: 'domain-cards', id: 'forager' } },
-      { pick: { slot: 'armor', category: 'armor', id: 'resonant-harness' },
-        setup: c => { addEffect(c, { name: 'Vitreous Cracked', kind: 'debuff', until: 'manual', text: '-5', modifiers: [{ stat: 'thresholds', value: -5 }] }, 'Resonant Harness'); } },
-      { pick: { slot: 'item', category: 'items', id: 'witherroot-charm' },
-        setup: c => { addEffect(c, { name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.' }, 'Witherroot Charm'); } },
+      { pick: { slot: 'armor', category: 'armor', id: 'resonant-harness' }, setup: vitreous },
+      { pick: { slot: 'item', category: 'items', id: 'witherroot-charm' }, setup: residue },
     ];
     for (const item of cases) for (const kind of [item.kind ?? 'short', 'long'] as const) {
-      const { v1 } = sheets([item.pick], item.setup);
-      const own = restSlots(v1, kind)[0].moves.filter(move => move.id.startsWith('act:'));
+      const { v2 } = sheets([item.pick], item.setup);
+      const own = restSlots(v2, kind)[0].moves.filter(move => move.id.startsWith('act:'));
       expect(own.length, item.pick.id).toBeGreaterThan(0);
-      compare([item.pick], kind, [own[0].label], { setup: item.setup });
+      expect(rest([item.pick], kind, [own[0].label], { setup: item.setup }).snapshot).toMatchSnapshot(`${item.pick.id} ${kind}`);
     }
   });
 
-  it('rolls a downtime table like v1 (the repeat line shows its evaluated dice)', () => {
+  it('rolls a downtime table as v1 did (the repeat line shows its evaluated dice)', () => {
     const kit = { slot: 'item', category: 'items', id: 'potioncraft-kit' } as const;
-    const { v1 } = sheets([kit]);
-    const move = restSlots(v1, 'short')[0].moves.find(item => item.id.startsWith('act:'))!;
-    // v1 writes the repeat as authored ("1d4+@instinct"); v2 as evaluated ("1d4+2").
-    const { r2 } = compare([kit], 'short', [move.label], { faces: [3, 1, 6, 4, 2, 5],
-      lines: line => line.replace('1d4+@instinct', '1d4+2') });
-    expect(r2.lines).toContain('Potioncraft Kit: 1d4+2 = 3; 3 results');
+    const { v2 } = sheets([kit]);
+    const move = restSlots(v2, 'short')[0].moves.find(item => item.id.startsWith('act:'))!;
+    const { r, snapshot } = rest([kit], 'short', [move.label], { faces: [3, 1, 6, 4, 2, 5] });
+    expect(r.lines).toContain('Potioncraft Kit: 1d4+2 = 3; 3 results');
+    expect(snapshot).toMatchSnapshot();
   });
 
   it('offers a move only while its requirement is met and refuses it once it is not', () => {
     const harness = { slot: 'armor', category: 'armor', id: 'resonant-harness' } as const;
     const { v2 } = sheets([harness]);
     expect(availableMoves(v2, 'short').some(move => move.id.startsWith('act:'))).toBe(false);
-    addEffect(v2, { name: 'Vitreous Cracked', kind: 'debuff', until: 'manual', text: '-5' }, 'Resonant Harness');
+    vitreous(v2);
     const move = availableMoves(v2, 'short').find(item => item.id.startsWith('act:'))!;
     expect(move.label).toBe('Resonant Harness: Repair Vitreous armor');
     resolveRest(v2, 'short', [{ move: move.id }]);
@@ -115,23 +133,13 @@ describe('rest-created effects and limited uses (RD1)', () => {
     expect(second.lines).toContain('The brew wears off.');
   });
 
-  it("spends Witherroot Charm's long-rest use with its purge like v1 and refreshes it on a long rest", () => {
+  it("spends Witherroot Charm's long-rest use with its purge as v1 did and refreshes it on a long rest", () => {
     const charm = { slot: 'item', category: 'items', id: 'witherroot-charm' } as const;
-    const residue = (c: CharacterSheet) => {
-      addEffect(c, { name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.' }, 'Witherroot Charm');
-    };
-    const { v1 } = compare([charm], 'short', ['Witherroot Charm: Purge the charm'], { setup: residue });
-    expect(uses(v1)).toEqual({ 'item:Witherroot Charm': 1 });
-    const both = sheets([charm], residue);
-    for (const c of [both.v1, both.v2]) {
-      const move = availableMoves(c, 'short').find(item => item.label === 'Witherroot Charm: Purge the charm')!;
-      resolveRest(c, 'short', [{ move: move.id }]);
-    }
-    expect(uses(both.v2)).toEqual(uses(both.v1));
-    expect(uses(both.v2)).toEqual({ 'item:Witherroot Charm': 1 });
-    for (const c of [both.v1, both.v2]) resolveRest(c, 'long', []);
-    expect(uses(both.v2)).toEqual({});
-    expect(uses(both.v1)).toEqual({});
+    const { c } = rest([charm], 'short', ['Witherroot Charm: Purge the charm'], { setup: residue });
+    expect(uses(c)).toEqual({ 'item:Witherroot Charm': 1 });
+    expect(c.effects.some(effect => effect.name === 'Psychic Residue')).toBe(false);
+    resolveRest(c, 'long', []);
+    expect(uses(c)).toEqual({});
   });
 });
 
@@ -147,15 +155,17 @@ describe('v2 rest choices in the rest dialog (RD1)', () => {
   const pendant = { slot: 'item', category: 'items', id: 'timekeepers-pendant' } as const;
   const trance = { slot: 'heritage', category: 'ancestries', id: 'elf', feature: 'Celestial Trance' } as const;
 
-  it('applies every newly live rest choice like its v1 original, on and off', () => {
+  it('applies every newly live rest choice as its v1 original did, on and off', () => {
     const wounded = (c: CharacterSheet) => { c.hp.on = 3; c.stress.on = 3; c.armorTrack.on = 2; };
     for (const pick of [sigil, bastion, troll, frost, anlace, bedroll, periapt, sanctuary, pendant, trance] as Pick[])
       for (const kind of ['short', 'long'] as const) {
-        compare([pick], kind, ['', ''], { setup: wounded });
-        compare([pick], kind, ['', ''], { setup: c => { c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } });
-        const { v1 } = sheets([pick], wounded);
-        for (const passive of restPassives(v1, kind))
-          compare([pick], kind, ['', ''], { setup: wounded, switches: { [passive.label]: !passive.defaultOn } });
+        expect(rest([pick], kind, ['', ''], { setup: wounded }).snapshot).toMatchSnapshot(`${pick.id} ${kind} wounded`);
+        expect(rest([pick], kind, ['', ''], { setup: c => { c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } }).snapshot)
+          .toMatchSnapshot(`${pick.id} ${kind} unhurt`);
+        const { v2 } = sheets([pick], wounded);
+        for (const passive of restPassives(v2, kind))
+          expect(rest([pick], kind, ['', ''], { setup: wounded, switches: { [passive.label]: !passive.defaultOn } }).snapshot)
+            .toMatchSnapshot(`${pick.id} ${kind} ${passive.label} ${!passive.defaultOn}`);
       }
   });
 
@@ -165,20 +175,22 @@ describe('v2 rest choices in the rest dialog (RD1)', () => {
     // rest's resets.
     const picks = [bastion, frost, bedroll, periapt, sanctuary, trance] as Pick[];
     const setup = (c: CharacterSheet) => { c.hp.on = 2; c.stress.on = 2; c.armorTrack.on = 1; c.hope.on = 2; };
-    const { v1 } = sheets(picks, setup);
-    expect(restSlots(v1, 'short', optionsFor(v1, 'short', { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true })))
+    const { v2 } = sheets(picks, setup);
+    expect(restSlots(v2, 'short', optionsFor(v2, 'short', { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true })))
       .toHaveLength(4);
     for (const kind of ['short', 'long'] as const) {
       const moves = kind === 'short' ? ['Repair Armor (1d4+Tier Armor Slots)', 'Clear Stress (1d4+Tier)', 'Prepare (alone): gain 1 Hope', 'Tend to Wounds (1d4+Tier HP)']
         : ['Repair All Armor', 'Clear All Stress', 'Prepare (alone): gain 1 Hope', 'Work on a Project'];
-      compare(picks, kind, moves, { setup, switches: { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true } });
+      expect(rest(picks, kind, moves, { setup, switches: { 'Temporal Sanctuary: resting in the temporal sanctuary: +1 downtime move': true } }).snapshot)
+        .toMatchSnapshot(`all ${kind}`);
       // Nothing cleared: the Periapt's benefit applies after the resets (its effect outlives this rest).
-      const { v2 } = compare(picks, kind, ['Prepare (alone): gain 1 Hope'], { setup: c => { setup(c); c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } });
-      expect(v2.effects.map(effect => effect.name)).toContain('Attack and Damage +2');
+      const { c, snapshot } = rest(picks, kind, ['Prepare (alone): gain 1 Hope'], { setup: c => { setup(c); c.hp.on = 0; c.stress.on = 0; c.armorTrack.on = 0; } });
+      expect(c.effects.map(effect => effect.name)).toContain('Attack and Damage +2');
+      expect(snapshot).toMatchSnapshot(`nothing cleared ${kind}`);
     }
     // Dormant Sigil's switch reads the Armor marked as the rest started, not after the moves.
-    compare([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 1; c.stress.on = 2; } });
-    compare([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 0; c.stress.on = 2; } });
+    expect(rest([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 1; c.stress.on = 2; } }).snapshot).toMatchSnapshot('sigil marked');
+    expect(rest([sigil], 'long', ['Repair All Armor'], { setup: c => { c.armorTrack.on = 0; c.stress.on = 2; } }).snapshot).toMatchSnapshot('sigil unmarked');
   });
 
   it('reads the rest start every rest event receives', () => {

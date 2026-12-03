@@ -1,8 +1,10 @@
 // Task L1: incoming-damage mitigation of automation v2 sources (`damage.before` rules read by the code-owned damage resolution).
-// Every converting MitigationOption/MitigationWhen field and every converting catalog option is resolved through v1's real code
+// Every converting MitigationOption/MitigationWhen field and every converting catalog option was resolved through v1's real code
 // (`computeDamage`/`applyDamage` with the v1 option) and through its converted v2 rule, over randomized damage, sheets and
-// selections, and must give the same arithmetic, thresholds, Armor Slot use, costs, uses, blockers, order and report. The host
-// half is MitigationV2Test / OnlineSessionServerTest.
+// selections, and had to give the same arithmetic, thresholds, Armor Slot use, costs, uses, blockers, order and report. v1 is
+// retired (task M2): the converted rules are resolved alone, and everything that was compared is pinned as a digest of the
+// outcomes (V1_DIGEST), which v1 produced alike. The host half is MitigationV2Test / OnlineSessionServerTest.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from '../automation-v2/convert-v1';
@@ -136,49 +138,49 @@ function normalized(r: DamageResult, ids: string[]) {
 
 const tracks = (c: CharacterSheet) => ({ hp: c.hp.on, stress: c.stress.on, hope: c.hope.on, armor: c.armorTrack.on, resources: c.resources });
 
-function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, slot: Slot = 'feature'): number {
+/**
+ * Resolves the converted options of `v1` over randomized sheets, damage and selections, collecting into `outcomes` everything the
+ * v1 comparison compared: the dialog's rows, the blockers, the resolution, the report, the tracks and the limits after applying.
+ */
+function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, slot: Slot, outcomes: unknown[]): number {
   const v2 = convert(v1, category);
   let applied = 0;
   for (let run = 0; run < runs; run++) {
-    const a = random(seed * 1000 + run), b = random(seed * 1000 + run);
-    const c1 = sheet(name, v1, a, slot), c2 = sheet(name, v2, b, slot);
-    const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
+    const c2 = sheet(name, v2, random(seed * 1000 + run), slot);
+    const o2 = availableMitigations(c2);
     // The source is found in its real slot, under v1's key.
-    expect(o1.length, `${name} in ${slot}`).toBeGreaterThan(0);
-    expect(o2.map(m => m.key)).toEqual(o1.map(() => `${KEYS[slot]}${name}`));
+    expect(o2.length, `${name} in ${slot}`).toBeGreaterThan(0);
+    expect(o2.map(m => m.key)).toEqual(o2.map(() => `${KEYS[slot]}${name}`));
     expect(o2.every(m => !m.v2?.problem), `${name} in ${slot}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
     // Order, labels and how the dialog lists each option.
-    expect(o2.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, m.option.texts,
-      costText(m.option.cost ?? {}, c2), costText(m.option.armorCost ?? {}, c2)]), name)
-      .toEqual(o1.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, m.option.texts,
-        costText(m.option.cost ?? {}, c1), costText(m.option.armorCost ?? {}, c1)]));
+    outcomes.push(o2.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, m.option.texts,
+      costText(m.option.cost ?? {}, c2), costText(m.option.armorCost ?? {}, c2)]));
     const next = random(seed * 7919 + run);
     for (let attempt = 0; attempt < 3; attempt++) {
       const type = next(2) ? 'magic' as const : 'physical' as const;
-      const picks = o1.map(() => next(3) === 0);
+      const picks = o2.map(() => next(3) === 0);
       const base = { damage: next(31), type, armor: next(2) === 1, armorCount: 1 + next(4) };
-      const i1: DamageInput = { ...base, selected: new Set(o1.filter((_, i) => picks[i]).map(m => m.id)) };
       const i2: DamageInput = { ...base, selected: new Set(o2.filter((_, i) => picks[i]).map(m => m.id)) };
-      for (const [i, m] of o1.entries())
-        expect(mitigationBlocker(c2, o2[i], type, base.damage), `${name} ${m.option.id} blocker`).toBe(mitigationBlocker(c1, m, type, base.damage));
+      outcomes.push(o2.map(m => mitigationBlocker(c2, m, type, base.damage)));
       const roll = () => 1;
-      const r1 = computeDamage(c1, o1, i1, roll), r2 = computeDamage(c2, o2, i2, roll);
-      const ids1 = o1.map(m => m.id), ids2 = o2.map(m => m.id);
-      expect(normalized(r2, ids2), `${name} run ${run}/${attempt} ${JSON.stringify(base)} ${JSON.stringify([...i1.selected])}`)
-        .toEqual(normalized(r1, ids1));
-      if (r1.error || base.damage <= 0) continue;
-      const s1 = applyDamage(c1, r1, type, roll), s2 = applyDamage(c2, r2, type, roll);
-      expect(s2, `${name} report`).toBe(s1);
-      expect(tracks(c2), `${name} tracks`).toEqual(tracks(c1));
+      const r2 = computeDamage(c2, o2, i2, roll);
+      outcomes.push(normalized(r2, o2.map(m => m.id)));
+      if (r2.error || base.damage <= 0) continue;
+      outcomes.push(applyDamage(c2, r2, type, roll), tracks(c2));
       applied++;
-      // Spent uses: the next resolution sees the same limits.
-      const after1 = availableMitigations(c1), after2 = availableMitigations(c2);
-      expect(after2.map(m => mitigationBlocker(c2, m, type, base.damage)), `${name} uses after applying`)
-        .toEqual(after1.map(m => mitigationBlocker(c1, m, type, base.damage)));
+      // Spent uses: the next resolution sees the limits v1 saw.
+      outcomes.push(availableMitigations(c2).map(m => mitigationBlocker(c2, m, type, base.damage)));
     }
   }
   return applied;
 }
+
+const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
+/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired). */
+const V1_DIGEST = {
+  fields: '838d479ecfcc976591cf48d194c4527a63bd1de9e21cc286f811cc405c4e3339',
+  catalog: '5aaed4f88670cdce355e0d267588c9e75d7ae351e60b4e211ad0c880f6da8f98',
+};
 
 describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 options', () => {
   it('converts a v1 option into a damage.before rule with steps in v1\'s stages', () => {
@@ -226,21 +228,25 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
   });
 
   it('resolves every converting field exactly like v1 over randomized damage, sheets and selections', () => {
-    expect(compare('Ward', FIELDS, 'classes', 1, 120)).toBeGreaterThan(50);
-    expect(compare('Unlimited', UNLIMITED, 'classes', 2, 20)).toBeGreaterThan(5);
+    const outcomes: unknown[] = [];
+    expect(compare('Ward', FIELDS, 'classes', 1, 120, 'feature', outcomes)).toBeGreaterThan(50);
+    expect(compare('Unlimited', UNLIMITED, 'classes', 2, 20, 'feature', outcomes)).toBeGreaterThan(5);
+    expect(digest(outcomes)).toBe(V1_DIGEST.fields);
   }, 120_000);
 
   it('resolves every converting catalog option exactly like v1', () => {
     const sources = catalogSources();
     expect(sources.length).toBeGreaterThanOrEqual(34);
     const slots = new Set<Slot>();
+    const outcomes: unknown[] = [];
     sources.forEach(({ name, automation, category }, i) => {
       for (const slot of SLOTS[category]) {
         slots.add(slot);
-        compare(name, automation, category, 100 + i, 25, slot);
+        compare(name, automation, category, 100 + i, 25, slot, outcomes);
       }
     });
     expect([...slots].sort()).toEqual(['armor', 'card', 'copied', 'feature', 'heritage', 'item', 'weapon']);
+    expect(digest(outcomes)).toBe(V1_DIGEST.catalog);
   }, 120_000);
 
   it('makes a spent v2 mitigation use available again after the rest that refreshes it, exactly like v1', () => {
@@ -256,7 +262,8 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
       const v1 = entry(v1CatalogText(pick.category)), live = entry(liveCatalogText(pick.category));
       expect(isV2(live.automation), `${pick.id} ships as v2`).toBe(true);
       expect(isV2(v1.automation)).toBe(false);
-      const sheets = [v1, live].map(source => {
+      // v1's own sheet showed the same blockers at each step (v1 retired, task M2).
+      const sheets = [live].map(source => {
         const c = mockCharacter();
         c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.resources = {};
         c.activeArmor = undefined; c.activeWeapons = [];
@@ -266,9 +273,8 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
         return c;
       });
       const blockers = () => sheets.map(c => availableMitigations(c).map(m => mitigationBlocker(c, m, 'physical', 20)));
-      const [before1, before2] = blockers();
-      expect(before2).toEqual(before1);
-      expect(before1).toEqual([null]);
+      const [before] = blockers();
+      expect(before).toEqual([null]);
       // Spend the use through the damage dialog's own path.
       for (const c of sheets) {
         const [option] = availableMitigations(c);
@@ -277,29 +283,27 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
         expect(applyDamage(c, result, 'physical', () => 1)).toBeTruthy();
         c.hp.on = 5; c.armorTrack.on = 0; c.stress.on = 0;
       }
-      const [spent1, spent2] = blockers();
-      expect(spent2).toEqual(spent1);
-      expect(spent1[0]).toMatch(/^No uses left/);
+      const [spent] = blockers();
+      expect(spent[0]).toMatch(/^No uses left/);
       // A short rest refreshes rest, shortRest and scene limits; a long rest every rest limit, as in v1.
       for (const c of sheets) applyRest(c, 'short');
-      const [short1, short2] = blockers();
-      expect(short2, `${pick.id} after a short rest`).toEqual(short1);
-      expect(short1[0] === null, `${pick.id} after a short rest`).toBe(pick.per !== 'longRest');
+      const [short] = blockers();
+      expect(short[0] === null, `${pick.id} after a short rest`).toBe(pick.per !== 'longRest');
       for (const c of sheets) applyRest(c, 'long');
-      const [long1, long2] = blockers();
-      expect(long2, `${pick.id} after a long rest`).toEqual(long1);
-      expect(long1).toEqual([null]);
+      const [long] = blockers();
+      expect(long).toEqual([null]);
     }
   });
 
-  it('lists the options of v2 sources in v1\'s source order beside v1 sources', () => {
+  it('lists the options of v2 sources in v1\'s source order', () => {
     const next = random(9);
-    const c = sheet('First', { mitigation: [{ id: 'a', label: 'A', halve: true }] }, next);
+    const c = sheet('First', convert({ mitigation: [{ id: 'a', label: 'A', halve: true }] }), next);
     c.features.push({ source: 'test', name: 'Second', text: '', automation: convert({ mitigation: [{ id: 'b', label: 'B', negate: true },
       { id: 'c', label: 'C', reduce: 1 }] }) as unknown as Automation });
-    c.features.push({ source: 'test', name: 'Third', text: '', automation: { mitigation: [{ id: 'd', label: 'D', reduce: 2 }] } });
+    c.features.push({ source: 'test', name: 'Third', text: '', automation: convert({ mitigation: [{ id: 'd', label: 'D', reduce: 2 }] }) as unknown as Automation });
     expect(syncAutomationState(c)).toBeUndefined();
-    expect(availableMitigations(c).map(m => m.id)).toEqual(['feat:First/a', 'feat:Second/mitigation-b', 'feat:Second/mitigation-c', 'feat:Third/d']);
+    expect(availableMitigations(c).map(m => m.id)).toEqual(['feat:First/mitigation-a', 'feat:Second/mitigation-b', 'feat:Second/mitigation-c',
+      'feat:Third/mitigation-d']);
   });
 
   it('reports a v2 mitigation that cannot be read instead of dropping it', () => {

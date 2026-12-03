@@ -14,7 +14,6 @@ import { installFakeDom } from '../automation-v2/test-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { addEffect, type EffectDef } from './engine';
 import { v2Claim } from './v2-sheet';
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
@@ -164,13 +163,7 @@ describe('G3x: effects both a claim and the source\'s own action apply (D2-b)', 
   });
 
   it('keeps v1\'s browser rule for the barrier\'s own cast: it replaces the effect by name, a claimed one included', async () => {
-    // v1 `addEffect` (any same-named effect that is not DM-managed) against the same sheet state.
-    const held = [{ name: 'Rejuvenation Barrier', sourceKey: 'claim:caster:card-1', sourceActorId: 'caster' }];
-    const c = sheet();
-    c.effects = held.map((effect, i) => ({ id: `held-${i}`, ...effect, kind: 'buff', until: 'manual', modifiers: [] })) as never;
-    addEffect(c, { name: 'Rejuvenation Barrier', kind: 'buff', until: 'manual' } as EffectDef, 'Card');
-    expect(c.effects.map(effect => effect.name)).toEqual(['Rejuvenation Barrier']);
-    expect(c.effects[0].id).not.toBe('held-0');
+    // v1 `addEffect` replaced any same-named effect that is not DM-managed, a claimed one included (v1 retired, task M2);
     // v2: the trigger's `replaceKey` stacking removes the claimed one too.
     const own = effectOf(ruleOf(barrier(), 'trigger-use'));
     expect(own.stacking).toBe('replaceKey');

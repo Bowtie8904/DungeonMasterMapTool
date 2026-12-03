@@ -1,12 +1,14 @@
 // Task L3: the remaining mitigation options of automation v2 sources: stored rolls (`storeRoll`), stored halved damage
 // (`storeHalvedDamage`, which adds to the stored value of the effect already held) and the counterfactual end
 // (`endEffectIfNoHp`). Every converting field and every catalog option that converts with them (Sparkleweave, Claws of Yifang,
-// Shield Aura's effect) is resolved through v1's real code (`computeDamage`/`applyDamage` with the v1 option) and through its
-// converted `damage.before` rule, over randomized damage, sheets, held effects, dice and selections, several hits in a row: the
-// arithmetic, dice, blockers, costs, the stored, kept and ended effects, the stored values and the report must match, and the
-// applied effect instance must be a runnable v2 source (its rules read its typed saved bindings). The host half is
-// MitigationRulesTest and the validation and evaluation conformance fixtures.
+// Shield Aura's effect) is resolved through its converted `damage.before` rule, over randomized damage, sheets, held effects, dice
+// and selections, several hits in a row, and the applied effect instance must be a runnable v2 source (its rules read its typed
+// saved bindings). v1's mitigation code is retired (task M2): what v1 resolved (the arithmetic, dice, blockers, costs, the stored,
+// kept and ended effects, the stored values and the report) is pinned as a digest of that trace or as literals, recorded from the
+// v1 options on the last v1 engine (they equalled the converted rules' results there). The host half is MitigationRulesTest and
+// the validation and evaluation conformance fixtures.
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { readFileSync } from 'node:fs';
 import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
@@ -16,7 +18,7 @@ import { rollOptionViews } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
-import { addEffect, availableRollOptions, derivedStats, syncResources, type Automation, type EffectDef } from './engine';
+import { derivedStats, syncResources, type Automation, type EffectDef } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
 
 const convert = (automation: unknown, category: Category = 'classes') =>
@@ -117,46 +119,42 @@ const state = (c: CharacterSheet) => {
     evasion: d.evasion, major: d.major, severe: d.severe };
 };
 
-/** Resolves the same damage several times in a row on both sheets and compares what the player sees and the sheet keeps. */
-function hits(name: string, c1: CharacterSheet, c2: CharacterSheet, seed: number, run: number, attempts: number): number {
+/** A digest of everything a resolution showed and applied, comparable with the trace v1 recorded. */
+const digest = (trace: unknown[]) => createHash('sha1').update(JSON.stringify(trace)).digest('hex');
+
+/** Resolves damage several times in a row on the sheet and records what the player sees and the sheet keeps. */
+function hits(name: string, c: CharacterSheet, seed: number, run: number, attempts: number, trace: unknown[]): number {
   let applied = 0;
   const next = random(seed * 7919 + run);
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
-    expect(o2.map(m => [m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]), name)
-      .toEqual(o1.map(m => [m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]));
-    expect(o2.every(m => !m.v2?.problem), `${name}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
+    const options = availableMitigations(c);
+    expect(options.every(m => !m.v2?.problem), `${name}: ${options.map(m => m.v2?.problem).join('; ')}`).toBe(true);
+    trace.push(options.map(m => [m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description]));
     const type = next(3) ? 'magic' as const : 'physical' as const;
-    const picks = o1.map(() => next(3) > 0);
+    const picks = options.map(() => next(3) > 0);
     const base = { damage: next(31), type, armor: next(2) === 1, armorCount: 1 + next(4) };
-    const i1: DamageInput = { ...base, selected: new Set(o1.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
-    const i2: DamageInput = { ...base, selected: new Set(o2.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
-    for (const [i, m] of o1.entries())
-      expect(mitigationBlocker(c2, o2[i], type, base.damage), `${name} ${m.option.id} blocker`).toBe(mitigationBlocker(c1, m, type, base.damage));
-    const roll = seed * 31 + run * 7 + attempt;
-    const d1 = dice(roll), d2 = dice(roll);
-    const r1 = computeDamage(c1, o1, i1, d1), r2 = computeDamage(c2, o2, i2, d2);
-    expect(normalized(r2, o2.map(m => m.id)), `${name} run ${run}/${attempt} ${JSON.stringify(base)}`).toEqual(normalized(r1, o1.map(m => m.id)));
-    if (r1.error || base.damage <= 0) continue;
-    const s1 = applyDamage(c1, r1, type, d1), s2 = applyDamage(c2, r2, type, d2);
-    expect(s2, `${name} report`).toBe(s1);
-    expect(state(c2), `${name} sheet`).toEqual(state(c1));
+    const input: DamageInput = { ...base, selected: new Set(options.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
+    trace.push(options.map(m => mitigationBlocker(c, m, type, base.damage)));
+    const d = dice(seed * 31 + run * 7 + attempt);
+    const r = computeDamage(c, options, input, d);
+    trace.push(normalized(r, options.map(m => m.id)));
+    if (r.error || base.damage <= 0) continue;
+    trace.push(applyDamage(c, r, type, d), state(c));
     // The stored effect instance reads its typed saved bindings (`params.stored`), so it must be a runnable v2 source.
-    expect(sheetSources(c2).problems, `${name} sources`).toEqual([]);
+    expect(sheetSources(c).problems, `${name} sources`).toEqual([]);
     applied++;
   }
   return applied;
 }
 
-function compare(name: string, v1: Automation, category: Category, seed: number, runs: number, held: readonly string[]): number {
+/** Resolves the converted options over randomized sheets; returns the applied count and the trace's digest. */
+function resolve(name: string, v1: Automation, category: Category, seed: number, runs: number, held: readonly string[]): { applied: number; digest: string } {
   const v2 = convert(v1, category);
   const slot = SLOTS[category]!;
+  const trace: unknown[] = [];
   let applied = 0;
-  for (let run = 0; run < runs; run++) {
-    const c1 = sheet(name, v1, random(seed * 1000 + run), slot, held), c2 = sheet(name, v2, random(seed * 1000 + run), slot, held);
-    applied += hits(name, c1, c2, seed, run, 4);
-  }
-  return applied;
+  for (let run = 0; run < runs; run++) applied += hits(name, sheet(name, v2, random(seed * 1000 + run), slot, held), seed, run, 4, trace);
+  return { applied, digest: digest(trace) };
 }
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
@@ -178,16 +176,15 @@ function v2Instance(effect: Effect, source: string, id: string): CharacterSheet[
   return { ...definition, id, until: duration, source, sourceKey: '', params: {} } as unknown as CharacterSheet['effects'][number];
 }
 
-/** v1's and v2's roll options of the stored effect on a roll with the tags: the label and the value each adds. */
-async function storedOptions(c1: CharacterSheet, c2: CharacterSheet, effect: string, tags: string[], weapon?: string) {
-  const v1 = availableRollOptions(c1, tags, weapon ? { name: weapon } as never : undefined).filter(option => option.source === effect)
-    .map(option => [option.option.label, option.option.value]);
-  const event = sheetRollEvent(c2, { tags, ...weapon && { weapon: c2.activeWeapons[0] } } as never);
-  const { sources } = sheetSources(c2);
-  const v2 = (await rollOptionViews(sheetContext(c2, { sources }), sources, event.roll, event.meta, () => ({ actor: c2.name })))
+/** The roll options of the stored effect on a roll with the tags: the label and the value each adds. */
+async function storedOptions(c: CharacterSheet, effect: string, tags: string[], weapon?: string) {
+  const event = sheetRollEvent(c, { tags, ...weapon && { weapon: c.activeWeapons[0] } } as never);
+  const { sources } = sheetSources(c);
+  return (await rollOptionViews(sheetContext(c, { sources }), sources, event.roll, event.meta, () => ({ actor: c.name })))
     .filter(view => view.source.name === effect).map(view => [view.rule.label, view.value]);
-  return { v1, v2 };
 }
+
+const CLAWS_TEXT = (stored: number) => `Damage stored in the Claws of Yifang; it is added to your next damage roll with them. Stored: ${stored} damage.`;
 
 describe('L3 mitigation: stored rolls, stored halved damage and the counterfactual end resolve like their v1 options', () => {
   it('converts the fields into consequence steps in v1\'s order', () => {
@@ -225,13 +222,19 @@ describe('L3 mitigation: stored rolls, stored halved damage and the counterfactu
   });
 
   it('resolves every converting field exactly like v1 over randomized damage, sheets, held effects and dice', () => {
-    expect(compare('Ward', FIELDS, 'classes', 1, 120, HELD)).toBeGreaterThan(150);
+    const { applied, digest } = resolve('Ward', FIELDS, 'classes', 1, 120, HELD);
+    expect(applied).toBeGreaterThan(150);
+    // Recorded from the v1 options on the last v1 engine.
+    expect(digest).toBe('c37e91c2688da40b4a71affa6e404fc95cb1c240');
   }, 120_000);
 
   it('resolves Sparkleweave and Claws of Yifang exactly like v1', () => {
-    for (const [category, id, seed] of [['armor', 'sparkleweave', 11], ['weapons', 'claws-of-yifang', 12]] as const) {
+    for (const [category, id, seed, v1Digest] of [['armor', 'sparkleweave', 11, 'af8f52529fefa78b11ebd7bb0f7ab5a840db3db9'],
+      ['weapons', 'claws-of-yifang', 12, 'ecfbeca4425f4ab57590006b4e67afb4a02071d4']] as const) {
       const v1 = entryOf(v1CatalogText(category), id);
-      expect(compare(v1.name, v1.automation!, category, seed, 40, []), id).toBeGreaterThan(40);
+      const { applied, digest } = resolve(v1.name, v1.automation!, category, seed, 40, []);
+      expect(applied, id).toBeGreaterThan(40);
+      expect(digest, id).toBe(v1Digest);
     }
   }, 120_000);
 
@@ -244,82 +247,73 @@ describe('L3 mitigation: stored rolls, stored halved damage and the counterfactu
   });
 
   it('resolves Shield Aura\'s held effect exactly like v1\'s, several hits in a row', () => {
-    const v1 = walk<EffectDef>(entryOf(v1CatalogText('domain-cards'), 'shield-aura'), item => Array.isArray(item.mitigation) && typeof item.kind === 'string')[0];
     const v2 = walk<Effect>(entryOf(liveCatalogText('domain-cards'), 'shield-aura'), item => item.key === 'Shield Aura' && typeof item.stacking === 'string')[0];
+    const trace: unknown[] = [];
     let applied = 0, ended = 0;
     for (let run = 0; run < 60; run++) {
-      const [c1, c2] = [1, 2].map(version => {
-        const c = baseSheet(random(500 + run));
-        c.armorTrack.slots = 6; c.armorTrack.on = 0;
-        if (version === 1) addEffect(c, structuredClone(v1), 'Shield Aura');
-        else c.effects.push(v2Instance(v2, 'Shield Aura', `aura-${run}`));
-        expect(syncAutomationState(c)).toBeUndefined();
-        syncResources(c);
-        return c;
-      });
-      applied += hits('Shield Aura', c1, c2, 500, run, 4);
-      if (!c1.effects.length) ended++;
+      const c = baseSheet(random(500 + run));
+      c.armorTrack.slots = 6; c.armorTrack.on = 0;
+      c.effects.push(v2Instance(v2, 'Shield Aura', `aura-${run}`));
+      expect(syncAutomationState(c)).toBeUndefined();
+      syncResources(c);
+      applied += hits('Shield Aura', c, 500, run, 4, trace);
+      if (!c.effects.length) ended++;
     }
-    expect(applied).toBeGreaterThan(60);
-    // Some runs end the aura (an Armor Slot keeps every HP unmarked), others keep it.
-    expect(ended).toBeGreaterThan(5);
-    expect(ended).toBeLessThan(60);
+    // Some runs end the aura (an Armor Slot keeps every HP unmarked), others keep it. Recorded from v1's effect on the last v1 engine.
+    expect({ applied, ended, digest: digest(trace) }).toEqual({ applied: 232, ended: 10, digest: '9be6efd742699133a886e6d0c025121a9dff82b5' });
   }, 120_000);
 
   it('resolves a DM effect with mitigation presets exactly like its v1 instance (the host creates it as v2 since L3)', () => {
     const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as {
       cases: { name: string; v1: Record<string, unknown>; v2: Record<string, unknown> | null }[] };
+    const trace: unknown[] = [];
     let applied = 0;
     for (const entry of fixture.cases.filter(item => item.v2 && JSON.stringify(item.v1).includes('"mitigation"'))) {
       for (let run = 0; run < 25; run++) {
-        const [c1, c2] = [entry.v1, entry.v2!].map(instance => {
-          const c = baseSheet(random(700 + run));
-          c.effects.push(structuredClone(instance) as never);
-          expect(syncAutomationState(c)).toBeUndefined();
-          syncResources(c);
-          return c;
-        });
-        applied += hits(entry.name, c1, c2, 700, run, 3);
+        const c = baseSheet(random(700 + run));
+        c.effects.push(structuredClone(entry.v2!) as never);
+        expect(syncAutomationState(c)).toBeUndefined();
+        syncResources(c);
+        applied += hits(entry.name, c, 700, run, 3, trace);
       }
     }
-    expect(applied).toBeGreaterThan(60);
+    // Recorded from the v1 instances on the last v1 engine.
+    expect({ applied, digest: digest(trace) }).toEqual({ applied: 138, digest: '32459365a910499b4701c7bd8a9596007edfcd94' });
   }, 120_000);
 
   it('offers the stored value on the next magic damage roll, as v1\'s stored option', async () => {
     const v1 = entryOf(v1CatalogText('armor'), 'sparkleweave');
-    const [c1, c2] = [v1.automation!, convert(v1.automation!, 'armor')].map(automation => {
-      const c = sheet('Sparkleweave', automation, random(3), 'armor', []);
-      const [option] = availableMitigations(c);
-      const r = computeDamage(c, [option], { damage: 12, type: 'magic', armor: false, selected: new Set([option.id]), rolls: {} }, () => 6);
-      expect(r.error).toBeNull();
-      expect(applyDamage(c, r, 'magic', () => 6)).toContain('Sparkleweave: Capacitor: stored +6 for your next magic damage roll.');
-      return c;
-    });
-    expect(state(c2)).toEqual(state(c1));
-    for (const tags of [['damage', 'magic', 'magicdamage'], ['damage', 'physicaldamage']]) {
-      const { v1: options1, v2: options2 } = await storedOptions(c1, c2, 'Sparkleweave: Capacitor', tags);
-      expect(options2, tags.join()).toEqual(options1);
-      expect(options1.length, tags.join()).toBe(tags.includes('magic') ? 1 : 0);
-    }
+    const c = sheet('Sparkleweave', convert(v1.automation!, 'armor'), random(3), 'armor', []);
+    const [option] = availableMitigations(c);
+    const r = computeDamage(c, [option], { damage: 12, type: 'magic', armor: false, selected: new Set([option.id]), rolls: {} }, () => 6);
+    expect(r.error).toBeNull();
+    expect(applyDamage(c, r, 'magic', () => 6)).toContain('Sparkleweave: Capacitor: stored +6 for your next magic damage roll.');
+    // v1's sheet and stored option, as the last v1 engine produced them.
+    expect(state(c)).toEqual({ hp: 3, stress: 0, hope: 5, armor: 1, resources: {}, effects: [{ name: 'Sparkleweave: Capacitor', kind: 'buff',
+      until: 'manual', text: 'Add the stored Capacitor result to the next magic damage you deal. Stored: +6.', source: 'Sparkleweave', stored: 6 }],
+      evasion: 12, major: 14, severe: 20 });
+    expect(await storedOptions(c, 'Sparkleweave: Capacitor', ['damage', 'magic', 'magicdamage'])).toEqual([['Capacitor: stored', 6]]);
+    expect(await storedOptions(c, 'Sparkleweave: Capacitor', ['damage', 'physicaldamage'])).toEqual([]);
   });
 
   it('adds Channeling\'s halved damage to the value already stored, as v1', () => {
     const v1 = entryOf(v1CatalogText('weapons'), 'claws-of-yifang');
-    const reports = [v1.automation!, convert(v1.automation!, 'weapons')].map(automation => {
-      const c = sheet('Claws of Yifang', automation, random(4), 'weapon', []);
-      c.stress.on = 0;
-      const lines: string[] = [];
-      for (const damage of [9, 6]) {
-        const [option] = availableMitigations(c);
-        const r = computeDamage(c, [option], { damage, type: 'magic', armor: false, selected: new Set([option.id]), rolls: {} }, () => 1);
-        expect(r.error).toBeNull();
-        lines.push(applyDamage(c, r, 'magic', () => 1)!);
-      }
-      return { lines, state: state(c), problems: sheetSources(c).problems };
-    });
-    expect(reports[1]).toEqual(reports[0]);
-    expect(reports[0].lines[1]).toContain('Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.');
-    expect(reports[1].problems).toEqual([]);
+    const c = sheet('Claws of Yifang', convert(v1.automation!, 'weapons'), random(4), 'weapon', []);
+    c.stress.on = 0;
+    const lines: string[] = [];
+    for (const damage of [9, 6]) {
+      const [option] = availableMitigations(c);
+      const r = computeDamage(c, [option], { damage, type: 'magic', armor: false, selected: new Set([option.id]), rolls: {} }, () => 1);
+      expect(r.error).toBeNull();
+      lines.push(applyDamage(c, r, 'magic', () => 1)!);
+    }
+    // v1's lines and sheet, as the last v1 engine produced them.
+    expect(lines).toEqual([
+      'DAMAGE TAKEN\nMira Ashvale\n9 magic damage → 5 · Major · 1 HP marked\n• Used Channeling\n• Paid 1 Stress\n• Claws of Yifang: Channeling: stored 4 damage (4 total) for the next damage roll with Claws of Yifang.',
+      'DAMAGE TAKEN\nMira Ashvale\n6 magic damage → 3 · Minor · 0 HP marked\n• Used Channeling\n• Paid 1 Stress\n• Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.']);
+    expect(state(c)).toEqual({ hp: 5, stress: 2, hope: 5, armor: 0, resources: {}, effects: [{ name: 'Claws of Yifang: Channeling', kind: 'buff',
+      until: 'rest', text: CLAWS_TEXT(7), source: 'Claws of Yifang', stored: 7 }], evasion: 12, major: 4, severe: 8 });
+    expect(sheetSources(c).problems).toEqual([]);
   });
 
   it('keeps the amount a v1 effect stored when the data migration converts it (params.stored), so the next store adds to it', () => {
@@ -330,11 +324,13 @@ describe('L3 mitigation: stored rolls, stored halved damage and the counterfactu
       expect(r.error).toBeNull();
       return applyDamage(c, r, 'magic', () => 1)!;
     };
-    // v1 stored 4 damage before the upgrade; the migration converts the held instance, then the converted Claws store 3 more.
-    const c1 = sheet('Claws of Yifang', v1.automation!, random(6), 'weapon', []);
-    c1.stress.on = 0;
-    hit(c1, 9);
-    const held = c1.effects.find(e => e.name === 'Claws of Yifang: Channeling')!;
+    // v1 stored 4 damage before the upgrade (the instance the last v1 engine held); the migration converts the held instance, then
+    // the converted Claws store 3 more.
+    const held = { name: 'Claws of Yifang: Channeling', kind: 'buff', until: 'rest', text: CLAWS_TEXT(4),
+      rollOptions: [{ id: 'stored', label: 'Channeling: stored damage', texts: { option: 'Add the stored damage to your damage roll',
+        applied: '{source} - Channeling: stored damage', name: 'Channeling' }, roll: 'damage', value: 4, weaponName: 'Claws of Yifang',
+        defaultOn: true, endEffect: 'Claws of Yifang: Channeling', description: 'Your next damage roll with this weapon.' }],
+      modifiers: [], id: 'held-claws', source: 'Claws of Yifang' };
     const migrated = convertV1EffectInstance(structuredClone(held)) as unknown as CharacterSheet['effects'][number] & { params?: Record<string, unknown> };
     expect(migrated.params).toEqual({ stored: 4 });
     const c2 = sheet('Claws of Yifang', convert(v1.automation!, 'weapons'), random(6), 'weapon', []);
@@ -342,9 +338,9 @@ describe('L3 mitigation: stored rolls, stored halved damage and the counterfactu
     c2.effects.push(migrated);
     expect(syncAutomationState(c2)).toBeUndefined();
     expect(hit(c2, 6)).toContain('Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.');
-    expect(hit(c1, 6)).toContain('Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.');
-    // c1 took both hits, c2 only the second: the stored effects match.
-    expect(state(c2).effects).toEqual(state(c1).effects);
+    // The stored effect v1 held after both hits.
+    expect(state(c2).effects).toEqual([{ name: 'Claws of Yifang: Channeling', kind: 'buff', until: 'rest', text: CLAWS_TEXT(7),
+      source: 'Claws of Yifang', stored: 7 }]);
     expect(sheetSources(c2).problems).toEqual([]);
     // An effect without a stored option gets no bindings.
     expect((convertV1EffectInstance({ id: 'x', name: 'Plain', kind: 'buff', until: 'manual' }) as { params?: unknown }).params).toBeUndefined();

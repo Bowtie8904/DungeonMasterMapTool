@@ -1,7 +1,8 @@
-// N2: entry-level v1/v2 parity of the maintained catalog entries whose last open field task N2 converted: shared pools
+// N2: entry-level parity of the maintained catalog entries whose last open field task N2 converted: shared pools
 // and pool bindings (Venomancer's poison tokens), the scar and permanent-HP core tracks (Sun Tree Sap, Witherroot Ichor,
 // Snakeskin Spirit), the gold core track (Gambler's Fallacy, Midas Scythe) and the roll-option selector identity
-// (Signature Move), using the real catalog data on the real sheet.
+// (Signature Move), using the real catalog data on the real sheet. The v1 engine is retired (task M2): the converted v2
+// result, which equalled v1's (task N2), is pinned as a snapshot.
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
@@ -13,12 +14,11 @@ import { syncAutomationState } from './automation-state';
 import { prepareBorrowedCard } from './copycat';
 import { sheetSources } from '../automation-v2/dispatch';
 import { emptyCharacter, type DomainCard, type Weapon } from './data';
-import { availableRollTriggers, type Automation } from './engine';
+import type { Automation } from './engine';
 import { rollMatches } from '../automation-v2/runtime';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
-type Version = 1 | 2;
 interface Entry { id: string; name: string; automation?: Automation; features?: Array<{ name: string; text?: string; automation?: Automation }>;
   [key: string]: unknown }
 
@@ -35,8 +35,8 @@ function converted(automation: Automation, category: Category): Automation {
   return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
     entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
 }
-const pick = (automation: Automation | undefined, category: Category, version: Version) =>
-  automation && (version === 1 ? structuredClone(automation) : converted(structuredClone(automation), category));
+const pick = (automation: Automation | undefined, category: Category) =>
+  automation && converted(structuredClone(automation), category);
 
 function baseSheet(): Sheet {
   const c = emptyCharacter('Hero');
@@ -63,13 +63,9 @@ const summary = (request: RollRequest | undefined) => request && { label: reques
   contributions: request.contributions?.map(part => [part.label, part.expression, part.notes]) };
 
 type Ref = { track?: string; pool?: string; resource?: { track?: string; pool?: string } };
-/** The value each named track or pool ends at: v1 mutates the sheet, v2 hands its operations to the host commit. */
-function ends(c: Sheet, commit: ReturnType<typeof render>['commit'], version: Version, read: Record<string, (c: Sheet) => number>) {
+/** The value each named track or pool ends at: v2 hands its operations to the host commit. */
+function ends(c: Sheet, commit: ReturnType<typeof render>['commit'], read: Record<string, (c: Sheet) => number>) {
   const out: Record<string, number> = {};
-  if (version === 1) {
-    for (const [name, get] of Object.entries(read)) out[name] = get(c);
-    return out;
-  }
   for (const [name, get] of Object.entries(read)) out[name] = get(c);
   for (const op of commit.mock.calls.flatMap(call => call[0].runs).flatMap(run => run.result.operations)) {
     const ref = op.resource as Ref | undefined;
@@ -85,7 +81,7 @@ function ends(c: Sheet, commit: ReturnType<typeof render>['commit'], version: Ve
   return out;
 }
 
-/** v1 rolls with Math.random and v2 with the platform CSPRNG: map one extreme onto both (face 1, or the top face of a d4/d6). */
+/** Map one extreme onto Math.random and the platform CSPRNG (face 1, or the top face of a d4/d6). */
 function fixDice(high: boolean): () => void {
   const random = vi.spyOn(Math, 'random').mockReturnValue(high ? 0.999999 : 0);
   const crypto = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView>(array: T) => {
@@ -115,12 +111,12 @@ describe('N2 maintained entries convert completely', () => {
 });
 
 /** Plays a consumable's single action button and records what the player observes. */
-async function playConsumable(id: string, version: Version, setup: (c: Sheet) => void, amount?: string, high = false) {
+async function playConsumable(id: string, setup: (c: Sheet) => void, amount?: string, high = false) {
   const { body } = installFakeDom();
   const entry = entryOf('consumables.json', id);
   const c = baseSheet();
   setup(c);
-  c.inventory = [{ name: entry.name, type: 'consumable', qty: 2, automation: pick(entry.automation, 'consumables', version) }];
+  c.inventory = [{ name: entry.name, type: 'consumable', qty: 2, automation: pick(entry.automation, 'consumables') }];
   expect(syncAutomationState(c)).toBeUndefined();
   const ui = render(c);
   await settle();
@@ -143,14 +139,14 @@ async function playConsumable(id: string, version: Version, setup: (c: Sheet) =>
   }
   restoreDice();
   return { state, dialog, rolls: ui.rolls.map(summary), logs: ui.logs.map(([text]) => text),
-    ends: ends(c, ui.commit, version, { hp: s => s.hp.on, stress: s => s.stress.on, hope: s => s.hope.on, scars: s => s.scars ?? 0,
+    ends: ends(c, ui.commit, { hp: s => s.hp.on, stress: s => s.stress.on, hope: s => s.hope.on, scars: s => s.scars ?? 0,
       permanentHp: s => s.permanentHp ?? 0, gold: s => s.gold, qty: s => s.inventory[0].qty }) };
 }
 
 describe('N2 gold core track', () => {
   it('plays Gambler\'s Fallacy identically: handfuls of gold fund the roll', async () => {
     // Task M2: the v1 engine is gone; the v2 result, which equalled v1's (task N2), is pinned as a snapshot.
-    const v2 = await playConsumable('gamblers-fallacy', 2, c => { c.gold = 47; }, '3');
+    const v2 = await playConsumable('gamblers-fallacy', c => { c.gold = 47; }, '3');
     expect(v2).toMatchSnapshot();
     expect(v2.rolls).toHaveLength(1);
     expect(v2.rolls[0]!.expression).toBe('3d20');
@@ -162,13 +158,13 @@ describe('N2 gold core track', () => {
     return { name: entry.name, slot: 'Primary', trait: 'Knowledge', range: 'Melee', damage: '1d10+9', damageType: 'magic', hands: 2, tier: 4 } as Weapon;
   };
 
-  async function playScythe(version: Version, gold: number) {
+  async function playScythe(gold: number) {
     const { body } = installFakeDom();
     const entry = entryOf('weapons.json', 'midas-scythe');
     const c = baseSheet();
     c.gold = gold;
     const weapon = SCYTHE();
-    c.activeWeapons = [{ ...weapon, automation: pick(entry.automation, 'weapons', version) }];
+    c.activeWeapons = [{ ...weapon, automation: pick(entry.automation, 'weapons') }];
     expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();
@@ -187,32 +183,30 @@ describe('N2 gold core track', () => {
     if (!send.disabled) { await send.click(); await settle(); }
     restoreDice();
     return { rowText, box: boxState, blocked, request: summary(ui.rolls[0]),
-      ends: ends(c, ui.commit, version, { gold: s => s.gold }) };
+      ends: ends(c, ui.commit, { gold: s => s.gold }) };
   }
 
   it('plays Midas Scythe\'s Greedy option identically: 10 gold for +1 Proficiency', async () => {
-    const v1 = await playScythe(1, 25);
-    const v2 = await playScythe(2, 25);
-    expect(v2).toEqual(v1);
-    expect(v1.ends).toEqual({ gold: 15 });
+    const v2 = await playScythe(25);
+    expect(v2).toMatchSnapshot();
+    expect(v2.ends).toEqual({ gold: 15 });
   });
 
   it('blocks Greedy identically without 10 gold', async () => {
-    const v1 = await playScythe(1, 9);
-    const v2 = await playScythe(2, 9);
-    expect(v2).toEqual(v1);
-    expect(v1.ends).toEqual({ gold: 9 });
+    const v2 = await playScythe(9);
+    expect(v2).toMatchSnapshot();
+    expect(v2.ends).toEqual({ gold: 9 });
   });
 });
 
 describe('N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions declares', () => {
-  async function playVenomancer(version: Version, poison: number) {
+  async function playVenomancer(poison: number) {
     const { body } = installFakeDom();
     const mastery = entryOf('classes.json', 'assassin-poisoners-guild-mastery');
     const foundation = entryOf('classes.json', 'assassin-poisoners-guild-foundation');
     const feature = (entry: Entry, name: string) => {
       const found = entry.features!.find(item => item.name === name)!;
-      return { source: 'Subclass', name, text: '', automation: pick(found.automation, 'classes', version) };
+      return { source: 'Subclass', name, text: '', automation: pick(found.automation, 'classes') };
     };
     const c = baseSheet();
     c.features = [feature(foundation, 'Toxic Concoctions'), feature(mastery, 'Venomancer')];
@@ -236,28 +230,27 @@ describe('N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions
     if (!send.disabled) { await send.click(); await settle(); }
     restoreDice();
     return { rowText, box: boxState, blocked, request: summary(ui.rolls[0]),
-      ends: ends(c, ui.commit, version, { poison: s => s.resources?.poison ?? 0 }) };
+      ends: ends(c, ui.commit, { poison: s => s.resources?.poison ?? 0 }) };
   }
 
   it.each([2, 0])('plays Fear Leaf identically with %i poison tokens', async poison => {
-    const v1 = await playVenomancer(1, poison);
-    const v2 = await playVenomancer(2, poison);
-    expect(v2).toEqual(v1);
-    if (poison) expect(v1.ends).toEqual({ poison: poison - 1 });
+    const v2 = await playVenomancer(poison);
+    expect(v2).toMatchSnapshot();
+    if (poison) expect(v2.ends).toEqual({ poison: poison - 1 });
   });
 });
 
 describe('N2 roll-option selector identity: Signature Move', () => {
-  /** The card as the sheet holds it: owned, or borrowed through Copycat (v1 prepareBorrowedCard rewrites its tags). */
-  function signatureCard(version: Version): DomainCard {
+  /** The card as the sheet holds it: owned, or borrowed through Copycat (prepareBorrowedCard rewrites its tags). */
+  function signatureCard(): DomainCard {
     const entry = entryOf('domain-cards.json', 'signature-move');
     return { name: entry.name, level: 1, domain: 'Valor', type: 'Ability', recall: 0, text: '',
-      automation: pick(entry.automation, 'domain-cards', version) } as unknown as DomainCard;
+      automation: pick(entry.automation, 'domain-cards') } as unknown as DomainCard;
   }
 
-  function sheetWith(version: Version, borrowed: boolean): Sheet {
+  function sheetWith(borrowed: boolean): Sheet {
     const c = baseSheet();
-    const card = signatureCard(version);
+    const card = signatureCard();
     c.loadout = borrowed
       ? [{ name: 'Copycat', level: 9, domain: 'Grace', type: 'Spell', recall: 0, text: '',
         borrowedCard: { card: prepareBorrowedCard(card), sourceActorId: 'ally' } } as unknown as DomainCard]
@@ -266,9 +259,9 @@ describe('N2 roll-option selector identity: Signature Move', () => {
     return c;
   }
 
-  async function playSignature(version: Version, apply: boolean, borrowed = false) {
+  async function playSignature(apply: boolean, borrowed = false) {
     const { body } = installFakeDom();
-    const c = sheetWith(version, borrowed);
+    const c = sheetWith(borrowed);
     const ui = render(c);
     await settle();
     await ui.root.querySelector('div.trait')!.click();
@@ -285,11 +278,9 @@ describe('N2 roll-option selector identity: Signature Move', () => {
     return { rowText, request: summary(ui.rolls[0]), c };
   }
 
-  /** Whether the success trigger is offered on the posted roll: v1's availableRollTriggers and v2's rollMatches, both on the real tags. */
-  function offered(c: Sheet, version: Version, source: string): boolean {
+  /** Whether the success trigger is offered on the posted roll: v2's rollMatches on the real tags. */
+  function offered(c: Sheet, source: string): boolean {
     const tags = source.split(',');
-    if (version === 1)
-      return availableRollTriggers(c, { source, hope: 6, fear: 3, total: 12, kind: 'duality' }).some(trigger => trigger.trigger.id === 'success');
     const v2 = sheetSources(c).sources.find(item => item.automation.rules.some(rule => rule.id === 'trigger-success'))!;
     const rule = v2.automation.rules.find(item => item.id === 'trigger-success')!;
     return rollMatches(rule.trigger, { kind: 'action', tags }, { actor: 'self' }, 'self', v2.key);
@@ -297,12 +288,11 @@ describe('N2 roll-option selector identity: Signature Move', () => {
 
   it.each([[true, false], [false, false], [true, true], [false, true]])(
     'sends the same roll, tags the applied option and offers the success trigger on it (applied: %s, borrowed: %s)', async (apply, borrowed) => {
-      const v1 = await playSignature(1, apply, borrowed);
-      const v2 = await playSignature(2, apply, borrowed);
-      expect([v2.rowText, v2.request]).toEqual([v1.rowText, v1.request]);
+      const v2 = await playSignature(apply, borrowed);
+      expect([v2.rowText, v2.request]).toMatchSnapshot();
       const tag = `option:card:${borrowed ? 'Copycat/' : ''}Signature Move:signature`;
-      expect(v1.request!.source!.split(',').includes(tag)).toBe(apply);
-      if (apply) expect(v1.request!.expression).toContain('1d20');
-      expect([offered(v1.c, 1, v1.request!.source!), offered(v2.c, 2, v2.request!.source!)]).toEqual([apply, apply]);
+      expect(v2.request!.source!.split(',').includes(tag)).toBe(apply);
+      if (apply) expect(v2.request!.expression).toContain('1d20');
+      expect(offered(v2.c, v2.request!.source!)).toBe(apply);
     });
 });

@@ -143,23 +143,19 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
       v2.resources = { [sourcePoolKey(CASTER, 'protection')]: 6 };
       expect(syncAutomationState(v2)).toBeUndefined();
       for (let value = 1; value <= 6; value++) {
-        // v1's host-made effect (SplendorActions.zoneEffect) with the shared value it reconciled.
-        const v1 = bare('Ally');
-        v1.effects.push({ id: 'zone-v1', name: 'Zone of Protection', kind: 'buff', until: 'manual', sourceActorId: CASTER, protectionZone: true,
-          activationId: 'act', requiresSourceEffect: 'Zone of Protection source',
-          mitigation: [{ id: 'protection', label: 'Zone of Protection', reduce: value, defaultOn: true, protectionZone: true }] } as never);
         v2.hp.on = 0;
-        const out = (c: CharacterSheet) => {
-          const options = availableMitigations(c);
-          const option = options.find(item => item.option.label === 'Zone of Protection')!;
-          expect(option, `${value}`).toBeDefined();
-          const result = computeDamage(c, options, { damage: amount, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
-          return { result, summary: applyDamage(c, result, 'physical', () => 1) };
-        };
-        const one = out(v1), two = out(v2);
-        expect(two.result.hp, `${amount}/${value}`).toBe(one.result.hp);
-        expect(two.result.final, `${amount}/${value}`).toBe(one.result.final);
-        expect(v2.hp.on).toBe(v1.hp.on);
+        const options = availableMitigations(v2);
+        const option = options.find(item => item.option.label === 'Zone of Protection')!;
+        expect(option, `${value}`).toBeDefined();
+        const result = computeDamage(v2, options, { damage: amount, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
+        const two = { result, summary: applyDamage(v2, result, 'physical', () => 1) };
+        // As v1's host-made zone (SplendorActions.zoneEffect, retired in task M2): the damage reduced by the shared value, then
+        // marked as unmitigated damage of that size would be.
+        const plain = computeDamage(bare('Plain'), [], { damage: Math.max(0, amount - value), type: 'physical', armor: false, selected: new Set() }, () => 1);
+        expect(two.result.damage, `${amount}/${value}`).toBe(Math.max(0, amount - value));
+        expect(two.result.final, `${amount}/${value}`).toBe(plain.final);
+        expect(two.result.hp, `${amount}/${value}`).toBe(plain.hp);
+        expect(v2.hp.on).toBe(plain.hp);
         // v1's host line, and the shared value raised by one (v2: one step fewer).
         expect(two.summary).toContain(`Zone of Protection: reduced damage by ${value}; increased the shared Protection value.`);
         expect(v2.resources![sourcePoolKey(CASTER, 'protection')]).toBe(6 - value);

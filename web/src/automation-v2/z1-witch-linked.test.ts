@@ -14,7 +14,7 @@ import { availableMitigations, applyDamage, computeDamage, type DamageInput } fr
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { convertStoredCopies } from '../daggerheart/stored-copies';
-import { availableRollOptions, syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
+import { syncEffectDependencies, type Automation as V1Automation } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
@@ -106,55 +106,30 @@ function linkedCopy(grant: Effect, holder: string, grantId: string, sourceKey: s
     linkedFrom: `${holder}:${grantId}` } as never;
 }
 
-/** v1's linked effect of a kind (`WitchEffects.linked`) for the caster `witch` and activation `act`, with its mirror. */
-function v1Linked(kind: 'talisman' | 'lifeblood' | 'runeWard' | 'sprites'): { effect: CharacterSheet['effects'][number]; mirror: string } {
-  const mirror = 'talisman-tokens:witch:act';
-  const base = { id: 'witch-witch:act', kind: 'buff', witchLinked: kind, sourceActorId: 'witch', activationId: 'act' };
-  switch (kind) {
-    case 'talisman': return { mirror, effect: { ...base, name: 'Enchanted Talisman benefits', until: 'rest', tokenResource: mirror,
-      resources: [{ id: mirror, label: 'Talisman tokens', initial: 0 }],
-      mitigation: [{ id: 'protect', label: 'Enchanted Talisman', hp: -1, quantity: true, markedHpOnly: true, cost: { [mirror]: 1 }, when: { markingHp: true } }] } as never };
-    case 'lifeblood': return { mirror, effect: { ...base, name: 'Lifeblood Talisman benefits', until: 'manual',
-      mitigation: [{ id: 'protect', label: 'Lifeblood Talisman', hp: -1, markedHpOnly: true, when: { minMarkedHp: 2 }, cost: { hope: 1 } }] } as never };
-    case 'runeWard': return { mirror, effect: { ...base, name: 'Rune Ward benefits', until: 'manual', tokenResource: mirror,
-      resources: [{ id: mirror, label: 'Rune Ward tokens', initial: 0 }],
-      mitigation: [{ id: 'ward', label: 'Rune Ward', destroyResourceOnMax: mirror, reportRoll: true, cost: { hope: 1 }, roll: { sides: 8 } }] } as never };
-    case 'sprites': return { mirror, effect: { ...base, name: 'Forest Sprites benefits', until: 'manual', tokenResource: mirror,
-      resources: [{ id: mirror, label: 'Forest Sprites tokens', initial: 0 }],
-      rollOptions: [{ id: 'sprite-attack', label: 'Forest Sprite nearby', roll: 'attack', value: 3, cost: { [mirror]: 1 } }],
-      mitigation: [{ id: 'sprite-armor', label: 'Forest Sprite: additional Armor Slot', armorSlots: 1, when: { armor: true }, cost: { [mirror]: 1 } }] } as never };
-  }
-}
-
-/** The holder of a v2 copy (mirror `source:witch:<pool>`) and of v1's copy (mirror `talisman-tokens:witch:act`), both holding `tokens`. */
-function holders(copy: CharacterSheet['effects'][number], kind: Parameters<typeof v1Linked>[0], pool: string | undefined, tokens: number) {
+/** The holder of a v2 copy (mirror `source:witch:<pool>`) holding `tokens`. */
+function holdingCopy(copy: CharacterSheet['effects'][number], pool: string | undefined, tokens: number): CharacterSheet {
   const v2 = bare('Holder');
   v2.effects.push(copy);
   if (pool) v2.resources = { [sourcePoolKey('witch', pool)]: tokens };
   expect(syncAutomationState(v2)).toBeUndefined();
-  const v1 = bare('Holder');
-  const linked = v1Linked(kind);
-  v1.effects.push(linked.effect);
-  v1.resources = { [linked.mirror]: tokens };
-  return { v1, v2, mirror: linked.mirror };
+  return v2;
 }
 
-/** Applies `damage` with the named option (by label) on both sheets, as the damage dialog does, and returns both results. */
-function damage(sheets: { v1: CharacterSheet; v2: CharacterSheet }, label: string, input: Omit<DamageInput, 'selected'>, faces: number[] = []) {
-  const out = (c: CharacterSheet) => {
-    const options = availableMitigations(c);
-    const option = options.find(item => item.option.label === label)!;
-    expect(option, label).toBeDefined();
-    const selected: DamageInput = { ...input, selected: new Set([option.id]), quantities: input.quantities && { [option.id]: input.quantities.q },
-      rolls: faces.length ? { [option.id]: [...faces] } : {} };
-    const rolled = [...faces];
-    const result = computeDamage(c, options, selected, () => rolled.shift() ?? 1);
-    const summary = applyDamage(c, result, input.type, () => 1);
-    return { result, summary, option };
-  };
-  return { v1: out(sheets.v1), v2: out(sheets.v2) };
+/** Applies `damage` with the named option (by label), as the damage dialog does, and returns the result. */
+function damage(c: CharacterSheet, label: string, input: Omit<DamageInput, 'selected'>, faces: number[] = []) {
+  const options = availableMitigations(c);
+  const option = options.find(item => item.option.label === label)!;
+  expect(option, label).toBeDefined();
+  const selected: DamageInput = { ...input, selected: new Set([option.id]), quantities: input.quantities && { [option.id]: input.quantities.q },
+    rolls: faces.length ? { [option.id]: [...faces] } : {} };
+  const rolled = [...faces];
+  const result = computeDamage(c, options, selected, () => rolled.shift() ?? 1);
+  const summary = applyDamage(c, result, input.type, () => 1);
+  return { result, summary, option };
 }
 
+// v1's linked effects (`WitchEffects.linked`, mirror `talisman-tokens:<caster>:<activation>`) and their mitigation and roll options
+// are retired in the browser (task M2): the values they gave are asserted as literals below.
 const SCENARIOS: Record<string, unknown>[] = [];
 
 describe('Z1 conversion', () => {
@@ -237,30 +212,24 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
 
   it('the talisman\'s holder spends the creator\'s tokens through the mirror, as v1\'s holder spends talisman-tokens', () => {
     const grant = applied(convert(entry('classes', 'witch-hedge-foundation').features![1].automation, 'classes', 'Enchanted Talisman'))[0];
-    const sheets = holders(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'talisman', 'enchanted-talisman', 3);
-    const out = damage(sheets, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 2 } });
-    expect(out.v2.result.error).toBeNull();
-    expect(out.v2.result.hp).toBe(out.v1.result.hp);
-    expect(out.v2.result.costs[sourcePoolKey('witch', 'enchanted-talisman')]).toBe(out.v1.result.costs[sheets.mirror]);
-    expect(sheets.v2.hp.on).toBe(sheets.v1.hp.on);
-    expect(sheets.v2.resources![sourcePoolKey('witch', 'enchanted-talisman')]).toBe(sheets.v1.resources![sheets.mirror]);
-    expect(sheets.v2.resources![sourcePoolKey('witch', 'enchanted-talisman')]).toBe(1);
+    const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'enchanted-talisman', 3);
+    const out = damage(c, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 2 } });
+    expect(out.result.error).toBeNull();
+    expect([out.result.hp, out.result.costs[sourcePoolKey('witch', 'enchanted-talisman')], c.hp.on]).toEqual([2, 2, 2]);
+    expect(c.resources![sourcePoolKey('witch', 'enchanted-talisman')]).toBe(1);
     // The cost is named by the binding's label (the holder has no definition of the creator's pool).
-    expect(sourcePoolLabel(sheetSources(sheets.v2).sources, sourcePoolKey('witch', 'enchanted-talisman'))).toBe('Talisman tokens');
+    expect(sourcePoolLabel(sheetSources(c).sources, sourcePoolKey('witch', 'enchanted-talisman'))).toBe('Talisman tokens');
     // Without the creator's tokens the option is not affordable, as v1's.
-    const empty = holders(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'talisman', 'enchanted-talisman', 0);
-    const none = damage(empty, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 1 } });
-    expect(none.v2.result.error).toBeTruthy();
-    expect(none.v1.result.error).toBeTruthy();
+    const empty = holdingCopy(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'enchanted-talisman', 0);
+    expect(damage(empty, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 1 } }).result.error).toBeTruthy();
   });
 
   it('the Lifeblood Talisman\'s holder spends a Hope to mark one fewer HP when marking 2 or more, as v1', () => {
     const grant = applied(convert(entry('domain-cards', 'lifeblood-talisman').automation, 'domain-cards', 'Lifeblood Talisman'))[0];
-    for (const amount of [5, 14]) {
-      const sheets = holders(linkedCopy(grant, 'witch', 'act', 'card-1', 'Lifeblood Talisman'), 'lifeblood', undefined, 0);
-      const out = damage(sheets, 'Lifeblood Talisman', { damage: amount, type: 'physical', armor: false });
-      expect([out.v2.result.hp, out.v2.result.error === null], `${amount}`).toEqual([out.v1.result.hp, out.v1.result.error === null]);
-      expect([sheets.v2.hp.on, sheets.v2.hope.on], `${amount}`).toEqual([sheets.v1.hp.on, sheets.v1.hope.on]);
+    for (const [amount, hp] of [[5, 1], [14, 3]] as const) {
+      const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'card-1', 'Lifeblood Talisman'), undefined, 0);
+      const out = damage(c, 'Lifeblood Talisman', { damage: amount, type: 'physical', armor: false });
+      expect([out.result.hp, out.result.error, c.hp.on, c.hope.on], `${amount}`).toEqual([hp, null, hp, 3]);
     }
   });
 });
@@ -291,27 +260,22 @@ describe('Z1 Rune Ward and Forest Sprites (v1 witchGrant runeWard, sprites)', ()
   it('the ward\'s holder rolls the Ward Die for a Hope, and an 8 destroys the creator\'s ward, as v1', () => {
     const grant = applied(convert(entry('domain-cards', 'rune-ward').automation, 'domain-cards', 'Rune Ward'))[0];
     for (const face of [3, 8]) {
-      const sheets = holders(linkedCopy(grant, 'witch', 'act', 'card-1', 'Rune Ward'), 'runeWard', 'rune-ward', 1);
-      const out = damage(sheets, 'Rune Ward', { damage: 14, type: 'physical', armor: false }, [face]);
-      expect(out.v2.result.damage, `${face}`).toBe(out.v1.result.damage);
-      expect([sheets.v2.hp.on, sheets.v2.hope.on]).toEqual([sheets.v1.hp.on, sheets.v1.hope.on]);
-      expect(sheets.v2.resources![sourcePoolKey('witch', 'rune-ward')]).toBe(sheets.v1.resources![sheets.mirror] ?? 0);
-      expect(sheets.v2.resources![sourcePoolKey('witch', 'rune-ward')]).toBe(face === 8 ? 0 : 1);
+      const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'card-1', 'Rune Ward'), 'rune-ward', 1);
+      const out = damage(c, 'Rune Ward', { damage: 14, type: 'physical', armor: false }, [face]);
+      expect([out.result.damage, c.hp.on, c.hope.on], `${face}`).toEqual([14 - face, 3, 3]);
+      expect(c.resources![sourcePoolKey('witch', 'rune-ward')]).toBe(face === 8 ? 0 : 1);
     }
   });
 
   it('a recipient of the sprites spends one of the caster\'s sprites on an attack bonus or an extra Armor Slot, as v1', async () => {
     const grant = applied(convert(entry('domain-cards', 'forest-sprites').automation, 'domain-cards', 'Forest Sprites'))[0];
     const copy = linkedCopy(grant, CASTER, 'sprites-grant', 'card-1', 'Forest Sprites');
-    const sheets = holders(copy, 'sprites', 'sprites', 2);
+    const holder = holdingCopy(copy, 'sprites', 2);
     // Armor: the extra slot costs a sprite.
-    const armor = damage(structuredClone(sheets), 'Forest Sprite: additional Armor Slot', { damage: 8, type: 'physical', armor: true });
-    expect(armor.v2.result.armorUsed).toBe(armor.v1.result.armorUsed);
-    expect(armor.v2.result.hp).toBe(armor.v1.result.hp);
-    // The attack bonus: offered on attack rolls only, +3, one sprite through the holder's roll batch.
-    const v1 = availableRollOptions(sheets.v1, ['attack', 'action', 'trait:Agility']).filter(option => option.source === 'Forest Sprites benefits');
-    expect(v1.map(option => [option.option.label, option.option.value])).toEqual([['Forest Sprite nearby', 3]]);
-    const holder = sheets.v2;
+    const armorSheet = structuredClone(holder);
+    const armor = damage(armorSheet, 'Forest Sprite: additional Armor Slot', { damage: 8, type: 'physical', armor: true });
+    expect([armor.result.armorUsed, armor.result.hp]).toEqual([2, 1]);
+    // The attack bonus: offered on attack rolls only, +3 (v1's Forest Sprite nearby), one sprite through the holder's roll batch.
     holder.resources = { [sourcePoolKey(CASTER, 'sprites')]: 2 };
     const ctx = sheetContext(holder, { sources: sheetSources(holder).sources });
     const event = sheetRollEvent(holder, { tags: ['attack', 'action', 'trait:Agility'] });

@@ -2,7 +2,7 @@
 // host-written `deathrunRoll`/`deathrunRemaining`) converts to v2 primitives: an `outgoingDamage {proficiency: 1,
 // minimumProficiency: 0}` option for the run's first weapon damage roll, whose option tag marks that roll and the weapon dice it
 // scales, and after-roll rules that post the roll again without one chosen weapon die (`repostRoll`), end an exhausted run and
-// end it on request. The host side (RepostedRolls, the batch and its randomized v1 parity) is in RepostedRollsTest and
+// end it on request. v1-format Deathrun sources no longer run (v1 retired, task M2). The host side (RepostedRolls, the batch and its randomized v1 parity) is in RepostedRollsTest and
 // OnlineSessionServerTest.
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,8 +18,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { addEffect, availableRollOptions, availableRollTriggers, derivedStats, unflooredProficiency, type Automation } from './engine';
-import { rollContext } from './rollbuttons';
+import { derivedStats, unflooredProficiency, type Automation } from './engine';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
@@ -197,7 +196,8 @@ function runner(proficiency: number, modifier = 0): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.proficiency.on = proficiency;
-  if (modifier) c.features = [{ source: 'Class', name: 'Burden', text: '', automation: { modifiers: [{ stat: 'proficiency', value: modifier }] } }];
+  if (modifier) c.features = [{ source: 'Class', name: 'Burden', text: '', automation: { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' },
+    steps: [{ type: 'modify', stat: 'proficiency', value: modifier }] }] } as unknown as Automation }];
   c.activeWeapons.push({ ...SWORD });
   const effect = runEffect(convert(v1Deathrun().automation));
   c.effects.push({ id: 'run', key: effect.key, name: effect.name, kind: effect.kind, until: 'manual', source: 'Deathrun',
@@ -239,8 +239,8 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
   it('keeps a maximized weapon die as a die of the run, as v1 did (Versatile Fighter)', async () => {
     const { body } = installFakeDom();
     const c = runner(2);
-    c.features = [{ source: 'Class', name: 'Versatile', text: '', automation: { rollOptions: [
-      { id: 'max', label: 'Versatile Fighter', roll: 'damage', maximizeDie: true }] } }];
+    c.features = [{ source: 'Class', name: 'Versatile', text: '', automation: convert({ rollOptions: [
+      { id: 'max', label: 'Versatile Fighter', roll: 'damage', maximizeDie: true }] }, 'Versatile') as unknown as Automation }];
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
     const bus = new SheetBus();
@@ -291,61 +291,6 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     expect(dialog.querySelectorAll('div.dh-roll-option-row').some(item => item.text().startsWith('Deathrun'))).toBe(false);
-  });
-});
-
-describe('H1: v1-format Deathrun sources keep their v1 run until task M retires v1', () => {
-  /** A sheet with the archived v1 card (its own v1 automation, as a homebrew or stored copy keeps it). */
-  function v1Runner() {
-    const c = emptyCharacter('Hero');
-    c.mancer = { done: true };
-    c.proficiency.on = 2;
-    c.hope.on = 5; c.hope.slots = 6;
-    c.activeWeapons.push({ ...SWORD });
-    const card = v1Deathrun();
-    c.loadout = [{ name: 'Deathrun', level: 10, domain: 'Bone', type: 'Ability', recall: 1, text: '', automation: card.automation }];
-    expect(syncAutomationState(c)).toBeUndefined();
-    return c;
-  }
-
-  it('offers the run, rolls the first damage with +1 Proficiency, continues without new dice and ends on a result', async () => {
-    const c = v1Runner();
-    expect(availableRollOptions(c, ['action', 'attack'], SWORD).map(option => [option.key, option.option.id, option.option.cost]))
-      .toContainEqual(['card:Deathrun', 'run', { hope: 3 }]);
-    addEffect(c, v1Deathrun().automation.actions![0].steps![0].effect!);
-    const effect = c.effects[0];
-    expect(availableRollOptions(c, ['damage'], SWORD).some(option => option.option.deathrun)).toBe(true);
-
-    const first = async () => {
-      const { body } = installFakeDom();
-      const rolls: RollRequest[] = [];
-      const bus = new SheetBus();
-      renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, supportsDomainCardAutomation: () => true });
-      await settle();
-      expect(bus.damage?.('Sword')).toBe(true);
-      await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-      await dialog.buttons('Roll to chat')[0].click();
-      await settle();
-      return { rolls, dialog };
-    };
-    const opening = await first();
-    expect(opening.rolls[0].expression).toBe('3d8');
-    expect(opening.rolls[0].deathrun).toEqual({ effectId: effect.id, count: 0 });
-    expect(opening.rolls[0].hostOptions).toContainEqual(expect.objectContaining({ key: `effect:${effect.id}`, id: 'damage' }));
-
-    // The host stored the first roll (BoneValorRules.deathrunSnapshot); the next damage window continues it.
-    effect.deathrunRoll = { expression: '3d8', total: 12, rolls: [5, 4, 3] };
-    effect.deathrunRemaining = [0, 1, 2];
-    effect.counter = { value: 1, max: 100 };
-    const next = await first();
-    expect(next.rolls[0].deathrun).toEqual({ effectId: effect.id, count: 1 });
-    expect(next.rolls[0].deathrunRemove).toBe(2);
-
-    const result = { id: 9, ts: 90, fromId: 'me', from: 'Hero', kind: 'dice', expression: '2d8', rolls: [5, 4], total: 9, source: 'damage',
-      weapon: 'Sword', deathrun: { effectId: effect.id, count: 1 } } as RollMessage;
-    expect(availableRollTriggers(c, rollContext(result)!).some(t => t.key === 'card:Deathrun' && t.trigger.deathrunResult)).toBe(true);
-    expect(availableRollTriggers(c, rollContext({ ...result, deathrun: undefined })!).some(t => t.trigger.deathrunResult)).toBe(false);
   });
 });
 

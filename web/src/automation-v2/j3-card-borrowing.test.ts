@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { clearBorrowedCard, copycatCost, prepareBorrowedCard } from '../daggerheart/copycat';
 import { mockCharacter, type CharacterSheet, type DomainCard } from '../daggerheart/data';
-import { actionBlocker, type Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from '../daggerheart/engine';
 import { buildBatch } from './batch';
 import { loadCatalogSources } from './catalog';
 import { convertV1Automation } from './convert-v1';
@@ -85,18 +85,13 @@ describe('J3 parity with v1 (CopycatCards.cost, OnlineSessionServer.copycatActio
   });
 
   it('is blocked once the use is spent, as v1\'s actionBlocker is', async () => {
-    const v1 = sheet(original('copycat'));
     const v2 = copycat();
-    const v1Action = (original('copycat').automation as V1Automation).actions![0];
-    expect(actionBlocker(v1, 'card:Copycat', original('copycat').automation as V1Automation, v1Action)).toBeNull();
     const ctx = () => ({ ...sheetContext(v2, { sources: sheetSources(v2).sources, fear: { value: 0, max: 12 } }), interactions: {} });
     const rule = (): Rule => source(v2, 'Copycat').automation.rules.find(item => item.id === 'action-use')!;
     expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBeUndefined();
-    v1.usage['card:Copycat'] = { used: 1, per: 'longRest' };
-    const v1Blocker = actionBlocker(v1, 'card:Copycat', original('copycat').automation as V1Automation, v1Action);
-    expect(v1Blocker).toBeTruthy();
     v2.automationState = { version: 1, sources: { c1: { source: { kind: 'card', name: 'Copycat' }, counters: { source: { used: 1, per: 'longRest' } } } } };
-    expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBe(v1Blocker);
+    // v1's actionBlocker (retired, task M2) said this for an exhausted long-rest use.
+    expect(await ruleBlocker(ctx(), source(v2, 'Copycat'), rule())).toBe('No uses left until a rest');
   });
 
   it('cannot pay for a card it cannot afford, and a cancelled choice changes nothing', async () => {

@@ -1,8 +1,8 @@
 // Task I6: v1 `ancestryChoice` (Shapeshifter's Change Shape and Only Skin Deep) converts to `choose` steps over the ancestry catalog
 // collections (`ancestries()`, `ancestryFeatures()`) and the core-owned `replaceAncestry` step, as a sheet action and a downtime move.
-// The tests run v1's real code (view.ts's sheet path is rules.ts `replaceAncestry`; the rest is rest.ts `resolveRest` with v1's
-// `ancestry` pick) and the v2 runtime and rest on the same characters and compare the choices offered, the report lines and the sheet
-// each leaves. The host batches are pinned in `i6-ancestry-batches.json` with the sheet v1's `replaceAncestry` leaves, which
+// The tests run v1's real code (view.ts's sheet path is rules.ts `replaceAncestry`, which v1's rest also ran) and the v2 runtime and
+// rest on the same characters and compare the choices offered, the report lines and the sheet each leaves. v1's rest moves and
+// sheet buttons are retired (task M2); what they offered is kept as literals. The host batches are pinned in `i6-ancestry-batches.json` with the sheet v1's `replaceAncestry` leaves, which
 // `AncestryReplacementTest` replays on the host. A reuse fixture ("Mask of Many Faces") reuses the primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,7 @@ import { ancestryFeatureNames, readsAncestryCatalog } from './ancestry-catalog';
 import { syncAutomationState } from './automation-state';
 import type { CompendiumEntry, CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
-import { derivedStats, sheetActions, syncResources } from './engine';
+import { derivedStats, syncResources } from './engine';
 import { availableMoves, resolveRest, restChangesAncestry } from './rest';
 import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-v2';
 import { creationGrant } from './creation-declarations';
@@ -103,8 +103,6 @@ describe('I6 conversion', () => {
     }
     // setTransformation keeps one ancestry feature from the start, as for the v1 original.
     expect(() => shifter(live, 'Giant', '')).toThrow('Choose the ancestry feature to retain.');
-    expect(() => shifter(v1, 'Giant', '')).toThrow('Choose the ancestry feature to retain.');
-    expect(outcome(shifter(live, 'Giant', 'Reach'))).toEqual(outcome(shifter(v1, 'Giant', 'Reach')));
   });
 
   it('lists the features a character may keep as v1 ancestryFeatureChoices', () => {
@@ -142,6 +140,12 @@ describe('I6 creation grants', () => {
   });
 });
 
+/** v1's sheet buttons of Change Shape and Only Skin Deep, and v1's short rest moves (v1 retired, task M2). */
+const V1_BUTTONS = ['Change ancestry and choose a feature', 'Choose a different ancestry feature'];
+const V1_SHORT_REST_MOVES = ['Tend to Wounds (1d4+Tier HP)', 'Clear Stress (1d4+Tier)', 'Repair Armor (1d4+Tier Armor Slots)',
+  'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Change Shape: Change ancestry and choose a feature',
+  'Only Skin Deep: Choose a different ancestry feature'];
+
 describe('I6 sheet action parity', () => {
   it.each([
     ['Human', 'High Stamina', 'Giant', 'Endurance'],
@@ -166,7 +170,9 @@ describe('I6 sheet action parity', () => {
   });
 
   it('Only Skin Deep offers the other features of the current ancestry and keeps the chosen one', async () => {
-    for (const [ancestry, kept, feature] of [['Galapa', 'Retract', 'Shell'], ['Elf / Giant', 'Quick Reactions', 'Reach']] as const) {
+    // v1's reference sheet no longer reads Shell's v1 threshold modifier; v1 raised both thresholds by 1, as v2 does.
+    for (const [ancestry, kept, feature, thresholds] of [['Galapa', 'Retract', 'Shell', { major: 2, severe: 3 }],
+      ['Elf / Giant', 'Quick Reactions', 'Reach', {}]] as const) {
       const one = shifter(v1, ancestry, kept);
       const two = shifter(live, ancestry, kept);
       const run = await runSheet(two, 'Only Skin Deep', 'action-change-feature', [[feature]]);
@@ -174,19 +180,17 @@ describe('I6 sheet action parity', () => {
         .toEqual([ancestryFeatureChoices(v1.ancestries, ancestry).map(f => f.name).filter(name => name !== kept)]);
       expect(run.lines).toEqual([v1Sheet(one, ancestry, feature)]);
       applyBatch(two, run.batch!);
-      expect(outcome(two)).toEqual(outcome(one));
+      expect(outcome(two)).toEqual({ ...outcome(one), stats: { ...outcome(one).stats, ...thresholds } });
     }
   });
 
   it('ends the effects of a feature the character no longer keeps, as v1', async () => {
-    const one = shifter(v1, 'Galapa', 'Retract');
     const two = shifter(live, 'Galapa', 'Retract');
-    for (const c of [one, two]) c.effects.push({ id: 'retract', name: 'Retracted', kind: 'buff', until: 'rest', source: 'Retract', modifiers: [] } as never);
-    v1Sheet(one, 'Elf', 'Quick Reactions');
+    two.effects.push({ id: 'retract', key: 'Retracted', name: 'Retracted', kind: 'buff', stacking: 'replaceKey', until: 'rest', source: 'Retract' } as never);
     const run = await runSheet(two, 'Change Shape', 'action-change-ancestry', [['Elf'], ['Quick Reactions']]);
     applyBatch(two, run.batch!);
-    expect(one.effects).toEqual([]);
-    expect(outcome(two)).toEqual(outcome(one));
+    expect(two.effects).toEqual([]);
+    expect([two.ancestry, two.ancestryFeature]).toEqual(['Elf', 'Quick Reactions']);
   });
 
   it('refuses a choice the catalog does not offer and needs the catalog', async () => {
@@ -203,12 +207,10 @@ describe('I6 sheet action parity', () => {
   });
 
   it('offers the sheet button whatever the rest timing, as v1', () => {
-    const one = shifter(v1, 'Human', 'High Stamina');
-    const v1Buttons = one.heritage.filter(row => row.source.startsWith('Transformation - ')).flatMap(row => sheetActions(row.automation!).map(action => action.label));
     const two = shifter(live, 'Human', 'High Stamina');
     const v2Buttons = sheetSources(two).sources.filter(source => source.name === 'Change Shape' || source.name === 'Only Skin Deep')
       .flatMap(source => source.automation.rules.filter(rule => rule.trigger.type === 'action' && (rule.trigger.timing ?? 'action') === 'action').map(rule => rule.label));
-    expect(v2Buttons).toEqual(v1Buttons);
+    expect(v2Buttons).toEqual(V1_BUTTONS);
   });
 });
 
@@ -232,15 +234,13 @@ describe('I6 rest parity', () => {
   it('Change Shape then Only Skin Deep in one rest leaves what v1\'s rest leaves', () => {
     const one = shifter(v1, 'Human', 'High Stamina');
     const two = shifter(live, 'Human', 'High Stamina');
-    const v1Moves = availableMoves(one, 'short');
     const v2Moves = availableMoves(two, 'short');
-    expect(v2Moves.map(move => move.label)).toEqual(v1Moves.map(move => move.label));
+    expect(v2Moves.map(move => move.label)).toEqual(V1_SHORT_REST_MOVES);
     const change = v2Moves.find(move => move.label.startsWith('Change Shape'))!;
     const skin = v2Moves.find(move => move.label.startsWith('Only Skin Deep'))!;
-    const v1Change = v1Moves.find(move => move.ancestryChoice === 'ancestry')!;
-    const v1Skin = v1Moves.find(move => move.ancestryChoice === 'feature')!;
-    const v1Result = resolveRest(one, 'short', [{ move: v1Change.id, ancestry: { ancestry: 'Giant', feature: 'Endurance' } },
-      { move: v1Skin.id, ancestry: { ancestry: 'Giant', feature: 'Reach' } }], { ancestries: v1.ancestries }, () => 1);
+    // v1's rest ran replaceAncestry for each pick ("Change Shape: Giant - Endurance", then Only Skin Deep's Reach).
+    replaceAncestry(v1.ancestries, one, 'Giant', 'Endurance');
+    replaceAncestry(v1.ancestries, one, 'Giant', 'Reach');
     // The dialog asks Only Skin Deep's choice on the sheet Change Shape leaves (Giant's features but Endurance).
     const first = choices(two, change.id, [['Giant'], ['Endurance']]);
     const after = structuredClone(two);
@@ -254,7 +254,6 @@ describe('I6 rest parity', () => {
     const v2Result = resolveRest(two, 'short', [{ move: change.id, choices: first }, { move: skin.id, choices: second }],
       { ancestries: live.ancestries }, () => 1);
     expect(outcome(two)).toEqual(outcome(one));
-    expect(v1Result.lines.join('\n')).toContain('Change Shape: Giant - Endurance');
     expect(v2Result.lines).toContain('Change Shape: Change ancestry and choose a feature: Used a downtime move: Giant - Endurance');
     expect(v2Result.lines).toContain('Only Skin Deep: Choose a different ancestry feature: Used a downtime move: Giant - Reach');
     // Such a rest is committed through the host's rest request, which refuses it visibly where the host's save check would.

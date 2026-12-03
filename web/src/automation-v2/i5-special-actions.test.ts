@@ -161,10 +161,22 @@ describe('I5 Vitality effect: convertV1VitalityEffect and edit-mode removal pari
         const gained = (benefits as readonly string[]).includes(stat) ? 1 : 0;
         v1[stat].slots = 6 + gained; v1[stat].total = Math.max(6 + gained, totals[stat]); v1[stat].on = 6 + gained;
       }
-      migrateVitality(v1);
-      const legacy = v1.effects[0];
       const v2 = structuredClone(v1);
+      // The effect v1's migrateVitality recorded (task M2: migrateVitality now records the converted v2 instance itself).
+      const manualChanges: { hp?: number; stress?: number } = {};
+      const vitalityTotalChanges: { hp?: number; stress?: number } = {};
+      for (const stat of ['hp', 'stress'] as const) if ((benefits as readonly string[]).includes(stat)) {
+        manualChanges[stat] = 1;
+        if (v1[stat].total === v1[stat].slots) vitalityTotalChanges[stat] = 1;
+      }
+      const legacy = { id: 'vitality-permanent', name: 'Vitality', kind: 'buff', until: 'manual', source: 'Vitality', vitality: true,
+        manualChanges, vitalityTotalChanges, text: 'Vitality',
+        modifiers: (benefits as readonly string[]).includes('thresholds') ? [{ stat: 'thresholds', value: 2 }] : [] } as unknown as ActiveEffect;
+      v1.effects = [legacy];
       const converted = convertV1VitalityEffect(legacy);
+      const migrated = structuredClone(v2);
+      migrateVitality(migrated);
+      expect({ ...migrated.effects[0], text: 'Vitality' }).toEqual({ ...converted, text: 'Vitality' });
       expect(converted).toMatchObject({ id: legacy.id, key: 'Vitality', name: 'Vitality', until: 'permanent', stacking: 'stack', vitality: true });
       expect(converted.automation?.rules.flatMap(rule => rule.steps))
         .toEqual((benefits as readonly string[]).includes('thresholds') ? [{ type: 'modify', stat: 'thresholds', value: 2 }] : []);

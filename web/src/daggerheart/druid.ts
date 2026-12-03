@@ -1,8 +1,7 @@
 import { CharacterSheet, Feature, TraitName, TRAIT_ORDER, Weapon, tierOf } from './data';
 import type { CompendiumFile } from './compendium';
 import {
-  ActionDef, Automation, BeastformDef, EffectDef, activeFeatures, addEffect, isTransformationEffect, runActionDetailed, transformationLabel,
-  syncEffectDependencies,
+  BeastformDef, EffectDef, isTransformationEffect, transformationLabel,
 } from './engine';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
@@ -146,18 +145,6 @@ function convertedForm(form: BeastformDef): FormStep[] {
   return converted;
 }
 
-export function transformBeastform(c: CharacterSheet, key: string, a: Automation, action: ActionDef, choice: BeastformChoice): string[] {
-  const result = buildBeastform(c, choice, !!action.evolution);
-  const free = action.evolution ? undefined : freeBeastformItem(c, choice.form);
-  const costAction = { ...action, cost: { ...action.cost, stress: (free ? 0 : Number(action.cost?.stress ?? 0)) + result.stress } };
-  const log = runActionDetailed(c, key, a, costAction, action.label);
-  if (!log) throw new Error('Cannot pay the transformation cost.');
-  addEffect(c, result.effect, action.label);
-  syncEffectDependencies(c);
-  return [...log, ...(free ? [`${free}: no Stress marked for this Beastform.`] : []),
-    `Transformed into ${result.effect.name.slice('Beastform: '.length)}${action.evolution ? `; Evolution: +1 ${choice.trait}` : ''}.`];
-}
-
 /**
  * Druid class Beastform categories from the class catalog, for items that transform any character (Yeti Coat). Task J1: a v2 class
  * catalog declares them as `form` steps, which keep their v2 feature automation.
@@ -167,43 +154,6 @@ export function catalogBeastforms(classes: CompendiumFile): BeastformDef[] {
     ? formSteps(f.automation as unknown as V2Automation, 'form').filter(step => step.group === V1_FORM_GROUP)
       .map(({ type: _type, group: _group, ...form }) => form as unknown as BeastformDef)
     : f.automation?.beastforms ?? []));
-}
-
-export function assumeBeastform(c: CharacterSheet, key: string, a: Automation, action: ActionDef, catalog: BeastformDef[]): string[] {
-  const spec = action.assumeBeastform;
-  if (!spec) throw new Error('This action has no Beastform.');
-  const form = catalog.find(f => f.name === spec.form);
-  if (!form || form.evolved || form.hybrid) throw new Error(`The class catalog has no ${spec.form} Beastform.`);
-  const result = buildBeastform(c, { form: spec.form }, false, catalog, true);
-  const log = runActionDetailed(c, key, a, action, action.label);
-  if (!log) throw new Error('Cannot pay the transformation cost.');
-  addEffect(c, { ...result.effect, ...(spec.until ? { until: spec.until } : {}) }, action.label);
-  syncEffectDependencies(c);
-  return [...log, `Transformed into ${spec.form}${spec.until === 'scene' ? ' for the scene' : ''}.`];
-}
-
-export function channelElement(c: CharacterSheet, key: string, a: Automation, action: ActionDef): string[] {
-  const log = runActionDetailed(c, key, a, action, action.label);
-  if (!log) throw new Error('Cannot channel this element.');
-  const channel = c.effects.find(e => e.group === 'channel');
-  if (!channel) throw new Error('Channeling configuration is missing its effect.');
-  for (const f of activeFeatures(c)) {
-    const benefit = f.automation?.channelBenefit;
-    if (benefit && benefit.element === action.channel) addEffect(c, { ...structuredClone(benefit.effect), requiresEffect: channel.name }, f.name);
-  }
-  return log;
-}
-
-export function activateAura(c: CharacterSheet, key: string, a: Automation, action: ActionDef): string[] {
-  const channel = c.effects.find(e => e.group === 'channel');
-  const element = channel?.name.replace('Channeling: ', '');
-  const feature = activeFeatures(c).find(f => f.name === `Elemental Aura: ${element}`);
-  const effect = feature?.automation?.channelBenefit?.effect;
-  if (!channel || !effect) throw new Error('Channel an element before activating its aura.');
-  const log = runActionDetailed(c, key, a, action, action.label);
-  if (!log) throw new Error('Elemental Aura is unavailable until your next rest.');
-  addEffect(c, { ...structuredClone(effect), requiresEffect: channel.name, group: 'aura' }, 'Elemental Aura');
-  return [...log, `Gained ${effect.name}.`];
 }
 
 /** False while the character holds a transformation form (a v1 Beastform or, task J1, a v2 `transformation`). */

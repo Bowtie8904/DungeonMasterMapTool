@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { normalizeSheet, type CharacterSheet, type Weapon } from '../daggerheart/data';
@@ -33,7 +33,6 @@ const catalogFiles = (text: (category: string) => string) => CATEGORIES.map(cate
   return { name: `${category}.json`, path: `${category}.json`, text: raw, json: JSON.parse(raw) as Row, category };
 });
 const v2Catalogs = catalogFiles(liveCatalogText);
-const v1Catalogs = catalogFiles(v1CatalogText);
 
 /** The sheet as the browser loads it (references resolved, compendium refresh, state sync, derived sync). */
 function load(raw: Row, catalogs: typeof v2Catalogs): CharacterSheet {
@@ -83,20 +82,17 @@ const weaponBuff = (c: CharacterSheet) => c.effects.filter(effect => effect.name
 const dagger: Weapon = { name: 'Dagger', slot: 'Primary', damageType: 'phys', trait: 'Finesse', range: 'Melee', damage: 'd8+1', hands: 1, tier: 1 };
 
 describe('I Am The Weapon after the data migration', () => {
-  const v1 = load(storedSheet(), v1Catalogs);
+  // v1's reference (its held buff and +1 Evasion, 11); the v1 engine that produced it is retired (task M2).
   const v1Effect = (storedSheet().effects as Row[]).find(effect => effect.source === V1_EFFECT_SOURCE)!;
-
-  it('v1 gives the held buff and +1 Evasion (the reference)', () => {
-    expect(derivedStats(v1).evasion).toBe(11);
-    expect(weaponBuff(v1)).toEqual([{ name: v1Effect.name, kind: 'buff', text: v1Effect.text, until: 'manual' }]);
-  });
+  const v1Evasion = 11;
+  const v1Buff = [{ name: v1Effect.name, kind: 'buff', text: v1Effect.text, until: 'manual' }];
 
   it('a freshly built v2 character gives v1\'s buff and exactly v1\'s Evasion, once', () => {
     const fresh = storedSheet();
     fresh.effects = (fresh.effects as Row[]).filter(effect => effect.source !== V1_EFFECT_SOURCE);
     const c = load(fresh, v2Catalogs);
-    expect(derivedStats(c).evasion).toBe(derivedStats(v1).evasion);
-    expect(weaponBuff(c)).toEqual(weaponBuff(v1));
+    expect(derivedStats(c).evasion).toBe(v1Evasion);
+    expect(weaponBuff(c)).toEqual(v1Buff);
     expect(statBreakdown(c).evasion.filter(part => part.label === 'I Am The Weapon').map(part => part.value)).toEqual([1]);
     // The buff is display only: it carries no modifiers or automation, so no fold counts it.
     const buff = c.effects.find(effect => effect.id === GENERATED_WEAPON_EFFECT)!;
@@ -110,15 +106,15 @@ describe('I Am The Weapon after the data migration', () => {
     c.activeWeapons = [];
     syncDerived(c);
     expect(derivedStats(c).evasion).toBe(11);
-    expect(weaponBuff(c)).toEqual(weaponBuff(v1));
+    expect(weaponBuff(c)).toEqual(v1Buff);
   });
 
   it('the migrated sheet, once loaded, shows v1\'s buff with exactly v1\'s Evasion (the converted mirror is replaced, not added)', () => {
     const plan = migrated(storedSheet());
     expect(plan.verified).toBe(true);
     const c = load(JSON.parse(plan.after!) as Row, v2Catalogs);
-    expect(derivedStats(c).evasion).toBe(derivedStats(v1).evasion);
-    expect(weaponBuff(c)).toEqual(weaponBuff(v1));
+    expect(derivedStats(c).evasion).toBe(v1Evasion);
+    expect(weaponBuff(c)).toEqual(v1Buff);
     expect(c.effects.some(effect => effect.source === V1_EFFECT_SOURCE)).toBe(false);
     // Saving and loading again keeps one buff in place.
     const again = load(JSON.parse(JSON.stringify(c)) as Row, v2Catalogs);

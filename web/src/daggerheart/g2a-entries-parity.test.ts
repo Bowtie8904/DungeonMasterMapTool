@@ -2,6 +2,7 @@
 // batch's roll reference, and end-to-end v1/v2 parity of the maintained entries G2a completes: the rerolls (faerie, gnome, katari,
 // birdfolk, Fairy Silk Robes, Axe of Fortunis, Bladed Star) on the real sheet and chat card, and the Duality swaps (Nemesis,
 // Arcana-Touched) through to the host batch. The host side is in AutomationBatchPostedRollTest and OnlineSessionServerTest.
+// v1 is retired (task M2): the v1 side of the parity tests is kept as the literal values v1 produced.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { v1CatalogText } from '../catalog-fixtures';
@@ -17,8 +18,7 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
-import { actionBlocker, availableRollTriggers, type Automation } from './engine';
-import { rerollRequest, rollContext } from './rollbuttons';
+import type { Automation } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { postedRoll } from './v2-sheet';
 
@@ -304,19 +304,6 @@ function sheetWith(test: RerollCase, v2: boolean): CharacterSheet {
   return c;
 }
 
-/** v1: the chat card's trigger, what the host charges, and the reroll the roller's client sends after the host paid. */
-function v1Reroll(test: RerollCase, m: RollMessage) {
-  const c = sheetWith(test, false);
-  const ctx = rollContext(m)!;
-  const t = availableRollTriggers(c, ctx).find(item => item.trigger.reroll && (item.trigger.audience ?? 'self') !== 'ally');
-  if (!t) return undefined;
-  const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
-  const request = rerollRequest(m, t, undefined, c)!;
-  random.mockRestore();
-  return { label: t.trigger.texts?.chatButton ?? t.trigger.label, blocked: actionBlocker(c, t.key, t.automation, t.trigger),
-    cost: t.trigger.cost ?? {}, request: shapeOf(request) };
-}
-
 function shapeOf(request: RollRequest) {
   return { label: request.label, expression: request.expression, source: request.source, kind: request.kind, weapon: request.weapon,
     contributions: request.contributions?.map(part => [part.label, part.expression]) };
@@ -349,27 +336,40 @@ async function v2Reroll(test: RerollCase, m: RollMessage) {
     batched: run?.result.operations.map(op => op.type) ?? [], roll: run?.roll };
 }
 
+/** What v1's chat card offered, charged and posted for each reroll (v1 retired, task M2). */
+const hopeDieReroll = (name: string, label: string, weapon?: string) => ({ label: `${name}: reroll Hope Die`, blocked: null, cost: { hope: 2 },
+  request: { label: `${label} - ${name}: reroll Hope Die`, expression: '1d12', source: 'reroll', ...weapon && { weapon } } });
+const dualityParts = [['Hope die', '1d12'], ['Fear die', '1d12'], ['Agility', '2']];
+const V1_REROLLS: Record<string, unknown> = {
+  gnome: hopeDieReroll('Nimble Fingers', 'Finesse'),
+  katari: hopeDieReroll('Feline Instincts', 'Agility'),
+  birdfolk: hopeDieReroll('Hawkeye', 'Attack', 'Axe of Fortunis'),
+  'fairy-silk-robes': { label: "Trickster's Step: reroll with advantage", blocked: null, cost: { armor: 1 },
+    request: { label: "Agility Reaction - Trickster's Step: reroll with advantage", expression: '1d12+1d12+2+1d6', source: 'trait:Agility,reaction,reroll',
+      kind: 'duality', contributions: [...dualityParts, ['Advantage - Fairy Silk Robes', '1d6']] } },
+  'axe-of-fortunis': { label: 'Lucky: reroll the failed attack', blocked: null, cost: { stress: 1 },
+    request: { label: 'Attack - Lucky: reroll the failed attack', expression: '1d12+1d12+2', source: 'attack,action,trait:Strength,reroll',
+      kind: 'duality', weapon: 'Axe of Fortunis', contributions: dualityParts } },
+  'bladed-star': { label: 'Rebounding: reroll with disadvantage', blocked: null, cost: {},
+    request: { label: 'Attack - Rebounding: reroll with disadvantage', expression: '1d12+1d12+2-1d6', source: 'attack,action,trait:Strength,reroll',
+      kind: 'duality', weapon: 'Bladed Star', contributions: [...dualityParts, ['Disadvantage - Bladed Star', '-1d6']] } },
+};
+
 describe('G2a entry parity: rerolls on the real sheet and chat card', () => {
-  it.each(REROLLS.map(test => [test.id, test] as const))('%s offers, charges and posts the same reroll in v1 and v2', async (_id, test) => {
+  it.each(REROLLS.map(test => [test.id, test] as const))('%s offers, charges and posts the reroll v1 did', async (_id, test) => {
     const m = test.message();
-    const v1 = v1Reroll(test, m)!;
     const v2 = (await v2Reroll(test, m))!;
-    expect(v1).toBeDefined();
+    const v1 = V1_REROLLS[test.id] as { label: string; blocked: string | null; cost: Record<string, number>; request: unknown };
     expect(v2.batched.filter(type => type !== 'use')).toEqual(Object.keys(v1.cost).map(() => 'spend'));
     // The repeat is not a change of the posted roll; the run still names the roll for its per-roll claim (G2b).
     expect(v2.roll).toEqual(expect.objectContaining({ id: m.id, ts: m.ts }));
-    expect({ label: v2.label, blocked: v2.blocked, cost: v2.cost, request: { ...v2.request, label: v2.request!.label } })
-      .toEqual({ label: v1.label, blocked: v1.blocked, cost: v1.cost, request: v1.request });
-    expect(v1Reroll(test, test.other())).toBeUndefined();
+    expect({ label: v2.label, blocked: v2.blocked, cost: v2.cost, request: v2.request }).toEqual(v1);
     expect(await v2Reroll(test, test.other())).toBeUndefined();
   });
 
-  it('faerie (any audience) charges 3 Hope and repeats the roll in v1 and in the converted rule', async () => {
+  it('faerie (any audience) charges 3 Hope and repeats the roll in the converted rule', async () => {
     const feature = entry('ancestries.json', 'faerie').features![0];
-    const c1 = featureSheet(feature.automation!, false);
     const m = message({ label: 'Instinct', source: 'trait:Instinct,action' });
-    const t = availableRollTriggers(c1, rollContext(m)!).find(item => item.trigger.reroll)!;
-    expect([t.trigger.cost, t.trigger.reroll, t.trigger.audience]).toEqual([{ hope: 3 }, 'duality', 'any']);
     const c2 = featureSheet(feature.automation!, true);
     const source = sheetSources(c2).sources[0];
     const result = await runRule(sheetContext(c2, { sources: [source] }), source, 'trigger-reroll', { roll: postedRoll(c2, m)!.roll });
@@ -411,11 +411,17 @@ describe('G2a entry parity: Duality swaps through to the host batch', () => {
   const rolls = [message(), message({ rolls: [5, 5], breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [5], total: 5 },
     { label: 'Fear die', expression: '1d12', rolls: [5], total: 5 }], total: 12 }), message({ label: 'Attack', source: 'attack,action,trait:Strength' })];
 
-  it.each(SWAPS.map(test => [test.id, test] as const))('%s offers the swap on the same rolls and sends the host the same change', async (_id, test) => {
-    for (const blocked of [false, true])
-      for (const m of rolls) {
-        const c1 = swapSheet(test, false, blocked);
-        const offered1 = availableRollTriggers(c1, rollContext(m)!).some(t => t.key === test.key && t.trigger.swapDuality);
+  // The rolls v1 offered each swap on, unblocked and blocked: only different Hope and Fear dice, Nemesis only on an attack
+  // (v1 retired, task M2).
+  const V1_OFFERED: Record<string, boolean[][]> = {
+    'guardian-vengeance-mastery': [[false, false, true], [false, false, false]],
+    'arcana-touched': [[true, false, true], [false, false, false]],
+  };
+
+  it.each(SWAPS.map(test => [test.id, test] as const))('%s offers the swap on the rolls v1 did and sends the host the same change', async (_id, test) => {
+    for (const [b, blocked] of [false, true].entries())
+      for (const [i, m] of rolls.entries()) {
+        const offered1 = V1_OFFERED[test.id][b][i];
         const c2 = swapSheet(test, true, blocked);
         const source = sheetSources(c2).sources.find(item => item.automation.rules.some(rule => rule.steps.some(step => step.type === 'dualityDice')))!;
         const rule = source.automation.rules.find(item => item.steps.some(step => step.type === 'dualityDice'))! as Rule;

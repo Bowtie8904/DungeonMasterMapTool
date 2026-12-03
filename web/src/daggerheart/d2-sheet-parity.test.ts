@@ -119,36 +119,35 @@ describe('D2 real sheet and dialog parity', () => {
     }
   });
 
-  it.each([[1, 2], [2, 1]] as const)(
-    'blocks combined v1/v2 Experience and option costs before clicking (%i, %i)', async (replacementVersion, costVersion) => {
-      for (const [resource, remaining, chosen] of [['stress', 1, true], ['hope', 1, false]] as const) {
-        const { body } = installFakeDom();
-        const c = character(catalogAutomation('classes.json', 'Adept'), replacementVersion);
-        c.features[0].name = 'Adept';
-        const cost: Automation = { rollOptions: [{ id: 'cost', label: 'Cost', roll: 'duality', cost: { [resource]: 1 } }] };
-        c.features.push({ source: 'Class', name: 'Another Cost', text: '',
-          automation: costVersion === 1 ? cost : converted(cost) });
-        c.experiences = [{ name: 'Trail', mod: 2 }];
-        if (resource === 'stress') { c.stress.slots = 3; c.stress.on = c.stress.slots - remaining; }
-        else c.hope.on = remaining;
-        expect(syncAutomationState(c)).toBeUndefined();
-        const ui = render(c);
-        await settle();
-        await ui.root.querySelector('div.trait')!.click();
-        await settle();
-        const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-        const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
-        for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) {
-          if (row.text().includes('Another Cost') || chosen && row.text().includes('Adept'))
-            await row.querySelector('input[type="checkbox"]')!.toggle(true);
-        }
-        await settle();
-        expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
-        expect(dialog.text()).toContain(resource === 'stress' ? 'Not enough free STRESS' : 'Not enough Hope');
-        expect(ui.rolls).toEqual([]);
-        expect(ui.commit).not.toHaveBeenCalled();
+  it('blocks combined Experience and option costs before clicking', async () => {
+    for (const [resource, remaining, chosen] of [['stress', 1, true], ['hope', 1, false]] as const) {
+      const { body } = installFakeDom();
+      const c = character(catalogAutomation('classes.json', 'Adept'), 2);
+      c.features[0].name = 'Adept';
+      const cost: Automation = { rollOptions: [{ id: 'cost', label: 'Cost', roll: 'duality', cost: { [resource]: 1 } }] };
+      c.features.push({ source: 'Class', name: 'Another Cost', text: '',
+        automation: converted(cost) });
+      c.experiences = [{ name: 'Trail', mod: 2 }];
+      if (resource === 'stress') { c.stress.slots = 3; c.stress.on = c.stress.slots - remaining; }
+      else c.hope.on = remaining;
+      expect(syncAutomationState(c)).toBeUndefined();
+      const ui = render(c);
+      await settle();
+      await ui.root.querySelector('div.trait')!.click();
+      await settle();
+      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const select = dialog.querySelector('select')!; select.value = '0'; await select.dispatch('change');
+      for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) {
+        if (row.text().includes('Another Cost') || chosen && row.text().includes('Adept'))
+          await row.querySelector('input[type="checkbox"]')!.toggle(true);
       }
-    });
+      await settle();
+      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+      expect(dialog.text()).toContain(resource === 'stress' ? 'Not enough free STRESS' : 'Not enough Hope');
+      expect(ui.rolls).toEqual([]);
+      expect(ui.commit).not.toHaveBeenCalled();
+    }
+  });
 
   it.each([
     { name: 'missing Experience', hope: 4, stress: 2, slots: 6, exp: false, extra: undefined,
@@ -184,12 +183,12 @@ describe('D2 real sheet and dialog parity', () => {
     }
   });
 
-  it('uses the first eligible refund across mixed legacy and v2 features and heritage', async () => {
+  it('uses the first eligible refund across features and heritage', async () => {
     for (const legacyFirst of [true, false]) {
       const { body } = installFakeDom();
       const c = character({}, 2);
       c.experiences = [{ name: 'Trail', mod: 2 }];
-      const legacy = { source: 'Class', name: 'First Refund', text: '', automation: { experienceRefund: { dice: '1d4', min: 4 } } };
+      const legacy = { source: 'Class', name: 'First Refund', text: '', automation: converted({ experienceRefund: { dice: '1d4', min: 4 } }) };
       const modern = { source: 'Class', name: 'Second Refund', text: '', automation: converted({ experienceRefund: { dice: '1d6', min: 5 } }) };
       c.features = legacyFirst ? [legacy, modern] : [modern, legacy];
       c.heritage = [{ source: 'Heritage', name: 'Last Refund', text: '',
@@ -759,12 +758,13 @@ describe('D2 real sheet and dialog parity', () => {
     }
   });
 
-  it('blocks exclusive selections before sending, including mixed v1/v2 rows', async () => {
+  it('blocks exclusive selections before sending across sources', async () => {
     const { body } = installFakeDom();
     const auto: Automation = { rollOptions: [{ id: 'boost', label: 'Boost', roll: 'action', value: 2, exclusive: 'payment' }] };
     const c = character(auto, 2);
     c.features.push({ source: 'Class', name: 'Legacy', text: '',
-      automation: { rollOptions: [{ id: 'other', label: 'Other', roll: 'action', value: 1, exclusive: 'payment' }] } });
+      automation: converted({ rollOptions: [{ id: 'other', label: 'Other', roll: 'action', value: 1, exclusive: 'payment' }] }) });
+    expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();
     await ui.root.querySelector('div.trait')!.click();

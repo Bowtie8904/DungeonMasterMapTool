@@ -1,7 +1,8 @@
 // Task RD4: death moves in v2. The death resolution stays code-owned (`death.ts`, `death-view.ts`, the host's `DeathMoves`); the
 // sources configure it with a `deathMove` declaration (v1 `Automation.deathMove`), a death-move action opens the core dialog
 // (v1 `ActionDef.deathMove`), the Doomsday Potion runs on primitives (v1 `doomsday`) and Life Ward gives a ward effect that declares
-// `deathMove {kind: "lifeWard"}` (v1 `EffectDef.lifeWard`). Every entry RD4 makes live is compared with its archived v1 original.
+// `deathMove {kind: "lifeWard"}` (v1 `EffectDef.lifeWard`). Every entry RD4 made live was compared with its archived v1 original;
+// since the v1 engine is retired (task M2) the v2 results it matched are pinned as literals and snapshots.
 // The batches are pinned in `rd4-death-batches.json`, which `AutomationBatchRD4Test` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,7 @@ import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
-import { actionBlocker, runActionDetailed, sheetActions, type ActionDef, type Automation as V1Automation } from './engine';
+import type { Automation as V1Automation } from './engine';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
 import { deathMoveStep } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
@@ -140,7 +141,7 @@ describe('RD4 death-move actions (v1 routeDeathAction)', () => {
       const live = liveEntry(item.file, item.id);
       const v1Automation = item.feature ? v1.features!.find(f => f.name === item.feature)!.automation! : v1.automation!;
       const liveAutomation = (item.feature ? live.features!.find(f => f.name === item.feature)!.automation : live.automation) as unknown as Automation;
-      const actions = sheetActions(v1Automation).filter(action => action.deathMove);
+      const actions = [...v1Automation.actions ?? [], ...v1Automation.conditionalActions ?? []].filter(action => action.deathMove);
       const rules = liveAutomation.rules.filter(rule => deathMoveStep(rule));
       expect(rules.map(rule => [rule.id, deathMoveStep(rule)!.move])).toEqual(actions.map(action => [`action-${action.id}`, action.deathMove]));
       for (const rule of rules)
@@ -183,22 +184,18 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
   });
 
   it('keeps the Mask token gain\'s table confirmation and its capped pool, as v1\'s sheet does', async () => {
-    const v1 = bare();
-    place(v1, 'item', v1Entry('items', 'mask-of-the-dance-master'));
     const live = bare();
     place(live, 'item', liveEntry('items', 'mask-of-the-dance-master'));
     expect(syncAutomationState(live)).toBeUndefined();
     const rule = v2Source(live, 'Mask of the Dance Master').automation.rules.find(item => item.id === 'action-gain-token')!;
     expect(rule.presentation?.confirm).toBe('Confirm at the table that you have earned this Mask token.');
-    for (const tokens of [0, 3, 4]) {
-      v1.resources = { 'death-mask': tokens };
+    // v1 gained one token, capped at its pool's max of 4.
+    for (const [tokens, after] of [[0, 1], [3, 4], [4, 4]]) {
       live.resources = { 'death-mask': tokens };
-      const action = v1.inventory[0].automation!.actions![0];
-      runActionDetailed(v1, 'item:Mask of the Dance Master', v1.inventory[0].automation!, action, 'Mask of the Dance Master');
       const sources = sheetSources(live).sources;
       const result = await runRule(sheetContext(live, { sources }), v2Source(live, 'Mask of the Dance Master'), rule.id);
       if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-      expect(result.state.pools?.['death-mask']).toBe(v1.resources['death-mask']);
+      expect(result.state.pools?.['death-mask']).toBe(after);
     }
   });
 });
@@ -218,24 +215,20 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
     { name: 'no Hope slots are left', setup: c => { c.scars = 6; c.hope.slots = 0; c.hope.on = 0; }, first: [], second: [] },
   ];
 
-  /** v1's order of d12 rolls: each slot's first die, then its second while marked, until the first 12. */
-  function v1Faces(item: Case, marked: number): number[] {
-    const faces: number[] = [];
-    for (let slot = 0; slot < item.first.length; slot++) {
-      faces.push(item.first[slot]);
-      if (slot < marked) faces.push(item.second[slot]);
-      if (Math.max(item.first[slot], slot < marked ? item.second[slot] : 0) >= 12) break;
-    }
-    return faces;
-  }
-
-  function doomSheet(file: 'v1' | 'live', setup: (c: CharacterSheet) => void): CharacterSheet {
+  function doomSheet(setup: (c: CharacterSheet) => void): CharacterSheet {
     const c = bare();
     setup(c);
     syncDeathState(c);
-    place(c, 'consumable', file === 'v1' ? v1Entry('consumables', 'doomsday-potion') : liveEntry('consumables', 'doomsday-potion'));
+    place(c, 'consumable', liveEntry('consumables', 'doomsday-potion'));
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
+  }
+
+  /** The drinker's state after a v2 drink (the values v1's rollDoomsday left, task RD4). */
+  function after(result: Awaited<ReturnType<typeof v2Drink>>['result']) {
+    const actor = result.state.actors[Object.keys(result.state.actors)[0]] as ActorSnapshot;
+    return { hp: actor.tracks.hp.marked, stress: actor.tracks.stress.marked, scars: actor.tracks.scars!.marked,
+      hope: actor.tracks.hope.current, slots: actor.tracks.hope.max, effects: actor.effects.map(effect => effect.key) };
   }
 
   async function v2Drink(c: CharacterSheet, item: Case) {
@@ -252,30 +245,20 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
   }
 
 describe('RD4 Doomsday Potion (v1 rollDoomsday)', () => {
+  // Task M2: v1's rollDoomsday is gone; the v2 lines and sheet, which equalled v1's (task RD4), are pinned as a snapshot (and
+  // three cases' sheets as v1's values in rd4-death-batches.json, below).
   it.each(CASES.map(item => [item.name, item] as const))('%s: the same sheet and report lines as v1', async (_name, item) => {
-    const v1 = doomSheet('v1', item.setup);
-    const marked = v1.hope.on;
-    const faces = v1Faces(item, marked);
-    const potion = v1.inventory[0];
-    const v1Lines = runActionDetailed(v1, 'item:Doomsday Potion', potion.automation!, potion.automation!.actions![0], 'Doomsday Potion',
-      () => { const face = faces.shift(); if (face === undefined) throw new Error('v1 rolled more dice than the case lists'); return face; })!;
-    syncDeathState(v1);
-    expect(v1Lines.length).toBeGreaterThan(0);
-    const v2 = doomSheet('live', item.setup);
+    const v2 = doomSheet(item.setup);
     const { result, lines } = await v2Drink(v2, item);
-    expect(lines).toEqual(v1Lines);
-    const actor = result.state.actors[Object.keys(result.state.actors)[0]] as ActorSnapshot;
-    expect({ hp: actor.tracks.hp.marked, stress: actor.tracks.stress.marked, scars: actor.tracks.scars!.marked,
-      hope: actor.tracks.hope.current, slots: actor.tracks.hope.max, effects: actor.effects.map(effect => effect.key) })
-      .toEqual({ hp: v1.hp.on, stress: v1.stress.on, scars: v1.scars, hope: v1.hope.on, slots: v1.hope.slots,
-        effects: v1.effects.map(effect => effect.name) });
+    expect(lines.length).toBeGreaterThan(0);
+    expect({ lines, sheet: after(result) }).toMatchSnapshot();
     // v1 then uses up one potion (useConsumableUnit); the v2 run consumes it in the same commit.
     expect(result.operations.filter(op => op.type === 'consumeItem')).toHaveLength(1);
   });
 
   it('applies the Invincible effect v1 adds: doubled Proficiency and immunity to all damage until the end of the scene', async () => {
     const item = CASES[0];
-    const v2 = doomSheet('live', item.setup);
+    const v2 = doomSheet(item.setup);
     const { result } = await v2Drink(v2, item);
     const applied = result.operations.find(op => op.type === 'applyEffect')!;
     const effect = (applied as unknown as { effect: { name: string; duration: string; automation: Automation } }).effect;
@@ -353,15 +336,11 @@ describe('RD4 Life Ward (v1 lifeWard: the host\'s Life Ward branch of the featur
   });
 
   it('is blocked without 3 Hope, as v1\'s cost blocks it', async () => {
-    const v1 = wardCaster(false, 2);
-    const action = v1.loadout[0].automation!.actions![0] as ActionDef;
-    const v1Blocker = actionBlocker(v1, 'card:Life Ward', v1.loadout[0].automation!, action);
     const live = wardCaster(true, 2);
     const sources = sheetSources(live).sources;
     const source = v2Source(live, 'Life Ward');
     const { ruleBlocker } = await import('../automation-v2/surfaces');
-    expect(await ruleBlocker(sheetContext(live, { sources }), source, source.automation.rules.find(rule => rule.id === 'action-use')!)).toBe(v1Blocker);
-    expect(v1Blocker).toBe('Not enough Hope');
+    expect(await ruleBlocker(sheetContext(live, { sources }), source, source.automation.rules.find(rule => rule.id === 'action-use')!)).toBe('Not enough Hope');
   });
 });
 
@@ -410,17 +389,15 @@ describe('RD4 batches for the host (read by AutomationBatchRD4Test)', () => {
   it('pins the batches of the runtime, matching v1', async () => {
     const scenarios: unknown[] = [];
     for (const item of [CASES[0], CASES[1], CASES[4]]) {
-      const v1 = doomSheet('v1', item.setup);
-      const faces = v1Faces(item, v1.hope.on);
-      runActionDetailed(v1, 'item:Doomsday Potion', v1.inventory[0].automation!, v1.inventory[0].automation!.actions![0], 'Doomsday Potion', () => faces.shift()!);
-      syncDeathState(v1);
-      const c = doomSheet('live', item.setup);
+      const c = doomSheet(item.setup);
       const run = await v2Drink(c, item);
       const request = buildBatch(run.before, run.result, { actor: run.ctx.actor, actors: { [run.ctx.actor]: 'ACTOR' }, source: run.source,
         sources: run.sources, rule: run.rule.id });
+      // The expected sheet was v1's (task RD4); the pinned file keeps those values, which the v2 run must still reach.
+      const sheet = after(run.result);
       scenarios.push({ name: `Doomsday Potion: ${item.name}`, start: { ACTOR: start(c) }, request,
-        expected: { ACTOR: { hp: v1.hp.on, stress: v1.stress.on, scars: v1.scars, hope: v1.hope.on, hopeSlots: v1.hope.slots,
-          effects: v1.effects.map(effect => effect.name), qty: 1 } } });
+        expected: { ACTOR: { hp: sheet.hp, stress: sheet.stress, scars: sheet.scars, hope: sheet.hope, hopeSlots: sheet.slots,
+          effects: sheet.effects, qty: 1 } } });
     }
     const caster = wardCaster(true);
     const held = bare('Friend');

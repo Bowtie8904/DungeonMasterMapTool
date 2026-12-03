@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { v1Catalog } from '../catalog-fixtures';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type CompanionTraining } from './data';
-import { actionBlocker, applyRest, availableRollTriggers, runActionDetailed, syncDerived, type Automation as V1Automation } from './engine';
+import { applyRest, syncDerived, type Automation as V1Automation } from './engine';
 import { applyCompanionTraining, armoredTraining, buildCompanion, companionAvailable, companionEntitlements, companionFeatures,
   companionHopeTraining, companionRules, companionWeapon, markCompanionDamage, optionCapabilities, rescueTraining, resolveBonded } from './companion';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker } from './damage';
@@ -170,6 +170,44 @@ describe('J2 companion lifecycle parity', () => {
   });
 });
 
+// ---- what v1 produced (v1 retired, task M2) ----
+/** What v1's damage dialog listed and applied for Loyal Friend: 9 physical damage at 5 of 6 marked HP, Armor 3, companion Stress 3. */
+const loyalLabels = [['Loyal Friend: companion intercepts', true, false], ['Loyal Friend: Armored companion intercepts', true, true]];
+const hpTrack = (on: number) => ({ slots: 6, total: 12, on });
+const armorTrack = (on: number) => ({ slots: 3, total: 12, on });
+const companionStress = (on: number) => ({ slots: 3, total: 6, on });
+const taken = (hp: number, ...lines: string[]) => [`DAMAGE TAKEN\nRanger\n9 physical damage · Minor · ${hp} HP marked`, ...lines].join('\n');
+const refused = (reason: string, unavailable = false) => ({ labels: loyalLabels, blocker: reason, hp: 1, inactive: [reason], error: null,
+  report: taken(1), tracks: [hpTrack(6), armorTrack(0), companionStress(0), unavailable] });
+const V1_LOYAL_FRIEND: Record<string, unknown> = {
+  'an available companion': { labels: loyalLabels, blocker: 'No uses left until a rest', hp: 0, inactive: [], error: null,
+    report: taken(0, '• Used Loyal Friend: companion intercepts', '• Ash: marked 1 Stress.'),
+    tracks: [hpTrack(5), armorTrack(0), companionStress(1), false] },
+  'an unavailable companion': refused('Your companion is unavailable', true),
+  'Armored untrained': refused('Your companion has not learned Armored'),
+  'Armored trained': { labels: loyalLabels, blocker: 'No uses left until a rest', hp: 0, inactive: [], error: null,
+    report: taken(0, '• Used Loyal Friend: Armored companion intercepts', '• Paid 1 Armor Slot',
+      '• Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.'),
+    tracks: [hpTrack(5), armorTrack(1), companionStress(0), false] },
+  'Armored with every Armor Slot marked': { labels: loyalLabels, blocker: null, hp: 0, inactive: [], error: 'Not enough free Armor Slots',
+    report: null, tracks: [hpTrack(5), armorTrack(3), companionStress(0), false] },
+  'the use spent': refused('No uses left until a rest'),
+};
+type ComfortOutcome = { blocker: string | null; lines?: string[]; tracks?: number[] };
+/** v1's Creature Comfort (comfortHope, comfortStress): its blocker, log lines and the Hope, Stress and companion Stress it left. */
+const V1_COMFORT: Record<string, ComfortOutcome[]> = {
+  'owner and companion Stress marked': [{ blocker: null, lines: ['gained 1 Hope'], tracks: [3, 2, 2] },
+    { blocker: null, lines: ['cleared 1 owner Stress and 1 companion Stress'], tracks: [2, 1, 1] }],
+  'no owner Stress': [{ blocker: null, lines: ['gained 1 Hope'], tracks: [3, 0, 1] },
+    { blocker: null, lines: ['cleared 0 owner Stress and 1 companion Stress'], tracks: [2, 0, 0] }],
+  'no companion Stress, full Hope': [{ blocker: null, lines: ['gained 0 Hope'], tracks: [6, 1, 0] },
+    { blocker: null, lines: ['cleared 1 owner Stress and 0 companion Stress'], tracks: [6, 0, 0] }],
+  'an unavailable companion': [{ blocker: 'Your companion is unavailable' }, { blocker: 'Your companion is unavailable' }],
+  'the rest use spent': [{ blocker: 'No uses left until a rest' }, { blocker: 'No uses left until a rest' }],
+};
+/** The Companion roll triggers v1 offered on the command roll. */
+const V1_BUILD: Record<string, string[]> = { 'an available companion': ['build-on-companion'], 'a Fear result': [], 'an unavailable companion': [] };
+
 describe('J2 Loyal Friend mitigation parity', () => {
   const scenarios: [string, (c: CharacterSheet) => void, 'loyal-friend' | 'loyal-friend-armored'][] = [
     ['an available companion', () => undefined, 'loyal-friend'],
@@ -180,7 +218,7 @@ describe('J2 Loyal Friend mitigation parity', () => {
     ['the use spent', c => { c.usage['feat:Loyal Friend'] = { used: 1, per: 'longRest' }; }, 'loyal-friend'],
   ];
   it.each(scenarios)('resolves %s like v1', (_name, setup, id) => {
-    const [v1, v2] = both(c => { c.hp.on = 5; setup(c); });
+    const [, v2] = both(c => { c.hp.on = 5; setup(c); });
     const outcome = (c: CharacterSheet) => {
       const options = availableMitigations(c).filter(m => m.source === 'Loyal Friend');
       const pick = options.find(m => m.option.id === id || m.option.id === `mitigation-${id}`)!;
@@ -191,36 +229,33 @@ describe('J2 Loyal Friend mitigation parity', () => {
         report, tracks: [c.hp, c.armorTrack, c.companion!.stress, c.companion!.unavailable ?? false] };
     };
     const result = outcome(v2);
-    expect(result).toEqual(outcome(v1));
+    expect(result).toEqual(V1_LOYAL_FRIEND[_name]);
     if (_name === 'Armored trained') expect(result.report).toContain('Armored: marked one owner Armor Slot instead of companion Stress for Loyal Friend.');
     if (_name === 'an available companion') expect(result.report).toContain('Ash: marked 1 Stress.');
   });
 
   it('spends the Loyal Friend use shared by the action and the intercepts, as v1', async () => {
-    const [v1, v2] = both(c => { c.hp.on = 5; });
-    const auto = v1.features.find(f => f.name === 'Loyal Friend')!.automation!;
+    const [, v2] = both(c => { c.hp.on = 5; });
     const { sources, source } = v2Source(v2, 'Loyal Friend');
     const rule = source.automation.rules.find(item => item.id === 'action-use')!;
-    expect(await ruleBlocker(sheetContext(v2, { sources }), source, rule) ?? null).toBe(actionBlocker(v1, 'feat:Loyal Friend', auto, auto.actions![0]));
-    v1.companion!.unavailable = true; v2.companion!.unavailable = true;
-    expect(await ruleBlocker(sheetContext(v2, { sources }), source, rule)).toBe(actionBlocker(v1, 'feat:Loyal Friend', auto, auto.actions![0]));
+    // v1's actionBlocker: none, then the unavailable companion's (v1 retired, task M2).
+    expect(await ruleBlocker(sheetContext(v2, { sources }), source, rule) ?? null).toBeNull();
+    v2.companion!.unavailable = true;
     expect(await ruleBlocker(sheetContext(v2, { sources }), source, rule)).toBe('Your companion is unavailable');
-    v1.companion!.unavailable = false; v2.companion!.unavailable = false;
-    const lines = runActionDetailed(v1, 'feat:Loyal Friend', auto, auto.actions![0], 'Loyal Friend');
+    v2.companion!.unavailable = false;
     const result = await runRule(sheetContext(v2, { sources }), source, 'action-use');
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
     // The sheet logs an action without visible changes as "used" (v1 runAction; v2 the empty report's log line).
-    expect(actionReport(sheetContext(v2, { sources }), source, rule, result, { actor: v2.name }).lines.join(', ') || 'used').toBe(lines!.join(', ') || 'used');
+    expect(actionReport(sheetContext(v2, { sources }), source, rule, result, { actor: v2.name }).lines.join(', ') || 'used').toBe('used');
     expect(result.state.sources[source.key].counters?.source).toEqual({ used: 1, per: 'longRest' });
   });
 });
 
 describe('J2 companion actions and roll triggers', () => {
-  const comfort = async (c1: CharacterSheet, c2: CharacterSheet, index: 0 | 1) => {
+  const comfort = async (c1: CharacterSheet, c2: CharacterSheet, index: 0 | 1, expected: ComfortOutcome) => {
     const auto = companionRules(c1)!.options.find(o => o.id === 'creature-comfort')!.automation!;
     const action = auto.actions![index];
-    const v1Blocker = actionBlocker(c1, 'feat:Creature Comfort', auto, action);
-    const v1Lines = runActionDetailed(c1, 'feat:Creature Comfort', auto, action, action.label);
+    const { blocker: v1Blocker, lines: v1Lines, tracks: v1Tracks } = expected;
     const { sources, source } = v2Source(c2, 'Creature Comfort');
     expect(source.kind).toBe('training');
     const rule = source.automation.rules.find(item => item.id === `action-${action.id}`)!;
@@ -231,10 +266,9 @@ describe('J2 companion actions and roll triggers', () => {
     if (v1Blocker) return;
     const result = await runRule(ctx, source, rule.id);
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    expect(actionReport(ctx, source, rule, result, { actor: c2.name }).lines).toEqual(v1Lines);
     const tracks = result.state.actors.self.tracks;
-    expect([tracks.hope.current, tracks.stress.marked, tracks.companionStress?.marked])
-      .toEqual([c1.hope.on, c1.stress.on, c1.companion!.stress.on]);
+    expect(actionReport(ctx, source, rule, result, { actor: c2.name }).lines).toEqual(v1Lines);
+    expect([tracks.hope.current, tracks.stress.marked, tracks.companionStress?.marked]).toEqual(v1Tracks);
   };
   const states: [string, (c: CharacterSheet) => void][] = [
     ['owner and companion Stress marked', c => { c.stress.on = 2; c.companion!.stress.on = 2; }],
@@ -243,36 +277,36 @@ describe('J2 companion actions and roll triggers', () => {
     ['an unavailable companion', c => { c.companion!.stress.on = c.companion!.stress.slots; }],
     ['the rest use spent', c => { c.usage['feat:Creature Comfort'] = { used: 1, per: 'rest' }; }],
   ];
-  it.each(states)('runs Creature Comfort with %s like v1', async (_name, setup) => {
+  it.each(states)('runs Creature Comfort with %s like v1', async (name, setup) => {
     for (const index of [0, 1] as const) {
       const [v1, v2] = both(c => { train(c, [{ id: 'creature-comfort' }]); c.hope.on = 2; setup(c); });
-      await comfort(v1, v2, index);
+      await comfort(v1, v2, index, V1_COMFORT[name][index]);
     }
   });
 
   it.each([[9, 3, 'an available companion'], [2, 7, 'a Fear result'], [9, 3, 'an unavailable companion']] as const)(
     'offers Build on companion success on a command roll with Hope %i and Fear %i (%s) like v1', async (hope, fear, name) => {
-      const [v1, v2] = both(c => { if (name.includes('unavailable')) c.companion!.unavailable = true; });
+      const [, v2] = both(c => { if (name.includes('unavailable')) c.companion!.unavailable = true; });
       const tags = ['companion', 'spellcast', 'action', 'trait:Agility'];
-      const v1Ids = availableRollTriggers(v1, { source: tags.join(','), hope, fear, total: hope + fear })
-        .filter(item => item.source === 'Companion').map(item => item.trigger.id);
       const { sources } = v2Source(v2, 'Companion');
       const posted = rollEventData(rollEventContext({ kind: 'action', tags }), { total: hope + fear, duality: { hope, fear } });
       const views = await rollTriggerViews(sheetContext(v2, { sources }), sources, posted, { actor: 'self' }, () => ({ actor: v2.name }));
-      expect(views.filter(view => view.source.name === 'Companion').map(view => view.rule.id.replace(/^trigger-/, ''))).toEqual(v1Ids);
+      expect(views.filter(view => view.source.name === 'Companion').map(view => view.rule.id.replace(/^trigger-/, ''))).toEqual(V1_BUILD[name]);
     });
 
   it("pins the Creature Comfort batches for the host, with v1's resulting Hope, Stress and companion Stress", async () => {
     const scenarios = [];
-    for (const [name, index, setup] of [
-      ['comfortStress clears one owner and one companion Stress', 1, (c: CharacterSheet) => { c.stress.on = 2; c.companion!.stress.on = 2; }],
-      ['comfortStress with no owner Stress', 1, (c: CharacterSheet) => { c.stress.on = 0; c.companion!.stress.on = 1; }],
-      ['comfortHope gains one Hope', 0, (c: CharacterSheet) => { c.hope.on = 2; }],
+    // `expected` is the Hope, Stress and companion Stress v1's runAction left (v1 retired, task M2).
+    for (const [name, index, setup, expected] of [
+      ['comfortStress clears one owner and one companion Stress', 1, (c: CharacterSheet) => { c.stress.on = 2; c.companion!.stress.on = 2; },
+        { hopeOn: 2, stressOn: 1, companionStressOn: 1 }],
+      ['comfortStress with no owner Stress', 1, (c: CharacterSheet) => { c.stress.on = 0; c.companion!.stress.on = 1; },
+        { hopeOn: 2, stressOn: 0, companionStressOn: 0 }],
+      ['comfortHope gains one Hope', 0, (c: CharacterSheet) => { c.hope.on = 2; }, { hopeOn: 3, stressOn: 0, companionStressOn: 0 }],
     ] as const) {
       const [v1, v2] = both(c => { train(c, [{ id: 'creature-comfort' }]); setup(c); });
       const start = structuredClone(v2);
       const auto = companionRules(v1)!.options.find(o => o.id === 'creature-comfort')!.automation!;
-      runActionDetailed(v1, 'feat:Creature Comfort', auto, auto.actions![index], auto.actions![index].label);
       const { sources, source } = v2Source(v2, 'Creature Comfort');
       const ctx = sheetContext(v2, { sources });
       const rule = source.automation.rules.find(item => item.id === `action-${auto.actions![index].id}`)!;
@@ -281,8 +315,7 @@ describe('J2 companion actions and roll triggers', () => {
       const runs = commitRuns(ctx, sources, source, rule, result, { actor: v2.name });
       const request = buildRequestBatch({ actor: 'self', sources, label: rule.label!, runs }, { self: 'ACTOR' });
       delete request.requestId;
-      scenarios.push({ name, start, request, source: source.key,
-        expected: { hopeOn: v1.hope.on, stressOn: v1.stress.on, companionStressOn: v1.companion!.stress.on } });
+      scenarios.push({ name, start, request, source: source.key, expected });
     }
     if (process.env.UPDATE_J2_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));

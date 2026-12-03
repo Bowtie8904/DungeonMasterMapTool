@@ -1,6 +1,7 @@
 // O1: v2 passive modifier operations fold into derived sheet values with v1 parity.
-// Each scenario builds a v1-only sheet, then the same sheet with every subset of sources converted to v2 through
-// convert-v1.ts, and compares every derived value and breakdown (including conditional and effect-gated modifiers).
+// Each scenario builds a v1-authored sheet with every source converted to v2 through convert-v1.ts, and compares every
+// derived value and breakdown (including conditional and effect-gated modifiers) against a snapshot of the values the
+// v1-only sheet produced (the v1 engine and the v1/v2 mixes are retired, task M2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { convertV1Automation } from '../automation-v2/convert-v1';
 import { passiveStatValues, sheetActor } from '../automation-v2/dispatch';
@@ -9,7 +10,7 @@ import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, TRAIT_ORDER, type CharacterSheet, type DomainCard, type TraitName } from './data';
 import {
-  derivedStat, derivedStats, deathrunProficiency, setGmFear, statBreakdown, statProblems, statSources, syncDerived,
+  derivedStat, derivedStats, setGmFear, statBreakdown, statProblems, statSources, syncDerived,
   traitContributions, traitTotal, withDerivedValues, type ActiveEffect, type Automation,
 } from './engine';
 import { setDisabledCopycatSources } from './copycat';
@@ -34,6 +35,7 @@ const SOURCES: SourceRef[] = [
   { id: 'carried', category: 'weapons', row: c => c.carriedWeapons[0] },
   { id: 'formula', category: 'classes', row: c => c.features[1] },
   { id: 'effect', category: 'classes', row: c => c.effects.find(e => e.name === 'Rage'), effect: true },
+  { id: 'ward', category: 'classes', row: c => c.effects.find(e => e.name === 'Ward'), effect: true },
 ];
 
 function card(name: string, domain: string, automation?: Automation): DomainCard {
@@ -125,7 +127,6 @@ function derivedView(c: CharacterSheet) {
     traitContributions: Object.fromEntries(TRAIT_ORDER.map(name => [name, traitContributions(c, name)])),
     proficiency: statSources(c, 'proficiency'),
     loadoutMax: statSources(c, 'loadoutMax'),
-    deathrun: deathrunProficiency(c, 1),
     actorStats: sheetActor(c, 'self').stats,
     problems: statProblems(c, 'evasion', 'armorScore', 'thresholds', 'majorThreshold', 'severeThreshold', 'proficiency',
       'loadoutMax', 'traits', ...TRAIT_ORDER.map(name => `trait.${name}`)),
@@ -139,26 +140,18 @@ const SCENARIOS: Scenario[] = [
   { hope: 2, hpMarked: 1, stressMarked: 1, armorMarked: 5, rage: false, blades: 2, armor: true, fear: 3 },
 ];
 
-const SUBSETS: ReadonlyArray<readonly string[]> = [
-  SOURCES.map(ref => ref.id),
-  ...SOURCES.map(ref => [ref.id]),
-  SOURCES.filter((_, i) => i % 2 === 0).map(ref => ref.id),
-  SOURCES.filter((_, i) => i % 2 === 1).map(ref => ref.id),
-];
+const ALL = new Set(SOURCES.map(ref => ref.id));
 
 describe('O1 v2 passive modifiers in derived values', () => {
-  it.each(SCENARIOS.map((scenario, i) => ({ i, scenario })))('matches the v1-only sheet for every v1/v2 mix (scenario $i)', ({ scenario }) => {
-    const expected = derivedView(withV2(v1Sheet(scenario), new Set()));
-    expect(expected.problems).toEqual([]);
-    for (const subset of SUBSETS) {
-      const c = withV2(v1Sheet(scenario), new Set(subset));
-      expect(derivedView(c), `v2 sources: ${subset.join(', ')}`).toEqual(expected);
-    }
+  it.each(SCENARIOS.map((scenario, i) => ({ i, scenario })))('matches the v1-only sheet (scenario $i)', ({ scenario }) => {
+    const view = derivedView(withV2(v1Sheet(scenario), ALL));
+    expect(view.problems).toEqual([]);
+    expect(view).toMatchSnapshot();
   });
 
   it('includes conditional, effect-gated and cross-stat modifiers in the compared values', () => {
-    const off = derivedView(withV2(v1Sheet(SCENARIOS[0]), new Set(SOURCES.map(ref => ref.id))));
-    const on = derivedView(withV2(v1Sheet(SCENARIOS[1]), new Set(SOURCES.map(ref => ref.id))));
+    const off = derivedView(withV2(v1Sheet(SCENARIOS[0]), ALL));
+    const on = derivedView(withV2(v1Sheet(SCENARIOS[1]), ALL));
     // Rage (effect-gated proficiency), Blade count (loadout gate), Hope (hopeMin) and armorFull all switch on.
     expect(on.derived.proficiency - off.derived.proficiency).toBe(1);
     expect(on.derived.loadoutMax - off.derived.loadoutMax).toBe(1);
@@ -177,9 +170,9 @@ describe('O1 v2 passive modifiers in derived values', () => {
 
   it('matches the rendered traits, Evasion, thresholds and breakdown tooltips', async () => {
     const rendered: string[][] = [];
-    for (const subset of [[], SOURCES.map(ref => ref.id)]) {
+    for (const subset of [ALL]) {
       installFakeDom();
-      const c = withV2(v1Sheet(SCENARIOS[1]), new Set(subset));
+      const c = withV2(v1Sheet(SCENARIOS[1]), subset);
       c.mancer = { done: true };
       const root = renderSheetView({ character: c, bus: new SheetBus(), onRoll: () => true, onLog: () => {} }) as unknown as FakeElement;
       const tips: string[] = [];
@@ -189,7 +182,7 @@ describe('O1 v2 passive modifiers in derived values', () => {
       }
       rendered.push([...root.querySelectorAll('div.trait').map(tile => tile.text()), root.querySelector('section.vitals')!.text(), ...tips]);
     }
-    expect(rendered[1]).toEqual(rendered[0]);
+    expect(rendered[0]).toMatchSnapshot();
     expect(rendered[0].some(text => text.includes('Rapier - Quick'))).toBe(true);
   });
 });
@@ -202,15 +195,12 @@ function v2Feature(c: CharacterSheet, name: string, rules: Rule[]): V2Automation
 
 describe('O1 v2 passive grants and failures', () => {
   it('folds source-lifetime HP/Stress grants into capacity like v1 hpSlots/stressSlots modifiers and reverses them', () => {
-    const run = (version: 1 | 2, hope: number) => {
+    const run = (hope: number) => {
       const c = emptyCharacter('Capacity');
       c.hp = { slots: 6, total: 12, on: 2 };
       c.stress = { slots: 6, total: 12, on: 0 };
       c.hope.on = hope;
-      if (version === 1)
-        c.effects.push({ id: 'vigor', name: 'Vigor', kind: 'buff', until: 'manual', modifiers: [{ stat: 'hpSlots', value: 2 },
-          { stat: 'stressSlots', value: 1, hopeMin: 3 }] } as ActiveEffect);
-      else v2Feature(c, 'Vigor', [
+      v2Feature(c, 'Vigor', [
         { id: 'hp', trigger: { type: 'passive' }, steps: [{ type: 'grant', stat: 'hp', amount: 2, lifetime: 'source' }] },
         { id: 'stress', trigger: { type: 'passive' }, condition: { expr: 'actor.tracks.hope.current >= 3' },
           steps: [{ type: 'grant', stat: 'stress', amount: 1, lifetime: 'source' }] },
@@ -218,13 +208,13 @@ describe('O1 v2 passive grants and failures', () => {
       expect(syncAutomationState(c)).toBeUndefined();
       syncDerived(c);
       const applied = { hp: c.hp.slots, stress: c.stress.slots, capacity: structuredClone(c.capacityApplied) };
-      if (version === 1) c.effects = []; else c.features = [];
+      c.features = [];
       syncDerived(c);
       return { applied, removed: { hp: c.hp.slots, stress: c.stress.slots, capacity: c.capacityApplied } };
     };
-    for (const hope of [1, 4]) expect(run(2, hope)).toEqual(run(1, hope));
-    expect(run(2, 4).applied).toEqual({ hp: 8, stress: 7, capacity: { hp: 2, stress: 1 } });
-    expect(run(2, 4).removed).toEqual({ hp: 6, stress: 6, capacity: undefined });
+    // The values v1's hpSlots/stressSlots (hopeMin 3) effect modifiers produced.
+    expect(run(1)).toEqual({ applied: { hp: 8, stress: 6, capacity: { hp: 2, stress: 0 } }, removed: { hp: 6, stress: 6, capacity: undefined } });
+    expect(run(4)).toEqual({ applied: { hp: 8, stress: 7, capacity: { hp: 2, stress: 1 } }, removed: { hp: 6, stress: 6, capacity: undefined } });
   });
 
   it('folds stat grants, Armor slot grants, branches, loops and template-free locals', () => {
@@ -399,11 +389,11 @@ describe('O1 review: cycles, whole numbers, caching and other sources', () => {
   });
 
   it('folds v2 companion training and effect features, honoring the disabled source actor gate', () => {
-    const run = (version: 1 | 2, disabled: boolean) => {
+    const run = (disabled: boolean) => {
       const c = emptyCharacter('Ranger');
       c.evasion = 8;
       const auto = { modifiers: [{ stat: 'evasion', value: 2 }] } as Automation;
-      const make = (path: string) => version === 1 ? structuredClone(auto) : convertV1Automation(auto, 'classes', path) as unknown as Automation;
+      const make = (path: string) => convertV1Automation(auto, 'classes', path) as unknown as Automation;
       c.features = [{ source: 'Class', name: 'Companion', text: '', automation: { companion: { evasion: 10, stress: 2, maxStress: 6,
         damage: 'd6', range: 'Melee', dice: [], ranges: [],
         options: [{ id: 'swift', name: 'Swift', text: '', max: 1, automation: make('/t') }] } } as unknown as Automation }];
@@ -414,9 +404,10 @@ describe('O1 review: cycles, whole numbers, caching and other sources', () => {
       expect(syncAutomationState(c)).toBeUndefined();
       return { evasion: derivedStats(c).evasion, rows: statBreakdown(c).evasion, problems: statProblems(c, 'evasion') };
     };
-    for (const disabled of [false, true]) expect(run(2, disabled)).toEqual(run(1, disabled));
-    expect(run(2, false).evasion).toBe(12);
-    expect(run(2, true).rows).toEqual([{ label: 'Base', value: 8 }, { label: 'Swift', value: 2 }]);
+    // The values the v1 modifiers produced.
+    expect(run(false)).toEqual({ evasion: 12, rows: [{ label: 'Base', value: 8 }, { label: 'Swift', value: 2 }, { label: 'Thick Fur', value: 2 }],
+      problems: [] });
+    expect(run(true)).toEqual({ evasion: 10, rows: [{ label: 'Base', value: 8 }, { label: 'Swift', value: 2 }], problems: [] });
   });
 
   it('ignores a passive Hope grant, as documented: v1 has no Hope maximum modifier', () => {

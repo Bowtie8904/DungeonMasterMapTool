@@ -3,13 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
 import type { CharacterSheet, CompanionTraining, LevelUpRecord } from './data';
-import { actionBlocker, applyRest, availableRollOptions, availableRollTriggers, damageExpression, derivedStats, rollBonus, runActionDetailed, syncDerived } from './engine';
+import { applyRest, damageExpression, derivedStats, rollBonus, syncDerived } from './engine';
 import { applyCompanionTraining, buildCompanion, companionAvailable, companionEntitlements, companionRules, companionTrainingProblems, companionWeapon, markCompanionDamage, resolveBonded } from './companion';
 import { applyLevelUp, buildCharacter, companionLevelUpCount, companionLevelUpProblems, creationProblems, emptyChoices, type RulesData } from './rules';
-import { applyDamage, availableMitigations, computeDamage } from './damage';
+import { applyDamage, computeDamage } from './damage';
 import { resolveRest } from './rest';
 import { updateCharacterAutomation } from './persist';
-import { criticalMeleeBonus } from './brawler';
 import { rollSourceFor } from './roll-source';
 
 const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
@@ -115,22 +114,12 @@ describe('Beastbound Ranger companions', () => {
     c.features = []; syncDerived(c);
     expect(c.hope.total).toBe(6);
   });
-  it('uses owner Spellcast and Proficiency, Focus and other attack benefits for companion rolls', () => {
+  it('uses owner Spellcast and Proficiency for companion rolls', () => {
     const c = ranger(); c.proficiency.on = 3;
     const weapon = companionWeapon(c)!;
     expect(weapon.trait).toBe('Agility');
     expect(damageExpression(weapon.damage, derivedStats(c).proficiency, rollBonus(c, ['damage'], weapon))).toBe('3d6');
-    expect(availableRollOptions(c, ['action', 'attack', 'companion'], weapon).some(o => o.option.id === 'rangers-focus')).toBe(true);
-    c.effects.push({ id: 'focus', name: 'Ranger’s Focus', kind: 'buff' });
-    expect(availableRollTriggers(c, { source: 'companion,attack,spellcast,action', hope: 9, fear: 3, total: 14, weapon: weapon.name })
-      .map(t => t.trigger.id)).toContain('reroll');
-    expect(availableRollTriggers(c, { source: 'companion,spellcast,action', hope: 9, fear: 3, total: 14 })
-      .map(t => t.trigger.id)).toContain('build-on-companion');
-    expect(availableRollTriggers(c, { source: 'companion,spellcast,action', hope: 2, fear: 3, total: 5 })
-      .map(t => t.trigger.id)).not.toContain('build-on-companion');
     expect(rollSourceFor(c, `weapon:${weapon.name}`)?.source).toContain('Companion');
-    c.features.push({ name: 'Critical melee', source: 'Multiclass', text: '', automation: { criticalMelee: { hope: 1, stress: 1, proficiency: 1 } } });
-    expect(criticalMeleeBonus(c, weapon.name, true).proficiency).toBe(1);
   });
   it('marks one Stress per damage, offers Armored and locks out a full-stress companion until a long rest', () => {
     const c = ranger();
@@ -143,14 +132,6 @@ describe('Beastbound Ranger companions', () => {
     expect(() => markCompanionDamage(c)).toThrow('unavailable');
     applyRest(c, 'short'); expect(companionAvailable(c)).toBe(false);
     applyRest(c, 'long'); expect(companionAvailable(c)).toBe(true); expect(c.companion!.stress.on).toBe(5);
-  });
-  it('shares Creature Comfort uses and clears each participant independently', () => {
-    const c = ranger(); train(c, [{ id: 'creature-comfort' }]); c.stress.on = 0; c.companion!.stress.on = 2;
-    const auto = companionRules(c)!.options.find(o => o.id === 'creature-comfort')!.automation!;
-    expect(runActionDetailed(c, 'feat:Creature Comfort', auto, auto.actions![1], 'Comfort')).toEqual(['cleared 0 owner Stress and 1 companion Stress']);
-    expect(actionBlocker(c, 'feat:Creature Comfort', auto, auto.actions![0])).toContain('rest');
-    applyRest(c, 'short');
-    expect(runActionDetailed(c, 'feat:Creature Comfort', auto, auto.actions![0], 'Comfort')).toEqual(['gained 1 Hope']);
   });
   it('clears companion Stress with owner downtime recovery and returns before long-rest moves', () => {
     const c = ranger(); c.stress.on = 3; c.companion!.stress.on = 2;
@@ -185,22 +166,6 @@ describe('Beastbound Ranger companions', () => {
     const c = ranger();
     expect(companionTrainingProblems(companionRules(c)!, c.companion!, new Array(2), 2)).toHaveLength(2);
   });
-  it('Loyal Friend redirects last-HP damage and shares its long-rest use with the other direction', () => {
-    const c = ranger(); c.hp.on = 5;
-    const loyal = catalog.entries.find(e => e.id === 'ranger-beastbound-mastery')!.features!.find(f => f.name === 'Loyal Friend')!;
-    c.features.push({ ...structuredClone(loyal), source: 'Subclass mastery - Beastbound' });
-    const options = availableMitigations(c), option = options.find(o => o.option.companionIntercept)!;
-    const input = { damage: 10, type: 'physical' as const, armor: false, selected: new Set([option.id]) };
-    const r = computeDamage(c, options, input);
-    expect(r.hp).toBe(0);
-    expect(applyDamage(c, r, 'physical')).toContain('marked 1 Stress');
-    expect(c.hp.on).toBe(5); expect(c.companion!.stress.on).toBe(1);
-    expect(actionBlocker(c, 'feat:Loyal Friend', loyal.automation!, loyal.automation!.actions![0])).not.toBeNull();
-    applyRest(c, 'long'); c.companion!.stress.on = 2;
-    expect(actionBlocker(c, 'feat:Loyal Friend', loyal.automation!, loyal.automation!.actions![0])).toBeNull();
-    runActionDetailed(c, 'feat:Loyal Friend', loyal.automation!, loyal.automation!.actions![0], 'Loyal Friend');
-    expect(computeDamage(c, options, input).hp).toBeGreaterThan(0);
-  });
   it('refreshes old multiclass foundation metadata without resetting companion state or spent uses', () => {
     const c = ranger(); c.className = 'Warrior';
     c.features[2].source = 'Multiclass Ranger - Beastbound foundation';
@@ -222,42 +187,5 @@ describe('Beastbound Ranger companions', () => {
     c.effects.push({ id: 'old-bond', name: 'Battle-Bonded (one attack)', kind: 'buff', modifiers: [{ stat: 'evasion', value: 2 }] });
     updateCharacterAutomation(c, [catalog]);
     expect(c.effects).toHaveLength(0);
-  });
-  it('announces Loyal Friend and spends its use without changing either damage track', () => {
-    const c = ranger();
-    const auto = catalog.entries.find(e => e.id === 'ranger-beastbound-mastery')!.features!.find(f => f.name === 'Loyal Friend')!.automation!;
-    expect(auto.actions![0].confirm).toBeUndefined();
-    const tracks = JSON.stringify([c.hp, c.companion!.stress, c.armorTrack]);
-    expect(runActionDetailed(c, 'feat:Loyal Friend', auto, auto.actions![0], 'Loyal Friend')).toEqual([]);
-    expect(JSON.stringify([c.hp, c.companion!.stress, c.armorTrack])).toBe(tracks);
-    expect(actionBlocker(c, 'feat:Loyal Friend', auto, auto.actions![0])).not.toBeNull();
-  });
-  it('offers Hold Them Off only for damage rolls with a three-Hope cost', () => {
-    const c = ranger();
-    expect(availableRollOptions(c, ['attack']).some(o => o.option.label === 'Hold Them Off')).toBe(false);
-    const option = availableRollOptions(c, ['damage']).find(o => o.option.label === 'Hold Them Off')!;
-    expect(option.option.cost).toEqual({ hope: 3 });
-    const auto = c.features.find(f => f.name === 'Hold Them Off')!.automation!;
-    expect(auto.actions![0].cost).toEqual({ hope: 3 });
-  });
-  it('allows Armored protection for Loyal Friend without marking companion Stress or double-spending the interception', () => {
-    const c = ranger(); c.hp.on = 5; c.armorTrack.slots = 2;
-    const loyal = catalog.entries.find(e => e.id === 'ranger-beastbound-mastery')!.features!.find(f => f.name === 'Loyal Friend')!;
-    c.features.push({ ...structuredClone(loyal), source: 'Subclass mastery - Beastbound' });
-    let options = availableMitigations(c);
-    const armored = options.find(m => m.option.companionArmored)!;
-    const input = { damage: 10, type: 'physical' as const, armor: false, selected: new Set([armored.id]) };
-    expect(computeDamage(c, options, input).inactive[armored.id]).toContain('Armored');
-    train(c, [{ id: 'armored' }]); options = availableMitigations(c);
-    let r = computeDamage(c, options, input);
-    expect(applyDamage(c, r, 'physical')).toContain('Armored');
-    expect(c.companion!.stress.on).toBe(0); expect(c.armorTrack.on).toBe(1); expect(c.hp.on).toBe(5);
-    applyRest(c, 'long');
-    r = computeDamage(c, options, { ...input, selected: new Set(options.filter(m => m.option.companionIntercept).map(m => m.id)) });
-    expect(r.error).toContain('not enough uses');
-    r = computeDamage(c, options, input);
-    c.companion!.unavailable = true;
-    expect(applyDamage(c, r, 'physical')).toBeNull();
-    expect(c.armorTrack.on).toBe(1); expect(c.hp.on).toBe(5);
   });
 });

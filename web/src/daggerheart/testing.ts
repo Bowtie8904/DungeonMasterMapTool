@@ -1,6 +1,6 @@
 import { CharacterSheet, TestingBuild, TestingStage } from './data';
 import { cardFrom, CompendiumEntry } from './compendium';
-import { resourceDefinitions, syncDerived } from './engine';
+import { syncDerived } from './engine';
 import { martialStances, setKnownStances } from './brawler';
 import { creationGrant } from './creation-declarations';
 import { syncBackgroundDetails } from './background';
@@ -138,8 +138,8 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   c.mancer = { done: true };
   c.testingBuild = b;
   syncBackgroundDetails(d.classes, c);
-  const resources = new Set(resourceDefinitions(c).map((r) => r.id));
-  for (const id of Object.keys(c.resources ?? {})) if (!resources.has(id)) delete c.resources![id];
+  // A new build starts its shared pools at their initial values (syncDerived stores them).
+  c.resources = {};
   syncAutomationState(c);
   syncDerived(c);
 }

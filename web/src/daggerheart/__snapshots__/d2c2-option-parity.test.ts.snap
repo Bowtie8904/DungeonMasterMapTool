@@ -1,0 +1,1597 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`D2-c2 allResourceDice > adds the pool to the weapon damage with its own breakdown line 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+3d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+3d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+3d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +3d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > composes with Proficiency dice and magic 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "3d8+2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 3)",
+        "3d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+          {
+            "impact": "+1 die",
+            "label": "Attack-linked Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+2d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "3d8+2d8",
+    "label": "Sword damage (magic)",
+    "source": "damage,magicdamage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > composes with a cost 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8+2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+2d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8 (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > composes with a flat bonus 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+2+2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "2+2d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+2+2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s (+2) +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > composes with a trait value 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+3+2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "3+2d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+3+2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > composes with doubling 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "(2d8+2d8)*2",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "(2d8)*2",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+          {
+            "impact": "Double the rolled damage total",
+            "label": "Ward - Sigil: roll ALL d8s",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "(0+2d8)*2",
+        [
+          {
+            "impact": "Double the rolled damage total",
+            "label": "Ward - Sigil: roll ALL d8s",
+          },
+        ],
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "(2d8+2d8)*2",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > keeps a critical hit like v1 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+2d8+32",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+2d8",
+        undefined,
+      ],
+      [
+        "Critical hit (maximum dice)",
+        "32",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+2d8+32",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > rolls and empties a pool of 1 dice 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+1d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+1d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+1d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +1d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > rolls and empties a pool of 3 dice 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+3d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+3d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+3d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +3d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > rolls and empties a pool of 7 dice 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8+7d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+7d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8+7d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +7d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 allResourceDice > works on an attack too, where the dice join the bonus 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "Modifier +3; extra dice 2d8",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Sigil: roll ALL d8s",
+        "0+2d8",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3+2d8",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Sigil: roll ALL d8s +2d8",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > allows either of two Combo options on its own 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+    [
+      "Ward - Flow State: Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > allows either of two Combo options on its own 2`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Flow State: Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+    [
+      "Ward - Flow State: Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > blocks two Combo Strike costs together like v1 1`] = `
+{
+  "blocker": "Choose only one Combo Strike cost",
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8",
+  "request": undefined,
+  "sent": 0,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+    [
+      "Ward - Flow State: Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > carries the half-Proficiency weapon damage options the host re-checks 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Fists damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "2d8",
+    "label": "Fists damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > composes with doubling, magic damage and Proficiency dice 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "(3d8)*2",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 3)",
+        "(3d8)*2",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+          {
+            "impact": "+1 die",
+            "label": "Attack-linked Proficiency",
+          },
+          {
+            "impact": "Double the rolled damage total",
+            "label": "Ward - Combo Strike",
+          },
+        ],
+      ],
+      [
+        "Ward - Combo Strike",
+        "(0)*2",
+        [
+          {
+            "impact": "Double the rolled damage total",
+            "label": "Ward - Combo Strike",
+          },
+        ],
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "(3d8)*2",
+    "label": "Sword damage (magic)",
+    "source": "damage,magicdamage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > is ignored on an attack, like v1 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:stress",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > needs a host that rolls Combo Strike (supported: false) 1`] = `
+{
+  "blocker": "Update the host to roll Combo Strike or Exacting damage.",
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8",
+  "request": undefined,
+  "sent": 0,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > needs a host that rolls Combo Strike (supported: true) 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 combo > offers the option on Melee weapons only 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Bow damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8",
+    "label": "Bow damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [],
+}
+`;
+
+exports[`D2-c2 combo > sends the Combo die with the damage and pays its cost 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Combo Strike",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": {
+      "comboDie": 4,
+    },
+    "expression": "2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Combo Strike (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 hopeDice on roll options and triggers is a no-op, as in v1 > plays an option with hopeDice exactly like one without it 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Bonus",
+        "2",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+5",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:o",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Bonus (+2) (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 hopeDice on roll options and triggers is a no-op, as in v1 > plays an option with hopeDice exactly like one without it 2`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +5",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Bonus",
+        "2",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+5",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:o",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Bonus (+2) (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > carries an explicit multiplier on the attack to its damage dialog 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:9",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > carries another trait on the attack to its damage dialog 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:0",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > carries nothing unless the option is ticked 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 0,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > carries the default multiplier of two on the attack to its damage dialog 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:6",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > carries two options added together on the attack to its damage dialog 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 2,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward - Rage Again",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,option:card:Ward:rage2,linkedDamage:9",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+    [
+      "Ward - Rage Again (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > composes with Proficiency, a damage die and a quantity on the same attack 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 2,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward - Devastating",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,option:card:Ward:big,proficiency:3,damageDie:20,linkedDamage:6",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress per use)Uses",
+      false,
+      "",
+    ],
+    [
+      "Ward - Devastating",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > is ignored on a damage roll like v1 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "2d8",
+  "request": {
+    "contributions": [
+      [
+        "Sword damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d8",
+    "label": "Sword damage",
+    "source": "damage",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > keeps an attack tag of zero or a negative trait, as v1 does 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +0",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:0",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > keeps an attack tag of zero or a negative trait, as v1 does 2`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier -2",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "-2",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12-2",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:-4",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress)",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > scales the multiplier by the chosen quantity: one use 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 1,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:6",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress per use)Rage Up uses",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > scales the multiplier by the chosen quantity: three uses 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 3,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:18",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress per use)Rage Up uses",
+      false,
+      "",
+    ],
+  ],
+}
+`;
+
+exports[`D2-c2 linkedDamageTrait and linkedDamageMultiplier > scales the multiplier by the chosen quantity: two uses 1`] = `
+{
+  "blocker": undefined,
+  "net": {
+    "pool": 0,
+    "stress": 2,
+  },
+  "preview": "Modifier +3",
+  "request": {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Strength trait",
+        "3",
+        undefined,
+      ],
+      [
+        "Ward - Rage Up",
+        "0",
+        undefined,
+      ],
+    ],
+    "damageRules": undefined,
+    "expression": "2d12+3",
+    "label": "Attack - Sword (Strength)",
+    "source": "action,attack,trait:Strength,option:card:Ward:rage,linkedDamage:12",
+    "weaponDamage": undefined,
+  },
+  "sent": 1,
+  "states": [
+    [
+      "Ward - Rage Up (1 Stress per use)Rage Up uses",
+      false,
+      "",
+    ],
+  ],
+}
+`;

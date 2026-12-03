@@ -1,21 +1,29 @@
 // Task L2c: entry-level mitigation of automation v2 sources. An effect's own mitigation options (EffectDef.mitigation, with the
 // options that keep the effect, preserveEffect and preserveAfterIncomingDamage), a loadout card's damage rewards
-// (conditionalDamageRewards) and its unarmored base (unarmoredBase) are resolved through v1's real code with the archived v1
-// entries and through the converted live entries, over randomized damage, sheets and selections: the dialog's options, the
-// arithmetic, blockers, costs, the kept and ended effects, Hope, Armor Slots, derived stats and the report must match. The host
-// half is MitigationRulesTest and OnlineSessionServerTest (live v2 sheets).
+// (conditionalDamageRewards) and its unarmored base (unarmoredBase) are resolved through the converted live entries over randomized
+// damage, sheets and selections. v1's code is retired (task M2): what v1 resolved with the archived v1 entries (the dialog's
+// options, the arithmetic, blockers, costs, the kept and ended effects, Hope, Armor Slots, derived stats and the report) is pinned
+// as a digest of that trace, recorded on the last v1 engine (it equalled the live entries' trace there). The host half is
+// MitigationRulesTest and OnlineSessionServerTest (live v2 sheets).
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
-import { convertV1Automation, convertV1DmEffect } from '../automation-v2/convert-v1';
+import { convertV1Automation, convertV1DmEffect, convertV1EffectInstance } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Category, Effect } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet, type TraitName } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
-import { addEffect, derivedStats, statBreakdown, syncResources, type Automation, type EffectDef } from './engine';
+import { derivedStats, statBreakdown, syncResources, type Automation, type EffectDef } from './engine';
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[]; spells?: Holder[] };
+
+/** A digest of everything a resolution showed and applied, comparable with the trace v1 recorded. */
+const digest = (trace: unknown[]) => createHash('sha1').update(JSON.stringify(trace)).digest('hex');
+
+/** A v1 effect instance as the data migration converts it. */
+const migrated = (instance: Record<string, unknown>) => convertV1EffectInstance(instance) as unknown as CharacterSheet['effects'][number];
 
 function random(seed: number) {
   let state = seed >>> 0;
@@ -121,53 +129,53 @@ const listing = (c: CharacterSheet) => availableMitigations(c).map(m => [m.sourc
   !!m.option.defaultOn, m.option.description]);
 
 /**
- * Resolves the same damage on a sheet holding the v1 effect and one holding its converted v2 instance, several hits in a row (so
- * kept, preserved and ended effects carry over), and compares everything the player sees and the sheet keeps.
+ * Resolves damage on a sheet holding the converted v2 instance, several hits in a row (so kept, preserved and ended effects carry
+ * over); returns the applied count and the digest of everything the player sees and the sheet keeps.
  */
-function compareHeld(pair: HeldPair, seed: number, runs: number): number {
+function resolveHeld(pair: HeldPair, seed: number, runs: number): { applied: number; digest: string } {
+  const trace: unknown[] = [];
   let applied = 0;
   for (let run = 0; run < runs; run++) {
-    const sheets = [1, 2].map(version => {
-      const next = random(seed * 1000 + run);
-      const c = baseSheet(next);
-      // A held v1 channel effect (its group gives the channel tags, task I7).
-      for (const [i, name] of pair.held.entries())
-        c.effects.push({ id: `held-${i}`, name, kind: 'buff', until: 'manual', modifiers: [],
-          ...name.startsWith('Channeling: ') && { group: 'channel' } } as never);
-      if (version === 1) addEffect(c, structuredClone(pair.v1), pair.entry);
-      else c.effects.push(v2Instance(pair.v2, pair.entry, `held-v2-${run}`));
-      expect(syncAutomationState(c)).toBeUndefined();
-      syncResources(c);
-      return c;
-    });
-    const [c1, c2] = sheets;
+    const c = baseSheet(random(seed * 1000 + run));
+    // A held v2 channel effect (its stored tags name the channel, task I7).
+    for (const [i, name] of pair.held.entries())
+      c.effects.push({ ...migrated({ id: `held-${i}`, name, kind: 'buff', until: 'manual', modifiers: [] }),
+        ...name.startsWith('Channeling: ') && { group: 'channel', tags: ['channel', `channel:${name.replace('Channeling: ', '')}`] } } as never);
+    c.effects.push(v2Instance(pair.v2, pair.entry, `held-v2-${run}`));
+    expect(syncAutomationState(c)).toBeUndefined();
+    syncResources(c);
     const next = random(seed * 7919 + run);
     for (let attempt = 0; attempt < 4; attempt++) {
-      const o1 = availableMitigations(c1), o2 = availableMitigations(c2);
-      expect(listing(c2), `${pair.name} options`).toEqual(listing(c1));
-      expect(o2.every(m => !m.v2?.problem), `${pair.name}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
+      const options = availableMitigations(c);
+      trace.push(listing(c));
+      expect(options.every(m => !m.v2?.problem), `${pair.name}: ${options.map(m => m.v2?.problem).join('; ')}`).toBe(true);
       const type = next(2) ? 'magic' as const : 'physical' as const;
-      const picks = o1.map(() => next(3) > 0);
+      const picks = options.map(() => next(3) > 0);
       const base = { damage: next(31), type, armor: next(2) === 1, armorCount: 1 + next(4) };
-      const i1: DamageInput = { ...base, selected: new Set(o1.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
-      const i2: DamageInput = { ...base, selected: new Set(o2.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
-      for (const [i, m] of o1.entries())
-        expect(mitigationBlocker(c2, o2[i], type, base.damage), `${pair.name} ${m.option.id} blocker`).toBe(mitigationBlocker(c1, m, type, base.damage));
-      const roll = seed * 31 + run * 7 + attempt;
-      const d1 = dice(roll), d2 = dice(roll);
-      const r1 = computeDamage(c1, o1, i1, d1), r2 = computeDamage(c2, o2, i2, d2);
-      expect(normalized(r2, o2.map(m => m.id)), `${pair.name} run ${run}/${attempt} ${JSON.stringify(base)}`)
-        .toEqual(normalized(r1, o1.map(m => m.id)));
-      if (r1.error || base.damage <= 0) continue;
-      const s1 = applyDamage(c1, r1, type, d1), s2 = applyDamage(c2, r2, type, d2);
-      expect(s2, `${pair.name} report`).toBe(s1);
-      expect(state(c2), `${pair.name} sheet`).toEqual(state(c1));
-      expect(sheetSources(c2).problems, `${pair.name} sources`).toEqual([]);
+      const input: DamageInput = { ...base, selected: new Set(options.filter((_, i) => picks[i]).map(m => m.id)), rolls: {} };
+      trace.push(options.map(m => mitigationBlocker(c, m, type, base.damage)));
+      const d = dice(seed * 31 + run * 7 + attempt);
+      const r = computeDamage(c, options, input, d);
+      trace.push(normalized(r, options.map(m => m.id)));
+      if (r.error || base.damage <= 0) continue;
+      trace.push(applyDamage(c, r, type, d), state(c));
+      expect(sheetSources(c).problems, `${pair.name} sources`).toEqual([]);
       applied++;
     }
   }
-  return applied;
+  return { applied, digest: digest(trace) };
 }
+
+/** The trace digests of the held effects, recorded from the archived v1 effects on the last v1 engine. */
+const V1_HELD_DIGESTS: Record<string, string> = {
+  'Last Bastion': '3e1f48a9e38391d08d79e84b67b1f479325c40b6', 'Night\'s Glamour': '67c04085518fcb0ae0eb27c4976bf1392bbf5aab',
+  'Elemental Dominion: Earth': 'ee6c5654aef834c1406c7bf0bbd621f80f06b30d', 'Unstoppable': '8419c04d1c17b67528cbef1342130f9a98832b8c',
+  'Circle of the Void': '407bcda0b0013ae9c7718dea52e8759a76d6ee16', 'Pastry Warmth': '919cf3467e7e2a2a20444795679ca75406894bd3',
+  'Featherfall': '9d84665a8515431307943cbcc0b27c8b5a49fcba', 'Magic Immunity': '76870d558c26df43712a3f513f7a63cd07e8f11c',
+  'Tekaira Armored Beetles': '3b54947529f5ca5d369a11939c3de3a703bc4939', 'Frenzied': '490c14ee8b0bad7c655fe2e812b4ab4f16e02a60',
+  'Specter of the Dark': '0df6279728058e1c8e9c2c6d10f038091c2c49f8', 'Incorporeal (Soulweave Cloak)': '510b7e32c511901a2470ea232bec4deef822ea25',
+  'Aegis: Physical Immunity': 'dcba827e6542cfd8edc02b5a2d61d43e3bf49d5c', 'Aegis: Magic Immunity': 'a9e7725d94154e3840a8d84e95a97860cb5151e6',
+};
 
 describe('L2c effect mitigation: an effect\'s own options resolve like the v1 effect\'s', () => {
   const pairs = heldPairs();
@@ -179,7 +187,9 @@ describe('L2c effect mitigation: an effect\'s own options resolve like the v1 ef
   });
 
   it.each(heldPairs().map((pair, i) => [pair.name, pair, i] as const))('%s', (_name, pair, i) => {
-    expect(compareHeld(pair, 300 + i, 25)).toBeGreaterThan(10);
+    const { applied, digest } = resolveHeld(pair, 300 + i, 25);
+    expect(applied).toBeGreaterThan(10);
+    expect(digest).toBe(V1_HELD_DIGESTS[pair.name]);
   }, 120_000);
 
   it('converts the options that keep their effect to gates and the effect\'s ends to unlessOption', () => {
@@ -196,20 +206,15 @@ describe('L2c effect mitigation: an effect\'s own options resolve like the v1 ef
   it('keeps Night\'s Glamour when its option is applied and ends it otherwise, as v1', () => {
     const pair = pairs.find(item => item.name === 'Night\'s Glamour')!;
     for (const keep of [true, false]) {
-      const results = [1, 2].map(version => {
-        const c = baseSheet(random(77));
-        c.hp.slots = 6; c.hp.on = 0; c.stress.slots = 6; c.stress.on = 0; c.armorTrack.slots = 0; c.armorTrack.on = 0;
-        if (version === 1) addEffect(c, structuredClone(pair.v1), pair.entry);
-        else c.effects.push(v2Instance(pair.v2, pair.entry, 'glamour'));
-        const options = availableMitigations(c);
-        const r = computeDamage(c, options, { damage: 30, type: 'physical', armor: false, selected: new Set(keep ? options.map(m => m.id) : []) }, () => 1);
-        expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();
-        const held = c.effects.find(e => e.name === 'Night\'s Glamour');
-        // The receipt the host's hp.marked reads when another option cleared the Stress the maintenance paid.
-        return { kept: !!held, stress: c.stress.on, receipt: held?.hpMaintenance };
-      });
-      expect(results[1]).toEqual(results[0]);
-      expect(results[0]).toEqual({ kept: keep, stress: keep ? 1 : 0, receipt: keep ? 1 : undefined });
+      const c = baseSheet(random(77));
+      c.hp.slots = 6; c.hp.on = 0; c.stress.slots = 6; c.stress.on = 0; c.armorTrack.slots = 0; c.armorTrack.on = 0;
+      c.effects.push(v2Instance(pair.v2, pair.entry, 'glamour'));
+      const options = availableMitigations(c);
+      const r = computeDamage(c, options, { damage: 30, type: 'physical', armor: false, selected: new Set(keep ? options.map(m => m.id) : []) }, () => 1);
+      expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();
+      const held = c.effects.find(e => e.name === 'Night\'s Glamour');
+      // The receipt the host's hp.marked reads when another option cleared the Stress the maintenance paid (v1's result).
+      expect({ kept: !!held, stress: c.stress.on, receipt: held?.hpMaintenance }).toEqual({ kept: keep, stress: keep ? 1 : 0, receipt: keep ? 1 : undefined });
     }
   });
 });
@@ -268,25 +273,25 @@ const card = (name: string, domain: string, automation?: unknown) =>
   ({ level: 1, domain, type: 'Ability', name, text: '', recall: 0, ...automation !== undefined && { automation } }) as never;
 
 describe('L2c damage rewards: Blood-Touched and Valor-Touched resolve like v1', () => {
-  it.each([['blood-touched', 'Blood'], ['valor-touched', 'Valor']] as const)('%s', (id, domain) => {
-    const v1 = v1Entry('domain-cards', id), live = liveEntry('domain-cards', id);
+  it.each([['blood-touched', 'Blood', 67, '65487fa564af14d148632ab1fc0ebd531439fc39'],
+    ['valor-touched', 'Valor', 119, '329d1739c14f31efefbf158b2a5fe57931fece5f']] as const)('%s', (id, domain, v1Rewarded, v1Digest) => {
+    const live = liveEntry('domain-cards', id);
     expect(JSON.stringify(live.automation)).toContain('"damage.after"');
+    // An Armor Slot cost marks Armor too (v1 `noArmorMarked` reads it), and Overflowing armor gains Hope on an over-clear.
+    const plating = convertV1Automation({ mitigation: [{ id: 'plate', label: 'Plate', cost: { armor: 1 }, reduce: 2 }] }, 'classes', '/automation') as unknown as Automation;
+    const reservoir = convertV1Automation({ overflowHope: 1 }, 'armor', '/automation') as unknown as Automation;
+    const trace: unknown[] = [];
     let rewarded = 0;
     for (let run = 0; run < 400; run++) {
-      const sheets = [v1.automation, live.automation].map(automation => {
-        const next = random(9000 + run);
-        const c = baseSheet(next);
-        c.loadout.push(card(live.name, domain, structuredClone(automation)));
-        // Other cards of the domain count toward the reward's loadout gate (4 or more).
-        for (let i = next(6); i > 0; i--) c.loadout.push(card(`${domain} card ${i}`, domain));
-        // An Armor Slot cost marks Armor too (v1 `noArmorMarked` reads it), and Overflowing armor gains Hope on an over-clear.
-        c.features.push({ source: 'test', name: 'Plating', text: '', automation: { mitigation: [{ id: 'plate', label: 'Plate', cost: { armor: 1 }, reduce: 2 }] } });
-        if (next(2)) c.activeArmor = { name: 'Reservoir', score: 3, major: 6, severe: 12, tier: 1, automation: { overflowHope: 1 } } as never;
-        expect(syncAutomationState(c)).toBeUndefined();
-        syncResources(c);
-        return c;
-      });
-      const [c1, c2] = sheets;
+      const setup = random(9000 + run);
+      const c = baseSheet(setup);
+      c.loadout.push(card(live.name, domain, structuredClone(live.automation)));
+      // Other cards of the domain count toward the reward's loadout gate (4 or more).
+      for (let i = setup(6); i > 0; i--) c.loadout.push(card(`${domain} card ${i}`, domain));
+      c.features.push({ source: 'test', name: 'Plating', text: '', automation: structuredClone(plating) });
+      if (setup(2)) c.activeArmor = { name: 'Reservoir', score: 3, major: 6, severe: 12, tier: 1, automation: structuredClone(reservoir) } as never;
+      expect(syncAutomationState(c)).toBeUndefined();
+      syncResources(c);
       const next = random(4242 + run);
       const type = next(2) ? 'magic' as const : 'physical' as const;
       const plate = next(2) === 1;
@@ -296,12 +301,13 @@ describe('L2c damage rewards: Blood-Touched and Valor-Touched resolve like v1', 
         const r = computeDamage(c, options, { ...base, selected: new Set(plate ? options.map(m => m.id) : []), rolls: {} }, () => 1);
         return { r, report: r.error ? r.error : applyDamage(c, r, type, () => 1) };
       };
-      const o1 = outcome(c1), o2 = outcome(c2);
-      expect(o2.report, `${id} run ${run}`).toBe(o1.report);
-      expect(state(c2), `${id} run ${run}`).toEqual(state(c1));
-      if (typeof o1.report === 'string' && o1.report.includes(`${live.name}:`)) rewarded++;
+      const { report } = outcome(c);
+      trace.push(report, state(c));
+      if (typeof report === 'string' && report.includes(`${live.name}:`)) rewarded++;
     }
-    expect(rewarded).toBeGreaterThan(10);
+    // Recorded from the archived v1 card on the last v1 engine.
+    expect(rewarded).toBe(v1Rewarded);
+    expect(digest(trace)).toBe(v1Digest);
   });
 
   it('names a damage rule it cannot apply instead of dropping it, and applies nothing of it', () => {
@@ -322,22 +328,21 @@ describe('L2c damage rewards: Blood-Touched and Valor-Touched resolve like v1', 
 
 describe('L2c unarmored base: Bare Bones derives like v1', () => {
   it('derives the Armor Score, thresholds and their breakdown like v1 with and without armor', () => {
-    const v1 = v1Entry('domain-cards', 'bare-bones'), live = liveEntry('domain-cards', 'bare-bones');
+    const live = liveEntry('domain-cards', 'bare-bones');
+    const sturdy = convertV1Automation({ modifiers: [{ stat: 'armorScore', value: 1 }, { stat: 'thresholds', value: 2 }] }, 'domain-cards', '/automation');
+    const trace: unknown[] = [];
     for (let run = 0; run < 80; run++) {
-      const sheets = [v1.automation, live.automation].map(automation => {
-        const next = random(600 + run);
-        const c = baseSheet(next);
-        c.traits = c.traits.map(trait => ({ ...trait, mod: next(5) - 1 }));
-        c.loadout.push(card('Bare Bones', 'Valor', structuredClone(automation)));
-        if (next(3) === 0) c.activeArmor = { name: 'Chainmail', score: 4, major: 7, severe: 15, tier: 1 } as never;
-        if (next(2)) c.loadout.push(card('Sturdy', 'Valor', { modifiers: [{ stat: 'armorScore', value: 1 }, { stat: 'thresholds', value: 2 }] }));
-        if (next(2)) c.effects.push({ id: 'str', name: 'Strong', kind: 'buff', until: 'manual', modifiers: [{ stat: 'trait.Strength' as TraitName, value: 1 }] } as never);
-        expect(syncAutomationState(c)).toBeUndefined();
-        return c;
-      });
-      const [c1, c2] = sheets;
-      expect(derivedStats(c2), `run ${run}`).toEqual(derivedStats(c1));
-      expect(statBreakdown(c2), `run ${run}`).toEqual(statBreakdown(c1));
+      const next = random(600 + run);
+      const c = baseSheet(next);
+      c.traits = c.traits.map(trait => ({ ...trait, mod: next(5) - 1 }));
+      c.loadout.push(card('Bare Bones', 'Valor', structuredClone(live.automation)));
+      if (next(3) === 0) c.activeArmor = { name: 'Chainmail', score: 4, major: 7, severe: 15, tier: 1 } as never;
+      if (next(2)) c.loadout.push(card('Sturdy', 'Valor', structuredClone(sturdy)));
+      if (next(2)) c.effects.push(migrated({ id: 'str', name: 'Strong', kind: 'buff', until: 'manual', modifiers: [{ stat: 'trait.Strength' as TraitName, value: 1 }] }));
+      expect(syncAutomationState(c)).toBeUndefined();
+      trace.push(derivedStats(c), statBreakdown(c));
     }
+    // Recorded from the archived v1 card on the last v1 engine.
+    expect(digest(trace)).toBe('76b3cc4e6ad4044a3677588023f8247a98fce4b2');
   });
 });

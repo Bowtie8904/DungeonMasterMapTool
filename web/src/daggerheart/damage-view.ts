@@ -3,7 +3,7 @@ import { el } from '../login';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
-import { optionRowParts, usesLeft } from './engine';
+import { optionRowParts } from './engine';
 import {
   AvailableMitigation, DamageInput, DamageType, SEVERITY_LABELS, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
@@ -56,16 +56,11 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
   const limits = (m: AvailableMitigation): string[] => {
     const bits: string[] = [];
-    // Task L1: a v2 option's uses are the counters its rule spends (`N/M left`, as v1 shows its own limit).
+    // Task L1: a v2 option's uses are the counters its rule spends (`N/M left`).
     if (m.v2?.source && !m.v2.problem) {
       try {
         for (const use of v2Uses(v2Scope(c), m.v2)) bits.push(`${Math.max(0, use.max - use.used)}/${use.max} left`);
       } catch { /* the option's blocker reports the problem */ }
-    }
-    const uses = m.v2 ? undefined : m.option.uses === 'source' ? m.automation.uses : m.option.uses;
-    if (uses) {
-      const key = m.option.uses === 'source' ? m.key : `${m.key}:mitigation:${m.option.id}`;
-      bits.push(`${usesLeft(c, key, { uses }) ?? 0}/${uses.max} left`);
     }
     if (m.option.consumeItem && m.item) bits.push(`${m.item.qty} owned`);
     return bits;

@@ -1,5 +1,6 @@
-// D2-a: `rollTrait` (chooseTrait) beside the rest of the roll pipeline, v1 against v2 on the real attack dialog:
-// passive roll modifiers keyed to the new and the old trait, Experience, advantage, and several trait-swapping options.
+// D2-a: `rollTrait` (chooseTrait) beside the rest of the roll pipeline on the real attack dialog: passive roll
+// modifiers keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The v1 half
+// was retired with the v1 engine (task M2); the snapshots hold the results v1 produced.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,7 +14,6 @@ import type { Automation } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
-type Version = 1 | 2;
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '2d8+1', hands: 1, tier: 1 };
 const FIGHTER = (() => {
@@ -26,16 +26,16 @@ const converted = (automation: Automation, category: Category): Automation =>
   convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
     entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
 
-interface Card { name: string; automation: Automation; version: Version }
-function sheet(cards: Card[], modifiers: Automation | undefined, modifierVersion: Version): Sheet {
+interface Card { name: string; automation: Automation }
+function sheet(cards: Card[], modifiers: Automation | undefined): Sheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = 4; c.stress.on = 2; c.hope.slots = 6; c.stress.slots = 6; c.proficiency.on = 2;
   const set = (name: string, mod: number) => { c.traits.find(trait => trait.name === name)!.mod = mod; };
   set('Strength', 1); set('Agility', 2); set('Finesse', 0); set('Instinct', 1); set('Presence', -1); set('Knowledge', 3);
-  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: modifierVersion === 1 ? modifiers : converted(modifiers, 'classes') }];
+  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: converted(modifiers, 'classes') }];
   c.loadout = cards.map(card => ({ name: card.name, level: 3, domain: 'Blade', type: 'Ability', recall: 1, text: '',
-    automation: card.version === 1 ? card.automation : converted(card.automation, 'domain-cards') }));
+    automation: converted(card.automation, 'domain-cards') }));
   c.experiences = [{ name: 'Trail', mod: 2 }];
   c.activeWeapons.push({ ...SWORD });
   expect(syncAutomationState(c)).toBeUndefined();
@@ -88,49 +88,35 @@ const KEYED: Automation = { modifiers: [{ roll: 'trait:Finesse', value: 2 }, { r
 describe('D2-a rollTrait on the real attack dialog', () => {
   it.each(['Finesse', 'Strength', 'Knowledge', undefined] as const)(
     'applies the roll modifiers keyed to the chosen trait and drops the old trait\'s (%s)', async choice => {
-      const results: unknown[][] = [[], []];
-      for (const [slot, version] of ([1, 2] as const).entries()) for (const modifierVersion of [1, 2] as const) {
-        const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER, version }], KEYED, version === 1 ? 1 : modifierVersion);
-        results[slot].push(await play(c, { choices: choice ? { 'Versatile Fighter': choice } : {} }));
-        if (version === 1) break;
-      }
-      expect(results[1][0]).toEqual(results[0][0]);
-      expect(results[1][1]).toEqual(results[0][0]);
-      const request = (results[0][0] as { request: { contributions: string[][] } }).request;
-      const text = JSON.stringify(request.contributions);
+      const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER }], KEYED);
+      const result = await play(c, { choices: choice ? { 'Versatile Fighter': choice } : {} });
+      expect(result).toMatchSnapshot();
+      const text = JSON.stringify(result.request!.contributions);
       if (choice === 'Strength') expect(text).toContain('5');
     });
 
   it.each([{ experience: true }, { advantage: true }, { experience: true, advantage: true }])('combines a swapped trait with %o', async how => {
-    const results: unknown[] = [];
-    for (const version of [1, 2] as const) {
-      const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER, version }], KEYED, version);
-      results.push(await play(c, { choices: { 'Versatile Fighter': 'Finesse' }, ...how }));
-    }
-    expect(results[1]).toEqual(results[0]);
-    const labels = (results[0] as { request: { contributions: string[][] } }).request.contributions.map(part => part[0]);
+    const c = sheet([{ name: 'Versatile Fighter', automation: FIGHTER }], KEYED);
+    const result = await play(c, { choices: { 'Versatile Fighter': 'Finesse' }, ...how });
+    expect(result).toMatchSnapshot();
+    const labels = result.request!.contributions!.map(part => part[0]);
     expect(labels.some(label => label.startsWith('Finesse trait')), 'the swapped trait is rolled').toBe(true);
     expect(labels.some(label => label.startsWith('Experience - Trail')), 'Experience applies').toBe(!!how.experience);
     expect(labels.includes('Advantage'), 'advantage applies').toBe(!!how.advantage);
   });
 
-  it.each([
-    [1, 1], [1, 2], [2, 1], [2, 2],
-  ] as const)('lets the first selected swap win with card versions %i then %i, whichever the version', async (first, second) => {
-    const baseline = async (cards: Card[]) => play(sheet(cards, undefined, 1), { choices: { 'Versatile Fighter': 'Finesse', 'Other swap': 'Knowledge' } });
-    const reference = await baseline([{ name: 'Versatile Fighter', automation: FIGHTER, version: 1 }, { name: 'Other Swap', automation: OTHER_SWAP, version: 1 }]);
-    const mixed = await baseline([{ name: 'Versatile Fighter', automation: FIGHTER, version: first }, { name: 'Other Swap', automation: OTHER_SWAP, version: second }]);
-    expect(mixed).toEqual(reference);
+  it('lets the first selected swap win', async () => {
+    const result = await play(sheet([{ name: 'Versatile Fighter', automation: FIGHTER }, { name: 'Other Swap', automation: OTHER_SWAP }], undefined),
+      { choices: { 'Versatile Fighter': 'Finesse', 'Other swap': 'Knowledge' } });
+    expect(result).toMatchSnapshot();
     // The Finesse swap of the first card is the one used: Finesse is worth 0, Knowledge 3.
-    expect(JSON.stringify(reference.request!.contributions)).toContain('Finesse trait');
+    expect(JSON.stringify(result.request!.contributions)).toContain('Finesse trait');
   });
 
-  it.each([[1, 2], [2, 1]] as const)('follows source order when the second card swaps first (versions %i then %i)', async (first, second) => {
+  it('follows source order when the second card swaps first', async () => {
     const choices = { 'Versatile Fighter': 'Finesse', 'Other swap': 'Knowledge' };
-    const order = (a: Version, b: Version): Card[] => [{ name: 'Other Swap', automation: OTHER_SWAP, version: a }, { name: 'Versatile Fighter', automation: FIGHTER, version: b }];
-    const reference = await play(sheet(order(1, 1), undefined, 1), { choices });
-    const mixed = await play(sheet(order(first, second), undefined, 1), { choices });
-    expect(mixed).toEqual(reference);
-    expect(JSON.stringify(reference.request!.contributions)).toContain('Knowledge trait');
+    const result = await play(sheet([{ name: 'Other Swap', automation: OTHER_SWAP }, { name: 'Versatile Fighter', automation: FIGHTER }], undefined), { choices });
+    expect(result).toMatchSnapshot();
+    expect(JSON.stringify(result.request!.contributions)).toContain('Knowledge trait');
   });
 });

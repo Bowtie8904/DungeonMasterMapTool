@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } from '../daggerheart/data';
-import { availableRollTriggers, runAction, sheetActions, type Automation as V1Automation } from '../daggerheart/engine';
+import type { Automation as V1Automation } from '../daggerheart/engine';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
 
@@ -39,7 +39,7 @@ describe('v2 sheet dispatch', () => {
     expect(sheetActor(c, 'self').effects).toEqual([{ id: 'effect-1', key: 'Ward', source: 'feature-123' }]);
   });
 
-  it('enumerates valid v2 sources, reports invalid ones, and leaves v1 sources to the v1 engine', () => {
+  it('enumerates valid v2 sources, reports invalid ones, and skips v1 sources', () => {
     const c = sheet();
     const { sources, problems } = sheetSources(c);
     expect(sources.map(source => [source.name, source.category, source.key])).toEqual([
@@ -87,13 +87,5 @@ describe('v2 sheet dispatch', () => {
     expect(sources).toEqual([]);
     expect(problems.map(problem => problem.name)).toEqual(['Surge', 'Broken', 'Glow']);
     expect(problems[0].message).toBe('Saved automation state is invalid or from a newer version, so v2 sources cannot run');
-  });
-
-  it('keeps v1 actions and roll triggers working beside v2 sources', () => {
-    const c = sheet();
-    expect(sheetActions(c.features[1].automation)).toEqual([]);
-    expect(availableRollTriggers(c, { source: 'trait:Presence', hope: 3, fear: 9, total: 12 })).toEqual([]);
-    expect(runAction(c, 'feat:Rally', c.features[0].automation!, sheetActions(c.features[0].automation)[0], 'Rally')).toBeTruthy();
-    expect(c.hope.on).toBe(1);
   });
 });

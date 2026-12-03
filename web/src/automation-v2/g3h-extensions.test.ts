@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type Feature } from '../daggerheart/data';
-import { applyRest, usesMax, type Automation as V1Automation } from '../daggerheart/engine';
+import { applyRest, type Automation as V1Automation } from '../daggerheart/engine';
 import { v1CatalogText } from '../catalog-fixtures';
 import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
@@ -59,23 +59,12 @@ describe('G3h usesOverrides -> counterMax', () => {
     expect(reject(() => v2({ usesOverrides: { 'feat:Sparing Touch': 1.5 } }, 'classes')).code).toBe('v1-bounds');
   });
 
-  it('keeps v1 usesMax on a mixed sheet: a v2 overrider raises a v1 source\'s uses, as the v1 overrider did', () => {
-    const sparing = { uses: { max: 1, per: 'longRest' }, actions: [{ id: 'heal', label: 'Heal' }] } as V1Automation;
-    for (const override of [{ usesOverrides: { 'feat:Sparing Touch': 2 } }, v2({ usesOverrides: { 'feat:Sparing Touch': 2 } }, 'classes')]) {
-      const c = sheet();
-      c.features = [feature('Sparing Touch', sparing), feature('Devout', override)];
-      expect(usesMax(c, 'feat:Sparing Touch', sparing)).toBe(2);
-      c.features = [feature('Sparing Touch', sparing)];
-      expect(usesMax(c, 'feat:Sparing Touch', sparing)).toBe(1);
-    }
-  });
-
-  it('raises a v2 source\'s counter in the runtime, from a v2 or a v1 overrider, while the overrider is active', async () => {
+  it('raises a v2 source\'s counter in the runtime from a v2 overrider while the overrider is active', async () => {
     const target: Automation = { rules: [
       { id: 'limits', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'source', max: 1, per: 'longRest' }] },
       { id: 'heal', label: 'Heal', trigger: { type: 'action' }, steps: [{ type: 'use', counter: 'source' }] },
     ] };
-    for (const override of [v2({ usesOverrides: { 'feat:Sparing Touch': 2 } }, 'classes'), { usesOverrides: { 'feat:Sparing Touch': 2 } }]) {
+    for (const override of [v2({ usesOverrides: { 'feat:Sparing Touch': 2 } }, 'classes')]) {
       const c = sheet();
       c.features = [feature('Sparing Touch', target), feature('Devout', override)];
       syncAutomationState(c);
@@ -174,11 +163,10 @@ describe('G3h surgeResource -> effect.expired consequences', () => {
 
   it('marks a Stress and empties the pool at a rest, as v1 applyRest', () => {
     for (const kind of ['short', 'long'] as const) {
-      const [v1, v2c] = [surging(1, 4), surging(2, 4)];
-      applyRest(v1, kind);
+      const v2c = surging(2, 4);
       const lines = applyRest(v2c, kind);
-      expect([v2c.effects.length, v2c.stress.on, v2c.resources!['wild-surge']]).toEqual([v1.effects.length, v1.stress.on, v1.resources!['wild-surge']]);
-      expect(v2c.stress.on).toBe(2);
+      // v1 applyRest (retired, task M2): the form ends, a Stress is marked and the pool empties.
+      expect([v2c.effects.length, v2c.stress.on, v2c.resources!['wild-surge']]).toEqual([0, 2, 0]);
       expect(lines).toEqual(['Wild Surge ends at rest: mark an additional Stress.']);
     }
   });
@@ -206,9 +194,9 @@ describe('G3h fallbackEffect -> branch on hasPool', () => {
       fallbackEffect: { name: 'Y', kind: 'buff' } }] }] }, 'classes')).code).toBe('v1-resource');
   });
 
-  it('matches v1 runAction with and without a source that defines the pool (v1 or v2)', async () => {
+  it('matches v1 runAction with and without a v2 source that defines the pool', async () => {
     const pool = { resources: [{ id: 'slayer-dice', label: 'Slayer dice', initial: 0 }] } as V1Automation;
-    for (const definer of [undefined, pool, v2(pool, 'classes')]) {
+    for (const definer of [undefined, v2(pool, 'classes')]) {
       const c = sheet();
       c.features = [feature('Training', v2(train, 'classes')), ...definer ? [feature('Pool', definer)] : []];
       syncAutomationState(c);
@@ -216,12 +204,6 @@ describe('G3h fallbackEffect -> branch on hasPool', () => {
       const ctx = sheetContext(c, { sources });
       expect(ctx.queries.hasPool!('slayer-dice')).toBe(!!definer);
       const result = await runRule(ctx, sources.find(item => item.name === 'Training')!, 'action-train');
-      if (definer === pool) {
-        // hasPool reads v1 resource definitions as v1 does, but a v2 binding of a pool only a v1 source defines is not
-        // available yet (the general mixed-sheet limit of pool bindings, N1/N2), so the run fails visibly instead of guessing.
-        expect(result.status === 'failed' && result.diagnostics[0].message).toBe('Resource unavailable: no active v2 source shares the pool "slayer-dice"');
-        continue;
-      }
       expect(result.status, JSON.stringify(result)).toBe('completed');
       const operations = result.status === 'completed' ? result.operations.map(op => op.type) : [];
       // v1: the gain while some active source defines the resource, else "gained Slayer Die".
