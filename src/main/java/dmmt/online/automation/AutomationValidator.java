@@ -81,6 +81,8 @@ final class AutomationValidator {
     /** The context message of a misplaced alternative roll reward (task I8, {@code INSTEAD_REWARD_CONTEXT} in validate.ts). */
     private static final String INSTEAD_REWARD_CONTEXT = "rollReward instead requires an optional after-roll rule for the roller (audience self, "
             + "not repeatable) with one top-level rollReward instead step without amounts and at least one other step";
+    /** Task K8 ({@code REPLACE_EVERYWHERE_CONTEXT} in validate.ts). */
+    private static final String REPLACE_EVERYWHERE_CONTEXT = "replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule";
     private static final Set<String> TRAITS = Set.of("Agility", "Strength", "Finesse", "Instinct", "Presence", "Knowledge");
     private static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     /** Steps a claim rule may run (task G3b2): only the claimant's own tracks and effects change. */
@@ -1626,6 +1628,10 @@ final class AutomationValidator {
                         if (!isAssignable(target, ACTOR) && !isAssignable(target, ENTITY))
                             throw reject(at + "/target", "type", "Expected actor or entity, got " + name(target));
                     }
+                    // Task K8: the batch of the acting character's run replaces the effect on every character (validate.ts).
+                    if ("replaceSourceEverywhere".equals(step.get("effect").path("stacking").asText(null)) && (!type.equals("applyEffect")
+                            || context.trigger() != null && !Set.of("action", "roll", "claim").contains(text(context.trigger(), "type"))))
+                        throw reject(at + "/effect/stacking", "context", REPLACE_EVERYWHERE_CONTEXT);
                     effect(step.get("effect"), at + "/effect", context);
                     if (type.equals("applyEffect")) output = EFFECT;
                 }

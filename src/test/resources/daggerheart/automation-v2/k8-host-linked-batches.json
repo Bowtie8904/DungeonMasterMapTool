@@ -1,0 +1,1885 @@
+[
+  {
+    "name": "Resurrection vaults its card on a 3",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Resurrection",
+            "domain": "Splendor",
+            "level": 10,
+            "type": "Spell",
+            "recall": 2,
+            "text": "Make a **Spellcast Roll (20)**. On a success, restore one creature who has been dead no longer than 100 years to full strength. Then roll a **d6**. On a result of 5 or lower, place this card in your vault permanently.\n\nOn a failure, you can’t cast Resurrection again for a week.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "trigger-resurrect",
+                  "label": "Resurrection: roll consequence",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Resurrection",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "roll",
+                      "dice": {
+                        "count": 1,
+                        "sides": 6
+                      },
+                      "as": "resurrectionDie"
+                    },
+                    {
+                      "type": "report",
+                      "text": "Resurrection d6: {die}.",
+                      "values": {
+                        "die": {
+                          "expr": "results.resurrectionDie.total"
+                        }
+                      }
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "results.resurrectionDie.total <= 5"
+                      },
+                      "then": [
+                        {
+                          "type": "moveCard",
+                          "operation": "vault",
+                          "permanent": true
+                        }
+                      ],
+                      "else": [
+                        {
+                          "type": "report",
+                          "text": "Resurrection remains available."
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  }
+                }
+              ],
+              "presentation": {
+                "spellcastDifficulty": 20
+              }
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "vault": [],
+        "heritage": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Resurrection"
+      },
+      "rule": "trigger-resurrect",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Resurrection"
+        }
+      },
+      "operations": [
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 3,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 3,
+                  "sides": 6,
+                  "kept": true,
+                  "source": "Resurrection",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "report",
+          "source": "card-1",
+          "text": "Resurrection d6: 3."
+        },
+        {
+          "type": "moveCard",
+          "source": "card-1",
+          "operation": "vault",
+          "card": "Resurrection",
+          "at": 0,
+          "own": true,
+          "permanent": true
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "vault": [
+          "Resurrection"
+        ]
+      }
+    }
+  },
+  {
+    "name": "Luckbringer gives the connected party one Hope",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [
+          {
+            "name": "Luckbringer",
+            "text": "At the start of each session, everyone in your party gains a Hope.",
+            "source": "Halfling",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "session"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Luckbringer",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "The connected party",
+                      "all": true,
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 0,
+                      "max": 100,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 100,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "gain",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "amount": 1,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Luckbringer",
+                    "chatButton": "Luckbringer",
+                    "roll": "Luckbringer"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "vault": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      },
+      "OTHER": {
+        "name": "Other",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 6
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Luckbringer"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Luckbringer"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "feat-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "session"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 1,
+          "before": 2,
+          "after": 3
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "OTHER",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 0,
+          "before": 6,
+          "after": 6
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 1,
+          "before": 2,
+          "after": 3
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hope": 3
+      },
+      "ALLY": {
+        "hope": 3
+      },
+      "OTHER": {
+        "hope": 6
+      }
+    }
+  },
+  {
+    "name": "Rally gives every character a d8 Rally Die",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 5,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [
+          {
+            "name": "Rally",
+            "text": "Once per session, describe how you rally the party and give yourself and each of your allies a Rally Die. At level 1, your Rally Die is a **d6**. A PC can spend their Rally Die to roll it, adding the result to their action roll, reaction roll, damage roll, or to clear a number of Stress equal to the result. At the end of each session, clear all unspent Rally Dice.\nAt level 5, your Rally Die increases to a **d8**.",
+            "source": "Bard",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "session"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Rally",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Every character",
+                      "all": true,
+                      "from": "allActors",
+                      "includeSelf": true,
+                      "min": 0,
+                      "max": 100,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 100,
+                      "steps": [
+                        {
+                          "type": "applyEffect",
+                          "effect": {
+                            "key": "Rally Die",
+                            "name": "Rally Die",
+                            "kind": "buff",
+                            "duration": "session",
+                            "stacking": "replaceKey",
+                            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+                            "bindings": {
+                              "dieCount": 1,
+                              "dieSides": {
+                                "expr": "hasFeature(\"Epic Poetry\") ? (10) : (actor.level >= 5 ? (8) : (6))"
+                              },
+                              "dieBonus": 0
+                            },
+                            "automation": {
+                              "rules": [
+                                {
+                                  "id": "action-stress",
+                                  "label": "Spend Rally Die: clear Stress",
+                                  "trigger": {
+                                    "type": "action",
+                                    "timing": "action",
+                                    "visibility": "sheet"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "roll",
+                                      "dice": {
+                                        "count": {
+                                          "expr": "params.dieCount"
+                                        },
+                                        "sides": {
+                                          "expr": "params.dieSides"
+                                        },
+                                        "bonus": {
+                                          "expr": "params.dieBonus"
+                                        }
+                                      },
+                                      "as": "stepRoll0"
+                                    },
+                                    {
+                                      "type": "change",
+                                      "operation": "clear",
+                                      "resource": {
+                                        "track": "stress"
+                                      },
+                                      "amount": {
+                                        "expr": "max(0, results.stepRoll0.total)"
+                                      }
+                                    },
+                                    {
+                                      "type": "removeEffect",
+                                      "key": "Rally Die"
+                                    }
+                                  ],
+                                  "texts": {
+                                    "button": "Spend die: clear Stress",
+                                    "chatButton": "Spend Rally Die: clear Stress",
+                                    "roll": "Spend Rally Die: clear Stress"
+                                  }
+                                },
+                                {
+                                  "id": "option-action",
+                                  "label": "Spend Rally Die",
+                                  "trigger": {
+                                    "type": "roll",
+                                    "phase": "before",
+                                    "on": "action",
+                                    "activation": "optional",
+                                    "audience": "self",
+                                    "scope": "any"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "rollModifier",
+                                      "dice": {
+                                        "count": {
+                                          "expr": "params.dieCount"
+                                        },
+                                        "sides": {
+                                          "expr": "params.dieSides"
+                                        },
+                                        "bonus": {
+                                          "expr": "params.dieBonus"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "removeEffect",
+                                      "key": "Rally Die"
+                                    }
+                                  ],
+                                  "description": "One action, reaction or damage roll.",
+                                  "texts": {
+                                    "option": "Add the Rally Die to the roll"
+                                  },
+                                  "presentation": {
+                                    "mergeRollModifier": true,
+                                    "optionId": "action"
+                                  },
+                                  "condition": {
+                                    "expr": "contains(event.roll.tags, \"action\")"
+                                  }
+                                },
+                                {
+                                  "id": "option-reaction",
+                                  "label": "Spend Rally Die",
+                                  "trigger": {
+                                    "type": "roll",
+                                    "phase": "before",
+                                    "on": "reaction",
+                                    "activation": "optional",
+                                    "audience": "self",
+                                    "scope": "any"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "rollModifier",
+                                      "dice": {
+                                        "count": {
+                                          "expr": "params.dieCount"
+                                        },
+                                        "sides": {
+                                          "expr": "params.dieSides"
+                                        },
+                                        "bonus": {
+                                          "expr": "params.dieBonus"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "removeEffect",
+                                      "key": "Rally Die"
+                                    }
+                                  ],
+                                  "description": "One action, reaction or damage roll.",
+                                  "texts": {
+                                    "option": "Add the Rally Die to the roll"
+                                  },
+                                  "presentation": {
+                                    "mergeRollModifier": true,
+                                    "optionId": "reaction"
+                                  },
+                                  "condition": {
+                                    "expr": "contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"action\")"
+                                  }
+                                },
+                                {
+                                  "id": "option-damage",
+                                  "label": "Spend Rally Die",
+                                  "trigger": {
+                                    "type": "roll",
+                                    "phase": "before",
+                                    "on": "damage",
+                                    "activation": "optional",
+                                    "audience": "self",
+                                    "scope": "any"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "rollModifier",
+                                      "dice": {
+                                        "count": {
+                                          "expr": "params.dieCount"
+                                        },
+                                        "sides": {
+                                          "expr": "params.dieSides"
+                                        },
+                                        "bonus": {
+                                          "expr": "params.dieBonus"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "removeEffect",
+                                      "key": "Rally Die"
+                                    }
+                                  ],
+                                  "description": "One action, reaction or damage roll.",
+                                  "texts": {
+                                    "option": "Add the Rally Die to the roll"
+                                  },
+                                  "presentation": {
+                                    "mergeRollModifier": true,
+                                    "optionId": "damage"
+                                  },
+                                  "condition": {
+                                    "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"action\") && !contains(event.roll.tags, \"reaction\")"
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Rally",
+                    "chatButton": "Rally",
+                    "roll": "Rally"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "vault": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Rally"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Rally"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "feat-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "session"
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ALLY",
+          "id": "k8-effect-0",
+          "source": "feat-1",
+          "effect": {
+            "key": "Rally Die",
+            "name": "Rally Die",
+            "kind": "buff",
+            "duration": "session",
+            "stacking": "replaceKey",
+            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-stress",
+                  "label": "Spend Rally Die: clear Stress",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "roll",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      },
+                      "as": "stepRoll0"
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": {
+                        "expr": "max(0, results.stepRoll0.total)"
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Spend die: clear Stress",
+                    "chatButton": "Spend Rally Die: clear Stress",
+                    "roll": "Spend Rally Die: clear Stress"
+                  }
+                },
+                {
+                  "id": "option-action",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "action",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "action"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"action\")"
+                  }
+                },
+                {
+                  "id": "option-reaction",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "reaction",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "reaction"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"action\")"
+                  }
+                },
+                {
+                  "id": "option-damage",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "damage",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "damage"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"action\") && !contains(event.roll.tags, \"reaction\")"
+                  }
+                }
+              ]
+            }
+          },
+          "params": {
+            "dieCount": 1,
+            "dieSides": 8,
+            "dieBonus": 0
+          }
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "k8-effect-1",
+          "source": "feat-1",
+          "effect": {
+            "key": "Rally Die",
+            "name": "Rally Die",
+            "kind": "buff",
+            "duration": "session",
+            "stacking": "replaceKey",
+            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-stress",
+                  "label": "Spend Rally Die: clear Stress",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "roll",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      },
+                      "as": "stepRoll0"
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": {
+                        "expr": "max(0, results.stepRoll0.total)"
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Spend die: clear Stress",
+                    "chatButton": "Spend Rally Die: clear Stress",
+                    "roll": "Spend Rally Die: clear Stress"
+                  }
+                },
+                {
+                  "id": "option-action",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "action",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "action"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"action\")"
+                  }
+                },
+                {
+                  "id": "option-reaction",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "reaction",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "reaction"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"action\")"
+                  }
+                },
+                {
+                  "id": "option-damage",
+                  "label": "Spend Rally Die",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "damage",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": {
+                          "expr": "params.dieCount"
+                        },
+                        "sides": {
+                          "expr": "params.dieSides"
+                        },
+                        "bonus": {
+                          "expr": "params.dieBonus"
+                        }
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Rally Die"
+                    }
+                  ],
+                  "description": "One action, reaction or damage roll.",
+                  "texts": {
+                    "option": "Add the Rally Die to the roll"
+                  },
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "damage"
+                  },
+                  "condition": {
+                    "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"action\") && !contains(event.roll.tags, \"reaction\")"
+                  }
+                }
+              ]
+            }
+          },
+          "params": {
+            "dieCount": 1,
+            "dieSides": 8,
+            "dieBonus": 0
+          }
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "effects": [
+          "Rally Die"
+        ]
+      },
+      "ALLY": {
+        "effects": [
+          "Rally Die"
+        ]
+      }
+    }
+  },
+  {
+    "name": "Eye of the Storm on an ally leaves the other ally",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [
+          {
+            "name": "Eye of the Storm",
+            "text": "**Spend 2 Hope** to grant you or an ally within Melee range a **+1** bonus to Evasion until you take Severe damage or you use this feature again.",
+            "source": "Skykin",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Eye of the Storm",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 2
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "applyEffect",
+                          "effect": {
+                            "key": "Eye of the Storm",
+                            "name": "Eye of the Storm",
+                            "kind": "buff",
+                            "duration": "manual",
+                            "stacking": "replaceSourceEverywhere",
+                            "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+                            "ends": [
+                              {
+                                "event": "damage.after",
+                                "actor": "source",
+                                "when": {
+                                  "expr": "event.damage.severity >= 3"
+                                }
+                              }
+                            ],
+                            "automation": {
+                              "rules": [
+                                {
+                                  "id": "modifiers-0",
+                                  "trigger": {
+                                    "type": "passive"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "modify",
+                                      "stat": "evasion",
+                                      "value": 1
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Eye of the Storm",
+                    "chatButton": "Eye of the Storm",
+                    "roll": "Eye of the Storm"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "vault": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      },
+      "OTHER": {
+        "name": "Other",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [
+          {
+            "id": "old-eye",
+            "name": "Eye of the Storm",
+            "key": "Eye of the Storm",
+            "kind": "buff",
+            "until": "manual",
+            "sourceKey": "feat-1",
+            "sourceActorId": "ACTOR"
+          }
+        ]
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Eye of the Storm"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Eye of the Storm"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 2,
+          "before": 4,
+          "after": 2
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ALLY",
+          "id": "k8-effect-0",
+          "source": "feat-1",
+          "effect": {
+            "key": "Eye of the Storm",
+            "name": "Eye of the Storm",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceSourceEverywhere",
+            "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+            "ends": [
+              {
+                "event": "damage.after",
+                "actor": "source",
+                "when": {
+                  "expr": "event.damage.severity >= 3"
+                }
+              }
+            ],
+            "automation": {
+              "rules": [
+                {
+                  "id": "modifiers-0",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "evasion",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "params": {}
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hope": 2
+      },
+      "ALLY": {
+        "effects": [
+          "Eye of the Storm"
+        ]
+      },
+      "OTHER": {
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Wall Walk on an NPC token",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Wall Walk",
+            "domain": "Arcana",
+            "level": 1,
+            "type": "Spell",
+            "recall": 1,
+            "text": "**Spend a Hope** to allow a creature you can touch to climb on walls and ceilings as easily as walking on the ground. This lasts until the end of the scene or you cast Wall Walk again.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Wall Walk",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "anyActor",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "applyEffect",
+                          "effect": {
+                            "key": "Wall Walk",
+                            "name": "Wall Walk",
+                            "kind": "buff",
+                            "duration": "scene",
+                            "stacking": "replaceSourceEverywhere",
+                            "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Wall Walk",
+                    "chatButton": "Wall Walk",
+                    "roll": "Wall Walk"
+                  }
+                }
+              ]
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "vault": [],
+        "heritage": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Wall Walk"
+      },
+      "rule": "action-use",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Wall Walk"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        },
+        {
+          "type": "applyEffect",
+          "holder": "NPC",
+          "id": "k8-effect-0",
+          "source": "card-1",
+          "effect": {
+            "key": "Wall Walk",
+            "name": "Wall Walk",
+            "kind": "buff",
+            "duration": "scene",
+            "stacking": "replaceSourceEverywhere",
+            "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+          },
+          "params": {}
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hope": 1
+      },
+      "NPC": {
+        "effects": [
+          "Wall Walk"
+        ]
+      }
+    }
+  },
+  {
+    "name": "Tava's Armor replaces another caster's on the ally",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Book of Ava",
+            "domain": "Codex",
+            "level": 1,
+            "type": "Grimoire",
+            "recall": 2,
+            "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+            "spells": [
+              {
+                "name": "Tava’s Armor",
+                "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.",
+                "automation": {
+                  "rules": [
+                    {
+                      "id": "action-armor",
+                      "label": "Tava's Armor",
+                      "trigger": {
+                        "type": "action",
+                        "timing": "action",
+                        "visibility": "sheet"
+                      },
+                      "steps": [
+                        {
+                          "type": "spend",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "amount": 1
+                        },
+                        {
+                          "type": "let",
+                          "as": "reportAmount",
+                          "value": 0
+                        },
+                        {
+                          "type": "selectTargets",
+                          "prompt": "Choose a character",
+                          "from": "anyActor",
+                          "includeSelf": true,
+                          "min": 1,
+                          "max": 1,
+                          "as": "targets"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.targets"
+                          },
+                          "item": "target",
+                          "maxIterations": 1,
+                          "steps": [
+                            {
+                              "type": "removeEffect",
+                              "key": "Tava's Armor",
+                              "target": {
+                                "expr": "locals.target"
+                              }
+                            },
+                            {
+                              "type": "applyEffect",
+                              "effect": {
+                                "key": "Tava's Armor",
+                                "name": "Tava's Armor",
+                                "kind": "buff",
+                                "duration": "rest",
+                                "stacking": "replaceSourceEverywhere",
+                                "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+                                "automation": {
+                                  "rules": [
+                                    {
+                                      "id": "modifiers-0",
+                                      "trigger": {
+                                        "type": "passive"
+                                      },
+                                      "steps": [
+                                        {
+                                          "type": "modify",
+                                          "stat": "armorScore",
+                                          "value": 1
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              },
+                              "target": {
+                                "expr": "locals.target"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "report",
+                          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+                          "values": {
+                            "amount": {
+                              "expr": "max(0, results.reportAmount)"
+                            }
+                          }
+                        }
+                      ],
+                      "texts": {
+                        "button": "Tava's Armor",
+                        "chatButton": "Tava's Armor",
+                        "roll": "Tava's Armor",
+                        "reportTitle": "{source} - Tava's Armor"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "instanceId": "card-1"
+          }
+        ],
+        "vault": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [
+          {
+            "id": "their-armor",
+            "name": "Tava's Armor",
+            "key": "Tava's Armor",
+            "kind": "buff",
+            "until": "rest",
+            "sourceKey": "card-9",
+            "sourceActorId": "OTHER"
+          }
+        ]
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1/spell:Tava’s Armor",
+        "name": "Tava’s Armor"
+      },
+      "rule": "action-armor",
+      "sources": {
+        "card-1/spell:Tava’s Armor": {
+          "expected": null,
+          "kind": "spell",
+          "name": "Tava’s Armor"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        },
+        {
+          "type": "removeEffect",
+          "holder": "ALLY",
+          "id": "their-armor",
+          "key": "Tava's Armor",
+          "reason": "removed"
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ALLY",
+          "id": "k8-effect-0",
+          "source": "card-1/spell:Tava’s Armor",
+          "effect": {
+            "key": "Tava's Armor",
+            "name": "Tava's Armor",
+            "kind": "buff",
+            "duration": "rest",
+            "stacking": "replaceSourceEverywhere",
+            "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "modifiers-0",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "armorScore",
+                      "value": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "params": {}
+        },
+        {
+          "type": "report",
+          "source": "card-1/spell:Tava’s Armor",
+          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hope": 1
+      },
+      "ALLY": {
+        "effects": [
+          "Tava's Armor"
+        ]
+      }
+    }
+  }
+]

@@ -73,7 +73,11 @@ export type Trigger =
   | { type: 'passive' }
   | { type: 'action'; timing?: 'action' | 'downtime' | 'rest'; visibility?: 'sheet' | 'chat' | 'both' }
   | { type: 'roll'; phase: 'before' | 'after'; on: RollTarget;
-      activation: Activation; audience?: 'self' | 'ally' | 'any';
+      /**
+       * Whose roll the rule reacts to: the holder's own (`self`), another character's (`ally`), either (`any`), or a roll that
+       * another player posted (`otherPlayer`, task K8: another character whose message `fromId` is not the holder's player).
+       */
+      activation: Activation; audience?: 'self' | 'ally' | 'any' | 'otherPlayer';
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
       defaultOn?: boolean; section?: 'result' | 'feature' | 'other';
       /**
@@ -186,7 +190,13 @@ export interface Effect {
   name: string;
   kind: 'buff' | 'debuff';
   duration: Duration;
-  stacking: 'stack' | 'replaceSource' | 'replaceKey';
+  /**
+   * `replaceSourceEverywhere` (task K8, v1 `exclusiveSource` and a host-run `endOnSourceSevere`): before the effect is applied, the
+   * same caster's effect of this key and source is removed from every character, so it is held by one character at a time. The run
+   * replaces it on the holder (as `replaceSource`); the host's batch removes it from the other characters' saved sheets. Only on an
+   * `applyEffect` step of an action, roll or claim rule.
+   */
+  stacking: 'stack' | 'replaceSource' | 'replaceKey' | 'replaceSourceEverywhere';
   /**
    * Task I3: a named group of mutually exclusive effects. Applying the effect first removes every other effect of the same
    * group the holder carries (any key or source; DM-managed effects stay), then its `stacking` applies (v1 `EffectDef.group`).
@@ -553,8 +563,17 @@ export type Step =
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
       min: NumberValue; max: NumberValue; maxLimit?: number; as: string;
       inline?: { default?: string | Expression; ariaLabel?: string } }
-  | { type: 'selectTargets'; prompt: string; from: 'connectedParty' | 'allActors'; includeSelf: boolean;
-      min: NumberValue; max: NumberValue; maxLimit?: number; filter?: BooleanValue; as: string }
+  /**
+   * `from`: `connectedParty` (characters of connected players), `allActors` (every active character with a sheet) or `anyActor` (task
+   * K8: every active actor, NPC tokens and characters without a sheet included, which are known by identity only: `sheetless`).
+   */
+  | { type: 'selectTargets'; prompt: string; from: 'connectedParty' | 'allActors' | 'anyActor'; includeSelf: boolean;
+      min: NumberValue; max: NumberValue; maxLimit?: number; filter?: BooleanValue;
+      /**
+       * Task K8: select every candidate without asking (v1 `target: "party"` and `"allActors"`). Fewer candidates than `min` fail
+       * as for a prompt; more than `max` fail the run (`choice`) instead of dropping any.
+       */
+      all?: true; as: string }
   | { type: 'selectEntities'; prompt: string; kind: string; min: NumberValue; max: NumberValue; maxLimit?: number;
       filter?: BooleanValue; as: string }
   | { type: 'let'; value: Value; as: string }

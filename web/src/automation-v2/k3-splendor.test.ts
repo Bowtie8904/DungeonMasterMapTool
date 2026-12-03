@@ -95,8 +95,9 @@ describe('K3 conversion', () => {
   it('keeps the other Splendor entries on v1, naming the blocker, and attributes them to K', () => {
     const { legacy } = loadCatalogSources(v1CatalogText('domain-cards'));
     const held = legacy.filter(item => /splendorAction/.test(JSON.stringify(item.automation)));
-    // Task K7 converts Healing Hands, Second Wind and Salvation Beam (host-linked actor data, k7-host-linked-actors.test.ts).
-    expect(held.map(item => item.name).sort()).toEqual(['Invigoration', 'Resurrection', 'Zone of Protection']);
+    // Task K7 converts Healing Hands, Second Wind and Salvation Beam (host-linked actor data, k7-host-linked-actors.test.ts), K8
+    // Resurrection (k8-host-linked-workflows.test.ts).
+    expect(held.map(item => item.name).sort()).toEqual(['Invigoration', 'Zone of Protection']);
     for (const item of held) {
       expect(item.owners, item.name).toContain('K');
     }
@@ -250,7 +251,7 @@ describe('K3 named blockers', () => {
     // Task K7: the healing kinds convert (k7-host-linked-actors.test.ts); Invigoration still needs a cross-actor use restore.
     ['invigoration', /cross-actor use restore/],
     ['zone', /hasSourceEffect/],
-    ['resurrection', /resurrectionVaulted/],
+    // Task K8: Resurrection converts (k8-host-linked-workflows.test.ts).
   ])('%s is rejected with the v1-splendor code and its blocker', (kind, blocker) => {
     const message = reason(() => convert({ conditionalRollTriggers: [{ id: 't', label: 'T', on: 'card:T', hostOwned: true, splendorAction: kind }] }));
     expect(message).toContain('v1-splendor');

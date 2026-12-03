@@ -110,6 +110,8 @@ export const COMPANION_CONTEXT = 'companion and companionTraining must be direct
 export const SUMMON_CONTEXT = 'summonEntities requires an action rule';
 export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that requests a roll';
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
+/** Task K8: where the stacking that replaces the caster's effect on every character may be used. */
+export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
 /** Host-read marker steps (task G3f): the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
 const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
@@ -1443,6 +1445,11 @@ class Validator {
             if (!isAssignable(target, 'actor') && !isAssignable(target, 'entity'))
               reject(`${at}/target`, 'type', `Expected actor or entity, got ${typeName(target)}`);
           }
+          // Task K8: the batch of the acting character's run replaces the effect on every character; a mode, a watch, passive or
+          // event rule has no such batch.
+          if (step.effect.stacking === 'replaceSourceEverywhere' && (step.type !== 'applyEffect'
+              || context.trigger !== undefined && !['action', 'roll', 'claim'].includes(context.trigger.type)))
+            reject(`${at}/effect/stacking`, 'context', REPLACE_EVERYWHERE_CONTEXT);
           this.effect(step.effect, `${at}/effect`, context);
           if (step.type === 'applyEffect') output = 'effect';
           break;

@@ -1667,6 +1667,190 @@ class OnlineSessionServerTest {
         } finally { ws.abort(); }
     }
 
+    /** Task K8: a v2 batch of the live (v2) card {@code card}, whose loadout row the test names {@code instance}. */
+    private ObjectNode k8Batch(String actor, String instance, String name, String kind, String rule, JsonNode roll) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule).put("label", name);
+        request.putObject("source").put("key", instance).put("name", name);
+        request.putObject("sources").putObject(instance).putNull("expected").put("kind", kind).put("name", name);
+        request.putArray("operations");
+        if (roll != null) {
+            ObjectNode reference = request.putObject("roll").put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong());
+            reference.set("rolls", roll.path("rolls").deepCopy());
+            reference.set("total", roll.path("total").deepCopy());
+        }
+        return request;
+    }
+
+    /** Task K8: the live sheet of {@code id} with its first loadout card named {@code instance}. */
+    private ObjectNode k8Card(String id, String instance) throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), id));
+        ObjectNode card = (ObjectNode) sheet.path("loadout").path(0);
+        assertTrue(card.path("automation").has("rules"), card.path("name").asText() + " ships as v2");
+        card.put("instanceId", instance);
+        store.saveSheet(campaign.getId(), id, sheet.toString());
+        return sheet;
+    }
+
+    /**
+     * Task K8: the live Resurrection is v2 (the v1 test above is pinned to the v1 catalog): after its successful Spellcast roll the sheet
+     * rolls the d6 and, on 5 or lower, its batch moves the card to the vault for good. The card's mark keeps it vaulted against a stale
+     * save, as v1's resurrectionVaulted flag did.
+     */
+    @Test
+    void liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch() throws Exception {
+        splendorActor("sun", "Resurrection");
+        k8Card("sun", "res-card");
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            JsonNode roll = splendorRoll(ws, inbox, "sun", "Resurrection", "2d12+30");
+            ObjectNode request = k8Batch("sun", "res-card", "Resurrection", "card", "trigger-resurrect", roll);
+            request.withArray("operations").addObject().put("type", "report").put("source", "res-card").put("text", "Resurrection d6: 3.");
+            request.withArray("operations").addObject().put("type", "moveCard").put("source", "res-card").put("operation", "vault")
+                    .put("card", "Resurrection").put("at", 0).put("own", true).put("permanent", true);
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "sun"));
+            assertEquals(0, saved.path("loadout").size());
+            assertTrue(saved.path("vault").path(0).path("permanentlyVaulted").asBoolean());
+            ObjectNode attempted = saved.deepCopy();
+            attempted.withArray("loadout").add(attempted.withArray("vault").remove(0));
+            SplendorActions.preserveSave(attempted, saved);
+            assertEquals(0, attempted.path("loadout").size());
+            assertTrue(attempted.path("vault").path(0).path("permanentlyVaulted").asBoolean());
+            // The rule reacts to the roll once (v1: the card is vaulted, its action unavailable).
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Task K8: the live Reassurance is v2 (audience otherPlayer, v1 otherPlayerOnly): the host refuses a roll another character of the
+     * same player posted, rerolls both Duality dice of another player's roll keeping its modifier and difficulty, and spends the use.
+     */
+    @Test
+    void liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers() throws Exception {
+        splendorActor("support", "Reassurance");
+        k8Card("support", "reassure");
+        splendorActor("support-twin");
+        splendorActor("support-ally");
+        String ally = allyCookie("reassured-player");
+        campaign.actor("support-ally").setOwnerId("reassured-player");
+        String cookie = cookie();
+        Inbox own = new Inbox();
+        WebSocket ownWs = connect(cookie, own);
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(ally, inbox);
+        try {
+            ownWs.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+7\",\"difficulty\":16,\"source\":\"action\",\"actorId\":\"support-twin\"}", true).join();
+            JsonNode twin = own.next("roll");
+            ObjectNode refused = k8Batch("support", "reassure", "Reassurance", "card", "trigger-use", twin);
+            refused.withArray("operations").addObject().put("type", "use").put("source", "reassure").put("counter", "source")
+                    .put("used", 1).put("max", 1).put("per", "rest");
+            refused.withArray("operations").addObject().put("type", "dualityDice").put("source", "reassure").put("operation", "reroll").put("die", "duality");
+            var response = automationBatchHttp(cookie, refused);
+            assertEquals(403, response.statusCode(), response.body());
+            assertTrue(response.body().contains("another player's roll"), response.body());
+
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+7\",\"difficulty\":16,\"source\":\"action,attack\",\"actorId\":\"support-ally\"}", true).join();
+            JsonNode roll = inbox.next("roll");
+            // The ally's client also saw the twin's roll in chat.
+            while (!"support-ally".equals(roll.path("actorId").asText())) roll = inbox.next("roll");
+            ObjectNode request = k8Batch("support", "reassure", "Reassurance", "card", "trigger-use", roll);
+            request.set("operations", refused.path("operations").deepCopy());
+            dmMessages.clear();
+            response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode updated = dmMessages.stream().filter(m -> m.path("type").asText().equals("rollUpdate")).findFirst().orElseThrow();
+            assertEquals(7, updated.path("total").asInt() - updated.path("rolls").path(0).asInt() - updated.path("rolls").path(1).asInt());
+            JsonNode persisted = store.historyEntry(campaign.getId(), roll.path("id").asLong(), roll.path("ts").asLong());
+            assertEquals(16, persisted.path("difficulty").asInt());
+            assertEquals("support-ally", persisted.path("actorId").asText());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "support")).path("automationState").path("sources")
+                    .path("reassure").path("counters").path("source").path("used").asInt());
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+        } finally { ws.abort(); ownWs.abort(); }
+    }
+
+    /** Task K8: the applyEffect step of a live v2 source's action rule (inside its target loop), as the runtime sends it. */
+    private static ObjectNode k8Effect(JsonNode automation, String rule) {
+        for (JsonNode candidate : automation.path("rules"))
+            if (rule.equals(candidate.path("id").asText()))
+                for (JsonNode step : candidate.path("steps"))
+                    if ("forEach".equals(step.path("type").asText()))
+                        for (JsonNode inner : step.path("steps"))
+                            if ("applyEffect".equals(inner.path("type").asText())) return (ObjectNode) inner.path("effect").deepCopy();
+        throw new AssertionError("No effect in " + rule);
+    }
+
+    /**
+     * Task K8: the live Eye of the Storm (Skykin) and Wall Walk are v2 with stacking replaceSourceEverywhere (v1: a host-run
+     * endOnSourceSevere or exclusiveSource effect). Casting again moves the caster's effect: the host loads and clears the saved sheet
+     * of a character the sheet did not stage, as v1's host swept every actor. Wall Walk (anyActor) on an NPC token starts the token's
+     * sheet with the effect, as v1's host did.
+     */
+    @Test
+    void liveV2ExclusiveEffectsMoveBetweenCharactersAndReachNpcTokens() throws Exception {
+        ObjectNode storm = splendorActor("storm");
+        JsonNode eye = null;
+        for (JsonNode entry : MAPPER.readTree(compendiumDir.resolve("ancestries.json").toFile()).path("entries"))
+            for (JsonNode feature : entry.path("features")) if ("Eye of the Storm".equals(feature.path("name").asText())) eye = feature;
+        assertNotNull(eye);
+        storm.withArray("heritage").add(((ObjectNode) eye.deepCopy()).put("instanceId", "eye"));
+        store.saveSheet(campaign.getId(), "storm", storm.toString());
+        ObjectNode other = splendorActor("storm-other");
+        campaign.getPlayers().add(Campaign.Player.builder().id("away").name("Away").build());
+        campaign.actor("storm-other").setOwnerId("away");
+        other.withArray("effects").addObject().put("id", "old-eye").put("key", "Eye of the Storm").put("name", "Eye of the Storm")
+                .put("kind", "buff").put("until", "manual").put("stacking", "replaceSourceEverywhere").put("source", "Eye of the Storm")
+                .put("sourceKey", "eye").put("sourceActorId", "storm").putObject("params");
+        store.saveSheet(campaign.getId(), "storm-other", other.toString());
+        splendorActor("storm-ally");
+        campaign.getActors().add(Campaign.Actor.builder().id("goblin").name("Goblin").build());
+        splendorActor("walker", "Wall Walk");
+        ObjectNode walker = k8Card("walker", "walk");
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            int hope = MAPPER.readTree(store.loadSheet(campaign.getId(), "storm")).path("hope").path("on").asInt();
+            ObjectNode request = k8Batch("storm", "eye", "Eye of the Storm", "heritage", "action-use", null);
+            ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 2).put("before", hope).put("after", hope - 2);
+            spend.putObject("resource").putObject("resource").put("actor", "storm").put("track", "hope");
+            ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", "storm-ally")
+                    .put("id", "new-eye").put("source", "eye");
+            apply.set("effect", k8Effect(eye.path("automation"), "action-use"));
+            apply.putObject("params");
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "storm-other")).path("effects").size());
+            JsonNode held = MAPPER.readTree(store.loadSheet(campaign.getId(), "storm-ally")).path("effects");
+            assertEquals(1, held.size());
+            assertEquals("storm", held.path(0).path("sourceActorId").asText());
+
+            assertNull(store.loadSheet(campaign.getId(), "goblin"));
+            int walkerHope = walker.path("hope").path("on").asInt();
+            ObjectNode walk = k8Batch("walker", "walk", "Wall Walk", "card", "action-use", null);
+            ObjectNode pay = walk.withArray("operations").addObject().put("type", "spend").put("amount", 1).put("before", walkerHope).put("after", walkerHope - 1);
+            pay.putObject("resource").putObject("resource").put("actor", "walker").put("track", "hope");
+            ObjectNode onToken = walk.withArray("operations").addObject().put("type", "applyEffect").put("holder", "goblin")
+                    .put("id", "walk-1").put("source", "walk");
+            onToken.set("effect", k8Effect(walker.path("loadout").path(0).path("automation"), "action-use"));
+            onToken.putObject("params");
+            response = automationBatchHttp(cookie, walk);
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode token = MAPPER.readTree(store.loadSheet(campaign.getId(), "goblin"));
+            assertEquals("Wall Walk", token.path("effects").path(0).path("key").asText());
+            // A token without a sheet still has no track to change.
+            ObjectNode heal = k8Batch("walker", "walk", "Wall Walk", "card", "action-use", null);
+            ObjectNode change = heal.withArray("operations").addObject().put("type", "change").put("operation", "gain").put("requested", 1)
+                    .put("amount", 1).put("before", 0).put("after", 1);
+            change.putObject("resource").putObject("resource").put("actor", "npc-without-sheet").put("track", "hope");
+            campaign.getActors().add(Campaign.Actor.builder().id("npc-without-sheet").name("Kobold").build());
+            assertEquals(403, automationBatchHttp(cookie, heal).statusCode());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void splendorSmiteDoublesAllDamageIncludingHostBonusesAndAttributesExtraSeparately() throws Exception {
         splendorActor("smiter", "Smite");
@@ -2553,7 +2737,12 @@ class OnlineSessionServerTest {
             "summonerHopefulStrikeUsesTheArchangelDieOnlyWithAThirdCircleAndSpendsOneAngel",
             "summonerHungerSpendsACorpseOnlyOnASuccessfulCastAndReportsManualDamage",
             // The Necromancy mastery (L2b converted its Knightly Bulwark; K7 released it): its v2 Deathly Warrior is in k7-host-linked-actors.test.ts.
-            "summonerDeathKnightRequiresTheFourthCircleConvertsHopeToFearAndRejectsDuplicateUse");
+            "summonerDeathKnightRequiresTheFourthCircleConvertsHopeToFearAndRejectsDuplicateUse",
+            // Task K8 rewrote Resurrection, Reassurance and the Bard class (Rally, allActors) as v2; their v1 feature endpoint stays for v1
+            // sources. The live v2 behaviour: liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch,
+            // liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers and liveV2RallyGivesEveryCharacterWithASheetTheBardsDie.
+            "splendorResurrectionVaultsPermanently", "splendorReassuranceRerollsOtherPlayersDiceOnHostAndPreservesModifiers",
+            "bardRallyGrantsResolvedDiceToOfflineActorsAndClearsThemOnlyOnNewSessions");
     /** The catalog folder this test reads: the live one, or the pre-R3 v1 one for {@link #V1_ENGINE_TESTS}. */
     private Path catalogs = LIVE;
 
@@ -6584,6 +6773,64 @@ class OnlineSessionServerTest {
         ObjectNode request = MAPPER.createObjectNode().put("actorId", actorId).put("benefitId", benefit);
         request.putObject("roll").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
         return request;
+    }
+
+    @Test
+    void liveV2RallyGivesEveryCharacterWithASheetTheBardsDie() throws Exception {
+        // Task K8: the live Bard class is v2 (Rally: v1 target allActors, every character with a saved sheet without a prompt; the v1
+        // test below is pinned to the v1 catalog). The batch gives the bard and the offline ally the bard's d8 Rally Die until the
+        // session ends; the unsaved character and the NPC token are not characters with a sheet.
+        campaign.getPlayers().add(Campaign.Player.builder().id("offline").name("Offline").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("offline").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("unsaved").name("Unsaved").ownerId("offline").build());
+        campaign.getActors().add(Campaign.Actor.builder().id("npc").name("NPC").build());
+        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        ObjectNode bard = bardSheet("Troubadour");
+        ObjectNode rally = null;
+        for (JsonNode feature : bard.path("features")) if ("Rally".equals(feature.path("name").asText())) rally = (ObjectNode) feature;
+        assertNotNull(rally);
+        assertTrue(rally.path("automation").has("rules"), "the live Rally ships as v2");
+        rally.put("instanceId", "rally");
+        store.saveSheet(campaign.getId(), "bard", bard.toString());
+        ObjectNode effect = null;
+        for (JsonNode rule : rally.path("automation").path("rules"))
+            for (JsonNode step : rule.path("steps"))
+                if ("forEach".equals(step.path("type").asText())) effect = (ObjectNode) step.path("steps").path(0).path("effect").deepCopy();
+        assertNotNull(effect);
+        effect.remove("bindings");
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ObjectNode request = k8Batch("bard", "rally", "Rally", "feature", "action-use", null);
+            request.withArray("operations").addObject().put("type", "use").put("source", "rally").put("counter", "source")
+                    .put("used", 1).put("max", 1).put("per", "session");
+            for (String holder : List.of("bard", "ally")) {
+                ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", holder)
+                        .put("id", "rally-" + holder).put("source", "rally");
+                apply.set("effect", effect.deepCopy());
+                apply.putObject("params").put("dieCount", 1).put("dieSides", 8).put("dieBonus", 0);
+            }
+            var response = automationBatchHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            for (String actor : List.of("bard", "ally")) {
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
+                assertEquals(1, saved.path("effects").size(), actor);
+                assertEquals("session", saved.path("effects").path(0).path("until").asText());
+                assertEquals(8, saved.path("effects").path(0).path("params").path("dieSides").asInt());
+                assertEquals("bard", saved.path("effects").path(0).path("sourceActorId").asText());
+            }
+            assertNull(store.loadSheet(campaign.getId(), "unsaved"));
+            // Once per session, as v1.
+            assertEquals(409, automationBatchHttp(cookie, request).statusCode());
+            ws.abort();
+            awaitConnections(0);
+            server.stop();
+            server.start();
+            assertNull(server.newSession());
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "ally")).path("effects").size());
+        } finally { ws.abort(); }
     }
 
     @Test

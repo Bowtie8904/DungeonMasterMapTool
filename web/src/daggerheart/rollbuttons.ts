@@ -900,7 +900,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     const sheets = values.filter((value): value is { actorId: string; sheet: RollButtonSheet } => !!value);
     // Automation v2 after-roll triggers: each sheet this client controls offers its rules for the roll; the sheet selects them by
     // audience (self on its own roll, ally on another character's roll, any on both), as v1's loop over the sheets does.
-    const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.v2RollActions?.(m).catch((error: Error) => {
+    const v2 = (await Promise.all(sheets.map(entry => entry.sheet.bus.v2RollActions?.(m, host.playerId).catch((error: Error) => {
       host.toast(`Automation v2 roll triggers are unavailable: ${error.message}`);
       return [];
     }) ?? []))).flat();

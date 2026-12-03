@@ -154,7 +154,7 @@ export class SheetBus {
     [...this.rollUpdateWatchers].forEach(listener => listener(update));
   }
   /** Automation v2 after-roll controls for this sheet's own roll in chat; set by the rendered sheet. */
-  v2RollActions?: (m: RollMessage) => Promise<V2ChatAction[]>;
+  v2RollActions?: (m: RollMessage, viewerPlayer?: string) => Promise<V2ChatAction[]>;
   /** A v2 chat follow-up button of a report (task G2e, `actionFollowUp` with a source and rule); set by the rendered sheet. */
   v2FollowUp?: (source: string, rule: string) => Promise<import('./v2-sheet').V2FollowUp | undefined>;
   /** Automation v2 roll reward bonuses of this sheet for its own roll in chat (task F4); set by the rendered sheet. */
@@ -874,8 +874,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   if (opts.bus) {
     const bus = opts.bus;
     v2Options.performRoll = performRoll(bus);
-    bus.v2RollActions = m => {
-      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId);
+    bus.v2RollActions = (m, viewerPlayer) => {
+      const posted = postedRoll(c, m, m.ref ? bus.sent.get(m.ref) : undefined, opts.actorId, viewerPlayer);
       return posted ? v2RollTriggers(c, v2Options, posted) : Promise.resolve([]);
     };
     bus.v2RollReward = m => {

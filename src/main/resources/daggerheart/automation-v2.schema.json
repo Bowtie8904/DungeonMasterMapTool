@@ -216,7 +216,7 @@
               "type": { "const": "roll" }, "phase": { "enum": ["before", "after"] },
               "on": { "type": "string", "maxLength": 512, "pattern": "^(any|duality|trait|action|reaction|attack|damage|spellcast|trait:(Agility|Strength|Finesse|Instinct|Presence|Knowledge)|source:.+)$" },
               "activation": { "enum": ["automatic", "optional", "required"] },
-              "audience": { "enum": ["self", "ally", "any"] },
+              "audience": { "enum": ["self", "ally", "any", "otherPlayer"] },
               "scope": { "enum": ["any", "sourceWeapon", "primaryWeapon", "secondaryWeapon", "anyWeapon"] },
               "defaultOn": { "type": "boolean" }, "section": { "enum": ["result", "feature", "other"] },
               "repeatable": { "const": true }, "group": { "$ref": "#/$defs/label" }, "groupScope": { "enum": ["source", "actor"] }
@@ -284,7 +284,7 @@
       "properties": {
         "key": { "$ref": "#/$defs/label" }, "name": { "$ref": "#/$defs/label" },
         "kind": { "enum": ["buff", "debuff"] }, "duration": { "$ref": "#/$defs/duration" },
-        "stacking": { "enum": ["stack", "replaceSource", "replaceKey"] }, "group": { "$ref": "#/$defs/id" },
+        "stacking": { "enum": ["stack", "replaceSource", "replaceKey", "replaceSourceEverywhere"] }, "group": { "$ref": "#/$defs/id" },
         "tags": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/effectTag" } },
         "text": { "$ref": "#/$defs/text" }, "bindings": { "$ref": "#/$defs/arguments" },
         "ends": { "$ref": "#/$defs/effectEnds" },
@@ -930,7 +930,7 @@
     },
     "selectTargetsStep": {
       "type": "object", "required": ["type", "prompt", "from", "includeSelf", "min", "max", "as"], "additionalProperties": false,
-      "properties": { "type": { "const": "selectTargets" }, "prompt": { "$ref": "#/$defs/label" }, "from": { "enum": ["connectedParty", "allActors"] }, "includeSelf": { "type": "boolean" }, "min": { "$ref": "#/$defs/count" }, "max": { "$ref": "#/$defs/positiveInteger" }, "maxLimit": { "type": "integer", "minimum": 1, "maximum": 1000 }, "filter": { "$ref": "#/$defs/boolean" }, "as": { "$ref": "#/$defs/binding" } }
+      "properties": { "type": { "const": "selectTargets" }, "prompt": { "$ref": "#/$defs/label" }, "from": { "enum": ["connectedParty", "allActors", "anyActor"] }, "includeSelf": { "type": "boolean" }, "min": { "$ref": "#/$defs/count" }, "max": { "$ref": "#/$defs/positiveInteger" }, "maxLimit": { "type": "integer", "minimum": 1, "maximum": 1000 }, "filter": { "$ref": "#/$defs/boolean" }, "all": { "const": true }, "as": { "$ref": "#/$defs/binding" } }
     },
     "letStep": {
       "type": "object", "required": ["type", "value", "as"], "additionalProperties": false,

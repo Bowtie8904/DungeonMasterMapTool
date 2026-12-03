@@ -69,22 +69,28 @@ final class SplendorActions {
                 effects.add(effect.deepCopy());
             }
         }
-        if (previous.path("resurrectionVaulted").asBoolean()) {
-            saved.put("resurrectionVaulted", true);
-            for (JsonNode card : previous.path("vault")) {
-                if (card.path("permanentlyVaulted").asBoolean() || "Resurrection".equals(card.path("name").asText())) {
-                    String name = card.path("name").asText();
-                    ArrayNode loadout = saved.withArray("loadout"), vault = saved.withArray("vault");
-                    for (int i = loadout.size() - 1; i >= 0; i--)
-                        if (name.equals(loadout.path(i).path("name").asText())) loadout.remove(i);
-                    for (int i = vault.size() - 1; i >= 0; i--)
-                        if (name.equals(vault.path(i).path("name").asText())) vault.remove(i);
-                    ObjectNode permanent = card.deepCopy();
-                    permanent.put("permanentlyVaulted", true);
-                    vault.add(permanent);
-                }
-            }
-        } else saved.remove("resurrectionVaulted");
+        // v1's Resurrection marks the sheet (resurrectionVaulted); a v2 permanent card move (moveCard {permanent}, task K8's converted
+        // Resurrection, Vitality) marks only the card. Either way a permanently vaulted card stays vaulted against a stale save.
+        boolean flagged = previous.path("resurrectionVaulted").asBoolean();
+        if (flagged) saved.put("resurrectionVaulted", true);
+        else saved.remove("resurrectionVaulted");
+        for (JsonNode card : previous.path("vault")) {
+            if (!card.path("permanentlyVaulted").asBoolean() && !(flagged && "Resurrection".equals(card.path("name").asText()))) continue;
+            String name = card.path("name").asText();
+            ObjectNode permanent = card.deepCopy();
+            permanent.put("permanentlyVaulted", true);
+            // A save that already keeps the card permanently vaulted is left as it is (its vault order and refreshed card data included).
+            boolean inLoadout = false, kept = false;
+            for (JsonNode row : saved.path("loadout")) inLoadout |= name.equals(row.path("name").asText());
+            for (JsonNode row : saved.path("vault")) kept |= name.equals(row.path("name").asText()) && row.path("permanentlyVaulted").asBoolean();
+            if (kept && !inLoadout) continue;
+            ArrayNode loadout = saved.withArray("loadout"), vault = saved.withArray("vault");
+            for (int i = loadout.size() - 1; i >= 0; i--)
+                if (name.equals(loadout.path(i).path("name").asText())) loadout.remove(i);
+            for (int i = vault.size() - 1; i >= 0; i--)
+                if (name.equals(vault.path(i).path("name").asText())) vault.remove(i);
+            vault.add(permanent);
+        }
     }
 
     static void vaultResurrection(ObjectNode sheet) {

@@ -1398,9 +1398,9 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
  * otherwise the message is reconstructed like v1's roll context. The host supplies roll results. Death moves
  * and malformed rolls give undefined.
  */
-export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRoll, viewer?: string): PostedRoll | undefined {
+export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRoll, viewer?: string, viewerPlayer?: string): PostedRoll | undefined {
   if (m.deathMove) return undefined;
-  if (viewer && m.actorId && m.actorId !== viewer) return foreignRoll(m);
+  if (viewer && m.actorId && m.actorId !== viewer) return foreignRoll(m, viewerPlayer);
   const tags = sent?.request.source?.split(',').filter(Boolean) ?? sent?.input.tags ?? m.source?.split(',').filter(Boolean) ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   // Task L2b: an unavailable companion's attack is no weapon of the roll (v1's criticalMeleeBonus reads the companion only while available).
@@ -1415,7 +1415,7 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
  * and the roller's sheet-derived identity the host stored on it (`rollIdentity`), never from this sheet. The roller is the
  * workflow actor `roller`, so `self`-audience rules do not match it.
  */
-function foreignRoll(m: RollMessage): PostedRoll | undefined {
+function foreignRoll(m: RollMessage, viewerPlayer?: string): PostedRoll | undefined {
   const tags = m.source?.split(',').filter(Boolean) ?? [];
   const identity = m.rollIdentity;
   const weapon = identity?.weapon;
@@ -1423,7 +1423,9 @@ function foreignRoll(m: RollMessage): PostedRoll | undefined {
     ...weapon && { weapon: { name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: weapon.own } },
     ...m.rollSource && { damageSource: m.rollSource.name }, ...identity?.spellCard && { spellCard: identity.spellCard } });
   // The roller's weapon is never one of this sheet's sources, so `sourceWeapon` does not match (as on the host).
-  const meta: RollMeta = { actor: `roller:${m.actorId}`, ...weapon?.slot && { weapon: { slot: weapon.slot } } };
+  const meta: RollMeta = { actor: `roller:${m.actorId}`, ...weapon?.slot && { weapon: { slot: weapon.slot } },
+    // Task K8: audience `otherPlayer` (v1 otherPlayerOnly): the message was posted by another player than the viewing one.
+    ...viewerPlayer && m.fromId && m.fromId !== viewerPlayer && { otherPlayer: true } };
   return finishedRoll(m, { roll, meta });
 }
 

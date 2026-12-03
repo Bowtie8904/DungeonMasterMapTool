@@ -137,7 +137,10 @@ describe('K7 host-linked actor snapshots', () => {
     const options = v2HostSheetOptions('self', () => undefined,
       () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }, { id: 'npc', name: 'Npc' }, { id: 'off', name: 'Off', ownerId: 'q', disabled: true }] as never,
       player => player === 'p', copies);
-    expect(Object.keys(options.v2Actors!())).toEqual(['ally']);
+    // Task K8: an active actor without a copy (an NPC token) is known by identity only, for selectTargets from anyActor.
+    expect(Object.keys(options.v2Actors!()).sort()).toEqual(['ally', 'npc']);
+    expect(options.v2Actors!().npc).toMatchObject({ id: 'npc', name: 'Npc', sheetless: true });
+    expect(options.v2Actors!().ally.sheetless).toBeUndefined();
     expect(options.v2Actors!().ally).toMatchObject({ connected: true });
   });
 });
