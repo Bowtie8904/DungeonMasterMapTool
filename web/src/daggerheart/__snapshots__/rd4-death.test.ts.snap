@@ -179,7 +179,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > battle-hardened with the
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "No uses left until a rest",
+  "title": "No uses left until a long rest",
 }
 `;
 
@@ -283,7 +283,7 @@ exports[`RD4 death-move actions (v1 routeDeathAction) > hallowed-heroplate with 
 {
   "chosen": undefined,
   "disabled": true,
-  "title": "No uses left until a rest",
+  "title": "No uses left until a long rest",
 }
 `;
 

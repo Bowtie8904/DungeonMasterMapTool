@@ -6,7 +6,7 @@
 
 import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } from '../daggerheart/engine';
-import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
+import { applyReportLines, formatText, notEnoughTrackText, pluralName, trackCountText, trackNoun, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
 import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
@@ -120,10 +120,6 @@ export interface RollRuleView {
 
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard', 'transform']);
-const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
-  permanentHp: 'permanent HP', gold: 'gold coins', companionStress: 'companion Stress' };
-const TRACK_LINE: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slots', hp: 'HP', scars: 'Scars',
-  permanentHp: 'permanent HP', gold: 'gold coins', companionStress: 'companion Stress' };
 /**
  * Roll-pipeline operations the roll owner folds into the roll itself, and the report-only record of a summon (task J0: which
  * entities the pool change before it added). A commit run lists them in `folded` and never in `result.operations`, so a commit
@@ -208,8 +204,9 @@ export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: Su
   return rule.texts?.chatButton ? formatText(rule.texts.chatButton, textVars(source, rule, labels)) : rule.label ?? source.name;
 }
 
-function poolLabel(ctx: RuntimeContext, pool: PoolId, table: Record<Track, string>): string {
-  if ('track' in pool) return table[pool.track];
+/** A pool's name; a core track's noun for `n` (task TX0: "1 Armor Slot", "2 Armor Slots"). */
+function poolLabel(ctx: RuntimeContext, pool: PoolId, n = 2): string {
+  if ('track' in pool) return trackNoun(pool.track, n);
   if ('pool' in pool) {
     if (isSourcePoolKey(pool.pool)) return sourcePoolLabel(Object.values(ctx.sources ?? {}), pool.pool);
     const definition = poolDefinitionByKey(Object.values(ctx.sources ?? {}), pool.pool);
@@ -477,7 +474,7 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
       const pool: PoolId = { actor: ctx.actor, track: 'stress' };
       const existing = parts.find(part => samePool(part.pool, pool));
       if (existing) existing.amount += step.stress;
-      else parts.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount: step.stress });
+      else parts.push({ pool, label: poolLabel(ctx, pool), amount: step.stress });
     }
     if (STOPS.has(step.type)) break;
     if (step.type === 'let') { lets.push(step); continue; }
@@ -490,22 +487,21 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
     if (!pool || amount === undefined) throw new Error(`Could not determine the cost of ${rule.label ?? rule.id}`);
     const existing = parts.find(part => samePool(part.pool, pool));
     if (existing) existing.amount += amount;
-    else parts.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount });
+    else parts.push({ pool, label: poolLabel(ctx, pool), amount });
   }
   return parts;
 }
 
-/** v1 cost wording: "1 Hope, 2 Resolve"; zero amounts are omitted. */
+/** Cost wording: "1 Hope, 2 Armor Slots"; zero amounts are omitted. */
 export function costText(parts: readonly CostPart[]): string {
-  return parts.filter(part => part.amount).map(part => `${part.amount} ${part.label}`).join(', ');
+  return parts.filter(part => part.amount)
+    .map(part => 'track' in part.pool ? trackCountText(part.pool.track, part.amount) : `${part.amount} ${part.label}`).join(', ');
 }
 
 function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): string {
-  if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool, TRACK_COST)}`;
-  // v1's gold cost blocker names the coins the cost needs.
-  if (pool.track === 'gold') return amount === undefined ? 'Not enough gold' : `Not enough gold (${amount} coins needed)`;
-  return pool.track === 'hope' ? 'Not enough Hope' : pool.track === 'armor' ? 'Not enough free Armor Slots'
-    : `Not enough free ${pool.track.toUpperCase()}`;
+  if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool)}`;
+  // The gold cost blocker names the coins the cost needs.
+  return notEnoughTrackText(pool.track, amount);
 }
 
 /**
@@ -864,7 +860,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     if (!pool) break;
     const existing = leading.find(part => samePool(part.pool, pool));
     if (existing) existing.amount += number(op.amount) ?? 0;
-    else leading.push({ pool, label: poolLabel(ctx, pool, TRACK_COST), amount: number(op.amount) ?? 0 });
+    else leading.push({ pool, label: poolLabel(ctx, pool), amount: number(op.amount) ?? 0 });
   }
   const costLine = costText(leading) ? `spent ${costText(leading)}` : undefined;
   const lines: string[] = costLine ? [costLine] : [];
@@ -914,9 +910,9 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       const pool = poolOf(op.resource);
       if (!pool) return undefined;
       const who = prefix(pool.actor);
-      const label = poolLabel(ctx, pool, TRACK_LINE);
-      if (op.type === 'spend') return `${who}spent ${amount} ${poolLabel(ctx, pool, TRACK_COST)}`;
-      if (op.operation === 'set') return `${who}set ${label} to ${number(op.after) ?? 0}`;
+      const label = poolLabel(ctx, pool, amount);
+      if (op.type === 'spend') return `${who}spent ${amount} ${label}`;
+      if (op.operation === 'set') return `${who}set ${poolLabel(ctx, pool)} to ${number(op.after) ?? 0}`;
       if (!('track' in pool)) return `${who}${op.operation === 'gain' ? 'gained' : 'spent'} ${amount} ${label}`;
       // v1's wording for the ownerless core tracks (task N2): scars are gained or healed, permanent HP slots are lost.
       if (pool.track === 'scars')
@@ -945,7 +941,7 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     // Task J0: v1's summon line, and the generic entity changes.
     case 'summonEntities': {
       const count = number(op.count) ?? 0;
-      return `summoned ${count} ${String(op.name)}${count === 1 ? '' : 's'} (${String(op.label)})`;
+      return `summoned ${count} ${count === 1 ? String(op.name) : pluralName(String(op.name))} (${String(op.label)})`;
     }
     case 'createEntity': return `added ${String(op.name)}${statText(op.stats) ? ` (${statText(op.stats)})` : ''}`;
     case 'updateEntity': return `updated ${entityName(op.source, op.id)}${statText(op.stats) ? `: ${statText(op.stats)}` : ''}`;

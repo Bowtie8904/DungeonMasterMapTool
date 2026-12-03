@@ -14,7 +14,7 @@ import type { Automation as V2Automation, Step as V2Step } from '../automation-v
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { damageRollLabel, formatText } from './texts';
+import { countText, damageRollLabel, formatText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
 import type { ActionTexts, TextVars } from './texts';
 import type { ModValue, EffectDef, ActionDef, RollOption, Automation, WeaponProfile } from '../automation-v2/v1-types';
 
@@ -713,7 +713,7 @@ export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string
     if (!Number.isFinite(n) || n < 0) return `Invalid ${res} cost`;
     const t = res === 'hp' ? c.hp : res === 'stress' ? c.stress : res === 'hope' ? c.hope : res === 'armor' ? c.armorTrack : undefined;
     if (!t) continue;
-    if (res === 'hope' ? t.on < n : t.on + n > t.slots) return res === 'hope' ? 'Not enough Hope' : `Not enough free ${res === 'armor' ? 'Armor Slots' : res.toUpperCase()}`;
+    if (res === 'hope' ? t.on < n : t.on + n > t.slots) return notEnoughTrackText(res);
   }
   return null;
 }
@@ -760,7 +760,7 @@ export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['a
   const raw = c.proficiency.on + sources.reduce((n, s) => n + s.value, 0);
   const diceCount = (n: number) => `${n >= 0 ? '+' : ''}${n} ${Math.abs(n) === 1 ? 'die' : 'dice'}`;
   const notes = [
-    { label: 'Base Proficiency', impact: `${c.proficiency.on} dice` },
+    { label: 'Base Proficiency', impact: countText(c.proficiency.on, 'die', 'dice') },
     ...(proficiencyBonus ? [{ label: 'Attack-linked Proficiency', impact: diceCount(proficiencyBonus) }] : []),
     ...sources.map((s) => ({ label: s.label.slice(0, 120), impact: diceCount(s.value) })),
     ...extra.filter(p => !additions.length && applies(p) && (p.extraDice || p.dropLowest)).map(p => ({
@@ -811,19 +811,16 @@ export function applyRest(c: CharacterSheet, kind: RestKind, keep?: ReadonlySet<
   return reports;
 }
 
-/** Player-facing reason an exhausted limited-use ability is blocked. */
-export function noUsesLeftText(per: NonNullable<Automation['uses']>['per'] | undefined): string {
-  return per === 'session' ? 'No uses left this session' : per === 'scene' ? 'No uses left this scene' : 'No uses left until a rest';
-}
+/** Player-facing reason an exhausted limited-use ability is blocked (texts.ts). */
+export { noUsesLeftText } from './texts';
 
 export function costText(cost?: ActionDef['cost'], c?: CharacterSheet): string {
   if (!cost) return '';
   const parts: string[] = [];
-  const labels: Record<string, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', gold: 'gold coins' };
   for (const [res, value] of Object.entries(cost)) {
     if (value === undefined) continue;
     const n = c ? evalValue(value, c) : value;
-    if (n) parts.push(`${n} ${labels[res] ?? res}`);
+    if (n) parts.push(typeof n === 'number' ? trackCountText(res, n) : `${n} ${trackNoun(res, 2)}`);
   }
   return parts.join(', ');
 }

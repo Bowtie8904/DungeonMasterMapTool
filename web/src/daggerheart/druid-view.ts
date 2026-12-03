@@ -1,6 +1,7 @@
 import { el } from '../login';
 import { TRAIT_ORDER, TraitName } from './data';
 import type { BeastformChoice } from './druid';
+import { countText } from './texts';
 
 /** A transformation form as the form dialog shows it: the v2 `form` step (task J1). */
 export interface FormView {
@@ -82,11 +83,11 @@ export function chooseForm(options: FormDialogOptions, submit: (choice: Beastfor
           return { name: f.name, box, node: el('label', { class: 'dh-roll-option' }, box, `${f.name}: ${f.text}`) };
         });
         advantages = advantageNodes; features = featureNodes;
-        holder.replaceChildren(el('h4', {}, `Choose ${h.advantages} advantages`), ...advantageNodes.map(x => x.node),
-          el('h4', {}, `Choose ${h.features} features`), ...featureNodes.map(x => x.node));
+        holder.replaceChildren(el('h4', {}, `Choose ${countText(h.advantages, 'advantage', 'advantages')}`), ...advantageNodes.map(x => x.node),
+          el('h4', {}, `Choose ${countText(h.features, 'feature', 'features')}`), ...featureNodes.map(x => x.node));
       };
       categories.forEach(x => x.box.addEventListener('change', refresh));
-      details.append(el('p', {}, `Choose ${h.count} categories; mark ${h.stress} additional Stress.`),
+      details.append(el('p', {}, `Choose ${countText(h.count, 'category', 'categories')}; mark ${h.stress} additional Stress.`),
         ...categories.map(x => x.node), holder);
       refresh();
       selection = () => ({ ...choice, categories: categories.filter(x => x.box.checked).map(x => x.name),

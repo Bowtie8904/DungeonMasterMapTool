@@ -677,7 +677,6 @@ public final class PassiveStatFold {
     }
 
     private static final Map<String, String> EVENT_TRACKS =Map.of("hp", "hp", "stress", "stress", "armor", "armorTrack", "hope", "hope");
-    private static final Map<String, String> TRACK_NAMES = Map.of("hp", "HP", "stress", "Stress", "armor", "Armor", "hope", "Hope");
 
     private void hostEventStep(ObjectNode sheet, Source source, Exec exec, Frame frame, JsonNode step, String path, List<String> lines) {
         String type = step.path("type").asText();
@@ -706,8 +705,9 @@ public final class PassiveStatFold {
             boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
             int next = "set".equals(operation) ? Math.max(0, Math.min(slots, amount)) : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount);
             values.put("on", next);
-            String name = TRACK_NAMES.get(track);
             int delta = Math.abs(next - on);
+            // Task TX0: the track nouns of the browser's report lines ("1 Armor Slot", "2 Armor Slots").
+            String name = dmmt.online.TextTemplates.trackNoun(track, "set".equals(operation) ? 2 : delta);
             if ("set".equals(operation)) lines.add(source.name() + ": set " + name + " to " + next);
             else if (delta == 0) { /* nothing changed: no line */ }
             else if ("hope".equals(track)) lines.add(source.name() + ": " + (raise ? "gained " : "spent ") + delta + " " + name);

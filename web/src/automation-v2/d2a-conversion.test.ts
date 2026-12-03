@@ -130,6 +130,6 @@ describe('D2-a row blockers (leading require steps)', () => {
     const automation = convert({ resources: [{ id: 'pool', label: 'Pool', initial: 0 }], rollOptions: [{ id: 'all', label: 'All', roll: 'damage',
       allResourceDice: { resource: 'pool', sides: 8 }, cost: { stress: 9 } }] });
     const blocker = await ruleBlocker(sheetContext(sheet(), { sources: [source(automation)] }), source(automation), rule(automation, 'option-all'), { roll: damage });
-    expect(blocker).toBe('Not enough free STRESS');
+    expect(blocker).toBe('Not enough free Stress');
   });
 });

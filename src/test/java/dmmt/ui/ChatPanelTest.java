@@ -77,7 +77,7 @@ class ChatPanelTest {
                     .map(node -> ((Label) node).getText()).filter("1 Hope spent"::equals).findFirst().orElseThrow());
             assertTrue(card.lookupAll(".chat-help-ally-detail").stream()
                     .map(node -> ((Label) node).getText()).anyMatch("Spellcast only"::equals));
-            assertEquals("Helper armor: +1 Evasion to both characters.", ((Label) card.lookup(".chat-help-ally-bonus")).getText());
+            assertEquals("Helper armor: +1 Evasion to both characters", ((Label) card.lookup(".chat-help-ally-bonus")).getText());
             assertNull(card.lookup(".chat-text"), "Render the structured event, not its plain-text fallback.");
         });
     }

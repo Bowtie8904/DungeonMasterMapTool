@@ -50,7 +50,7 @@ describe('Armorer: the allies\' armor repair the rest request carries (task Z2)'
       const r2 = resolveRest(v2, kind, picksFor(v2, kind, [move], {}), {}, dice(2), { actors: party(...allies) });
       // The resting character's own repair and the rest's state are v1's; v2 adds the line of the allies' repair after the move.
       expect(r2.lines.slice(0, r1.lines.length)).toEqual(r1.lines);
-      expect(r2.lines.slice(r1.lines.length)).toEqual(['Armorer: Rest move benefit: Bo: cleared 1 Armor Slots, Cy: cleared 0 Armor Slots']);
+      expect(r2.lines.slice(r1.lines.length)).toEqual(['Armorer: Rest move benefit: Bo: cleared 1 Armor Slot, Cy: cleared 0 Armor Slots']);
       expect(state(v2)).toEqual(state(v1));
       const ops = r2.allies!.flatMap(run => run.operations);
       expect(r2.allies!.map(run => [run.name, run.rule, run.kind])).toEqual([['Armorer', kind === 'short' ? 'rest-modifier-0' : 'rest-modifier-1', 'card']]);

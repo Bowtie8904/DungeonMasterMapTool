@@ -3468,7 +3468,7 @@ public final class OnlineSessionServer {
                 + " advantage die" + (spellcastOnly ? " on a Spellcast action" : "")
                 + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
         int grantedEvasion = helperEvasion(sheet, target, hopeCost);
-        if (grantedEvasion > 0) report.add("Helper: both characters gain +" + grantedEvasion + " Evasion until the end of the scene.");
+        if (grantedEvasion > 0) report.add("Helper armor: +" + grantedEvasion + " Evasion to both characters");
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
@@ -4434,7 +4434,7 @@ public final class OnlineSessionServer {
                 stress.put("on", stress.path("on").asInt() - cleared);
             }
             if (gained <= 0 && cleared == 0)
-                throw new IllegalArgumentException("Already at maximum Hope with no Stress to clear.");
+                throw new IllegalArgumentException("Already at maximum Hope with no available reward");
             roll.put("rewardClaimed", true);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
@@ -4493,12 +4493,12 @@ public final class OnlineSessionServer {
                 ObjectNode track = requireTrack(sheet, resource);
                 int on = track.path("on").asInt();
                 if ("hope".equals(resource) ? on < amount : on + amount > track.path("slots").asInt())
-                    throw new IllegalArgumentException("Not enough " + resource.toUpperCase(java.util.Locale.ROOT) + ".");
+                    throw new IllegalArgumentException(TextTemplates.notEnoughTrack(resource));
                 track.put("on", "hope".equals(resource) ? on - amount : on + amount);
             } else {
                 ObjectNode resources = sheet.withObject("/resources");
                 if (resources.path(resource).asInt(-1) < amount)
-                    throw new IllegalArgumentException("Not enough " + resource + ".");
+                    throw new IllegalArgumentException("Not enough " + resource);
                 resources.put(resource, resources.path(resource).asInt() - amount);
             }
         }
@@ -4511,7 +4511,7 @@ public final class OnlineSessionServer {
         ObjectNode counters = sheet.withObject("/usage");
         ObjectNode counter = counters.with(key);
         int used = counter.path("used").asInt(0);
-        if (used >= max) throw new IllegalArgumentException("This feature has no uses remaining.");
+        if (used >= max) throw new IllegalArgumentException(TextTemplates.noUsesLeft(uses.path("per").asText("session")));
         counter.put("used", used + 1);
         counter.put("per", uses.path("per").asText("session"));
     }
@@ -6881,7 +6881,7 @@ public final class OnlineSessionServer {
         if (reloading == null) return false;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))
-                throw new IllegalArgumentException(weaponName + " is unloaded. Mark a Stress to reload it before attacking.");
+                throw new IllegalArgumentException(weaponName + " is unloaded. Reload it first (Effects or the weapon's Reload button).");
         DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
         int fail = reloading.fail();
         String die = reloading.dice().replaceFirst("^1d", "d");

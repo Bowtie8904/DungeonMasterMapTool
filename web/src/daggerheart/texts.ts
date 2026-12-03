@@ -48,6 +48,56 @@ export function damageRollLabel(label: string): string {
   return /\bdamage\b/i.test(label) ? label : `${label} damage`;
 }
 
+// Task TX0: count-dependent wording, shared by every generated text (mirrored by TextTemplates.java on the host).
+
+/** `one` for exactly 1, `many` otherwise. */
+export function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+
+/** "1 die" / "2 dice". */
+export function countText(n: number, one: string, many: string): string {
+  return `${n} ${plural(n, one, many)}`;
+}
+
+/** English plural of a name by the regular rules ("Fate Spirit" -> "Fate Spirits", "Entity" -> "Entities", "Lynx" -> "Lynxes"). */
+export function pluralName(name: string): string {
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  if (/(s|x|z|ch|sh)$/i.test(name)) return `${name}es`;
+  return `${name}s`;
+}
+
+/** Singular and plural noun of each core track as costs and report lines name it. */
+const TRACK_NOUNS: Readonly<Record<string, readonly [string, string]>> = {
+  hope: ['Hope', 'Hope'], stress: ['Stress', 'Stress'], armor: ['Armor Slot', 'Armor Slots'], hp: ['HP', 'HP'],
+  scars: ['Scar', 'Scars'], permanentHp: ['permanent HP', 'permanent HP'], gold: ['gold coin', 'gold coins'],
+  companionStress: ['companion Stress', 'companion Stress'],
+};
+
+/** The noun of a core track for `n` ("Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is named by its key. */
+export function trackNoun(track: string, n: number): string {
+  const nouns = TRACK_NOUNS[track];
+  return nouns ? plural(n, nouns[0], nouns[1]) : track;
+}
+
+/** "2 Armor Slots", "1 Hope". */
+export function trackCountText(track: string, n: number): string {
+  return `${n} ${trackNoun(track, n)}`;
+}
+
+/** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress", "Not enough gold (5 coins needed)". */
+export function notEnoughTrackText(track: string, needed?: number): string {
+  if (track === 'gold') return needed === undefined ? 'Not enough gold' : `Not enough gold (${countText(needed, 'coin', 'coins')} needed)`;
+  if (track === 'hope') return 'Not enough Hope';
+  return `Not enough free ${trackNoun(track, 2)}`;
+}
+
+/** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period. */
+export function noUsesLeftText(per: string | undefined): string {
+  return per === 'session' ? 'No uses left this session' : per === 'scene' ? 'No uses left this scene'
+    : per === 'longRest' ? 'No uses left until a long rest' : 'No uses left until a rest';
+}
+
 /** Names of all placeholders used by a template, in order of appearance. */
 export function templatePlaceholders(template: string): string[] {
   const names: string[] = [];

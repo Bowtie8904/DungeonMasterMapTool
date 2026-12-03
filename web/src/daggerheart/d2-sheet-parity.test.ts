@@ -143,7 +143,7 @@ describe('D2 real sheet and dialog parity', () => {
       }
       await settle();
       expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
-      expect(dialog.text()).toContain(resource === 'stress' ? 'Not enough free STRESS' : 'Not enough Hope');
+      expect(dialog.text()).toContain(resource === 'stress' ? 'Not enough free Stress' : 'Not enough Hope');
       expect(ui.rolls).toEqual([]);
       expect(ui.commit).not.toHaveBeenCalled();
     }
@@ -156,7 +156,7 @@ describe('D2 real sheet and dialog parity', () => {
       extra: { id: 'other', label: 'Other', roll: 'duality', experience: { resource: 'stress' as const, multiplier: 2 } },
       message: 'Choose only one Experience cost replacement' },
     { name: 'combined Stress', hope: 4, stress: 2, slots: 3, exp: true,
-      extra: { id: 'other', label: 'Other', roll: 'duality', cost: { stress: 1 } }, message: 'Not enough free STRESS' },
+      extra: { id: 'other', label: 'Other', roll: 'duality', cost: { stress: 1 } }, message: 'Not enough free Stress' },
   ])('blocks $name before the roll is sent', async ({ hope, stress, slots, exp, extra, message }) => {
     for (const version of [2] as Array<1 | 2>) {
       const { body } = installFakeDom();

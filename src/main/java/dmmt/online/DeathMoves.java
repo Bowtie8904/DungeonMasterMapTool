@@ -216,12 +216,12 @@ final class DeathMoves {
     private static String blocker(ObjectNode sheet, Source source) {
         JsonNode uses = source.automation().path("uses");
         if (uses.isObject() && sheet.path("usage").path(source.key()).path("used").asInt() >= uses.path("max").asInt(1))
-            return "No uses remaining until your next " + ("longRest".equals(uses.path("per").asText()) ? "long rest." : "rest.");
+            return TextTemplates.noUsesLeft(uses.path("per").asText());
         // Task RD4: a v2 source's use is its saved counter.
         if (source.counter() != null && used(sheet, source) >= source.counter().max())
-            return "No uses remaining until your next " + ("longRest".equals(source.counter().per()) ? "long rest." : "rest.");
+            return TextTemplates.noUsesLeft(source.counter().per());
         if (List.of("hopeSpend", "battleHardened").contains(source.kind()) && sheet.path("hope").path("on").asInt() < 1)
-            return "Not enough Hope.";
+            return TextTemplates.notEnoughTrack("hope");
         if ("mask".equals(source.kind()) && sheet.path("resources").path("death-mask").asInt() < 1)
             return "No Mask tokens.";
         if ("spectral".equals(source.kind()) && sheet.path("spectralBlocked").asBoolean())
@@ -269,7 +269,7 @@ final class DeathMoves {
             throw new IllegalArgumentException("Blessed only applies to Risk It All.");
         if ("blaze".equals(move))
             return new Result("Blaze of Glory",
-                    "Take one final action at the GM's discretion. It critically succeeds, then cross through the veil of death.", null);
+                    "Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.", null);
         if (!List.of("risk", "avoid").contains(move)) {
             Source source = sources.stream().filter(s -> move.equals(s.kind())).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("This death move is not available on the character."));

@@ -47,7 +47,7 @@ import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import type { DomainCardView } from '../api';
 import { favoriteKey, isFavorite, quickAccessEntries, type FavoriteCategory } from './quick-access';
 import { automationKind, storedV1EffectAutomation, UNCONVERTED_AUTOMATION, unconvertedAutomation } from '../automation-v2/catalog';
-import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
+import { sheetContext, sheetSources, spellcastCounterBlocker } from '../automation-v2/dispatch';
 import { takeLifecycleReports } from '../automation-v2/lifecycle';
 import { effectCounterViews, headerResources, resourceViews } from '../automation-v2/surfaces';
 import { inlineMessage, resourceField, resourceGroupField } from '../automation-v2/widgets';
@@ -2149,9 +2149,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (d.spellcast && !v2HidesProse(d.automation) && !v2HidesProse(s.automation)
       && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
-      const spent = spellcastCounterSpent(c, s.automation); // task RD3: a v2 card's Spellcast counter
-      sp.disabled = !loadout || !canCastDomain(c) || spent;
-      if (spent) sp.title = 'No uses remaining until rest.';
+      const spent = spellcastCounterBlocker(c, s.automation); // task RD3: a v2 card's Spellcast counter
+      sp.disabled = !loadout || !canCastDomain(c) || !!spent;
+      if (spent) sp.title = spent;
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(s.automation)));
       acts.append(sp);
     }
@@ -2173,9 +2173,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (!spells && d.spellcast && !v2HidesProse(d.automation)
       && asksSpellcastRoll(d.text)) {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
-      const spent = spellcastCounterSpent(c, d.automation); // task RD3
-      sp.disabled = !loadout || !canCastDomain(c) || spent;
-      if (spent) sp.title = 'No uses remaining until rest.';
+      const spent = spellcastCounterBlocker(c, d.automation); // task RD3
+      sp.disabled = !loadout || !canCastDomain(c) || !!spent;
+      if (spent) sp.title = spent;
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }

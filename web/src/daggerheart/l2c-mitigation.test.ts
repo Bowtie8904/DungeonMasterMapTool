@@ -169,7 +169,7 @@ function resolveHeld(pair: HeldPair, seed: number, runs: number): { applied: num
 
 /** The trace digests of the held effects, recorded from the archived v1 effects on the last v1 engine. */
 const V1_HELD_DIGESTS: Record<string, string> = {
-  'Last Bastion': '3e1f48a9e38391d08d79e84b67b1f479325c40b6', 'Night\'s Glamour': '67c04085518fcb0ae0eb27c4976bf1392bbf5aab',
+  'Last Bastion': '3e1f48a9e38391d08d79e84b67b1f479325c40b6', 'Night\'s Glamour': 'e9c1b87b7d97810e3739130a2ae4d887f2df9d3d',
   'Elemental Dominion: Earth': 'ee6c5654aef834c1406c7bf0bbd621f80f06b30d', 'Unstoppable': '8419c04d1c17b67528cbef1342130f9a98832b8c',
   'Circle of the Void': '407bcda0b0013ae9c7718dea52e8759a76d6ee16', 'Pastry Warmth': '919cf3467e7e2a2a20444795679ca75406894bd3',
   'Featherfall': '9d84665a8515431307943cbcc0b27c8b5a49fcba', 'Magic Immunity': '76870d558c26df43712a3f513f7a63cd07e8f11c',

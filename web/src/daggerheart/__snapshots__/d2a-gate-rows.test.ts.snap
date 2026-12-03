@@ -16,8 +16,8 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
   {
     "checked": false,
     "disabled": true,
-    "message": "No uses left until a rest",
-    "text": "Ward - Boost (+1)(0/1 left)No uses left until a rest",
+    "message": "No uses left until a long rest",
+    "text": "Ward - Boost (+1)(0/1 left)No uses left until a long rest",
   },
 ]
 `;
@@ -38,8 +38,8 @@ exports[`D2-a gate order against uses and costs > options: the Hope gate outrank
   {
     "checked": false,
     "disabled": true,
-    "message": "Not enough free STRESS",
-    "text": "Ward - Boost (+1) (9 Stress)Not enough free STRESS",
+    "message": "Not enough free Stress",
+    "text": "Ward - Boost (+1) (9 Stress)Not enough free Stress",
   },
 ]
 `;
@@ -241,7 +241,7 @@ exports[`D2-a gates on sheet actions: disabled with the same message > keeps v1 
 exports[`D2-a gates on sheet actions: disabled with the same message > keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes 2`] = `
 {
   "disabled": true,
-  "title": "Not enough free STRESS",
+  "title": "Not enough free Stress",
 }
 `;
 

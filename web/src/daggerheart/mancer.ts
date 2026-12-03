@@ -14,6 +14,7 @@ import { stanceProblems } from './brawler';
 import { stanceCatalog as declaredStances } from './creation-declarations';
 import { syncAutomationState } from './automation-state';
 import { syncDerived } from './engine';
+import { plural } from './texts';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionEntitlements, companionRules, companionTrainingProblems, emptyCompanionChoices } from './companion';
 import type { CompanionRules } from './companion';
 import { companionLevelUpCount, creationCompanionRules } from './rules';
@@ -230,7 +231,7 @@ function transformationSide(data: RulesData, name: string): HTMLElement | null {
 function companionSetupSteps(ch: CompanionChoices, rules: CompanionRules): Step[] {
   return [
     {
-      key: 'companion-identity', title: 'Meet your companion', hint: `Choose an animal with your GM. Starting Evasion ${rules.evasion}; ${rules.stress} Stress slots.`,
+      key: 'companion-identity', title: 'Meet your companion', hint: `Choose an animal with your GM. Starting Evasion ${rules.evasion}; ${rules.stress} Stress ${plural(rules.stress, 'slot', 'slots')}.`,
       problem: () => ch.name.trim() && ch.animal.trim() ? null : 'Give your companion a name and animal type.',
       render: (body, touch) => {
         body.append(

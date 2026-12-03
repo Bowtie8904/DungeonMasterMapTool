@@ -285,7 +285,7 @@ exports[`D2-c2 resourceRoll and hopeDice sheet parity > is blocked before the di
   "state": [
     "Roar (3 Stress)",
     true,
-    "Not enough free STRESS",
+    "Not enough free Stress",
   ],
 }
 `;

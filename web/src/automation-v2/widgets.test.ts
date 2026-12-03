@@ -109,13 +109,13 @@ describe('v2 source rows', () => {
     const view = await sourceView(ctx, source, { actor: c.name });
     expect(view.actions.map(action => [action.text, action.blocker, action.title])).toEqual([
       ['Focus (1 Hope)', 'Not enough Hope', 'Not enough Hope'],
-      ['Unleash Burst (2 Charge)', 'No uses left until a rest', 'Spent: No uses left until a rest'],
+      ['Unleash Burst (2 Charge)', 'No uses left until a long rest', 'Spent: No uses left until a long rest'],
     ]);
     const run = vi.fn(async () => {});
     const row = sourceRow(view, 'Spark', run) as unknown as FakeElement;
     const buttons = row.buttons();
     expect(buttons.map(button => [button.disabled, button.title])).toEqual([
-      [true, 'Not enough Hope'], [true, 'Spent: No uses left until a rest']]);
+      [true, 'Not enough Hope'], [true, 'Spent: No uses left until a long rest']]);
     expect(texts(row.querySelector('span')!)).toContain('0/1 per long rest');
     buttons[0].disabled = false;
     await buttons[0].click();

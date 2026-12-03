@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
-import { applyReportLines, damageRollLabel, formatText, templatePlaceholders, validateCatalogTexts, validateTexts } from './texts';
+import { applyReportLines, countText, damageRollLabel, formatText, noUsesLeftText, notEnoughTrackText, plural, pluralName, templatePlaceholders,
+  trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import type { ActionDef } from '../automation-v2/v1-types';
 import { catalogFiles, liveCatalog } from '../catalog-fixtures';
@@ -100,5 +101,31 @@ describe('per-field overrides', () => {
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
     expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');
     expect(blockedTitle({ label: 'X' } as ActionDef, 'No Hope', {})).toBe('No Hope');
+  });
+});
+
+// Task TX0: count-dependent wording; TextTemplatesTest.countWording pins the same outputs on the host.
+describe('count wording', () => {
+  it('uses the singular for exactly 1 and the plural otherwise', () => {
+    expect([plural(1, 'die', 'dice'), plural(0, 'die', 'dice'), plural(2, 'die', 'dice')]).toEqual(['die', 'dice', 'dice']);
+    expect([countText(1, 'result', 'results'), countText(3, 'result', 'results')]).toEqual(['1 result', '3 results']);
+    expect(['Fate Spirit', 'Entity', 'Lynx', 'Day'].map(pluralName)).toEqual(['Fate Spirits', 'Entities', 'Lynxes', 'Days']);
+  });
+
+  it('names the core tracks by count', () => {
+    expect([trackCountText('armor', 1), trackCountText('armor', 2), trackCountText('armor', 0)]).toEqual(['1 Armor Slot', '2 Armor Slots', '0 Armor Slots']);
+    expect([trackCountText('gold', 1), trackCountText('gold', 5), trackCountText('scars', 1), trackCountText('scars', 2)])
+      .toEqual(['1 gold coin', '5 gold coins', '1 Scar', '2 Scars']);
+    expect([trackCountText('hope', 1), trackCountText('stress', 2), trackCountText('hp', 3)]).toEqual(['1 Hope', '2 Stress', '3 HP']);
+    expect(trackNoun('favor', 2)).toBe('favor');
+  });
+
+  it('blocks unpayable tracks and spent uses in one wording, without upper-case resource names', () => {
+    expect(['hope', 'stress', 'hp', 'armor', 'companionStress'].map(track => notEnoughTrackText(track))).toEqual(['Not enough Hope',
+      'Not enough free Stress', 'Not enough free HP', 'Not enough free Armor Slots', 'Not enough free companion Stress']);
+    expect([notEnoughTrackText('gold'), notEnoughTrackText('gold', 1), notEnoughTrackText('gold', 5)])
+      .toEqual(['Not enough gold', 'Not enough gold (1 coin needed)', 'Not enough gold (5 coins needed)']);
+    expect(['session', 'scene', 'rest', 'shortRest', 'longRest', undefined].map(noUsesLeftText)).toEqual(['No uses left this session',
+      'No uses left this scene', 'No uses left until a rest', 'No uses left until a rest', 'No uses left until a long rest', 'No uses left until a rest']);
   });
 });

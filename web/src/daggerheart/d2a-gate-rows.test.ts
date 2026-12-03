@@ -98,7 +98,7 @@ describe('D2-a gates on sheet actions: disabled with the same message', () => {
   });
 
   it('keeps v1 order: the gate message outranks an unpayable cost, and the cost shows once the gate passes', async () => {
-    for (const [hope, message] of [[0, 'Not enough Hope'], [2, 'Not enough free STRESS']] as const) {
+    for (const [hope, message] of [[0, 'Not enough Hope'], [2, 'Not enough free Stress']] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         installFakeDom();
@@ -245,7 +245,7 @@ describe('D2-a gate order against uses and costs', () => {
   const SOURCE_USES = { uses: { max: 1, per: 'longRest' as const } };
 
   it('options: the Hope gate outranks a used-up source limit, and the limit shows once the gate passes', async () => {
-    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'No uses left until a rest']] as const) {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'No uses left until a long rest']] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(withOption({ minimumHope: 2 }, SOURCE_USES), version, c => { c.hope.on = hope; used(c); });
@@ -257,7 +257,7 @@ describe('D2-a gate order against uses and costs', () => {
   });
 
   it('options: the Hope gate outranks an unpayable cost, and the cost shows once the gate passes', async () => {
-    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'Not enough free STRESS']] as const) {
+    for (const [hope, message] of [[1, 'Not enough Hope'], [3, 'Not enough free Stress']] as const) {
       const seen: unknown[] = [];
       for (const version of [2] as Array<1 | 2>) {
         const { rows } = await optionRows(withOption({ ...hope === 1 ? { requiresZeroHope: true } : { minimumHope: 2 }, cost: { stress: 9 } }), version, c => { c.hope.on = hope === 1 ? 1 : 3; });
@@ -274,7 +274,7 @@ describe('D2-a gate order against uses and costs', () => {
       const auto = { rollTriggers: [trigger] } as unknown as Automation;
       const v2 = await renderedTrigger(auto, c => { c.hope.on = hope; });
       expect(v2!.disabled).toBe(true);
-      expect(v2!.detail).toContain(hope === 1 ? 'Not enough Hope' : 'Not enough free STRESS');
+      expect(v2!.detail).toContain(hope === 1 ? 'Not enough Hope' : 'Not enough free Stress');
     }
     const limited = { ...SOURCE_USES, rollTriggers: [{ id: 't', label: 'React', on: 'attack' as const, minimumHope: 2 }] } as unknown as Automation;
     const v2 = await renderedTrigger(limited, c => { c.hope.on = 1; used(c); });

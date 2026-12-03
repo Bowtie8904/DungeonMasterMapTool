@@ -49,6 +49,40 @@ public final class TextTemplates {
         return names;
     }
 
+    // Task TX0: count-dependent wording; mirrors plural/countText/trackNoun/notEnoughTrackText/noUsesLeftText in texts.ts.
+
+    /** {@code one} for exactly 1, {@code many} otherwise. */
+    public static String plural(long n, String one, String many) {
+        return n == 1 ? one : many;
+    }
+
+    /** "1 die" / "2 dice". */
+    public static String countText(long n, String one, String many) {
+        return n + " " + plural(n, one, many);
+    }
+
+    private static final Map<String, List<String>> TRACK_NOUNS = Map.of(
+            "hope", List.of("Hope", "Hope"), "stress", List.of("Stress", "Stress"), "armor", List.of("Armor Slot", "Armor Slots"),
+            "hp", List.of("HP", "HP"), "scars", List.of("Scar", "Scars"), "permanentHp", List.of("permanent HP", "permanent HP"),
+            "gold", List.of("gold coin", "gold coins"), "companionStress", List.of("companion Stress", "companion Stress"));
+
+    /** The noun of a core track for {@code n} ("Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is its key. */
+    public static String trackNoun(String track, long n) {
+        List<String> nouns = TRACK_NOUNS.get(track);
+        return nouns == null ? track : plural(n, nouns.get(0), nouns.get(1));
+    }
+
+    /** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress". */
+    public static String notEnoughTrack(String track) {
+        return "hope".equals(track) ? "Not enough Hope" : "gold".equals(track) ? "Not enough gold" : "Not enough free " + trackNoun(track, 2);
+    }
+
+    /** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period. */
+    public static String noUsesLeft(String per) {
+        return "session".equals(per) ? "No uses left this session" : "scene".equals(per) ? "No uses left this scene"
+                : "longRest".equals(per) ? "No uses left until a long rest" : "No uses left until a rest";
+    }
+
     /** Text fields and placeholders; must equal TEXT_FIELDS and TEXT_PLACEHOLDERS in web/src/daggerheart/texts.ts. */
     public static final List<String> FIELDS = List.of("button", "blocked", "chatButton", "roll", "reportTitle", "report", "name", "option", "optionNote", "applied");
     public static final List<String> NAMES = List.of("actor", "target", "source", "origin", "label", "amount", "dice", "result",

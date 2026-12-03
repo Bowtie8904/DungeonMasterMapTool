@@ -166,10 +166,11 @@ function compare(name: string, v1: Automation, category: Category, seed: number,
 /** The effect v1's Psychic option applied. */
 const V1_RESIDUE = [{ name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.', source: 'Charm' }];
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
-/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired). */
+/** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired;
+ * task TX0 re-pinned them after a wording-only change: plural cost nouns and the "Not enough free Stress/HP" blocker). */
 const V1_DIGEST = {
-  fields: '17b1d4ffa28b4752e82f90fcf3f4fe1380559701c9873528064d182c83b022bf',
-  catalog: 'ed40dbd3c8bf5488160507f97f2a88c31e00a442b9326f1df2366fe628040a85',
+  fields: 'a3c8dad5b19e921cb429845b448030cf20c44d007ecc557d5a4823c160f0f9e3',
+  catalog: '3287366a836a323481d339b53b27da5a46220794311574336f08a92cac61ff53',
 };
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };

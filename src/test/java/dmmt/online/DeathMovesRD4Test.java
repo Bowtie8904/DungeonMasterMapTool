@@ -112,7 +112,7 @@ class DeathMovesRD4Test {
         ObjectNode legacy = v2.putObject("automationState").put("version", 1).putObject("sources").putObject("card-1");
         legacy.putObject("source").put("kind", "card").put("name", "Battle-Hardened");
         legacy.put("legacy", true).putObject("counters").putObject("source").put("used", 1).put("per", "longRest");
-        assertEquals("No uses remaining until your next long rest.", take(v2, request("battleHardened"), 1).error());
+        assertEquals("No uses left until a long rest", take(v2, request("battleHardened"), 1).error());
         v2.remove("usage");
         assertEquals(null, take(v2, request("battleHardened"), 1).error());
         JsonNode record = v2.path("automationState").path("sources").path("card-1");
@@ -121,7 +121,7 @@ class DeathMovesRD4Test {
         // The saved sheet (as the browser saves it back) still blocks a second use.
         ObjectNode saved = (ObjectNode) JSON.readTree(v2.toString());
         ((ObjectNode) saved.path("hp")).put("on", 6);
-        assertEquals("No uses remaining until your next long rest.", take(saved, request("battleHardened"), 2).error());
+        assertEquals("No uses left until a long rest", take(saved, request("battleHardened"), 2).error());
     }
 
     /** A v2 copy the host cannot validate leaves out only that source, with a note; every other move stays available. */
@@ -158,7 +158,7 @@ class DeathMovesRD4Test {
         assertEquals(1, v2.path("usage").path("card:Battle-Hardened").path("used").asInt());
         assertFalse(v2.has("automationState"));
         ((ObjectNode) v2.path("hp")).put("on", 6);
-        assertEquals("No uses remaining until your next long rest.", take(v2, request("battleHardened"), 2).error());
+        assertEquals("No uses left until a long rest", take(v2, request("battleHardened"), 2).error());
         assertEquals(null, take(v2, request("risk").put("blessedHope", 1), 3).error());
         assertEquals(1, v2.path("usage").path("armor:Hallowed Heroplate").path("used").asInt());
     }

@@ -8,7 +8,7 @@ import type { CharacterSheet } from './data';
 import { randomId } from '../random-id';
 import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind } from './engine';
 import { hpHealingFloor } from './death';
-import { formatText, applyReportLines } from './texts';
+import { formatText, applyReportLines, countText, noUsesLeftText, notEnoughTrackText, trackCountText } from './texts';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
@@ -244,8 +244,6 @@ export function runV2RestRule(c: CharacterSheet, entry: V2RestRule, event: Recor
   }
 }
 
-const COST_LABELS: Record<string, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', gold: 'gold coins' };
-const CLEARED: Record<string, string> = { hp: 'HP', stress: 'Stress', armor: 'Armor Slots' };
 
 /** The rest's dice text of a v2 dice spec, rolled through the rest's roller (so its rest dice and reroll apply). */
 function diceText(count: number, sides: number, bonus: number): string {
@@ -428,7 +426,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         const uses = counterUses(current().ctx, source, step.counter);
         if (!uses.ok) fail(uses);
         const { used, max, per } = uses as { used: number; max: number; per: NonNullable<CharacterSheet['usage'][string]>['per'] };
-        if (used >= max) throw new Blocked(per === 'session' ? 'No uses left this session' : per === 'scene' ? 'No uses left this scene' : 'No uses left until a rest');
+        if (used >= max) throw new Blocked(noUsesLeftText(per));
         if (step.deferred) return;
         const saved = record();
         saved.counters = { ...saved.counters, [step.counter]: { used: used + 1, per } };
@@ -441,16 +439,16 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
         if ('track' in step.resource) {
           const name = step.resource.track;
           if (name === 'gold') {
-            if ((c.gold ?? 0) < amount) throw new Blocked(`Not enough gold (${amount} coins needed)`);
+            if ((c.gold ?? 0) < amount) throw new Blocked(notEnoughTrackText('gold', amount));
             c.gold = (c.gold ?? 0) - amount;
           } else {
             const t = track(name);
             if (!t) throw new Error(`${entry.source.name}: the rest cannot spend ${name}`);
             if (name === 'hope' ? t.on < amount : t.on + amount > t.slots)
-              throw new Blocked(name === 'hope' ? 'Not enough Hope' : `Not enough free ${name === 'armor' ? 'Armor Slots' : name.toUpperCase()}`);
+              throw new Blocked(notEnoughTrackText(name));
             t.on += name === 'hope' ? -amount : amount;
           }
-          if (amount) spent.push(`${amount} ${COST_LABELS[name] ?? name}`);
+          if (amount) spent.push(trackCountText(name, amount));
         } else {
           const target = pool(step.resource, path);
           const before = read(target);
@@ -481,7 +479,7 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           const actual = Math.abs(next - current);
           operations.push({ type: 'change', resource: { resource: { actor: other.id, track: name } }, operation: step.operation,
             requested, amount: actual, before: current, after: next });
-          lines.push(`${other.name}: ${step.operation === 'clear' ? 'cleared' : step.operation === 'mark' ? 'marked' : 'gained'} ${actual} ${hope ? 'Hope' : CLEARED[name]}`);
+          lines.push(`${other.name}: ${step.operation === 'clear' ? 'cleared' : step.operation === 'mark' ? 'marked' : 'gained'} ${trackCountText(name, actual)}`);
           if (step.as !== undefined) results[step.as] = actual;
           return;
         }
@@ -499,12 +497,12 @@ function runSteps(c: CharacterSheet, entry: V2RestRule, event: Record<string, un
           } else if (step.operation === 'mark') {
             actual = Math.min(requested, Math.max(0, t.slots - t.on));
             t.on += actual;
-            lines.push(`marked ${actual} ${CLEARED[name]}`);
+            lines.push(`marked ${trackCountText(name, actual)}`);
           } else {
             const floor = name === 'hp' ? hpHealingFloor(c) : 0;
             actual = Math.min(Math.max(0, t.on - floor), requested);
             t.on -= actual;
-            lines.push(`cleared ${actual} ${CLEARED[name]}`);
+            lines.push(`cleared ${trackCountText(name, actual)}`);
             if (name === 'armor') {
               const overflow = armorOverflowHope(c, requested, actual);
               if (overflow) lines.push(overflow);
@@ -718,7 +716,7 @@ export function rollRestTable(c: CharacterSheet, entry: V2RestRule, dice: (expre
     const rolled = dice(expression);
     count = Math.max(0, Math.floor(rolled.value));
     if (count > 100) throw new Error('Downtime table exceeds 100 results');
-    push(`${source.name}: ${expression} = ${rolled.text}; ${count} results`);
+    push(`${source.name}: ${expression} = ${rolled.text}; ${countText(count, 'result', 'results')}`);
   }
   const expression = text(table.dice, `${at}/dice`);
   for (let i = 0; i < count; i++) {
