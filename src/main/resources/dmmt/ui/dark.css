@@ -1609,7 +1609,7 @@
 .dm-chat .chat-scroll .sheet { -fx-background-color: transparent; }
 .dm-chat .chat-scroll { -fx-background-insets: 0; -fx-padding: 0; }
 .dm-chat .chat-scroll .list-cell { -fx-background-color: transparent; -fx-padding: 0 0 8 0; }
-.chat-unread-dot { -fx-fill: #e8a33d; -fx-stroke: #1a1c21; -fx-stroke-width: 1; }
+.rail-unread-dot {-fx-fill: #e8a33d; -fx-stroke: #1a1c21; -fx-stroke-width: 1; }
 .chat-jump { -fx-font-size: 11px; -fx-background-color: #2b3646; -fx-text-fill: -dm-text; -fx-background-radius: 14; -fx-border-color: #52667d; -fx-border-radius: 14; -fx-padding: 4 12; -fx-cursor: hand; }
 .chat-status { -fx-text-fill: -dm-danger; -fx-font-size: 11px; }
 .chat-entry { -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #222a36, #191f29 70%); -fx-background-radius: 12; -fx-border-color: #303947; -fx-border-radius: 12; }

@@ -1,0 +1,200 @@
+package dmmt.ui;
+
+import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.concurrent.Worker;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.web.WebView;
+import netscape.javascript.JSObject;
+
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * The DM's chat: the browser chat page ({@code /?dm-chat=1#token}, docs/dm-chat/protocol.md) in a WebView.
+ * The page stays loaded while the flyout is closed, so unread tracking keeps working; the same node is moved
+ * between the rail flyout and the pop-out window. Without hosting it shows a placeholder instead.
+ */
+public final class DmChatView extends StackPane {
+    static final String NOT_HOSTING = "Not hosting. The chat appears when you host an Online Play session.";
+
+    private final WebView web = new WebView();
+    private final Label placeholder = new Label(NOT_HOSTING);
+    private final BooleanProperty unread = new SimpleBooleanProperty(this, "unread", false);
+    /** Strong reference: WebKit holds the bridge weakly, so without this it could be collected while the page runs. */
+    private final Bridge bridge = new Bridge();
+    private final Consumer<Boolean> secretRollSaver;
+    private boolean secretRoll;
+    private boolean shown;
+    private String url;
+
+    /**
+     * @param secretRoll      the stored {@code ui.chat.secretRoll} setting
+     * @param secretRollSaver stores a toggle change made in the page
+     */
+    public DmChatView(boolean secretRoll, Consumer<Boolean> secretRollSaver) {
+        this.secretRoll = secretRoll;
+        this.secretRollSaver = Objects.requireNonNull(secretRollSaver);
+        getStyleClass().add("dm-chat-view");
+        setMinSize(0, 0);
+        VBox.setVgrow(this, Priority.ALWAYS);
+        web.setContextMenuEnabled(false);
+        web.setMinSize(0, 0);
+        web.setVisible(false);
+        placeholder.setWrapText(true);
+        placeholder.setPadding(new Insets(8));
+        StackPane.setAlignment(placeholder, Pos.TOP_LEFT);
+        getChildren().addAll(web, placeholder);
+        web.getEngine().getLoadWorker().stateProperty().addListener((o, before, state) -> {
+            if (url == null) return;
+            if (state == Worker.State.SUCCEEDED) connectPage();
+            else if (state == Worker.State.FAILED) showPlaceholder("Could not load the chat. Stop and restart hosting to try again.");
+        });
+    }
+
+    /** JS to Java: injected as {@code window.dmChatHost}. Called on the FX thread by WebKit. */
+    public final class Bridge {
+        /** The page script ran ({@code window.dmChat} exists): mirror the setting and the shown state into it. */
+        public void pageReady() {
+            if (Platform.isFxApplicationThread()) DmChatView.this.pageReady();
+            else Platform.runLater(DmChatView.this::pageReady);
+        }
+
+        public void unreadChanged(Object value) {
+            boolean next = truthy(value);
+            if (Platform.isFxApplicationThread()) unread.set(next);
+            else Platform.runLater(() -> unread.set(next));
+        }
+
+        public void secretRollChanged(Object value) {
+            boolean next = truthy(value);
+            Runnable apply = () -> {
+                secretRoll = next;
+                secretRollSaver.accept(next);
+            };
+            if (Platform.isFxApplicationThread()) apply.run();
+            else Platform.runLater(apply);
+        }
+    }
+
+    private static boolean truthy(Object value) {
+        return value instanceof Boolean b ? b : "true".equals(String.valueOf(value));
+    }
+
+    /** Loads {@code url} (a new {@code dmChatUrl()}), or shows the "not hosting" placeholder for {@code null}. Same URL: no reload. */
+    public void syncUrl(String url) {
+        if (Objects.equals(this.url, url)) return;
+        if (url == null) {
+            unload();
+            return;
+        }
+        this.url = url;
+        unread.set(false);
+        web.setVisible(true);
+        placeholder.setVisible(false);
+        web.getEngine().load(url);
+    }
+
+    /** Drops the page (closing its socket) and shows the placeholder. */
+    public void unload() {
+        url = null;
+        web.getEngine().load(null);
+        showPlaceholder(NOT_HOSTING);
+    }
+
+    private void showPlaceholder(String text) {
+        unread.set(false);
+        placeholder.setText(text);
+        placeholder.setVisible(true);
+        web.setVisible(false);
+    }
+
+    public String url() { return url; }
+
+    public boolean isLoaded() { return url != null; }
+
+    private void connectPage() {
+        try {
+            ((JSObject) web.getEngine().executeScript("window")).setMember("dmChatHost", bridge);
+            // WebKit can report SUCCEEDED while the deferred module script has not run yet (readyState "interactive"):
+            // then window.dmChat appears before the window's load event.
+            web.getEngine().executeScript("""
+                    if (window.dmChat) window.dmChatHost.pageReady();
+                    else window.addEventListener('load', () => window.dmChatHost && window.dmChatHost.pageReady(), { once: true });
+                    """);
+        } catch (RuntimeException e) {
+            // The page went away (unloaded or navigated); the next load connects again.
+        }
+    }
+
+    private void pageReady() {
+        callPage("setSecretRoll(" + secretRoll + ")");
+        callPage("setVisible(" + shown + ")");
+        if (shown) callPage("markRead()");
+        Object pageUnread = callPage("isUnread()");
+        unread.set(Boolean.TRUE.equals(pageUnread));
+    }
+
+    private Object callPage(String call) {
+        if (url == null) return null;
+        try {
+            return web.getEngine().executeScript("window.dmChat ? window.dmChat." + call + " : undefined");
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The flyout or pop-out was shown ({@code true}, which also marks read) or hidden. */
+    public void setShown(boolean shown) {
+        this.shown = shown;
+        callPage("setVisible(" + shown + ")");
+        if (shown) markRead();
+    }
+
+    public boolean isShown() { return shown; }
+
+    /** Clears unread and jumps to the latest message (flyout opened, pop-out focused). */
+    public void markRead() {
+        callPage("markRead()");
+        unread.set(false);
+    }
+
+    public void focusInput() {
+        web.requestFocus();
+        callPage("focusInput()");
+    }
+
+    /** The {@code ui.chat.secretRoll} setting as last set here or in the page; adversary statblock rolls use it. */
+    public boolean secretRoll() { return secretRoll; }
+
+    /** Mirrors a setting change made outside the page into its toggle. */
+    public void setSecretRoll(boolean secret) {
+        secretRoll = secret;
+        callPage("setSecretRoll(" + secret + ")");
+    }
+
+    /** True while the page has unread live messages; drives the dot on the rail button. */
+    public ReadOnlyBooleanProperty unreadProperty() { return unread; }
+
+    /** Whether the focus owner of {@code scene} is this chat (so typing must not trigger map shortcuts). */
+    public boolean containsFocus(Scene scene) {
+        if (scene == null || getScene() != scene) return false;
+        for (Node node = scene.getFocusOwner(); node != null; node = node.getParent())
+            if (node == this) return true;
+        return false;
+    }
+
+    public WebView webView() { return web; }
+
+    /** The object injected as {@code window.dmChatHost} (also used by tests as a fake page). */
+    public Bridge bridge() { return bridge; }
+}
