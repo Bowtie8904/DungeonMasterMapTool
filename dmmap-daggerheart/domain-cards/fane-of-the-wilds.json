@@ -47,7 +47,7 @@
       "when": {
        "expr": "(resources[\"fane\"]) >= 1"
       },
-      "unavailable": "Not enough fane"
+      "unavailable": "Not enough Fane of the Wilds tokens"
      },
      {
       "type": "requestAmount",
@@ -58,7 +58,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough fane"
+      "unavailable": "Not enough Fane of the Wilds tokens"
      },
      {
       "type": "spend",

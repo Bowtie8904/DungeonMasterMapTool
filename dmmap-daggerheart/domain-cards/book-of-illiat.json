@@ -46,7 +46,7 @@
         },
         "maxLimit": 1000,
         "as": "amount",
-        "unavailable": "Not enough hope",
+        "unavailable": "Not enough Hope",
         "submit": "Spend Hope and roll"
        },
        {

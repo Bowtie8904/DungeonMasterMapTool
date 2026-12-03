@@ -226,6 +226,11 @@ interface Gate { rank: number; step: Step }
 class SourceConverter {
   private readonly resources = new Set<string>();
   private readonly resourceLabels = new Map<string, string>();
+  /** Why a resource cannot pay, as players read it: a core track's shared wording, else the resource's own label. */
+  private notEnough(resource: string): string {
+    return ['hope', 'stress', 'armor', 'hp', 'scars', 'gold'].includes(resource) ? notEnoughTrackText(resource)
+      : `Not enough ${this.resourceLabels.get(resource) ?? resource}`;
+  }
   /** The declared maximum of each pool this source declares (task I8: an alternative reward into a full pool is unavailable). */
   private readonly resourceMaxes = new Map<string, NumberValue>();
   private readonly resourceSteps = new Map<string, Extract<Step, { type: 'resource' }>>();
@@ -1086,7 +1091,7 @@ class SourceConverter {
       }
       if (amount && amount.min > 0)
         blockers.push({ rank: 10, step: { type: 'require', when: formula(`(${expression(this.available(amount.resource, amount.path))}) >= ${amount.min}`),
-          unavailable: `Not enough ${amount.resource}` } });
+          unavailable: this.notEnough(amount.resource) } });
       if (input.actionRoll !== undefined) {
         const at = `${path}/actionRoll`;
         const spec = object(input.actionRoll, at, ['trait', 'attack', 'reaction', 'difficulty']);
@@ -1822,10 +1827,10 @@ class SourceConverter {
     roll.record = { tokens: formula('results.amount') };
     const available = this.available(resource, `${at}/resource`);
     // v1's actionBlocker checks the tokens first ("Not enough <resource>"), before every other check.
-    rule.steps.unshift({ type: 'require', when: formula(`(${expression(available)}) >= 1`), unavailable: `Not enough ${resource}` });
+    rule.steps.unshift({ type: 'require', when: formula(`(${expression(available)}) >= 1`), unavailable: this.notEnough(resource) });
     rule.steps.splice(index + 1, 0,
       { type: 'requestAmount', prompt: 'Chaos tokens to spend', min: 1, max: this.available(resource, `${at}/resource`), maxLimit: 1000,
-        as: 'amount', unavailable: `Not enough ${resource}` },
+        as: 'amount', unavailable: this.notEnough(resource) },
       { type: 'spend', resource: this.resource(resource, `${at}/resource`, true), amount: formula('results.amount') });
     return rule;
   }
@@ -3613,7 +3618,7 @@ class SourceConverter {
         reject(`${path}/selectAmount/min`, 'v1-bounds', 'Amount minimum must be an integer from 1 to 1000');
       rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${path}/selectAmount/label`),
         min, max: this.available(resource, `${path}/selectAmount/resource`), maxLimit: 1000, as: 'amount',
-        unavailable: `Not enough ${resource}` });
+        unavailable: this.notEnough(resource) });
     }
     // A host-owned action's resource roll is v1's host roll (`hostRolls`, task Z5), not the sheet's dialog.
     const resourceRoll = kind === 'action' && !hostAction ? this.resourceRoll(input, path) : undefined;
@@ -5347,7 +5352,7 @@ class SourceConverter {
       resource,
       amount: { type: 'requestAmount', prompt: `${gold ? 'Handfuls of gold' : name} to ${resource === 'stress' ? 'mark' : 'spend'}`, min: 1,
         max: gold ? formula('floor(actor.tracks.gold.current / 10)') : this.available(resource, `${at}/resource`), maxLimit: 1000,
-        as: 'amount', unavailable: `Not enough ${resource}`,
+        as: 'amount', unavailable: this.notEnough(resource),
         submit: `${resource === 'stress' ? 'Mark' : 'Spend'} ${name} and roll` },
       roll: { type: 'requestChatRoll', label, count: formula('results.amount'), sides, spent: name,
         ...type !== undefined && { damage: type }, ...bonus > 0 && { bonus: formula(`results.amount * ${bonus}`) } },
@@ -5806,7 +5811,7 @@ class SourceConverter {
         if (field === 'selectAmount' ? input.selectAmount !== undefined : isObject(input.cost) && input.cost[resource] !== undefined)
           reject(pointer(path, field), 'v1-ambiguous', `v1's host adds the rolled amount to the ${resource} cost and reads one amount; remove ${field === 'cost' ? `the ${resource} cost` : field}`);
       const amount: Step = { type: 'requestAmount', prompt: resource === 'stress' ? 'Stress to mark' : 'Hope to spend', min: 1,
-        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` };
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: this.notEnough(resource) };
       if (kind === 'action' && this.plainHostResourceRoll(input)) {
         // Task Z5: the plain roll of a host-owned action whose faces a roll trigger of the card reads (v1 rolled it so for that card,
         // Invigoration, by name): the dice alone, with v1's lines ("Selected N <resource>." and the report) as the card's consequence.
@@ -6009,7 +6014,7 @@ class SourceConverter {
       if (addToRoll && input.addDice !== undefined)
         reject(`${path}/addDice`, 'v1-ambiguous', 'v1 adds the selected amount to the roll instead of addDice; remove addDice');
       rule.steps.push({ type: 'requestAmount', prompt: text(selection.label, `${at}/label`), min,
-        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: `Not enough ${resource}` });
+        max: this.available(resource, `${at}/resource`), maxLimit: 1000, as: 'amount', unavailable: this.notEnough(resource) });
       paid.push({ type: 'report', text: `Selected {amount} ${resource}.`, values: { amount: formula('results.amount') } });
       if (selection.store !== undefined) {
         const store = this.customResource(selection.store, `${at}/store`);
@@ -6038,7 +6043,7 @@ class SourceConverter {
     }
     if (input.spendHopeAmount !== undefined && flag(input.spendHopeAmount, `${path}/spendHopeAmount`)) {
       rule.steps.push({ type: 'requestAmount', prompt: 'Hope to spend', min: 1, max: formula('actor.tracks.hope.current'), maxLimit: 1000,
-        as: 'hopeAmount', unavailable: 'Not enough hope', submit: 'Spend Hope' });
+        as: 'hopeAmount', unavailable: 'Not enough Hope', submit: 'Spend Hope' });
       paid.push({ type: 'spend', resource: { track: 'hope' }, amount: formula('results.hopeAmount') },
         { type: 'report', text: 'Spent {amount} Hope.', values: { amount: formula('results.hopeAmount') } });
     }

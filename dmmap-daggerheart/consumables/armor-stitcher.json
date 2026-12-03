@@ -22,7 +22,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough hope"
+      "unavailable": "Not enough Hope"
      },
      {
       "type": "spend",

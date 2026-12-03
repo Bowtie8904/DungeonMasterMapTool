@@ -29,7 +29,7 @@
       },
       "maxLimit": 1000,
       "as": "hopeAmount",
-      "unavailable": "Not enough hope",
+      "unavailable": "Not enough Hope",
       "submit": "Spend Hope"
      },
      {

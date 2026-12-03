@@ -151,7 +151,7 @@
       },
       "maxLimit": 1000,
       "as": "amount",
-      "unavailable": "Not enough stress"
+      "unavailable": "Not enough free Stress"
      },
      {
       "type": "spend",
