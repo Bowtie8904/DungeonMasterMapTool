@@ -392,4 +392,30 @@ class MitigationRulesTest {
         assertEquals("This mitigation uses a value the host cannot apply.",
                 assertThrows(IllegalArgumentException.class, () -> MitigationRules.legacyOption(v2, "mitigation-a")).getMessage());
     }
+    /**
+     * Task Z3: a held die of the live v2 Prayer Dice (the Seraph class entry) offers v1's mitigation option, which the host reads as v1's
+     * (the reduction and the die's end are the browser's damage resolution), and it is a valid source only with its saved bindings.
+     */
+    @Test
+    void readsAPrayerDieOptionLikeV1AndValidatesTheDieWithItsBindings() throws Exception {
+        JsonNode classes = MAPPER.readTree(Path.of("dmmap-daggerheart", "classes.json").toFile());
+        JsonNode seraph = null;
+        for (JsonNode candidate : classes.path("entries")) if ("seraph".equals(candidate.path("id").asText())) seraph = candidate;
+        assertNotNull(seraph);
+        List<JsonNode> dice = find(seraph, node -> "Prayer Dice".equals(node.path("key").asText()) && node.has("stacking"));
+        assertEquals(1, dice.size());
+        ObjectNode die = (ObjectNode) dice.get(0).path("automation").deepCopy();
+        for (JsonNode rule : die.path("rules"))
+            for (String field : List.of("label", "description"))
+                if (rule.has(field)) ((ObjectNode) rule).put(field, rule.path(field).asText().replace("{n}", "2").replace("{value}", "3"));
+        SourceAutomation automation = SourceAutomation.of(die);
+        assertFalse(automation.validate("classes", "Prayer Dice 2 (3)").valid(), "params.value needs the binding");
+        ObjectNode instance = MAPPER.createObjectNode();
+        instance.putObject("params").put("n", 2).put("value", 3);
+        assertTrue(automation.validate("classes", "Prayer Dice 2 (3)", SourceAutomation.paramTypes(instance)).valid());
+        // v1's die option (engine.ts rollDicePool): reduce by the face, requiresEffect and endEffect its own name.
+        JsonNode v1 = MAPPER.readTree("""
+                {"id":"spend","label":"Prayer die: reduce by 3","reduce":3,"requiresEffect":"Prayer Dice 2 (3)","endEffect":"Prayer Dice 2 (3)"}""");
+        assertEquals(hostRead(v1), MitigationRules.legacyOption(SourceAutomation.of(die).v2("classes", "Prayer Dice 2 (3)", SourceAutomation.paramTypes(instance)), "mitigation-spend"));
+    }
 }

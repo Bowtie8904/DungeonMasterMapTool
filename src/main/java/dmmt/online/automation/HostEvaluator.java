@@ -474,6 +474,18 @@ public final class HostEvaluator {
                     for (double item : items) result = node.name().equals("minOf") ? Math.min(result, item) : Math.max(result, item);
                     return result;
                 }
+                case "highest" -> {
+                    // Task Z3: the n largest numbers, largest first; a stable sort keeps equal numbers in their order (evaluate.ts).
+                    arity(node, 2, 2);
+                    double[] items = numbers(array(args.get(0)), args.get(0));
+                    double count = number(args.get(1));
+                    if (count % 1 != 0 || count < 0)
+                        throw fail("range", "Count must be a nonnegative integer, got " + HostValues.numberText(count), args.get(1));
+                    List<Double> sorted = new java.util.ArrayList<>();
+                    for (double item : items) sorted.add(item);
+                    sorted.sort((a, b) -> b < a ? -1 : b > a ? 1 : 0);
+                    return List.copyOf(sorted.subList(0, (int) Math.min(sorted.size(), count)));
+                }
                 case "first" -> {
                     arity(node, 1, 1);
                     List<?> items = array(args.get(0));

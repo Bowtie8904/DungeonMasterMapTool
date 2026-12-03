@@ -135,6 +135,8 @@ const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffec
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower', 'optionTag',
   // Task I6: the ancestry catalog collections.
   'ancestries', 'ancestryFeatures',
+  // Task Z3: the largest numbers of an array.
+  'highest',
 ]);
 const TYPES = new Set(['enum', 'optional', 'definition', 'catalog']);
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -249,6 +251,8 @@ describe('v1 inventory vocabulary', () => {
       'Automation.conditionalDamageRewards', 'Automation.unarmoredBase', 'EffectDef.mitigation',
       'MitigationOption.preserveAfterIncomingDamage', 'MitigationOption.preserveEffect',
       'MitigationOption.endEffectIfNoHp', 'MitigationOption.storeHalvedDamage', 'MitigationOption.storeRoll',
+      // Task Z3: dice pools.
+      'ActionDef.rollDicePool', 'Automation.dicePool', 'EffectDef.dicePool',
       ...['armorBlocked', 'armorCost', 'armorSeverity', 'armorSlots', 'cost', 'defaultOn', 'description', 'double', 'finalSevere',
         'halve', 'hp', 'id', 'insteadOfArmor', 'label', 'markedHpOnly', 'negate', 'passive', 'reduce', 'replaceHp', 'saveArmor',
         'severity', 'texts', 'thresholds', 'uses', 'when',

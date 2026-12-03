@@ -397,6 +397,14 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         check(node.args[1], 'number');
         return 'number';
       }
+      if (node.name === 'highest') {
+        // Task Z3: the `n` largest numbers of the array, largest first (equal numbers keep their order); all of them when n is larger.
+        arity(2);
+        const items = array(0);
+        if (items.maxItems > 0 && !isAssignable(items.array, 'number')) return error('highest requires an array of number values');
+        check(node.args[1], 'number');
+        return { array: 'number', maxItems: items.maxItems };
+      }
       if (node.name === 'first' || node.name === 'at') {
         arity(node.name === 'first' ? 1 : 2);
         const items = array(0);

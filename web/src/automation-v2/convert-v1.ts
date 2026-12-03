@@ -5,6 +5,7 @@ import { CATEGORIES, DEATH_MOVE_KINDS, DEATH_MOVES, HELP_DICE, TOKEN_CONDITION_I
   type Texts, type Trigger, type ValidationOptions } from './schema';
 import { linkFormFeatures, V1_FORM_GROUP, V1_FORM_LABEL } from './transform';
 import { requireEnvelope, validateCatalog } from './validate';
+import { fillBoundTexts } from './runtime';
 import { validateTexts } from '../daggerheart/texts';
 
 /**
@@ -253,6 +254,8 @@ class SourceConverter {
   private claimEffects = false;
   /** Task K9: the source's v1 `lunarPhases` (each phase's faces and v1 effect definition), read by its lunar actions. */
   private lunarPhases?: { faces: number[]; effect: LegacyObject; path: string }[];
+  /** Task Z3: the source's v1 dice pool (`Automation.dicePool`), which its `rollDicePool` actions roll. */
+  private dicePool?: DicePoolSpec;
   /** The source declares the optional number state `banishDifficulty` (v1 `Automation.banishDifficulty`, task N2). */
   private banishState = false;
   /** True while converting a source that has an attack action roll, which v1 pairs with the source's damage action. */
@@ -319,8 +322,16 @@ class SourceConverter {
       // Task RD4.
       'deathMove',
       // Task K4.
-      'partyDowntime']);
+      'partyDowntime',
+      // Task Z3.
+      'dicePool']);
     const result: Automation = { rules: [] };
+    if (input.dicePool !== undefined) {
+      this.dicePool = dicePoolSpec(input.dicePool, `${path}/dicePool`, (value, at) => this.amount(value, at));
+      // v1 shows the pool's kept dice in a header vital and the feature's quick-access card (dicePoolControls) and hides their
+      // effects from the effects list.
+      result.presentation = { ...result.presentation, dicePools: [{ label: this.dicePool.label, effect: this.dicePool.label, face: 'value' }] };
+    }
     if (input.lunarPhases !== undefined) this.lunarPhases = this.lunarPhaseList(input.lunarPhases, `${path}/lunarPhases`);
     if (input.texts !== undefined) result.texts = texts(input.texts, `${path}/texts`);
     if (input.hideSpellcast !== undefined && flag(input.hideSpellcast, `${path}/hideSpellcast`))
@@ -3056,7 +3067,9 @@ class SourceConverter {
       // Task K7: another party member as the action's target, and Hope given to other characters.
       'target', 'transferHope', 'distributeHope',
       // Task RD4: the Doomsday Potion's rolls.
-      'doomsday']
+      'doomsday',
+      // Task Z3: roll the source's dice pool.
+      'rollDicePool']
       : kind === 'option' ? ['roll', 'value', 'dice', 'diceByLevel', 'defaultOn', 'required', 'weapon', 'consumeItem',
         'advantage', 'ignoreDisadvantage', 'advantageDie', 'hopeDie', 'fearDie', 'traitValue', 'condition', 'excludeRolls',
         'derivedProficiency', 'weaponRange', 'weaponRanges', 'weaponName', 'diceByFeature', 'diceConditions',
@@ -3582,6 +3595,14 @@ class SourceConverter {
       this.limit(input.uses, `${path}/uses`, id);
       rule.steps.push({ type: 'use', counter: id });
     } else if (usesSource && this.sourceLimit) rule.steps.push({ type: 'use', counter: 'source', ...deferred && { deferred: true } });
+    // Task Z3: v1's runAction rolls the dice pool after the cost and uses, before the action's steps, and reports only its lines.
+    if (kind === 'action' && input.rollDicePool !== undefined && flag(input.rollDicePool, `${path}/rollDicePool`)) {
+      if (!this.dicePool) reject(`${path}/rollDicePool`, 'v1-ambiguous', 'v1 rolls the dice pool of the same automation and does nothing without one; add Automation.dicePool');
+      if (input.steps !== undefined)
+        reject(`${path}/rollDicePool`, 'v1-ambiguous', 'v1 reports the dice pool roll beside the other lines of the action; keep rollDicePool in an action of its own');
+      rule.steps.push(...rollDicePoolSteps(this.dicePool));
+      rule.presentation = { ...rule.presentation, explicitReport: true };
+    }
     if (chosen) rule.steps.push(...chosen.paid);
     if (hostRoll?.paid) rule.steps.push(...hostRoll.paid);
     // v1's host resolves the Patron Dice (or reports the Favor spent) after the cost and uses, before the action's own steps.
@@ -4111,7 +4132,10 @@ class SourceConverter {
           if (!('track' in step.resource) || !(CORE as readonly string[]).includes(step.resource.track))
             return reject(path, 'v1-ambiguous', "v1's host changes a target's custom resources from the target's own definitions; only core tracks convert");
           return { ...step, target };
-        case 'applyEffect': case 'removeEffect': return { ...step, target };
+        case 'applyEffect': return { ...step, target };
+        case 'removeEffect':
+          if (step.self) return reject(path, 'v1-ambiguous', 'An effect that ends itself has no target');
+          return { ...step, target };
         case 'roll': case 'let': case 'report': return step;
         case 'branch': return { ...step, then: this.retarget(step.then, target, path), ...step.else && { else: this.retarget(step.else, target, path) } };
         default: return reject(path, 'v1-ambiguous', `v1's host applies a target action's steps to the target; a ${step.type} step has no target`);
@@ -6147,6 +6171,117 @@ export function v1HelpEffect(grant: HelpAllyGrant): LegacyObject {
   };
 }
 
+/** Task Z3: a v1 dice pool (`Automation.dicePool`): the pool's ID and label, the kept dice count, the die size and the extra dice. */
+interface DicePoolSpec { id: string; label: string; count: NumberValue; sides: number; extra: [string, number][] }
+
+function dicePoolSpec(value: unknown, path: string, amount: (value: unknown, path: string) => NumberValue): DicePoolSpec {
+  const input = object(value, path, ['id', 'label', 'count', 'sides', 'extraByFeature']);
+  const sides = numeric(input.sides, `${path}/sides`);
+  if (!Number.isInteger(sides) || sides < 2 || sides > 1000) reject(`${path}/sides`, 'v1-bounds', 'A pool die has 2 to 1000 sides');
+  const label = text(input.label, `${path}/label`);
+  if (label.length > 200) reject(`${path}/label`, 'v1-bounds', 'A dice pool label has at most 200 characters');
+  const extra = input.extraByFeature === undefined ? [] : Object.entries(object(input.extraByFeature, `${path}/extraByFeature`)).map(([feature, dice]): [string, number] => {
+    const count = numeric(dice, pointer(`${path}/extraByFeature`, feature));
+    if (!Number.isInteger(count) || count < 1 || count > 100)
+      reject(pointer(`${path}/extraByFeature`, feature), 'v1-bounds', 'Extra pool dice are a whole number from 1 to 100');
+    return [text(feature, pointer(`${path}/extraByFeature`, feature)), count];
+  });
+  return { id: identifier(input.id, `${path}/id`), label, count: amount(input.count, `${path}/count`), sides, extra };
+}
+
+const expressionText = (value: NumberValue): string => typeof value === 'number' ? String(value) : `(${value.expr})`;
+const literalText = (value: string) => value.replace(/[{}]/g, brace => brace + brace);
+
+/**
+ * Task Z3: v1 `rollDicePool` (engine.ts): rolls the pool's count (a whole number, at least 0) plus the extra dice of the features the
+ * character has (only when the count is positive), keeps the highest `count` faces, ends the pool's earlier dice and gives one die
+ * effect per kept face, highest first, as v1 adds them, then reports v1's two lines.
+ */
+function rollDicePoolSteps(pool: DicePoolSpec): Step[] {
+  const extra = pool.extra.map(([feature, count]) => `(hasFeature(${JSON.stringify(feature)}) ? ${count} : 0)`).join(' + ') || '0';
+  const label = literalText(pool.label);
+  return [
+    { type: 'let', as: 'poolCount', value: formula(`max(0, floor(${expressionText(pool.count)}))`) },
+    { type: 'let', as: 'poolExtra', value: formula(extra) },
+    { type: 'roll', dice: { count: formula('results.poolCount > 0 ? results.poolCount + results.poolExtra : 0'), sides: pool.sides }, as: 'poolRoll' },
+    { type: 'let', as: 'poolKept', value: formula('highest(results.poolRoll.faces, results.poolCount)') },
+    // v1 clears every die of the pool before it adds the new ones.
+    { type: 'removeEffect', key: pool.label },
+    { type: 'forEach', collection: formula('results.poolKept'), item: 'poolDie', index: 'poolIndex', maxIterations: 100,
+      steps: [{ type: 'applyEffect', effect: { ...poolDieEffect(pool.label),
+        bindings: { n: formula('locals.poolIndex + 1'), value: formula('locals.poolDie') } } }] },
+    { type: 'branch', condition: formula('results.poolCount > 0'),
+      then: [
+        { type: 'branch', condition: formula('results.poolExtra != 0'),
+          then: [{ type: 'report', text: `Rolled {rolled}d${pool.sides}, keep highest {count}: {faces}.`,
+            values: { rolled: formula('results.poolCount + results.poolExtra'), count: formula('results.poolCount'), faces: formula('results.poolRoll.faces') } }],
+          else: [{ type: 'report', text: `Rolled {rolled}d${pool.sides}: {faces}.`,
+            values: { rolled: formula('results.poolCount'), faces: formula('results.poolRoll.faces') } }] },
+        { type: 'report', text: `Available ${label}: {kept}.`, values: { kept: formula('results.poolKept') } }],
+      else: [
+        { type: 'report', text: `Rolled 0d${pool.sides}: no dice (Spellcast trait is 0 or lower).` },
+        { type: 'report', text: `Available ${label}: none.` }] },
+  ];
+}
+
+/**
+ * Task Z3: the effect v1's `rollDicePool` gives each kept die (engine.ts), without its bindings: the die's position `n` (1 is the
+ * highest) and its face `value`, which fill its name ("<pool> <n> (<value>)") and its rules' labels. Its rules are v1's: a roll
+ * trigger any character's roll offers (add the face to the roll and end the die), a mitigation option (reduce the damage by the
+ * face and end the die), and the pool display's per-die controls (spend the die for Hope, remove it). The key is the pool's label;
+ * a die ends only itself (`removeEffect self`), so dice of the same face stay apart. v1's own labels name Prayer dice for any pool.
+ */
+export function poolDieEffect(label: string): Effect {
+  const pool = literalText(label);
+  const self: Step = { type: 'removeEffect', self: true };
+  return {
+    key: label, name: `${pool} {n} ({value})`, kind: 'buff', duration: 'session', stacking: 'stack',
+    automation: { rules: [
+      { id: 'trigger-spend', trigger: { type: 'roll', phase: 'after', on: 'any', activation: 'optional', audience: 'any' },
+        label: 'Prayer die: +{value}', description: 'Spend this die to aid yourself or an ally within Far range.',
+        steps: [self, { type: 'rollModifier', value: formula('params.value') }] },
+      { id: 'mitigation-spend', trigger: { type: 'event', event: 'damage.before', activation: 'optional' },
+        label: 'Prayer die: reduce by {value}',
+        steps: [{ type: 'adjustDamage', operation: 'reduce', amount: formula('params.value') }, self] },
+      { id: 'action-hope', trigger: { type: 'action' }, label: `Spend ${pool} die to gain {value} Hope`,
+        description: 'Spend this die to gain {value} Hope', texts: { button: '+', reportTitle: pool },
+        presentation: { explicitReport: true },
+        steps: [
+          { type: 'require', when: formula('actor.tracks.hope.current < actor.tracks.hope.max'), unavailable: 'Hope is full' },
+          self,
+          { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: formula('params.value'), as: 'gained' },
+          { type: 'report', text: 'Spent die {value}: gained {gained} Hope.', values: { value: formula('params.value'), gained: formula('results.gained') } }] },
+      { id: 'action-remove', trigger: { type: 'action' }, label: `Remove ${pool} die showing {value}`,
+        description: 'Remove die showing {value} (manual use)', texts: { button: '×' }, presentation: { noReport: true },
+        steps: [self] },
+    ] },
+  };
+}
+
+/**
+ * Task Z3: a held v1 die of a dice pool (`dicePool`, `counter` and the name v1's `rollDicePool` gave it) as the v2 die effect
+ * instance the converted pool applies, keeping its ID: its position and face are its saved bindings.
+ */
+function convertV1PoolDie(input: LegacyObject, path: string): EffectInstance {
+  object(input, path, ['id', 'name', 'dicePool', 'kind', 'until', 'counter', 'rollTriggers', 'mitigation', 'source', 'sourceKey', 'sourceActorId']);
+  const id = text(input.id, `${path}/id`);
+  if (id.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');
+  const counter = object(input.counter, `${path}/counter`, ['value', 'max']);
+  const value = numeric(counter.value, `${path}/counter/value`);
+  if (!Number.isInteger(value) || value < 1 || value > 1000) reject(`${path}/counter/value`, 'v1-bounds', 'A pool die shows a whole number from 1 to 1000');
+  const name = text(input.name, `${path}/name`);
+  const match = /^(.+) (\d+) \((\d+)\)$/.exec(name);
+  if (!match || Number(match[3]) !== value)
+    reject(`${path}/name`, 'v1-shape', 'A pool die is named "<pool> <n> (<face>)" by the pool roll; this one was renamed');
+  if (input.until !== 'session') reject(`${path}/until`, 'v1-shape', 'A pool die lasts until the end of the session');
+  const { bindings: _bindings, duration: _duration, ...definition } = poolDieEffect(match[1]);
+  const params = { n: Number(match[2]), value };
+  fillBoundTexts(definition, params);
+  return { ...definition, id, until: 'session', params,
+    ...typeof input.source === 'string' && { source: input.source },
+    ...typeof input.sourceActorId === 'string' && { sourceActorId: input.sourceActorId } };
+}
+
 /** The `source` of the sheet edit mode's Manual override effect (engine.ts `MANUAL_OVERRIDE_SOURCE`). */
 export const MANUAL_OVERRIDE_SOURCE = 'manual:armor-slots';
 /** The stats a Manual override records in `manualChanges` (engine.ts `ManualStat`). */
@@ -6200,6 +6335,8 @@ export function convertV1EffectInstance(value: unknown, options: EffectInstanceO
     if (input.vitality !== undefined) return convertV1VitalityEffect(value, path);
     // Task K1: a help effect v1's host gave the ally.
     if (input.helpAlly !== undefined) return convertV1HelpEffect(value, path);
+    // Task Z3: a die of a v1 dice pool.
+    if (input.dicePool !== undefined) return convertV1PoolDie(input, path);
     const { id, source, sourceActorId, sourceKey, manualChanges, onlineCondition, appliedByFullStress, ...definition } = input;
     const instanceId = text(id, `${path}/id`);
     if (instanceId.length > 300) reject(`${path}/id`, 'v1-bounds', 'An effect ID has at most 300 characters');

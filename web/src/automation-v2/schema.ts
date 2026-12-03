@@ -643,13 +643,19 @@ export type Step =
       filter?: BooleanValue; as: string }
   | { type: 'let'; value: Value; as: string }
   | { type: 'branch'; condition: BooleanValue; then: Step[]; else?: Step[] }
-  | { type: 'forEach'; collection: Expression; item: string; maxIterations: number; steps: Step[];
+  /** `index` (task Z3): also binds the item's zero-based position in the collection as `locals.<index>`. */
+  | { type: 'forEach'; collection: Expression; item: string; index?: string; maxIterations: number; steps: Step[];
       collect?: Value; as?: string }
   | { type: 'call'; template: string; args: Record<string, Value>; as?: string }
   | { type: 'handler'; handler: string; args: Record<string, Value>; as?: string }
   | { type: 'applyEffect'; effect: Effect; target?: Expression; as?: string }
-  /** `fromSource` (task G3h): only the effects of that key the running source applied (v1 `equipEffect` removed only its own). */
-  | { type: 'removeEffect'; key: string; target?: Expression; fromSource?: true }
+  /**
+   * `fromSource` (task G3h): only the effects of that key the running source applied (v1 `equipEffect` removed only its own).
+   * `self: true` (task Z3, instead of `key`, `target` and `fromSource`): ends the running effect instance itself, not every effect of
+   * its key; only an effect's own rules can run it (any other source fails with code `context`).
+   */
+  | { type: 'removeEffect'; key: string; target?: Expression; fromSource?: true; self?: undefined }
+  | { type: 'removeEffect'; self: true; key?: undefined; target?: undefined; fromSource?: undefined }
   /**
    * Task J0: asks how many entities to add to each `entityPool` of the active sources (at most `count` in all, within each pool's
    * maximum and its group's `groupMax`), adds them and runs each declaring source's `entities.summoned` rules. Action rules only.
@@ -746,6 +752,12 @@ export interface AutomationPresentation {
   spellcastCounter?: string;
   /** Read-only displays of the number state `counter` of the first active effect with this name (a converted effect's key) (`cardOnly` keeps it off the sheet header). */
   effectCounters?: { label: string; effect: string; cardOnly?: boolean }[];
+  /**
+   * Task Z3 (v1 `Automation.dicePool`): dice-pool displays. Each lists the held effects of key `effect` as the dice of a pool named
+   * `label` (a header vital and the quick-access card, "No dice rolled" when there is none), each die showing its saved binding
+   * `face`, with the die effect's own sheet action rules as its controls. Effects of such a key are left out of the effects list.
+   */
+  dicePools?: { label: string; effect: string; face: string }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';
   /**

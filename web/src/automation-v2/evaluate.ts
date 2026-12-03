@@ -573,6 +573,14 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           if (!items.length) return fallback;
           return node.name === 'minOf' ? Math.min(...items) : Math.max(...items);
         }
+        case 'highest': {
+          // Task Z3: the `n` largest numbers, largest first; a stable sort keeps equal numbers in their order.
+          arity(2);
+          const items = elements<number>(array(args[0]), 'number', args[0]);
+          const count = number(args[1]);
+          if (!Number.isInteger(count) || count < 0) return fail('range', `Count must be a nonnegative integer, got ${count}`, args[1]);
+          return Object.freeze([...items].sort((a, b) => b - a).slice(0, count));
+        }
         case 'first': {
           arity(1);
           const items = array(args[0]);

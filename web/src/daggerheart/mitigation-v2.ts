@@ -7,9 +7,8 @@ import { randomId } from '../random-id';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
-import { formatText } from './texts';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { counterUses, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
+import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport, ruleValue, type RuntimeContext,
   type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
 import type { Automation, NumberValue, ResourceRef, Rule, Step } from '../automation-v2/schema';
@@ -343,8 +342,8 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           const result = ruleBindings(current().ctx, source, rule, values, `${at}/effect/bindings`, event, results);
           if (!result.ok) throw problem(result);
           params = result.value;
-          if (definition.text !== undefined)
-            definition.text = formatText(definition.text, Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])));
+          // Task I7 and Z3: its text, name and own rule labels and descriptions are filled from the bindings.
+          fillBoundTexts(definition, params);
         }
         // Task J5: locked HP is evaluated as the effect is applied.
         if (definition.lockedHp !== undefined) {
@@ -368,6 +367,13 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
         return;
       }
       case 'removeEffect':
+        // Task Z3: an effect's own option ends that effect instance itself (an option a held effect offers).
+        if (step.self) {
+          if (!source.key.startsWith('effect:')) throw new Error(`${source.name}: only an effect's own option can end the effect itself`);
+          c.effects = c.effects.filter(effect => isProtected(effect) || `effect:${effect.id}` !== source.key);
+          changed();
+          return;
+        }
         c.effects = c.effects.filter(effect => isProtected(effect) || effectKey(effect) !== step.key
           || step.fromSource && effect.sourceKey !== source.key);
         changed();

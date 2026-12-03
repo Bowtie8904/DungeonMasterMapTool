@@ -73,6 +73,7 @@ import type { RollGate } from '../automation-v2/interactions';
 import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2RollPanel, v2RollTriggers, v2SourceRow, type SentSheetRoll, type SheetRollInput, type V2ChatAction,
   requestedRollTrait, requestedRollTags, v2DamageRule, v2HelpAlly, v2HelpChoices, v2HelpDie, v2RollRewardBonus, v2RunAction, v2OptionTag, v2FollowUp, v2Claim, v2SetState, v2WatchRules, type V2ModifierPart, type V2RollPanel, type V2RollStage, type V2SheetOptions } from './v2-sheet';
 import { generatedWeaponTraitChoice } from './generated-weapon';
+import { dicePoolEffectKeys, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -1808,6 +1809,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         ...[...activeFeatures(c), ...c.heritage].flatMap(f => f.automation?.effectCounters ?? []).filter(r => !r.cardOnly)
           .map(r => vital(r.label, counterResource(r))),
         ...activeFeatures(c).flatMap(f => f.automation?.dicePool ? [vital(f.automation.dicePool.label, dicePoolControls(f.automation.dicePool))] : []),
+        // Task Z3: a v2 source's dice pools (presentation.dicePools), in the same vital box.
+        ...activeFeatures(c).flatMap(f => v2DicePoolBoxes(f.automation).map(pool => vital(pool.label, pool.box))),
       ),
     );
   }
@@ -1857,6 +1860,40 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         });
         return el('span', { class: 'dh-pool-die' }, el('strong', {}, String(value)), hope, remove);
       }) : [el('span', { class: 'muted' }, 'No dice rolled')]));
+  }
+
+  /**
+   * Task Z3: the boxes of a v2 source's dice pools, laid out like v1's (dicePoolControls): each die shows its face and the die
+   * effect's own sheet actions as its buttons (`texts.button`, titled by the description), committed like any v2 action.
+   */
+  function v2DicePoolBoxes(automation: unknown): { label: string; box: HTMLElement }[] {
+    if (!hasDicePools(automation)) return [];
+    const pools = (automation as Automation & { presentation: { dicePools: { label: string }[] } }).presentation.dicePools;
+    const boxes = pools.map(pool => el('div', { class: 'dh-dice-pool', ariaLabel: pool.label }));
+    void dicePoolViews(c, automation, opts.gmFear?.() ?? 0)
+      .then(views => views.forEach((view, i) => boxes[i]?.replaceChildren(...v2PoolDice(view))))
+      .catch((error: Error) => boxes.forEach(box => box.replaceChildren(inlineMessage(`Automation v2 dice are unavailable: ${error.message}`))));
+    return boxes.map((box, i) => ({ label: pools[i].label, box }));
+  }
+
+  function v2PoolDice(view: PoolView): HTMLElement[] {
+    if (!view.dice.length) return [el('span', { class: 'muted' }, 'No dice rolled')];
+    return view.dice.map(die => el('span', { class: 'dh-pool-die' }, el('strong', {}, String(die.face)), ...die.actions.map(action => {
+      const button = el('button', { type: 'button', class: `dh-die-action dh-die-${action.rule.id}`, title: action.title, ariaLabel: action.label }, action.text);
+      button.disabled = !!action.blocker || v2Options.readOnly?.() === true;
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          const message = await v2RunAction(c, v2Options, { sourceKey: die.sourceKey, ruleId: action.rule.id, changed: action.label, rowLabel: view.label });
+          if (message) opts.onLog?.(`${view.label}: ${message}`);
+        } catch (error) {
+          opts.onLog?.(`Could not use ${action.label}: ${(error as Error).message}`);
+        }
+        render(false);
+      });
+      return button;
+    })));
   }
 
   function poolControls(r: NonNullable<Automation['resources']>[number]): HTMLElement {
@@ -1922,7 +1959,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       if (id === 'companion' && !companionRules(c)) continue;
       // The transformation page is named by its form's label (task J1; "Beastform" for v1).
       if (id === 'beastform' && !c.effects.some(isTransformationEffect)) continue;
-      const effectCount = c.effects.filter(e => !e.dicePool).length;
+      const poolKeys = dicePoolEffectKeys(c);
+      const effectCount = c.effects.filter(e => !isPoolDie(e, poolKeys)).length;
       const count = id === 'effects' && effectCount ? ` (${effectCount})` : '';
       const b = el('button', { class: 'tab', type: 'button' }, (id === 'beastform' ? transformationLabel(c)! : label) + count);
       b.setAttribute('role', 'tab');
@@ -2156,7 +2194,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const untilText = (e: ActiveEffect) => isVitalityEffect(e) ? 'Permanent (edit mode removal)'
       : e.dmManaged && (!e.until || e.until === 'manual') ? 'Until removed by the DM'
         : ({ manual: 'Until dismissed', rest: 'Until your next rest', shortRest: 'Until a short rest', longRest: 'Until a long rest', scene: 'Until the end of the scene', session: 'Until the end of the session', permanent: 'Permanent (edit mode removal)' })[e.until ?? 'manual'];
-    const rows = c.effects.filter(e => !e.dicePool).map((e) => {
+    const poolKeys = dicePoolEffectKeys(c);
+    const rows = c.effects.filter(e => !isPoolDie(e, poolKeys)).map((e) => {
       const dismiss = el('button', { class: 'small', type: 'button' }, 'Remove');
       const manual = isManualOverride(e);
       // A v1 Vitality effect and (task I5) any v2 permanent effect are removed only in edit mode, which reverses their grants.
@@ -2276,6 +2315,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         node.append(el('div', { class: 'row' }, group, resourceGroupControls(resources.filter(r => r.group === group))));
     }
     if (quick && f.automation?.dicePool) node.append(dicePoolControls(f.automation.dicePool));
+    if (quick) node.append(...v2DicePoolBoxes(f.automation).map(pool => pool.box));
     for (const child of children) {
       if (quick) {
         node.append(characterFeatureCard(child, [], true));

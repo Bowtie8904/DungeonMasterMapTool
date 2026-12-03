@@ -208,7 +208,8 @@ public final class SourceAutomation {
     /**
      * Task G3h ({@code isHostWatch} in lifecycle.ts): a watch rule the host applies itself, from
      * {@code HostEffectLifecycle.afterChange}: every step is an {@code applyEffect} without {@code target} or effect
-     * {@code bindings}, or a {@code removeEffect} without {@code target}. The browser runs every other watch rule.
+     * {@code bindings}, or a {@code removeEffect} of a key without {@code target} (task Z3: not {@code self}). The browser runs
+     * every other watch rule.
      */
     public static boolean isHostWatch(JsonNode rule) {
         if (!"watch".equals(rule.path("trigger").path("type").asText(null))) return false;
@@ -219,7 +220,10 @@ public final class SourceAutomation {
             if (step.has("target")) return false;
             if ("applyEffect".equals(type)) {
                 if (!step.path("effect").isObject() || step.path("effect").has("bindings") || step.path("effect").path("lockedHp").isObject()) return false;
-            } else if (!"removeEffect".equals(type) && !isLiteralTrackChange(step)) return false;
+            } else if ("removeEffect".equals(type)) {
+                // Task Z3: an effect ending itself is run by the browser (the host's watch removes effects of a key).
+                if (step.has("self")) return false;
+            } else if (!isLiteralTrackChange(step)) return false;
         }
         return true;
     }
