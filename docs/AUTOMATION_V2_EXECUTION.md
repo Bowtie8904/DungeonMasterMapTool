@@ -293,6 +293,20 @@ Starts only when every other subtask is merged.
 |---|---|---|---|---|---|---|
 | C1 | Catalog folder layout (user request 2026-12-03, to start only after the conversion is complete and the v1 code is removed): one folder per category with one file per entry (`<category>/<id>.json`, plus an optional `_category.json` for category-level fields such as the label), so a person can find, copy and edit a single entry. The host loads each folder once, caches it, and keeps serving a category as one combined list (the browser and the HTTP format stay unchanged); single-entry writes are atomic (DM Customize copies, revision checks, backups move from per-file to per-entry). Apply it to the maintained catalogs and the DM's catalog folder; the host reads an old single-file category once and converts it (with a backup). Update every reader and writer that assumes one file per category: `CatalogFiles`/compendium endpoints, the compendium loaders, `rewrite-catalogs` (if still present after M), the Demiplane import, catalog tests and fixtures. Measure load time with the full catalog on Windows (cold and warm) and keep a one-time startup read plus in-memory cache. | M5 | catalog host code, compendium loaders, catalog folders | Opus | 18 | open |
 
+### Catalog editor (after C1)
+
+User request and approval 2026-12-03: an entry editor a non-technical GM can use (labels, texts, numbers, and every part of automation v2 without JSON). Design, principles, architecture and saving model: `docs/CATALOG_EDITOR.md`; mockup: https://claude.ai/artifact/DVv87WhR9Mtes8D5SW9Vef. New web modules use the `entry-editor` name (the guard test `legacy-catalog-editor.test.ts` forbids `catalog-editor`). Assumptions to confirm with the user before CE3: DM-only editing; shipped entries edited as revertible DM versions; invalid entries saved as drafts not served to players.
+
+| ID | Scope | Depends | Owned files | Model | Wave | Status |
+|---|---|---|---|---|---|---|
+| CE1 | Descriptors for every trigger, event, step type and field (plain name, group, help, example, field kinds, defaults, summary sentence, allowed contexts) + coverage test against `automation-v2.schema.json` + plain-words summary generator. | C1 | `web/src/entry-editor/descriptors.ts` | Opus | 19 | open |
+| CE2 | Two-way formula patterns for conditions and number sources; test: every maintained expression maps back to itself exactly or stays a custom formula. | CE1 | `web/src/entry-editor/expressions.ts` | Opus | 20 | open |
+| CE3 | Host per-entry save / revert / draft endpoint for DM versions of shipped and new entries (revision 409, atomic write, per-entry backup, `catalogChanged`, DM-only), replacing the append-only rule; Customize copy moves onto it. | C1 | host catalog code, `variant-dialog.ts` | Opus | 19 | open |
+| CE4 | Editor screens in the DM compendium: entry list, Basics, Automation (behaviour cards, steps, picker, number sources, conditions, player texts), checks from validator diagnostics, expert view. | CE1, CE2, CE3 | `web/src/entry-editor/*`, `dm-compendium.ts` | Opus | 21 | open |
+| CE5 | Test it: sample characters, sandboxed runtime run, player view, chat preview, trace. | CE4 | `web/src/entry-editor/test-run.ts` | Opus | 22 | open |
+| CE6 | Round-trip guarantee over all maintained entries (load + save deep-equal) and scripted edits per common step type; USER_GUIDE / DAGGERHEART_DATA / ONLINE_PLAY docs. | CE4 | tests, docs | Sonnet | 22 | open |
+| CE7 | Usability pass with the user and a non-technical GM; wording/layout fixes. | CE5, CE6 | editor UI | user + Opus | 23 | open |
+
 ## Carried items
 
 Known limitations found while merging, each with the subtask that must resolve or confirm it. A subtask's
