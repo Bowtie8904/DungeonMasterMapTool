@@ -9,7 +9,7 @@ import { noUsesLeftText, signedDice, sourceActionLabel, type ExtraDamagePool } f
 import { applyReportLines, formatText, type TextVars } from '../daggerheart/texts';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
-import { CANCELLED, collectPassive, counterOverride, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
+import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
@@ -114,8 +114,6 @@ export interface RollRuleView {
     options: { id: string; label: string; detail?: number }[] }[];
 }
 
-const PROBE_RULE = '__v2-ui-probe';
-const PROBE_RESULT = '__v2UiProbe';
 const STOPS = new Set<Step['type']>(['choose', 'requestAmount', 'selectTargets', 'selectEntities', 'requestRoll',
   'branch', 'forEach', 'call', 'handler', 'repostRoll', 'summonEntities', 'borrowCard', 'transform']);
 const TRACK_COST: Record<Track, string> = { hope: 'Hope', stress: 'Stress', armor: 'Armor Slot', hp: 'HP', scars: 'Scar',
@@ -183,16 +181,13 @@ export function stepAt(automation: Automation, path: string): Step | undefined {
 }
 
 /**
- * Evaluates a value exactly as a step of `source` would, by running a one-step probe rule on a staged copy.
- * Returns undefined when the value cannot be evaluated now.
+ * Evaluates a value as a step of `source` would (`evaluateExpression` of the runtime, read-only, nothing staged). Returns
+ * undefined when the value cannot be evaluated now.
  */
 export async function probe(ctx: RuntimeContext, source: RuntimeSource, value: Value,
   options: { trigger?: Trigger; lets?: readonly Step[]; event?: RuntimeEvent } = {}): Promise<JsonValue | undefined> {
-  const rule: Rule = { id: PROBE_RULE, trigger: options.trigger ?? { type: 'action' },
-    steps: [...options.lets ?? [], { type: 'let', value, as: PROBE_RESULT }] };
-  const derived: RuntimeSource = { ...source, automation: { ...source.automation, rules: [...source.automation.rules, rule] } };
-  const result = await runRule({ ...ctx, interactions: undefined }, derived, PROBE_RULE, options.trigger ? options.event : undefined);
-  return result.status === 'completed' ? result.results[PROBE_RESULT] : undefined;
+  const result = evaluateExpression(ctx, source, value, options);
+  return result.ok ? result.value : undefined;
 }
 
 function textVars(source: RuntimeSource, rule: Rule, labels: SurfaceLabels): TextVars {

@@ -597,8 +597,12 @@ function v2Slots(view: LegacyView, instance: SourceInstance, declared: Declared)
   return slots;
 }
 
-function sorted<T>(map: Record<string, T>): Record<string, T> | undefined {
-  const keys = Object.keys(map).sort().slice(0, MAX_STATE_ITEMS);
+/** Reports a per-source map that would need more than `MAX_STATE_ITEMS` entries (`section`, `count`). */
+type Overflow = (section: string, count: number) => void;
+
+function sorted<T>(map: Record<string, T>, section: string, overflow: Overflow): Record<string, T> | undefined {
+  const keys = Object.keys(map).sort();
+  if (keys.length > MAX_STATE_ITEMS) overflow(section, keys.length);
   return keys.length ? Object.fromEntries(keys.map(key => [key, map[key]])) : undefined;
 }
 
@@ -612,23 +616,22 @@ function descriptor(instance: SourceInstance): SourceState['source'] {
   return { kind: instance.kind, name: instance.name.slice(0, MAX_STATE_STRING) };
 }
 
-function legacyRecord(instance: SourceInstance, slots: Slots): SourceState | undefined {
-  const record: Partial<SourceState> = { source: descriptor(instance), legacy: true, resources: sorted(slots.resources),
-    counters: sorted(slots.counters), state: sorted(slots.state), modes: sorted(slots.modes) };
+function legacyRecord(instance: SourceInstance, slots: Slots, overflow: Overflow): SourceState | undefined {
+  const record: Partial<SourceState> = { source: descriptor(instance), legacy: true, resources: sorted(slots.resources, 'resources', overflow),
+    counters: sorted(slots.counters, 'counters', overflow), state: sorted(slots.state, 'state', overflow), modes: sorted(slots.modes, 'modes', overflow) };
   return record.resources || record.counters || record.state || record.modes ? ordered(record) : undefined;
 }
 
 /** Adds absent declared slots to a non-legacy record; existing values are never overwritten. */
-function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState | undefined): SourceState | undefined {
+function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState | undefined, overflow: Overflow): SourceState | undefined {
   const record: Partial<SourceState> = { ...base, source: descriptor(instance) };
   let added = false;
   for (const section of ['resources', 'counters', 'state', 'modes'] as const) {
     const current = { ...(base?.[section] ?? {}) } as Record<string, unknown>;
-    for (const [id, value] of Object.entries(sorted(slots[section] as Record<string, unknown>) ?? {})) {
-      if (Object.hasOwn(current, id) || Object.keys(current).length >= MAX_STATE_ITEMS) continue;
-      current[id] = value;
-      added = true;
-    }
+    const absent = Object.entries(sorted(slots[section] as Record<string, unknown>, section, overflow) ?? {})
+      .filter(([id]) => !Object.hasOwn(current, id));
+    if (Object.keys(current).length + absent.length > MAX_STATE_ITEMS) overflow(section, Object.keys(current).length + absent.length);
+    for (const [id, value] of absent) { current[id] = value; added = true; }
     if (base?.[section] !== undefined || Object.keys(current).length) (record as Json)[section] = current;
   }
   return base || added ? ordered(record) : undefined;
@@ -757,6 +760,7 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const view = new LegacyView(c, instances);
   const sources: Record<string, SourceState> = {};
   let count = 0;
+  let overflowed: string | undefined;
   const add = (key: string, record: SourceState | undefined) => {
     if (record) { sources[key] = record; count++; }
   };
@@ -779,11 +783,16 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
       moved.add(orphan);
     }
     const kept = existing && !existing.legacy ? existing : undefined;
-    add(instance.key, isV2(instance.automation) ? seededRecord(instance, v2Slots(view, instance, declarations(instance.automation)), kept)
-      : kept ?? legacyRecord(instance, v1Slots(view, instance)));
+    const overflow: Overflow = (section, needed) => {
+      overflowed ??= `Automation state was not updated: ${instance.name.slice(0, 80)} would need ${needed} saved ${section} entries, more than the limit of `
+        + `${MAX_STATE_ITEMS}. The previously saved state is kept unchanged; remove unused resources, counters or state from that source, then save again.`;
+    };
+    add(instance.key, isV2(instance.automation) ? seededRecord(instance, v2Slots(view, instance, declarations(instance.automation)), kept, overflow)
+      : kept ?? legacyRecord(instance, v1Slots(view, instance), overflow));
   }
   for (const [key, record] of Object.entries(previous))
     if (!present.has(key) && !record.legacy && !moved.has(key)) add(key, record);
+  if (overflowed) return overflowed;
   if (count > MAX_STATE_SOURCES)
     return `Automation state was not updated: ${count} sources need saved state, more than the limit of ${MAX_STATE_SOURCES}. `
       + 'The previously saved state is kept unchanged; remove unused features, cards, equipment, items or effects, then save again.';

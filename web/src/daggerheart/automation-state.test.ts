@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
 import { v1CatalogText } from '../catalog-fixtures';
 import {
-  AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
+  AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_ITEMS, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
 } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
@@ -651,6 +651,82 @@ describe('state source limit', () => {
     expect(sources(c)[charm].counters).toEqual({ source: { used: 1, per: 'longRest' } });
     expect(sources(c)['effect:tick-0'].state).toEqual({ counter: 5 });
     expect(sources(c)[`effect:tick-${MAX_STATE_SOURCES}`].state).toEqual({ counter: 1 });
+  });
+});
+
+describe('per-source state map limit', () => {
+  const ids = (count: number) => Array.from({ length: count }, (_, i) => `r${i}`);
+  const holder = (count: number) => {
+    const c = blank();
+    c.features = [feature('Hoard', { resources: ids(count).map(id => ({ id, label: id })) })];
+    c.resources = Object.fromEntries(ids(count).map((id, i) => [id, i]));
+    return c;
+  };
+
+  it('writes a map of exactly the limit and keeps the saved state with a visible problem one entry above it', () => {
+    const c = holder(MAX_STATE_ITEMS);
+    expect(syncAutomationState(c)).toBeUndefined();
+    const record = Object.values(sources(c))[0];
+    expect(Object.keys(record.resources!)).toHaveLength(MAX_STATE_ITEMS);
+    expect(validateAutomationState(c.automationState)).toEqual(c.automationState);
+
+    const before = c.automationState;
+    const json = JSON.stringify(before);
+    const over = holder(MAX_STATE_ITEMS + 1);
+    over.features[0].instanceId = c.features[0].instanceId;
+    over.automationState = before;
+    expect(syncAutomationState(over)).toBe(`Automation state was not updated: Hoard would need ${MAX_STATE_ITEMS + 1} saved resources entries, `
+      + `more than the limit of ${MAX_STATE_ITEMS}. The previously saved state is kept unchanged; remove unused resources, counters or state `
+      + 'from that source, then save again.');
+    expect(over.automationState).toBe(before);
+    expect(JSON.stringify(over.automationState)).toBe(json);
+  });
+
+  it('does not truncate a fresh state either: nothing is written and no state appears', () => {
+    const c = holder(MAX_STATE_ITEMS + 1);
+    expect(syncAutomationState(c)).toContain('more than the limit of 1000');
+    expect(c.automationState).toBeUndefined();
+  });
+
+  it('keeps every saved v2 record when a declared slot would push its map over the limit', () => {
+    const declared = (count: number) => ({ rules: [{ id: 'hoard', trigger: { type: 'passive' },
+      steps: ids(count).map(id => ({ type: 'resource', id, label: id, initial: 0 })) }] });
+    const c = blank();
+    c.inventory = [{ name: 'Hoard', type: 'gear', qty: 1, automation: auto(declared(MAX_STATE_ITEMS)) }];
+    c.resources = Object.fromEntries(ids(MAX_STATE_ITEMS).map(id => [id, 1]));
+    expect(syncAutomationState(c)).toBeUndefined();
+    expect(Object.keys(Object.values(sources(c))[0].resources!)).toHaveLength(MAX_STATE_ITEMS);
+
+    const before = c.automationState;
+    const json = JSON.stringify(before);
+    c.inventory[0].automation = auto(declared(MAX_STATE_ITEMS + 1));
+    c.resources.extra = 1;
+    c.resources[`r${MAX_STATE_ITEMS}`] = 1;
+    expect(syncAutomationState(c)).toContain(`would need ${MAX_STATE_ITEMS + 1} saved resources entries`);
+    expect(c.automationState).toBe(before);
+    expect(JSON.stringify(c.automationState)).toBe(json);
+  });
+
+  it('validates every per-source map at exactly the limit and rejects one above it', () => {
+    const record = (patch: Record<string, unknown>) => ({ version: AUTOMATION_STATE_VERSION,
+      sources: { 'feat-1': { source: { kind: 'feature', name: 'X' }, ...patch } } });
+    const map = (count: number, value: unknown) => Object.fromEntries(ids(count).map(id => [id, value]));
+    const entities = (count: number) => ids(count).map(id => ({ id, kind: 'wolf', name: 'Wolf', stats: {} }));
+    const cases: Array<[string, (count: number) => unknown]> = [
+      ['resources', count => record({ resources: map(count, 1) })],
+      ['counters', count => record({ counters: map(count, { used: 1, per: 'scene' }) })],
+      ['state', count => record({ state: map(count, 1) })],
+      ['modes', count => record({ modes: map(count, { mode: 'a' }) })],
+      ['entities', count => record({ entities: entities(count) })],
+    ];
+    for (const [section, make] of cases) {
+      expect(() => validateAutomationState(make(MAX_STATE_ITEMS)), section).not.toThrow();
+      expect(() => validateAutomationState(make(MAX_STATE_ITEMS + 1)), section).toThrow(AutomationStateError);
+    }
+    const many = (count: number) => ({ version: AUTOMATION_STATE_VERSION, sources: Object.fromEntries(Array.from({ length: count },
+      (_, i) => [`k${i}`, { source: { kind: 'feature', name: 'X' } }])) });
+    expect(() => validateAutomationState(many(MAX_STATE_SOURCES))).not.toThrow();
+    expect(() => validateAutomationState(many(MAX_STATE_SOURCES + 1))).toThrow(AutomationStateError);
   });
 });
 
