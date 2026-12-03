@@ -186,7 +186,8 @@
       "type": "object", "required": ["rules"], "additionalProperties": false,
       "properties": {
         "rules": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
-        "allowSourceOwner": { "const": true }, "maxClaims": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "allowSourceOwner": { "const": true },
+        "maxClaims": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100 }, { "$ref": "#/$defs/expression" }] },
         "excludeSourceActor": { "const": true }
       }
     },
@@ -240,7 +241,7 @@
             "required": ["condition", "edge"], "additionalProperties": false,
             "properties": {
               "type": { "const": "watch" }, "condition": { "$ref": "#/$defs/expression" },
-              "edge": { "enum": ["enter", "exit"] }
+              "edge": { "enum": ["enter", "exit"] }, "given": { "$ref": "#/$defs/expression" }
             }
           }
         },
@@ -293,6 +294,7 @@
         "text": { "$ref": "#/$defs/text" }, "bindings": { "$ref": "#/$defs/arguments" },
         "ends": { "$ref": "#/$defs/effectEnds" },
         "while": { "$ref": "#/$defs/boolean" },
+        "requiresSourceEffect": { "$ref": "#/$defs/label" },
         "onlineCondition": {
           "type": "object", "required": ["id"], "additionalProperties": false,
           "properties": {

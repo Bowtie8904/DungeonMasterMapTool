@@ -314,6 +314,12 @@ export function expressionType(node: ExpressionNode, scope: Readonly<Record<stri
         arity(1); check(node.args[0], 'string');
         return 'boolean';
       }
+      if (node.name === 'effectState') {
+        // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+        arity(2); check(node.args[0], 'string');
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(literal(1))) return error('effectState requires a literal state ID');
+        return { optional: 'number' };
+      }
       if (node.name === 'companionAvailable') {
         // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
         arity(0);

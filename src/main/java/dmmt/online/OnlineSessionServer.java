@@ -2871,6 +2871,17 @@ public final class OnlineSessionServer {
             // v1 refuses a claim that changes nothing on the claimant's sheet.
             if (claim != null && acting.equals(actingBefore))
                 throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
+            // Task K9: a claimed effect that requires the inviting character's effect is tied to the instance the invitation recorded,
+            // which the character must still hold (v1: "That circle has ended").
+            if (claim != null) {
+                String inviterId = claim.claim().sourceActorId();
+                try {
+                    LinkedGrants.claimSourceEffects(acting, actingBefore, claim.message().path("actionBenefits"),
+                            changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : storedSheet(inviterId));
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+            }
             // Task K1: the help of a help rule, given in the batch's transaction (the ally's help effect, the helper's Evasion and the
             // Help an Ally announcement, as v1's help request gives them); the batch posts the announcement instead of a report.
             List<ObjectNode> helpMessages = new ArrayList<>();
@@ -5210,6 +5221,12 @@ public final class OnlineSessionServer {
         // Task G3c: a claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
         // applies a claim's change of the character to its live sheet.
         if (message.path("actionBenefits") instanceof ObjectNode claims) {
+            // Task K9: the inviting character's current instance of each effect the claim rules require (v1 activationId).
+            try {
+                LinkedGrants.recordSourceEffects(claims, current);
+            } catch (IllegalArgumentException e) {
+                throw new AutomationBatch.Rejection(409, e.getMessage(), actor.getId());
+            }
             ObjectNode tracks = MAPPER.createObjectNode();
             for (String track : List.of("hp", "stress", "armorTrack", "hope")) {
                 JsonNode value = current.path(track);
@@ -6620,11 +6637,16 @@ public final class OnlineSessionServer {
         effectReportLines.addAll(effectReports);
         // Task K2: v2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
         LinkedGrants.synchronize(party, previousParty);
+        // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect), as v1's pass below.
+        Set<String> disabledAppliers = new java.util.HashSet<>();
+        for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
+        LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
         for (ObjectNode sheet : party.values()) {
             if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
-                if (!effect.has("requiresSourceEffect")) continue;
+                // Task K9: a v2 instance (it has a key) is LinkedGrants.reconcileSourceEffects' (above).
+                if (!effect.has("requiresSourceEffect") || effect.path("key").isTextual()) continue;
                 Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
                 if (source != null && source.isDisabled()) continue;
                 ObjectNode caster = party.get(effect.path("sourceActorId").asText());

@@ -83,12 +83,7 @@ public final class EffectLifecycle {
                     String operation = step.path("operation").asText();
                     String track = step.path("resource").path("track").asText(null);
                     if (track != null && TRACK_FIELDS.containsKey(track)) {
-                        ObjectNode values = sheet.withObject("/" + TRACK_FIELDS.get(track));
-                        int slots = values.path("slots").asInt(), on = values.path("on").asInt();
-                        int amount = amountNode.isNumber() ? amountNode.asInt() : slots;
-                        boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
-                        values.put("on", "set".equals(operation) ? Math.max(0, Math.min(slots, amount))
-                                : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount));
+                        changeTrack(sheet, step);
                         continue;
                     }
                     String key = pools.get(step);
@@ -104,6 +99,23 @@ public final class EffectLifecycle {
                 problems.add(name + ": expiry rule \"" + rule.path("id").asText() + "\": " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * A literal core track {@code change} of an expiry consequence or (task K9) a host-applied watch rule: {@code hp},
+     * {@code stress} or {@code armor} marks ({@code mark}, {@code clear}, {@code set}) or Hope ({@code gain}, {@code clear},
+     * {@code set}), capped by the track's slots and never below 0; {@code "all"} is the track's slots.
+     */
+    private static void changeTrack(ObjectNode sheet, JsonNode step) {
+        String track = step.path("resource").path("track").asText(null);
+        if (track == null || !TRACK_FIELDS.containsKey(track)) return;
+        String operation = step.path("operation").asText();
+        ObjectNode values = sheet.withObject("/" + TRACK_FIELDS.get(track));
+        int slots = values.path("slots").asInt(), on = values.path("on").asInt();
+        int amount = step.path("amount").isNumber() ? step.path("amount").asInt() : slots;
+        boolean raise = "hope".equals(track) ? "gain".equals(operation) : "mark".equals(operation);
+        values.put("on", "set".equals(operation) ? Math.max(0, Math.min(slots, amount))
+                : raise ? Math.min(slots, on + amount) : Math.max(0, on - amount));
     }
 
     /**
@@ -277,7 +289,18 @@ public final class EffectLifecycle {
                 continue;
             }
             boolean enter = "enter".equals(watch.rule().node().path("trigger").path("edge").asText());
-            if (enter ? !was && is : was && !is) fired.add(watch);
+            if (!(enter ? !was && is : was && !is)) continue;
+            // Task K9: the trigger's given must hold on both states (a source absent from one fails it).
+            if (watch.rule().node().path("trigger").has("given")) {
+                try {
+                    if (!earlier.containsKey(id) || !current.containsKey(id)
+                            || !before.watchGiven(earlier.get(id)) || !now.watchGiven(current.get(id))) continue;
+                } catch (EvaluationException | IllegalArgumentException e) {
+                    problems.add(watch.sourceName() + ": watch rule \"" + watch.rule().id() + "\": " + e.getMessage());
+                    continue;
+                }
+            }
+            fired.add(watch);
         }
         for (PassiveStatFold.Watch watch : fired) {
             boolean present = current.containsKey(watch.id());
@@ -290,6 +313,7 @@ public final class EffectLifecycle {
             }
             for (JsonNode step : watch.rule().steps()) {
                 if ("applyEffect".equals(step.path("type").asText())) applyEffect(sheet, step.get("effect"), watch, actorId, removed);
+                else if ("change".equals(step.path("type").asText())) changeTrack(sheet, step);
                 else removeEffects(sheet, step.path("key").asText(), step.path("fromSource").asBoolean(false) ? watch.sourceKey() : null, removed);
             }
         }

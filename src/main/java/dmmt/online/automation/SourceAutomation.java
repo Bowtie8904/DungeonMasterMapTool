@@ -188,9 +188,25 @@ public final class SourceAutomation {
             if (step.has("target")) return false;
             if ("applyEffect".equals(type)) {
                 if (!step.path("effect").isObject() || step.path("effect").has("bindings")) return false;
-            } else if (!"removeEffect".equals(type)) return false;
+            } else if (!"removeEffect".equals(type) && !isLiteralTrackChange(step)) return false;
         }
         return true;
+    }
+
+    /**
+     * Task K9 ({@code isLiteralTrackChange} in lifecycle.ts): a {@code change} a host-applied watch rule may make: a core track of
+     * the holder ({@code hp}, {@code stress} or {@code armor} marks: mark, clear, set; Hope: gain, clear, set) by a literal whole
+     * amount, without {@code target} or {@code as}.
+     */
+    public static boolean isLiteralTrackChange(JsonNode step) {
+        if (!"change".equals(step.path("type").asText(null)) || step.has("target") || step.has("as")) return false;
+        JsonNode amount = step.get("amount");
+        if (amount == null || !amount.isNumber() || amount.doubleValue() < 0 || amount.doubleValue() != Math.rint(amount.doubleValue())
+                || amount.doubleValue() > Integer.MAX_VALUE) return false;
+        String track = step.path("resource").path("track").asText(null);
+        String operation = step.path("operation").asText("");
+        if ("hope".equals(track)) return java.util.Set.of("gain", "clear", "set").contains(operation);
+        return java.util.Set.of("hp", "stress", "armor").contains(track) && java.util.Set.of("mark", "clear", "set").contains(operation);
     }
 
     /** One rule of a v2 source, with its JSON Pointer inside the automation ({@code /rules/<index>}). */

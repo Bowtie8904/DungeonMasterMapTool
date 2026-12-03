@@ -365,6 +365,13 @@ public final class Expressions {
                     check(node.args().get(0), STRING);
                     return BOOLEAN;
                 }
+                case "effectState" -> {
+                    // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+                    arity(node, 2, 2);
+                    check(node.args().get(0), STRING);
+                    if (!literal(node, 1).matches("[A-Za-z0-9_-]{1,128}")) throw error(node, "effectState requires a literal state ID");
+                    return new OptionalType(NUMBER);
+                }
                 case "companionAvailable" -> {
                     // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
                     arity(node, 0, 0);

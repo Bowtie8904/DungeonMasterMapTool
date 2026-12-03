@@ -437,13 +437,22 @@ public final class PassiveStatFold {
      */
     public boolean watchCondition(Watch watch, boolean trigger) {
         JsonNode condition = trigger ? watch.rule().node().path("trigger").get("condition") : watch.rule().condition();
+        return watchExpression(watch, condition, trigger ? "/trigger/condition" : "/condition");
+    }
+
+    /** Task K9: the watch trigger's {@code given} on this sheet state (true when the trigger has none). */
+    public boolean watchGiven(Watch watch) {
+        return watchExpression(watch, watch.rule().node().path("trigger").get("given"), "/trigger/given");
+    }
+
+    private boolean watchExpression(Watch watch, JsonNode condition, String at) {
         if (condition == null) return true;
         Source source = null;
         for (Source candidate : prepare().ordered) if (candidate.key().equals(watch.sourceKey())) source = candidate;
         if (source == null) throw new IllegalArgumentException("The source " + watch.sourceName() + " cannot run on this sheet.");
         Exec exec = new Exec(source);
         try {
-            return exec.lifecycle(exec.frame(), condition, watch.rule().path() + (trigger ? "/trigger/condition" : "/condition"));
+            return exec.lifecycle(exec.frame(), condition, watch.rule().path() + at);
         } catch (Failure failure) {
             throw new EvaluationException(failure.code, failure.detail);
         }

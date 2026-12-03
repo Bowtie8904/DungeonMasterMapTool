@@ -3270,7 +3270,31 @@
     "text": "When you spend your final Hope, immediately clear 1 Armor Slot."
    },
    "automation": {
-    "zeroHopeClearArmor": 1
+    "rules": [
+     {
+      "id": "zero-hope-clear-armor",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "actor.tracks.hope.current == 0"
+       },
+       "edge": "enter",
+       "given": {
+        "expr": "equipped(\"armor\", source.id)"
+       }
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1
+       }
+      ]
+     }
+    ]
    }
   },
   {

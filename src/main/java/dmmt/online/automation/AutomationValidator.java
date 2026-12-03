@@ -656,7 +656,11 @@ final class AutomationValidator {
                 seen = true;
             }
         }
-        if ("watch".equals(triggerType)) value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+        if ("watch".equals(triggerType)) {
+            value(trigger.get("condition"), path + "/trigger/condition", context, BOOLEAN);
+            // Task K9: the condition both sheet states must meet for the edge to count.
+            if (trigger.has("given")) value(trigger.get("given"), path + "/trigger/given", context, BOOLEAN);
+        }
         // Task G3h: the effect lifecycle applies an effect.expired rule's steps itself, browser and host alike.
         if ("event".equals(triggerType) && "effect.expired".equals(text(trigger, "event"))) {
             List<JsonNode> steps = list(rule, "steps");
@@ -707,6 +711,9 @@ final class AutomationValidator {
         summonPaths(list(rule, "steps"), path + "/steps", summons, requests);
         if (!summons.isEmpty() && requests[0]) throw reject(summons.getFirst(), "context", SUMMON_REQUESTED_ROLL);
         steps(list(rule, "steps"), path + "/steps", context, true);
+        // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
+        if (rule.path("invite").path("maxClaims").isObject())
+            value(rule.get("invite").get("maxClaims"), path + "/invite/maxClaims", context, NUMBER);
     }
 
     /**

@@ -249,7 +249,21 @@ function mightSettle(c: CharacterSheet): boolean {
 export function isHostWatch(rule: Rule): boolean {
   return rule.trigger.type === 'watch' && rule.steps.length > 0 && rule.steps.every(step => step?.type === 'applyEffect'
     ? step.target === undefined && isObject(step.effect) && step.effect.bindings === undefined
-    : step?.type === 'removeEffect' && step.target === undefined);
+    : step?.type === 'removeEffect' ? step.target === undefined : isLiteralTrackChange(step));
+}
+
+/**
+ * Task K9: a `change` a host-applied watch rule may make: a core track of the holder (`hp`, `stress` or `armor` marks: `mark`,
+ * `clear`, `set`; Hope: `gain`, `clear`, `set`) by a literal whole amount, without `target` or `as`. The host applies it as the
+ * effect lifecycle applies an expiry consequence (capped by the track's slots, never below 0), so a reaction to a state the host
+ * changes too (Hope spent on the host) is never missed.
+ */
+export function isLiteralTrackChange(step: Step | undefined): boolean {
+  if (step?.type !== 'change' || step.target !== undefined || step.as !== undefined) return false;
+  if (typeof step.amount !== 'number' || !Number.isInteger(step.amount) || step.amount < 0 || step.amount > 2147483647) return false;
+  const track = isObject(step.resource) ? (step.resource as { track?: unknown }).track : undefined;
+  if (track === 'hope') return ['gain', 'clear', 'set'].includes(step.operation);
+  return (track === 'hp' || track === 'stress' || track === 'armor') && ['mark', 'clear', 'set'].includes(step.operation);
 }
 
 const pendingReports = new WeakMap<CharacterSheet, string[]>();
@@ -367,7 +381,20 @@ export function watchRuns(before: CharacterSheet, after: CharacterSheet): { runs
         for (const result of [a, b]) if (!result.ok) problems.push({ source: key, name: source.name, message: `Watch rule "${rule.id}": ${result.diagnostic.message}` });
         continue;
       }
-      if (rule.trigger.edge === 'enter' ? !a.value && b.value : a.value && !b.value) runs.push({ source, rule });
+      if (!(rule.trigger.edge === 'enter' ? !a.value && b.value : a.value && !b.value)) continue;
+      // Task K9: `given` must hold on both states (a source absent from one fails it).
+      if (rule.trigger.given !== undefined) {
+        const holds = (side: { ctx: RuntimeContext }, holder: RuntimeSource | undefined) => {
+          const owned = holder?.automation.rules.find(item => item.id === rule.id && item.trigger.type === 'watch');
+          return holder && owned?.trigger.type === 'watch' && owned.trigger.given !== undefined
+            ? condition(side.ctx, holder, { type: 'passive' }, owned.trigger.given) : { ok: true as const, value: false };
+        };
+        const g = [holds(was, previous), holds(now, current)];
+        const failed = g.find(result => !result.ok);
+        if (failed && !failed.ok) { problems.push({ source: key, name: source.name, message: `Watch rule "${rule.id}": ${failed.message}` }); continue; }
+        if (!g.every(result => result.ok && result.value)) continue;
+      }
+      runs.push({ source, rule });
     }
   }
   return { runs, problems };

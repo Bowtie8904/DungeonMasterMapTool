@@ -125,7 +125,7 @@ function schemaSets() {
   };
 }
 
-const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffectTag', 'companionAvailable', 'companionTraining',
+const EXPRESSIONS = new Set(['weaponDie', 'weaponName', 'weaponRange', 'hasEffectTag', 'companionAvailable', 'companionTraining', 'effectState',
   'actor', 'source', 'gm', 'resources', 'params', 'results', 'locals', 'event', 'state', 'entities', 'modes', 'character', 'equipped', 'hasCard',
   'inLoadout', 'hasFeature', 'hasEffect', 'hasPool', 'loadoutCount', 'cardCount', 'track', 'resource', 'sum', 'minOf', 'maxOf', 'anyOf', 'allOf', 'present',
   'coalesce', 'first', 'at', 'entityStat', 'min', 'max', 'floor', 'ceil', 'abs', 'clamp', 'count', 'contains', 'lower', 'optionTag',
@@ -280,7 +280,9 @@ describe('v1 inventory vocabulary', () => {
         // Task K7 (host-linked actors).
         'ActionDef.distributeHope', 'ActionDef.excludeSourceActor', 'ActionDef.target', 'ActionDef.transferHope',
         // Task K8 (remaining host-linked workflows).
-        'ActionDef.otherPlayerOnly', 'EffectDef.exclusiveSource'].sort());
+        'ActionDef.otherPlayerOnly', 'EffectDef.exclusiveSource',
+        // Task K9 (Witch and linked leftovers).
+        'ActionDef.benefitsPerAmount', 'Automation.lunarPhases', 'Automation.zeroHopeClearArmor', 'EffectDef.requiresSourceEffect'].sort());
     expect(everyMapping.filter(([, mapping]) => mapping.convertedBy === 'N').map(([key]) => key).sort())
       .toEqual(['Automation.banishDifficulty', 'RollTrigger.banishDifficulty']);
     expect(attributed.map(([key]) => key)).toEqual(expect.arrayContaining([

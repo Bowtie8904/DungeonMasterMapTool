@@ -51,6 +51,39 @@ public interface SheetQueries {
     /** Task I7 ({@code hasEffectTag} in dispatch.ts): whether the sheet holds an effect carrying the tag ({@link #effectTags}). */
     boolean hasEffectTag(String tag);
 
+    /**
+     * Task K9 ({@code effectStateOf} in dispatch.ts): the number state {@code state} of the first effect of {@code key} (a v1 effect
+     * by its name) the sheet holds: its saved value ({@code automationState.sources["effect:<id>"].state}), else the literal number
+     * {@code initial} of the effect's own unconditional passive {@code state} declaration; for a v1 effect, {@code counter.value} as
+     * its {@code counter}. Null otherwise.
+     */
+    Double effectState(String key, String state);
+
+    /** Task K9: {@link #effectState} of a sheet. */
+    static Double effectStateOf(JsonNode sheet, String key, String state) {
+        JsonNode found = null;
+        for (JsonNode effect : sheet.path("effects")) {
+            if (!effect.isObject()) continue;
+            String own = effect.path("key").isTextual() && !effect.path("key").asText().isEmpty() ? effect.path("key").asText() : null;
+            if (own != null ? own.equals(key) : key.equals(effect.path("name").asText(null))) { found = effect; break; }
+        }
+        if (found == null) return null;
+        if (!found.path("key").isTextual() || found.path("key").asText().isEmpty()) {
+            JsonNode value = found.path("counter").path("value");
+            return "counter".equals(state) && found.path("counter").isObject() && value.isNumber() ? value.doubleValue() : null;
+        }
+        JsonNode saved = sheet.path("automationState").path("sources").path("effect:" + found.path("id").asText()).path("state").path(state);
+        if (saved.isNumber()) return saved.doubleValue();
+        for (JsonNode rule : found.path("automation").path("rules")) {
+            if (!"passive".equals(rule.path("trigger").path("type").asText(null)) || rule.has("condition")) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("state".equals(step.path("type").asText(null)) && state.equals(step.path("id").asText(null))
+                        && "number".equals(step.path("valueType").asText(null)))
+                    return step.path("initial").isNumber() ? step.path("initial").doubleValue() : null;
+        }
+        return null;
+    }
+
     /** Task I7: the name of the active weapon in the slot (as {@link #weaponDie} finds it), or null when the slot is empty. */
     String weaponName(String slot);
 
@@ -192,6 +225,11 @@ public interface SheetQueries {
             public boolean hasEffectTag(String tag) {
                 for (JsonNode effect : sheet.path("effects")) if (effectTags(effect).contains(tag)) return true;
                 return false;
+            }
+
+            @Override
+            public Double effectState(String key, String state) {
+                return effectStateOf(sheet, key, state);
             }
 
             @Override

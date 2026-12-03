@@ -214,7 +214,7 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
 function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
-  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'> }): V2Report {
+  run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'>; maxClaims?: number }): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   const lines = parsed?.lines ?? report.lines;
   // v1's host reports an action that offers benefits without other lines as "Used <label>." (task G3b2).
@@ -223,7 +223,9 @@ function chatReport(c: CharacterSheet, report: { title: string; lines: string[] 
     // The rule's chat follow-up (task G2e), named with the run's source: the host resolves it against that run.
     ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } },
     // The claims the rule invites (task G3b2): the host attaches them to the report as `actionBenefits`.
-    ...run?.rule?.invite && run.rule.id && { invite: { rule: run.rule.id, source: run.source.key } } };
+    ...run?.rule?.invite && run.rule.id && { invite: { rule: run.rule.id, source: run.source.key,
+      // Task K9: the run's claim limit (an expression-valued invite.maxClaims).
+      ...run.maxClaims !== undefined && { maxClaims: run.maxClaims } } } };
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
@@ -297,7 +299,7 @@ export async function v2WatchRules(c: CharacterSheet, opts: V2SheetOptions, befo
     const all = sources.some(item => item.key === current.key) ? sources : [...sources, current];
     const labels = sourceLabels(c, current);
     const outcome = await runAndCommit(context(c, opts, all, {}), all, current, rule, labels, opts.commit,
-      { reports: run => [chatReport(c, run.report, v2RollSource(c, current), { source: current, rule })] });
+      { reports: run => [chatReport(c, run.report, v2RollSource(c, current), { source: current, rule, maxClaims: run.result.inviteMaxClaims })] });
     if (outcome.status === 'failed' || outcome.status === 'blocked') console.warn(`${current.name}: ${outcome.message}`);
   }
 }
@@ -745,7 +747,8 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     try {
       outcome = await runAndCommit({ ...ctx, interactions }, all, source, latest, labels,
         commitRest, { confirm: text => confirmDialog(text, label),
-          reports: run => silentRun(latest, run.report) ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource, { source, rule: latest })] });
+          reports: run => silentRun(latest, run.report) ? [] : [chatReport(c, run.report, input.rollSource ?? rollSource,
+            { source, rule: latest, maxClaims: run.result.inviteMaxClaims })] });
     } catch (error) {
       const after = await afterRoll();
       settle();
@@ -1722,7 +1725,7 @@ export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, po
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), { source, rule })] });
+            reports: run => silent ? [] : [chatReport(c, run.report, v2RollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (ruleClaims(opts.actorId ?? 'self', view).length) wrapper.remove();
@@ -1839,7 +1842,7 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
     const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
     const request: V2CommitRequest = { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
       reports: reported.map(run => chatReport(c, run.report, v2RollSource(c, run.source),
-        { source: run.source, rule: run.source.automation.rules.find(item => item.id === run.rule) })) };
+        { source: run.source, rule: run.source.automation.rules.find(item => item.id === run.rule), maxClaims: run.result.inviteMaxClaims })) };
     // Armed before the commit: the host broadcasts the changed roll before it answers the commit.
     const updated = mode === 'changes' ? opts.rollUpdated?.(posted.message) : undefined;
     // Taken on this sheet before the repeats are posted; released when nothing was posted or applied.

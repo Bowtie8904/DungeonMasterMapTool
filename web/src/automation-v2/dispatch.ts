@@ -10,7 +10,7 @@ import { companionAvailable, companionRules } from '../daggerheart/companion';
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, evalValue, gmFearValue, hasFeature, traitTotal, withDerivedValues, type ResourceDef } from '../daggerheart/engine';
 import { automationKind } from './catalog';
-import { CatalogValidationError } from './diagnostics';
+import { CatalogValidationError, isObject } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type LegacyResource, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
@@ -350,6 +350,33 @@ function actorSnapshot(c: CharacterSheet, id: string, stats: ActorSnapshot['stat
  * HP floor (permanently marked and locked HP) and effects. Every derived stat and trait reads 0, as a claim's inviting character
  * does; the host applies a change of it to the live sheet and refuses one staged from a stale copy.
  */
+/**
+ * Task K9 (`effectState` on a sheet; the host's SheetQueries.effectState): the number state `state` of the first effect of `key`
+ * (a v1 effect by its name) the sheet holds: the saved value (`automationState.sources["effect:<id>"].state`), else the literal
+ * number `initial` of the effect's own passive `state` declaration; for a v1 effect, `counter.value` as its `counter` (v1 Lunar
+ * Phases). Undefined otherwise.
+ */
+export function effectStateOf(c: Pick<CharacterSheet, 'effects' | 'automationState'>, key: string, state: string): number | undefined {
+  const effect = (c.effects as unknown as Record<string, unknown>[]).find(item => isObject(item)
+    && (typeof item.key === 'string' && item.key ? item.key === key : item.name === key));
+  if (!effect) return undefined;
+  if (typeof effect.key !== 'string' || !effect.key) {
+    const value = state === 'counter' && isObject(effect.counter) ? effect.counter.value : undefined;
+    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  }
+  const saved = (c.automationState as { sources?: Record<string, { state?: Record<string, unknown> }> } | undefined)
+    ?.sources?.[`effect:${String(effect.id)}`]?.state?.[state];
+  if (typeof saved === 'number' && Number.isFinite(saved)) return saved;
+  const rules = isObject(effect.automation) && Array.isArray(effect.automation.rules) ? effect.automation.rules as unknown[] : [];
+  for (const rule of rules) {
+    if (!isObject(rule) || !isObject(rule.trigger) || rule.trigger.type !== 'passive' || rule.condition !== undefined || !Array.isArray(rule.steps)) continue;
+    for (const step of rule.steps as unknown[])
+      if (isObject(step) && step.type === 'state' && step.id === state && step.valueType === 'number')
+        return typeof step.initial === 'number' && Number.isFinite(step.initial) ? step.initial : undefined;
+  }
+  return undefined;
+}
+
 export function linkedActorSnapshot(linked: LinkedActor): ActorSnapshot {
   const traits = traitValues(() => 0);
   return { id: linked.id, name: linked.name, level: linked.level, tier: tierOf(linked.level), lockedHp: linked.lockedHp,
@@ -412,6 +439,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
       weaponName: slot => slotWeapon(c, slot)?.name,
       weaponRange: slot => slotWeapon(c, slot)?.range,
       hasEffectTag: tag => c.effects.some(effect => effectTags(effect).includes(tag)),
+      effectState: (key, state) => effectStateOf(c, key, state),
       // Task J4: the card source's own row is the one holding its instance ID (a spell's or borrowed card's key extends it).
       cards: source => {
         const rowKey = source.key.split('/')[0];

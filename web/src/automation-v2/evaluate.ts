@@ -144,6 +144,12 @@ export interface CharacterQueries {
    */
   hasEffectTag?(tag: string): boolean;
   /**
+   * Task K9: the number state `state` of the first effect of the key (a v1 effect by its name) the actor holds: its saved value, else
+   * its declared literal initial value; a v1 effect's `counter.value` for `counter`. Undefined without such an effect or number
+   * state. Optional like `hasPool`.
+   */
+  effectState?(key: string, state: string): number | undefined;
+  /**
    * Task J4: the character's domain cards, for `moveCard`: the active loadout and the vault in order, each card's `own` flag marking
    * the loadout card the given source lives on (a card source, or the row a borrowed source was borrowed on). `fixed` is a testing
    * character's fixed loadout. Optional like `hasPool`.
@@ -476,6 +482,14 @@ export function evaluate(node: ExpressionNode, env: EvalEnv): RuntimeValue {
           arity(1);
           const tag = string(args[0]);
           return env.queries.hasEffectTag ? env.queries.hasEffectTag(tag) : fail('reference', 'hasEffectTag is not available here');
+        }
+        case 'effectState': {
+          arity(2);
+          const key = string(args[0]);
+          const state = string(args[1]);
+          if (!env.queries.effectState) return fail('reference', 'effectState is not available here');
+          const found = env.queries.effectState(key, state);
+          return found === undefined ? ABSENT : new Optional(true, found);
         }
         case 'companionAvailable':
           arity(0);

@@ -5225,126 +5225,835 @@
      "text": "At the beginning of each session, roll a **d6** and place it on this card. You gain the matching effect until the end of session.\nOnce per rest, you can **spend a Hope** to increase the value of this die by one. If you increase the value of a 6, it becomes a 1.\n\n- **1:** Spend a Hope to negate Minor damage.\n- **2-3:** +2 to damage rolls.\n- **4:** +3 to damage thresholds.\n- **5-6:** +1 to Evasion.",
      "type": "subclass",
      "automation": {
-      "effectCounters": [
+      "rules": [
        {
-        "label": "Lunar die",
-        "effect": "Lunar Phases",
-        "cardOnly": true
-       }
-      ],
-      "lunarPhases": [
-       {
-        "faces": [
-         1
-        ],
-        "effect": {
-         "name": "Lunar Phases",
-         "kind": "buff",
-         "text": "Spend a Hope to negate Minor damage.",
-         "mitigation": [
-          {
-           "id": "minor",
-           "label": "Lunar Phases: negate Minor damage",
-           "when": {
-            "severity": [
-             "minor"
-            ]
-           },
-           "cost": {
-            "hope": 1
-           },
-           "negate": true,
-           "texts": {
-            "option": "Negate Minor damage"
-           }
-          }
-         ]
-        }
+        "id": "limits",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "counter",
+          "id": "action-roll",
+          "max": 1,
+          "per": "session"
+         },
+         {
+          "type": "counter",
+          "id": "action-advance",
+          "max": 1,
+          "per": "rest"
+         }
+        ]
        },
        {
-        "faces": [
-         2,
-         3
-        ],
-        "effect": {
-         "name": "Lunar Phases",
-         "kind": "buff",
-         "text": "+2 to damage rolls.",
-         "modifiers": [
-          {
-           "roll": "damage",
-           "value": 2
-          }
-         ]
-        }
-       },
-       {
-        "faces": [
-         4
-        ],
-        "effect": {
-         "name": "Lunar Phases",
-         "kind": "buff",
-         "text": "+3 to Major and Severe damage thresholds.",
-         "modifiers": [
-          {
-           "stat": "thresholds",
-           "value": 3
-          }
-         ]
-        }
-       },
-       {
-        "faces": [
-         5,
-         6
-        ],
-        "effect": {
-         "name": "Lunar Phases",
-         "kind": "buff",
-         "text": "+1 to Evasion.",
-         "modifiers": [
-          {
-           "stat": "evasion",
-           "value": 1
-          }
-         ]
-        }
-       }
-      ],
-      "actions": [
-       {
-        "id": "roll",
+        "id": "action-roll",
         "label": "Roll Lunar Phases d6",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "use",
+          "counter": "action-roll"
+         },
+         {
+          "type": "roll",
+          "dice": {
+           "count": 1,
+           "sides": 6
+          },
+          "label": "Lunar Phases",
+          "as": "lunarDie"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 1"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "Spend a Hope to negate Minor damage.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 1,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "mitigation-minor",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "optional"
+                },
+                "label": "Lunar Phases: negate Minor damage",
+                "steps": [
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "hope"
+                  },
+                  "amount": 1
+                 },
+                 {
+                  "type": "damageGate",
+                  "gate": "severity",
+                  "severity": [
+                   "minor"
+                  ]
+                 },
+                 {
+                  "type": "adjustDamage",
+                  "operation": "negate"
+                 }
+                ],
+                "texts": {
+                 "option": "Negate Minor damage"
+                }
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 1. Spend a Hope to negate Minor damage."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 2"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+2 to damage rolls.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 2,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 2. +2 to damage rolls."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 3"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+2 to damage rolls.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 3,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 3. +2 to damage rolls."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 4"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+3 to Major and Severe damage thresholds.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 4,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "thresholds",
+                  "value": 3
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 4. +3 to Major and Severe damage thresholds."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 5"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+1 to Evasion.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 5,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 5. +1 to Evasion."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie.total == 6"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+1 to Evasion.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 6,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: rolled 6. +1 to Evasion."
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Roll d6",
          "chatButton": "Roll Lunar Phases d6",
          "roll": "Roll Lunar Phases d6"
         },
-        "witchAction": "lunarRoll",
-        "uses": {
-         "max": 1,
-         "per": "session"
+        "presentation": {
+         "explicitReport": true
         }
        },
        {
-        "id": "advance",
+        "id": "action-advance",
         "label": "Increase lunar die",
+        "trigger": {
+         "type": "action",
+         "timing": "action",
+         "visibility": "sheet"
+        },
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "hasEffect(\"Lunar Phases\")"
+          },
+          "unavailable": "Roll your Lunar Phases die first"
+         },
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1
+         },
+         {
+          "type": "use",
+          "counter": "action-advance"
+         },
+         {
+          "type": "let",
+          "value": {
+           "expr": "(coalesce(effectState(\"Lunar Phases\", \"counter\"), 0) % 6) + 1"
+          },
+          "as": "lunarDie"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 1"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "Spend a Hope to negate Minor damage.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 1,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "mitigation-minor",
+                "trigger": {
+                 "type": "event",
+                 "event": "damage.before",
+                 "activation": "optional"
+                },
+                "label": "Lunar Phases: negate Minor damage",
+                "steps": [
+                 {
+                  "type": "spend",
+                  "resource": {
+                   "track": "hope"
+                  },
+                  "amount": 1
+                 },
+                 {
+                  "type": "damageGate",
+                  "gate": "severity",
+                  "severity": [
+                   "minor"
+                  ]
+                 },
+                 {
+                  "type": "adjustDamage",
+                  "operation": "negate"
+                 }
+                ],
+                "texts": {
+                 "option": "Negate Minor damage"
+                }
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 1. Spend a Hope to negate Minor damage."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 2"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+2 to damage rolls.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 2,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 2. +2 to damage rolls."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 3"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+2 to damage rolls.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 3,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": 2
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 3. +2 to damage rolls."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 4"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+3 to Major and Severe damage thresholds.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 4,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "thresholds",
+                  "value": 3
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 4. +3 to Major and Severe damage thresholds."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 5"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+1 to Evasion.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 5,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 5. +1 to Evasion."
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.lunarDie == 6"
+          },
+          "then": [
+           {
+            "type": "applyEffect",
+            "effect": {
+             "key": "Lunar Phases",
+             "name": "Lunar Phases",
+             "kind": "buff",
+             "duration": "session",
+             "stacking": "replaceKey",
+             "group": "lunar-phases",
+             "text": "+1 to Evasion.",
+             "automation": {
+              "rules": [
+               {
+                "id": "effect-counter",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "state",
+                  "id": "counter",
+                  "valueType": "number",
+                  "initial": 6,
+                  "max": 6
+                 }
+                ]
+               },
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "passive"
+                },
+                "steps": [
+                 {
+                  "type": "modify",
+                  "stat": "evasion",
+                  "value": 1
+                 }
+                ]
+               }
+              ]
+             }
+            }
+           },
+           {
+            "type": "report",
+            "text": "Lunar Phases: increased to 6. +1 to Evasion."
+           }
+          ]
+         }
+        ],
         "texts": {
          "button": "Increase lunar die",
          "chatButton": "Increase lunar die",
          "roll": "Increase lunar die"
         },
-        "witchAction": "lunarAdvance",
-        "uses": {
-         "max": 1,
-         "per": "rest"
-        },
-        "cost": {
-         "hope": 1
+        "presentation": {
+         "explicitReport": true
         }
        }
-      ]
+      ],
+      "presentation": {
+       "effectCounters": [
+        {
+         "label": "Lunar die",
+         "effect": "Lunar Phases",
+         "cardOnly": true
+        }
+       ]
+      }
      }
     }
    ]

@@ -303,14 +303,15 @@ describe('G3h equipEffect -> host-applied watch rules', () => {
     plain.activeArmor = armor;
     // Host-applied rules (the panoply's) are not the browser's.
     expect(holdsBrowserWatch(plain)).toBe(false);
+    // (A literal core track change is host-applied since task K9; an expression amount keeps the rule the browser's.)
     plain.activeArmor = { name: 'X', automation: { rules: [{ id: 'w', trigger: { type: 'watch', condition: true, edge: 'enter' },
-      steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] }] } } as never;
+      steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: '1' } }] }] } } as never;
     expect(holdsBrowserWatch(plain)).toBe(true);
   });
 
   it('runs a browser-run watch rule on its edge, including for a source that left the sheet', () => {
     const watch = (edge: 'enter' | 'exit'): Rule => ({ id: `w-${edge}`, trigger: { type: 'watch', condition: { expr: 'equipped("armor", source.id)' }, edge },
-      steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] });
+      steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: '1' } }] });
     const armor = { name: 'Plate', score: 5, major: 11, severe: 27, tier: 3, catalog: { id: 'plate', category: 'armor' },
       automation: { rules: [watch('enter'), watch('exit')] } } as unknown as NonNullable<CharacterSheet['activeArmor']>;
     const off = sheet();
