@@ -289,6 +289,43 @@ public final class OnlineSessionServer {
                 && campaign.player(grant.ownerId()) != null ? grant : null;
     }
 
+    /**
+     * Task DC2: the DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
+     * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
+     * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
+     */
+    private volatile String dmChatToken;
+    private record DmChatClient(WsContext ctx, String token) { }
+    private final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
+    static final int DM_CHAT_HISTORY = 200;
+
+    /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
+    public String dmChatUrl() {
+        String token = dmChatToken;
+        if (!isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the chat.");
+        return "http://127.0.0.1:" + port() + "/?dm-chat=1#" + token;
+    }
+
+    /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
+    boolean dmChatAuthorized(String address, String token) {
+        String expected = dmChatToken;
+        if (expected == null || token == null || address == null) return false;
+        if (!("127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address))) return false;
+        return java.security.MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean isDmChat(Context ctx) {
+        String authorization = ctx.header("Authorization");
+        return authorization != null && authorization.startsWith("Bearer ")
+                && dmChatAuthorized(ctx.req().getRemoteAddr(), authorization.substring(7));
+    }
+
+    private String newDmChatToken() {
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
     static final long PING_INTERVAL_SECONDS = 3;
     private java.util.concurrent.ScheduledExecutorService pinger;
     private long pingCounter;
@@ -319,6 +356,8 @@ public final class OnlineSessionServer {
         }
         sessionId = java.util.UUID.randomUUID().toString();
         dmSheetGrants.clear();
+        dmChatClients.clear();
+        dmChatToken = newDmChatToken();
         sessionRolls.clear();
         Javalin javalin = Javalin.create(cfg -> {
             cfg.showJavalinBanner = false;
@@ -336,7 +375,8 @@ public final class OnlineSessionServer {
                                              jakarta.servlet.FilterChain chain) throws IOException, jakarta.servlet.ServletException {
                             jakarta.servlet.http.HttpServletRequest request = (jakarta.servlet.http.HttpServletRequest) req;
                             if (playerOf(cookieValue(request.getHeader("Cookie"))) == null
-                                    && dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null) {
+                                    && dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null
+                                    && !dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"))) {
                                 ((jakarta.servlet.http.HttpServletResponse) res).sendError(401, "Login required");
                                 return;
                             }
@@ -424,6 +464,8 @@ public final class OnlineSessionServer {
             client.pingSentNanos = System.nanoTime();
             sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
         }
+        // Keeps the DM chat page's socket from idling out; it needs no answer.
+        sendToDmChat("{\"type\":\"ping\",\"id\":0}");
     }
 
     private synchronized void onPong(Client client, long id) {
@@ -462,6 +504,16 @@ public final class OnlineSessionServer {
                     }
                 }
                 clients.clear();
+                dmChatToken = null;
+                for (DmChatClient chat : new ArrayList<>(dmChatClients.values())) {
+                    try {
+                        sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                        closeAfterFlush(chat.ctx(), 1001, "Session ended");
+                    } catch (RuntimeException ignored) {
+                        // already closed
+                    }
+                }
+                dmChatClients.clear();
                 sender = sendExecutor;
                 sendExecutor = null;
                 if (sender != null) sender.shutdown();
@@ -485,6 +537,8 @@ public final class OnlineSessionServer {
             synchronized (this) {
                 app = null;
                 clients.clear();
+                dmChatClients.clear();
+                dmChatToken = null;
                 outboxes.clear();
                 dmSheetGrants.clear();
                 sessions.clear();
@@ -798,9 +852,11 @@ public final class OnlineSessionServer {
     // ---- state publication ----
 
     public synchronized void setCampaign(Campaign campaign) {
-        if (this.campaign != null && !this.campaign.getId().equals(campaign.getId())) dmSheetGrants.clear();
+        boolean switched = this.campaign != null && !this.campaign.getId().equals(campaign.getId());
+        if (switched) dmSheetGrants.clear();
         this.campaign = campaign;
         sharedCards.clear();
+        if (switched) for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), dmChatHistoryJson());
         publishRoster();
         host.rosterChanged();
     }
@@ -1173,6 +1229,7 @@ public final class OnlineSessionServer {
         publishedRosterPing.clear();
         for (RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
         broadcast(out.toString());
+        sendToDmChat(out.toString());
     }
 
     private void publishRosterIfPingChanged() {
@@ -1366,7 +1423,7 @@ public final class OnlineSessionServer {
                 sendTo(client.ctx, deleted.toString());
             }
         }
-        host.dmMessage(deleted);
+        toDm(deleted);
         chatActions.delete(new ChatActionReports.Ref(id, timestamp));
         return null;
     }
@@ -1475,10 +1532,11 @@ public final class OnlineSessionServer {
     private synchronized void onDisconnect(String sessionId) {
         OnlineOutbox outbox = outboxes.remove(sessionId);
         if (outbox != null) outbox.discard();
+        if (dmChatClients.remove(sessionId) != null) return;
         Client removed = clients.remove(sessionId);
         if (removed != null) {
             if (removed.dmActorId != null) return;
-            chatActions.disconnect(sessionId).forEach(host::dmMessage);
+            chatActions.disconnect(sessionId).forEach(this::toDm);
             if (clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
                 loginClaims.remove(removed.playerId);
             }
@@ -4255,11 +4313,11 @@ public final class OnlineSessionServer {
         return report;
     }
 
-    private void broadcastChatUpdate(ObjectNode message) {
+    void broadcastChatUpdate(ObjectNode message) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
         update.set("message", message);
         broadcast(update.toString());
-        host.dmMessage(update);
+        toDm(update);
     }
 
     private JsonNode featureSource(ObjectNode sheet, String key) {
@@ -5094,7 +5152,7 @@ public final class OnlineSessionServer {
         synchronized (this) { return ++chatId; }
     }
 
-    private void broadcastRollUpdate(ObjectNode roll) {
+    void broadcastRollUpdate(ObjectNode roll) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "rollUpdate").put("id", roll.path("id").asLong())
                 .put("ts", roll.path("ts").asLong());
         if (roll.has("outcome")) update.set("outcome", roll.get("outcome"));
@@ -5116,7 +5174,7 @@ public final class OnlineSessionServer {
             for (Client client : clients.values())
                 if (client.playerId.equals(toId) || client.playerId.equals(fromId)) sendTo(client.ctx, json);
         }
-        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) host.dmMessage(update);
+        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) toDm(update);
     }
 
     private static boolean containsText(ArrayNode list, String value) {
@@ -5516,7 +5574,8 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleCardStock(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        // Task DC2: the DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
+        String playerId = isDmChat(ctx) ? "dm" : requirePlayer(ctx);
         if (playerId == null)
             return;
         try {
@@ -5666,7 +5725,9 @@ public final class OnlineSessionServer {
 
     private void stockChanged(String actorId) {
         sheetChanged(actorId);
-        broadcast(MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString());
+        String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
+        broadcast(stock);
+        sendToDmChat(stock);
         host.cardStockChanged(actorId);
     }
 
@@ -5847,6 +5908,10 @@ public final class OnlineSessionServer {
     // ---- WebSocket ----
 
     private synchronized void onConnect(io.javalin.websocket.WsConnectContext ctx) {
+        if (ctx.queryParam("dm-chat") != null) {
+            onDmChatConnect(ctx);
+            return;
+        }
         String token = ctx.cookie(OnlineProtocol.COOKIE);
         DmSheetGrant grant = dmSheetGrant(ctx.session.getRemoteAddress() instanceof java.net.InetSocketAddress address
                 ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
@@ -5946,6 +6011,11 @@ public final class OnlineSessionServer {
     }
 
     private void onMessage(WsContext ctx, String text) throws IOException {
+        DmChatClient dmChat = dmChatClients.get(ctx.sessionId());
+        if (dmChat != null) {
+            onDmChatMessage(dmChat, text);
+            return;
+        }
         Client client = clients.get(ctx.sessionId());
         if (client == null) {
             return;
@@ -6017,7 +6087,7 @@ public final class OnlineSessionServer {
                 throw new IllegalArgumentException("This chat message is not visible to you.");
             if (!to.isEmpty() && !"dm".equals(to) && !"dm".equals(from)) return;
             chatActions.update(client.ctx.sessionId(), client.playerId, client.playerName,
-                    new ChatActionReports.Ref(id, ts), actions).forEach(host::dmMessage);
+                    new ChatActionReports.Ref(id, ts), actions).forEach(this::toDm);
         } catch (IllegalArgumentException e) {
             sendTo(client.ctx, error(e.getMessage()));
         }
@@ -6963,8 +7033,186 @@ public final class OnlineSessionServer {
             }
         }
         if (toId == null || toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) {
-            host.dmMessage(message);
+            toDm(message);
         }
+    }
+
+    // ---- DM chat page (task DC2, docs/dm-chat/protocol.md) ----
+
+    /**
+     * Everything the DM's chat receives: the native panel through {@link Host#dmMessage} and the DM chat pages, which get the
+     * same events unmasked ({@code secretReal} kept). A {@code chatUpdate} of a player-to-player whisper is not sent to the pages.
+     */
+    private void toDm(JsonNode message) {
+        host.dmMessage(message);
+        if (dmChatClients.isEmpty()) return;
+        if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
+        sendToDmChat(message.toString());
+    }
+
+    private static boolean dmMaySee(JsonNode entry) {
+        String to = entry.path("toId").asText("");
+        return to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText());
+    }
+
+    private void sendToDmChat(String json) {
+        for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), json);
+    }
+
+    private void onDmChatConnect(io.javalin.websocket.WsConnectContext ctx) {
+        String address = ctx.session.getRemoteAddress() instanceof java.net.InetSocketAddress remote
+                ? remote.getAddress().getHostAddress() : "";
+        String token = ctx.queryParam("dm-chat");
+        Campaign c = campaign;
+        if (c == null || !dmChatAuthorized(address, token)) {
+            ctx.closeSession(1008, "DM chat access denied");
+            return;
+        }
+        ctx.session.setIdleTimeout(java.time.Duration.ofMinutes(10));
+        dmChatClients.put(ctx.sessionId(), new DmChatClient(ctx, token));
+        ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
+        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", sessionId).put("sessionName", config.sessionName());
+        hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
+        hello.put("historyLimit", DM_CHAT_HISTORY);
+        sendTo(ctx, hello.toString());
+        ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
+        roster.set("players", MAPPER.valueToTree(roster()));
+        sendTo(ctx, roster.toString());
+        sendTo(ctx, dmChatHistoryJson());
+    }
+
+    /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
+    private String dmChatHistoryJson() {
+        ObjectNode out = MAPPER.createObjectNode().put("type", "dmHistory");
+        ArrayNode messages = out.putArray("messages");
+        for (JsonNode entry : dmHistory(DM_CHAT_HISTORY)) {
+            registerChatArtwork(entry);
+            messages.add(entry);
+        }
+        return out.toString();
+    }
+
+    private void onDmChatMessage(DmChatClient chat, String text) throws IOException {
+        String current = dmChatToken;
+        if (current == null || !java.security.MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
+                chat.token().getBytes(StandardCharsets.UTF_8))) {
+            dmChatClients.remove(chat.ctx().sessionId());
+            closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
+            return;
+        }
+        if (text.length() > config.maxMessageBytes()) {
+            sendTo(chat.ctx(), error("Message too large"));
+            return;
+        }
+        JsonNode msg = MAPPER.readTree(text);
+        String type = msg.path("type").asText("");
+        switch (type) {
+            case "clockSync" -> {
+                ObjectNode out = MAPPER.createObjectNode();
+                out.put("type", "clockSync");
+                out.set("id", msg.path("id"));
+                out.set("clientSent", msg.path("clientSent"));
+                out.put("serverTime", System.currentTimeMillis());
+                sendTo(chat.ctx(), out.toString());
+            }
+            case "pong" -> { }
+            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
+                String failure;
+                try {
+                    failure = dmChatCommand(type, msg);
+                } catch (IllegalArgumentException e) {
+                    failure = e.getMessage();
+                }
+                ObjectNode result = MAPPER.createObjectNode().put("type", "dmResult");
+                JsonNode reqId = msg.get("reqId");
+                if (reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber()))
+                    result.set("reqId", reqId);
+                result.put("command", type).put("ok", failure == null);
+                if (failure != null) result.put("error", failure);
+                sendTo(chat.ctx(), result.toString());
+            }
+            default -> sendTo(chat.ctx(), error("The DM chat page cannot send this message."));
+        }
+    }
+
+    private static final List<String> REACTION_TRAITS = List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge");
+
+    /** Runs a DM chat page command through the same DM methods as the native chat; returns an error message or {@code null}. */
+    private String dmChatCommand(String type, JsonNode msg) {
+        if (campaign == null) return "No online session is running.";
+        return switch (type) {
+            case "dmChat" -> {
+                String text = dmChatText(msg, "text");
+                if (text.isBlank()) yield "Enter a message first.";
+                dmChat(text, dmChatRecipient(msg));
+                yield null;
+            }
+            case "dmEmote" -> dmEmote(dmChatText(msg, "text"), dmChatRecipient(msg));
+            case "dmRoll" -> {
+                String expression = dmChatText(msg, "expression").strip();
+                if (expression.isEmpty()) yield "Enter dice such as 2d6+3 first.";
+                if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
+                yield dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
+            }
+            case "dmReaction" -> {
+                String trait = dmChatText(msg, "trait").strip();
+                String canonical = REACTION_TRAITS.stream().filter(t -> t.equalsIgnoreCase(trait)).findFirst().orElse(null);
+                if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
+                dmReactionPrompt(canonical);
+                yield null;
+            }
+            case "dmGold" -> {
+                JsonNode amount = msg.get("amount");
+                if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToInt() || amount.asInt() <= 0
+                        || amount.asInt() > 999_999_999)
+                    yield "Enter a whole amount of gold, such as /gold 500.";
+                yield dmOfferGold(amount.asInt(), dmChatRecipient(msg));
+            }
+            case "dmDelete" -> {
+                if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
+                        || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
+                    yield "Invalid chat message reference.";
+                yield dmDeleteMessage(msg.path("id").asLong(), msg.path("ts").asLong());
+            }
+            default -> "Unknown DM chat command.";
+        };
+    }
+
+    private static String dmChatText(JsonNode msg, String field) {
+        JsonNode value = msg.get(field);
+        if (value == null || value.isNull()) return "";
+        if (!value.isTextual()) throw new IllegalArgumentException("Invalid " + field + ".");
+        return value.asText();
+    }
+
+    /** {@code null} for Everyone; otherwise a campaign player with an open player connection (DM sheet windows do not count). */
+    private String dmChatRecipient(JsonNode msg) {
+        JsonNode raw = msg.get("toId");
+        if (raw == null || raw.isNull() || raw.isTextual() && raw.asText().isEmpty()) return null;
+        Campaign c = campaign;
+        String to = raw.isTextual() ? raw.asText() : "";
+        if (to.isEmpty() || "dm".equals(to) || c == null || c.player(to) == null)
+            throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
+        if (clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
+            throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
+        return to;
+    }
+
+    /**
+     * Task DC2: an emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
+     * emote ({@code emote:true}; the text starts with "Gamemaster", the name the chat shows for the DM).
+     *
+     * @return an error message, or {@code null} when the emote was posted
+     */
+    public String dmEmote(String action, String toPlayerId) {
+        if (campaign == null) return "No online session is running.";
+        String clipped = action == null ? "" : clip(action);
+        if (clipped.isBlank()) return "Use /em followed by an action.";
+        String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
+        ObjectNode message = chatMessage("dm", "DM", to, clip("Gamemaster " + clipped));
+        message.put("emote", true);
+        deliver(message, to);
+        return null;
     }
 
     private static String clip(String text) {
