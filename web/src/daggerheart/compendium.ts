@@ -6,6 +6,7 @@ import { formatText } from './texts';
 import { creationGrant } from './creation-declarations';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { LIVE_ON_LOAD_CONVERSION, loadCompendiumFile, type CatalogProblem } from './catalog-loader';
+import { convertStoredRow } from './stored-copies';
 
 export interface CompendiumFeature {
   name: string;
@@ -299,7 +300,7 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
  * loses no data: it is absent or empty, or holds only the v1 light keys that the catalog's tokenLight step repeats (an explicit
  * override that differs from the step stays, as v1 kept it).
  */
-function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
+export function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
   // Not an object (absent, a string, a list): nothing a v1 row could mean, as on the host.
   if (!row || typeof row !== 'object' || Array.isArray(row)) return true;
   const keys = Object.keys(row);
@@ -345,20 +346,14 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (const weapon of weapons(c)) {
       weapon.pairedItem = itemEntry.id;
-      // The v1 keys belong only in a v1 row: a v2 row keeps its own rules (a top-level key would invalidate it).
+      // A v2 row keeps its own rules.
       if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
-      // Task G3g: a v2 catalog weapon carries its own rules (including the tokenLight rule), never the v1 keys.
+      // Task G3g: a v2 catalog weapon carries its own rules (including the tokenLight rule), never the v1 keys. Task M2: a v1 row
+      // that only repeats the catalog's light takes the catalog copy; any other v1 row converts as a whole (a stored copy), so
+      // paired gear always comes out v2. A row that cannot convert keeps its data and runs nowhere (reported by the sheet).
       if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules")) {
         if (carriesOnlyCatalogLight(weapon.automation, weaponEntry.automation)) weapon.automation = structuredClone(weaponEntry.automation);
-        continue;
-      }
-      if (weaponEntry.automation?.tokenLight && !weapon.automation?.tokenLight) {
-        weapon.automation ??= {};
-        weapon.automation.tokenLight = weaponEntry.automation.tokenLight;
-      }
-      if (weaponEntry.automation?.tokenLightSettings && !weapon.automation?.tokenLightSettings) {
-        weapon.automation ??= {};
-        weapon.automation.tokenLightSettings = structuredClone(weaponEntry.automation.tokenLightSettings);
+        else convertStoredRow(weapon as unknown as Parameters<typeof convertStoredRow>[0], 'weapons');
       }
     }
     left = held - target;

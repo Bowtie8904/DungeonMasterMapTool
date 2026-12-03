@@ -138,6 +138,20 @@ function convert(category: string, nested: boolean, row: Row): Conversion {
 }
 
 /**
+ * Task M2: converts one stored row's own v1 copy in place (as a whole: its automation and its spells' convert, or nothing changes),
+ * for rows the sheet keeps in step with a catalog pair (paired gear). Returns the conversion's status.
+ */
+export function convertStoredRow(row: Row, category: string, nested = false): StoredCopyReport['status'] | undefined {
+  if (!isObject(row) || !(hasV1(row.automation) || (row.spells ?? []).some(spell => hasV1(spell?.automation)))) return undefined;
+  const result = convert(category, nested, row);
+  if (result.status !== 'converted') return result.status;
+  const [own, ...spells] = structuredClone(result.automations!);
+  if (own !== undefined) row.automation = own as Automation;
+  (row.spells ?? []).forEach((spell, i) => { if (spells[i] !== undefined) spell.automation = spells[i] as Automation; });
+  return 'converted';
+}
+
+/**
  * Converts, in place, every v1 stored copy on the sheet that only the stored copy defines (see the file comment). `files` must be
  * every compendium category the host serves (`refreshCharacterAutomation` reads the whole index), since a row is converted only
  * when no catalog names it. Each row converts as a whole or stays v1 unchanged. Rows keep their `instanceId`, and their saved

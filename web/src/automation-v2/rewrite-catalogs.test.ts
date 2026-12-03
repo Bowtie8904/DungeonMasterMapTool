@@ -43,11 +43,13 @@ describe('maintained catalog rewrite (R3)', () => {
         || Object.entries(HELD_BACK).some(([key, reason]) => key === `${item.file} :: ${text.slice(0, text.indexOf(' ('))}` && text.endsWith(`(${reason})`)), text).toBe(true);
   });
 
-  it('leaves every entry it does not rewrite byte-identical and keeps the envelope at version 1', () => {
+  it('leaves every entry it does not rewrite byte-identical and advances an all-v2 file to the version-2 envelope (task M2)', () => {
     const archive = readArchive();
     for (const item of plan.files) {
       const live = JSON.parse(item.after) as { version: number; entries: Array<Record<string, unknown>> };
-      expect(live.version).toBe(1);
+      expect(live.version).toBe(2);
+      // Only the envelope member changed in the header: the restored v1 catalog goes back to version 1.
+      expect(restoreV1Catalog(live, archive[item.file]).version).toBe(1);
       const v1 = restoreV1Catalog(live, archive[item.file]);
       // Rewriting the v1 originals from scratch gives the same file: the archive restores each source exactly.
       expect(rewriteCatalogText(item.file, JSON.stringify(v1, null, 1)).archive).toEqual(archive[item.file] ?? {});
@@ -73,6 +75,8 @@ describe('maintained catalog rewrite (R3)', () => {
     expect(entry.automation).toEqual(broken[id]['/automation']);
     expect(reverted.archive[id]).toBeUndefined();
     expect(reverted.rewritten).not.toContain(id);
+    // A file that holds a v1 source again goes back to the version-1 envelope.
+    expect((JSON.parse(reverted.text) as { version: number }).version).toBe(1);
   });
 
   it('keys archived feature sources by identity, so reordering features keeps each one\'s mechanics', () => {

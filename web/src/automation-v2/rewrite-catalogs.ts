@@ -1,5 +1,5 @@
 // Automation v2 task R3: rewrites every converting maintained-catalog source in `dmmap-daggerheart/*.json` as a v2
-// `rules` block, keeping the version-1 envelope. Run from `web`:
+// `rules` block. Since task M2 a file whose sources are all v2 gets the version-2 envelope (else it stays version 1). Run from `web`:
 //
 //   npm run automation:rewrite-catalogs            rewrite the catalogs and the v1 archive
 //   npm run automation:rewrite-catalogs -- --check exit 1 if either is out of date with the converter (no writes)
@@ -181,9 +181,13 @@ function restoredEntry(entry: Record<string, unknown>, archived: Record<string, 
   return restored;
 }
 
-/** The parsed catalog with archived v1 originals restored: the maintained catalog as it was before R3 (and later reruns). */
+/**
+ * The parsed catalog with archived v1 originals restored: the maintained catalog as it was before R3 (and later reruns), in a
+ * version-1 envelope (the only one that may hold v1 sources).
+ */
 export function restoreV1Catalog<T extends { entries?: unknown[] }>(catalog: T, archive: ArchiveFile | undefined): T {
   const result = structuredClone(catalog);
+  if (archive && Object.keys(archive).length && (result as { version?: unknown }).version === 2) (result as { version?: unknown }).version = 1;
   if (!archive || !Array.isArray(result.entries)) return result;
   result.entries = result.entries.map(entry => isObject(entry) && typeof entry.id === 'string' && archive[entry.id]
     ? restoredEntry(entry, archive[entry.id], `entry "${entry.id}"`) : entry);
@@ -194,16 +198,30 @@ function serialize(value: unknown, indent: string, eol: string): string {
   return JSON.stringify(value, null, 1).split('\n').map((line, i) => (i ? indent + line : line)).join(eol);
 }
 
+/**
+ * The file text with its envelope `version` set (task M2): 2 once every explicit source of the file is a v2 block, else 1 (a
+ * version-2 envelope cannot hold a v1 source). Only the envelope's own `"version"` member before `"entries"` is replaced.
+ */
+function withEnvelopeVersion(text: string, version: 1 | 2): string {
+  const entries = text.indexOf('"entries"');
+  const head = entries < 0 ? text : text.slice(0, entries);
+  const replaced = head.replace(/("version"\s*:\s*)[12]\b/, `$1${version}`);
+  return replaced + text.slice(head.length);
+}
+
 /** Rewrites one catalog file's text; `previous` is the file's archive section from the last run. Pure. */
 export function rewriteCatalogText(file: string, text: string, previous: ArchiveFile = {}): FileRewrite {
   const raw = JSON.parse(text) as Record<string, unknown>;
-  if (raw.version !== 1) return { text, archive: previous, rewritten: [], held: [] };
+  if (raw.version !== 1 && raw.version !== 2) return { text, archive: previous, rewritten: [], held: [] };
+  // Each entry is converted from its v1 original, which only a version-1 envelope may hold.
+  const v1Envelope = { ...raw, version: 1 };
   const entries = Array.isArray(raw.entries) ? raw.entries : [];
   const ids = new Set<string>();
   const archive: ArchiveFile = {};
   const rewritten: string[] = [];
   const held: string[] = [];
   const replacements: Array<{ pointer: string; automation: unknown }> = [];
+  let allV2 = true;
   entries.forEach((entry, index) => {
     if (!isObject(entry) || !JSON.stringify(entry).includes('"automation"')) return;
     const id = typeof entry.id === 'string' ? entry.id : undefined;
@@ -217,7 +235,7 @@ export function rewriteCatalogText(file: string, text: string, previous: Archive
     const holdReason = id !== undefined ? holdBackReason(file, id, original) : undefined;
     let converts = false;
     if (v1.length && id !== undefined) {
-      const { catalog, legacy } = loadCatalogSources({ ...raw, entries: [original] });
+      const { catalog, legacy } = loadCatalogSources({ ...v1Envelope, entries: [original] });
       if (!legacy.length) {
         if (holdReason) held.push(`${id} (${holdReason})`);
         else {
@@ -233,12 +251,14 @@ export function rewriteCatalogText(file: string, text: string, previous: Archive
     }
     for (const pointer of sources) {
       const next = holderAt(target, pointer)!.automation;
+      if (!hasRules(next)) allV2 = false;
       if (canonical(next) !== canonical(holderAt(entry, pointer)?.automation))
         replacements.push({ pointer: `/entries/${index}${pointer}`, automation: next });
     }
   });
-  if (!replacements.length) return { text, archive, rewritten, held };
-  return { text: replaceAutomationTexts(text, replacements), archive, rewritten, held };
+  const version = allV2 ? 2 : 1;
+  const rewrittenText = replacements.length ? replaceAutomationTexts(text, replacements) : text;
+  return { text: raw.version === version ? rewrittenText : withEnvelopeVersion(rewrittenText, version), archive, rewritten, held };
 }
 
 /**

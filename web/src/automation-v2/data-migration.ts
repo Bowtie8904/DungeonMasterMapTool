@@ -42,7 +42,7 @@ import { randomId } from '../random-id';
 import { CATALOG_DIRECTORY, replaceAutomationTexts } from './rewrite-catalogs';
 import { sheetSources } from './dispatch';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
-import type { CompendiumFile } from '../daggerheart/compendium';
+import { carriesOnlyCatalogLight, type CompendiumFile } from '../daggerheart/compendium';
 import { COPY_CATEGORIES, customizedCopyConversions, type CopyConversion } from '../daggerheart/customized-copies';
 import { normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { dmEffectUses } from '../daggerheart/dm-effects';
@@ -404,6 +404,40 @@ function followCatalog(sheet: Row, ctx: SheetContext, findings: Finding[]): void
   }
 }
 
+/**
+ * Task M2: paired gear (a weapon generated from an item, such as the Torch, and its item), which `followCatalog` and task Q1 leave
+ * alone because the browser's paired-equipment sync keeps it in step with its catalog pair. An unlinked paired row whose own v1 copy
+ * only repeats the light of its v2 catalog definition takes that catalog copy, as the sync does (`carriesOnlyCatalogLight`); any
+ * other v1 copy converts as a whole like a row no catalog names. A copy that cannot convert is reported and left as it is.
+ */
+function convertPairedGear(sheet: Row, ctx: SheetContext, findings: Finding[]): void {
+  const entries = (category: string): Row[] => ctx.catalogs.filter(file => file.category === category)
+    .flatMap(file => (file.json.entries as Json[]).filter(isObject));
+  for (const { list, category, nested } of LISTS) for (const row of rowsOf(sheet, list)) {
+    if (!rowHasV1(row) || isObject(row.catalog)) continue;
+    const weapon = typeof row.pairedItem === 'string', item = typeof row.pairedWeapon === 'string';
+    if (!weapon && !item) continue;
+    const definitions = weapon ? entries('weapons').filter(entry => entry.pairedItem === row.pairedItem && entry.name === row.name)
+      : entries(category(row)).filter(entry => entry.pairedWeapon === row.pairedWeapon && entry.name === row.name);
+    const definition = definitions.length === 1 ? definitions[0] : undefined;
+    if (definition && hasRules(definition.automation) && carriesOnlyCatalogLight(row.automation, definition.automation)) {
+      row.automation = structuredClone(definition.automation);
+      findings.push({ owner: ctx.owner, where: at(list, row), status: 'followed-catalog',
+        reason: 'Paired gear: its v1 copy only repeats the catalog\'s light, so it takes the catalog\'s v2 copy (as the paired-equipment sync does)' });
+      continue;
+    }
+    const converted = convertRow(category(row), nested, row);
+    if ('reason' in converted) {
+      findings.push({ owner: ctx.owner, where: at(list, row), status: 'stays-v1', reason: `Paired gear: ${converted.reason}`, owners: converted.owners,
+        ...converted.diagnostics.length && { diagnostics: converted.diagnostics } });
+      continue;
+    }
+    if (row.automation !== undefined) row.automation = converted.automation;
+    spellsOf(row).forEach((spell, i) => { if (spell.automation !== undefined) spell.automation = converted.spells![i]; });
+    findings.push({ owner: ctx.owner, where: at(list, row), status: 'converted', reason: 'Paired gear: its own v1 copy converted (task M2)' });
+  }
+}
+
 /** Task Q1's conversion of rows no catalog names, reported. */
 function convertUnnamedRows(sheet: Row, ctx: SheetContext, findings: Finding[]): void {
   const silent = console.warn;
@@ -704,6 +738,7 @@ export function planMigration(options: MigrationOptions): MigrationPlan {
     const ctx: SheetContext = { owner, catalogs: catalogsAfter, files: filesAfter, names, actor: sheet.actor, campaign: new Map() };
     const findings: Finding[] = [];
     followCatalog(json, ctx, findings);
+    convertPairedGear(json, ctx, findings);
     convertUnnamedRows(json, ctx, findings);
     converted.set(sheet, { json, findings });
   }
