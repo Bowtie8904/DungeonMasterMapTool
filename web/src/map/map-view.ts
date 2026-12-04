@@ -20,6 +20,7 @@ import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherInd
 import { conditionIconId, conditionIconUrl } from '../conditions';
 import { drawTokenResources, type TokenResources } from '../token-resources';
 import { isAnyKey, isKey, keyOf } from '../keys';
+import { Camera, Viewport } from './camera';
 
 const AMBIENT_SIGHT_TILES = 40;
 const MIN_FRAME_MS = 33;
@@ -33,23 +34,12 @@ function attachedLightTokenId(lightId: string): string | null {
   return null;
 }
 
-export function canvasBackingScale(devicePixelRatio: number, lowResource = false): number {
-  if (lowResource) return 1;
-  return Math.max(1, Math.min(2, Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1));
-}
-
 export interface MoveCommit {
   tokenId: string;
   x: number;
   y: number;
   prevX: number;
   prevY: number;
-}
-
-interface Camera {
-  x: number;
-  y: number;
-  scale: number;
 }
 
 export class MapView {
@@ -138,10 +128,10 @@ export class MapView {
   private indoorCache: { key: string; src: IndoorData; ambient: HTMLCanvasElement; inside: HTMLCanvasElement; flags: Uint8Array } | null = null;
   private textureActive = false;
   private pingActive = false;
-  private cam: Camera = { x: 0, y: 0, scale: 1 };
-  private dpr = 1;
-  private width = 0;
-  private height = 0;
+  private readonly viewport: Viewport;
+  private get cam(): Camera { return this.viewport.cam; }
+  private set cam(cam: Camera) { this.viewport.cam = cam; }
+  private get dpr(): number { return this.viewport.dpr; }
   private dirty = true;
   private visionDirty = true;
   private lastTick = 0;
@@ -164,6 +154,7 @@ export class MapView {
   private drag: { kind: 'pan' | 'token'; moved?: boolean; token?: Token; originX?: number; originY?: number; startX: number; startY: number; prevX: number; prevY: number; camX: number; camY: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
+    this.viewport = new Viewport(canvas);
     this.ctx = canvas.getContext('2d')!;
     canvas.style.touchAction = 'none';
     canvas.tabIndex = 0;
@@ -172,7 +163,7 @@ export class MapView {
     canvas.addEventListener('pointerup', (e) => { this.pointerUp(e); this.updateCursor(); });
     canvas.addEventListener('dblclick', e => {
       if (this.paused || this.tool !== 'navigate') return;
-      const world = this.toWorld(e);
+      const world = this.viewport.toWorld(e);
       const token = this.tokenAt(world.x, world.y);
       if (!token?.actorId) return;
       const actor = this.state?.actors.find(a => a.id === token.actorId && a.ownerId === this.playerId);
@@ -193,7 +184,7 @@ export class MapView {
     });
     canvas.addEventListener('contextmenu', e => {
       e.preventDefault();
-      const world = this.toWorld(e);
+      const world = this.viewport.toWorld(e);
       const token = this.state ? this.tokenAt(world.x, world.y) : null;
       if (token) this.onTokenContext(token, e.clientX, e.clientY);
     });
@@ -286,7 +277,7 @@ export class MapView {
       const key = `${state.mapId}/${state.levelId}`;
       if (key !== this.fitted) {
         this.fitted = key;
-        this.fit();
+        this.viewport.fit(state.images);
       }
     }
     this.lightPolys.clear();
@@ -419,8 +410,7 @@ export class MapView {
 
   /** Centre the camera on a token. */
   focus(t: Token): void {
-    this.cam.x = this.width / 2 - t.x * this.cam.scale;
-    this.cam.y = this.height / 2 - t.y * this.cam.scale;
+    this.viewport.centerOn(t.x, t.y);
     this.dirty = true;
   }
 
@@ -437,38 +427,8 @@ export class MapView {
     return true;
   }
 
-  private fit(): void {
-    const s = this.state;
-    if (!s) return;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const im of s.images) {
-      minX = Math.min(minX, im.x);
-      minY = Math.min(minY, im.y);
-      maxX = Math.max(maxX, im.x + im.width);
-      maxY = Math.max(maxY, im.y + im.height);
-    }
-    if (!Number.isFinite(minX)) {
-      minX = 0;
-      minY = 0;
-      maxX = 1000;
-      maxY = 1000;
-    }
-    const w = Math.max(1, maxX - minX);
-    const h = Math.max(1, maxY - minY);
-    this.cam.scale = Math.min(this.width / w, this.height / h) * 0.95 || 1;
-    this.cam.x = (this.width - w * this.cam.scale) / 2 - minX * this.cam.scale;
-    this.cam.y = (this.height - h * this.cam.scale) / 2 - minY * this.cam.scale;
-  }
-
   private resize(): void {
-    this.dpr = canvasBackingScale(window.devicePixelRatio || 1, this.lowResourceMode);
-    this.width = this.canvas.clientWidth;
-    this.height = this.canvas.clientHeight;
-    this.canvas.width = Math.max(1, Math.round(this.width * this.dpr));
-    this.canvas.height = Math.max(1, Math.round(this.height * this.dpr));
+    this.viewport.resize(this.lowResourceMode);
     for (const c of [this.fx, this.fxMask]) {
       c.width = this.canvas.width;
       c.height = this.canvas.height;
@@ -484,13 +444,8 @@ export class MapView {
     this.sceneCacheValid = false;
     this.mapImageCacheImages = null;
     this.mapImageCacheKey = '';
-    if (this.fitted && this.state && this.cam.scale === 1) this.fit();
+    if (this.fitted && this.state && this.cam.scale === 1) this.viewport.fit(this.state.images);
     this.dirty = true;
-  }
-
-  private toWorld(e: { clientX: number; clientY: number }): { x: number; y: number } {
-    const r = this.canvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left - this.cam.x) / this.cam.scale, y: (e.clientY - r.top - this.cam.y) / this.cam.scale };
   }
 
   private tokenAt(x: number, y: number): Token | null {
@@ -607,7 +562,7 @@ export class MapView {
     this.cancelPingHold();
     this.canvas.focus();
     this.canvas.setPointerCapture(e.pointerId);
-    const w = this.toWorld(e);
+    const w = this.viewport.toWorld(e);
     this.hover = w;
     const s = this.state;
     if (e.button === 2) {
@@ -712,7 +667,7 @@ export class MapView {
         this.cancelPingHold();
       } else return;
     }
-    this.hover = this.toWorld(e);
+    this.hover = this.viewport.toWorld(e);
     if (this.drag?.kind === 'pan') {
       const d = this.drag;
       d.moved ||= Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 4;
@@ -720,7 +675,7 @@ export class MapView {
         this.cam.x = d.camX + e.clientX - d.startX;
         this.cam.y = d.camY + e.clientY - d.startY;
       }
-      this.hover = this.toWorld(e);
+      this.hover = this.viewport.toWorld(e);
       this.invalidate();
       return;
     }
@@ -741,7 +696,7 @@ export class MapView {
     if (this.tool === 'draw') this.invalidate();
     const g = this.gesture;
     if (g && this.state && !this.paused) {
-      const w = this.toWorld(e);
+      const w = this.viewport.toWorld(e);
       if (g.shape) {
         if (g.before) g.shape = g.resize ? resizeDrawing(g.before, w.x, w.y) : translateDrawing(g.before, w.x - g.start.x, w.y - g.start.y);
         else if (g.shape.type === 'circle') g.shape.radius = Math.hypot(w.x - g.start.x, w.y - g.start.y);
@@ -768,7 +723,7 @@ export class MapView {
     const d = this.drag;
     if (!d || !this.state) return;
     if (d.token && !this.paused) {
-      const w = this.toWorld(e);
+      const w = this.viewport.toWorld(e);
       const step = this.state.grid.pixelsPerCell / 2;
       const next = this.movementPosition(d.token,
         e.shiftKey ? w.x : Math.round(w.x / step) * step,
@@ -804,7 +759,7 @@ export class MapView {
         this.setTool('navigate');
         this.onSelectTool();
       }
-      this.hover = this.toWorld(e);
+      this.hover = this.viewport.toWorld(e);
       this.invalidate();
       return;
     }
@@ -894,7 +849,7 @@ export class MapView {
     this.cam.x = px - (px - this.cam.x) * k;
     this.cam.y = py - (py - this.cam.y) * k;
     this.cam.scale = next;
-    this.hover = this.toWorld(e);
+    this.hover = this.viewport.toWorld(e);
     this.invalidate();
   }
 
@@ -1133,12 +1088,6 @@ export class MapView {
     this.draw(s, useSceneCache, cacheScene);
   }
 
-  /** World transform; {@code pixelSize} is the size of one target pixel in device pixels (light maps use > 1). */
-  private world(ctx: CanvasRenderingContext2D, pixelSize = 1): void {
-    const k = this.dpr * this.cam.scale / pixelSize;
-    ctx.setTransform(k, 0, 0, k, this.dpr * this.cam.x / pixelSize, this.dpr * this.cam.y / pixelSize);
-  }
-
   private polyPath(ctx: CanvasRenderingContext2D, p: Polygon): void {
     ctx.beginPath();
     for (let i = 0; i < p.xs.length; i++) {
@@ -1150,7 +1099,7 @@ export class MapView {
 
   private drawMapImages(ctx: CanvasRenderingContext2D, s: GameState): void {
     if (s.images.length === 0) {
-      this.world(ctx);
+      this.viewport.world(ctx);
       return;
     }
     const width = this.canvas.width;
@@ -1178,11 +1127,11 @@ export class MapView {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(cache, 0, 0);
-    this.world(ctx);
+    this.viewport.world(ctx);
   }
 
   private renderMapImages(ctx: CanvasRenderingContext2D, s: GameState): void {
-    this.world(ctx);
+    this.viewport.world(ctx);
     const layers = [...s.images].sort((a, b) => a.zIndex - b.zIndex);
     for (const im of layers) {
       ctx.save();
@@ -1260,7 +1209,7 @@ export class MapView {
 
   private drawWeatherForeground(ctx: CanvasRenderingContext2D, s: GameState): void {
     // Weather leaves the context in screen space; door badges draw in world space.
-    this.world(ctx);
+    this.viewport.world(ctx);
     this.drawFog(ctx, s);
     if (s.view?.fogEnabled !== false && this.fog.grid) this.drawDoors(ctx, s);
     this.drawPings(ctx, s);
@@ -1268,19 +1217,19 @@ export class MapView {
   }
 
   private drawWeather(ctx: CanvasRenderingContext2D, s: GameState, seconds = this.serverNow() / 1000 + (s.weather.seed || 0)): void {
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.viewport.screen(ctx);
     const kind = weatherKind(s.weather.type);
     ctx.save();
     if (this.weatherEnabled && kind !== 'none' && !weatherIndoors(s.weather)) {
       const zones = s.indoor ? this.indoorZones(s.indoor) : null;
       if (zones) {
-        this.world(ctx);
+        this.viewport.world(ctx);
         ctx.clip(zones.outside, 'evenodd');
-        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.viewport.screen(ctx);
       }
 
     }
-    if (this.weatherEnabled) drawWeather(ctx, s.weather.type, s.weather.intensity, this.width, this.height, seconds, this.maxParticles);
+    if (this.weatherEnabled) drawWeather(ctx, s.weather.type, s.weather.intensity, this.viewport.width, this.viewport.height, seconds, this.maxParticles);
     ctx.restore();
   }
 
@@ -1300,7 +1249,7 @@ export class MapView {
 
   private drawToolAnnotations(ctx: CanvasRenderingContext2D, s: GameState): void {
     ctx.save();
-    this.world(ctx);
+    this.viewport.world(ctx);
     if (this.gesture?.shape) this.drawOverlay(ctx, this.gesture.shape, s.grid.pixelsPerCell);
     const selected = this.gesture?.create ? null : this.gesture?.shape ?? s.overlays?.find(o => o.id === this.selectedDrawing);
     if (selected) {
@@ -1452,12 +1401,12 @@ export class MapView {
     }
     const zones = this.indoorZones(ind);
     c.save();
-    this.world(c, pixelSize);
+    this.viewport.world(c, pixelSize);
     c.clip(zones.outside, 'evenodd');
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillRect(0, 0, c.canvas.width, c.canvas.height);
     c.restore();
-    this.world(c, pixelSize);
+    this.viewport.world(c, pixelSize);
     c.imageSmoothingEnabled = true;
     c.drawImage(this.exposureImage(ind, color), ind.originX, ind.originY, ind.cols * ind.cellSize, ind.rows * ind.cellSize);
     c.restore();
@@ -1467,8 +1416,8 @@ export class MapView {
     if (ppc * this.cam.scale < 8) return;
     const x0 = -this.cam.x / this.cam.scale;
     const y0 = -this.cam.y / this.cam.scale;
-    const x1 = x0 + this.width / this.cam.scale;
-    const y1 = y0 + this.height / this.cam.scale;
+    const x1 = x0 + this.viewport.width / this.cam.scale;
+    const y1 = y0 + this.viewport.height / this.cam.scale;
     ctx.strokeStyle = `rgba(255,255,255,${opacity})`;
     ctx.lineWidth = 1 / this.cam.scale;
     ctx.beginPath();
@@ -1826,7 +1775,7 @@ export class MapView {
     fx.globalAlpha = 1;
     fx.filter = 'none';
     fx.clearRect(0, 0, this.fx.width, this.fx.height);
-    this.world(fx);
+    this.viewport.world(fx);
     this.paintLayers(fx, o, ppc);
     fx.globalCompositeOperation = 'destination-in';
     fx.imageSmoothingEnabled = true;
@@ -1905,7 +1854,7 @@ export class MapView {
         canvas.width = this.canvas.width + pad * 2; canvas.height = this.canvas.height + pad * 2;
       }
       const mask = this.brushMask.getContext('2d')!;
-      this.world(mask);
+      this.viewport.world(mask);
       mask.translate(pad / (this.dpr * this.cam.scale), pad / (this.dpr * this.cam.scale));
       mask.fillStyle = mask.strokeStyle = '#fff';
       this.paintShape(mask, o);
@@ -2051,7 +2000,7 @@ export class MapView {
     }
     // Like the desktop light map: a coarse buffer that is upscaled with smoothing, which softens shadow and
     // window edges into gradients and keeps the per-frame fill cost independent of the screen resolution.
-    const mapScale = lightMapScaleFor(this.width, this.height, this.lowResourceMode,
+    const mapScale = lightMapScaleFor(this.viewport.width, this.viewport.height, this.lowResourceMode,
       s.lighting.lightMapScale, s.lighting.lightMapMaxPixels);
     const px = mapScale * this.dpr;
     const bw = Math.max(1, Math.ceil(this.canvas.width / px));
@@ -2073,7 +2022,7 @@ export class MapView {
     let insideMask: HTMLCanvasElement | null = null;
     if (ind && indoorMaps) {
       insideMask = indoorMaps.inside;
-      this.world(g, px);
+      this.viewport.world(g, px);
       g.imageSmoothingEnabled = true;
       g.drawImage(indoorMaps.ambient, ind.originX, ind.originY, ind.cols * ind.cellSize, ind.rows * ind.cellSize);
     }
@@ -2101,7 +2050,7 @@ export class MapView {
     t2.globalCompositeOperation = 'source-over';
     t2.clearRect(0, 0, bw, bh);
     t2.globalCompositeOperation = 'lighter';
-    this.world(t2, px);
+    this.viewport.world(t2, px);
     drawPunches(t2);
     if (insideMask && ind) {
       // Lights only work inside rooms while the preset itself is not night.
@@ -2273,7 +2222,7 @@ export class MapView {
       const y = this.cam.y + p.y * this.cam.scale;
       const radius = cfg.startRadius + cfg.grow * progress;
       ctx.save();
-      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.viewport.screen(ctx);
       ctx.strokeStyle = withAlpha(cfg.color, 1 - progress);
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -2300,7 +2249,7 @@ export class MapView {
     });
     if (!grid || !bmp) return;
     ctx.save();
-    this.world(ctx);
+    this.viewport.world(ctx);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(bmp, grid.originX, grid.originY, grid.cols * grid.cellSize, grid.rows * grid.cellSize);
