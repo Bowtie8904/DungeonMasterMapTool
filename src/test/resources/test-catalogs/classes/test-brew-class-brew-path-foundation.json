@@ -1,0 +1,485 @@
+{
+ "id": "test-brew-class-brew-path-foundation",
+ "name": "Test Brew Class: Brew Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass brewing at every rest.",
+ "parent": "Test Brew Class",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Brew",
+   "text": "When you finish a rest, brew: a trait bonus, a matching penalty and a benefit until your next rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Brew",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "additional": true,
+        "afterRefresh": true
+       },
+       {
+        "type": "choose",
+        "prompt": "Test trait to increase",
+        "options": [
+         {
+          "id": "Agility",
+          "label": "Agility"
+         },
+         {
+          "id": "Strength",
+          "label": "Strength"
+         },
+         {
+          "id": "Finesse",
+          "label": "Finesse"
+         },
+         {
+          "id": "Instinct",
+          "label": "Instinct"
+         },
+         {
+          "id": "Presence",
+          "label": "Presence"
+         },
+         {
+          "id": "Knowledge",
+          "label": "Knowledge"
+         }
+        ],
+        "min": 1,
+        "max": 1,
+        "as": "increase"
+       },
+       {
+        "type": "choose",
+        "prompt": "Test trait to decrease",
+        "options": [
+         {
+          "id": "Agility",
+          "label": "Agility"
+         },
+         {
+          "id": "Strength",
+          "label": "Strength"
+         },
+         {
+          "id": "Finesse",
+          "label": "Finesse"
+         },
+         {
+          "id": "Instinct",
+          "label": "Instinct"
+         },
+         {
+          "id": "Presence",
+          "label": "Presence"
+         },
+         {
+          "id": "Knowledge",
+          "label": "Knowledge"
+         }
+        ],
+        "min": 1,
+        "max": 1,
+        "as": "decrease"
+       },
+       {
+        "type": "choose",
+        "prompt": "Test brew benefits",
+        "min": 1,
+        "max": {
+         "expr": "hasFeature(\"Test Double Brew\") ? 2 : (1)"
+        },
+        "maxLimit": 6,
+        "as": "benefits",
+        "options": [
+         {
+          "id": "plain",
+          "label": "Test Plain Brew"
+         },
+         {
+          "id": "armor",
+          "label": "Test Armor Brew"
+         },
+         {
+          "id": "action",
+          "label": "Test Action Brew"
+         },
+         {
+          "id": "evasion",
+          "label": "Test Evasion Brew",
+          "condition": {
+           "expr": "hasFeature(\"Test Improved Brew\")"
+          }
+         },
+         {
+          "id": "severe",
+          "label": "Test Severe Brew",
+          "condition": {
+           "expr": "hasFeature(\"Test Improved Brew\")"
+          }
+         },
+         {
+          "id": "major",
+          "label": "Test Major Brew",
+          "condition": {
+           "expr": "hasFeature(\"Test Mastered Brew\")"
+          }
+         }
+        ]
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "coalesce(first(results.increase), \"\") != coalesce(first(results.decrease), \"\")"
+        },
+        "unavailable": "Test Brew: choose two different traits."
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "count(results.benefits) > 1"
+        },
+        "then": [
+         {
+          "type": "spend",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 1
+         }
+        ]
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Brew",
+         "name": "Test Brew",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "+{bonus} {increase}, -{bonus} {decrease}.",
+         "bindings": {
+          "increase": {
+           "expr": "coalesce(first(results.increase), \"\")"
+          },
+          "decrease": {
+           "expr": "coalesce(first(results.decrease), \"\")"
+          },
+          "bonus": {
+           "expr": "hasFeature(\"Test Mastered Brew\") ? 2 : (1)"
+          }
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "brew-traits",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "trait.Agility",
+              "value": {
+               "expr": "params.increase == \"Agility\" ? params.bonus : (params.decrease == \"Agility\" ? -params.bonus : 0)"
+              }
+             },
+             {
+              "type": "modify",
+              "stat": "trait.Strength",
+              "value": {
+               "expr": "params.increase == \"Strength\" ? params.bonus : (params.decrease == \"Strength\" ? -params.bonus : 0)"
+              }
+             },
+             {
+              "type": "modify",
+              "stat": "trait.Finesse",
+              "value": {
+               "expr": "params.increase == \"Finesse\" ? params.bonus : (params.decrease == \"Finesse\" ? -params.bonus : 0)"
+              }
+             },
+             {
+              "type": "modify",
+              "stat": "trait.Instinct",
+              "value": {
+               "expr": "params.increase == \"Instinct\" ? params.bonus : (params.decrease == \"Instinct\" ? -params.bonus : 0)"
+              }
+             },
+             {
+              "type": "modify",
+              "stat": "trait.Presence",
+              "value": {
+               "expr": "params.increase == \"Presence\" ? params.bonus : (params.decrease == \"Presence\" ? -params.bonus : 0)"
+              }
+             },
+             {
+              "type": "modify",
+              "stat": "trait.Knowledge",
+              "value": {
+               "expr": "params.increase == \"Knowledge\" ? params.bonus : (params.decrease == \"Knowledge\" ? -params.bonus : 0)"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        }
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"plain\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Plain Brew",
+           "name": "Test Plain Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "No mechanical change."
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"armor\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Armor Brew",
+           "name": "Test Armor Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Armor Score +2.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "armorScore",
+                "value": 2
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"action\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Action Brew",
+           "name": "Test Action Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "An action that spends a Stress.",
+           "automation": {
+            "rules": [
+             {
+              "id": "action-use",
+              "label": "Test brewed action",
+              "trigger": {
+               "type": "action"
+              },
+              "steps": [
+               {
+                "type": "spend",
+                "resource": {
+                 "track": "stress"
+                },
+                "amount": 1
+               }
+              ],
+              "texts": {
+               "button": "Test brewed action",
+               "chatButton": "Test brewed action",
+               "roll": "Test brewed action",
+               "reportTitle": "Test Action Brew - Test brewed action"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"evasion\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Evasion Brew",
+           "name": "Test Evasion Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Evasion +1.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"severe\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Severe Brew",
+           "name": "Test Severe Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Severe threshold + Proficiency.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "severeThreshold",
+                "value": {
+                 "expr": "actor.base.proficiency"
+                }
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefits, \"major\")"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Major Brew",
+           "name": "Test Major Brew",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Major threshold + Proficiency.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "majorThreshold",
+                "value": {
+                 "expr": "actor.base.proficiency"
+                }
+               }
+              ]
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "count(results.benefits) > 1"
+        },
+        "then": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Brew Lock",
+           "name": "Test Brew Lock",
+           "kind": "debuff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "One Hit Point stays marked until your next rest.",
+           "lockedHp": 1
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test Brew",
+       "chatButton": "Test Brew",
+       "roll": "Test Brew"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,299 @@
+{
+ "id": "test-ancestry-swap-transformation",
+ "name": "Test Ancestry Swap",
+ "text": "A fictional transformation that swaps the ancestry and keeps one of its features.",
+ "features": [
+  {
+   "name": "Test Swap Ancestry",
+   "text": "A downtime move: swap your ancestry and keep one of its features.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-ancestry",
+      "label": "Test swap ancestry",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Test ancestry",
+        "as": "ancestry",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestries()"
+         },
+         "item": "ancestry",
+         "id": {
+          "expr": "locals.ancestry"
+         },
+         "label": {
+          "expr": "locals.ancestry"
+         }
+        }
+       },
+       {
+        "type": "choose",
+        "prompt": "Test kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(coalesce(first(results.ancestry), \"\"))"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "coalesce(first(results.ancestry), \"\")"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test swapped: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "coalesce(first(results.ancestry), \"\")"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test swap ancestry",
+       "chatButton": "Test swap ancestry",
+       "roll": "Test swap ancestry",
+       "reportTitle": "Test Ancestry Swap - Test swap ancestry"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "action-change-ancestry-downtime",
+      "label": "Test swap ancestry",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Test ancestry",
+        "as": "ancestry",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestries()"
+         },
+         "item": "ancestry",
+         "id": {
+          "expr": "locals.ancestry"
+         },
+         "label": {
+          "expr": "locals.ancestry"
+         }
+        }
+       },
+       {
+        "type": "choose",
+        "prompt": "Test kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(coalesce(first(results.ancestry), \"\"))"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "coalesce(first(results.ancestry), \"\")"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test swapped: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "coalesce(first(results.ancestry), \"\")"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test swap ancestry",
+       "chatButton": "Test swap ancestry",
+       "roll": "Test swap ancestry"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Swap Feature",
+   "text": "A downtime move: keep a different feature of your ancestry.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-feature",
+      "label": "Test swap feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Test kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(character.ancestry)"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         },
+         "condition": {
+          "expr": "locals.feature != coalesce(character.ancestryFeature, \"\")"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "character.ancestry"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test swapped: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "character.ancestry"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test swap feature",
+       "chatButton": "Test swap feature",
+       "roll": "Test swap feature",
+       "reportTitle": "Test Ancestry Swap - Test swap feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "action-change-feature-downtime",
+      "label": "Test swap feature",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Test kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(character.ancestry)"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         },
+         "condition": {
+          "expr": "locals.feature != coalesce(character.ancestryFeature, \"\")"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "character.ancestry"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test swapped: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "character.ancestry"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test swap feature",
+       "chatButton": "Test swap feature",
+       "roll": "Test swap feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

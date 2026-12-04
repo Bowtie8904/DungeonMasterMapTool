@@ -1,0 +1,81 @@
+{
+ "id": "test-ally-damage-reaction-card",
+ "name": "Test Ally Damage Reaction Card",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 2,
+ "recall": 2,
+ "text": "When an ally takes damage, make a Spellcast reaction roll against the attacker. On a success, mark a Stress to deal d6 magic damage per Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reaction",
+    "label": "Test Ally Damage Reaction",
+    "trigger": {
+     "type": "action",
+     "offer": "allyDamage"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "reaction",
+      "trait": "spellcast",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Reaction Button",
+     "chatButton": "Test Ally Damage Reaction",
+     "roll": "Test Ally Damage Reaction Roll",
+     "reportTitle": "{source} - Test Ally Damage Reaction"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Test Reaction Damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Ally Damage Reaction Card:reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Reaction Damage",
+      "count": {
+       "expr": "max(0, actor.stats.proficiency)"
+      },
+      "sides": 6,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Reaction Damage",
+     "roll": "Test Reaction Damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

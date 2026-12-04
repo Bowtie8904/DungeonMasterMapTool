@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { AUTOMATION_STATE_VERSION, AutomationStateError, assignInstanceIds, automationStateProblem, carryInstanceIds,
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
@@ -9,7 +9,7 @@ import { autosave, loadCharacter } from './persist';
 import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
-import type { Automation } from '../automation/schema';
+import type { Automation, Reset } from '../automation/schema';
 import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, type SourceState } from '../automation/state';
 
 vi.mock('../api', async () => {
@@ -332,25 +332,24 @@ describe('seeding v2 sources from the sheet fields', () => {
   });
 
   it('keeps a spent catalog roll-trigger use attached to its trigger counter', () => {
-    const catalog = liveCatalog<{ entries: Array<{ name: string; automation?: Automation }> }>('items');
-    const automation = catalog.entries.find(entry => entry.name === 'Red Nose of Hope')!.automation!;
-    const rules = automation.rules as unknown as Array<{ id: string; steps: unknown[] }>;
-    expect(rules.find(rule => rule.id === 'limits')!.steps)
-      .toContainEqual({ type: 'counter', id: 'trigger-hope', max: 1, per: 'longRest' });
-    expect(rules.find(rule => rule.id === 'trigger-hope')!.steps).toContainEqual({ type: 'use', counter: 'trigger-hope' });
+    // A roll trigger `trigger-<id>` using the counter of the same id, which a passive rule declares.
+    const entry = testEntry<{ name: string; automation: Automation }>('items', 'test-roll-trigger-use-item');
+    const rules = entry.automation.rules as unknown as Array<{ id: string; steps: Array<{ type: string; id?: string; per?: Reset }> }>;
+    const counter = rules.flatMap(rule => rule.steps).find(step => step.type === 'counter')!;
+    expect(rules.find(rule => rule.id === counter.id)!.steps).toContainEqual({ type: 'use', counter: counter.id });
+    const spent = { [counter.id!]: { used: 1, per: counter.per } };
     const c = blank();
-    c.inventory = [{ name: 'Red Nose of Hope', type: 'gear', qty: 1, automation }];
-    // The usage key recorded for the spent trigger.
-    c.usage = { 'item:Red Nose of Hope:action:hope': { used: 1, per: 'longRest' } };
+    c.inventory = [{ name: entry.name, type: 'gear', qty: 1, automation: entry.automation }];
+    // The usage key recorded for the spent trigger (`<kind>:<name>:action:<id>` for the rule `trigger-<id>`).
+    c.usage = { [`item:${entry.name}:action:${counter.id!.slice('trigger-'.length)}`]: { used: 1, per: counter.per! } };
     syncAutomationState(c);
     const key = c.inventory[0].instanceId!;
-    expect(sources(c)[key]).toEqual({ source: { kind: 'item', name: 'Red Nose of Hope' },
-      counters: { 'trigger-hope': { used: 1, per: 'longRest' } } });
+    expect(sources(c)[key]).toEqual({ source: { kind: 'item', name: entry.name }, counters: spent });
 
     c.usage = {};
     const reloaded = normalizeSheet(JSON.parse(JSON.stringify(c)), 'Hero');
     expect(reloaded.inventory[0].instanceId).toBe(key);
-    expect(sources(reloaded)[key].counters).toEqual({ 'trigger-hope': { used: 1, per: 'longRest' } });
+    expect(sources(reloaded)[key].counters).toEqual(spent);
   });
 
   it('maps reserved sheet fields to the state slots the owning source declares', () => {

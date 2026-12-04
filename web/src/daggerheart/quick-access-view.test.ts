@@ -4,7 +4,9 @@ import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 import { openDamageDialog } from './damage-view';
 import { weaponFrom } from './compendium';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
+import { sharedText } from './text-catalog';
+import type { CompendiumEntry } from './compendium';
 
 vi.mock('./damage-view', () => ({ openDamageDialog: vi.fn() }));
 
@@ -120,33 +122,33 @@ it('does not open damage mitigation for read-only or unfinished characters', () 
     setup(false, c => { c.mancer = { done: false }; }),
     setup(false, c => {
       // A transformation that swaps the ancestry (a replaceAncestry step) waits for the retained ancestry feature.
-      c.transformation = 'Shapeshifter'; c.ancestryFeature = undefined;
-      c.heritage.push({ source: 'Transformation - Shapeshifter', origin: { kind: 'transformation', name: 'Shapeshifter' }, name: 'Change Shape', text: '',
+      c.transformation = 'Test Swap Form'; c.ancestryFeature = undefined;
+      c.heritage.push({ source: 'Transformation - Test Swap Form', origin: { kind: 'transformation', name: 'Test Swap Form' }, name: 'Test Form Change', text: '',
         automation: { rules: [{ id: 'swap', trigger: { type: 'action' }, steps: [{ type: 'replaceAncestry' }] }] } as never });
     }),
   ]) expect(test.bus.takeDamage?.()).toBe(false);
   expect(openDamageDialog).not.toHaveBeenCalled();
 });
 
-it('equips and unequips a torch from Loot, making room under normal weapon burden rules', () => {
-  const torch = liveCatalog('weapons')
-    .entries.find((entry: { id: string }) => entry.id === 'torch');
+it('equips and unequips an item-linked weapon from Loot, making room under normal weapon burden rules', () => {
+  const linked = testEntry<CompendiumEntry & { pairedItem: string }>('weapons', 'test-linked-lantern');
+  const item = testEntry('items', linked.pairedItem);
   const test = setup(false, c => {
-    c.inventory = [{ name: 'Torch', type: 'gear', qty: 1, pairedWeapon: 'torch' }];
-    c.carriedWeapons = [weaponFrom(torch)];
-    c.activeWeapons = [{ name: 'Greatsword', slot: 'Primary', trait: 'Strength', damageType: 'phys',
+    c.inventory = [{ name: item.name, type: 'gear', qty: 1, pairedWeapon: linked.id }];
+    c.carriedWeapons = [weaponFrom(linked)];
+    c.activeWeapons = [{ name: 'Test Two-Handed Blade', slot: 'Primary', trait: 'Strength', damageType: 'phys',
       damage: '1d12', range: 'Melee', hands: 2, tier: 1 }];
   }, true);
-  const button = (label: string) => test.view.all().find(node => node.tag === 'button' && node.text === label)!;
-  button('Loot').click();
-  button('Equip').click();
-  expect(test.c.activeWeapons.map(w => w.name)).toEqual(['Torch']);
-  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Greatsword']);
+  const button = (key: string) => test.view.all().find(node => node.tag === 'button' && node.text === sharedText(key))!;
+  button('sheet.tab.loot').click();
+  button('sheet.equip.equip').click();
+  expect(test.c.activeWeapons.map(w => w.name)).toEqual([linked.name]);
+  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Test Two-Handed Blade']);
   expect(test.c.inventory[0].qty).toBe(1);
-  button('Unequip').click();
+  button('sheet.equip.unequip').click();
   expect(test.c.activeWeapons).toHaveLength(0);
-  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Greatsword', 'Torch']);
-  expect(button('Equip').disabled).toBe(false);
+  expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Test Two-Handed Blade', linked.name]);
+  expect(button('sheet.equip.equip').disabled).toBe(false);
 });
 
 it('uses multiline Background fields and preserves edits, pronouns and blur-only renames', () => {
@@ -156,8 +158,7 @@ it('uses multiline Background fields and preserves edits, pronouns and blur-only
     c.backgroundQuestions = ['Saved\nAnswer'];
     c.connections = ['Old\nFriend'];
   }, true);
-  const button = (label: string) => test.view.all().find(node => node.tag === 'button' && node.text === label)!;
-  button('Background').click();
+  test.view.all().find(node => node.tag === 'button' && node.text === sharedText('sheet.tab.background'))!.click();
   const areas = () => test.view.all().filter(node => node.className === 'bg-textarea');
   expect(areas()).toHaveLength(Object.keys(test.c.description).length + 4);
   expect(areas().every(node => node.tag === 'textarea' && node.readOnly)).toBe(true);
@@ -193,8 +194,8 @@ it('uses multiline Background fields and preserves edits, pronouns and blur-only
 
 it('fits saved Background text, grows and shrinks on input and refits when width becomes available or changes', () => {
   const test = setup(false, c => { c.notes = 'A long saved note that wraps'; }, true);
-  test.view.all().find(node => node.tag === 'button' && node.text === 'Background')!.click();
-  const note = test.view.all().find(node => node.ariaLabel === 'Notes')!;
+  test.view.all().find(node => node.tag === 'button' && node.text === sharedText('sheet.tab.background'))!.click();
+  const note = test.view.all().find(node => node.ariaLabel === sharedText('sheet.bg.notes'))!;
   test.flushLayout();
   expect(note.style.height).toBe('');
   note.clientWidth = 100;
@@ -221,7 +222,7 @@ it('fits saved Background text, grows and shrinks on input and refits when width
 
 it('keeps read-only Background fields visible but rejects input and rename commits', () => {
   const test = setup(true, c => { c.notes = 'Saved\nNotes'; }, true);
-  test.view.all().find(node => node.tag === 'button' && node.text === 'Background')!.click();
+  test.view.all().find(node => node.tag === 'button' && node.text === sharedText('sheet.tab.background'))!.click();
   const areas = test.view.all().filter(node => node.className === 'bg-textarea');
   expect(areas.every(node => node.readOnly && !node.disabled)).toBe(true);
   const name = areas.find(node => node.ariaLabel === 'Name')!;
@@ -229,7 +230,7 @@ it('keeps read-only Background fields visible but rejects input and rename commi
   name.listeners.get('input')!({ target: name } as unknown as Event);
   name.listeners.get('blur')!({ target: name } as unknown as Event);
   expect(test.c.name).toBe('Hero');
-  const note = areas.find(node => node.ariaLabel === 'Notes')!;
+  const note = areas.find(node => node.ariaLabel === sharedText('sheet.bg.notes'))!;
   note.value = 'Forbidden';
   note.listeners.get('input')!({ target: note } as unknown as Event);
   expect(test.c.notes).toBe('Saved\nNotes');
@@ -247,11 +248,11 @@ it('shows item artwork on carried equipment and loot with an accessible disclosu
     c.carriedArmor = [{ name: 'Plate', image: image('plate'), score: 4, tier: 1 }];
     c.inventory = [{ name: 'Potion', image: image('potion'), type: 'consumable', qty: 2, note: 'Drink it.' }];
   }, true);
-  test.view.all().find(node => node.tag === 'button' && node.text.startsWith('Equipment'))!.click();
+  test.view.all().find(node => node.tag === 'button' && node.text.startsWith(sharedText('sheet.tab.equipment')))!.click();
   const sources = () => test.view.all().filter(node => node.tag === 'img').map(node => (node as unknown as { src: string }).src);
   for (const name of ['carried-sword', 'plate']) expect(sources()).toContain(image(name));
   for (const name of ['sword', 'leather']) expect(sources()).not.toContain(image(name));
-  test.view.all().find(node => node.tag === 'button' && node.text.startsWith('Loot'))!.click();
+  test.view.all().find(node => node.tag === 'button' && node.text.startsWith(sharedText('sheet.tab.loot')))!.click();
   expect(sources()).toContain(image('potion'));
   const disclosure = test.view.all().find(node => node.className === 'loot-description-toggle')!;
   expect(disclosure.text).toBe('Potion (Unclassified rarity)');

@@ -1,0 +1,46 @@
+{
+ "id": "test-generated-weapon-ancestry",
+ "name": "Test Generated Weapon Ancestry",
+ "text": "A fictional ancestry whose feature grants a weapon with a trait the player chooses.",
+ "features": [
+  {
+   "name": "Test Granted Weapon",
+   "text": "You have a primary weapon called Test Granted Strike while you have no other active weapon. It uses a trait of your choice.",
+   "automation": {
+    "rules": [
+     {
+      "id": "granted-weapon",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "grantedTrait",
+        "valueType": "string",
+        "initial": "Instinct"
+       },
+       {
+        "type": "generatedWeapon",
+        "name": "Test Granted Strike",
+        "slot": "Primary",
+        "range": "Melee",
+        "damage": "d8",
+        "damageType": "phys",
+        "hands": 2,
+        "tier": 1,
+        "trait": {
+         "state": "grantedTrait"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Plain Heritage",
+   "text": "A feature without automation."
+  }
+ ]
+}

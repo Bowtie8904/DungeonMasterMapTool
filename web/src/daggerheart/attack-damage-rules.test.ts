@@ -1,8 +1,9 @@
-// Damage and follow-up rules a roll in chat runs on the rendered sheet, with live catalog entries: an attack an automation action requests
-// names its damage rule (Ribbet's Long Tongue) or the damage rule of the effect it applies (Dragonbloom Tea), and the chat Damage
-// button runs exactly that rule; a chat-only follow-up action (Thought Delver) is offered from the report of the action before it.
+// Damage and follow-up rules a roll in chat runs on the rendered sheet, with test catalog entries: an attack an automation action
+// requests names its damage rule (Test Feature Weapon) or the damage rule of the effect it applies (Test Effect Weapon Draught), and the
+// chat Damage button runs exactly that rule; a chat-only follow-up action (Test Follow Up Card) is offered from the report of the action
+// before it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 import { sheetSources } from './automation/dispatch';
 import type { Automation } from '../automation/schema';
 import type { CommitRequest } from './automation/surfaces';
@@ -11,13 +12,26 @@ import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { attackDamageContext } from './rollbuttons';
+import { sharedText } from './text-catalog';
 import { weaponDamageRule, followUpButton } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Feature = { name: string; text: string; automation?: Automation };
 type Entry = { id: string; name: string; text: string; automation?: Automation; features?: Feature[]; domain?: string; level?: number;
   cardType?: string; recall?: number };
-const entry = (category: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(category).entries.find(item => item.id === id)!;
+const entry = (category: string, id: string): Entry => testCatalog<{ entries: Entry[] }>(category).entries.find(item => item.id === id)!;
+type Step = { type: string; dice?: { sides: number }; weaponEffect?: string; effect?: { name: string; automation: { rules: Array<{ steps: Step[] }> } } };
+const stepsOf = (automation: Automation | undefined): Step[] => (automation as unknown as { rules: Array<{ steps: Step[] }> }).rules.flatMap(rule => rule.steps);
+type Texts = { texts?: { button?: string; chatButton?: string } };
+const ruleOf = (automation: Automation | undefined, id: string) => (automation as unknown as { rules: Array<{ id: string } & Texts> }).rules.find(rule => rule.id === id)!;
+const ROLL = () => sharedText('rollDialog.go');
+
+const WEAPON = entry('ancestries', 'test-feature-weapon-ancestry').features!.find(item => item.name === 'Test Feature Weapon')!;
+/** The die of the feature weapon's damage rule. */
+const WEAPON_DIE = stepsOf(WEAPON.automation).find(step => step.type === 'requestDamage')!.dice!.sides;
+const DRAUGHT = entry('consumables', 'test-effect-weapon-draught');
+const DRAUGHT_EFFECT = stepsOf(DRAUGHT.automation).find(step => step.type === 'applyEffect')!.effect!;
+const DRAUGHT_DIE = DRAUGHT_EFFECT.automation.rules.flatMap(rule => rule.steps).find(step => step.type === 'requestDamage')!.dice!.sides;
 
 function hero(setup: (c: CharacterSheet) => void): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -29,9 +43,8 @@ function hero(setup: (c: CharacterSheet) => void): CharacterSheet {
   return c;
 }
 
-const longTongue = (c: CharacterSheet) => {
-  const feature = entry('ancestries', 'ribbet').features!.find(item => item.name === 'Long Tongue')!;
-  c.heritage = [{ source: 'Ancestry', name: feature.name, text: feature.text, automation: feature.automation }] as CharacterSheet['heritage'];
+const featureWeapon = (c: CharacterSheet) => {
+  c.heritage = [{ source: 'Ancestry', name: WEAPON.name, text: WEAPON.text, automation: WEAPON.automation }] as CharacterSheet['heritage'];
 };
 
 /** Commit stub that writes the staged sheet state back, as the host's batch does. */
@@ -66,15 +79,16 @@ const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backd
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('attack damage of a v2 feature weapon', () => {
-  it('Long Tongue: the requested attack names its damage rule and the chat Damage button rolls that rule\'s d12', async () => {
+  it('the requested attack names its damage rule and the chat Damage button rolls that rule\'s die', async () => {
     const { body } = installFakeDom();
-    const c = hero(longTongue);
+    const c = hero(featureWeapon);
     const ui = render(c);
     await settle();
-    const attackButton = ui.root.buttons().find(button => button.text().startsWith('Attack'))!;
+    // The action's button shows its label (with its cost).
+    const attackButton = ui.root.buttons().find(button => button.text().includes(ruleOf(WEAPON.automation, 'action-use').texts!.button!))!;
     void attackButton.click();
     await settle();
-    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await backdrop(body)!.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     const tags = ui.rolls[0].source!.split(',');
@@ -85,52 +99,52 @@ describe('attack damage of a v2 feature weapon', () => {
 
     const context = attackDamageContext({ source: ui.rolls[0].source });
     expect(context).toEqual({ weaponRule: { source: key, rule: 'action-damage' } });
-    expect(ui.bus.damage!('Long Tongue', false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
+    expect(ui.bus.damage!(WEAPON.name, false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
     await settle();
-    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await backdrop(body)!.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(2);
-    expect(ui.rolls[1].expression).toMatch(/1d12/);
+    expect(ui.rolls[1].expression).toMatch(new RegExp(`1d${WEAPON_DIE}\\b`));
   });
 
   it('finds the damage rule by the source\'s name when the roll names none, and not for an unknown name', async () => {
     installFakeDom();
-    const c = hero(longTongue);
+    const c = hero(featureWeapon);
     const ui = render(c);
     await settle();
     const key = sheetSources(c).sources[0].key;
-    expect(weaponDamageRule(c, 'Long Tongue')).toEqual({ sourceKey: key, ruleId: 'action-damage' });
-    expect(weaponDamageRule(c, 'Long Tongue', { source: key, rule: 'action-use' })).toBeUndefined();
-    expect(weaponDamageRule(c, 'Long Tongue', { source: 'missing', rule: 'action-damage' })).toBeUndefined();
+    expect(weaponDamageRule(c, WEAPON.name)).toEqual({ sourceKey: key, ruleId: 'action-damage' });
+    expect(weaponDamageRule(c, WEAPON.name, { source: key, rule: 'action-use' })).toBeUndefined();
+    expect(weaponDamageRule(c, WEAPON.name, { source: 'missing', rule: 'action-damage' })).toBeUndefined();
     expect(ui.bus.damage!('Nothing Here', false)).toBe(false);
   });
 });
 
 describe('attack damage of an effect the action applies', () => {
   const tea = (c: CharacterSheet) => {
-    const found = entry('consumables', 'dragonbloom-tea');
+    const found = DRAUGHT;
     c.inventory = [{ name: found.name, note: '', type: 'consumable', qty: 2, automation: found.automation }] as CharacterSheet['inventory'];
   };
 
-  it('Dragonbloom Tea: the attack names the applied effect, whose damage rule the chat Damage button runs', async () => {
+  it('the attack names the applied effect, whose damage rule the chat Damage button runs', async () => {
     const { body } = installFakeDom();
     const c = hero(tea);
     const commit = applyingCommit(c);
     const ui = render(c, commit);
     await settle();
-    await ui.root.buttons('Loot')[0].click();
+    await ui.root.buttons(sharedText('sheet.tab.loot'))[0].click();
     await settle();
-    void ui.root.buttons().find(button => button.text().startsWith('Breathe fire'))!.click();
+    void ui.root.buttons().find(button => button.text().includes(ruleOf(DRAUGHT.automation, 'action-throw').texts!.button!))!.click();
     await settle();
-    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await backdrop(body)!.buttons(ROLL())[0].click();
     await settle();
     const tags = ui.rolls[0].source!.split(',');
-    expect(tags).toContain(`v2weaponEffect:${encodeURIComponent('Dragonbloom Breath: damage')}`);
+    expect(tags).toContain(`v2weaponEffect:${encodeURIComponent(DRAUGHT_EFFECT.name)}`);
     const context = attackDamageContext({ source: ui.rolls[0].source })!;
     const teaKey = sheetSources(c).sources[0].key;
-    expect(context.weaponRule).toEqual({ source: teaKey, rule: 'action-damage', effect: 'Dragonbloom Breath: damage' });
+    expect(context.weaponRule).toEqual({ source: teaKey, rule: 'action-damage', effect: DRAUGHT_EFFECT.name });
     // Before the action applied its effect there is no damage to roll.
-    expect(weaponDamageRule(c, 'Dragonbloom Tea', context.weaponRule)).toBeUndefined();
+    expect(weaponDamageRule(c, DRAUGHT.name, context.weaponRule)).toBeUndefined();
 
     ui.bus.deliverRoll(posted(ui.rolls[0]));
     await settle();
@@ -138,28 +152,28 @@ describe('attack damage of an effect the action applies', () => {
     const applied = commit.mock.calls.flatMap(([request]) => request.runs).flatMap(run => run.result.operations)
       .find(op => op.type === 'applyEffect')!;
     const { duration, ...definition } = structuredClone(applied.effect) as Record<string, unknown>;
-    c.effects.push({ ...definition, id: applied.id, until: duration, source: 'Dragonbloom Tea', sourceKey: applied.source } as never);
+    c.effects.push({ ...definition, id: applied.id, until: duration, source: DRAUGHT.name, sourceKey: applied.source } as never);
     expect(syncAutomationState(c)).toBeUndefined();
     const effectKey = sheetSources(c).sources.find(source => source.kind === 'effect')!.key;
-    expect(weaponDamageRule(c, 'Dragonbloom Tea', context.weaponRule)).toEqual({ sourceKey: effectKey, ruleId: 'action-damage' });
+    expect(weaponDamageRule(c, DRAUGHT.name, context.weaponRule)).toEqual({ sourceKey: effectKey, ruleId: 'action-damage' });
 
-    expect(ui.bus.damage!('Dragonbloom Tea', false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
+    expect(ui.bus.damage!(DRAUGHT.name, false, 4, 0, undefined, undefined, 'hope', context)).toBe(true);
     await settle();
-    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await backdrop(body)!.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(2);
-    expect(ui.rolls[1].expression).toMatch(/1d20/);
+    expect(ui.rolls[1].expression).toMatch(new RegExp(`1d${DRAUGHT_DIE}\\b`));
   });
 });
 
 describe('chat-only follow-up actions', () => {
   const delver = (c: CharacterSheet) => {
-    const found = entry('domain-cards', 'thought-delver');
+    const found = entry('domain-cards', 'test-follow-up-card');
     c.loadout = [{ name: found.name, domain: found.domain!, level: found.level!, type: found.cardType as DomainCard['type'], recall: found.recall!,
       text: found.text, automation: found.automation as never }];
   };
 
-  it('Thought Delver: offers the Spellcast follow-up with the chat button text, blocked without a Spellcast trait', async () => {
+  it('offers the Spellcast follow-up with the chat button text, blocked without a Spellcast trait', async () => {
     for (const spellcast of [true, false]) {
       installFakeDom();
       const c = hero(sheet => {
@@ -169,13 +183,14 @@ describe('chat-only follow-up actions', () => {
       const ui = render(c);
       await settle();
       const key = sheetSources(c).sources[0].key;
-      const followUp = (await ui.bus.chatFollowUp!(key, 'action-delve'))!;
-      expect(followUp.text).toBe('Thought Delver: deeper thoughts Spellcast');
-      expect(followUp.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
-      expect(followUp.rollSource?.name).toBe('Thought Delver');
+      const followUp = (await ui.bus.chatFollowUp!(key, 'action-deeper'))!;
+      const card = entry('domain-cards', 'test-follow-up-card');
+      expect(followUp.text).toBe(ruleOf(card.automation, 'action-deeper').texts!.chatButton);
+      expect(followUp.blocker ?? null).toBe(spellcast ? null : sharedText('v2sheet.error.noSpellcastTrait'));
+      expect(followUp.rollSource?.name).toBe(card.name);
       // The sheet action itself is not a chat follow-up.
       expect(await followUpButton(c, {}, key, 'action-use')).toBeUndefined();
-      expect(await followUpButton(c, {}, 'missing', 'action-delve')).toBeUndefined();
+      expect(await followUpButton(c, {}, 'missing', 'action-deeper')).toBeUndefined();
     }
   });
 
@@ -185,10 +200,10 @@ describe('chat-only follow-up actions', () => {
     const ui = render(c);
     await settle();
     const key = sheetSources(c).sources[0].key;
-    const followUp = (await ui.bus.chatFollowUp!(key, 'action-delve'))!;
+    const followUp = (await ui.bus.chatFollowUp!(key, 'action-deeper'))!;
     const running = followUp.run();
     await settle();
-    await backdrop(body)!.buttons('Roll to chat')[0].click();
+    await backdrop(body)!.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(ui.rolls[0].source!.split(',')).toEqual(expect.arrayContaining(['spellcast', 'trait:Instinct']));
@@ -196,15 +211,16 @@ describe('chat-only follow-up actions', () => {
     await settle();
     expect(await running).toBe('');
 
-    expect((await followUpButton(c, { readOnly: () => true }, key, 'action-delve'))!.blocker).toBe('This sheet is read-only.');
+    expect((await followUpButton(c, { readOnly: () => true }, key, 'action-deeper'))!.blocker).toBe(sharedText('blocked.readOnly'));
   });
 });
 
 describe('linked damage of an attack option', () => {
-  // The option that adds linked damage (Rage Up) names its source in the roll's tags, so the chat Damage button finds it by data.
+  // The option that adds linked damage (Test Linked Damage Card) names its source in the roll's tags, so the chat Damage button finds it
+  // by data.
   it('tags the attack with the linked damage and the sheet key of the option that added it', async () => {
     const { body } = installFakeDom();
-    const rage = entry('domain-cards', 'rage-up');
+    const rage = entry('domain-cards', 'test-linked-damage-card');
     const c = hero(c => {
       c.traits = c.traits.map(trait => trait.name === 'Strength' ? { ...trait, mod: 2 } : trait);
       c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
@@ -213,17 +229,18 @@ describe('linked damage of an attack option', () => {
     });
     const ui = render(c);
     await settle();
-    await ui.root.buttons('Equipment')[0].click();
+    await ui.root.buttons(sharedText('sheet.tab.equipment'))[0].click();
     await settle();
-    void ui.root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+    void ui.root.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
     await settle();
     const dialog = backdrop(body)!;
     for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(ROLL())[0].click();
     await settle();
     const tags = ui.rolls.at(-1)!.source!.split(',');
+    // Twice the Strength of 2, as the card's linkedDamage declares.
     expect(tags).toContain('linkedDamage:4');
-    expect(tags).toContain('linkedDamageSource:card:Rage Up');
+    expect(tags).toContain(`linkedDamageSource:card:${rage.name}`);
   });
 });

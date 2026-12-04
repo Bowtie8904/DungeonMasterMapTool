@@ -1,17 +1,20 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 import { addToSheet, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium, syncPairedEquipment, weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { updateCharacterAutomation } from './persist';
 
-// The maintained catalogs: the Torch item and the Torch weapon, whose automation is a rules block (the tokenLight rule).
-const files: CompendiumFile[] = ['items', 'weapons'].map(category => JSON.parse(liveCatalogText(category)));
-const torch = files[1].entries.find(entry => entry.id === 'torch')!;
+// The test catalogs: the Test Linked Lantern item and weapon (same id, linked by `pairedWeapon`/`pairedItem`); the weapon's automation is
+// a rules block (a tokenLight rule).
+const ID = 'test-linked-lantern';
+const files: CompendiumFile[] = ['items', 'weapons'].map(category => testCatalog(category));
+const item = files[0].entries.find(entry => entry.id === ID)!;
+const lantern = files[1].entries.find(entry => entry.id === ID)!;
+const NAME = item.name;
 const sync = (c: ReturnType<typeof emptyCharacter>, previous?: ReturnType<typeof emptyCharacter>) => syncPairedEquipment(c, previous, files);
 afterEach(() => { invalidateCompendium(); vi.unstubAllGlobals(); });
 
-describe('paired torches', () => {
+describe('paired equipment', () => {
   it('adding from either catalog mirrors exactly one unit using the loaded catalogs', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url === '/api/compendium'
       ? { categories: files.map(file => ({ category: file.category, label: file.label })) }
@@ -19,30 +22,32 @@ describe('paired torches', () => {
     await fetchCompendiumIndex();
     await Promise.all(files.map(file => fetchCompendiumCategory(file.category)));
     const c = emptyCharacter('Hero');
-    addToSheet(c, 'weapons', torch);
+    addToSheet(c, 'weapons', lantern);
     expect(c.inventory[0].qty).toBe(1);
     expect(c.carriedWeapons).toHaveLength(1);
-    addToSheet(c, 'items', files[0].entries.find(entry => entry.id === 'torch')!);
+    addToSheet(c, 'items', item);
     expect(c.inventory[0].qty).toBe(2);
     expect(c.carriedWeapons).toHaveLength(2);
   });
 
-  it('retroactively adds one physical Presence d4 secondary weapon for every Loot unit, without duplication', () => {
+  it('retroactively adds one linked secondary weapon for every Loot unit, as the catalog weapon declares it, without duplication', () => {
     const c = emptyCharacter('Hero');
-    c.inventory = [{ name: 'Torch', type: 'gear', qty: 3 }];
+    c.inventory = [{ name: NAME, type: 'gear', qty: 3 }];
     updateCharacterAutomation(c, files);
     updateCharacterAutomation(c, files);
     expect(c.carriedWeapons).toHaveLength(3);
-    expect(c.carriedWeapons[0]).toMatchObject({ name: 'Torch', pairedItem: 'torch', trait: 'Presence',
-      damage: '1d4', damageType: 'phys', slot: 'Secondary', hands: 1,
-      feature: { name: 'Light' }, automation: torch.automation });
+    const weapon = (lantern as unknown as { weapon: { trait: string; damage: { dice: string } } }).weapon;
+    // The catalog's slot, burden and damage type in the sheet's own format.
+    expect(c.carriedWeapons[0]).toMatchObject({ name: lantern.name, pairedItem: ID, trait: weapon.trait,
+      damage: weapon.damage.dice, damageType: 'phys', slot: 'Secondary', hands: 1,
+      feature: { name: lantern.feature!.name }, automation: lantern.automation });
     expect(c.carriedWeapons[0]).not.toBe(c.carriedWeapons[1]);
-    expect(c.inventory[0]).toMatchObject({ qty: 3, pairedWeapon: 'torch' });
+    expect(c.inventory[0]).toMatchObject({ qty: 3, pairedWeapon: ID });
   });
 
   it('adds Loot for weapon-only inventory and preserves active weapons during quantity changes', () => {
     const c = emptyCharacter('Hero');
-    c.activeWeapons = [weaponFrom(torch)];
+    c.activeWeapons = [weaponFrom(lantern)];
     sync(c);
     expect(c.inventory[0].qty).toBe(1);
     let previous = structuredClone(c);
@@ -66,19 +71,19 @@ describe('paired torches', () => {
 
   it('keeps distinct item and weapon display names linked by catalog identity', () => {
     const renamed = structuredClone(files);
-    renamed[0].entries.find(entry => entry.id === 'torch')!.name = 'Travel light';
-    renamed[1].entries.find(entry => entry.id === 'torch')!.name = 'Burning brand';
+    renamed[0].entries.find(entry => entry.id === ID)!.name = 'Renamed item';
+    renamed[1].entries.find(entry => entry.id === ID)!.name = 'Renamed weapon';
     const c = emptyCharacter('Hero');
-    c.inventory = [{ name: 'Travel light', type: 'gear', qty: 1 }];
+    c.inventory = [{ name: 'Renamed item', type: 'gear', qty: 1 }];
     syncPairedEquipment(c, undefined, renamed);
-    expect(c.inventory[0].pairedWeapon).toBe('torch');
-    expect(c.carriedWeapons[0].catalog?.id).toBe('torch');
-    expect(c.carriedWeapons[0].name).toBe('Burning brand');
+    expect(c.inventory[0].pairedWeapon).toBe(ID);
+    expect(c.carriedWeapons[0].catalog?.id).toBe(ID);
+    expect(c.carriedWeapons[0].name).toBe('Renamed weapon');
   });
 
   it('removes one Loot unit per deleted weapon, or every weapon for a deleted Loot stack', () => {
     const c = emptyCharacter('Hero');
-    c.inventory = [{ name: 'Torch', type: 'gear', qty: 3 }];
+    c.inventory = [{ name: NAME, type: 'gear', qty: 3 }];
     sync(c);
     let previous = structuredClone(c);
     c.carriedWeapons.pop();
@@ -92,39 +97,28 @@ describe('paired torches', () => {
     expect(c.inventory).toHaveLength(0);
   });
 
-  it('does not turn custom or differently catalog-linked items into torches', () => {
+  it('does not link custom or differently catalog-linked items of the same name', () => {
     const c = emptyCharacter('Hero');
     c.inventory = [
-      { name: 'Torch', type: 'gear', qty: 2, custom: true },
-      { name: 'Torch', type: 'gear', qty: 1, catalog: { category: 'items', id: 'other', values: {} } },
+      { name: NAME, type: 'gear', qty: 2, custom: true },
+      { name: NAME, type: 'gear', qty: 1, catalog: { category: 'items', id: 'other', values: {} } },
     ];
     sync(c);
     expect(c.carriedWeapons).toHaveLength(0);
   });
 });
 
-// Pairing carries the automation of the Torch catalog weapon (the tokenLight rule), never the old light keys.
-describe('paired torches with a v2 catalog weapon', () => {
-  const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/paired-torch-v2.json', import.meta.url), 'utf8'));
-  const v2Files = (): CompendiumFile[] => {
-    const copy = structuredClone(files);
-    copy[1].entries.find(entry => entry.id === 'torch')!.automation = structuredClone(fixture.automation);
-    return copy;
-  };
-  const syncV2 = (c: ReturnType<typeof emptyCharacter>, previous?: ReturnType<typeof emptyCharacter>) => syncPairedEquipment(c, previous, v2Files());
-
-  it('uses the v2 block of the maintained Torch weapon as the shared host fixture', () => {
-    expect((JSON.parse(liveCatalogText('weapons')) as CompendiumFile).entries.find(entry => entry.id === 'torch')!.automation)
-      .toEqual(fixture.automation);
-  });
+// Pairing carries the automation of the catalog weapon (its rules block), never the old light keys.
+describe('paired equipment with a v2 catalog weapon', () => {
+  const automation = lantern.automation!;
 
   it('gives every new unit the v2 automation and no top-level light keys', () => {
     const c = emptyCharacter('Hero');
-    c.inventory = [{ name: 'Torch', type: 'gear', qty: 2 }];
-    syncV2(c);
+    c.inventory = [{ name: NAME, type: 'gear', qty: 2 }];
+    sync(c);
     expect(c.carriedWeapons).toHaveLength(2);
     for (const weapon of c.carriedWeapons) {
-      expect(weapon.automation).toEqual(fixture.automation);
+      expect(weapon.automation).toEqual(automation);
       expect(Object.hasOwn(weapon.automation!, 'tokenLight')).toBe(false);
     }
     expect(c.carriedWeapons[0].automation).not.toBe(c.carriedWeapons[1].automation);
@@ -132,16 +126,16 @@ describe('paired torches with a v2 catalog weapon', () => {
 
   it('gives a row without automation the catalog copy; a row whose automation has no rules keeps its data', () => {
     const c = emptyCharacter('Hero');
-    const bare = weaponFrom(torch), empty = weaponFrom(torch), light = weaponFrom(torch), other = weaponFrom(torch);
+    const bare = weaponFrom(lantern), empty = weaponFrom(lantern), light = weaponFrom(lantern), other = weaponFrom(lantern);
     delete bare.automation;
     empty.automation = {} as never;
     light.automation = { tokenLight: 'torch', tokenLightSettings: { rangeTiles: 12 } } as never;
     other.automation = { tokenLight: 'torch', notes: 'kept' } as never;
     c.activeWeapons = [bare, empty];
     c.carriedWeapons = [light, other];
-    syncV2(c);
-    expect(bare.automation).toEqual(fixture.automation);
-    expect(empty.automation).toEqual(fixture.automation);
+    sync(c);
+    expect(bare.automation).toEqual(automation);
+    expect(empty.automation).toEqual(automation);
     expect(light.automation).toEqual({ tokenLight: 'torch', tokenLightSettings: { rangeTiles: 12 } });
     expect(other.automation).toEqual({ tokenLight: 'torch', notes: 'kept' });
     expect(c.inventory[0].qty).toBe(4);
@@ -149,22 +143,22 @@ describe('paired torches with a v2 catalog weapon', () => {
 
   it('replaces a row whose automation is not an object, as the host does', () => {
     const c = emptyCharacter('Hero');
-    const text = weaponFrom(torch), list = weaponFrom(torch);
+    const text = weaponFrom(lantern), list = weaponFrom(lantern);
     text.automation = 'x' as never;
     list.automation = [1] as never;
     c.activeWeapons = [text, list];
-    syncV2(c);
-    expect(text.automation).toEqual(fixture.automation);
-    expect(list.automation).toEqual(fixture.automation);
+    sync(c);
+    expect(text.automation).toEqual(automation);
+    expect(list.automation).toEqual(automation);
   });
 
   it('never writes into a v2 row and is idempotent', () => {
     const c = emptyCharacter('Hero');
-    const row = weaponFrom(torch);
+    const row = weaponFrom(lantern);
     row.automation = { rules: [{ id: 'mine', trigger: { type: 'passive' }, steps: [] }] } as never;
     c.activeWeapons = [row];
-    syncV2(c);
-    syncV2(c);
+    sync(c);
+    sync(c);
     expect(row.automation).toEqual({ rules: [{ id: 'mine', trigger: { type: 'passive' }, steps: [] }] });
   });
 });

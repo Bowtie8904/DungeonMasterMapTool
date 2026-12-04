@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
-import V1_ERA from '../../../src/test/resources/daggerheart/automation-v2/v1-era-entries.json';
+import { CATEGORIES } from '../automation/catalog-folders';
+import { testCatalog, testEntry } from '../test-support/test-catalogs';
 import { hostCommit, type AutomationBatch } from './automation/batch';
 import { UNSUPPORTED_SOURCE, unsupportedAutomation } from '../automation/catalog';
 import { sheetSources, sheetActions } from './automation/dispatch';
@@ -8,22 +8,24 @@ import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { TRAITS, type Automation } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { loadCompendiumFile } from './catalog-loader';
-import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumFile } from './compendium';
+import { addToSheet, armorFrom, compendiumProblems, fetchCompendiumCategory, invalidateCompendium, weaponFrom, type CompendiumEntry,
+  type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
 import { derivedStats, rollBonus, statBreakdown, syncDerived, traitTotal } from './engine';
 import { refreshCharacterAutomation, updateCharacterAutomation } from './persist';
 import { classEntries, loadRulesData, STAGES, subclassesOf, type RulesData } from './rules';
+import { sharedText } from './text-catalog';
+import { trackCountText } from './texts';
 import { applyTestingBuild } from './testing';
 import { renderSheetView } from './view';
 
-// End to end through the live loaders: every category is served as it is; an automation source runs in the runtime and the host
-// commit path, and automation without rules runs nowhere. The derived values of the maintained content are pinned in this
-// file's snapshot.
+// End to end through the loaders, over the test catalogs: every category is served as it is; an automation source runs in the
+// runtime and the host commit path, and automation without rules runs nowhere. Built and equipped sheets route every source
+// once, and a passive modifier of a built feature, an equipped armor or a carried item reaches the derived values.
 
-const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
-// `live` is the served file; the live loader serves it unchanged, so `converted` is the live path.
-const live = (category: string): CompendiumFile => JSON.parse(liveCatalogText(category));
-const converted = Object.fromEntries(CATEGORIES.map(category => [category, loadCompendiumFile(live(category), category).file]));
+// The served file; the loader serves it unchanged, so `converted` is the served path.
+const served = (category: string): CompendiumFile => testCatalog(category);
+const converted = Object.fromEntries(CATEGORIES.map(category => [category, loadCompendiumFile(served(category), category).file]));
 const data = (file: (category: string) => CompendiumFile): RulesData => ({
   classes: file('classes').entries, ancestries: file('ancestries').entries, communities: file('communities').entries,
   weapons: file('weapons').entries, armor: file('armor').entries, consumables: file('consumables').entries,
@@ -45,6 +47,12 @@ function serve(files: Record<string, unknown>) {
 
 const v2Rules = () => ({ rules: [{ id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] }] });
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
+/** The values of an entry's unconditional passive `modify` steps on `stat`, summed. */
+const passiveModify = (automation: unknown, stat: string): number => !isV2(automation) ? 0
+  : (automation as { rules: Array<{ trigger: { type: string }; condition?: unknown; steps: Array<{ type: string; stat?: string; value?: unknown }> }> }).rules
+    .filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
+    .flatMap(rule => rule.steps).filter(step => step.type === 'modify' && step.stat === stat && typeof step.value === 'number')
+    .reduce((sum, step) => sum + (step.value as number), 0);
 
 /** Every derived value a passive modifier can reach, after the sheet's automation state is synced as on load. */
 function derived(c: CharacterSheet) {
@@ -81,41 +89,44 @@ function routedOnce(c: CharacterSheet) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); invalidateCompendium(); });
 
-describe('live catalog loading', () => {
-  it('serves the maintained catalogs unchanged', async () => {
-    serve(Object.fromEntries(CATEGORIES.map(category => [category, live(category)])));
-    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(live(category));
+describe('catalog loading', () => {
+  it('serves the catalogs unchanged', async () => {
+    serve(Object.fromEntries(CATEGORIES.map(category => [category, served(category)])));
+    for (const category of CATEGORIES) expect(await fetchCompendiumCategory(category)).toEqual(served(category));
     expect(await loadRulesData()).toEqual(v2Data);
   });
 
   it('isolates an invalid v2 source to that source: the category, sheet refresh and Mancer data still load', async () => {
     const bad = { rules: [{ id: 'bad', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: { expr: 'nope.value' } }] }] };
-    const cards = live('domain-cards');
-    const index = cards.entries.findIndex(entry => entry.domain === 'Valor' && entry.level === 1 && !entry.spells);
+    const cards = served('domain-cards');
+    const plain = testEntry('domain-cards', 'test-plain-card');
+    const index = cards.entries.findIndex(entry => entry.id === plain.id);
     cards.entries[index].automation = bad as unknown as Automation;
-    const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, live(category)]));
+    const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, served(category)]));
     files['domain-cards'] = cards;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     serve(files);
     expect(await fetchCompendiumCategory('domain-cards')).toEqual(cards);
     expect(compendiumProblems('domain-cards')).toEqual([expect.objectContaining({ path: `/entries/${index}/automation`,
-      entryId: cards.entries[index].id, name: cards.entries[index].name })]);
+      entryId: plain.id, name: plain.name })]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining(
-      `entry "${cards.entries[index].id}" (${cards.entries[index].name}) /entries/${index}/automation/rules/0/steps/0/value/expr`));
+      `entry "${plain.id}" (${plain.name}) /entries/${index}/automation/rules/0/steps/0/value/expr`));
     // The Mancer and import data load; only that card differs from the served files.
     const rules = await loadRulesData();
     expect(rules).toEqual({ ...v2Data, cards: cards.entries });
 
     // A saved sheet holding the card refreshes from every category; the card runs in neither runtime and the sheet says why.
+    const cls = testEntry('classes', 'test-class');
+    expect(cls.domains).toContain(plain.domain);
     const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
-    applyTestingBuild(v2Data, c, { className: 'Guardian', subclass: subclassesOf(v2Data, 'Guardian')[0], stage: 'mastery', level: 7,
-      ancestry: v2Data.ancestries[1].name, community: v2Data.communities[2].name, multiclasses: [] });
-    expect(c.domains).toContain('Valor');
+    applyTestingBuild(v2Data, c, { className: cls.name, subclass: subclassesOf(v2Data, cls.name)[0], stage: 'mastery', level: 7,
+      ancestry: v2Data.ancestries[0].name, community: v2Data.communities[0].name, multiclasses: [] });
+    expect(c.domains).toContain(plain.domain);
     // The derived values without that card's automation: an invalid source contributes nothing.
-    delete c.loadout.find(item => item.name === cards.entries[index].name)!.automation;
+    delete c.loadout.find(item => item.name === plain.name)!.automation;
     const before = derived(c);
     await refreshCharacterAutomation(c);
-    const card = c.loadout.find(item => item.name === cards.entries[index].name)!;
+    const card = c.loadout.find(item => item.name === plain.name)!;
     expect(card.automation).toEqual(bad);
     expect(syncAutomationState(c)).toBeUndefined();
     expect(sheetSources(c).problems).toEqual([expect.objectContaining({ name: card.name, message: expect.stringContaining('Invalid v2 automation') })]);
@@ -125,55 +136,98 @@ describe('live catalog loading', () => {
   });
 });
 
-describe('converted maintained content keeps v1 parity end to end (live catalogs; the v1 values are snapshotted)', () => {
-  it('builds every class and subclass at each stage with the derived values v1 produced, each source in one runtime', () => {
+describe('catalog content through built and equipped sheets', () => {
+  const build = (className: string, subclass: string, s: number, k: number) => {
+    const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
+    applyTestingBuild(v2Data, c, { className, subclass, stage: STAGES[s], level: [1, 5, 10][s], multiclasses: [],
+      ancestry: v2Data.ancestries[(k + s) % v2Data.ancestries.length].name,
+      community: v2Data.communities[(k + s) % v2Data.communities.length].name });
+    return c;
+  };
+
+  it('builds every class and subclass at each stage, each source in one runtime', () => {
+    let builds = 0;
     let v2Sources = 0;
-    const values: Record<string, string> = {};
     for (const [k, cls] of classEntries(v2Data).entries()) {
       for (const subclass of subclassesOf(v2Data, cls.name)) {
-        STAGES.forEach((stage, s) => {
-          const build = { className: cls.name, subclass, stage, level: [1, 5, 10][s], multiclasses: [],
-            ancestry: v2Data.ancestries[(k + s) % v2Data.ancestries.length].name,
-            community: v2Data.communities[(k + s) % v2Data.communities.length].name };
-          const c = Object.assign(emptyCharacter('Tester'), { testingCharacter: true as const });
-          applyTestingBuild(v2Data, c, build);
-          values[`${subclass} ${stage}`] = JSON.stringify(derived(c));
+        STAGES.forEach((_, s) => {
+          const c = build(cls.name, subclass, s, k);
+          derived(c);
           v2Sources += routedOnce(c);
+          builds++;
         });
       }
     }
-    expect(Object.keys(values).length).toBeGreaterThan(50);
-    expect(v2Sources).toBeGreaterThan(Object.keys(values).length);
-    expect(values).toMatchSnapshot();
+    expect(builds).toBeGreaterThan(0);
+    expect(v2Sources).toBeGreaterThan(builds);
   });
 
-  it('equips every armor and weapon, and carries every item and consumable, with the derived values v1 produced', () => {
-    const base = () => {
-      const c = emptyCharacter('Tester');
-      c.mancer = { done: true };
-      c.level = 4;
-      c.hp.on = 3; c.stress.on = 2; c.hope.on = 2;
-      return c;
-    };
+  it('applies a built subclass feature\'s passive modifier to the derived values', () => {
+    const foundation = testEntry('classes', 'test-class-test-path-foundation');
+    const feature = foundation.features!.find(item => passiveModify(item.automation, 'thresholds') !== 0)!;
+    const bonus = passiveModify(feature.automation, 'thresholds');
+    const c = build(foundation.parent!, foundation.name, 0, 0);
+    const row = c.features.find(item => item.name === feature.name)!;
+    expect(row.automation).toEqual(feature.automation);
+    const withFeature = derived(c);
+    delete row.automation;
+    const without = derived(c);
+    expect([withFeature.stats.major - without.stats.major, withFeature.stats.severe - without.stats.severe]).toEqual([bonus, bonus]);
+  });
+
+  const base = () => {
+    const c = emptyCharacter('Tester');
+    c.mancer = { done: true };
+    c.level = 4;
+    c.hp.on = 3; c.stress.on = 2; c.hope.on = 2;
+    return c;
+  };
+  const primary = () => converted.weapons.entries.find(entry => weaponFrom(entry).slot === 'Primary' && entry.automation === undefined)!;
+  /** A sheet equipping or carrying the entry, as the sheet's add buttons do. */
+  const equip = (category: 'armor' | 'weapons' | 'items' | 'consumables', item: CompendiumEntry) => {
+    const c = base();
+    if (category === 'armor') c.activeArmor = armorFrom(item);
+    else if (category === 'weapons') {
+      const weapon = weaponFrom(item);
+      if (weapon.slot === 'Secondary') c.activeWeapons.push(weaponFrom(primary()));
+      c.activeWeapons.push(weapon);
+    } else addToSheet(c, category, item);
+    return c;
+  };
+
+  it('equips every armor and weapon, and carries every item and consumable, each source in one runtime', () => {
     let v2Sources = 0;
-    const values: Record<string, string> = {};
+    let automated = 0;
     for (const category of ['armor', 'weapons', 'items', 'consumables'] as const) {
-      // The snapshot covers the entries shipped before the catalog files became the source of truth (v1-era-entries.json).
-      const inV1 = new Set(V1_ERA.categories[category]);
-      for (const item of converted[category].entries.filter(entry => inV1.has(entry.id))) {
-        const c = base();
-        if (category === 'armor') c.activeArmor = armorFrom(item);
-        else if (category === 'weapons') {
-          const weapon = weaponFrom(item);
-          if (weapon.slot === 'Secondary') c.activeWeapons.push(weaponFrom(converted.weapons.entries.find(other => other.id === 'broadsword')!));
-          c.activeWeapons.push(weapon);
-        } else addToSheet(c, category, item);
-        values[`${category} ${item.id}`] = JSON.stringify(derived(c));
+      for (const item of converted[category].entries) {
+        const c = equip(category, item);
+        derived(c);
         v2Sources += routedOnce(c);
+        if (isV2(item.automation)) automated++;
       }
     }
-    expect(v2Sources).toBeGreaterThan(400);
-    expect(values).toMatchSnapshot();
+    expect(automated).toBeGreaterThan(0);
+    expect(v2Sources).toBeGreaterThanOrEqual(automated);
+  });
+
+  it('derives the armor slots and thresholds from equipped armor and applies its passive modifier', () => {
+    const plain = testEntry('armor', 'test-armor');
+    const c = equip('armor', plain);
+    const stats = derived(c).stats;
+    const without = derived(base()).stats;
+    expect(stats.armorSlots).toBe(plain.armor!.score);
+    expect([stats.major - plain.armor!.major, stats.severe - plain.armor!.severe]).toEqual([c.level, c.level]);
+    expect(stats.evasion).toBe(without.evasion);
+
+    const heavy = testEntry('armor', 'test-evasion-modifier-armor');
+    expect(derived(equip('armor', heavy)).stats.evasion - without.evasion).toBe(passiveModify(heavy.automation, 'evasion'));
+  });
+
+  it('applies the passive modifier of a carried item', () => {
+    const charm = testEntry('items', 'test-evasion-modifier-charm');
+    const c = equip('items', charm);
+    expect(c.inventory.map(item => item.name)).toContain(charm.name);
+    expect(derived(c).stats.evasion - derived(base()).stats.evasion).toBe(passiveModify(charm.automation, 'evasion'));
   });
 });
 
@@ -195,7 +249,7 @@ describe('refreshing saved rows against catalog automation without rules', () =>
   });
 });
 
-describe('an authored v2 catalog source through the live loader, the v2 runtime and the host commit path', () => {
+describe('an authored v2 catalog source through the loader, the v2 runtime and the host commit path', () => {
   const v2Card = { id: 'quiet-ward', name: 'Quiet Ward', domain: 'Arcana', level: 1, cardType: 'Ability', text: 'Ward yourself.',
     automation: { rules: [
       { id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] },
@@ -234,7 +288,7 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
     expect(derivedStats(c).evasion).toBe(c.evasion + 1);
   });
 
-  it('runs the v2 action from the live sheet as one host batch', async () => {
+  it('runs the v2 action from the sheet as one host batch', async () => {
     const c = await sheet();
     installFakeDom();
     const batches: AutomationBatch[] = [];
@@ -245,10 +299,11 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
     const root = renderSheetView({ character: c, actorId: 'hero', onRoll: () => true, commitPostsReports: true,
       onCommit: hostCommit({ actors: () => ({ self: 'hero' }), notify: message => { throw new Error(message); }, transport }) }) as unknown as FakeElement;
     await settle();
-    await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')?.click();
+    await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))?.click();
     await settle();
-    const mend = root.querySelectorAll('button').find(button => button.text().startsWith('Mend'));
-    expect(mend?.text()).toBe('Mend (1 Hope)');
+    const label = sharedText('cost.withCost', { text: 'Mend', cost: trackCountText('hope', 1) });
+    const mend = root.querySelectorAll('button').find(button => button.text() === label);
+    expect(mend).toBeDefined();
     await mend!.click();
     await settle();
     expect(transport).toHaveBeenCalledOnce();
@@ -256,6 +311,6 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
     expect(batches[0]).toMatchObject({ actorId: 'hero', label: 'Mend' });
     expect(batches[0].operations.filter(operation => operation.type !== 'report')
       .map(operation => [operation.type, operation.before, operation.after])).toEqual([['spend', 3, 2]]);
-    expect(batches[0].reports?.map(report => report.lines)).toEqual([['spent 1 Hope', 'Mended.']]);
+    expect(batches[0].reports?.map(report => report.lines)).toEqual([[sharedText('report.spent', { cost: trackCountText('hope', 1) }), 'Mended.']]);
   });
 });

@@ -1,0 +1,32 @@
+{
+ "id": "test-extra-move-potion",
+ "name": "Test Extra Move Potion",
+ "rarity": "Common",
+ "text": "Drink before a rest for one more downtime move.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-drink",
+    "label": "Test Extra Move Drink",
+    "trigger": {
+     "type": "event",
+     "event": "rest.started",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Extra Move Drink"
+    }
+   }
+  ]
+ }
+}

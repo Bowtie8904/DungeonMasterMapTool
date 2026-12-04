@@ -1,0 +1,56 @@
+{
+ "id": "test-creation-class",
+ "name": "Test Creation Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class that grants at creation and ignores weapon burden.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Burden Ignorer",
+   "text": "Two-handed weapons leave no hand used.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "ignore-burden",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "ignoreWeaponBurden"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Class Grant",
+   "text": "Creation grant: one more Stress slot.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "stress": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "id": "test-refresh-tea",
+ "name": "Test Refresh Tea",
+ "rarity": "Common",
+ "text": "Drink to refresh your features as after a long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-drink",
+    "label": "Test Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "refreshUses",
+      "through": "long"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Drink",
+     "chatButton": "Test Drink",
+     "roll": "Test Drink",
+     "reportTitle": "{source} - Test Drink"
+    }
+   }
+  ]
+ }
+}

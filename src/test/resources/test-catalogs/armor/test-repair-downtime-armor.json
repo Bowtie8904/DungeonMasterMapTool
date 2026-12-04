@@ -1,0 +1,45 @@
+{
+ "id": "test-repair-downtime-armor",
+ "name": "Test Repair Downtime Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 6,
+  "severe": 13
+ },
+ "feature": {
+  "name": "Test Repair",
+  "text": "While Test Cracked is active, a downtime move repairs the armor."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-repair",
+    "label": "Test Repair",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Test Cracked\")"
+      },
+      "unavailable": "Test armor is not cracked"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Test Cracked"
+     }
+    ],
+    "texts": {
+     "button": "Test Repair",
+     "chatButton": "Test Repair",
+     "roll": "Test Repair",
+     "reportTitle": "{source} - Test Repair"
+    }
+   }
+  ]
+ }
+}

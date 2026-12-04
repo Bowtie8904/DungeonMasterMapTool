@@ -1,31 +1,40 @@
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+// A feature granting several features (the Bard's Gifted Performer and its songs): the test subclass "Test Song Class: Song Path"
+// grants three songs. A catalog refresh of an existing sheet adds the missing ones and refreshes the stale ones, without
+// duplicates or lost usage.
 import { describe, expect, it } from 'vitest';
+import { testCatalog } from '../test-support/test-catalogs';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
+import { grantedFeatures } from './feature-groups';
 import { updateCharacterAutomation } from './persist';
 
-const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
+const catalog: CompendiumFile = testCatalog('classes');
+const entries = catalog.entries.filter(e => e.id === 'test-song-class' || e.id?.startsWith('test-song-class-song-path-'));
+const performer = entries.flatMap(e => e.features ?? []).find(f => grantedFeatures(f.automation).names.length)!;
+const songs = grantedFeatures(performer.automation).names;
 
-function bard() {
-  const c = emptyCharacter('Bard');
-  c.className = 'Bard';
-  c.subclass = 'Troubadour';
-  c.features = catalog.entries.filter(e => e.id === 'bard' || e.id?.startsWith('bard-troubadour'))
-    .flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), text: f.text ?? '',
-      source: e.kind === 'class' ? 'Class feature - Bard' : `Subclass ${e.stage} - Troubadour` })));
+function singer() {
+  const c = emptyCharacter('Singer');
+  c.className = 'Test Song Class';
+  c.subclass = 'Song Path';
+  c.features = entries.flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), text: f.text ?? '',
+    source: e.kind === 'class' ? 'Class feature - Test Song Class' : `Subclass ${e.stage} - Song Path` })));
   return c;
 }
 
-describe('Bard automation', () => {
-  it('refreshes existing Gifted Performer sheets with the split songs without duplicate features or lost usage', () => {
-    const c = bard();
-    c.features = c.features.filter(f => !['Epic Song', 'Heartbreaking Song'].includes(f.name));
-    c.features.find(f => f.name === 'Relaxing Song')!.text = 'Old combined songs';
-    c.usage['feat:Relaxing Song'] = { used: 1, per: 'longRest' };
+describe('granted features on a catalog refresh', () => {
+  it('adds the missing granted features and refreshes the stale ones without duplicates or lost usage', () => {
+    expect(songs).toHaveLength(3);
+    const [first, ...missing] = songs;
+    const c = singer();
+    c.features = c.features.filter(f => !missing.includes(f.name));
+    c.features.find(f => f.name === first)!.text = 'Old combined songs';
+    c.usage[`feat:${first}`] = { used: 1, per: 'longRest' };
     updateCharacterAutomation(c, [catalog]);
     updateCharacterAutomation(c, [catalog]);
-    expect(c.features.filter(f => ['Relaxing Song', 'Epic Song', 'Heartbreaking Song'].includes(f.name))).toHaveLength(3);
-    expect(c.features.find(f => f.name === 'Relaxing Song')!.text).not.toContain('Old combined');
-    expect(c.usage['feat:Relaxing Song'].used).toBe(1);
+    expect(c.features.filter(f => songs.includes(f.name)).map(f => f.name).sort()).toEqual([...songs].sort());
+    const declared = entries.flatMap(e => e.features ?? []).find(f => f.name === first)!;
+    expect(c.features.find(f => f.name === first)!.text).toBe(declared.text);
+    expect(c.usage[`feat:${first}`].used).toBe(1);
   });
 });

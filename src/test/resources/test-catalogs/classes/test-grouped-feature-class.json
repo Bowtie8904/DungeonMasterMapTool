@@ -1,0 +1,109 @@
+{
+ "id": "test-grouped-feature-class",
+ "name": "Test Grouped Feature Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "A fictional class whose feature groups the features it grants.",
+ "startingHp": 5,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Feature Family",
+   "text": "Grants the three family songs, shown under this feature.",
+   "type": "class",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Test Family Song One",
+      "Test Family Song Two",
+      "Test Family Song Three"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Test Family Song One",
+   "text": "Test Family Song One: a granted feature.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Family Song One",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Family Song One",
+       "chatButton": "Test Family Song One",
+       "roll": "Test Family Song One",
+       "reportTitle": "{source} - Test Family Song One"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Family Song Two",
+   "text": "Test Family Song Two: a granted feature.",
+   "type": "class"
+  },
+  {
+   "name": "Test Family Song Three",
+   "text": "Test Family Song Three: a granted feature.",
+   "type": "class"
+  },
+  {
+   "name": "Test Ungrouped Grant",
+   "text": "Grants a feature shown on its own.",
+   "type": "class",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Test Granted Alone"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Test Granted Alone",
+   "text": "A granted feature that is not grouped.",
+   "type": "class"
+  }
+ ]
+}

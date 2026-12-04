@@ -1,0 +1,65 @@
+{
+ "id": "test-second-class-second-path-foundation",
+ "name": "Test Second Class: Second Path",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Sage"
+ ],
+ "text": "A fictional subclass of the second class.",
+ "parent": "Test Second Class",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Test Second Foundation Feature",
+   "text": "Once per long rest, clear 1 Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Second Foundation Feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Second Foundation Feature",
+       "chatButton": "Test Second Foundation Feature",
+       "roll": "Test Second Foundation Feature",
+       "reportTitle": "{source} - Test Second Foundation Feature"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

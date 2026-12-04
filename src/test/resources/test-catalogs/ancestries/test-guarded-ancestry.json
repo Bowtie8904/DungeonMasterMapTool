@@ -1,0 +1,48 @@
+{
+ "id": "test-guarded-ancestry",
+ "name": "Test Guarded Ancestry",
+ "text": "A fictional ancestry whose features change derived values.",
+ "features": [
+  {
+   "name": "Test Hard Shell",
+   "text": "+1 to damage thresholds.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Nimble Guard",
+   "text": "Creation grant: +1 Evasion.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "evasion": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

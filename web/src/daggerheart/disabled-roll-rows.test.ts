@@ -10,6 +10,8 @@ import type { Automation, Rule } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
+import { sharedText } from './text-catalog';
+import { notEnoughTrackText } from './texts';
 import { postedRoll } from './sheet/posted-roll';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import FIXTURES from '../test-support/fixtures/daggerheart/disabled-roll-rows.json';
@@ -83,7 +85,7 @@ const SCENARIOS: Scenario[] = [
     states: [{ label: 'any sheet', apply: () => undefined, blocked: null }] },
   { name: 'the amount blocker outranks an unpayable cost',
     states: [{ label: 'no Hope and full Stress', apply: c => { c.hope.on = 0; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough Hope' },
-      { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free Stress' }] },
+      { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: notEnoughTrackText('stress') }] },
 ];
 
 function sheet(automation: Automation, apply: (c: Sheet) => void): Sheet {
@@ -118,7 +120,7 @@ describe('disabled roll option rows', () => {
           await box.toggle(true);
           await settle();
           vi.spyOn(Math, 'random').mockReturnValue(0);
-          await dialog.buttons('Roll to chat')[0].click();
+          await dialog.buttons(sharedText('rollDialog.go'))[0].click();
           await settle();
           vi.restoreAllMocks();
           transcript.request = ui.rolls[0] && { expression: ui.rolls[0].expression,
@@ -141,7 +143,7 @@ describe('disabled roll option rows', () => {
       const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
       const box = dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!;
       expect([box.disabled, box.checked]).toEqual([true, false]);
-      expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+      expect(dialog.buttons(sharedText('rollDialog.go'))[0].disabled).toBe(false);
     }
   });
 

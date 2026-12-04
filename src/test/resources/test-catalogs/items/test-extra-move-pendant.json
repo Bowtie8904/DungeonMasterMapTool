@@ -1,0 +1,22 @@
+{
+ "id": "test-extra-move-pendant",
+ "name": "Test Extra Move Pendant",
+ "rarity": "Uncommon",
+ "text": "You get one more downtime move in every rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-config",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     }
+    ]
+   }
+  ]
+ }
+}

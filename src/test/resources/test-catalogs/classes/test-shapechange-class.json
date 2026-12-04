@@ -1,0 +1,333 @@
+{
+ "id": "test-shapechange-class",
+ "name": "Test Shapechange Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "A fictional class with a transformation family (the forms of one group).",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Shapechange",
+   "text": "Mark a Stress to take a form of your tier or lower.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "forms",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Swift Form",
+        "tier": 1,
+        "examples": "Test small creatures",
+        "trait": "Agility",
+        "bonus": 1,
+        "evasion": 2,
+        "damage": "d4",
+        "advantages": [
+         "leap",
+         "locate",
+         "sneak"
+        ],
+        "features": [
+         {
+          "name": "Test Swift Step",
+          "text": "A form feature without automation."
+         },
+         {
+          "name": "Test Frail Frame",
+          "text": "Major or greater damage ends the form.",
+          "ends": [
+           {
+            "event": "damage.after",
+            "when": {
+             "expr": "event.damage.amount > 0 && event.damage.severity >= 2"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Hunter Form",
+        "tier": 1,
+        "examples": "Test hunters",
+        "trait": "Strength",
+        "bonus": 2,
+        "evasion": 1,
+        "damage": "d6+1",
+        "advantages": [
+         "attack",
+         "sprint",
+         "track"
+        ],
+        "features": [
+         {
+          "name": "Test Pack Tactics",
+          "text": "A form feature without automation."
+         },
+         {
+          "name": "Test Hobbling Bite",
+          "text": "A second form feature without automation."
+         }
+        ]
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Winged Form",
+        "tier": 2,
+        "examples": "Test fliers",
+        "trait": "Finesse",
+        "bonus": 1,
+        "evasion": 3,
+        "damage": "d4+2",
+        "advantages": [
+         "deceive",
+         "locate",
+         "scare"
+        ],
+        "features": [
+         {
+          "name": "Test Aerial Survey",
+          "text": "Once per rest, ask the GM about the scene below.",
+          "automation": {
+           "rules": [
+            {
+             "id": "limits",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "counter",
+               "id": "action-question",
+               "max": 1,
+               "per": "rest"
+              }
+             ]
+            },
+            {
+             "id": "action-question",
+             "label": "Test Aerial Survey: ask",
+             "trigger": {
+              "type": "action"
+             },
+             "steps": [
+              {
+               "type": "use",
+               "counter": "action-question"
+              },
+              {
+               "type": "let",
+               "as": "reportAmount",
+               "value": 0
+              },
+              {
+               "type": "report",
+               "text": "Test survey report.",
+               "values": {
+                "amount": {
+                 "expr": "max(0, results.reportAmount)"
+                }
+               }
+              }
+             ],
+             "texts": {
+              "button": "Test Survey",
+              "chatButton": "Test Aerial Survey: ask",
+              "roll": "Test Aerial Survey: ask",
+              "reportTitle": "Test Aerial Survey: ask"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "name": "Test Light Frame",
+          "text": "-2 to damage thresholds.",
+          "automation": {
+           "rules": [
+            {
+             "id": "modifiers-0",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "modify",
+               "stat": "thresholds",
+               "value": -2
+              }
+             ]
+            }
+           ]
+          }
+         }
+        ]
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Great Form",
+        "tier": 3,
+        "examples": "Test giants",
+        "trait": "Strength",
+        "bonus": 2,
+        "evasion": 2,
+        "damage": "d10+4",
+        "advantages": [
+         "attack",
+         "scare",
+         "sprint"
+        ],
+        "features": [
+         {
+          "name": "Test Great Bulk",
+          "text": "A form feature without automation."
+         }
+        ]
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Evolved Form",
+        "tier": 3,
+        "evolved": {
+         "maxTier": 1,
+         "damage": 6,
+         "trait": 1,
+         "evasion": 2
+        }
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Hybrid Form",
+        "tier": 3,
+        "examples": "Test chimeras",
+        "trait": "Strength",
+        "bonus": 2,
+        "evasion": 3,
+        "damage": "d10+8",
+        "hybrid": {
+         "count": 2,
+         "maxTier": 2,
+         "advantages": 4,
+         "features": 2,
+         "stress": 1
+        }
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Greater Evolved Form",
+        "tier": 4,
+        "evolved": {
+         "maxTier": 2,
+         "damage": 9,
+         "trait": 2,
+         "evasion": 3,
+         "increaseDie": true
+        }
+       },
+       {
+        "type": "form",
+        "group": "test-shape",
+        "name": "Test Greater Hybrid Form",
+        "tier": 4,
+        "examples": "Test greater chimeras",
+        "trait": "Strength",
+        "bonus": 3,
+        "evasion": 2,
+        "damage": "d12+10",
+        "hybrid": {
+         "count": 3,
+         "maxTier": 3,
+         "advantages": 5,
+         "features": 3,
+         "stress": 2
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Shape",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "transform",
+        "group": "test-shape",
+        "label": "Test Shape",
+        "stress": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Shape",
+       "chatButton": "Test Shape",
+       "roll": "Test Shape",
+       "reportTitle": "Test Shapechange Class - Test Shape"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Evolution",
+   "text": "Spend 3 Hope to take a form and raise a trait.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Evolution",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "transform",
+        "group": "test-shape",
+        "label": "Test Shape",
+        "evolution": true
+       }
+      ],
+      "texts": {
+       "button": "Test Evolution",
+       "chatButton": "Test Evolution",
+       "roll": "Test Evolution",
+       "reportTitle": "Test Shapechange Class - Test Evolution"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

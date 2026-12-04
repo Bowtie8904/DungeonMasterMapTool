@@ -1,0 +1,20 @@
+{
+ "id": "test-companion-class-plain-path-foundation",
+ "name": "Test Companion Class: Plain Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass without a companion.",
+ "parent": "Test Companion Class",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Test Plain Path Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

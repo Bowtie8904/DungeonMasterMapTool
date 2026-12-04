@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pips } from './view';
+import { sharedText } from './text-catalog';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -26,7 +27,7 @@ describe('permanent pips', () => {
     for (const permanent of box.children.slice(0, 2)) {
       expect(permanent.disabled).toBe(true);
       expect(permanent.className).toContain('permanent-hp');
-      expect(permanent.title).toContain('cannot be healed');
+      expect(permanent.title).toBe(sharedText('sheet.pips.permanentHp'));
       permanent.listeners.get('click')!();
       expect(track.on).toBe(6);
     }

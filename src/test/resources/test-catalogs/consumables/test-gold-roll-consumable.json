@@ -1,0 +1,63 @@
+{
+ "id": "test-gold-roll-consumable",
+ "name": "Test Gold Roll Consumable",
+ "text": "Spend handfuls of gold (10 each) and roll a d20 of magic damage per handful.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Test Gold Throw",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Handfuls of gold to spend",
+      "min": 1,
+      "max": {
+       "expr": "floor(actor.tracks.gold.current / 10)"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough gold",
+      "submit": "Test Spend Gold"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Test Gold Throw",
+      "count": {
+       "expr": "results.amount"
+      },
+      "sides": 20,
+      "spent": "handfuls of gold",
+      "spentOne": "handful of gold",
+      "damage": "magic"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "gold"
+      },
+      "amount": {
+       "expr": "results.amount * 10"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Gold Throw",
+     "chatButton": "Test Gold Throw",
+     "roll": "Test Gold Throw",
+     "reportTitle": "{source} - Test Gold Throw"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

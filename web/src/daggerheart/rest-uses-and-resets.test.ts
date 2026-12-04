@@ -1,9 +1,8 @@
-// Resets and rest-coupled state. Spells with an automatic rest use (Disintegration Wave, Sensory Projection, the Book of Homet's
-// Pass Through, Teleport and Runic Lock of the Book of Vagras) spend their rest use by themselves on the card's own Spellcast roll
-// (a `rest-use` rule) and block the prose Spellcast button while no use is left. The period resets are covered in
+// Resets and rest-coupled state. Spells with an automatic rest use (test catalog spells and a grimoire's spells modelled on the
+// mechanism) spend their rest use by themselves on the card's own Spellcast roll (a `rest-use` rule) and block the prose Spellcast button while no use is left. The period resets are covered in
 // rest-resets.test.ts and, at the host's new session, in OnlineSessionServerTest (the shared period-reset fixture).
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { sheetContext, sheetSources, spellcastCounterSpent } from './automation/dispatch';
 import { runRule, type Interactions } from '../automation/runtime';
 import type { Automation as V2Automation, Rule } from '../automation/schema';
@@ -17,11 +16,7 @@ import { CANCELLED } from '../automation/runtime';
 
 
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: unknown; spells?: Array<{ name: string; automation?: unknown }> };
-function entry(id: string): Entry {
-  const found = (liveCatalog<{ entries: Entry[] }>('domain-cards').entries).find(item => item.id === id);
-  if (!found) throw new Error(`Missing ${id}`);
-  return found;
-}
+const entry = (id: string): Entry => testEntry<Entry>('domain-cards', id);
 const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
 
 let nextId = 1;
@@ -68,10 +63,12 @@ async function runRestUse(automation: unknown, name: string, m: RollMessage): Pr
 }
 
 describe('automatic rest use of Spellcast spells', () => {
-  for (const [id, name, difficulty, onAttempt] of [['disintegration-wave', 'Disintegration Wave', 18, false], ['sensory-projection', 'Sensory Projection', 15, true]] as const)
-    it(`${name}: the rule spends the use on exactly the successful (or attempted) Spellcast rolls of the card`, async () => {
+  for (const [id, onAttempt] of [['test-rest-use-spell', false], ['test-attempt-rest-use-spell', true]] as const)
+    it(`${id}: the rule spends the use on exactly the ${onAttempt ? 'attempted' : 'successful'} Spellcast rolls of the card`, async () => {
       const card = entry(id);
+      const name = card.name;
       const automation = card.automation as V2Automation;
+      const difficulty = (automation.presentation as { spellcastDifficulty: number }).spellcastDifficulty;
       expect(rule(automation, 'rest-use').trigger).toEqual({ type: 'roll', phase: 'after', on: `source:card:${name}`, activation: 'automatic', audience: 'self', scope: 'any' });
       expect(automation.presentation).toMatchObject({ spellcastDifficulty: difficulty, spellcastCounter: 'source' });
       const tag = `card:${name},spellcast,action,trait:Instinct`;
@@ -84,10 +81,10 @@ describe('automatic rest use of Spellcast spells', () => {
     });
 
   it('blocks the prose Spellcast button while the counter has no use left, and a rest refreshes it', async () => {
-    const card = entry('disintegration-wave');
+    const card = entry('test-rest-use-spell');
     const c = sheetWith(card);
     expect(spellcastCounterSpent(c, card.automation as object)).toBe(false);
-    const { c: spent } = await runRestUse(card.automation, 'Disintegration Wave', message([9, 4], 25, 'card:Disintegration Wave,spellcast,action,trait:Instinct'));
+    const { c: spent } = await runRestUse(card.automation, card.name, message([9, 4], 25, `card:${card.name},spellcast,action,trait:Instinct`));
     expect(spellcastCounterSpent(spent, spent.loadout[0].automation as object)).toBe(true);
     // Once per long rest: a short rest leaves it spent, a long rest refreshes it (the counter's own period).
     applyRest(spent, 'short');
@@ -97,9 +94,9 @@ describe('automatic rest use of Spellcast spells', () => {
   });
 
   it('triggers a grimoire spell by the spell\'s own roll tag', () => {
-    const book = entry('book-of-homet');
-    const spell = book.spells!.find(item => item.name === 'Pass Through')!;
-    expect(rule(spell.automation, 'rest-use').trigger).toMatchObject({ on: 'source:card:Pass Through' });
+    const book = entry('test-rest-use-grimoire');
+    expect(book.spells).toHaveLength(2);
+    for (const spell of book.spells!) expect(rule(spell.automation, 'rest-use').trigger).toMatchObject({ on: `source:card:${spell.name}` });
   });
 });
 
@@ -120,13 +117,11 @@ describe('group room at a period reset', () => {
 
 describe('the blocked Spellcast button of a grimoire spell', () => {
   it('finds the spell\'s own counter in a card of the loadout, and only the spell that spent its use is blocked', () => {
-    const book = entry('book-of-homet');
+    const book = entry('test-rest-use-grimoire');
     const c = sheetWith(book);
-    const spells = c.loadout[0].spells!;
-    const pass = spells.find(item => item.name === 'Pass Through')!;
-    const gate = spells.find(item => item.name === 'Plane Gate')!;
+    const [pass, gate] = c.loadout[0].spells!;
     expect(spellcastCounterSpent(c, pass.automation as object)).toBe(false);
-    const source = sheetSources(c).sources.find(item => item.name === 'Pass Through')!;
+    const source = sheetSources(c).sources.find(item => item.name === pass.name)!;
     expect(source).toBeDefined();
     const state = c.automationState ??= { version: AUTOMATION_STATE_VERSION, sources: {} };
     const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };

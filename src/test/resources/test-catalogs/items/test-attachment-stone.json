@@ -1,0 +1,64 @@
+{
+ "id": "test-attachment-stone",
+ "name": "Test Attachment Stone",
+ "text": "Attach to armor without a feature; the armor gains Test Sturdy: before you mark your last Armor Slot, roll a d6; on a 6, reduce the severity by one threshold without marking it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "armor",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Test Sturdy",
+       "text": "Before you mark your last Armor Slot, roll a d6; on a 6, reduce the severity by one threshold without marking it."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "mitigation-sturdy",
+         "label": "Test Sturdy",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "automatic"
+         },
+         "steps": [
+          {
+           "type": "damageGate",
+           "gate": "lastArmor"
+          },
+          {
+           "type": "damageDice",
+           "dice": {
+            "count": 1,
+            "sides": 6
+           },
+           "success": 6
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "saveArmor",
+           "amount": 1
+          }
+         ],
+         "texts": {
+          "name": "Test Attachment Stone",
+          "option": "Test Sturdy: on a 6 on a d6, reduce severity by one threshold"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

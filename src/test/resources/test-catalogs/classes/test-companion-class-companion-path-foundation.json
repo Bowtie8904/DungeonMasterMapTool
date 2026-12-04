@@ -1,0 +1,112 @@
+{
+ "id": "test-companion-class-companion-path-foundation",
+ "name": "Test Companion Class: Companion Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass with an animal companion.",
+ "parent": "Test Companion Class",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Animal Companion",
+   "text": "You have an animal companion that trains as you level up.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "companion",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "companion",
+        "evasion": 10,
+        "stress": 3,
+        "maxStress": 6,
+        "damage": "d6",
+        "range": "Melee",
+        "dice": [
+         "d6",
+         "d8",
+         "d10",
+         "d12"
+        ],
+        "ranges": [
+         "Melee",
+         "Very Close",
+         "Close",
+         "Far",
+         "Very Far"
+        ],
+        "options": [
+         {
+          "id": "sharp-mind",
+          "name": "Test Sharp Mind",
+          "text": "Increase one companion Experience by +1.",
+          "max": 3,
+          "choose": "experience"
+         },
+         {
+          "id": "extra-hope",
+          "name": "Test Extra Hope",
+          "text": "One more owner Hope slot.",
+          "max": 1,
+          "stat": "hope",
+          "value": 1
+         },
+         {
+          "id": "armored",
+          "name": "Test Armored",
+          "text": "Mark an owner Armor Slot instead of companion Stress.",
+          "max": 1,
+          "armored": true
+         },
+         {
+          "id": "fierce",
+          "name": "Test Fierce",
+          "text": "Increase the damage die or range by one step.",
+          "max": 3,
+          "choose": "attack"
+         },
+         {
+          "id": "sturdy",
+          "name": "Test Sturdy",
+          "text": "One more companion Stress slot.",
+          "max": 3,
+          "stat": "stress",
+          "value": 1
+         },
+         {
+          "id": "rescue-bond",
+          "name": "Test Rescue Bond",
+          "text": "On your last HP, roll a d6 per free companion Stress; any 6 clears it.",
+          "max": 1,
+          "rescue": true
+         },
+         {
+          "id": "alert",
+          "name": "Test Alert",
+          "text": "Companion Evasion +2.",
+          "max": 3,
+          "stat": "evasion",
+          "value": 2
+         }
+        ],
+        "texts": {
+         "weaponFeature": "Test Animal Companion",
+         "weaponText": "Test companion attack text.",
+         "command": "Test companion command text."
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

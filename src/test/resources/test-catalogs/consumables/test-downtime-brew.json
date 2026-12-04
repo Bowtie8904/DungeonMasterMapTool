@@ -1,0 +1,41 @@
+{
+ "id": "test-downtime-brew",
+ "name": "Test Downtime Brew",
+ "rarity": "Common",
+ "text": "As a downtime move, brew it for an effect until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-brew",
+    "label": "Test Brew",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Brew Effect",
+       "name": "Test Brew Effect",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Brew",
+     "chatButton": "Test Brew",
+     "roll": "Test Brew",
+     "reportTitle": "{source} - Test Brew"
+    }
+   }
+  ]
+ }
+}

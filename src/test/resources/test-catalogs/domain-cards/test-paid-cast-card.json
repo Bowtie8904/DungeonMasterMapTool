@@ -1,0 +1,62 @@
+{
+ "id": "test-paid-cast-card",
+ "name": "Test Paid Cast Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 2,
+ "text": "Once per rest, spend a Hope and make a Spellcast Roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Paid Cast",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Paid Cast",
+     "chatButton": "Test Paid Cast",
+     "roll": "Test Paid Cast",
+     "reportTitle": "Test Paid Cast"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

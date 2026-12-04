@@ -1,0 +1,32 @@
+{
+ "id": "test-source-placeholder-button",
+ "name": "Test Source Placeholder Button",
+ "rarity": "Common",
+ "text": "An item whose action texts name it through the {source} placeholder.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Placeholder Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "{source}",
+     "chatButton": "{source}",
+     "roll": "{source}",
+     "reportTitle": "{source} - used"
+    }
+   }
+  ]
+ }
+}

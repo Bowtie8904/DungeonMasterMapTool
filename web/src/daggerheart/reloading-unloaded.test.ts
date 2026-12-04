@@ -13,6 +13,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, weaponAttackBlocker, type ActiveEffect } from './engine';
 import { renderSheetView, SheetBus } from './view';
+import { sharedPlural, sharedText } from './text-catalog';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/unloaded-effect.json', import.meta.url));
 const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as { effect: ActiveEffect; request?: unknown };
@@ -34,7 +35,7 @@ describe('the Unloaded effect of a reloading weapon', () => {
   it('is a valid v2 instance that blocks the weapon\'s attack', () => {
     const c = gunner();
     expect(sheetSources(c).problems).toEqual([]);
-    expect(weaponAttackBlocker(c, c.activeWeapons[0])).toMatch(/Blunderbuss is unloaded/);
+    expect(weaponAttackBlocker(c, c.activeWeapons[0])).toBe(sharedText('blocked.unloaded', { weapon: 'Blunderbuss' }));
   });
 
   it('offers Reload beside the weapon\'s attack; it marks a Stress and ends the effect', async () => {
@@ -45,12 +46,12 @@ describe('the Unloaded effect of a reloading weapon', () => {
     const root = renderSheetView({ character: c, bus: new SheetBus(), actorId: 'gunner', onRoll: () => true, onLog: text => { logs.push(text); },
       onCommit: async request => { commits.push(request); return true; }, commitPostsReports: true }) as unknown as FakeElement;
     await settle();
-    await root.buttons('Equipment')[0].click();
+    await root.buttons(sharedText('sheet.tab.equipment'))[0].click();
     await settle();
     const slot = root.querySelectorAll('div.slot').find(node => node.text().includes('Blunderbuss'))!;
-    expect(slot.buttons().find(button => button.text().startsWith('Attack '))!.disabled).toBe(true);
-    const reload = slot.buttons().find(button => button.text().startsWith('Reload'))!;
-    expect(reload.text()).toContain('1 Stress');
+    expect(slot.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.disabled).toBe(true);
+    const reload = slot.buttons().find(button => button.text().includes('Reload'))!;
+    expect(reload.text()).toContain(sharedText('cost.part', { amount: 1, resource: sharedPlural('track.stress', 1) }));
     await reload.click();
     await settle();
     expect(logs.filter(line => /not|could/i.test(line))).toEqual([]);

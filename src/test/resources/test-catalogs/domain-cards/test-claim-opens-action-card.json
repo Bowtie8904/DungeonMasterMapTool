@@ -10,7 +10,7 @@
   "rules": [
    {
     "id": "action-launch",
-    "label": "Test Claim Opens Action (invite)",
+    "label": "Invite an Ally",
     "trigger": {
      "type": "action"
     },
@@ -24,8 +24,8 @@
      }
     ],
     "texts": {
-     "button": "Test Claim Opens Action (invite)",
-     "chatButton": "Test Claim Opens Action (invite)",
+     "button": "Invite an Ally",
+     "chatButton": "Invite an Ally",
      "roll": "Test Claim Opens Action (invite)",
      "reportTitle": "Test Claim Opens Action (invite)"
     },

@@ -1,0 +1,110 @@
+{
+ "id": "test-hope-locket",
+ "name": "Test Hope Locket",
+ "rarity": "Rare",
+ "text": "In a long rest with 6 Hope, spend 1 Hope to charge it; at 0 Hope, use it to gain 1 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test_locket",
+      "label": "Test Charged",
+      "initial": 0,
+      "pool": "test_locket",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Locket Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Test requires zero Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test_locket"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Locket Use",
+     "chatButton": "Test Locket Use",
+     "roll": "Test Locket Use",
+     "reportTitle": "{source} - Test Locket Use"
+    }
+   },
+   {
+    "id": "rest-imbue",
+    "label": "Test Locket Charge",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.rest.start.hope >= 6"
+      },
+      "then": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "test_locket"
+        },
+        "amount": 1
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Test locket skipped."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Locket Charge"
+    }
+   }
+  ]
+ }
+}

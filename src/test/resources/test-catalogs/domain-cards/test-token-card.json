@@ -1,0 +1,52 @@
+{
+ "id": "test-token-card",
+ "name": "Test Token Card",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Gain a token on this card; spend tokens to add a d6 each to damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-card-tokens",
+      "label": "Test Card Tokens",
+      "initial": 0,
+      "pool": "test-card-tokens",
+      "max": 5
+     }
+    ]
+   },
+   {
+    "id": "action-gain",
+    "label": "Gain a token",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-card-tokens"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gain a token",
+     "chatButton": "Gain a token",
+     "roll": "Gain a token",
+     "reportTitle": "{source} - Gain a token"
+    }
+   }
+  ]
+ }
+}

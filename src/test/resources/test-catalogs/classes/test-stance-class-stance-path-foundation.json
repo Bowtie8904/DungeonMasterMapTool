@@ -1,0 +1,648 @@
+{
+ "id": "test-stance-class-stance-path-foundation",
+ "name": "Test Stance Class: Stance Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass declaring martial stances.",
+ "parent": "Test Stance Class",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Test Stance Fighter",
+   "text": "Choose two tier-1 stances; learn one more each level; spend a Focus to shift into a known stance.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "focus",
+        "pool": "focus",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "stances",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "knownStances",
+        "valueType": {
+         "array": "string",
+         "maxItems": 1000
+        },
+        "initial": []
+       }
+      ]
+     },
+     {
+      "id": "action-shift",
+      "label": "Test shift stance",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "focus"
+        },
+        "amount": 1
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "(contains(state.knownStances, \"Steady\") && actor.tier >= 1) || (contains(state.knownStances, \"Lucky\") && actor.tier >= 1) || (contains(state.knownStances, \"Swift\") && actor.tier >= 1) || (contains(state.knownStances, \"Sure\") && actor.tier >= 1) || (contains(state.knownStances, \"Bold\") && actor.tier >= 2) || (contains(state.knownStances, \"Firm\") && actor.tier >= 2) || (contains(state.knownStances, \"Grim\") && actor.tier >= 3) || (contains(state.knownStances, \"Keen\") && actor.tier >= 4)"
+        },
+        "unavailable": "Test: choose a known stance."
+       },
+       {
+        "type": "choose",
+        "prompt": "Test shift into a known stance",
+        "options": [
+         {
+          "id": "Steady",
+          "label": "Steady",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Steady\") && actor.tier >= 1"
+          }
+         },
+         {
+          "id": "Lucky",
+          "label": "Lucky",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Lucky\") && actor.tier >= 1"
+          }
+         },
+         {
+          "id": "Swift",
+          "label": "Swift",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Swift\") && actor.tier >= 1"
+          }
+         },
+         {
+          "id": "Sure",
+          "label": "Sure",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Sure\") && actor.tier >= 1"
+          }
+         },
+         {
+          "id": "Bold",
+          "label": "Bold",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Bold\") && actor.tier >= 2"
+          }
+         },
+         {
+          "id": "Firm",
+          "label": "Firm",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Firm\") && actor.tier >= 2"
+          }
+         },
+         {
+          "id": "Grim",
+          "label": "Grim",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Grim\") && actor.tier >= 3"
+          }
+         },
+         {
+          "id": "Keen",
+          "label": "Keen",
+          "condition": {
+           "expr": "contains(state.knownStances, \"Keen\") && actor.tier >= 4"
+          }
+         }
+        ],
+        "min": 1,
+        "max": 1,
+        "as": "stance"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Steady\")"
+        },
+        "then": [
+         {
+          "type": "choose",
+          "prompt": "Test damage bonus trait",
+          "options": [
+           {
+            "id": "Agility",
+            "label": "Agility"
+           },
+           {
+            "id": "Strength",
+            "label": "Strength"
+           }
+          ],
+          "min": 1,
+          "max": 1,
+          "as": "trait"
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Agility\")"
+          },
+          "then": [
+           {
+            "type": "setMode",
+            "group": "stance",
+            "mode": "Steady",
+            "effect": {
+             "key": "Steady",
+             "name": "Steady",
+             "kind": "buff",
+             "duration": "scene",
+             "stacking": "replaceKey",
+             "text": "Test stance: a damage bonus equal to a chosen trait.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "actor.stats.traits.Agility"
+                  }
+                 }
+                ],
+                "texts": {
+                 "applied": "Steady"
+                }
+               }
+              ]
+             },
+             "ends": [
+              {
+               "event": "damage.after",
+               "when": {
+                "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "type": "report",
+            "text": "Test shifted into Steady (Agility)"
+           }
+          ]
+         },
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.trait, \"Strength\")"
+          },
+          "then": [
+           {
+            "type": "setMode",
+            "group": "stance",
+            "mode": "Steady",
+            "effect": {
+             "key": "Steady",
+             "name": "Steady",
+             "kind": "buff",
+             "duration": "scene",
+             "stacking": "replaceKey",
+             "text": "Test stance: a damage bonus equal to a chosen trait.",
+             "automation": {
+              "rules": [
+               {
+                "id": "modifiers-0",
+                "trigger": {
+                 "type": "roll",
+                 "phase": "before",
+                 "on": "damage",
+                 "activation": "automatic",
+                 "scope": "any"
+                },
+                "steps": [
+                 {
+                  "type": "rollModifier",
+                  "value": {
+                   "expr": "actor.stats.traits.Strength"
+                  }
+                 }
+                ],
+                "texts": {
+                 "applied": "Steady"
+                }
+               }
+              ]
+             },
+             "ends": [
+              {
+               "event": "damage.after",
+               "when": {
+                "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+               }
+              }
+             ]
+            }
+           },
+           {
+            "type": "report",
+            "text": "Test shifted into Steady (Strength)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Lucky\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Lucky",
+          "effect": {
+           "key": "Lucky",
+           "name": "Lucky",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: on an attack, roll a d4; on a 4 gain a Focus.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Lucky"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Swift\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Swift",
+          "effect": {
+           "key": "Swift",
+           "name": "Swift",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: one more target.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Swift"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Sure\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Sure",
+          "effect": {
+           "key": "Sure",
+           "name": "Sure",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: +1 Proficiency.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "proficiency",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           },
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Sure"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Bold\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Bold",
+          "effect": {
+           "key": "Bold",
+           "name": "Bold",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: -1 Evasion.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": -1
+               }
+              ]
+             }
+            ]
+           },
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Bold"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Firm\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Firm",
+          "effect": {
+           "key": "Firm",
+           "name": "Firm",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: +2 to damage thresholds.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "thresholds",
+                "value": 2
+               }
+              ]
+             }
+            ]
+           },
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Firm"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Grim\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Grim",
+          "effect": {
+           "key": "Grim",
+           "name": "Grim",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: the target marks a Stress.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Grim"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.stance, \"Keen\")"
+        },
+        "then": [
+         {
+          "type": "setMode",
+          "group": "stance",
+          "mode": "Keen",
+          "effect": {
+           "key": "Keen",
+           "name": "Keen",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "Test stance: treat a 1 as the highest value.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "when": {
+              "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "report",
+          "text": "Test shifted into Keen"
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test shift stance",
+       "chatButton": "Test shift stance",
+       "roll": "Test shift stance",
+       "reportTitle": "Stance Path - Test shift stance"
+      }
+     },
+     {
+      "id": "trigger-lucky",
+      "label": "Test Lucky: successful attack",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        },
+        "as": "check_lucky"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.check_lucky.total == 4"
+        },
+        "then": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "resource": "focus"
+          },
+          "amount": 1
+         }
+        ],
+        "else": [
+         {
+          "type": "report",
+          "text": "Test: no Focus gained.",
+          "values": {}
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "chatButton": "Test Lucky: successful attack",
+       "reportTitle": "Stance Path - Test Lucky"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Lucky\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Focus",
+   "text": "You have a Focus resource (at most 6).",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "focus",
+        "label": "Test Focus",
+        "initial": 0,
+        "pool": "focus",
+        "max": 6
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

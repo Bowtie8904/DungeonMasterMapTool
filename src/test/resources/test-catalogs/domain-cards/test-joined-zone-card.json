@@ -1,0 +1,111 @@
+{
+ "id": "test-joined-zone-card",
+ "name": "Test Joined Zone Card",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "Raise a zone with a shared Ward value; allies join it and share the caster's value, shown as a die that shrinks with each use.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-ward",
+      "label": "Test Ward",
+      "initial": 0,
+      "pool": "test-ward",
+      "max": 4,
+      "display": {
+       "expr": "(5 - resources[\"test-ward\"]) * min(resources[\"test-ward\"], 1)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-raise",
+    "label": "Raise the zone",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-ward"
+      },
+      "operation": "set",
+      "amount": 4
+     }
+    ],
+    "invite": {
+     "rules": [
+      "action-raise-claim-join"
+     ],
+     "allowSourceOwner": true
+    },
+    "texts": {
+     "button": "Raise the zone",
+     "chatButton": "Raise the zone",
+     "roll": "Raise the zone",
+     "reportTitle": "{source} - Raise the zone"
+    }
+   },
+   {
+    "id": "action-raise-claim-join",
+    "label": "Join the zone",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Joined Zone",
+       "name": "Test Joined Zone",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Shares the caster's Ward value.",
+       "while": {
+        "expr": "resources[\"test-ward\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "test-ward",
+            "pool": "test-ward",
+            "access": "write",
+            "actor": "source",
+            "label": "Test Ward",
+            "display": {
+             "expr": "(5 - resources[\"test-ward\"]) * min(resources[\"test-ward\"], 1)"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Join the zone",
+     "reportTitle": "Join the zone"
+    }
+   }
+  ]
+ }
+}

@@ -9,13 +9,15 @@ import { COMMIT_UNAVAILABLE } from './automation/interactions';
 import { hostCommit, type AutomationBatch } from './automation/batch';
 import { sheetSources } from './automation/dispatch';
 import type { Rule, Step } from '../automation/schema';
-import { FOLDED_OPERATIONS, type CommitRequest } from './automation/surfaces';
+import { FOLDED_OPERATIONS, perText, type CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { resourceReadOnly } from './automation/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
 import { withTexts } from '../test-support/automation-texts';
 import { postedRoll } from './sheet/posted-roll';
+import { sharedText } from './text-catalog';
+import { noUsesLeftText, trackCountText } from './texts';
 
 // One configured feature from the reviewed fixture, rendered by the generic automation surfaces. The path has no feature-specific
 // view code.
@@ -43,8 +45,27 @@ function render(c: CharacterSheet, options: Partial<SheetViewOptions> = {}) {
   return { root, logs, rolls };
 }
 
+// Shown texts are the test texts in use (test-setup.ts), filled as the sheet fills them.
+/** A cost part of a source resource ("1 Charge"). */
+const costPart = (amount: number, resource: string) => sharedText('cost.part', { amount, resource });
+/** A button or option text with its cost. */
+const withCost = (text: string, cost: string) => sharedText('cost.withCost', { text, cost });
+/** The report line of a run's leading spends. */
+const spentLine = (amount: number, resource: string) => sharedText('report.spent', { cost: costPart(amount, resource) });
+/** The report line of a later spend. */
+const spendLine = (amount: number, resource: string) => sharedText('report.spend', { amount, resource });
+/** A per-rest counter ("1/1 per rest"). */
+const restCounter = (uses: number, usesMax: number) => sharedText('counter.text', { uses, usesMax, period: perText('rest') });
+/** The sheet button of the action labelled `label`, written with its cost when it has one. */
+const actionButton = (root: FakeElement, label: string, cost?: string) =>
+  root.querySelectorAll('button').find(button => button.text() === (cost ? withCost(label, cost) : label));
+/** The head of a template's text before `placeholder` (for a "never shows this message" check of a text with runtime parts). */
+const textHead = (key: string, placeholder: string) => sharedText(key, { [placeholder]: '\u0000' }).split('\u0000')[0];
+const mendButton = () => withCost('Mend', trackCountText('hope', 1));
+const releaseButton = () => withCost('Release resolve', costPart(1, 'Resolve'));
+
 const resolveRow = (root: FakeElement) =>
-  root.querySelectorAll('div.row.actions').find(row => row.buttons().some(button => button.text().startsWith('Mend')))!;
+  root.querySelectorAll('div.row.actions').find(row => row.buttons().some(button => button.text() === mendButton()))!;
 
 /** Structure, classes, text and control state; automation resource inputs are additionally read-only. */
 function shape(node: FakeElement | string): unknown {
@@ -93,8 +114,8 @@ describe('configured v2 feature on the live sheet', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const { root } = render(c);
     await settle();
-    await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-    expect(root.querySelectorAll('button').some(button => button.text() === 'Spellcast roll')).toBe(false);
+    await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.cards'))!.click();
+    expect(root.querySelectorAll('button').some(button => button.text() === sharedText('sheet.cards.spellcast'))).toBe(false);
   });
 
   it('renders the Resolve row without a feature-specific view', async () => {
@@ -102,8 +123,8 @@ describe('configured v2 feature on the live sheet', () => {
     const v2 = render(sheet());
     await settle();
     const row = resolveRow(v2.root);
-    expect(row.buttons().map(button => button.text())).toEqual(['Mend (1 Hope)', 'Release resolve (1 Resolve)']);
-    expect(row.all().find(node => node.ariaLabel === 'Resolve limited actions')!.text()).toBe('Release resolve (1 Resolve)1/1 per rest');
+    expect(row.buttons().map(button => button.text())).toEqual([mendButton(), releaseButton()]);
+    expect(row.all().find(node => node.ariaLabel === sharedText('widgets.limitedActionsAria', { label: 'Resolve' }))!.text()).toBe(releaseButton() + restCounter(1, 1));
     const input = row.querySelector('input')!;
     expect([input.value, input.readOnly, input.title]).toEqual(['3', true, resourceReadOnly()]);
   });
@@ -114,19 +135,19 @@ describe('configured v2 feature on the live sheet', () => {
     const commit = applyingCommit(c);
     const v2 = render(c, { onCommit: commit });
     await settle();
-    await resolveRow(v2.root).buttons('Release resolve (1 Resolve)')[0].click();
+    await resolveRow(v2.root).buttons(releaseButton())[0].click();
     await settle();
 
     expect(commit).toHaveBeenCalledOnce();
     const request = commit.mock.calls[0][0];
     expect([request.runs.length, request.runs[0].rule, request.label, request.runs[0].report.lines]).toEqual([1, 'action-release', 'Release resolve',
-      ['spent 1 Resolve', 'spent 2 Resolve', 'Released 6 points.']]);
+      [spentLine(1, 'Resolve'), spendLine(2, 'Resolve'), 'Released 6 points.']]);
     expect(v2.logs).toHaveLength(1);
     expect(v2.logs[0][0]).toContain('Released 6 points.');
 
-    const release = resolveRow(v2.root).buttons('Release resolve (1 Resolve)')[0];
-    expect([release.disabled, release.title]).toEqual([true, 'No uses left until a rest']);
-    expect(resolveRow(v2.root).text()).toContain('0/1 per rest');
+    const release = resolveRow(v2.root).buttons(releaseButton())[0];
+    expect([release.disabled, release.title]).toEqual([true, noUsesLeftText('rest')]);
+    expect(resolveRow(v2.root).text()).toContain(restCounter(0, 1));
   });
 
   it('shows the staged result in an in-app notice and changes nothing while applying is unavailable', async () => {
@@ -135,17 +156,17 @@ describe('configured v2 feature on the live sheet', () => {
     const { root, logs } = render(c);
     await settle();
     const before = structuredClone(c);
-    void resolveRow(root).buttons('Release resolve (1 Resolve)')[0].click();
+    void resolveRow(root).buttons(releaseButton())[0].click();
     await settle();
     const notice = openDialog(body, 'Release resolve')!;
     expect(notice.className).toBe('app-message-dialog');
     expect(notice.querySelector('p')!.text()).toBe(COMMIT_UNAVAILABLE);
-    expect(notice.querySelectorAll('li').map(item => item.text())).toEqual(['spent 1 Resolve', 'spent 2 Resolve', 'Released 6 points.']);
+    expect(notice.querySelectorAll('li').map(item => item.text())).toEqual([spentLine(1, 'Resolve'), spendLine(2, 'Resolve'), 'Released 6 points.']);
     await notice.buttons('OK')[0].click();
     await settle();
     expect(logs).toEqual([]);
     expect(c).toEqual(before);
-    expect(resolveRow(root).text()).toContain('1/1 per rest');
+    expect(resolveRow(root).text()).toContain(restCounter(1, 1));
   });
 
   it('disables v2 controls on read-only sheets and never runs them', async () => {
@@ -158,7 +179,7 @@ describe('configured v2 feature on the live sheet', () => {
     const controls = row.querySelectorAll('button, input');
     expect(controls).toHaveLength(3);
     expect(controls.every(control => control.disabled)).toBe(true);
-    const release = row.buttons('Release resolve (1 Resolve)')[0];
+    const release = row.buttons(releaseButton())[0];
     release.disabled = false;
     await release.click();
     await settle();
@@ -181,17 +202,19 @@ describe('configured v2 roll option in the roll dialog', () => {
     const commit = applyingCommit(c);
     const v2 = render(c, { onCommit: commit });
     const { dialog, row } = await openAgility(v2.root, body);
-    // The option row, asserted as a literal.
+    // The option row, asserted as a literal (its cost and uses as the texts in use write them).
+    const optionText = ` - Guide Die (+1) +1d6 (${costPart(1, 'Resolve')})`;
+    const usesText = `Only while guiding others. ${sharedText('option.usesLeft', { uses: 2, usesMax: 2 })}`;
     expect(shape(row)).toEqual({ tag: 'div', class: 'dh-roll-option-row', children: [{ tag: 'label', class: 'dh-roll-option', children: [
       { tag: 'input', class: '', type: 'checkbox', value: '', checked: false, disabled: false, text: '' },
-      { tag: 'span', class: '', children: [{ tag: 'b', class: '', text: 'Resolve' }, ' - Guide Die (+1) +1d6 (1 Resolve)',
-        { tag: 'small', class: 'muted', text: 'Only while guiding others. (2/2 left)' }] },
+      { tag: 'span', class: '', children: [{ tag: 'b', class: '', text: 'Resolve' }, optionText,
+        { tag: 'small', class: 'muted', text: usesText }] },
     ] }] });
-    expect(row.text()).toBe('Resolve - Guide Die (+1) +1d6 (1 Resolve)Only while guiding others. (2/2 left)');
+    expect(row.text()).toBe(`Resolve${optionText}${usesText}`);
     const input = row.querySelector('input')!;
     expect([input.checked, input.disabled]).toEqual([false, false]);
     await input.toggle(true);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
 
     expect(v2.rolls).toHaveLength(1);
@@ -224,7 +247,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     const before = structuredClone(c.automationState);
     const { dialog, row } = await openAgility(v2.root, body);
     await row.querySelector('input')!.toggle(true);
-    void dialog.buttons('Roll to chat')[0].click();
+    void dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(v2.rolls).toHaveLength(1);
     const notice = openDialog(body, 'Guide Die')!;
@@ -240,7 +263,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     const commit = vi.fn(async () => true);
     const v2 = render(sheet(), { onCommit: commit });
     const { dialog } = await openAgility(v2.root, body);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(v2.rolls).toHaveLength(1);
     expect(v2.rolls[0].contributions!.some(part => part.label.includes('Guide Die'))).toBe(false);
@@ -269,7 +292,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     const row = (text: string) => dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes(text));
-    return { dialog, row, roll: () => dialog.buttons('Roll to chat')[0].click() };
+    return { dialog, row, roll: () => dialog.buttons(sharedText('rollDialog.go'))[0].click() };
   }
 
   it('chains selected and hidden rules into one commit whose runs never carry folded operations', async () => {
@@ -321,7 +344,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const commit = vi.fn(async () => true);
     const v2 = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(v2.root, body);
-    await dialog.buttons().find(button => button.text().startsWith('Disadvantage'))!.click();
+    await dialog.buttons(sharedText('rollDialog.disadvantage', { die: 6 }))[0].click();
     await row('Steady')!.querySelector('input')!.toggle(true);
     await roll();
     await settle();
@@ -333,9 +356,9 @@ describe('v2 roll options: staging, folding and committing', () => {
     expect(sent.expression).toMatch(/^1d20\+1d20(?![-+]1d10)/);
     const parts = sent.contributions!;
     expect(parts.slice(0, 2).map(part => part.expression)).toEqual(['1d20', '1d20']);
-    expect(parts.some(part => part.label === 'Disadvantage')).toBe(false);
-    expect(parts.find(part => part.label === 'Disadvantage ignored')!.notes)
-      .toEqual([{ label: 'Steady', impact: 'Disadvantage die not rolled' }]);
+    expect(parts.some(part => part.label === sharedText('roll.breakdown.disadvantage'))).toBe(false);
+    expect(parts.find(part => part.label === sharedText('roll.breakdown.disadvantageIgnored'))!.notes)
+      .toEqual([{ label: 'Steady', impact: sharedText('roll.breakdown.disadvantageNotRolled') }]);
   });
 
   it('suggests advantage from v2 votes and rolls the folded advantage die size', async () => {
@@ -344,12 +367,12 @@ describe('v2 roll options: staging, folding and committing', () => {
       { type: 'dualityDice', operation: 'advantageDie', size: 8 }])]);
     const v2 = render(c, { onCommit: vi.fn(async () => true) });
     const { dialog, row, roll } = await openAgility(v2.root, body);
-    const advantage = () => dialog.buttons().find(button => button.text().startsWith('Advantage'))!;
+    const advantage = () => dialog.buttons().find(button => button.className.split(' ').includes('adv'))!;
     expect(advantage().classList.contains('on')).toBe(false);
     await row('Rally')!.querySelector('input')!.toggle(true);
-    expect([advantage().classList.contains('on'), advantage().text()]).toEqual([true, 'Advantage (+d8)']);
+    expect([advantage().classList.contains('on'), advantage().text()]).toEqual([true, sharedText('rollDialog.advantage', { die: 8 })]);
     await row('Rally')!.querySelector('input')!.toggle(false);
-    expect([advantage().classList.contains('on'), advantage().text()]).toEqual([false, 'Advantage (+d6)']);
+    expect([advantage().classList.contains('on'), advantage().text()]).toEqual([false, sharedText('rollDialog.advantage', { die: 6 })]);
     await row('Rally')!.querySelector('input')!.toggle(true);
     await roll();
     await settle();
@@ -357,9 +380,9 @@ describe('v2 roll options: staging, folding and committing', () => {
   });
 
   describe.each([
-    { operation: 'advantageDie', vote: 'advantage', label: 'Advantage', sign: '+' },
-    { operation: 'disadvantageDie', vote: 'disadvantage', label: 'Disadvantage', sign: '-' },
-  ] as const)('$label die overrides', ({ operation, vote, label, sign }) => {
+    { operation: 'advantageDie', vote: 'advantage', label: 'Advantage', button: 'rollDialog.advantage', part: 'roll.breakdown.advantage', className: 'adv', sign: '+' },
+    { operation: 'disadvantageDie', vote: 'disadvantage', label: 'Disadvantage', button: 'rollDialog.disadvantage', part: 'roll.breakdown.disadvantage', className: 'dis', sign: '-' },
+  ] as const)('$label die overrides', ({ operation, vote, button: buttonKey, part, className, sign }) => {
     it.each([[4, 4]] as const)('uses explicit sizes (v2 %s => d%s), not the d6 fallback', async (size, expected) => {
       const { body } = installFakeDom();
       const c = customSheet([beforeAction('die', 'Small die', [
@@ -368,16 +391,16 @@ describe('v2 roll options: staging, folding and committing', () => {
       const commit = vi.fn(async () => true);
       const v2 = render(c, { onCommit: commit });
       const { dialog, row, roll } = await openAgility(v2.root, body);
-      const button = () => dialog.buttons().find(button => button.text().startsWith(`${label} (`))!;
-      expect(button().text()).toBe(`${label} (${sign}d6)`);
+      const button = () => dialog.buttons().find(button => button.className.split(' ').includes(className))!;
+      expect(button().text()).toBe(sharedText(buttonKey, { die: 6 }));
       await row('Small die')!.querySelector('input')!.toggle(true);
-      expect([button().text(), button().classList.contains('on')]).toEqual([`${label} (${sign}d${expected})`, true]);
+      expect([button().text(), button().classList.contains('on')]).toEqual([sharedText(buttonKey, { die: expected }), true]);
       await row('Small die')!.querySelector('input')!.toggle(false);
-      expect(button().text()).toBe(`${label} (${sign}d6)`);
+      expect(button().text()).toBe(sharedText(buttonKey, { die: 6 }));
       await row('Small die')!.querySelector('input')!.toggle(true);
       await roll();
       expect(v2.rolls[0].expression.startsWith(`2d12${sign}1d${expected}`)).toBe(true);
-      expect(v2.rolls[0].contributions).toContainEqual({ label, expression: `${sign === '-' ? '-' : ''}1d${expected}` });
+      expect(v2.rolls[0].contributions).toContainEqual({ label: sharedText(part), expression: `${sign === '-' ? '-' : ''}1d${expected}` });
       expect(commit).not.toHaveBeenCalled();
     });
   });
@@ -402,7 +425,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     expect(commit.mock.calls[0]).toEqual([expect.objectContaining({ rollSent: true })]);
     // A declined commit is explained by the commit callback; a thrown one by the dialog, once the roll is in chat.
     if (status === 'failed')
-      expect(openDialog(body, 'Agility')!.text()).toContain('The roll was sent, but its automation costs could not be applied: Commit failed.');
+      expect(openDialog(body, 'Agility')!.text()).toContain(sharedText('rollDialog.costsNotApplied', { problem: 'Commit failed.' }));
     else expect(openDialog(body)).toBeUndefined();
     expect(c.automationState).toEqual(before);
     expect(dialog.parentElement).toBeNull();
@@ -426,7 +449,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     await settle();
     expect([commit.mock.calls.length, rolls.length]).toEqual([0, 0]);
     expect(dialog.querySelector('[role="alert"]')!.text()).toBe(status === 'rejected' ? 'Send failed.'
-      : 'Not connected. The roll was not sent and no costs were paid.');
+      : sharedText('rollDialog.notConnected'));
     expect(input.disabled).toBe(false);
     await roll();
     await settle();
@@ -466,8 +489,8 @@ describe('v2 roll options: staging, folding and committing', () => {
     const { root } = render(c, { onCommit: commit, onRoll: send });
     const { dialog, row, roll } = await openAgility(root, body);
     const input = row('Steady')!.querySelector('input')!;
-    const normal = dialog.buttons('Normal roll')[0];
-    const reaction = dialog.buttons('Reaction roll')[0];
+    const normal = dialog.buttons(sharedText('rollDialog.mode.normal'))[0];
+    const reaction = dialog.buttons(sharedText('rollDialog.mode.reaction'))[0];
     const assertLocked = async () => {
       expect([normal.disabled, reaction.disabled]).toEqual([true, true]);
       // Even an event dispatched directly must not replace the panel holding the in-flight stage.
@@ -479,7 +502,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const pending = roll();
     await settle();
     await assertLocked();
-    await openDialog(body, 'Steady')!.buttons('Continue')[0].click();
+    await openDialog(body, 'Steady')!.buttons(sharedText('dialog.continue'))[0].click();
     await settle();
     // Staged locally, then sent at once: no commit comes before the dice.
     expect(send).toHaveBeenCalledOnce();
@@ -489,10 +512,10 @@ describe('v2 roll options: staging, folding and committing', () => {
     await pending;
     expect(commit).not.toHaveBeenCalled();
     expect(input.disabled).toBe(false);
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+    expect(dialog.buttons(sharedText('rollDialog.go'))[0].disabled).toBe(false);
     const retry = roll();
     await settle();
-    await openDialog(body, 'Steady')!.buttons('Continue')[0].click();
+    await openDialog(body, 'Steady')!.buttons(sharedText('dialog.continue'))[0].click();
     await retry;
     await settle();
     expect(send).toHaveBeenCalledTimes(2);
@@ -515,7 +538,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const { root, rolls } = render(c, { onCommit: commit });
     const opened = root.querySelector('div.trait')!.click();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await opened;
     expect(dialog.querySelectorAll('div.dh-roll-option-row')).toEqual([]);
     expect(commit).toHaveBeenCalledOnce();
@@ -534,13 +557,13 @@ describe('v2 roll options: staging, folding and committing', () => {
     const before = structuredClone(c);
     await row('First')!.querySelector('input')!.toggle(true);
     await row('Second')!.querySelector('input')!.toggle(true);
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(true);
+    expect(dialog.buttons(sharedText('rollDialog.go'))[0].disabled).toBe(true);
     await roll();
     expect(commit).not.toHaveBeenCalled();
     expect(rolls).toEqual([]);
     expect(c).toEqual(before);
-    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('Not enough Charge');
-    expect(dialog.buttons().filter(button => /^(Normal|Reaction) roll$/.test(button.text())).map(button => button.disabled)).toEqual([false, false]);
+    expect(dialog.querySelector('[role="alert"]')!.text()).toContain(sharedText('blocked.notEnough', { resource: 'Charge' }));
+    expect([sharedText('rollDialog.mode.normal'), sharedText('rollDialog.mode.reaction')].map(text => dialog.buttons(text)[0].disabled)).toEqual([false, false]);
   });
 
   it('still rejects a cost that becomes unavailable after the option preview', async () => {
@@ -551,10 +574,11 @@ describe('v2 roll options: staging, folding and committing', () => {
     const { root, rolls } = render(c, { onCommit: commit });
     const { dialog, row, roll } = await openAgility(root, body);
     await row('First')!.querySelector('input')!.toggle(true);
-    expect(dialog.buttons('Roll to chat')[0].disabled).toBe(false);
+    expect(dialog.buttons(sharedText('rollDialog.go'))[0].disabled).toBe(false);
     c.automationState!.sources[c.features[0].instanceId!].resources!.charge = 1;
     await roll();
-    expect(dialog.querySelector('[role="alert"]')!.text()).toContain('Could not use First');
+    expect(dialog.querySelector('[role="alert"]')!.text())
+      .toBe(sharedText('v2sheet.couldNotUse', { label: 'First', problem: 'Cannot pay 2 charge: only 1 available' }));
     expect(commit).not.toHaveBeenCalled();
     expect(rolls).toEqual([]);
     expect(c.automationState!.sources[c.features[0].instanceId!].resources!.charge).toBe(1);
@@ -566,11 +590,11 @@ describe('v2 roll options: staging, folding and committing', () => {
       sheet => { sheet.activeWeapons = [{ name: 'Sword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 }]; });
     const commit = vi.fn(async () => true);
     const v2 = render(c, { onCommit: commit });
-    await v2.root.buttons('Equipment')[0].click();
-    await v2.root.buttons('Damage')[0].click();
+    await v2.root.buttons(sharedText('sheet.tab.equipment'))[0].click();
+    await v2.root.buttons(sharedText('sheet.equip.damage'))[0].click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
 
     expect(commit).not.toHaveBeenCalled();
@@ -604,7 +628,7 @@ describe('v2 requested rolls', () => {
     const bus = new SheetBus();
     const sheet = render(c, { bus, onCommit: commit, ...options });
     await settle();
-    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    void actionButton(sheet.root, 'Scout', rule.steps[0] === spendCharge ? costPart(1, 'Charge') : undefined)!.click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     return { ...sheet, c, body, bus, commit, dialog };
@@ -623,8 +647,8 @@ describe('v2 requested rolls', () => {
     const { dialog, rolls, bus, commit, logs, c } = await start();
     const order = ordered(commit, rolls);
     expect(dialog.text()).toContain('Scout the ridge');
-    expect(dialog.buttons().some(button => button.text().includes('Reaction roll'))).toBe(false);
-    await dialog.buttons('Roll to chat')[0].click();
+    expect(dialog.buttons(sharedText('rollDialog.mode.reaction'))).toEqual([]);
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect([rolls[0].source!.split(',').sort(), rolls[0].difficulty, typeof rolls[0].ref]).toEqual([['action', 'feat:Drills', 'trait:Agility'], 12, 'string']);
@@ -643,7 +667,7 @@ describe('v2 requested rolls', () => {
     const rest = commit.mock.calls[1][0];
     expect(rest.runs[0].result.operations.map(op => op.type)).toEqual(['requestRoll', 'report']);
     expect(rest.runs[0].before).toEqual(prefix.runs[0].result.state);
-    expect(rest.runs[0].report.lines).toEqual(['spent 1 Charge', 'Rolled 15 with hope.']);
+    expect(rest.runs[0].report.lines).toEqual([spentLine(1, 'Charge'), 'Rolled 15 with hope.']);
     expect(logs.at(-1)![0]).toContain('Rolled 15 with hope.');
     expect(rolls[0].rollSource).toBeDefined();
   });
@@ -651,7 +675,7 @@ describe('v2 requested rolls', () => {
   it('cancels the run when the roll dialog is closed without rolling', async () => {
     const { dialog, rolls, commit, c } = await start();
     const before = structuredClone(c.automationState);
-    await dialog.buttons('Cancel')[0].click();
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
     await settle();
     expect(rolls).toEqual([]);
     expect(commit).not.toHaveBeenCalled();
@@ -660,7 +684,7 @@ describe('v2 requested rolls', () => {
 
   it('keeps the paid prefix and the posted roll when the connection closes before the roll arrives', async () => {
     const { dialog, rolls, bus, commit, c } = await start();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(null);
     await settle();
@@ -675,8 +699,8 @@ describe('v2 requested rolls', () => {
     const rule: Rule = { ...scout, steps: [spendCharge, { type: 'requestRoll', trait: 'Agility', reaction: true, as: 'r' },
       { type: 'report', text: 'Rolled {total}.', values: { total: { expr: 'results.r.total' } } }] };
     const { dialog, rolls } = await start(rule);
-    expect(dialog.buttons().some(button => button.text().includes('Reaction roll'))).toBe(false);
-    await dialog.buttons('Roll to chat')[0].click();
+    expect(dialog.buttons(sharedText('rollDialog.mode.reaction'))).toEqual([]);
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls[0].source!.split(',')).toContain('reaction');
     expect(dialog.parentElement).toBeNull();
@@ -690,7 +714,7 @@ describe('v2 requested rolls', () => {
     // Previews and costs start from the requesting run's staged state: one Charge is already spent by Scout.
     await row.querySelector('input')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect(rolls[0].expression).toMatch(/\+1$/);
@@ -701,7 +725,7 @@ describe('v2 requested rolls', () => {
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
     await settle();
     expect(commit).toHaveBeenCalledTimes(2);
-    expect(commit.mock.calls[1][0].runs[0].report.lines).toEqual(['spent 2 Charge', 'Rolled 15 with hope.']);
+    expect(commit.mock.calls[1][0].runs[0].report.lines).toEqual([spentLine(2, 'Charge'), 'Rolled 15 with hope.']);
     expect(charge(c)).toBe(1);
   });
 
@@ -712,7 +736,7 @@ describe('v2 requested rolls', () => {
     const before = structuredClone(c.automationState);
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Pay option'))!;
     await row.querySelector('input')!.toggle(true);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
@@ -728,7 +752,7 @@ describe('v2 requested rolls', () => {
   it('sends the requested roll while its prefix commit never resolves', async () => {
     const { dialog, rolls, commit } = await start();
     commit.mockImplementation(() => new Promise<boolean>(() => undefined));
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
@@ -741,46 +765,48 @@ describe('v2 requested rolls', () => {
   ])('leaves the paid prefix and the posted roll, and commits nothing more, after %s following the roll', async (_name, later) => {
     const rule: Rule = { ...scout, steps: [spendCharge, { type: 'requestRoll', trait: 'Agility', as: 'r' }, later] };
     const { dialog, rolls, bus, commit, c, body, root } = await start(rule);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
     const prompt = openDialog(body, 'Scout');
-    if (later.type === 'choose') { await prompt!.buttons('Cancel')[0].click(); await settle(); }
+    if (later.type === 'choose') { await prompt!.buttons(sharedText('dialog.cancel'))[0].click(); await settle(); }
     expect(rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
     expect(charge(c)).toBe(2);
     // The player is told that the costs up to the roll stay paid, once (a notice, not also the row's message).
-    expect(openDialog(body)?.text()).toContain('Its costs up to the roll were already paid and the roll was posted.');
-    expect(root.text()).not.toContain('Could not use');
+    expect(openDialog(body)?.text()).toContain(sharedText('v2sheet.prefixPaid'));
+    expect(root.text()).not.toContain(textHead('notice.couldNotUse', 'label'));
+    expect(root.text()).not.toContain(textHead('v2sheet.couldNotUse', 'label'));
   });
 
   it('tells the player the roll was posted when a later step fails, even if nothing before the roll was paid', async () => {
     const rule: Rule = { ...scout, steps: [{ type: 'requestRoll', trait: 'Agility', as: 'r' },
       { type: 'spend', resource: { resource: 'charge' }, amount: 99 }] };
     const { dialog, rolls, bus, commit, body, root } = await start(rule);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
     expect(commit).not.toHaveBeenCalled();
     const notice = openDialog(body)!.text();
-    expect(notice).toContain('The roll was already posted.');
-    expect(notice).not.toContain('already paid');
-    expect(root.text()).not.toContain('Could not use');
+    expect(notice).toContain(sharedText('v2sheet.rollPosted'));
+    expect(notice).not.toContain(sharedText('v2sheet.prefixPaid'));
+    expect(root.text()).not.toContain(textHead('notice.couldNotUse', 'label'));
+    expect(root.text()).not.toContain(textHead('v2sheet.couldNotUse', 'label'));
   });
 
   it('keeps the paid prefix and reports it when no matching post arrives before the timeout', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { dialog, rolls, bus, commit, body } = await start();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
     vi.advanceTimersByTime(30000);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('not received before the timeout');
-    expect(body.text()).toContain('Its costs up to the roll were already paid and the roll was posted.');
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain(sharedText('sheet.requestedRoll.timeout'));
+    expect(body.text()).toContain(sharedText('v2sheet.prefixPaid'));
     bus.deliverRoll(postedMessage({ ref: rolls[0].ref }));
     await settle();
     expect(commit).toHaveBeenCalledOnce();
@@ -789,10 +815,10 @@ describe('v2 requested rolls', () => {
   it('commits nothing and cancels the run when the requested roll could not be sent', async () => {
     const { dialog, body, commit, c } = await start(scout, [], { onRoll: () => false });
     const before = structuredClone(c.automationState);
-    void dialog.buttons('Roll to chat')[0].click();
+    void dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(dialog.parentElement).toBeNull();
-    expect(openDialog(body, 'Scout the ridge')?.text()).toContain('The action was cancelled and nothing was applied.');
+    expect(openDialog(body, 'Scout the ridge')?.text()).toContain(sharedText('sheet.requestedRoll.rejected'));
     expect(commit).not.toHaveBeenCalled();
     expect(c.automationState).toEqual(before);
   });
@@ -813,7 +839,7 @@ describe('v2 requested rolls', () => {
     it('keeps the sent roll and tells the player its costs were not applied when the prefix batch is stale or lost', async () => {
       for (const reply of [conflict, lost]) {
         const { dialog, rolls, notify, transport } = await hosted([reply]);
-        await dialog.buttons('Roll to chat')[0].click();
+        await dialog.buttons(sharedText('rollDialog.go'))[0].click();
         await settle();
         expect(transport).toHaveBeenCalledOnce();
         expect(rolls).toHaveLength(1);
@@ -826,7 +852,7 @@ describe('v2 requested rolls', () => {
 
     it('resends the same prefix request after a lost answer, with the roll already sent', async () => {
       const { dialog, rolls, batches } = await hosted([lost, ok], async () => { expect(rolls).toHaveLength(1); return true; });
-      await dialog.buttons('Roll to chat')[0].click();
+      await dialog.buttons(sharedText('rollDialog.go'))[0].click();
       await settle();
       expect(batches()).toHaveLength(2);
       expect(batches()[1].requestId).toBe(batches()[0].requestId);
@@ -836,19 +862,19 @@ describe('v2 requested rolls', () => {
     it('keeps the paid prefix and the posted roll when the rest is stale or lost', async () => {
       for (const reply of [conflict, lost]) {
         const { dialog, rolls, bus, notify, batches } = await hosted([ok, reply]);
-        await dialog.buttons('Roll to chat')[0].click();
+        await dialog.buttons(sharedText('rollDialog.go'))[0].click();
         await settle();
         bus.deliverRoll(postedMessage({ ref: rolls[0].ref, total: 15 }));
         await settle();
         expect(rolls).toHaveLength(1);
         expect(batches().map(batch => batch.operations.map(op => op.type))).toEqual([['spend'], ['requestRoll', 'report']]);
-        expect(batches()[1].reports).toEqual([expect.objectContaining({ lines: ['spent 1 Charge', 'Rolled 15 with hope.'] })]);
+        expect(batches()[1].reports).toEqual([expect.objectContaining({ lines: [spentLine(1, 'Charge'), 'Rolled 15 with hope.'] })]);
         expect(batches()[1].sources[Object.keys(batches()[1].sources)[0]].expected).toMatchObject({ resources: { charge: 2 } });
         expect(notify).toHaveBeenCalledOnce();
         // The prefix applied, so a rejected rest never claims that nothing was applied.
         expect(notify.mock.calls[0][0]).not.toContain('Nothing was applied');
         if (reply === conflict)
-          expect(notify.mock.calls[0][0]).toContain('Nothing more was applied, but its costs up to the roll were already paid and the roll was posted.');
+          expect(notify.mock.calls[0][0]).toContain(`Nothing more was applied, but ${sharedText('v2sheet.prefixPaidPartial')}`);
       }
     });
   });
@@ -880,7 +906,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     ]);
     const actions = await bus.rollActions!(postedMessage());
     expect(actions.map(action => [action.section, (action.element as unknown as FakeElement).buttons()[0].text()]))
-      .toEqual([['result', 'Spark it (1 Charge)'], ['other', 'Push'], [expect.any(String), 'Anyone']]);
+      .toEqual([['result', withCost('Spark it', costPart(1, 'Charge'))], ['other', 'Push'], [expect.any(String), 'Anyone']]);
     expect(await bus.rollActions!(postedMessage({ deathMove: 'avoid' }))).toEqual([]);
   });
 
@@ -940,7 +966,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     finish(false);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
-    expect(wrapper.querySelector('[role="alert"]')!.text()).toContain('was not applied');
+    expect(wrapper.querySelector('[role="alert"]')!.text()).toBe(sharedText('v2sheet.notApplied', { label: 'Slow action' }));
     expect(wrapper.buttons()[0].disabled).toBe(false);
   });
 
@@ -1043,7 +1069,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     void (action.element as unknown as FakeElement).buttons()[0].click();
     await settle();
     expect(commit).not.toHaveBeenCalled();
-    expect(openDialog(body, 'Again')?.text()).toContain('The reroll was not sent.');
+    expect(openDialog(body, 'Again')?.text()).toContain(sharedText('v2sheet.rerollNotSent'));
     await openDialog(body, 'Again')!.buttons('OK')[0].click();
     await settle();
     online = true;
@@ -1064,7 +1090,7 @@ describe('v2 after-roll triggers on chat cards', () => {
 
     await root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: rolls[0].ref });
     bus.deliverRoll(message);
@@ -1085,7 +1111,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(await bus.rollActions!(postedMessage())).toEqual([]);
     await root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: rolls[0].ref });
     bus.deliverRoll(message);
@@ -1097,7 +1123,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const none = await setup([]);
     await none.root.querySelector('div.trait')!.click();
     await settle();
-    await none.body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await none.body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     none.bus.deliverRoll(postedMessage({ ref: none.rolls[0].ref }));
     await settle();
@@ -1109,8 +1135,8 @@ describe('v2 after-roll triggers on chat cards', () => {
       { ...after('itemAuto', 'Item damage auto', [spendCharge], { activation: 'automatic' }),
         trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'automatic' } },
     ], undefined, c => { c.inventory = [{ name: 'Blast vial', type: 'consumable', qty: 1, use: '1d6' }]; });
-    await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
-    const use = root.querySelectorAll('button').find(button => button.text() === 'Use');
+    await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.loot'))!.click();
+    const use = root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.loot.use'));
     expect(use).toBeDefined();
     await use!.click();
     expect(rolls[0].ref).toBeDefined();
@@ -1143,7 +1169,7 @@ describe('the sheet commit path', () => {
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(v2.rolls).toHaveLength(1);
     expect(v2.rolls[0].expression.endsWith('+1+2')).toBe(true);
@@ -1166,11 +1192,11 @@ describe('the sheet commit path', () => {
       const commit = applyingCommit(c);
       const v2 = render(c, { onCommit: commit, commitPostsReports: posts });
       await settle();
-      await v2.root.buttons().find(button => button.text().startsWith('Mend'))!.click();
+      await actionButton(v2.root, 'Mend', costPart(1, 'Charge'))!.click();
       await settle();
-      expect(commit.mock.calls[0][0].reports!.map(report => [report.title, report.lines])).toEqual([['Class - Drills - Mend', ['spent 1 Charge', 'Mended.']]]);
+      expect(commit.mock.calls[0][0].reports!.map(report => [report.title, report.lines])).toEqual([['Class - Drills - Mend', [spentLine(1, 'Charge'), 'Mended.']]]);
       expect(v2.logs).toHaveLength(posts ? 0 : 1);
-      if (!posts) expect(v2.logs[0][0]).toBe('ACTION USED\nClass - Drills - Mend\nHero\n• spent 1 Charge\n• Mended.');
+      if (!posts) expect(v2.logs[0][0]).toBe(`ACTION USED\nClass - Drills - Mend\nHero\n• ${spentLine(1, 'Charge')}\n• Mended.`);
     }
   });
 
@@ -1239,12 +1265,12 @@ describe('the sheet commit path', () => {
     const root = renderSheetView({ character: c, bus: new SheetBus(), onCommit: commit,
       onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
     await settle();
-    void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
+    void actionButton(root, 'Strike', trackCountText('hope', 1))!.click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Boost'))!.querySelector('input')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(order).toEqual(['roll', 'commit after 1 roll(s)']);
     const [request] = commit.mock.calls[0];
@@ -1269,12 +1295,12 @@ describe('the sheet commit path', () => {
     const root = renderSheetView({ character: c, bus: new SheetBus(), onCommit: commit,
       onRoll: request => { order.push('roll'); rolls.push(request); return true; } }) as unknown as FakeElement;
     await settle();
-    void root.buttons().find(button => button.text().startsWith('Strike'))!.click();
+    void actionButton(root, 'Strike', trackCountText('hope', 1))!.click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Omen'))!.querySelector('input')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(order).toEqual(['roll', 'strike after 1 roll(s)']);
     // The option's cost and its table (run after the send) both joined the action, which commits once.
@@ -1302,9 +1328,9 @@ describe('send-first edges', () => {
     const root = renderSheetView({ character: c, bus, onCommit: stub, onLog: text => logs.push(text),
       onRoll: roll => { const sent = onRoll?.(roll) ?? true; if (sent) rolls.push(roll); return sent; } }) as unknown as FakeElement;
     await settle();
-    void root.buttons().find(button => button.text().startsWith('Scout'))!.click();
+    void actionButton(root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     return { body, c, bus, rolls, logs, commit: stub };
   }
@@ -1329,7 +1355,7 @@ describe('send-first edges', () => {
     await button.dispatch('click');
     await settle();
     expect(wrapper.parentElement).toBe(body);
-    await openDialog(body, 'Pick')!.buttons('Cancel')[0].click();
+    await openDialog(body, 'Pick')!.buttons(sharedText('dialog.cancel'))[0].click();
     await settle();
     expect(wrapper.parentElement).toBe(body);
     expect(commit).not.toHaveBeenCalled();
@@ -1355,7 +1381,7 @@ describe('send-first edges', () => {
     await settle();
     expect(sends).toBe(2);
     expect(commit).toHaveBeenCalledOnce();
-    expect(logs.at(-1)).toBe('Not connected. The roll was not sent. Its costs up to the requested roll were already paid; nothing more was spent.');
+    expect(logs.at(-1)).toBe(sharedText('sheet.notConnected.rollNotSentPaid'));
   });
 
   it('makes a clicked trigger on a requested roll wait for the requesting run\'s commits before it builds its batch', async () => {
@@ -1413,9 +1439,9 @@ describe('gated requested rolls, trigger order and group room', () => {
     const bus = new SheetBus();
     const sheet = render(c, { bus, onCommit: commit });
     await settle();
-    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    void actionButton(sheet.root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: sheet.rolls[0].ref });
     // The host delivers the roll to the bus's watchers and to the posted-roll hook at the same time.
@@ -1442,9 +1468,9 @@ describe('gated requested rolls, trigger order and group room', () => {
     const bus = new SheetBus();
     const sheet = render(c, { bus, onCommit: commit });
     await settle();
-    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    void actionButton(sheet.root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(sheet.rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
@@ -1531,7 +1557,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     await settle();
     await sheet.root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
     await settle();
@@ -1557,9 +1583,9 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     const bus = new SheetBus();
     const sheet = render(c, { bus, onCommit: host.commit, commitPostsReports: true });
     await settle();
-    void sheet.root.querySelectorAll('button').find(button => button.text().startsWith('Scout'))!.click();
+    void actionButton(sheet.root, 'Scout', costPart(1, 'Favor'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons('Roll to chat')[0].click();
+    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
     await settle();

@@ -3,6 +3,7 @@ import { derivedStats } from './engine';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, severityOf, type DamageInput } from './damage';
 import { formatDamageReport, parseDamageReport } from './damage-summary';
+import { sharedPlural, sharedText } from './text-catalog';
 
 // Automation mitigation is covered by the mitigation-*.test.ts and effect-mitigation.test.ts suites.
 
@@ -43,8 +44,11 @@ describe('damage calculation', () => {
     expect(r.armorMarked).toBe(1);
     const text = applyDamage(c, r, 'physical')!;
     const report = parseDamageReport(text);
-    expect(report).toMatchObject({ name: c.name, input: major, damage: major, type: 'physical', severity: 'Major → Minor', hp: 1 });
-    expect(report!.lines).toEqual(['Used 1 Armor Slot']);
+    expect(report).toMatchObject({ name: c.name, input: major, damage: major, type: 'physical',
+      severity: sharedText('damage.severityChange', { from: sharedText('damage.severity.major'), to: sharedText('damage.severity.minor') }),
+      hp: 1 });
+    expect(report!.lines).toEqual([sharedText('damage.used',
+      { text: sharedText('cost.part', { amount: 1, resource: sharedPlural('track.armor', 1) }) })]);
     expect(parseDamageReport('hello there')).toBeNull();
     expect(c.hp.on).toBe(1);
     expect(c.armorTrack.on).toBe(1);

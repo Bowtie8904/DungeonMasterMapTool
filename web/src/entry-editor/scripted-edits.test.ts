@@ -193,7 +193,9 @@ describe('scripted edits of the common step types, on catalog entries', () => {
             verifyEdit(problems, item, `text ${text[0]}`, m => m.set(pointer, value), expectedSet(original, pointer, value), [pointer]);
           }
           // An option is switched (a present switch flips; a "true-only" one is removed when it was on).
-          const toggle = fieldsOf(item, ['toggle']).find(([, value]) => typeof value === 'boolean');
+          // removeEffect's `self` is not an option but a form: without it the step needs a `key` (schema), so it is not switched.
+          const toggle = fieldsOf(item, ['toggle'])
+            .find(([key, value]) => typeof value === 'boolean' && !(type === 'removeEffect' && key === 'self'));
           count(`${type}/${kind}/toggle`, !!toggle);
           if (toggle) {
             const pointer = childPointer(item.pointer, toggle[0]);

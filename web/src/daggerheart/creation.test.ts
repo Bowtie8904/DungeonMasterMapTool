@@ -4,14 +4,15 @@ import { emptyCharacter, normalizeSheet } from './data';
 import { syncDerived } from './engine';
 import { buildCharacter, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, RulesData, startingCards } from './rules';
 import { applyTestingBuild } from './testing';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 
 type Creation = { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
 /** An automation source declaring a creation grant (the `creation` step of an unconditional passive rule). */
 const grant = (creation: Creation) => ({ rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', ...creation }] }] }) as never;
 const feature = (name: string, creation: Creation) => ({ name, text: '', automation: grant(creation) });
 const data = (): RulesData => ({
-  items: liveCatalog('items').entries,
+  // The test items: the starting kit the Character Mancer adds, and an item linked to a weapon.
+  items: testCatalog('items').entries,
   classes: [
     { id: 'class', name: 'Scholar', kind: 'class', domains: ['Arcana'], startingHp: 6, startingEvasion: 10,
       features: [feature('Unfamiliar class name', { hp: 1 })] },
@@ -33,8 +34,8 @@ const data = (): RulesData => ({
   ],
   weapons: [
     { id: 'weapon', name: 'Sword', weapon: { slot: 'primary', trait: 'Agility', range: 'Melee', damage: { dice: 'd6', bonus: 0, type: 'physical' }, burden: 'One-Handed' } },
-    // Every weapon a live item pairs with (the Torch, and any the GM pairs since): pairing needs both sides.
-    ...liveCatalog('weapons').entries.filter((entry: CompendiumEntry) => entry.pairedItem),
+    // Every test weapon an item pairs with: pairing needs both sides.
+    ...testCatalog('weapons').entries.filter((entry: CompendiumEntry) => entry.pairedItem),
   ],
   armor: [{ id: 'armor', name: 'Leather', armor: { score: 2, major: 6, severe: 12 } }],
   consumables: [],

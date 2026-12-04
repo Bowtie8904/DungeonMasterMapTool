@@ -10,6 +10,7 @@ import { emptyCharacter, type Weapon } from './data';
 import type { ActiveEffect } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import FIXTURES from '../test-support/fixtures/daggerheart/dm-effect-view.json';
+import { sharedText } from './text-catalog';
 
 interface FixtureCase { definition: { name: string }; v2: Record<string, unknown> | null }
 const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as { cases: FixtureCase[] };
@@ -40,22 +41,23 @@ const spends = (commit: ReturnType<typeof render>['commit']) => commit.mock.call
 
 async function attackDialog(ui: ReturnType<typeof render>, body: FakeElement) {
   await settle();
-  await ui.root.buttons('Equipment')[0].click();
+  await ui.root.buttons(sharedText('sheet.tab.equipment'))[0].click();
   await settle();
-  await ui.root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+  await ui.root.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
   await settle();
   return body.querySelector('div.dh-rolldlg-backdrop')!;
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-/** The badges of the card for each fixture effect. */
-const BADGES: Record<string, string[]> = {
-  Blessing: ['2 / 2 uses remaining', 'evasion +1next attack roll +1+1d4hpSlots +1'],
-  'Fleeting Blessing': ['2 / 2 uses remainingExpires after action rolls'],
-  Hex: ['1 / 1 uses remainingExpires after magicdamage rolls', 'next spelldamage roll -1Agility -1'],
-  Shaken: ['3 / 3 uses remainingExpires after Presence rolls'],
-  Fortified: ['stressSlots +1next reaction roll +1d8'],
+/** The badges of the card for each fixture effect: its remaining uses (texts.json `effects.dmUses`) and its modifiers. */
+const uses = (remaining: number, max: number) => sharedText('effects.dmUses', { remaining, max });
+const BADGES: Record<string, () => string[]> = {
+  Blessing: () => [uses(2, 2), 'evasion +1next attack roll +1+1d4hpSlots +1'],
+  'Fleeting Blessing': () => [`${uses(2, 2)}Expires after action rolls`],
+  Hex: () => [`${uses(1, 1)}Expires after magicdamage rolls`, 'next spelldamage roll -1Agility -1'],
+  Shaken: () => [`${uses(3, 3)}Expires after Presence rolls`],
+  Fortified: () => ['stressSlots +1next reaction roll +1d8'],
 };
 
 describe('DM effects on the rendered sheet', () => {
@@ -64,15 +66,15 @@ describe('DM effects on the rendered sheet', () => {
       installFakeDom();
       const ui = render(character(fixture(name).v2!));
       await settle();
-      await ui.root.buttons().find(button => button.text().startsWith('Effects'))!.click();
+      await ui.root.buttons().find(button => button.text().startsWith(sharedText('sheet.tab.effects')))!.click();
       await settle();
       const effect = ui.root.querySelectorAll('div.feat').find(node => node.text().includes(name))!;
       return { badges: effect.querySelectorAll('div.badges').map(node => node.text()),
-        remove: effect.buttons('Remove')[0] };
+        remove: effect.buttons(sharedText('effects.remove'))[0] };
     };
     const v2 = await card();
-    expect(v2.badges).toEqual(BADGES[name]);
-    expect([v2.remove.disabled, v2.remove.title]).toEqual([true, 'Only the DM can remove this effect.']);
+    expect(v2.badges).toEqual(BADGES[name]());
+    expect([v2.remove.disabled, v2.remove.title]).toEqual([true, sharedText('effects.dismiss.dm')]);
   });
 
   it('spends one use for a roll with two of the effect\'s options ticked: they share one group', async () => {
@@ -85,15 +87,15 @@ describe('DM effects on the rendered sheet', () => {
       await settle();
     }
     // Both ticked: the roll is blocked; nothing is spent.
-    expect(dialog.text()).toContain('Choose only one cost or bonus from each exclusive group');
-    await dialog.buttons('Roll to chat')[0].click();
+    expect(dialog.text()).toContain(sharedText('blocked.exclusiveGroup'));
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(0);
     expect(spends(ui.commit)).toEqual([]);
     const second = dialog.querySelectorAll('div.dh-roll-option-row').find(node => node.text().includes('Boon 2'))!;
     await second.querySelector('input[type="checkbox"]')!.toggle(false);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(spends(ui.commit)).toEqual([1]);
@@ -106,7 +108,7 @@ describe('DM effects on the rendered sheet', () => {
     const ui = render(character(fixture('Curse').v2!));
     const dialog = await attackDialog(ui, body);
     expect(dialog.querySelectorAll('div.dh-roll-option-row').some(node => node.text().includes('Curse'))).toBe(false);
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     const [request] = ui.rolls;
@@ -123,7 +125,7 @@ describe('DM effects on the rendered sheet', () => {
     expect(row.text()).toContain('-1d6');
     await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
-    await dialog.buttons('Roll to chat')[0].click();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     const [request] = ui.rolls;

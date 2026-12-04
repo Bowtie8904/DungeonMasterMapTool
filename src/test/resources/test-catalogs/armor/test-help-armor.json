@@ -1,0 +1,76 @@
+{
+ "id": "test-help-armor",
+ "name": "Test Help Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 16
+ },
+ "feature": {
+  "name": "Test Helper",
+  "text": "Once per scene, when you spend Hope to help an ally, gain +1 Evasion."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "help-evasion",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpEvasion",
+      "amount": 1,
+      "counter": "source"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test armor help",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "helpAlly",
+      "die": 6
+     }
+    ],
+    "texts": {
+     "button": "Test armor help",
+     "chatButton": "Test armor help",
+     "roll": "Test armor help",
+     "reportTitle": "{source} - Test armor help"
+    }
+   }
+  ]
+ }
+}
