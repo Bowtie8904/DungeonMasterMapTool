@@ -47,8 +47,7 @@ final class BoneValorRules {
         var weaponDie = Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(damage);
         if (proficiency < 1 || !damage.matches("(?i)^(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?$"))
             throw new IllegalArgumentException("Deathrun must use the current remaining weapon dice.");
-        // Task R2: the v2 damageRules pools of the sheet's runnable sources (task M3: v1 Automation.damage and EffectDef.damage
-        // are no longer read).
+        // The v2 damageRules pools of the sheet's runnable sources.
         int extra = 0;
         int drop = 0;
         for (HostWeaponRules.Pool pool : v2Pools) {
@@ -78,7 +77,7 @@ final class BoneValorRules {
         validateWeaponDice(request, weapon, proficiency, sheet, List.of());
     }
 
-    /** {@code v2Pools}: the v2 damage pools of the sheet ({@link HostWeaponRules#v2DamagePools}, task R2). */
+    /** {@code v2Pools}: the v2 damage pools of the sheet ({@link HostWeaponRules#v2DamagePools}). */
     static void validateWeaponDice(JsonNode request, JsonNode weapon, int proficiency, ObjectNode sheet, List<HostWeaponRules.Pool> v2Pools) {
         weaponPools(request, weapon, proficiency, sheet, v2Pools);
     }
@@ -180,20 +179,20 @@ final class BoneValorRules {
             if ("prepare".equals(pick.path("move").asText())) hopeGain++;
             if ("prepare-group".equals(pick.path("move").asText())) hopeGain += 2;
         }
-        // Task Z2: Hope a rest rule of the sheet can grant (a v2 rest rule that gains Hope, or Overflowing armor that gives Hope for
+        // Hope a rest rule of the sheet can grant (a v2 rest rule that gains Hope, or Overflowing armor that gives Hope for
         // Armor Slots repaired beyond the marked ones) is the rest's own result; only Prepare's gain is bounded otherwise.
-        if (!restGrantsHope(before) && next.path("hope").path("on").asInt() > Math.min(next.path("hope").path("slots").asInt(),
-                before.path("hope").path("on").asInt() + hopeGain))
+        if (!restGrantsHope(before) && SheetTrack.HOPE.marked(next) > Math.min(SheetTrack.HOPE.slots(next),
+                SheetTrack.HOPE.marked(before) + hopeGain))
             throw new IllegalArgumentException("The selected downtime moves do not grant that much Hope.");
     }
 
     /**
-     * Task Z2: whether a rest of the sheet can gain Hope beyond Prepare: a v2 rule of one of its rows or effects that the rest runs (a
-     * rule on a rest event, or a downtime action) with a {@code change} step that gains Hope (task M3: v1 {@code overflowHope} is gone).
+     * Whether a rest of the sheet can gain Hope beyond Prepare: a v2 rule of one of its rows or effects that the rest runs (a
+     * rule on a rest event, or a downtime action) with a {@code change} step that gains Hope.
      */
     static boolean restGrantsHope(JsonNode sheet) {
-        // Task Z5: a v2 armor's armor.cleared rule (the converted overflowHope) that gains Hope runs on the resting character's own
-        // Armor clears in the rest (the dialog's Repair move, a rest rule's clear), as v1's overflowHope did.
+        // A v2 armor's armor.cleared rule that gains Hope runs on the resting character's own Armor clears in the rest (the
+        // dialog's Repair move, a rest rule's clear).
         for (JsonNode rule : sheet.path("activeArmor").path("automation").path("rules")) {
             JsonNode trigger = rule.path("trigger");
             if ("event".equals(trigger.path("type").asText()) && "armor.cleared".equals(trigger.path("event").asText())
@@ -226,8 +225,8 @@ final class BoneValorRules {
     }
 
     /**
-     * Whether a source lets a short rest take a long-rest move (task RD1): the {@code longMovesInShort} of a top-level
-     * {@code restConfig} in an unconditional passive rule of a v2 source (task M3: v1 {@code rest.longMovesInShort} is gone).
+     * Whether a source lets a short rest take a long-rest move: the {@code longMovesInShort} of a top-level
+     * {@code restConfig} in an unconditional passive rule of a v2 source.
      */
     static boolean longMovesInShort(JsonNode automation) {
         for (JsonNode rule : automation.path("rules")) {
@@ -248,17 +247,17 @@ final class BoneValorRules {
                     || track.path("slots").asInt() != before.path(resource).path("slots").asInt())
                 throw new IllegalArgumentException("Invalid committed damage resources.");
         }
-        int expectedHp = Math.min(before.path("hp").path("slots").asInt(), before.path("hp").path("on").asInt() + hp);
+        int expectedHp = Math.min(SheetTrack.HP.slots(before), SheetTrack.HP.marked(before) + hp);
         JsonNode companion = before.path("companion"), resolvedCompanion = next.path("companion");
-        // Task J2: the last-HP rescue training (v1 Bonded by its ID; a v2 option that declares `rescue`).
+        // The last-HP rescue training: a v2 option that declares `rescue`.
         boolean bonded = CompanionDeclarations.trainedCapability(before, "rescue");
-        if (bonded && expectedHp == before.path("hp").path("slots").asInt()
+        if (bonded && expectedHp == SheetTrack.HP.slots(before)
                 && !companion.path("bondedAttempted").asBoolean() && !companion.path("unavailable").asBoolean()
-                && companion.path("stress").path("on").asInt() < companion.path("stress").path("slots").asInt()
+                && SheetTrack.STRESS.marked(companion) < SheetTrack.STRESS.slots(companion)
                 && resolvedCompanion.path("bondedAttempted").asBoolean() && resolvedCompanion.path("unavailable").asBoolean()
                 && resolvedCompanion.path("stress").path("on").equals(resolvedCompanion.path("stress").path("slots")))
             expectedHp--;
-        if (next.path("hp").path("on").asInt() < expectedHp)
+        if (SheetTrack.HP.marked(next) < expectedHp)
             throw new IllegalArgumentException("The committed damage must mark its Hit Points.");
     }
 }

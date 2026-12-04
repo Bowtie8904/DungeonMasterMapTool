@@ -319,7 +319,7 @@ final class DiceService extends SessionService {
             }
         }
         try {
-            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2, G2b).
+            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2).
             Campaign.Actor roller = campaign() == null ? null : campaign().actor(out.path("actorId").asText(""));
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
                     : store.loadSheet(campaign().getId(), roller.getId());

@@ -22,10 +22,10 @@ public final class ArmorFeatureRules {
     }
 
     /**
-     * Task Z4 ({@code armorCleared} in lifecycle.ts): the literal track changes of the equipped v2 armor's {@code armor.cleared}
-     * rules (v1 {@code overflowHope}) whose condition holds for one Armor clear of {@code sheet} that asked for {@code requested}
-     * slots and cleared {@code cleared}, read with {@code event.armor {requested, cleared}} in the armor's scope. Empty for a v1
-     * armor or no armor. A condition the host cannot evaluate is refused visibly.
+     * The literal track changes of the equipped v2 armor's {@code armor.cleared} rules ({@code armorCleared} in lifecycle.ts)
+     * whose condition holds for one Armor clear of {@code sheet} that asked for {@code requested}
+     * slots and cleared {@code cleared}, read with {@code event.armor {requested, cleared}} in the armor's scope. Empty for an armor
+     * without v2 automation or no armor. A condition the host cannot evaluate is refused visibly.
      */
     static List<JsonNode> armorClearedSteps(JsonNode sheet, int requested, int cleared, int fear,
                                                        Set<String> disabledActors) {
@@ -50,13 +50,13 @@ public final class ArmorFeatureRules {
         return steps;
     }
 
-    /** Task Z4: the name a code-owned armor report line uses: the armor's feature, else the armor (v1's Overflowing line). */
+    /** The name a code-owned armor report line uses: the armor's feature, else the armor. */
     static String reportLabel(JsonNode sheet) {
         return sheet.path("activeArmor").path("feature").path("name").asText(sheet.path("activeArmor").path("name").asText());
     }
 
     /**
-     * Task Z4 ({@code applyLiteralTrackChange} in lifecycle.ts): applies a literal track change to {@code sheet} in place (capped by
+     * Applies a literal track change ({@code applyLiteralTrackChange} in lifecycle.ts) to {@code sheet} in place (capped by
      * the slots, never below 0) and returns its report line.
      */
     static String applyLiteralTrackChange(ObjectNode sheet, JsonNode step, String label) {
@@ -74,8 +74,8 @@ public final class ArmorFeatureRules {
     }
 
     /**
-     * Task Z4 ({@code literalTrackLine} in runtime.ts): "<label>: gained 1 Hope.", "<label>: cleared 2 Armor Slots.". Task TX2c:
-     * texts.json {@code report.literal.*}, shared with the browser.
+     * The report line of a literal track change ({@code literalTrackLine} in runtime.ts): "<label>: gained 1 Hope.",
+     * "<label>: cleared 2 Armor Slots.", from texts.json {@code report.literal.*}, shared with the browser.
      */
     static String literalTrackLine(String label, JsonNode step, int amount) {
         String track = step.path("resource").path("track").asText();
@@ -95,14 +95,13 @@ public final class ArmorFeatureRules {
         if (!effects.isMissingNode() && !effects.isArray())
             throw new IllegalArgumentException("The character sheet effects must be a list.");
         JsonNode stored = next.path("activeArmor").path("automation");
-        // Task M3: the host no longer adds v1 armor effects (armorHalfEffect, armorFullHeldEffect, armorFullEffect, equipEffect,
-        // zeroHopeClearArmor); a v1 armor reports its problem through the stat fold. A v2 armor's equip, half and full-held effects
-        // are host-applied watch rules (tasks G3h, K5, HostEffectLifecycle.afterChange). An effect v1 added before the data
-        // migration (marked with MARKER) is still removed once it would end: the watch rules' exits remove only their own effects.
+        // The host adds no armor effects here; an armor that is not v2 reports its problem through the stat fold. A v2 armor's
+        // equip, half and full-held effects are host-applied watch rules (HostEffectLifecycle.afterChange). An older armor effect
+        // (marked with MARKER) is still removed once it would end: the watch rules' exits remove only their own effects.
         boolean v2 = SourceAutomation.of(stored).isV2();
         String armorName = next.path("activeArmor").path("name").asText("");
-        int slots = next.path("armorTrack").path("slots").asInt();
-        int on = next.path("armorTrack").path("on").asInt();
+        int slots = SheetTrack.ARMOR.slots(next);
+        int on = SheetTrack.ARMOR.marked(next);
         boolean hasArmor = stored.isObject() && slots > 0;
         removeMarked(next, HALF, hasArmor && v2 && on >= (slots + 1) / 2 ? armorName : null);
         removeMarked(next, HELD, hasArmor && v2 && on >= slots ? armorName : null);

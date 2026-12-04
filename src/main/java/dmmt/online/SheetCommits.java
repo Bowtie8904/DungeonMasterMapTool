@@ -219,8 +219,8 @@ final class SheetCommits extends SessionService {
         ObjectNode previous = normalizationOriginal(originals, id);
         String name = campaign().actor(id).getName();
         boolean spectral = hasSpectral(previous);
-        int slots = sheet.path("hp").path("slots").asInt();
-        int on = sheet.path("hp").path("on").asInt();
+        int slots = SheetTrack.HP.slots(sheet);
+        int on = SheetTrack.HP.marked(sheet);
         if (spectral && slots > 0 && on >= slots) {
             sheet.put("spectralBlocked", true);
             if (sheet.path("effects") instanceof ArrayNode effects) {
