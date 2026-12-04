@@ -58,7 +58,12 @@
             "steps": [
              {
               "type": "deathMove",
-              "kind": "lifeWard"
+              "kind": "lifeWard",
+              "texts": {
+               "consumed": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP instead of a death move.",
+               "consumedNone": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP; all HP remain permanently marked.",
+               "restEnded": "{actor}: long rest ended all Life Wards cast by this character."
+              }
              }
             ]
            }

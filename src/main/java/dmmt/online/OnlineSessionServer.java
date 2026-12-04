@@ -2519,7 +2519,7 @@ public final class OnlineSessionServer {
             if (!pending.isObject() || pending.path("id").asLong(-1) != roll.path("id").asLong()
                     || pending.path("ts").asLong(-1) != roll.path("ts").asLong())
                 throw new IllegalArgumentException("That death roll is no longer pending.");
-            boolean undying = deathSources(sheet).stream().anyMatch(s -> "undying".equals(s.kind()));
+            DeathMoves.Source undying = deathSources(sheet).stream().filter(s -> "undying".equals(s.kind())).findFirst().orElse(null);
             DeathMoves.recover(sheet, roll, request, undying);
             commitFeatureSheets(Map.of(actor.getId(), sheet), roll);
             sendFeatureState(actor, sheet);
@@ -4856,9 +4856,10 @@ public final class OnlineSessionServer {
         return sheet;
     }
 
-    private boolean removeLifeWards(Map<String, ObjectNode> changes, String casterId,
-                                    Map<String, ObjectNode> originals) throws IOException {
-        boolean anyRemoved = false;
+    /** Removes every Life Ward the caster gave; returns the removed ward effects (task TX3c: their texts word the report). */
+    private List<JsonNode> removeLifeWards(Map<String, ObjectNode> changes, String casterId,
+                                           Map<String, ObjectNode> originals) throws IOException {
+        List<JsonNode> anyRemoved = new ArrayList<>();
         for (Campaign.Actor actor : campaign.getActors()) {
             if (actor.isDisabled()) continue;
             ObjectNode sheet = changes.get(actor.getId());
@@ -4872,12 +4873,31 @@ public final class OnlineSessionServer {
                 if (DeathMoves.isLifeWard(effect) && casterId.equals(effect.path("sourceActorId").asText())) {
                     effects.remove(i);
                     removed = true;
-                    anyRemoved = true;
+                    anyRemoved.add(effect);
                 }
             }
             if (removed || loaded) changes.put(actor.getId(), sheet);
         }
         return anyRemoved;
+    }
+
+    /**
+     * Task TX3c: a Life Ward line ({@code consumed}, {@code consumedNone}, {@code restEnded}), worded by the ward effect's declaration,
+     * or, for a ward given before its texts were data, by the declaration in its source card's catalog copy (found by the effect's
+     * {@code source}, as the death moves find their catalog copies). Null, logged, when neither words it.
+     */
+    private String lifeWardText(JsonNode effect, String field, Map<String, ?> vars) throws IOException {
+        JsonNode declaration = DeathMoves.lifeWardDeclaration(effect.path("automation"));
+        if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
+            HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : catalogs();
+            declaration = catalogs == null || !effect.path("source").isTextual() ? null
+                    : DeathMoves.lifeWardTexts(catalogs.automation(effect.path("source").asText()));
+        }
+        if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
+            LOG.warning("Death moves: the Life Ward " + effect.path("id").asText() + " has no texts." + field + ".");
+            return null;
+        }
+        return DeathMoves.deathMoveText(declaration, field, vars);
     }
 
     private static boolean hasSpectral(JsonNode sheet) {
@@ -4901,8 +4921,10 @@ public final class OnlineSessionServer {
             ObjectNode sheet = changes.get(id);
             ObjectNode previous = normalizationOriginal(originals, id);
             if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
-                if (removeLifeWards(changes, id, originals))
-                    reports.add(campaign.actor(id).getName() + ": long rest ended all Life Wards cast by this character.");
+                List<JsonNode> removed = removeLifeWards(changes, id, originals);
+                // Task TX3c: worded by the ward's declaration.
+                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign.actor(id).getName()));
+                if (line != null) reports.add(line);
             }
         }
         for (var entry : changes.entrySet()) {
@@ -4925,14 +4947,21 @@ public final class OnlineSessionServer {
                     Campaign.Actor caster = campaign.actor(effect.path("sourceActorId").asText());
                     effects.remove(i);
                     int cleared = DeathMoves.clearHp(sheet, 1);
-                    reports.add(name + ": Life Ward from " + (caster == null ? effect.path("source").asText("an ally") : caster.getName())
-                            + " consumed; cleared " + cleared + " HP" + (cleared > 0 ? " instead of a death move." : "; all HP remain permanently marked."));
+                    // Task TX3c: worded by the ward's declaration.
+                    String line = lifeWardText(effect, cleared > 0 ? "consumed" : "consumedNone", Map.of("actor", name,
+                            "caster", caster != null ? caster.getName() : effect.path("source").isTextual() ? effect.path("source").asText()
+                                    : TextCatalog.sharedText("death.lifeWard.unknownCaster"), "amount", cleared));
+                    if (line != null) reports.add(line);
                     break;
                 }
             }
             DeathMoves.sync(sheet);
-            if (spectral && !hasSpectral(sheet))
-                reports.add(name + ": Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space.");
+            if (spectral && !hasSpectral(sheet)) {
+                // Task TX3c: worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
+                DeathMoves.Source form = deathSources(previous).stream().filter(s -> "spectral".equals(s.kind())).findFirst().orElse(null);
+                if (form != null) reports.add(form.text("ended", Map.of("actor", name)));
+                else LOG.warning("Death moves: " + name + "'s Spectral Form ended without a Spectral Form source to word it.");
+            }
         }
         Map<String, ObjectNode> party = new java.util.LinkedHashMap<>();
         for (Campaign.Actor actor : campaign.getActors()) {
@@ -5063,8 +5092,9 @@ public final class OnlineSessionServer {
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
         // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
         boolean effectsOnly = !reports.isEmpty() && effectReportLines.containsAll(reports);
-        // Task TX2c: the Life Ward / Spectral Form title names entries (task TX3b).
-        String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle") : ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + "Life Ward / Spectral Form";
+        // Task TX3c: the death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
+        String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle")
+                : TextCatalog.sharedText("death.reportTitle", Map.of("label", TextCatalog.sharedText("death.stateLabel")));
         ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
         if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
         return message;
@@ -6702,7 +6732,7 @@ public final class OnlineSessionServer {
             details.add(new DiceRoller.Detail(label, String.valueOf(resolved.result().total()), List.of(), resolved.result().total(), doublingSource));
             List<ArrayNode> notes = new ArrayList<>(resolved.notes());
             while (notes.size() < details.size()) notes.add(MAPPER.createArrayNode());
-            notes.getLast().addObject().put("label", label).put("impact", "Doubled the entire damage total, including all bonuses.");
+            notes.getLast().addObject().put("label", label).put("impact", TextCatalog.sharedText("damage.note.doubledTotal"));
             return new ResolvedDice(new DiceRoller.Result("(" + resolved.result().expression() + ")*2", resolved.result().rolls(),
                     Math.multiplyExact(resolved.result().total(), 2)), details, notes, details.size() - 1, resolved.comboEntry());
         }
@@ -6767,11 +6797,15 @@ public final class OnlineSessionServer {
                     breakdown.set(i, new DiceRoller.Detail(detail.label(), detail.expression(), detail.rolls(),
                             detail.total(), rollSource(sources.get(i))));
                 }
-                if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", "Exacting").put("impact", "Damage dice showing 1 count as maximum; Combo Dice remain unmodified.");
-                if (msg.path("damageRules").has("rerollBelow") && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", "Deadly Raptor")
-                            .put("impact", "Rerolled damage dice below Proficiency (" + msg.path("damageRules").path("rerollBelow").asInt() + ") once.");
+                // Task TX3c: the notes are labelled by the sources the browser names (the damage rules step's label, the reroll
+                // option's name); a request without a label gets no note.
+                String maximumOnesLabel = noteLabel(msg.path("damageRules").path("maximumOnesLabel"));
+                if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty() && maximumOnesLabel != null)
+                    breakdownNotes.getFirst().addObject().put("label", maximumOnesLabel).put("impact", TextCatalog.sharedText("damage.note.maximumOnes"));
+                String rerollBelowLabel = noteLabel(msg.path("damageRules").path("rerollBelowLabel"));
+                if (msg.path("damageRules").has("rerollBelow") && !breakdownNotes.isEmpty() && rerollBelowLabel != null)
+                    breakdownNotes.getFirst().addObject().put("label", rerollBelowLabel).put("impact", TextCatalog.sharedText("damage.note.rerollBelow",
+                            Map.of("amount", msg.path("damageRules").path("rerollBelow").asInt())));
                 JsonNode onesRule = msg.path("damageRules").path("weaponRules");
                 if (onesRule.has("onesAs") && !breakdownNotes.isEmpty())
                     breakdownNotes.getFirst().addObject().put("label", onesRule.path("label").asText("Weapon feature").isBlank() ? "Weapon feature" : onesRule.path("label").asText())
@@ -6871,8 +6905,8 @@ public final class OnlineSessionServer {
                         : new DiceRoller.Detail(detail.label(), detail.expression() + "+" + extra, detail.rolls(),
                                 Math.addExact(detail.total(), extra), detail.rollSource()));
                 while (breakdownNotes.size() <= resonanceIndex) breakdownNotes.add(MAPPER.createArrayNode());
-                breakdownNotes.get(resonanceIndex).addObject().put("label", "Matched")
-                        .put("impact", "Matching damage dice add " + extra + " additional damage.");
+                breakdownNotes.get(resonanceIndex).addObject().put("label", TextCatalog.sharedText("damage.note.matchedLabel"))
+                        .put("impact", TextCatalog.sharedText("damage.note.matched", Map.of("amount", extra)));
                 result = new DiceRoller.Result(result.expression(), result.rolls(), result.total() + extra);
             }
         if (breakdown != null) {
@@ -6896,6 +6930,14 @@ public final class OnlineSessionServer {
         if (breakdown != null && comboMarker != null)
             for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == comboMarker) comboEntry = i;
         return new ResolvedDice(result, breakdown, breakdownNotes, comboEntry);
+    }
+
+    /** Task TX3c: a breakdown note label a damage request names (as a roll source note's label: 1 to 120 characters), or null. */
+    private static String noteLabel(JsonNode value) {
+        if (value.isMissingNode() || value.isNull()) return null;
+        String label = value.isTextual() ? value.asText().strip() : "";
+        if (label.isEmpty() || label.length() > 120) throw new IllegalArgumentException("Invalid roll source note");
+        return label;
     }
 
     private void completeRoll(Client client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {

@@ -638,7 +638,7 @@ export function blockedTitle(action: ActionDef, blocker: string, vars: TextVars)
 export function damageRollFormula(expression: string, contributions: RollContribution[],
   doubling: readonly { label: string; doubled: string }[] = []): { expression: string; contributions: RollContribution[] } {
   if (!doubling.length) return { expression, contributions };
-  const notes = doubling.map(({ label }) => ({ label, impact: 'Double the rolled damage total' }));
+  const notes = doubling.map(({ label }) => ({ label, impact: sharedText('damage.note.doubleRolled') }));
   const marker = { label: doubling[0].doubled, options: doubling.map(({ label }) => label) };
   return {
     expression: `(${expression})*2`,
@@ -842,6 +842,8 @@ export const rollLocal: DiceRoll = (expression) => {
 
 /** A weapon's damage dice pool: the v2 `damageRules` that apply to it (`ExtraDamagePool`) and a feature weapon's own extra dice. */
 export interface DamagePool { extraDice: number; dropLowest: number; maximumOnes?: boolean; proficiencyOnly?: boolean;
+  /** Task TX3c: the label of the damage rules that set `maximumOnes`, which the host's breakdown note names. */
+  maximumOnesLabel?: string;
   /** Host damage rule: damage dice showing 1 count as this value (Serrated 8, Self-Correcting 6). */
   onesAs?: number;
   /** Host damage rule: roll one die of this size for each kept damage die showing 1 and add it (Rampage d10). */
@@ -882,8 +884,11 @@ export function damagePool(weapon: CharacterSheet['activeWeapons'][number], extr
   const pools = [...own ? [own] : [], ...extra].filter(p => !p.proficiencyOnly || !weapon.fixedDice);
   if (!pools.length) return undefined;
   const rule = pools.find(p => p.onesAs || p.explode || p.onesBonus);
+  // Task TX3c: the host's maximum-ones note is labelled by the damage rules that set it (the step's label).
+  const maximumOnesLabel = extra.find(p => p.maximumOnes && pools.includes(p))?.label;
   return { extraDice: pools.reduce((n, p) => n + (p.extraDice ?? 0), 0), dropLowest: pools.reduce((n, p) => n + (p.dropLowest ?? 0), 0),
     maximumOnes: pools.some(p => p.maximumOnes),
+    ...(maximumOnesLabel ? { maximumOnesLabel } : {}),
     ...(rule?.onesAs ? { onesAs: rule.onesAs } : {}),
     ...(pools.some(p => p.onesBonus) ? { onesBonus: Math.max(...pools.map(p => p.onesBonus ?? 0)) } : {}),
     ...(pools.some(p => p.explode) ? { explode: pools.some(p => p.explode === 'repeat') ? 'repeat' as const : 'once' as const } : {}),

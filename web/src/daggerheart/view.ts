@@ -79,6 +79,8 @@ export interface RollRequest {
     /** The selected v2 options' source instance keys and rule IDs, whose outgoingDamage settings the host reads (task R2). */
     v2Options?: Array<{ source: string; rule: string }> };
   damageRules?: { comboDie?: number; maximumOnes?: boolean; rerollBelow?: number; matchingDice?: boolean;
+    /** Task TX3c: the labels of the host's maximum-ones and reroll-below breakdown notes (the sources that set them). */
+    maximumOnesLabel?: string; rerollBelowLabel?: string;
     weaponRules?: { onesAs?: number; onesBonus?: number; explode?: 'once' | 'repeat'; label?: string; rollSource?: RollSource } };
   label: string;
   expression: string;
@@ -2820,10 +2822,13 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         ...(combos() > 0 || v2Outgoing().some(s => s.matchingDice) || staged?.rerollBelow !== undefined || damagePool(weapon, pools)?.maximumOnes || weaponRules ? { damageRules: {
           ...(v2Outgoing().some(s => s.matchingDice) ? { matchingDice: true } : {}),
           ...(combos() > 0 ? { comboDie: comboDie(c) } : {}),
-          ...(damagePool(weapon, pools)?.maximumOnes ? { maximumOnes: true } : {}),
+          ...(damagePool(weapon, pools)?.maximumOnes ? { maximumOnes: true, ...damagePool(weapon, pools)?.maximumOnesLabel
+            ? { maximumOnesLabel: damagePool(weapon, pools)!.maximumOnesLabel } : {} } : {}),
           ...(weaponRules ? { weaponRules: { ...weaponRules, rollSource: ruleSource } } : {}),
           // The v2 options' value, evaluated when they were staged (task I4b).
-          ...(staged?.rerollBelow !== undefined ? { rerollBelow: staged.rerollBelow } : {}),
+          ...(staged?.rerollBelow !== undefined ? { rerollBelow: staged.rerollBelow,
+            // Task TX3c: the host's reroll note is labelled by the option that set the value (its `texts.name`).
+            ...staged.rerollBelowLabel !== undefined && { rerollBelowLabel: staged.rerollBelowLabel } } : {}),
         } } : {}),
         ...damageParts(b),
         ...(halfProficiency ? { weaponDamage: {

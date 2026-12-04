@@ -4,8 +4,8 @@
 // every place that builds rules at runtime call it, so no reader needs a default any more.
 
 import { isObject } from './diagnostics';
-import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredText } from './validate';
-import type { Automation, Rule, Step } from './schema';
+import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredStepText, type RequiredText } from './validate';
+import type { Automation, DeathMoveText, DeathMoveTexts, Rule, Step } from './schema';
 import { sharedText } from '../daggerheart/text-catalog';
 
 /**
@@ -94,6 +94,75 @@ const literal = literalText;
  * converter and the data migration write it into rules that lack one (a generator default, never read at runtime).
  */
 const PRE_TX3B_COMBO_LABEL = 'Combo Strike rolls';
+
+/**
+ * Task TX3c: what the host and the death-move dialog showed for a death-move declaration's texts before they became data, by kind
+ * (each kind is declared by one maintained entry); the converter writes them into declarations that lack them (a generator
+ * default, never read at runtime). Every text is a template: `{amount}` (HP cleared, recovery budget), `{narrative}`, `{actor}`,
+ * `{caster}`, `{before}`/`{after}` (permanent HP) and `{recovery}` (the applied recovery line).
+ */
+const PRE_TX3C_DEATH_MOVE_TEXTS: Partial<Record<string, DeathMoveTexts>> = {
+  hopeSpend: {
+    field: 'Optional Hope spend (Blessed)',
+    wrongMove: 'Blessed only applies to Risk It All.',
+    notEnough: 'Not enough Hope for Blessed.',
+  },
+  mask: {
+    field: 'Spend one Mask token (+1 Hope)',
+    confirm: 'I confirm I am wearing the mask',
+    confirmMissing: 'Confirm you are wearing the mask before spending a token.',
+    blocked: 'No Mask tokens.',
+  },
+  undying: {
+    title: 'Won\'t Stay Dead',
+    confirm: 'Confirm Won\'t Stay Dead',
+    description: 'Permanently mark one HP ({before} → {after}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.',
+    result: 'Won\'t Stay Dead: permanently marked 1 HP to succeed. Clear {amount} HP and/or Stress using Apply recovery.',
+    resultLast: 'Permanently marked the last HP: cross through the veil of death.',
+    applied: 'Won\'t Stay Dead; {recovery}',
+    unavailable: 'Won\'t Stay Dead is not available for this roll.',
+  },
+  spectral: {
+    title: 'Spectral Form',
+    description: 'Clear 1 HP and enter Spectral Form: physical resistance and movement through walls and closed doors. Clearing further HP ends the form. Reaching full HP ends it and prevents choosing it for that trigger. Repositioning inside solid objects is GM-controlled.',
+    result: 'Cleared 1 HP and became spectral. Physical resistance and passage through walls/doors are active. Further HP healing or marking the last HP ends this form; choose a different death move at last HP. The GM handles shunting from inside solid objects.',
+    blocked: 'Choose a different death move after Spectral Form ends at your last HP.',
+    effectName: 'Spectral Form',
+    effectText: 'Resistance to physical damage; pass through objects. Ends when you clear more HP or mark your last HP. If inside an object when it ends, the GM must move you to the nearest open space.',
+    ended: '{actor}: Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space.',
+  },
+  egg: {
+    title: 'Break Cathartoid Egg',
+    description: 'Consume one Cathartoid Egg and record your narrative transformation. This does not heal HP or change your build. Agree the transformation with your GM.',
+    narrative: 'Cathartoid Egg: returned as an ancient black-winged avian, retaining memories, now desiring to reside in the Sanctum Mortalis.',
+    result: '{narrative} One egg consumed; resolve the new form with the GM. No build or HP changes applied.',
+    blocked: 'No Cathartoid Egg remains.',
+  },
+  battleHardened: {
+    title: 'Battle-Hardened',
+    description: 'Spend 1 Hope to prevent death and clear 1 HP. Requires the active card and an unused long-rest use.',
+    result: 'Spent 1 Hope and cleared {amount} HP instead of a death move (once per long rest).',
+  },
+  unbreakable: {
+    title: 'Unbreakable',
+    description: 'Prevent death, recover a host-rolled d6 HP and move Unbreakable to your vault.',
+    result: 'Cleared {amount} HP instead of a death move; moved Unbreakable to the vault.',
+    contribution: 'Unbreakable',
+    blocked: 'Unbreakable must be in the active loadout.',
+  },
+  lifeWard: {
+    consumed: '{actor}: Life Ward from {caster} consumed; cleared {amount} HP instead of a death move.',
+    consumedNone: '{actor}: Life Ward from {caster} consumed; cleared {amount} HP; all HP remain permanently marked.',
+    restEnded: '{actor}: long rest ended all Life Wards cast by this character.',
+  },
+};
+
+/** Task TX3c: a death-move declaration's required text (`DEATH_MOVE_TEXTS`); validation guarantees it, so a missing one throws. */
+export function deathMoveText(step: Extract<Step, { type: 'deathMove' }>, field: DeathMoveText): string {
+  const value = step.texts?.[field];
+  if (typeof value !== 'string' || !value.trim()) throw new Error(`A ${step.kind ?? 'deathMove'} death move has no texts.${field}`);
+  return value;
+}
 
 /** The button of an action that rolls with the character's highest trait: the trait and its value, filled when shown. */
 export const HIGHEST_TRAIT_BUTTON = 'Attack {traitValue} ({trait})';
@@ -188,10 +257,14 @@ export function fillEffectTexts(effect: object): number {
  * reasons, `damageRules` labels) are written as templates; the others are shown as is. The host's `RuleTexts.defaultStepText`
  * writes the same (shared fixture `required-text-defaults.json`).
  */
-export function defaultStepText(step: Step, names: TextNames): string | undefined {
+export function defaultStepText(step: Step, names: TextNames, field?: RequiredStepText): string | undefined {
   const anonymous = !names.source.trim();
   const source = names.bound || anonymous ? '{source}' : literal(names.source);
   switch (step.type) {
+    // Task TX3c: what the host and the death-move dialog showed for the declaration of each kind (one entry declares each).
+    case 'deathMove':
+      return step.kind !== undefined && field?.startsWith('texts.')
+        ? PRE_TX3C_DEATH_MOVE_TEXTS[step.kind]?.[field.slice('texts.'.length) as DeathMoveText] : undefined;
     case 'requestAmount': return sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
     case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
     case 'requestChatRoll': return sharedText('blocked.notEnoughDice');
@@ -212,9 +285,10 @@ export function fillStepTexts(value: unknown, names: TextNames): number {
   if (!isObject(value)) return 0;
   let count = 0;
   if (typeof value.type === 'string') for (const field of missingStepTexts(value as unknown as Step)) {
-    const text = defaultStepText(value as unknown as Step, names);
+    const text = defaultStepText(value as unknown as Step, names, field);
     if (text === undefined) continue;
-    value[field] = text;
+    if (field.startsWith('texts.')) value.texts = { ...isObject(value.texts) ? value.texts : {}, [field.slice('texts.'.length)]: text };
+    else value[field] = text;
     count++;
   }
   for (const [key, child] of Object.entries(value)) if (key !== 'automation') count += fillStepTexts(child, names);

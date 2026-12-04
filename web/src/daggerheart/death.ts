@@ -1,16 +1,39 @@
 import type { CharacterSheet } from './data';
+import type { RollMessage } from '../protocol';
 import { sharedText } from './text-catalog';
 
 export type DeathMove = 'blaze' | 'avoid' | 'risk' | 'spectral' | 'egg' | 'battleHardened' | 'unbreakable';
 
 export interface DeathMoveExtras { blessedHope?: number; mask?: boolean; wearingMask?: boolean }
 export interface DeathOptions {
-  options: Array<{ move: string; label: string; key?: string; disabled?: string }>;
-  bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string }>;
+  /** A source move's `description` is its declaration's (task TX3c); the core moves' are shared texts. */
+  options: Array<{ move: string; label: string; key?: string; disabled?: string; description?: string }>;
+  /**
+   * Task TX3c: a Hope-spend or Mask bonus's dialog `field` label, and the Mask's `confirm` box and `confirmMissing` refusal, from
+   * its declaration.
+   */
+  bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string;
+    field?: string; confirm?: string; confirmMissing?: string }>;
   undying: boolean;
   /** Task RD4: sources the host left out of the death moves (it cannot use their automation), shown as notes. */
   problems?: string[];
 }
+
+/**
+ * Task TX3c: the Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with the roll
+ * (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll posted before TX3c
+ * (stored chat history) has none and keeps the wording it was posted with.
+ */
+export function undyingTexts(roll: RollMessage): { title: string; confirm: string; description: string } {
+  return roll.deathResult?.undyingTexts ?? LEGACY_UNDYING_TEXTS;
+}
+
+/** The pre-TX3c Won't Stay Dead texts, read only for rolls in stored chat history that carry none (`undyingTexts`). */
+const LEGACY_UNDYING_TEXTS = {
+  title: "Won't Stay Dead",
+  confirm: "Confirm Won't Stay Dead",
+  description: 'Permanently mark one HP ({before} → {after}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.',
+};
 
 export function recoverableHp(c: CharacterSheet): number {
   return Math.max(0, c.hp.on - hpHealingFloor(c));

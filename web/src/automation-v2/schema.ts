@@ -367,6 +367,30 @@ export const DEATH_MOVE_KINDS = ['hopeBonus', 'hopeSpend', 'mask', 'undying', 's
   'battleHardened', 'lifeWard', 'unbreakable'] as const;
 /** Task RD4: the moves a death-move action opens the core death-move dialog with (v1 `ActionDef.deathMove`). */
 export const DEATH_MOVES = ['risk', 'avoid', 'spectral', 'egg', 'battleHardened', 'unbreakable'] as const;
+/**
+ * Task TX3c: the texts a death-move declaration shows, by kind (identical in the host's AutomationValidator.DEATH_MOVE_TEXTS):
+ * a move's option `title`, dialog `description`, chat `result` and `blocked` reason; Spectral Form's effect (`effectName`,
+ * `effectText`) and its `ended` line; the Cathartoid Egg's `narrative`; Unbreakable's d6 `contribution` label; a bonus's dialog
+ * `field` (and the Mask's `confirm` box and `confirmMissing` refusal); Blessed's `wrongMove` and `notEnough` refusals; Won't Stay
+ * Dead's recovery `title`, `confirm` button, `description`, `result`, `resultLast`, `applied` and `unavailable`; a Life Ward's
+ * `consumed`, `consumedNone` and `restEnded` lines.
+ */
+export const DEATH_MOVE_TEXTS: Readonly<Record<typeof DEATH_MOVE_KINDS[number], readonly DeathMoveText[]>> = {
+  hopeBonus: [],
+  hopeSpend: ['field', 'wrongMove', 'notEnough'],
+  mask: ['field', 'confirm', 'confirmMissing', 'blocked'],
+  undying: ['title', 'confirm', 'description', 'result', 'resultLast', 'applied', 'unavailable'],
+  spectral: ['title', 'description', 'result', 'blocked', 'effectName', 'effectText', 'ended'],
+  egg: ['title', 'description', 'narrative', 'result', 'blocked'],
+  battleHardened: ['title', 'description', 'result'],
+  lifeWard: ['consumed', 'consumedNone', 'restEnded'],
+  unbreakable: ['title', 'description', 'result', 'contribution', 'blocked'],
+};
+export const DEATH_MOVE_TEXT_FIELDS = ['title', 'description', 'result', 'narrative', 'blocked', 'effectName', 'effectText', 'ended',
+  'contribution', 'field', 'confirm', 'confirmMissing', 'wrongMove', 'notEnough', 'resultLast', 'applied', 'unavailable', 'consumed',
+  'consumedNone', 'restEnded'] as const;
+export type DeathMoveText = typeof DEATH_MOVE_TEXT_FIELDS[number];
+export type DeathMoveTexts = Partial<Record<DeathMoveText, string>>;
 export const ROLL_TRAITS = [...TRAITS, 'highest', 'spellcast', 'beastform'] as const;
 export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | { array: 'number' | 'boolean' | 'string'; maxItems: number };
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
@@ -677,7 +701,9 @@ export type Step =
    * an action rule), whose button opens the core death-move dialog with that move chosen.
    */
   | { type: 'deathMove'; kind?: typeof DEATH_MOVE_KINDS[number]; moves?: ('risk' | 'avoid')[]; bonus?: number; counter?: string;
-      move?: typeof DEATH_MOVES[number] }
+      move?: typeof DEATH_MOVES[number];
+      /** Task TX3c: a declaration's player-visible texts; which ones it must set depends on its kind (`DEATH_MOVE_TEXTS`). */
+      texts?: DeathMoveTexts }
   | { type: 'choose'; prompt: string; options?: { id: string; label: string; condition?: BooleanValue; detail?: NumberValue }[];
       optionsFrom?: { collection: Expression; item: string; id: Expression; label: Expression; condition?: BooleanValue };
       min: NumberValue; max: NumberValue; maxLimit?: number; as: string;

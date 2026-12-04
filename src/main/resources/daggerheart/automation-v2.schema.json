@@ -741,7 +741,21 @@
         "moves": { "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": { "enum": ["risk", "avoid"] } },
         "bonus": { "type": "integer", "minimum": -100, "maximum": 100 },
         "counter": { "$ref": "#/$defs/id" },
-        "move": { "enum": ["risk", "avoid", "spectral", "egg", "battleHardened", "unbreakable"] }
+        "move": { "enum": ["risk", "avoid", "spectral", "egg", "battleHardened", "unbreakable"] },
+        "texts": { "$ref": "#/$defs/deathMoveTexts" }
+      }
+    },
+    "deathMoveTexts": {
+      "description": "Task TX3c: a death-move declaration's player-visible texts. Which of them it must set depends on its kind: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Death-move texts (TX3c)\".",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "title": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "result": { "$ref": "#/$defs/text" },
+        "narrative": { "$ref": "#/$defs/text" }, "blocked": { "$ref": "#/$defs/text" }, "effectName": { "$ref": "#/$defs/text" },
+        "effectText": { "$ref": "#/$defs/text" }, "ended": { "$ref": "#/$defs/text" }, "contribution": { "$ref": "#/$defs/text" },
+        "field": { "$ref": "#/$defs/text" }, "confirm": { "$ref": "#/$defs/text" }, "confirmMissing": { "$ref": "#/$defs/text" },
+        "wrongMove": { "$ref": "#/$defs/text" }, "notEnough": { "$ref": "#/$defs/text" }, "resultLast": { "$ref": "#/$defs/text" },
+        "applied": { "$ref": "#/$defs/text" }, "unavailable": { "$ref": "#/$defs/text" }, "consumed": { "$ref": "#/$defs/text" },
+        "consumedNone": { "$ref": "#/$defs/text" }, "restEnded": { "$ref": "#/$defs/text" }
       }
     },
     "selectEntitiesStep": {

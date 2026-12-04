@@ -972,6 +972,8 @@ export interface V2RollStage {
    * `damageRules.rerollBelow` (v1 sends the largest selected value).
    */
   rerollBelow?: number;
+  /** Task TX3c: the shown name of the option whose `rerollBelow` is the largest, which labels the host's reroll note. */
+  rerollBelowLabel?: string;
   /** One run per applied rule, before the send. */
   request: V2CommitRequest;
   /** Selected options that roll a table: run after a successful send (`afterSend`), in selection order. */
@@ -1329,6 +1331,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const options: V2SelectedOption[] = [];
       let linkedDamage: number | undefined;
       let rerollBelow: number | undefined;
+      let rerollBelowLabel: string | undefined;
       const selectionProblem = blocker();
       if (selectionProblem) return selectionProblem;
       let state: WorkflowState | undefined;
@@ -1366,8 +1369,11 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
           if (operation.type === 'outgoingDamage' && typeof operation.linkedDamage === 'number')
             linkedDamage = (linkedDamage ?? 0) + operation.linkedDamage;
         for (const operation of result.operations)
-          if (operation.type === 'outgoingDamage' && typeof operation.rerollBelow === 'number')
+          if (operation.type === 'outgoingDamage' && typeof operation.rerollBelow === 'number' && operation.rerollBelow > (rerollBelow ?? -1)) {
             rerollBelow = Math.max(rerollBelow ?? 0, operation.rerollBelow);
+            // Task TX3c: the host's reroll note names the option that set the value (its shown name, `texts.name`).
+            rerollBelowLabel = view.name;
+          }
         for (const operation of result.operations)
           if (operation.type === 'experienceCost') {
             if (operation.resource !== 'stress' || typeof operation.multiplier !== 'number' || !Number.isFinite(operation.multiplier))
@@ -1410,7 +1416,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
       // v1 options post no report of their own: the roll's breakdown is their record.
       return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage },
-        ...rerollBelow !== undefined && { rerollBelow }, postSend, rollSnapshot,
+        ...rerollBelow !== undefined && { rerollBelow, ...rerollBelowLabel !== undefined && { rerollBelowLabel } }, postSend, rollSnapshot,
         request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs, reports: [] } };
     },
     async commit(stage) {

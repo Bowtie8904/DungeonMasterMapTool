@@ -67,7 +67,7 @@ final class AutomationValidator {
     /** Task Z1: an itemHolder link names the item its effect follows, and only it does. */
     static final String LINKED_ITEM_CONTEXT = "A link to the item holder names its item (item), and only such a link does";
     static final String DEATH_MOVE_SHAPE = "deathMove needs a kind (a death-move declaration) or a move (a death-move action)";
-    static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus or counter";
+    static final String DEATH_MOVE_FIELDS = "A death-move action (move) has no kind, moves, bonus, counter or texts";
     /** Task J0: the context messages of a misplaced entity pool declaration and summon step. */
     static final String ENTITY_POOL_CONTEXT = "entityPool must be directly in an unconditional passive rule";
     static final String SUMMON_CONTEXT = "summonEntities requires an action rule";
@@ -507,7 +507,8 @@ final class AutomationValidator {
                     String at = (singleRulePath != null ? singleRulePath : path + "/rules/" + i) + "/steps/" + j;
                     JsonNode trigger = rule.get("trigger");
                     if (present(step, "move")) {
-                        if (present(step, "kind") || present(step, "moves") || present(step, "bonus") || present(step, "counter"))
+                        if (present(step, "kind") || present(step, "moves") || present(step, "bonus") || present(step, "counter")
+                                || present(step, "texts"))
                             throw reject(at, "value", DEATH_MOVE_FIELDS);
                         if (!"action".equals(type(trigger)) || !"action".equals(trigger.path("timing").asText("action")))
                             throw reject(at, "context", DEATH_MOVE_ACTION_CONTEXT);
@@ -1999,7 +2000,7 @@ final class AutomationValidator {
             }
             // Task TX3b: the step's player-visible texts are explicit (checked last, so its other problems are named first).
             String missing = missingStepTexts(step).stream().findFirst().orElse(null);
-            if (missing != null) throw reject(at + "/" + missing, "texts", missingStepTextMessage(missing));
+            if (missing != null) throw reject(at + "/" + missing.replace('.', '/'), "texts", missingStepTextMessage(missing));
         }
     }
 
@@ -2019,14 +2020,39 @@ final class AutomationValidator {
             case "requestChatRoll" -> present(step, "minimumCount") ? List.of("unavailable") : List.of();
             case "damageRules" -> DAMAGE_RULE_FIELDS.stream().anyMatch(field -> present(step, field)) ? List.of("label") : List.of();
             case "bindPool" -> present(step, "display") || "source".equals(text(step, "actor")) ? List.of("label") : List.of();
+            // Task TX3c: a death-move declaration's texts by its kind (DEATH_MOVE_TEXTS), in its texts object.
+            case "deathMove" -> !present(step, "move") && step.path("kind").isTextual() && DEATH_MOVE_TEXTS.containsKey(step.path("kind").asText())
+                    ? DEATH_MOVE_TEXTS.get(step.path("kind").asText()).stream().map(field -> "texts." + field).toList() : List.of();
             default -> List.of();
         };
+    }
+
+    /**
+     * Task TX3c ({@code DEATH_MOVE_TEXTS} in schema.ts): the texts a death-move declaration shows, by kind: a move's option title,
+     * dialog description, chat result and blocked reason; Spectral Form's effect and ended line; the Cathartoid Egg's narrative;
+     * Unbreakable's d6 contribution label; a bonus's dialog field (the Mask's confirm box and refusal); Blessed's refusals; Won't Stay
+     * Dead's recovery texts; a Life Ward's lines.
+     */
+    public static final Map<String, List<String>> DEATH_MOVE_TEXTS = Map.of(
+            "hopeBonus", List.of(),
+            "hopeSpend", List.of("field", "wrongMove", "notEnough"),
+            "mask", List.of("field", "confirm", "confirmMissing", "blocked"),
+            "undying", List.of("title", "confirm", "description", "result", "resultLast", "applied", "unavailable"),
+            "spectral", List.of("title", "description", "result", "blocked", "effectName", "effectText", "ended"),
+            "egg", List.of("title", "description", "narrative", "result", "blocked"),
+            "battleHardened", List.of("title", "description", "result"),
+            "lifeWard", List.of("consumed", "consumedNone", "restEnded"),
+            "unbreakable", List.of("title", "description", "result", "contribution", "blocked"));
+
+    /** Task TX3c: a step's value of a required text field ({@link #requiredStepTexts}), read from its texts object for {@code texts.<field>}. */
+    public static JsonNode stepTextValue(JsonNode step, String field) {
+        return field.startsWith("texts.") ? step.path("texts").get(field.substring("texts.".length())) : step.get(field);
     }
 
     /** Task TX3b: the required step texts ({@link #requiredStepTexts}) a step does not set (blank counts as missing). */
     public static List<String> missingStepTexts(JsonNode step) {
         return requiredStepTexts(step).stream().filter(field -> {
-            JsonNode value = step.get(field);
+            JsonNode value = stepTextValue(step, field);
             return value == null || !value.isTextual() || Js.trim(value.asText()).isEmpty();
         }).toList();
     }

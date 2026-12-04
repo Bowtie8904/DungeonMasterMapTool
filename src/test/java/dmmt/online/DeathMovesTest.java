@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -175,6 +176,9 @@ class DeathMovesTest {
                 .addObject().put("name", key.substring(key.indexOf(':') + 1)).put("qty", 1);
         ObjectNode automation = entry.putObject("automation");
         ObjectNode metadata = automation.putObject("deathMove").put("kind", kind).put("bonus", 1);
+        // Task TX3c: the declaration's texts, as the maintained catalog declares them for this kind.
+        JsonNode texts = catalogTexts(kind);
+        if (texts != null) metadata.set("texts", texts.deepCopy());
         for (String move : moves) metadata.withArray("moves").add(move);
         return new DeathMoves.Source(key, entry.path("name").asText(), automation, entry);
     }
@@ -283,9 +287,63 @@ class DeathMovesTest {
         assertEquals(1, valor.path("compendiumRevision").asInt());
     }
 
+    /** Task TX3c: a source move's option, result, effect and refusals are its declaration's texts, never wording in code. */
+    @Test
+    void sourceMovesAreWordedByTheirDeclarations() {
+        ObjectNode sheet = sheet();
+        var spectral = source(sheet, "feat:Ghost", "spectral");
+        ((ObjectNode) spectral.automation().path("deathMove")).putObject("texts").put("title", "Ghost walk").put("description", "Walk as a ghost.")
+                .put("result", "You are a ghost.").put("blocked", "Not again.").put("effectName", "Ghostly").put("effectText", "Ghost text.")
+                .put("ended", "{actor} is solid again.");
+        var options = DeathMoves.options(sheet, java.util.List.of(spectral));
+        JsonNode option = options.path("options").get(3);
+        assertEquals("Ghost walk", option.path("label").asText());
+        assertEquals("Walk as a ghost.", option.path("description").asText());
+        var result = DeathMoves.take(sheet, mapper.createObjectNode().put("move", "spectral"), java.util.List.of(spectral), dice());
+        assertEquals("Ghost walk", result.title());
+        assertEquals("You are a ghost.", result.consequence());
+        assertEquals("Ghostly", sheet.path("effects").get(0).path("name").asText());
+        assertEquals("Ghost text.", sheet.path("effects").get(0).path("text").asText());
+        sheet.put("spectralBlocked", true);
+        assertEquals("Not again.", DeathMoves.options(sheet, java.util.List.of(spectral)).path("options").get(3).path("disabled").asText());
+        assertEquals("Ada is solid again.", spectral.text("ended", java.util.Map.of("actor", "Ada")));
+        // A declaration without its texts is a programming error (validation requires them), never worded by a default.
+        var bare = source(sheet(), "card:Plain", "battleHardened");
+        ((ObjectNode) bare.automation().path("deathMove")).remove("texts");
+        assertThrows(IllegalStateException.class, () -> DeathMoves.options(sheet(), java.util.List.of(bare)));
+    }
+
+    /** Task TX3c: the Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
+    @Test
+    void riskItAllCarriesTheAlternativeRecoveryTexts() {
+        ObjectNode sheet = sheet();
+        ObjectNode roll = riskRoll(sheet, 3, 12);
+        JsonNode texts = roll.path("deathResult").path("undyingTexts");
+        assertEquals("Won't Stay Dead", texts.path("title").asText());
+        assertEquals("Confirm Won't Stay Dead", texts.path("confirm").asText());
+        assertTrue(texts.path("description").asText().contains("({before} → {after})"));
+        assertFalse(DeathMoves.take(sheet(), "risk", dice(3, 12)).deathResult().has("undyingTexts"));
+    }
+
+    /** The Won't Stay Dead source of the last {@link #riskRoll}. */
+    private DeathMoves.Source undying;
+
+    /** Task TX3c: the texts of the maintained catalog's death-move declaration of {@code kind}, or null (hopeBonus declares none). */
+    static JsonNode catalogTexts(String kind) {
+        try (var files = java.nio.file.Files.walk(Path.of("dmmap-daggerheart"))) {
+            for (Path file : files.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
+                JsonNode found = DeathMoves.declarationTexts(new ObjectMapper().readTree(file.toFile()), kind);
+                if (found != null) return found;
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        return null;
+    }
+
     private ObjectNode riskRoll(ObjectNode sheet, int hope, int fear) {
         sheet.putObject("stress").put("slots", 6).put("on", 5);
-        var undying = source(sheet, "feat:Won't Stay Dead", "undying");
+        undying = source(sheet, "feat:Won't Stay Dead", "undying");
         var result = DeathMoves.take(sheet, mapper.createObjectNode().put("move", "risk"), java.util.List.of(undying), dice(hope, fear));
         ObjectNode roll = mapper.createObjectNode().put("deathMove", "risk");
         roll.set("deathResult", result.deathResult());
@@ -297,19 +355,19 @@ class DeathMovesTest {
         ObjectNode sheet = sheet();
         ObjectNode roll = riskRoll(sheet, 3, 12);
         assertThrows(IllegalArgumentException.class, () -> DeathMoves.recover(sheet, roll,
-                mapper.createObjectNode().put("hp", 3), true));
-        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("undying", true), true);
+                mapper.createObjectNode().put("hp", 3), undying));
+        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("undying", true), undying);
         assertEquals(1, sheet.path("permanentHp").asInt());
         assertEquals("hope", roll.path("deathResult").path("outcome").asText());
         assertThrows(IllegalArgumentException.class, () -> DeathMoves.recover(sheet, roll,
-                mapper.createObjectNode().put("undying", true), true));
+                mapper.createObjectNode().put("undying", true), undying));
         assertThrows(IllegalArgumentException.class, () -> DeathMoves.recover(sheet, roll,
-                mapper.createObjectNode().put("hp", 3).put("stress", 1), true));
-        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("hp", 2).put("stress", 1), true);
+                mapper.createObjectNode().put("hp", 3).put("stress", 1), undying));
+        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("hp", 2).put("stress", 1), undying);
         assertEquals(4, sheet.path("hp").path("on").asInt());
         assertEquals(4, sheet.path("stress").path("on").asInt());
         assertThrows(IllegalArgumentException.class, () -> DeathMoves.recover(sheet, roll,
-                mapper.createObjectNode(), true));
+                mapper.createObjectNode(), undying));
         ((ObjectNode) sheet.path("hp")).put("on", 0);
         DeathMoves.sync(sheet);
         assertEquals(1, sheet.path("hp").path("on").asInt());
@@ -319,14 +377,14 @@ class DeathMovesTest {
     void permanentLastHpMeansDeathAndCriticalRecoveryRespectsPermanentHp() {
         ObjectNode sheet = sheet().put("permanentHp", 5);
         ObjectNode roll = riskRoll(sheet, 2, 12);
-        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("undying", true), true);
+        DeathMoves.recover(sheet, roll, mapper.createObjectNode().put("undying", true), undying);
         assertEquals(6, sheet.path("permanentHp").asInt());
         assertTrue(roll.path("deathResult").path("claimed").asBoolean());
         assertEquals("fear", roll.path("deathResult").path("outcome").asText());
         assertEquals(6, sheet.path("hp").path("on").asInt());
         ObjectNode critical = sheet().put("permanentHp", 2);
         ObjectNode criticalRoll = riskRoll(critical, 1, 1);
-        DeathMoves.recover(critical, criticalRoll, mapper.createObjectNode(), true);
+        DeathMoves.recover(critical, criticalRoll, mapper.createObjectNode(), undying);
         assertEquals(2, critical.path("hp").path("on").asInt());
         assertEquals(0, critical.path("stress").path("on").asInt());
     }

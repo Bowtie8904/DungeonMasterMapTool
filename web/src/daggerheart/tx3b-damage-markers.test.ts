@@ -26,7 +26,7 @@ async function damageRequest(automation: Automation): Promise<RollRequest> {
   const rolls: RollRequest[] = [];
   const bus = new SheetBus();
   renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onV2Commit: vi.fn(async () => true),
-    supportsRollMultipliers: () => true, supportsBrawlerRolls: () => true, supportsSeraphAutomation: () => true }) as unknown as FakeElement;
+    supportsRollMultipliers: () => true, supportsBrawlerRolls: () => true, supportsSeraphAutomation: () => true, supportsDruidAutomation: () => true }) as unknown as FakeElement;
   await settle();
   expect(bus.damage?.('Sword', false)).toBe(true);
   await settle();
@@ -58,6 +58,16 @@ describe('TX3b combo and matching-dice markers', () => {
     const request = await damageRequest(option([...modifier, { type: 'outgoingDamage', matchingDice: true }], {}));
     expect(request.contributions!.filter(part => part.matchingDice)).toEqual([expect.objectContaining({ expression, matchingDice: true })]);
     expect(request.damageRules?.matchingDice).toBe(true);
+  });
+
+  // Task TX3c: the host's breakdown notes are labelled by the sources the browser names, not by entry names in host code.
+  it('names the maximum-ones note by its damage rules label and the reroll note by the option\'s name', async () => {
+    const automation = option([{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', rerollBelow: 2 }], {});
+    automation.rules.push({ id: 'rules', trigger: { type: 'passive' },
+      steps: [{ type: 'damageRules', extraDice: 0, dropLowest: 0, maximumOnes: true, label: 'Exacting' }] } as never);
+    const request = await damageRequest(automation);
+    expect(request.damageRules).toEqual(expect.objectContaining({ maximumOnes: true, maximumOnesLabel: 'Exacting', rerollBelow: 2,
+      rerollBelowLabel: 'Ward' }));
   });
 
   it('rejects an outgoingDamage step nested in a branch, so a combo is always a top-level step', () => {

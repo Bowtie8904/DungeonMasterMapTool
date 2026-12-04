@@ -16,6 +16,7 @@ import type { ActorSnapshot } from '../automation-v2/evaluate';
 import { runRule, type RuntimeSource } from '../automation-v2/runtime';
 import type { Automation, Category } from '../automation-v2/schema';
 import { actionReport } from '../automation-v2/surfaces';
+import { missingStepTexts } from '../automation-v2/validate';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
@@ -177,7 +178,11 @@ describe('RD4 death-move declarations (v1 Automation.deathMove, read by the host
       expect(declarations, item.name).toHaveLength(1);
       const [{ rule, step }] = declarations;
       expect([rule.trigger.type, rule.condition]).toEqual(['passive', undefined]);
-      expect(step).toEqual({ type: 'deathMove', ...item.v1.deathMove, ...item.v1.uses && { counter: 'source' } });
+      // Task TX3c: with every text its kind shows (the converter writes them).
+      const { texts, ...declared } = step as Extract<typeof step, { type: 'deathMove' }>;
+      expect(declared).toEqual({ type: 'deathMove', ...item.v1.deathMove, ...item.v1.uses && { counter: 'source' } });
+      expect(missingStepTexts(step), item.name).toEqual([]);
+      if (item.v1.deathMove!.kind === 'hopeBonus') expect(texts).toBeUndefined();
       if (item.v1.uses) expect(item.live.rules.flatMap(rule => rule.steps).find(found => found.type === 'counter' && found.id === 'source'))
         .toEqual({ type: 'counter', id: 'source', ...item.v1.uses });
     }
@@ -332,7 +337,8 @@ describe('RD4 Life Ward (v1 lifeWard: the host\'s Life Ward branch of the featur
       .toEqual({ name: v1Ward.name, kind: v1Ward.kind, until: v1Ward.until, text: v1Ward.text });
     // v1's host removes the caster's other wards from every character first; the death resolution reads the declaration.
     expect(applied.effect.stacking).toBe('replaceSourceEverywhere');
-    expect(applied.effect.automation.rules).toEqual([{ id: 'life-ward', trigger: { type: 'passive' }, steps: [{ type: 'deathMove', kind: 'lifeWard' }] }]);
+    expect(applied.effect.automation.rules).toEqual([{ id: 'life-ward', trigger: { type: 'passive' },
+      steps: [{ type: 'deathMove', kind: 'lifeWard', texts: expect.objectContaining({ consumed: expect.any(String) }) }] }]);
   });
 
   it('is blocked without 3 Hope, as v1\'s cost blocks it', async () => {
@@ -428,6 +434,6 @@ describe('RD4 Life Ward borrowed by Copycat (the generic borrowed-card path, tas
     expect(rule.steps.map(step => step.type)).toEqual(['spend', 'selectTargets', 'forEach']);
     const ward = JSON.stringify(rule);
     expect(ward).toContain('"stacking":"replaceSourceEverywhere"');
-    expect(ward).toContain('{"type":"deathMove","kind":"lifeWard"}');
+    expect(ward).toContain('{"type":"deathMove","kind":"lifeWard","texts":{');
   });
 });
