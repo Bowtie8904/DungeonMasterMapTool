@@ -540,6 +540,23 @@ final class LightingPass {
         if (strength <= 0) {
             return;
         }
+        ShapeExtent extent = shapeExtent(shape, scale, width, height, camera);
+        if (extent == null) {
+            return;
+        }
+        fillShapeLight(buffer, extent, glow, strength, rgb, bw, bh);
+    }
+
+    /**
+     * Footprint of an emitting shape in light-map pixels: its bounds, the centre of a circle or the sampled points of a
+     * brush stroke ({@code null} for a rectangle) and the radius light keeps full strength around those points.
+     */
+    record ShapeExtent(double[] px, double[] py, double x0, double y0, double x1, double y1, double inner) {
+    }
+
+    /** The footprint of a circle, rectangle or brush stroke; {@code null} for other shapes and empty strokes. */
+    private ShapeExtent shapeExtent(DmProject.OverlayShape shape, double scale, double width, double height,
+                                    DmProject.CameraState camera) {
         String type = shape.getType() == null ? "" : shape.getType();
         double[] px = null;
         double[] py = null;
@@ -571,7 +588,7 @@ final class LightingPass {
                 List<Double> points = shape.getPoints();
                 int n = points.size() / 2;
                 if (n == 0) {
-                    return;
+                    return null;
                 }
                 int step = Math.max(1, (int) Math.ceil((n - 1) / 32.0));
                 int count = (int) Math.ceil((n - 1) / (double) step) + 1;
@@ -595,9 +612,22 @@ final class LightingPass {
                 }
             }
             default -> {
-                return;
+                return null;
             }
         }
+        return new ShapeExtent(px, py, x0, y0, x1, y1, inner);
+    }
+
+    /** Adds the shape's glow: full strength inside the footprint, a smooth fade to zero over {@code glow} beyond it. */
+    private static void fillShapeLight(LightBuffer buffer, ShapeExtent extent, double glow, double strength, int rgb,
+                                       int bw, int bh) {
+        double[] px = extent.px();
+        double[] py = extent.py();
+        double inner = extent.inner();
+        double x0 = extent.x0();
+        double y0 = extent.y0();
+        double x1 = extent.x1();
+        double y1 = extent.y1();
         int colStart = Math.max(0, (int) Math.floor(x0 - glow));
         int colEnd = Math.min(bw - 1, (int) Math.ceil(x1 + glow));
         int rowStart = Math.max(0, (int) Math.floor(y0 - glow));
