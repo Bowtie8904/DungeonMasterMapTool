@@ -61,7 +61,7 @@ final class AutomationBatchEndpoint extends SessionService {
                 ObjectNode own = sheets().storedSheet(borrower.getId());
                 JsonNode copycat = CopycatCards.activeBorrower(own);
                 if (copycat == null)
-                    throw new IllegalArgumentException("Copycat must be in your active loadout.");
+                    throw new IllegalArgumentException(TextCatalog.sharedText("copycat.notInLoadout"));
                 int maxLevel = CopycatCards.borrowStep(copycat).path("maxLevel").asInt();
                 Map<String, ObjectNode> unique = new TreeMap<>();
                 for (Campaign.Actor actor : campaign().getActors()) {
@@ -123,11 +123,11 @@ final class AutomationBatchEndpoint extends SessionService {
         for (JsonNode node : sheet.path("loadout"))
             if (node instanceof ObjectNode card && CopycatCards.borrows(card)
                     && borrowing.source().equals(card.path("instanceId").asText())) copycat = card;
-        if (copycat == null) throw new AutomationBatch.Rejection(400, "Copycat must be in your active loadout.", actorId);
+        if (copycat == null) throw new AutomationBatch.Rejection(400, TextCatalog.sharedText("copycat.notInLoadout"), actorId);
         Campaign.Actor source = campaign().actor(borrowing.actor());
         JsonNode catalog = sheets().catalogDomainCard(borrowing.card());
         if (source == null || source.isDisabled() || source.getId().equals(actorId) || catalog != null && CopycatCards.borrows(catalog))
-            throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
+            throw new AutomationBatch.Rejection(400, TextCatalog.sharedText("copycat.chooseOther"), actorId);
         if (CopycatCards.activeCard(sheets().storedSheet(source.getId()), borrowing.card()) == null)
             throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
         if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
