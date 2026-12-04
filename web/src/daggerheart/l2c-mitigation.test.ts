@@ -5,14 +5,14 @@
 // OnlineSessionServerTest (live v2 sheets).
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation, Effect } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
 import { derivedStats, statBreakdown, syncResources } from './engine';
-import FIXTURES from './__fixtures__/l2c-mitigation.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/l2c-mitigation.json';
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[]; spells?: Holder[] };
 

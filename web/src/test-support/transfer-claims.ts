@@ -6,12 +6,12 @@ import { vi } from 'vitest';
 import { buildRequestBatch } from '../automation-v2/batch';
 import type { Automation as V2Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom } from '../automation-v2/test-dom';
+import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';
-import { syncAutomationState } from './automation-state';
-import { emptyCharacter, type CharacterSheet } from './data';
-import { v2Claim } from './v2-sheet';
-import { liveCatalog } from '../catalog-fixtures';
+import { syncAutomationState } from '../daggerheart/automation-state';
+import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
+import { v2Claim } from '../daggerheart/v2-sheet';
+import { liveCatalog } from './catalog-fixtures';
 
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));
 

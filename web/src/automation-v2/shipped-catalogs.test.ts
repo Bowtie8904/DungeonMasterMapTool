@@ -4,7 +4,7 @@
 // - validate (the whole category with the strict loader, each entry with the check the editor runs before it saves, and the
 //   browser's live loader with no problem; the host side is ShippedCatalogFilesTest.java);
 // - be v2 only: a version-2 envelope whose every explicit automation source is a v2 `rules` block (no v1 automation left);
-// - be in the host's write format (the catalog PUT, modelled by entry-editor/test-host-format.ts and pinned against the host's own
+// - be in the host's write format (the catalog PUT, modelled by test-support/entry-file-format.ts and pinned against the host's own
 //   writer by ShippedCatalogFilesTest.java), so the editor's save never produces a diff beyond the edited entry.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -13,8 +13,8 @@ import { CATALOG_DIRECTORY, CATEGORIES, CATEGORY_FILE, catalogSources, readCatal
 import { isObject } from '../core/util/json';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { validateEntry } from '../entry-editor/checks';
-import { catalogFiles, CATALOG_ROOT } from '../entry-editor/test-catalog';
-import { entryTextWith, fileText } from '../entry-editor/test-host-format';
+import { catalogFiles, CATALOG_ROOT } from '../test-support/entry-catalog';
+import { entryTextWith, fileText } from '../test-support/entry-file-format';
 
 /** The explicit automation sources of an entry (its own, its features' and spells', depth first), by JSON Pointer. */
 function sourcesOf(source: unknown, path: string, out: Array<[string, unknown]> = []): Array<[string, unknown]> {

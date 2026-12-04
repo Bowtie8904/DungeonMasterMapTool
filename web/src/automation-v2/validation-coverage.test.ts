@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { conformanceCases } from './conformance-fixture';
+import { conformanceCases } from '../test-support/validation-conformance';
 
 // Drift guard for the Java host port (dmmt.online.automation): every diagnostic code and message that the TypeScript
 // loader path can emit (validate.ts, expression.ts, the texts validator, catalog.ts and assertJson) must be exercised by

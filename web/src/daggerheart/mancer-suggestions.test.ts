@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { COMMON_BACKGROUND_FIELDS, emptyCharacter } from './data';
 import { openLevelUp, openMancer } from './mancer';
 import { buildCharacter, emptyChoices, guideFor, loadRulesData, shortSubclass, startingCards, subclassesOf, suggestedTraits, type RulesData } from './rules';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 vi.mock('./rules', async importOriginal => ({
   ...await importOriginal<typeof import('./rules')>(),

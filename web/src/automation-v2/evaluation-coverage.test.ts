@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { actorRecord, type ActorSnapshot } from './evaluate';
-import { caseNodes, operatorOf, readFixture } from './evaluation-fixture';
+import { caseNodes, operatorOf, readFixture } from '../test-support/evaluation-conformance';
 
 // Drift guard for the Java host evaluator (dmmt.online.automation.HostEvaluator): every function, operator and error
 // code of evaluate.ts must be classified for the host evaluation subset, and every one in the subset must be exercised

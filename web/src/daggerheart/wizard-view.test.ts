@@ -1,4 +1,4 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';

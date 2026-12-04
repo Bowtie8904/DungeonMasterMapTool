@@ -1,11 +1,11 @@
 // Task CE4 (and the base of CE6's guarantee): every maintained entry loads into the editor, is drawn on every screen with every
 // step open, in the normal and the expert view, and saves back unchanged: deep-equal, with the same key order.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import { automationTab } from './automation-tab';
 import { basicsTab } from './basics-tab';
 import { EntryModel, automationSources, getAt } from './model';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 
 /** Every step pointer of an automation (to draw every step open). */
 function stepPointers(value: unknown, at: string, found: Set<string>): Set<string> {

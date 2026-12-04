@@ -4,7 +4,7 @@ import { emptyCharacter, normalizeSheet } from './data';
 import { syncDerived } from './engine';
 import { buildCharacter, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, RulesData, startingCards } from './rules';
 import { applyTestingBuild } from './testing';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 type Creation = { hp?: number; stress?: number; evasion?: number; domainCards?: number; domains?: string[]; experienceBonus?: number };
 /** A v2 source declaring a creation grant (the `creation` step of an unconditional passive rule). */

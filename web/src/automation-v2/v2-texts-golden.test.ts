@@ -5,14 +5,14 @@
 // what players see, so review it and update the snapshot (`npx vitest run -u <this file>`) only when the change is intended.
 
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText, catalogFiles } from '../catalog-fixtures';
+import { liveCatalogText, catalogFiles } from '../test-support/catalog-fixtures';
 import { emptyCharacter } from '../daggerheart/data';
 import { sheetContext } from './dispatch';
 import type { RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
 import { rollEventContext, rollEventData } from './roll-event';
 import { costText, ruleChatButtonText, ruleCost, sourceView } from './surfaces';
-import { installFakeDom } from './test-dom';
+import { installFakeDom } from '../test-support/fake-dom';
 import { isRollRewardRule } from './validate';
 
 const files = catalogFiles();

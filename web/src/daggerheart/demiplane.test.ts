@@ -5,7 +5,7 @@ import { stanceCatalog } from './creation-declarations';
 import { RulesData, subclassStageOf } from './rules';
 import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet } from './data';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 const load = (name: string) => liveCatalog(name).entries;
 const data: RulesData = {

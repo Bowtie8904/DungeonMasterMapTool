@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { buildRequestBatch } from '../automation-v2/batch';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type ChoiceRequest } from '../automation-v2/runtime';
@@ -22,7 +22,7 @@ import { availableMoves, resolveRest, restChangesAncestry } from './rest';
 import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-v2';
 import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, replaceAncestry, replacesAncestry, setTransformation, type RulesData } from './rules';
-import { withTexts } from '../automation-v2/test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i6-ancestry-batches.json', import.meta.url));
 const rulesData = (text: (name: string) => string): RulesData => {

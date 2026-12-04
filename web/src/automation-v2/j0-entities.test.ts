@@ -1,5 +1,5 @@
 // Generic entities and summons: the Summoner's `entityPool` declarations, `summonEntities` step and `entities.summoned` rules
-// run on Summoner sheets whose feature rows are frozen in __fixtures__/j0-entities.json; the expected pools, limits, problems,
+// run on Summoner sheets whose feature rows are frozen in test-support/fixtures/automation/j0-entities.json; the expected pools, limits, problems,
 // blockers, results and report lines are literals. The batches the v2 runtime builds are pinned in `j0-summon-batches.json`, which
 // `AutomationBatchJ0Test` replays against the host. A reuse fixture ("Beast Caller") shows a differently named feature using the
 // primitives with its own resource, names and limits.
@@ -15,10 +15,10 @@ import { CANCELLED, runRule, summonPools, summonProblem, type RuntimeSource, typ
 import type { Automation, Rule } from './schema';
 import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from './surfaces';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 import { entityField, sourceRow, summonDialog } from './widgets';
-import { installFakeDom, openDialog, type FakeElement } from './test-dom';
-import FEATURES from './__fixtures__/j0-entities.json';
+import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
+import FEATURES from '../test-support/fixtures/automation/j0-entities.json';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j0-summon-batches.json', import.meta.url));
 

@@ -10,11 +10,11 @@ import { hostCommit, type AutomationBatch } from '../automation-v2/batch';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Rule, Step } from '../automation-v2/schema';
 import { FOLDED_OPERATIONS, type V2CommitRequest } from '../automation-v2/surfaces';
-import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { resourceReadOnly } from '../automation-v2/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
-import { withTexts } from '../automation-v2/test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 // One configured feature from the reviewed v2 fixture, rendered by the generic v2 surfaces. The v2 path has no feature-specific
 // view code.

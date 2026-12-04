@@ -5,7 +5,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import schema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
 import { EVENTS, NOUNS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEP_GROUPS, STEPS, TRACK_OPTIONS, TRIGGERS } from './descriptors';
-import { catalogFiles, rulesOf, stepsIn } from './test-catalog';
+import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';
 import type { FieldDescriptor, FieldTable, ShapeName } from './types';
 
 type Node = Record<string, unknown>;

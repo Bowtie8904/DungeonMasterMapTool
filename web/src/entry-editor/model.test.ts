@@ -5,7 +5,7 @@ import { duplicateProblem, entryChecks, hostChecks, stepChain, validateEntry } f
 import {
   addRule, addStep, automationSources, duplicateRule, EntryModel, freshIds, getAt, removeAt, renameRule, setAt, textNamesFor, textsNaming,
 } from './model';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 
 const card = () => ({
   id: 'test-card', name: 'Test Card', cardType: 'Ability', domain: 'Bone', level: 1, recall: 0, text: 'Spend Hope.',

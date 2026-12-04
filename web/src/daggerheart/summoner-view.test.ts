@@ -1,4 +1,4 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ResourceView, SourceView } from '../automation-v2/surfaces';
 import { sourceRow } from '../automation-v2/widgets';

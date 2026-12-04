@@ -3,16 +3,16 @@
 // sample of entries run in the sandbox with first answers and fixed dice, completing or saying in words why they stopped; the chat
 // preview is the chat's own card; the trace names no ids and shows no JSON; and the tab always tries the editor's working copy.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { renderLogEntry, type LogEntry } from '../chat';
 import { sheetSources } from '../automation-v2/dispatch';
 import { isSheetAction } from '../automation-v2/surfaces';
-import { installFakeDom, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { SITUATIONS, TEST_WORDS, type SituationId } from './editor-words';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp, HttpResult } from './host-api';
 import { EntryModel } from './model';
-import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
+import { catalogFiles, rulesOf, type CatalogFile } from '../test-support/entry-catalog';
 import { isObject } from '../core/util/json';
 import { sharedText } from '../daggerheart/text-catalog';
 import {

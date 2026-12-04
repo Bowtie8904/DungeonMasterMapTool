@@ -1,4 +1,4 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { weaponFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';

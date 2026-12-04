@@ -1,4 +1,4 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
 import { rollTriggerViews } from '../automation-v2/surfaces';

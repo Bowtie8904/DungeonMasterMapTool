@@ -1,7 +1,7 @@
 // Test support: the shared validation conformance fixture (src/test/resources/daggerheart/automation-v2/validation-conformance.json),
 // read by this loader and the Java host's (CatalogSourcesConformanceTest).
 import { readFileSync } from 'node:fs';
-import { UNSUPPORTED_SOURCE } from './catalog';
+import { UNSUPPORTED_SOURCE } from '../automation-v2/catalog';
 
 export const CONFORMANCE_DIRECTORY = new URL('../../../src/test/resources/daggerheart/automation-v2/', import.meta.url);
 

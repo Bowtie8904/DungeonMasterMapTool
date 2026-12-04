@@ -19,7 +19,7 @@ import { availableActions, collectPassiveRollModifiers, collectPassiveStats, cou
 import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from './schema';
 import { validateCatalog } from './validate';
 import type { LinkedActor } from '../protocol';
-import { isAutomation } from '../automation-v2/schema';
+import { isAutomation } from './schema';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */

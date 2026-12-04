@@ -6,7 +6,7 @@ import type { Automation as V2Automation, Effect, Rule } from '../automation-v2/
 import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState, type CounterState } from './automation-state';
 import { normalizeSheet, emptyCharacter, type CharacterSheet } from './data';
 import { applyRest, syncDerived } from './engine';
-import FIXTURES from './__fixtures__/rest-resets.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/rest-resets.json';
 
 // v2 use counters and v2 resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
 // resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and

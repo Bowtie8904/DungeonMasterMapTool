@@ -7,7 +7,7 @@
 // literals. The host half is MitigationRulesTest and the validation and evaluation conformance fixtures.
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { readFileSync } from 'node:fs';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { Automation, Category, Effect } from '../automation-v2/schema';
@@ -18,7 +18,7 @@ import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, ty
 import { derivedStats, syncResources } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
 
-import FIXTURES from './__fixtures__/l3-mitigation.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/l3-mitigation.json';
 
 /**
  * Every stored-roll, stored-halved-damage and counterfactual-end option field, beside fields resolved in other stages: a Capacitor

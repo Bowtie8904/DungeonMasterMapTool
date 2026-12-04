@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createVariant, type CatalogObject } from './catalog-fields';
 import { readPath, replaceFormula, variantAutomationProblem, variantFields, writeField } from './variant-fields';
-import { liveCatalog } from './catalog-fixtures';
+import { liveCatalog } from './test-support/catalog-fixtures';
 
 const load = (category: string, id: string): CatalogObject => {
   const file = liveCatalog<{ entries: CatalogObject[] }>(category);

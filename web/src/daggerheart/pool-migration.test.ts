@@ -10,7 +10,7 @@ import { automationMigrationProblems, syncAutomationState } from './automation-s
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
 import { evalValue, syncResources } from './engine';
 import type { Automation } from '../automation-v2/schema';
-import { withTexts } from '../automation-v2/test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const auto = (value: unknown) => value as Automation;
 // The rules carry the texts the sheet shows for them.

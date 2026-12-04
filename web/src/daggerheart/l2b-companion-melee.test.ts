@@ -1,8 +1,8 @@
 // The critical Melee reward of Pummeljoy (a v2 roll reward bonus) on a companion's attack (asserted as literals): granted only
 // while the companion is available and its attack is Melee.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
-import { installFakeDom } from '../automation-v2/test-dom';
+import { liveCatalog } from '../test-support/catalog-fixtures';
+import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import type { Automation } from '../automation-v2/schema';

@@ -9,7 +9,7 @@ import {
   probe, runAndCommit, type Completed, type V2CommitRequest,
 } from './surfaces';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const traits = { Agility: 2, Strength: 1, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
 const actor = (id: string): ActorSnapshot => ({

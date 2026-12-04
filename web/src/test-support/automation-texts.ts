@@ -2,8 +2,8 @@
 // get the texts `fillAutomationTexts` writes, named as the sheet shows the source (its row name and, for a class or heritage
 // feature row, its origin).
 
-import { fillAutomationTexts } from './required-texts';
-import type { Automation } from './schema';
+import { fillAutomationTexts } from '../automation-v2/required-texts';
+import type { Automation } from '../automation-v2/schema';
 
 /** The automation (changed in place) with its missing required texts filled for a source named `source`. */
 export function withTexts<T>(automation: T, source: string, origin?: string): T {

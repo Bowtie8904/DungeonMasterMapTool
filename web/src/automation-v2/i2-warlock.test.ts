@@ -1,6 +1,6 @@
 // Warlock Patron Dice and Favor spending (also on a roll trigger), with the level-based Patron Die. `warlockRules` below states the
 // Warlock rules as plain code; the runtime's staged results must equal it. The feature automation is frozen in
-// __fixtures__/i2-warlock.json. The batches the v2 runtime builds are pinned in a fixture that `AutomationBatchI2Test` replays against
+// test-support/fixtures/automation/i2-warlock.json. The batches the v2 runtime builds are pinned in a fixture that `AutomationBatchI2Test` replays against
 // the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
-import FIXTURES from './__fixtures__/i2-warlock.json';
+import FIXTURES from '../test-support/fixtures/automation/i2-warlock.json';
 
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;
 

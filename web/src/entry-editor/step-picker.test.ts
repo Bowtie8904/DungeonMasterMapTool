@@ -1,6 +1,6 @@
 // Task CE4: the step picker offers the steps that fit the behaviour and greys out the others with the reason.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, openDialog, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { COMMON_STEPS, STEPS } from './descriptors';
 import { openStepPicker, pickerFamilies } from './step-picker';
 

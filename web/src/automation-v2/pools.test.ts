@@ -6,7 +6,7 @@ import type { ActorSnapshot } from './evaluate';
 import { collectPassiveStats, resolvePool, runRule, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
 const hero = (): ActorSnapshot => ({

@@ -14,7 +14,7 @@ import {
   type Namer, type NumberPattern,
 } from './expressions';
 import { describeExpressionDefault } from './summary';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 import type { RuleContext } from './types';
 
 type Json = Record<string, unknown>;

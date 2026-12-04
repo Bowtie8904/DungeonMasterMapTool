@@ -2,7 +2,7 @@
 // evaluation-conformance.json), used by evaluation-conformance.test.ts and evaluation-coverage.test.ts. The Java host
 // runs the same file in EvaluationConformanceTest. Not imported by application code.
 import { readFileSync } from 'node:fs';
-import { ExpressionError, parseExpression, type ExpressionNode } from './expression';
+import { ExpressionError, parseExpression, type ExpressionNode } from '../automation-v2/expression';
 
 export interface EvaluationCase {
   name: string;

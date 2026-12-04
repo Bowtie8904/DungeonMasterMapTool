@@ -1,4 +1,4 @@
-// Task CE1 test helper: the maintained catalogs (dmmap-daggerheart/<category>/<entry>.json, one file per entry) and the rules and
+// Test helper: the maintained catalogs (dmmap-daggerheart/<category>/<entry>.json, one file per entry) and the rules and
 // steps inside them, for the descriptor, context and summary tests.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

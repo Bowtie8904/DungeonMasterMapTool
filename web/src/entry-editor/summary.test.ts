@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEPS } from './descriptors';
 import { describeTrigger, ruleSentence, summarizeRule, summarizeSteps, summaryLines, summaryNames, type SummaryLine } from './summary';
-import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
+import { catalogFiles, rulesOf, type CatalogFile } from '../test-support/entry-catalog';
 
 const LEAKS = [/undefined/, /\[object/, /NaN/, /\{"/, /^\s*$/];
 

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CATEGORIES, type Category, type Rule } from '../automation-v2/schema';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { entryChecks, validateEntry } from './checks';
 import { buildCharacter, buildCharacterList, parseCharacter, parseCharacterList } from './expressions';
 import { EntryEditor } from './entry-editor';
@@ -13,7 +13,7 @@ import { automationSources, childPointer, EntryModel, getAt, nestedTextNames } f
 import { requiredTextFields } from './player-texts';
 import { addPreset, PRESETS, presetFits, type PresetId } from './presets';
 import { summaryLines, summaryNames } from './summary';
-import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from './test-catalog';
+import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from '../test-support/entry-catalog';
 import type { EditorHttp } from './host-api';
 import { isObject } from '../core/util/json';
 

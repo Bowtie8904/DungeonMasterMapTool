@@ -5,11 +5,11 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
 import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from '../automation-v2/surfaces';
 import type { Automation } from '../automation-v2/schema';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollBonus, type ActiveEffect } from './engine';

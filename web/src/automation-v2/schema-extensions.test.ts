@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalog } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { Automation, Signature } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const catalog = (rules: unknown[]) => ({
   format: 'dmmap-daggerheart', version: 2, category: 'items',

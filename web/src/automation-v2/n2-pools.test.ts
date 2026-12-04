@@ -5,7 +5,7 @@ import type { ActorSnapshot } from './evaluate';
 import { runRule, sharedPoolInitials, type RuntimeContext, type RuntimeResult, type RuntimeSource } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
 const hero = (gold = 25): ActorSnapshot => ({

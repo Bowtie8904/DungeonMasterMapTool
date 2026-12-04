@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { chooseForm } from './druid-view';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, tierOf } from './data';

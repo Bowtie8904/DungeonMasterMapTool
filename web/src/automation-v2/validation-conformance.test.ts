@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import type { ValidationOptions } from './schema';
-import { CONFORMANCE_DIRECTORY, conformanceCases } from './conformance-fixture';
+import { CONFORMANCE_DIRECTORY, conformanceCases } from '../test-support/validation-conformance';
 
 // Shared with the Java host (CatalogSourcesConformanceTest): both implementations must produce these exact outcomes.
 const directory = CONFORMANCE_DIRECTORY;

@@ -4,9 +4,9 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { applyRest, syncDerived } from './engine';
 import { availableMitigations, computeDamage } from './damage';
-import FIXTURES from './__fixtures__/dm-effect-protection.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/dm-effect-protection.json';
 
-// Managed effects with modifiers or mitigation are stored as v2 instances (frozen in __fixtures__/dm-effect-protection.json).
+// Managed effects with modifiers or mitigation are stored as v2 instances (frozen in test-support/fixtures/daggerheart/dm-effect-protection.json).
 const instance = (name: keyof typeof FIXTURES): never => structuredClone(FIXTURES[name]) as never;
 
 describe('DM-managed effect protection', () => {

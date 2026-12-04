@@ -5,7 +5,7 @@ import { loadCharacter } from './persist';
 import { classEntries, RulesData, subclassCard, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { removeVitality } from './vitality';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 const load = (name: string) => liveCatalog(name);
 const data: RulesData = {

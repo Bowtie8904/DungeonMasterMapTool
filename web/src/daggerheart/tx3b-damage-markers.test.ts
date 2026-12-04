@@ -1,7 +1,7 @@
 // Task TX3b: a combo or matching-dice option always sends exactly one marked contribution of its own (the host puts its extra dice
 // there), whether the rule adds no modifier, a zero one or a non-zero one; the outgoingDamage step must be a top-level step.
 import { describe, expect, it, vi } from 'vitest';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { validateCatalog } from '../automation-v2/validate';
 import type { Automation, Step } from '../automation-v2/schema';

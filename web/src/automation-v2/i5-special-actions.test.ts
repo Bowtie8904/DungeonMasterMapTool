@@ -1,7 +1,7 @@
 // Special card actions on generic steps (Mass Disguise's `startCountdown`, Night Terror's host roll) and Vitality's permanent
 // effect, whose recorded `permanentGrants` sheet edit mode reverses.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import type { ActiveEffect } from '../daggerheart/engine';
 import { removePermanentEffect } from '../daggerheart/permanent-effect';
@@ -11,7 +11,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
 import { actionReport } from './surfaces';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 type Entry = { id: string; name: string; automation?: Automation };
 const domainCards = liveCatalog<{ entries: Entry[] }>('domain-cards');

@@ -1,11 +1,11 @@
 // Task CE4: the editor screens with a mocked host: loading, editing, Save (PUT with the revision), the 409 conflict and its reload,
 // the host's 400 diagnostics, Save as new (unique name, POST), the checks' "Go to the step" and the expert JSON view.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { STEPS } from './descriptors';
 import { EntryEditor, exampleWords } from './entry-editor';
 import { EntryModel } from './model';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 import type { EditorHttp, HttpResult } from './host-api';
 
 const entry = () => ({

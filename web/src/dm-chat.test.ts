@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, settle, FakeElement } from './automation-v2/test-dom';
+import { installFakeDom, settle, FakeElement } from './test-support/fake-dom';
 import { DmChatPage, dmCommand, startDmChat, type DmChatHostBridge, type DmServerMessage, type SocketLike } from './dm-chat';
 import { ChatPanel } from './chat-panel';
 import { renderLogEntry, setSourcePreviewHost } from './chat';

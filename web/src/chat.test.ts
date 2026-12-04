@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
-import { installFakeDom, type FakeElement } from './automation-v2/test-dom';
+import { installFakeDom, type FakeElement } from './test-support/fake-dom';
 import type { ChatMessage, RollMessage } from './protocol';
 
 const message: RollMessage = {

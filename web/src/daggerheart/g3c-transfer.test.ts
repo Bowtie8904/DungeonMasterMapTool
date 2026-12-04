@@ -6,9 +6,9 @@ import { runRule } from '../automation-v2/runtime';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
-import { installFakeDom } from '../automation-v2/test-dom';
+import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
-import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from './g3c-fixture';
+import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from '../test-support/transfer-claims';
 import { v2Claim } from './v2-sheet';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
@@ -9,11 +9,11 @@ import type { CardPreferences, CardPreferenceState } from './card-preferences';
 import { applyRest, derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
 import { emptyChoices } from './rules';
 import { syncAutomationState } from './automation-state';
-import EFFECTS from './__fixtures__/domain-card-view.json';
+import EFFECTS from '../test-support/fixtures/daggerheart/domain-card-view.json';
 
 let effectCounter = 0;
 const automationOf = (effect: unknown) => (effect as { automation?: unknown } | undefined)?.automation;
-/** Adds an effect instance frozen in __fixtures__/domain-card-view.json, under a fresh ID. */
+/** Adds an effect instance frozen in test-support/fixtures/daggerheart/domain-card-view.json, under a fresh ID. */
 function addEffect(c: CharacterSheet, name: keyof typeof EFFECTS): void {
   c.effects.push({ ...structuredClone(EFFECTS[name]), id: `effect-${++effectCounter}` } as never);
   expect(syncAutomationState(c)).toBeUndefined();

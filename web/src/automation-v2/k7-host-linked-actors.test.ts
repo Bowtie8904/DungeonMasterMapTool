@@ -2,12 +2,12 @@
 // `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as v2 rules and
 // commit one batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. The batches
 // are pinned in `k7-host-linked-batches.json`, which `AutomationBatchK7Test` replays against the host. The sources whose
-// automation the pinned batches carry and that differ from the maintained catalog are frozen in __fixtures__/k7-host-linked-actors.json
+// automation the pinned batches carry and that differ from the maintained catalog are frozen in test-support/fixtures/automation/k7-host-linked-actors.json
 // (keyed `<category>:<entry id>[:<feature>]`); the others are read from the maintained catalog.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
@@ -19,7 +19,7 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import type { ActorSnapshot } from './evaluate';
 import { actionReport } from './surfaces';
-import FIXTURES from './__fixtures__/k7-host-linked-actors.json';
+import FIXTURES from '../test-support/fixtures/automation/k7-host-linked-actors.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };

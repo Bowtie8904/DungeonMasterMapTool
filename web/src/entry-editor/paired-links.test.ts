@@ -1,7 +1,7 @@
 // Task CE7: linked item and weapon in the entry editor, against an in-memory host (CE3 endpoints): the Basics dropdowns, the writes
 // that keep both sides agreeing after Save and Save as new, a refused write (409) that leaves the main save in place, and the check.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp } from './host-api';
 

@@ -5,8 +5,8 @@ import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,
 } from './rest';
 import { parseRestReport } from './rest-summary';
-import { liveCatalog } from '../catalog-fixtures';
-import FIXTURES from './__fixtures__/rest.json';
+import { liveCatalog } from '../test-support/catalog-fixtures';
+import FIXTURES from '../test-support/fixtures/daggerheart/rest.json';
 
 const fixed = (n: number) => () => n;
 function rules(category: string, name: string): Automation {

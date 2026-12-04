@@ -11,7 +11,7 @@ import { placeOf, stepUnavailable } from './contexts';
 import {
   addRule, addStep, childPointer, EntryModel, getAt, textNamesFor,
 } from './model';
-import { catalogFiles, type CatalogFile } from './test-catalog';
+import { catalogFiles, type CatalogFile } from '../test-support/entry-catalog';
 import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;

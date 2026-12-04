@@ -3,11 +3,11 @@
 // tokens known by identity only) and stacking `replaceSourceEverywhere`. `hostTargets` and the other restated expectations below
 // describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json`, which
 // `AutomationBatchK8Test` replays against the host. The sources whose automation the pinned batches carry and that differ from
-// the maintained catalog are frozen in __fixtures__/k8-host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`).
+// the maintained catalog are frozen in test-support/fixtures/automation/k8-host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
@@ -20,7 +20,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews } from './surfaces';
-import FIXTURES from './__fixtures__/k8-host-linked-workflows.json';
+import FIXTURES from '../test-support/fixtures/automation/k8-host-linked-workflows.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
   spells?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;

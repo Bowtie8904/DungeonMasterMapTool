@@ -5,7 +5,7 @@ import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/au
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { derivedStats, statBreakdown } from '../daggerheart/engine';
 import type { Automation, Step } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 function sheet(...features: { name: string; steps: Step[] }[]): CharacterSheet {
   const c = emptyCharacter('Hero');

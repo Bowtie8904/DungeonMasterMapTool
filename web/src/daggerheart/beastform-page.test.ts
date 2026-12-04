@@ -6,13 +6,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { buildRequestBatch } from '../automation-v2/batch';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule, type Operation, type RuntimeContext } from '../automation-v2/runtime';
 import type { Effect } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { catalogFormSteps } from './druid';
 import type { CompendiumFile } from './compendium';
 import { syncAutomationState } from './automation-state';

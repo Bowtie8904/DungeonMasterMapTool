@@ -1,4 +1,4 @@
-// Task CE6 test helper: the bytes the host writes for an entry file (CatalogFiles.entryText / CatalogFolders.entryBytes, CE3), so a
+// Test helper: the bytes the host writes for an entry file (CatalogFiles.entryText / CatalogFolders.entryBytes), so a
 // test can check that saving an unchanged entry reproduces the file it was loaded from. The host keeps the old file's line break
 // (CRLF when it contains one) and indentation unit (the first indented line's whitespace, a tab when it holds one, else one
 // space), prints `"key": value`, `[]` and `{}` for empty containers, one value per line, and ends the file with a line break.

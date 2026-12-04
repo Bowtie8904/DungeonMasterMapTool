@@ -9,7 +9,7 @@ import { REST_EVENTS, TRIGGER_EVENTS, type Category, type Rule, type Trigger } f
 import { validateCatalog } from '../automation-v2/validate';
 import { stepUnavailable, placeOf, ruleContext } from './contexts';
 import { STEPS } from './descriptors';
-import { catalogFiles, rulesOf, stepsIn } from './test-catalog';
+import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';
 import type { Placement, RuleContext } from './types';
 
 type Json = Record<string, unknown>;
