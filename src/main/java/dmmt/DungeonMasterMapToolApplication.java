@@ -115,6 +115,9 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final TextControls textControls = new TextControls();
     final ControlsSync controlsSync = new ControlsSync();
     final PlayerViewControls playerControls = new PlayerViewControls();
+    final HistoryControls historyControls = new HistoryControls();
+    final MapToolToggles toolToggles = new MapToolToggles();
+    final SidebarTabs sidebarTabs = new SidebarTabs();
     DmControlApi controlApi;
     RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;

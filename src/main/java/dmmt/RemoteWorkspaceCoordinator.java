@@ -309,8 +309,8 @@ final class RemoteWorkspaceCoordinator {
         app.state.setActiveTool(local.tool());
         app.pointer.laserToolActive = local.laserTool();
         app.pointer.pingArmed = local.pingTool();
-        if (app.controls.laserToggle != null) app.controls.laserToggle.setSelected(app.pointer.laserToolActive);
-        if (app.controls.pingToggle != null) app.controls.pingToggle.setSelected(app.pointer.pingArmed);
+        if (app.toolToggles.laserToggle != null) app.toolToggles.laserToggle.setSelected(app.pointer.laserToolActive);
+        if (app.toolToggles.pingToggle != null) app.toolToggles.pingToggle.setSelected(app.pointer.pingArmed);
         app.indicators.updateToolChip();
         app.canvas.updateCanvasCursor();
         app.state.setSelectedTokenId(local.tokenId());
@@ -323,11 +323,11 @@ final class RemoteWorkspaceCoordinator {
         remoteEditLabel = null;
         remoteViewStamp = null;
         displayedRemoteHistory = null;
-        if (app.controls.undoButton != null) {
-            app.controls.undoButton.setTooltip(new Tooltip("Undo (Ctrl+Z)"));
-            app.controls.redoButton.setTooltip(new Tooltip("Redo (Ctrl+Y)"));
-            app.controls.undoButton.setDisable(false);
-            app.controls.redoButton.setDisable(false);
+        if (app.historyControls.undoButton != null) {
+            app.historyControls.undoButton.setTooltip(new Tooltip("Undo (Ctrl+Z)"));
+            app.historyControls.redoButton.setTooltip(new Tooltip("Redo (Ctrl+Y)"));
+            app.historyControls.undoButton.setDisable(false);
+            app.historyControls.redoButton.setDisable(false);
         }
         app.lightingEngine.reset();
         app.editorHistory.feedback().clear();
@@ -576,15 +576,15 @@ final class RemoteWorkspaceCoordinator {
             app.remoteSave.flush();
         }
         var accepted = remoteWorkspaceReplica.accepted();
-        if (app.controls.undoButton != null && accepted != null) {
+        if (app.historyControls.undoButton != null && accepted != null) {
             var history = accepted.history();
             if (!history.equals(displayedRemoteHistory)) {
                 displayedRemoteHistory = history;
-                app.controls.undoButton.setTooltip(new Tooltip(remoteHistoryDescription("Undo", history.undo())));
-                app.controls.redoButton.setTooltip(new Tooltip(remoteHistoryDescription("Redo", history.redo())));
+                app.historyControls.undoButton.setTooltip(new Tooltip(remoteHistoryDescription("Undo", history.undo())));
+                app.historyControls.redoButton.setTooltip(new Tooltip(remoteHistoryDescription("Redo", history.redo())));
             }
-            app.controls.undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
-            app.controls.redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
+            app.historyControls.undoButton.setDisable(!remoteEditsReady() || history.undo() == null);
+            app.historyControls.redoButton.setDisable(!remoteEditsReady() || history.redo() == null);
         }
     }
 

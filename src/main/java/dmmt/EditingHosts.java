@@ -38,7 +38,7 @@ final class EditingHosts {
 
             @Override
             public ToggleButton imageLockToggle() {
-                return app.controls.imageLockToggle;
+                return app.toolToggles.imageLockToggle;
             }
         };
     }
@@ -74,7 +74,7 @@ final class EditingHosts {
 
             @Override
             public ToggleButton wallLayerToggle() {
-                return app.controls.wallLayerToggle;
+                return app.toolToggles.wallLayerToggle;
             }
 
             @Override

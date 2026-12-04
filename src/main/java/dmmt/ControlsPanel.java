@@ -70,14 +70,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignO;
 final class ControlsPanel {
     private static final Log LOG = Log.of(ControlsPanel.class);
     private final DungeonMasterMapToolApplication app;
-    Button undoButton;
-    Button redoButton;
-    ToggleButton sessionToggle;
-    ToggleButton onlineToggle;
-    ToggleButton pingToggle;
-    ToggleButton laserToggle;
-    ToggleButton wallLayerToggle;
-    ToggleButton imageLockToggle;
     Spinner<Double> screenInchesSpinner;
     Spinner<Double> tileInchesSpinner;
     ToggleGroup measureGroup;
@@ -94,7 +86,6 @@ final class ControlsPanel {
     ToggleButton compendiumButton;
     ToggleButton customEffectsButton;
     ControlSection filesSection;
-    Label onlinePausedHint;
     final OverlayControls overlayControls;
     final TextControls textControls;
     final ControlsSync controlsSync;
@@ -436,19 +427,19 @@ final class ControlsPanel {
             app.library.tokenBrowserToggle.setManaged(visible);
             if (!visible) app.library.mapBrowserToggle.setSelected(true);
         }
-        if (sessionToggle != null) {
+        if (app.sidebarTabs.sessionToggle != null) {
             boolean active = app.remoteSession.remoteSessionActive();
             boolean visible = active || !hidden.contains("session") && !app.preferences.hiddenControls().contains("session.browser");
-            sessionToggle.setVisible(visible);
-            sessionToggle.setManaged(visible);
-            if (!visible && sessionToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
+            app.sidebarTabs.sessionToggle.setVisible(visible);
+            app.sidebarTabs.sessionToggle.setManaged(visible);
+            if (!visible && app.sidebarTabs.sessionToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
         }
-        if (onlineToggle != null) {
+        if (app.sidebarTabs.onlineToggle != null) {
             boolean visible = app.onlineController != null && app.onlineController.running()
                     || !hidden.contains("online") && !app.preferences.hiddenControls().contains("online.browser");
-            onlineToggle.setVisible(visible);
-            onlineToggle.setManaged(visible);
-            if (!visible && onlineToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
+            app.sidebarTabs.onlineToggle.setVisible(visible);
+            app.sidebarTabs.onlineToggle.setManaged(visible);
+            if (!visible && app.sidebarTabs.onlineToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
         }
         updateOnlineSidebarVisibility();
         dmSections.forEach((id, section) -> {

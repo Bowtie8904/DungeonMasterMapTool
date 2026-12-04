@@ -245,9 +245,9 @@ final class RemoteSessionCoordinator {
 
     /** Brings the Session tab to the front, re-showing the sidebar if it was collapsed. */
     void revealRemoteSessionTab() {
-        if (app.controls.sessionToggle == null) return;
+        if (app.sidebarTabs.sessionToggle == null) return;
         if (app.sidebarToggle != null && !app.sidebarToggle.isSelected()) app.sidebarToggle.setSelected(true);
-        app.controls.sessionToggle.setSelected(true);
+        app.sidebarTabs.sessionToggle.setSelected(true);
         app.sessionPanel.show();
     }
 

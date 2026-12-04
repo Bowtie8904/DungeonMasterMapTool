@@ -39,22 +39,22 @@ final class MapToolSections {
 
     /** Select, ping and laser, undo and redo. */
     ControlSection toolsSection() {
-        panel.pingToggle = Icons.toggle(MaterialDesignC.CROSSHAIRS_GPS, "Ping (P) — click the map to flash a marker for the players");
-        panel.pingToggle.setOnAction(e -> app.canvas.setPingArmed(panel.pingToggle.isSelected()));
-        panel.laserToggle = Icons.toggle(MaterialDesignL.LASER_POINTER,
+        app.toolToggles.pingToggle = Icons.toggle(MaterialDesignC.CROSSHAIRS_GPS, "Ping (P) — click the map to flash a marker for the players");
+        app.toolToggles.pingToggle.setOnAction(e -> app.canvas.setPingArmed(app.toolToggles.pingToggle.isSelected()));
+        app.toolToggles.laserToggle = Icons.toggle(MaterialDesignL.LASER_POINTER,
                 "Laser pointer (L) — shows a laser dot to the players that follows your cursor until you leave the tool. "
                         + "Holding the middle mouse button does the same briefly with any tool. No other interaction while it is active");
-        panel.laserToggle.setOnAction(e -> app.canvas.setLaserToolActive(panel.laserToggle.isSelected()));
-        panel.wallLayerToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
+        app.toolToggles.laserToggle.setOnAction(e -> app.canvas.setLaserToolActive(app.toolToggles.laserToggle.isSelected()));
+        app.toolToggles.wallLayerToggle = Icons.toggle(MaterialDesignL.LAYERS_OUTLINE,
                 "Show / hide the wall layer (wall lines, doors and windows) in the DM view — lights stay visible");
-        panel.wallLayerToggle.setSelected(app.renderer.isWallLayerVisible());
-        panel.wallLayerToggle.setOnAction(e -> app.wallEditing.setWallLayerVisible(panel.wallLayerToggle.isSelected()));
+        app.toolToggles.wallLayerToggle.setSelected(app.renderer.isWallLayerVisible());
+        app.toolToggles.wallLayerToggle.setOnAction(e -> app.wallEditing.setWallLayerVisible(app.toolToggles.wallLayerToggle.isSelected()));
         Region toolSpacer = new Region();
         HBox.setHgrow(toolSpacer, Priority.ALWAYS);
-        panel.undoButton = Icons.button(MaterialDesignU.UNDO, "Undo (Ctrl+Z)", app.editorHistory::undo);
-        panel.redoButton = Icons.button(MaterialDesignR.REDO, "Redo (Ctrl+Y)", app.editorHistory::redo);
-        HBox toolsRow = panel.row(panel.toolButtons.get(EditorTool.SELECT), panel.pingToggle, panel.laserToggle, toolSpacer,
-                panel.undoButton, panel.redoButton);
+        app.historyControls.undoButton = Icons.button(MaterialDesignU.UNDO, "Undo (Ctrl+Z)", app.editorHistory::undo);
+        app.historyControls.redoButton = Icons.button(MaterialDesignR.REDO, "Redo (Ctrl+Y)", app.editorHistory::redo);
+        HBox toolsRow = panel.row(panel.toolButtons.get(EditorTool.SELECT), app.toolToggles.pingToggle, app.toolToggles.laserToggle, toolSpacer,
+                app.historyControls.undoButton, app.historyControls.redoButton);
         app.dmControlVisibility.registerRow("tools", toolsRow, "select", "ping", "laser", null, "undo", "redo");
         return new ControlSection("Tools", MaterialDesignC.CURSOR_DEFAULT, "tools", toolsRow);
     }
@@ -187,19 +187,19 @@ final class MapToolSections {
             app.imageLayers.snapLayersToGrid = snapLayers.isSelected();
             app.status(app.imageLayers.snapLayersToGrid ? "Image layers snap to half-tile steps while moving/resizing." : "Layer snapping off.");
         });
-        panel.imageLockToggle = Icons.toggle(MaterialDesignL.LOCK_OUTLINE,
+        app.toolToggles.imageLockToggle = Icons.toggle(MaterialDesignL.LOCK_OUTLINE,
                 "Lock / unlock the image layer — while locked, map images can't be selected, moved, resized or deleted "
                         + "(lights, doors and all other tools still work)");
-        panel.imageLockToggle.setOnAction(e -> {
+        app.toolToggles.imageLockToggle.setOnAction(e -> {
             if (!panel.controlsSync.active) {
-                app.imageLayers.setImageLayerLocked(panel.imageLockToggle.isSelected());
+                app.imageLayers.setImageLayerLocked(app.toolToggles.imageLockToggle.isSelected());
             }
         });
         app.imageLayers.updateImageLockToggle();
         HBox portalRow = panel.row(panel.toolButtons.get(EditorTool.DOOR_DRAW), panel.toolButtons.get(EditorTool.WINDOW_DRAW),
                 panel.toolButtons.get(EditorTool.ROOM_LABEL));
-        HBox buildRow = panel.row(panel.toolButtons.get(EditorTool.WALL_DRAW), panel.toolButtons.get(EditorTool.WALL_ERASE), panel.wallLayerToggle,
-                Icons.separator(), panel.imageLockToggle, snapLayers,
+        HBox buildRow = panel.row(panel.toolButtons.get(EditorTool.WALL_DRAW), panel.toolButtons.get(EditorTool.WALL_ERASE), app.toolToggles.wallLayerToggle,
+                Icons.separator(), app.toolToggles.imageLockToggle, snapLayers,
                 Icons.button(MaterialDesignI.IMAGE_PLUS,
                         "Add an image layer (or drag image files onto the map). Move it with Select, resize at the corner.",
                         () -> app.imageImport.chooseImageLayers(stage)));
