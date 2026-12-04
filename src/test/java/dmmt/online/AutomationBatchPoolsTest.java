@@ -12,6 +12,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task N1 host batch semantics: the ownerless core tracks {@code scars} and {@code permanentHp} (with the same coupled
@@ -20,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AutomationBatchPoolsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode sheet() throws Exception {
-        return (ObjectNode) MAPPER.readTree("""
+    private static ObjectNode sheet() {
+        return obj("""
                 {"name": "Hero", "hp": {"slots": 6, "total": 12, "on": 1}, "stress": {"slots": 6, "total": 12, "on": 0},
                  "hope": {"slots": 5, "total": 6, "on": 5}, "armorTrack": {"slots": 3, "total": 12, "on": 0}, "scars": 1,
                  "features": [{"name": "Favor", "instanceId": "feat-1", "automation": {"rules": []}},

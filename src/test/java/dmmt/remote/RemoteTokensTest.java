@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
@@ -24,7 +25,7 @@ class RemoteTokensTest
     @org.junit.jupiter.api.BeforeAll
     static void startFx() throws Exception
     {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.json;
 
 /**
  * The worked porting example of AUTOMATION_V2_SCHEMA.md ("Host automation accessor"), compiled and exercised so it
@@ -80,14 +81,6 @@ class ReloadingPortExampleTest {
     }
 
     // ---- tests ----
-
-    private static JsonNode json(String text) {
-        try {
-            return JSON.readTree(text);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
 
     private static final HostActor.Stats STATS = new HostActor.Stats() {
         @Override public double proficiency() { return 1; }

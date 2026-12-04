@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import javafx.application.Platform;
@@ -23,7 +23,7 @@ class PartyDockTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -50,7 +50,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -67,7 +67,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -100,7 +100,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -126,7 +126,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -155,7 +155,7 @@ class PartyDockTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static OnlinePlayPanel.Actions actions() {

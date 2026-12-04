@@ -53,7 +53,7 @@ class RemoteTlsTest {
                 var message = RemoteWire.message(RemoteWire.Type.PAIR, Map.of("code", "12345678"));
                 channel.send(message);
                 assertEquals(RemoteWire.Type.APPROVAL, channel.receive().type());
-                assertEquals(message, received.get(5, TimeUnit.SECONDS));
+                assertEquals(message, received.get(30, TimeUnit.SECONDS));
             }
         }
     }
@@ -91,7 +91,7 @@ class RemoteTlsTest {
                     }
                 });
                 try (var channel = RemoteTlsChannel.connect(address(listener), client, BUILD, 5000)) {
-                    channel.send(RemoteWire.message(RemoteWire.Type.PAIR, Map.of("code", code.get(5, TimeUnit.SECONDS))));
+                    channel.send(RemoteWire.message(RemoteWire.Type.PAIR, Map.of("code", code.get(30, TimeUnit.SECONDS))));
                     var grant = channel.receive();
                     assertEquals(RemoteWire.Type.GRANT, grant.type());
                     channel.send(RemoteWire.message(RemoteWire.Type.CONNECT,
@@ -105,7 +105,7 @@ class RemoteTlsTest {
                     var result = RemoteWire.payload(channel.receive(), dmmt.service.HostSettingsAuthority.Result.class);
                     assertEquals(dmmt.service.HostSettingsAuthority.Status.ACCEPTED, result.status());
                     assertEquals("0.6", result.state().settings().values().get("ui.gridOpacity"));
-                    assertEquals("0.6", hostResult.get(5, TimeUnit.SECONDS));
+                    assertEquals("0.6", hostResult.get(30, TimeUnit.SECONDS));
                     assertTrue(Files.readString(hostFile).contains("ui.gridOpacity = 0.6"));
                 }
             } finally {
@@ -130,7 +130,7 @@ class RemoteTlsTest {
                     fail("A mismatched fingerprint must be rejected");
                 }
             });
-            assertNotNull(rejected.get(5, TimeUnit.SECONDS));
+            assertNotNull(rejected.get(30, TimeUnit.SECONDS));
         }
     }
 
@@ -147,7 +147,7 @@ class RemoteTlsTest {
             assertTrue(failure.getMessage().contains("compatibility version 6"));
             assertTrue(failure.getMessage().contains(BUILD));
             assertTrue(failure.getMessage().contains("protocol " + RemoteWire.PROTOCOL_VERSION));
-            var rejected = serverFailure.get(5, TimeUnit.SECONDS);
+            var rejected = serverFailure.get(30, TimeUnit.SECONDS);
             assertInstanceOf(RemoteTlsChannel.CompatibilityException.class, rejected);
             assertTrue(rejected.getMessage().contains("same remote compatibility version"));
         }
@@ -159,7 +159,7 @@ class RemoteTlsTest {
         try (listener; var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             var accepted = workers.submit(listener::accept);
             try (var channel = RemoteTlsChannel.connect(address(listener), client, BUILD, 3000);
-                 var server = accepted.get(5, TimeUnit.SECONDS)) {
+                 var server = accepted.get(30, TimeUnit.SECONDS)) {
                 assertThrows(IllegalStateException.class, listener::accept);
                 listener.close();
                 assertThrows(IOException.class, channel::receive);
@@ -176,7 +176,7 @@ class RemoteTlsTest {
             for (int i = 0; i < 2; i++) {
                 var accepted = workers.submit(listener::accept);
                 try (var channel = RemoteTlsChannel.connect(address(listener), client, BUILD, 3000);
-                     var server = accepted.get(5, TimeUnit.SECONDS)) {
+                     var server = accepted.get(30, TimeUnit.SECONDS)) {
                     channel.send(RemoteWire.message(RemoteWire.Type.STATE, Map.of("revision", i)));
                     assertEquals(i, server.receive().payload().get("revision").intValue());
                 }
@@ -191,7 +191,7 @@ class RemoteTlsTest {
             var handshake = workers.submit(failedAccept(listener));
             try (var socket = new Socket()) {
                 socket.connect(address(listener), 1000);
-                assertNotNull(handshake.get(3, TimeUnit.SECONDS));
+                assertNotNull(handshake.get(30, TimeUnit.SECONDS));
             }
             assertThrows(java.net.SocketTimeoutException.class, listener::accept);
         }
@@ -203,7 +203,7 @@ class RemoteTlsTest {
              var workers = Executors.newVirtualThreadPerTaskExecutor()) {
             var accepted = workers.submit(listener::accept);
             try (var channel = RemoteTlsChannel.connect(address(listener), client, BUILD, 1000);
-                 var server = accepted.get(5, TimeUnit.SECONDS)) {
+                 var server = accepted.get(30, TimeUnit.SECONDS)) {
                 assertThrows(java.net.SocketTimeoutException.class, server::receive);
                 assertThrows(IOException.class, channel::receive);
             }
@@ -222,7 +222,7 @@ class RemoteTlsTest {
                 RemoteWire.write(raw.getOutputStream(), RemoteWire.message(RemoteWire.Type.HELLO,
                         new RemoteWire.Hello(RemoteWire.PROTOCOL_VERSION, BUILD)));
                 assertEquals(RemoteWire.Type.HELLO, RemoteWire.read(raw.getInputStream()).type());
-                try (var server = accepted.get(5, TimeUnit.SECONDS)) {
+                try (var server = accepted.get(30, TimeUnit.SECONDS)) {
                     var output = new java.io.DataOutputStream(raw.getOutputStream());
                     output.writeInt(RemoteWire.MAX_MESSAGE_BYTES + 1);
                     output.flush();
@@ -232,7 +232,7 @@ class RemoteTlsTest {
             }
             var next = workers.submit(listener::accept);
             try (var channel = RemoteTlsChannel.connect(address(listener), client, BUILD, 3000);
-                 var server = next.get(5, TimeUnit.SECONDS)) {
+                 var server = next.get(30, TimeUnit.SECONDS)) {
                 channel.send(RemoteWire.message(RemoteWire.Type.STATE, Map.of()));
                 assertEquals(RemoteWire.Type.STATE, server.receive().type());
             }

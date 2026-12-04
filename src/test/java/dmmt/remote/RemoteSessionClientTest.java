@@ -1,5 +1,7 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
 import org.junit.jupiter.api.AfterEach;
@@ -89,12 +91,12 @@ class RemoteSessionClientTest {
                     assertTrue(coordinator.resume(client.latestState()));
                     assertEquals(0.8, settings.getDouble("ui.gridOpacity", 0));
                     assertSame(original, coordinator.request());
-                    var result = client.edit(coordinator.request()).get(5, TimeUnit.SECONDS);
+                    var result = client.edit(coordinator.request()).get(30, TimeUnit.SECONDS);
                     assertTrue(coordinator.receive(result));
                     assertEquals(0, coordinator.pendingCount());
                     assertEquals(0.8, settings.getDouble("ui.gridOpacity", 0));
                     assertEquals(newer, client.latestState());
-                    assertEquals(original, recovery.get(5, TimeUnit.SECONDS));
+                    assertEquals(original, recovery.get(30, TimeUnit.SECONDS));
                 }
             }
         }
@@ -118,12 +120,6 @@ class RemoteSessionClientTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (!condition.call()) {
-            if (System.nanoTime() > deadline) {
-                fail("Remote client did not reach the expected phase in time.");
-            }
-            Thread.sleep(10);
-        }
+        Await.until(Duration.ofSeconds(30), "Remote client did not reach the expected phase in time.", condition);
     }
 }

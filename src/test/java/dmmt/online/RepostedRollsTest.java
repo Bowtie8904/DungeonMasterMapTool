@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task H1: a roll in chat posted again without some of its dice ({@link RepostedRolls}, the v2 {@code repostRoll} step), compared
@@ -29,15 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RepostedRollsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) JSON.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     /** The cases of v1's BoneValorRulesTest, with v1's results, on the first roll a v2 run reposts. */
     @Test
     void matchesTheV1DeathrunContinuationCases() {
-        ObjectNode smite = json("""
+        ObjectNode smite = obj("""
                 {"expression":"(3d8+2+1d6)*2","total":44,"rolls":[3,4,8,5],"source":"damage","label":"Sword damage",
                  "breakdown":[{"label":"Weapon","expression":"3d8","total":15,"rolls":[3,4,8]},
                    {"label":"Weapon","expression":"2","total":2,"rolls":[]},
@@ -50,7 +46,7 @@ class RepostedRollsTest {
         assertEquals("[3,4,5]", continued.path("rolls").toString());
         assertEquals("Sword damage", continued.path("label").asText());
 
-        ObjectNode plain = json("""
+        ObjectNode plain = obj("""
                 {"id":3,"ts":30,"expression":"3d8 + 2 + 1d6","total":22,"rolls":[3,4,8,5],"featureUses":["a:v2:x:y"],
                  "breakdown":[{"label":"Weapon","expression":"3d8","total":15,"rolls":[3,4,8]},
                    {"label":"Weapon","expression":"2","total":2,"rolls":[]},
@@ -67,7 +63,7 @@ class RepostedRollsTest {
         assertEquals(10, RepostedRolls.repost(second, List.of(1), null, null, "Deathrun", 100).path("total").asInt());
         assertEquals(22, plain.path("total").asInt());
 
-        ObjectNode dropped = json("""
+        ObjectNode dropped = obj("""
                 {"expression":"4d8kh3 + 5","total":24,"rolls":[1,4,8,7],
                  "breakdown":[{"label":"Weapon","expression":"4d8kh3","total":19,"rolls":[1,4,8,7]},
                    {"label":"Weapon","expression":"5","total":5,"rolls":[]}]}""");
@@ -79,7 +75,7 @@ class RepostedRollsTest {
         // v1 never removes an originally dropped die.
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(dropped, List.of(0), null, null, "Deathrun", 100));
 
-        ObjectNode mixed = json("""
+        ObjectNode mixed = obj("""
                 {"expression":"3d8+3d6+2","total":28,"rolls":[1,4,8,2,5,6],
                  "breakdown":[{"label":"Weapon","expression":"3d8+3d6","total":26,"rolls":[1,4,8,2,5,6]},
                    {"label":"Bonus","expression":"2","total":2,"rolls":[]}]}""");
@@ -98,7 +94,7 @@ class RepostedRollsTest {
      */
     @Test
     void removesAMaximizedDieAsV1Did() {
-        ObjectNode mixed = json("""
+        ObjectNode mixed = obj("""
                 {"expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],
                  "breakdown":[{"label":"Weapon","expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],"option":"option:effect:r:damage","maximized":[6]}]}""");
         ObjectNode next = RepostedRolls.repost(mixed, List.of(5), null, null, "Deathrun", 100);
@@ -114,36 +110,36 @@ class RepostedRollsTest {
         assertEquals("[6]", rolled.path("breakdown").path(0).path("maximized").toString());
         assertEquals(15, RepostedRolls.repost(rolled, List.of(2), null, null, "Deathrun", 100).path("total").asInt());
 
-        ObjectNode doubled = json("""
+        ObjectNode doubled = obj("""
                 {"expression":"(2d8+8+2)*2","total":34,"rolls":[3,4],
                  "breakdown":[{"label":"Weapon","expression":"(2d8+8)*2","total":30,"rolls":[3,4],"option":"option:effect:r:damage","maximized":[8]},
                    {"label":"Weapon","expression":"(2)*2","total":4,"rolls":[]}]}""");
         assertEquals(18, RepostedRolls.repost(doubled, List.of(2), null, null, "Deathrun", 100).path("total").asInt());
         // An entry without an option tag has no maximized dice to address.
-        ObjectNode untagged = json("""
+        ObjectNode untagged = obj("""
                 {"expression":"1d8+8","total":13,"rolls":[5],"breakdown":[{"label":"Weapon","expression":"1d8+8","total":13,"rolls":[5],"maximized":[8]}]}""");
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(untagged, List.of(1), null, null, "Run", 100));
     }
 
     @Test
     void rejectsDiceThatCannotBeRemoved() {
-        ObjectNode duality = json("""
+        ObjectNode duality = obj("""
                 {"kind":"duality","expression":"1d12+1d12+1d6","total":15,"rolls":[5,4,6],
                  "breakdown":[{"label":"Hope die","expression":"1d12","total":5,"rolls":[5]},{"label":"Fear die","expression":"1d12","total":4,"rolls":[4]},
                    {"label":"Bonus","expression":"1d6","total":6,"rolls":[6]}]}""");
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(duality, List.of(2), null, null, "Run", 100));
-        ObjectNode combo = json("""
+        ObjectNode combo = obj("""
                 {"expression":"2d8+2d4","total":14,"rolls":[3,5,2,4],
                  "breakdown":[{"label":"Weapon","expression":"2d8","total":8,"rolls":[3,5]},{"label":"Combo Strike d4","expression":"2d4","total":6,"rolls":[2,4]}]}""");
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(combo, List.of(2), null, null, "Run", 100));
-        ObjectNode subtracted = json("""
+        ObjectNode subtracted = obj("""
                 {"expression":"2d8-1d6","total":5,"rolls":[3,5,3],
                  "breakdown":[{"label":"Weapon","expression":"2d8-1d6","total":5,"rolls":[3,5,3]}]}""");
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(subtracted, List.of(2), null, null, "Run", 100));
         ObjectNode added = RepostedRolls.repost(subtracted, List.of(1), null, null, "Run", 100);
         assertEquals(0, added.path("total").asInt());
         assertEquals("1d8-1d6", added.path("expression").asText());
-        ObjectNode single = json("""
+        ObjectNode single = obj("""
                 {"expression":"1d8+2","total":7,"rolls":[5],"breakdown":[{"label":"Weapon","expression":"1d8","total":5,"rolls":[5]},
                    {"label":"Bonus","expression":"2","total":2,"rolls":[]}]}""");
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(single, List.of(0), null, null, "Run", 100));
@@ -226,7 +222,7 @@ class RepostedRollsTest {
 
     @Test
     void aBatchPostsTheRollAgainOnlyForItsAuthorizingStep() {
-        ObjectNode posted = json("""
+        ObjectNode posted = obj("""
                 {"id":8,"ts":80,"type":"roll","kind":"dice","actorId":"hero","fromId":"p1","expression":"3d8+2","label":"Sword damage",
                  "rolls":[6,2,7],"total":17,"source":"damage,option:feat:Trick:run","toId":"dm",
                  "breakdown":[{"label":"Sword damage","expression":"3d8","rolls":[6,2,7],"total":15,"option":"option:feat:Trick:run"},
@@ -235,7 +231,7 @@ class RepostedRollsTest {
                 {"rules":[{"id":"r","label":"Continue","trigger":{"type":"roll","phase":"after","on":"damage","activation":"optional"},
                   "steps":[{"type":"repostRoll","where":{"expr":"die.kept"},"count":1,"prompt":"Remove a die","label":"Next target",
                     "consequence":"Reused for the next target: {result}.","as":"left"}]}]}""";
-        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(json(rule), "Trick")).v2("classes", "Trick");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(obj(rule), "Trick")).v2("classes", "Trick");
         ObjectNode request = JSON.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "r").put("label", "Continue");
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");

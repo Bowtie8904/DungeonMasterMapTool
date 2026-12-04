@@ -1,7 +1,7 @@
 package dmmt.ui;
 
+import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.JsonNode;
-import dmmt.FxTestSupport;
 import dmmt.audio.*;
 import dmmt.remote.RemoteAssetStore;
 import dmmt.remote.RemoteAudio;
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class RemoteAudioControlsTest {
     private final Path directory = Path.of("target", "remote-audio-ui-tests", UUID.randomUUID().toString()).toAbsolutePath();
 
-    @BeforeAll static void startFx() throws Exception { FxTestSupport.startJavaFx(); }
+    @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @AfterEach void cleanup() throws Exception {
         dmmt.service.Tuning.reset();
@@ -51,7 +51,7 @@ class RemoteAudioControlsTest {
         AudioCategory retained = clientLibrary.createCategory("Retained local library", null, null);
         byte[] before = Files.readAllBytes(clientLibrary.root().resolve("library.json"));
         RemoteAssetStore assets = new RemoteAssetStore(directory.resolve("assets"), 10_000_000, 40_000_000, 10_000_000);
-        onFx(() -> {
+        Fx.run(() -> {
             FakeAudioOutput hostOutput = new FakeAudioOutput();
             AudioEngine hostEngine = new AudioEngine(hostLibrary, hostOutput);
             FakeAudioOutput clientOutput = new FakeAudioOutput();
@@ -121,9 +121,4 @@ class RemoteAudioControlsTest {
         };
     }
 
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(action, null);
-        Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
-    }
 }

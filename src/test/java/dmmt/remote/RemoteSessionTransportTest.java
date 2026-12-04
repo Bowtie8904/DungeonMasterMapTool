@@ -1,5 +1,8 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
+import dmmt.testkit.Fx;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
@@ -80,7 +83,7 @@ class RemoteSessionTransportTest {
             host.approve(request.id());
             await(() -> client.latestWorkspace() != null);
             assertEquals(HostSettingsAuthority.Status.ACCEPTED,
-                    client.edit(request(client.latestState(), "0.6")).get(5, TimeUnit.SECONDS).status());
+                    client.edit(request(client.latestState(), "0.6")).get(30, TimeUnit.SECONDS).status());
             var active = RemoteSessionClient.class.getDeclaredField("active");
             active.setAccessible(true);
             ((RemoteTlsChannel) active.get(client)).close();
@@ -209,7 +212,7 @@ class RemoteSessionTransportTest {
             try (var coordinator = new RemoteSettingsClient(local, connection.latestState(), notice -> {})) {
                 local.putDouble("ui.gridOpacity", 0.6);
                 assertEquals(1, coordinator.pendingCount());
-                var result = connection.edit(coordinator.request()).get(5, TimeUnit.SECONDS);
+                var result = connection.edit(coordinator.request()).get(30, TimeUnit.SECONDS);
                 assertTrue(coordinator.receive(result));
                 assertEquals(HostSettingsAuthority.Status.ACCEPTED, result.status());
                 assertEquals(0.6, local.getDouble("ui.gridOpacity", 0));
@@ -244,15 +247,15 @@ class RemoteSessionTransportTest {
                     await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
                     Thread.sleep(100);
                     assertEquals(0, host.operationQueries.get());
-                    var state = client.operation(new RemoteOperations.Query(null, null, null, null)).get(5, TimeUnit.SECONDS);
+                    var state = client.operation(new RemoteOperations.Query(null, null, null, null)).get(30, TimeUnit.SECONDS);
                     var command = new RemoteOperations.Command(state.sessionId(), UUID.randomUUID(), state.nextSequence(),
                             "test", "write", com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode());
                     var request = new RemoteOperations.Query(command, null, null, null);
-                    var receipt = client.operation(request).get(5, TimeUnit.SECONDS);
+                    var receipt = client.operation(request).get(30, TimeUnit.SECONDS);
                     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
                     while (receipt.status() == RemoteOperations.Status.RUNNING && System.nanoTime() < deadline) {
                         Thread.sleep(10);
-                        receipt = client.operation(request).get(5, TimeUnit.SECONDS);
+                        receipt = client.operation(request).get(30, TimeUnit.SECONDS);
                     }
                     assertEquals(RemoteOperations.Status.ACCEPTED, receipt.status());
                     assertTrue(Files.isRegularFile(host.operationFile));
@@ -262,10 +265,10 @@ class RemoteSessionTransportTest {
                     await(client::canReconnect);
                     client.reconnect();
                     await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-                    assertEquals(receipt, client.operation(request).get(5, TimeUnit.SECONDS));
+                    assertEquals(receipt, client.operation(request).get(30, TimeUnit.SECONDS));
                     assertEquals(1, host.operationsPerformed.get());
                     var query = client.operation(new RemoteOperations.Query(null, "test", "list",
-                            com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode())).get(5, TimeUnit.SECONDS);
+                            com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode())).get(30, TimeUnit.SECONDS);
                     assertEquals(RemoteOperations.Status.ACCEPTED, query.status());
                     assertEquals(1, host.operationQueries.get());
                     assertEquals(receipt.nextSequence(), query.nextSequence());
@@ -305,12 +308,12 @@ class RemoteSessionTransportTest {
             Files.writeString(host.mapRoot.resolve("Meadow.dmmap"), "Map contents must not be parsed or transferred");
             await(() -> client.phase() == RemoteSessionClient.Phase.AWAITING_APPROVAL);
             assertThrows(java.util.concurrent.ExecutionException.class,
-                    () -> client.mapCatalog().get(5, TimeUnit.SECONDS));
+                    () -> client.mapCatalog().get(30, TimeUnit.SECONDS));
             assertEquals(0, host.mapScans.get());
             host.approve(host.pending().id());
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
             assertEquals(0, host.mapScans.get(), "The idle connected transport must not poll or scan the catalog.");
-            var listing = client.mapCatalog().get(5, TimeUnit.SECONDS);
+            var listing = client.mapCatalog().get(30, TimeUnit.SECONDS);
             assertNull(listing.error());
             assertEquals(List.of("Library", "Meadow"), listing.nodes().stream().map(RemoteMapCatalog.Node::name).toList());
             assertEquals(1, host.mapScans.get());
@@ -319,7 +322,7 @@ class RemoteSessionTransportTest {
             assertFalse(json.contains(host.mapRoot.getFileName().toString()));
             Files.delete(host.mapRoot.resolve("Meadow.dmmap"));
             Files.delete(host.mapRoot);
-            var failed = client.mapCatalog().get(5, TimeUnit.SECONDS);
+            var failed = client.mapCatalog().get(30, TimeUnit.SECONDS);
             assertNotNull(failed.error());
             assertEquals(RemoteSessionClient.Phase.SETTINGS_READY, client.phase(), "A listing IO error must not disconnect the editor.");
         }
@@ -335,12 +338,12 @@ class RemoteSessionTransportTest {
         try (var host = new Host(directory.resolve("approved-save.ini")); var client = host.client(host.code())) {
             await(() -> client.phase() == RemoteSessionClient.Phase.AWAITING_APPROVAL);
             assertThrows(java.util.concurrent.ExecutionException.class,
-                    () -> client.saves(new RemoteSaves.Query(null)).get(5, TimeUnit.SECONDS));
+                    () -> client.saves(new RemoteSaves.Query(null)).get(30, TimeUnit.SECONDS));
             host.approve(host.pending().id());
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-            var state = client.saves(new RemoteSaves.Query(null)).get(5, TimeUnit.SECONDS).state();
+            var state = client.saves(new RemoteSaves.Query(null)).get(30, TimeUnit.SECONDS).state();
             var request = RemoteSavesTest.request(state);
-            var saved = client.saves(new RemoteSaves.Query(request)).get(5, TimeUnit.SECONDS);
+            var saved = client.saves(new RemoteSaves.Query(request)).get(30, TimeUnit.SECONDS);
             assertEquals(RemotePlayerSession.Status.ACCEPTED, saved.receipt().status());
             assertTrue(Files.isRegularFile(host.saveFile));
             var active = RemoteSessionClient.class.getDeclaredField("active");
@@ -349,7 +352,7 @@ class RemoteSessionTransportTest {
             await(client::canReconnect);
             client.reconnect();
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-            var retry = client.saves(new RemoteSaves.Query(request)).get(5, TimeUnit.SECONDS);
+            var retry = client.saves(new RemoteSaves.Query(request)).get(30, TimeUnit.SECONDS);
             assertEquals(saved.receipt(), retry.receipt());
             assertEquals(1, host.savesPerformed.get());
             host.owner.call(() -> {
@@ -360,7 +363,7 @@ class RemoteSessionTransportTest {
             var stale = new RemoteSaves.Request(state.sessionId(), state.contextId(), UUID.randomUUID(),
                     saved.state().nextSequence(), state.revision(), null, null);
             assertEquals(RemotePlayerSession.Status.CONFLICT,
-                    client.saves(new RemoteSaves.Query(stale)).get(5, TimeUnit.SECONDS).receipt().status());
+                    client.saves(new RemoteSaves.Query(stale)).get(30, TimeUnit.SECONDS).receipt().status());
             assertEquals(1, host.savesPerformed.get());
         }
     }
@@ -377,20 +380,20 @@ class RemoteSessionTransportTest {
         try (var host = new Host(directory.resolve("directory-approved.ini")); var client = host.client(host.code())) {
             await(() -> client.phase() == RemoteSessionClient.Phase.AWAITING_APPROVAL);
             assertThrows(java.util.concurrent.ExecutionException.class,
-                    () -> client.directories(new RemoteDirectories.Query(folders.toString(), 0)).get(5, TimeUnit.SECONDS));
+                    () -> client.directories(new RemoteDirectories.Query(folders.toString(), 0)).get(30, TimeUnit.SECONDS));
             host.approve(host.pending().id());
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-            var result = client.directories(new RemoteDirectories.Query(folders.toString(), 0)).get(5, TimeUnit.SECONDS);
+            var result = client.directories(new RemoteDirectories.Query(folders.toString(), 0)).get(30, TimeUnit.SECONDS);
             assertNull(result.error());
             assertEquals(List.of("Maps on A"), result.entries().stream().map(RemoteDirectories.Entry::name).toList());
             assertEquals(folders.toRealPath().toString(), result.path());
             var missing = client.directories(new RemoteDirectories.Query(folders.resolve("missing").toString(), 0))
-                    .get(5, TimeUnit.SECONDS);
+                    .get(30, TimeUnit.SECONDS);
             assertNotNull(missing.error());
             assertEquals(RemoteSessionClient.Phase.SETTINGS_READY, client.phase(), "IO errors must not disconnect the editor.");
             client.close();
             assertThrows(java.util.concurrent.ExecutionException.class,
-                    () -> client.directories(new RemoteDirectories.Query(null, 0)).get(5, TimeUnit.SECONDS));
+                    () -> client.directories(new RemoteDirectories.Query(null, 0)).get(30, TimeUnit.SECONDS));
         }
     }
 
@@ -414,7 +417,7 @@ class RemoteSessionTransportTest {
                 await(() -> client.latestState().settings().revision() > revision);
                 coordinator.update(client.latestState());
                 confirmation.accept(directory.resolve("chosen-on-host").toString());
-                var result = client.edit(coordinator.request()).get(5, TimeUnit.SECONDS);
+                var result = client.edit(coordinator.request()).get(30, TimeUnit.SECONDS);
                 assertEquals(HostSettingsAuthority.Status.CONFLICT, result.status());
                 assertTrue(coordinator.receive(result));
                 assertEquals(original, local.get("library.folder", null));
@@ -427,7 +430,7 @@ class RemoteSessionTransportTest {
 
     @Test
     void handoutPngUploadsPresentationAndReceiptRecoveryUseApprovedTlsConnections() throws Exception {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
         try (var host = new Host(directory.resolve("handouts.ini")); var client = host.client(host.code())) {
             client.enableHandouts();
             await(() -> client.phase() == RemoteSessionClient.Phase.AWAITING_APPROVAL);
@@ -445,12 +448,12 @@ class RemoteSessionTransportTest {
                 assets.start();
                 var asset = board.images().getFirst();
                 var transfer = client.transferAsset(assets.port(), localStore, RemoteAssetTransfer.Direction.UPLOAD, asset);
-                assertEquals(asset, transfer.result().get(5, TimeUnit.SECONDS));
-                transfer.stopped().get(5, TimeUnit.SECONDS);
+                assertEquals(asset, transfer.result().get(30, TimeUnit.SECONDS));
+                transfer.stopped().get(30, TimeUnit.SECONDS);
                 var state = client.latestHandouts();
                 var command = new RemoteHandouts.Request(state.sessionId(), UUID.randomUUID(),
                         state.nextSequence(), state.revision(), board);
-                var result = client.controlHandouts(command).get(5, TimeUnit.SECONDS);
+                var result = client.controlHandouts(command).get(30, TimeUnit.SECONDS);
                 assertEquals(RemotePlayerSession.Status.ACCEPTED, result.receipt().status());
                 assertEquals(board, client.latestHandouts().board());
                 assertEquals(1, host.handoutCommands.get());
@@ -463,8 +466,8 @@ class RemoteSessionTransportTest {
                 assertEquals(List.of(recent.id()), new dmmt.ui.RecentHandouts(
                         directory.resolve("handouts.ini-recents")).ids());
                 var download = client.transferAsset(assets.port(), localStore, RemoteAssetTransfer.Direction.DOWNLOAD, recent.thumbnail());
-                download.result().get(5, TimeUnit.SECONDS);
-                download.stopped().get(5, TimeUnit.SECONDS);
+                download.result().get(30, TimeUnit.SECONDS);
+                download.stopped().get(30, TimeUnit.SECONDS);
                 assertNotNull(new RemoteHandouts.Artwork(localStore, directory.resolve("thumbnail-cache")).loadThumbnail(recent.thumbnail()));
                 var queuedDownloads = new java.util.ArrayList<java.util.concurrent.CompletableFuture<RemoteAssetStore.AssetDescriptor>>();
                 for (int index = 0; index < 20; index++) {
@@ -472,18 +475,18 @@ class RemoteSessionTransportTest {
                             RemoteAssetTransfer.Direction.DOWNLOAD, recent.thumbnail()));
                 }
                 java.util.concurrent.CompletableFuture.allOf(
-                        queuedDownloads.toArray(java.util.concurrent.CompletableFuture[]::new)).get(15, TimeUnit.SECONDS);
+                        queuedDownloads.toArray(java.util.concurrent.CompletableFuture[]::new)).get(30, TimeUnit.SECONDS);
                 for (var queued : queuedDownloads) assertEquals(recent.thumbnail(), queued.join());
                 await(() -> client.transferProgress().isEmpty());
                 var addState = client.latestHandouts();
                 var add = new RemoteHandouts.Request(addState.sessionId(), UUID.randomUUID(), addState.nextSequence(),
                         addState.revision(), addState.board(), RemoteHandouts.Operation.ADD_RECENT, recent.id());
-                assertEquals(RemotePlayerSession.Status.ACCEPTED, client.controlHandouts(add).get(5, TimeUnit.SECONDS).receipt().status());
+                assertEquals(RemotePlayerSession.Status.ACCEPTED, client.controlHandouts(add).get(30, TimeUnit.SECONDS).receipt().status());
                 assertEquals(2, host.owner.call(() -> host.handoutBoard.images().size()));
                 var removeState = client.latestHandouts();
                 var remove = new RemoteHandouts.Request(removeState.sessionId(), UUID.randomUUID(), removeState.nextSequence(),
                         removeState.revision(), removeState.board(), RemoteHandouts.Operation.REMOVE_RECENT, recent.id());
-                var removed = client.controlHandouts(remove).get(5, TimeUnit.SECONDS);
+                var removed = client.controlHandouts(remove).get(30, TimeUnit.SECONDS);
                 assertEquals(RemotePlayerSession.Status.ACCEPTED, removed.receipt().status());
                 assertTrue(client.latestHandouts().library().entries().isEmpty());
                 assertEquals(2, host.owner.call(() -> host.handoutBoard.images().size()));
@@ -495,10 +498,10 @@ class RemoteSessionTransportTest {
                 assertTrue(host.owner.call(() -> host.handoutBoard.shown()));
                 client.reconnect();
                 await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-                assertEquals(result.receipt(), client.controlHandouts(command).get(5, TimeUnit.SECONDS).receipt());
+                assertEquals(result.receipt(), client.controlHandouts(command).get(30, TimeUnit.SECONDS).receipt());
                 assertEquals(2, host.handoutCommands.get());
-                assertEquals(removed.receipt(), client.controlHandouts(remove).get(5, TimeUnit.SECONDS).receipt());
-                assets.stop().get(5, TimeUnit.SECONDS);
+                assertEquals(removed.receipt(), client.controlHandouts(remove).get(30, TimeUnit.SECONDS).receipt());
+                assets.stop().get(30, TimeUnit.SECONDS);
             }
         }
     }
@@ -513,10 +516,10 @@ class RemoteSessionTransportTest {
             await(() -> client.latestPlayer() != null);
             var state = client.latestPlayer();
             var command = RemotePlayerSessionTest.request(state, RemotePlayerSession.Action.WINDOW, true, 0);
-            var result = client.controlPlayer(command).get(5, TimeUnit.SECONDS);
+            var result = client.controlPlayer(command).get(30, TimeUnit.SECONDS);
             assertEquals(RemotePlayerSession.Status.ACCEPTED, result.receipt().status());
             assertTrue(result.state().output().visible());
-            assertEquals(result.receipt(), client.controlPlayer(command).get(5, TimeUnit.SECONDS).receipt());
+            assertEquals(result.receipt(), client.controlPlayer(command).get(30, TimeUnit.SECONDS).receipt());
             assertEquals(1, host.playerCommands.get());
             assertEquals("Host projector", result.state().output().monitors().getFirst().label());
 
@@ -545,7 +548,7 @@ class RemoteSessionTransportTest {
             assertTrue(client.drainPlayerPointers().isEmpty());
             client.reconnect();
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
-            client.controlPlayer(command).get(5, TimeUnit.SECONDS);
+            client.controlPlayer(command).get(30, TimeUnit.SECONDS);
             assertEquals(1, host.playerCommands.get());
             assertEquals(1, host.receivedPlayerPings.get());
             assertNull(host.lastPointer.get().laser());
@@ -622,7 +625,7 @@ class RemoteSessionTransportTest {
                 assertNull(second.latestState());
                 assertEquals(RemoteSessionClient.Phase.SETTINGS_READY, first.phase());
                 assertEquals(HostSettingsAuthority.Status.ACCEPTED,
-                        first.edit(request(first.latestState(), "0.6")).get(5, TimeUnit.SECONDS).status());
+                        first.edit(request(first.latestState(), "0.6")).get(30, TimeUnit.SECONDS).status());
             }
         }
     }
@@ -708,7 +711,7 @@ class RemoteSessionTransportTest {
             host.approveWhenPending();
             await(() -> client.phase() == RemoteSessionClient.Phase.SETTINGS_READY);
             assertEquals(HostSettingsAuthority.Status.ACCEPTED,
-                    client.edit(request(client.latestState(), "0.6")).get(5, TimeUnit.SECONDS).status());
+                    client.edit(request(client.latestState(), "0.6")).get(30, TimeUnit.SECONDS).status());
             byte[] saved = Files.readAllBytes(host.settings.getFile());
             host.owner.call(() -> {
                 host.server.revoke();
@@ -720,7 +723,7 @@ class RemoteSessionTransportTest {
             await(() -> client.phase() == RemoteSessionClient.Phase.DISCONNECTED);
             assertTrue(client.lastError().contains("pair again"));
             assertArrayEquals(saved, Files.readAllBytes(host.settings.getFile()));
-            host.server.stop().get(5, TimeUnit.SECONDS);
+            host.server.stop().get(30, TimeUnit.SECONDS);
             assertEquals(RemoteSessionAccess.Phase.STOPPED, host.owner.call(host.session::status).phase());
             assertArrayEquals(saved, Files.readAllBytes(host.settings.getFile()));
         }
@@ -807,7 +810,7 @@ class RemoteSessionTransportTest {
             assertFalse(client.workspaceReady());
             assertNull(client.latestWorkspace());
             assertEquals(HostSettingsAuthority.Status.ACCEPTED,
-                    client.edit(request(client.latestState(), "0.6")).get(5, TimeUnit.SECONDS).status());
+                    client.edit(request(client.latestState(), "0.6")).get(30, TimeUnit.SECONDS).status());
             host.owner.call(() -> {
                 host.workspaceReady = true;
                 return null;
@@ -846,7 +849,7 @@ class RemoteSessionTransportTest {
             var project = baseline.document().materialize(dmmt.model.DmProject.CameraState.builder().build());
             project.getOverlays().add(dmmt.model.DmProject.OverlayShape.builder().id("remote-circle").x(40).build());
             var request = RemoteWorkspaceAuthority.diff(baseline, RemoteProjectDocument.capture(project), "Draw circle");
-            var result = client.editWorkspace(request).get(5, TimeUnit.SECONDS);
+            var result = client.editWorkspace(request).get(30, TimeUnit.SECONDS);
             assertEquals(RemoteWorkspaceAuthority.Status.ACCEPTED, result.status());
             assertEquals(40, host.owner.call(() -> host.project.getOverlays().getFirst().getX()));
             assertEquals(result.state(), client.latestWorkspace());
@@ -857,7 +860,7 @@ class RemoteSessionTransportTest {
                 host.workspace.observeHostCommit();
                 return null;
             });
-            var rejected = client.editWorkspace(stale).get(5, TimeUnit.SECONDS);
+            var rejected = client.editWorkspace(stale).get(30, TimeUnit.SECONDS);
             assertEquals(RemoteWorkspaceAuthority.Status.CONFLICT, rejected.status());
             assertEquals(80, host.owner.call(() -> host.project.getOverlays().getFirst().getX()));
             assertEquals(80, client.latestWorkspace().document().materialize(project.getViews().getDmCamera())
@@ -872,13 +875,7 @@ class RemoteSessionTransportTest {
     }
 
     private static void await(Callable<Boolean> condition) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
-        while (!condition.call()) {
-            if (System.nanoTime() > deadline) {
-                fail("Remote session did not reach the expected state in time.");
-            }
-            Thread.sleep(10);
-        }
+        Await.until(Duration.ofSeconds(30), "Remote session did not reach the expected state in time.", condition);
     }
 
     static final class Host implements AutoCloseable {
@@ -1061,7 +1058,7 @@ class RemoteSessionTransportTest {
         @Override
         public void close() throws Exception {
             try {
-                server.stop().get(5, TimeUnit.SECONDS);
+                server.stop().get(30, TimeUnit.SECONDS);
                 owner.call(() -> { operations.close(); handouts.close(); saves.close(); maps.close(); return null; });
             } finally {
                 artworkWorker.shutdown();

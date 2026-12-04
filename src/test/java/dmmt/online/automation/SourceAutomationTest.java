@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.MissingNode;
@@ -15,18 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.json;
 
 /** P4: the host automation accessor ({@link SourceAutomation}). */
 class SourceAutomationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    private static JsonNode json(String text) {
-        try {
-            return JSON.readTree(text);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
 
     private static final JsonNode V1 = json("""
             {"modifiers":[{"stat":"proficiency","value":1}],"reloading":{"dice":"1d6","fail":1}}""");
@@ -162,9 +156,8 @@ class SourceAutomationTest {
     }
 
     private static JsonNode sheet(int level) {
-        return json("""
-                {"name":"Rook","level":%d,"traits":[],"proficiency":{"on":1},"hp":{"on":0,"slots":6},
-                 "stress":{"on":0,"slots":6},"armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6}}""".formatted(level));
+        return Sheets.blank().name("Rook").level(level).emptyList("traits").proficiency(1).track("hp", 0, 6).track("stress", 0, 6)
+                .track("armorTrack", 0, 3).track("hope", 2, 6).build();
     }
 
     @Test

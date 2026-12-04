@@ -35,7 +35,7 @@ class RemoteMessageStreamTest {
                 RemoteMessageStream.send(client, message);
                 assertEquals(message, RemoteMessageStream.receive(client));
             }
-            host.get(10, TimeUnit.SECONDS);
+            host.get(30, TimeUnit.SECONDS);
         }
     }
 

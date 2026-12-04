@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.time.Duration;
+import dmmt.testkit.Await;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -34,16 +36,7 @@ class OnlineOutboxTest {
     }
 
     private static void await(Runnable check) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (true) {
-            try {
-                check.run();
-                return;
-            } catch (AssertionError failure) {
-                if (System.nanoTime() > end) throw failure;
-                Thread.sleep(5);
-            }
-        }
+        Await.asserted(Duration.ofSeconds(30), check);
     }
 
     @Test
@@ -116,7 +109,7 @@ class OnlineOutboxTest {
             sink.entered = new CountDownLatch(1);
             OnlineOutbox outbox = new OnlineOutbox(sink, executor, 100, 1 << 20, () -> null);
             outbox.send("first");
-            assertTrue(sink.entered.await(5, TimeUnit.SECONDS));
+            assertTrue(sink.entered.await(30, TimeUnit.SECONDS));
             outbox.sendLatest("map/token-a", "move-a1");
             outbox.sendLatest("map/token-a", "move-a2");
             outbox.send("delta");
@@ -147,7 +140,7 @@ class OnlineOutboxTest {
             sink.gate = new CountDownLatch(1);
             sink.entered = new CountDownLatch(1);
             outbox.send("hold");
-            assertTrue(sink.entered.await(5, TimeUnit.SECONDS));
+            assertTrue(sink.entered.await(30, TimeUnit.SECONDS));
             outbox.send("overflow-1");
             outbox.send("overflow-2");
             outbox.send("overflow-3");

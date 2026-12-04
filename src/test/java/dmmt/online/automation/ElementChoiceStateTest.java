@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
  * Task I3: the rewritten Elementalist (v1 {@code elementChoice}) on the host. Its choice is the optional enum state
@@ -43,11 +45,9 @@ class ElementChoiceStateTest {
 
     /** The sheet with the rewritten Elementalist plus a probe feature whose Proficiency reads the choice. */
     private static ObjectNode sheet(String saved) throws Exception {
-        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
-                {"name": "Hero", "level": 1, "hp": {"slots": 6, "on": 0}, "stress": {"slots": 6, "on": 0}, "hope": {"slots": 6, "on": 2},
-                 "armorTrack": {"slots": 0, "on": 0}, "proficiency": {"on": 1}, "traits": [], "heritage": [], "loadout": [], "vault": [],
-                 "inventory": [], "effects": [], "features": [],
-                 "automationState": {"version": 1, "sources": {"feat-1": {"source": {"kind": "feature", "name": "Elementalist"}""" + saved + "}}}}");
+        ObjectNode sheet = Sheets.character().name("Hero").build();
+        sheet.set("automationState", obj("{\"version\": 1, \"sources\": {\"feat-1\": {\"source\": {\"kind\": \"feature\", \"name\": \"Elementalist\"}"
+                + saved + "}}}"));
         ObjectNode feature = sheet.withArray("features").addObject().put("name", "Elementalist").put("instanceId", "feat-1");
         // The probe reads the state through the source's own declarations: present(...) is true once a choice is saved.
         ObjectNode automation = elementalist().deepCopy();

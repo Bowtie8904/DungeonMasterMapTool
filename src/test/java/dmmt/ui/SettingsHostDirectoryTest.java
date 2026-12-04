@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.remote.RemoteDirectories;
 import dmmt.service.AppSettings;
 import dmmt.service.Tuning;
@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SettingsHostDirectoryTest {
     @TempDir Path directory;
-    @BeforeAll static void startFx() throws Exception { FxTestSupport.startJavaFx(); }
+    @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @Test
     void settingsBrowseTargetsHostAndRetainsDialogRevisionWithoutWritingClientIni() throws Exception {
@@ -39,7 +39,7 @@ class SettingsHostDirectoryTest {
         var context = new AtomicReference<AppSettings.HostContext>();
         var editor = new AtomicReference<TextField>();
         try {
-            onFx(() -> {
+            Fx.run(() -> {
                 context.set(settings.useHostSettings(new AppSettings.HostSnapshot(4, Map.of("library.folder", "host-library")), edits::add));
                 SettingsWindow.show(null, settings, () -> {}, query -> {
                     var result = new CompletableFuture<RemoteDirectories.Listing>();
@@ -70,13 +70,13 @@ class SettingsHostDirectoryTest {
                 SettingsWindow.refresh(settings);
                 assertEquals("new-host-library", editor.get().getText());
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 var browser = stage("Choose folder on host");
                 ((TextField) browser.getScene().lookup("#remote-directory-path")).setText("/host-only/maps");
                 button(browser, "Open host path").fire();
                 replies.getLast().complete(new RemoteDirectories.Listing("/host-only/maps", "/host-only", List.of(), 0, false, null));
             });
-            onFx(() -> {
+            Fx.run(() -> {
                 button(stage("Choose folder on host"), "Use this host folder").fire();
                 assertEquals(1, edits.size());
                 assertEquals("library.folder", edits.getFirst().key());
@@ -88,7 +88,7 @@ class SettingsHostDirectoryTest {
             });
             assertArrayEquals(before, Files.readAllBytes(settings.getFile()));
         } finally {
-            onFx(() -> {
+            Fx.run(() -> {
                 for (var window : List.copyOf(Window.getWindows())) {
                     if (window instanceof Stage stage && (stage.getTitle().equals("Settings")
                             || stage.getTitle().equals("Choose folder on host"))) stage.close();
@@ -111,11 +111,4 @@ class SettingsHostDirectoryTest {
                 && text.equals(button.getText())).map(Button.class::cast).findFirst().orElseThrow();
     }
 
-    private static void onFx(Action action) throws Exception {
-        var task = new FutureTask<Void>(() -> { action.run(); return null; });
-        Platform.runLater(task);
-        task.get(15, TimeUnit.SECONDS);
-    }
-
-    private interface Action { void run() throws Exception; }
 }

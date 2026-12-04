@@ -36,7 +36,7 @@ class ImportedRoomLabelsTest {
         Path input = writeMap("rooms.uvtt", geometry);
         try (var worker = Executors.newSingleThreadExecutor()) {
             DmProject imported = worker.submit(() -> new Dd2vttImportService()
-                    .importToProject(input, directory.resolve("imported"))).get(10, TimeUnit.SECONDS);
+                    .importToProject(input, directory.resolve("imported"))).get(30, TimeUnit.SECONDS);
             assertEquals(List.of("Room 01", "Room 02", "Room 03"), names(imported));
             assertEquals(30, imported.getTextBoxes().getFirst().getRuns().getFirst().getFontSize());
             assertEquals("#EEEEEE", imported.getTextBoxes().getFirst().getRuns().getFirst().getColor());

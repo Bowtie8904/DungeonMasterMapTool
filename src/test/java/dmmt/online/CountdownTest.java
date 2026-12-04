@@ -1,6 +1,6 @@
 package dmmt.online;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import javafx.application.Platform;
@@ -22,7 +22,7 @@ class CountdownTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

@@ -1,0 +1,100 @@
+[ {
+  "step" : "options",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "options" : [ {
+      "move" : "blaze",
+      "label" : "Blaze of Glory"
+    }, {
+      "move" : "avoid",
+      "label" : "Avoid Death"
+    }, {
+      "move" : "risk",
+      "label" : "Risk It All"
+    } ],
+    "bonuses" : [ ],
+    "undying" : false
+  }
+}, {
+  "step" : "blaze of glory",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "ok" : true
+  }
+}, {
+  "step" : "blaze of glory",
+  "player" : [ {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "dying",
+      "name" : "Aria",
+      "level" : 3,
+      "hp" : {
+        "on" : 6,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "type" : "sheetFeature",
+    "actorId" : "dying",
+    "featureRevision" : 1,
+    "hp" : {
+      "on" : 6,
+      "slots" : 6
+    },
+    "stress" : {
+      "on" : 2,
+      "slots" : 6
+    },
+    "hope" : {
+      "on" : 2,
+      "slots" : 6
+    },
+    "effects" : [ ],
+    "pendingDeathRoll" : null
+  }, {
+    "id" : "<id-1>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
+    "deathMoveReport" : true
+  } ],
+  "dm" : [ {
+    "id" : "<id-1>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Aria",
+    "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
+    "deathMoveReport" : true
+  } ]
+}, {
+  "step" : "unknown move",
+  "status" : 400,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "Choose a death move."
+  }
+} ]

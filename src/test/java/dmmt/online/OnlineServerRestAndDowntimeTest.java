@@ -1,0 +1,1003 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import org.junit.jupiter.api.Test;
+
+import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Rests, downtime moves (foraging, crafting) and the scene and session period resets. */
+class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
+    /**
+     * The live Unleash Chaos is v2 (castTokens records the spent tokens on the cast roll, `requestRoll.record`). Its
+     * session refill runs on the host as v1's did; the cast's token spend and the recorded roll commit through the batch
+     * (AutomationBatchArmorClearAndTokensTest, z4-batches.json), and the damage reads the cast's own record in the browser (z4-remaining.test.ts). The
+     * v1 host path above is pinned to the v1 catalog.
+     */
+    @Test
+    void liveV2UnleashChaosRefillsItsTokensOnANewSessionLikeV1() throws Exception {
+        ObjectNode sheet = sageArcanaSheet("Unleash Chaos");
+        JsonNode card = null;
+        for (JsonNode row : sheet.path("loadout")) if ("Unleash Chaos".equals(row.path("name").asText())) card = row;
+        assertNotNull(card);
+        assertTrue(card.path("automation").has("rules"), card.toString());
+        assertTrue(card.path("automation").toString().contains("\"record\""));
+        // A v2 row carries its instance ID (the browser's syncAutomationState assigns it before the first save).
+        rd3SetInstance(sheet, "loadout", "Unleash Chaos", "chaos-card");
+        sheet.put("name", "Caster");
+        sheet.putObject("proficiency").put("on", 1).put("total", 1).put("slots", 6);
+        sheet.remove("resources");
+        campaign.getActors().add(Campaign.Actor.builder().id("chaos-v2").name("Caster").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "chaos-v2", sheet.toString());
+        assertNull(server.newSession());
+        assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources").path("chaos").asInt(),
+                dmMessages.toString() + MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources"));
+        // The cast's spend is recorded on the roll the sheet posts (v2record:tokens:2) and kept by the host as it is; the damage
+        // roll the sheet posts from that record (2d10) is accepted whatever the pool holds now (3): the host never evaluates
+        // rollRecord or reads the pool for it, as v1's damage read the cast's saved spend, not the current pool.
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            ws.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "chaos-v2")
+                    .put("expression", "2d12+30").put("source", "action,featureAction:card:Unleash Chaos:cast,trait:Instinct,spellcast,"
+                            + "card:Unleash Chaos,v2record:tokens:2").toString(), true).join();
+            JsonNode cast = inbox.next("roll");
+            assertTrue(List.of(cast.path("source").asText().split(",")).contains("v2record:tokens:2"), cast.toString());
+            ws.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "dice").put("actorId", "chaos-v2")
+                    .put("expression", "2d10").put("source", "damage,magicdamage,featureAction:card:Unleash Chaos:damage").toString(), true).join();
+            JsonNode damage = inbox.next("roll");
+            assertEquals("2d10", damage.path("expression").asText());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "chaos-v2")).path("resources").path("chaos").asInt());
+        } finally { ws.abort(); }
+    }
+
+    @Test
+    void foragerRepeatedVialsStackForRolledAndChosenRewardsWithoutMergingDifferentItems() throws Exception {
+        ObjectNode before = sageArcanaSheet("Forager");
+        campaign.getActors().add(Campaign.Actor.builder().id("gatherer").name("Gatherer").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "gatherer", before.toString());
+        String cookie = cookie();
+        long vialSeed = 0, choiceSeed = 0;
+        while (new java.util.Random(vialSeed).nextInt(6) != 3) vialSeed++;
+        while (new java.util.Random(choiceSeed).nextInt(6) != 5) choiceSeed++;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "gatherer"));
+            if (attempt == 1) {
+                ObjectNode customized = saved.path("inventory").get(0).deepCopy();
+                customized.put("note", "Personalized vial");
+                saved.withArray("inventory").add(customized);
+                store.saveSheet(campaign.getId(), "gatherer", saved.toString());
+            }
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "gatherer");
+            ObjectNode rest = request.putObject("rest").put("kind", "long");
+            rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
+            rest.putArray("picks").addObject().put("move", "act:card:Forager|action-forage");
+            diceSeed(attempt == 2 ? choiceSeed : vialSeed);
+            var response = featureHttp(cookie, request);
+            assertEquals(200, response.statusCode(), response.body());
+            if (attempt == 2) {
+                JsonNode reward = dmMessages.stream().filter(m -> m.path("actionBenefits").path("options").size() == 5)
+                        .reduce((first, last) -> last).orElseThrow();
+                response = featureHttp(cookie, benefitRequest("gatherer", reward, "foraged-vial"));
+                assertEquals(200, response.statusCode(), response.body());
+            }
+            JsonNode inventory = MAPPER.readTree(store.loadSheet(campaign.getId(), "gatherer")).path("inventory");
+            assertEquals(attempt == 0 ? 1 : 2, inventory.size(), inventory.toString());
+            assertEquals(attempt + 1, inventory.get(0).path("qty").asInt());
+            assertEquals("Foraged Healing Vial", inventory.get(0).path("name").asText());
+            assertTrue(inventory.get(0).path("automation").isObject());
+            if (attempt > 0) {
+                assertEquals(1, inventory.get(1).path("qty").asInt());
+                assertEquals("Personalized vial", inventory.get(1).path("note").asText());
+            }
+        }
+    }
+
+    /**
+     * The live v2 recipe (a downtime action rule whose restConfig names the crafted consumable) crafts through the same host
+     * rest as v1's downtime.craft (recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap, pinned to v1 catalogs), keyed by
+     * the v2 move ID the rest dialog sends; a v1 move ID of the v2 source crafts nothing.
+     */
+    @Test
+    void v2RecipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("v2-brewer").name("Brewer").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode recipe = (ObjectNode) deathEntry("items.json", "Minor Health Potion Recipe");
+        assertTrue(recipe.path("automation").has("rules"), "the live recipe is v2");
+        sheet.putArray("inventory").addObject().put("name", recipe.path("name").asText()).put("type", "gear").put("qty", 1)
+                .set("automation", recipe.path("automation").deepCopy());
+        sheet.putArray("effects");
+        store.saveSheet(campaign.getId(), "v2-brewer", sheet.toString());
+        String cookie = cookie();
+        java.util.function.BiFunction<ObjectNode, String, ObjectNode> restRequest = (saved, move) -> {
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "v2-brewer");
+            ObjectNode rest = request.putObject("rest").put("kind", "long").put("report", "Long rest.");
+            rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
+            rest.putArray("picks").addObject().put("move", move);
+            return request;
+        };
+        String v2Move = "act:item:Minor Health Potion Recipe|action-downtime-narrative";
+        ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+        assertEquals(200, featureHttp(cookie, restRequest.apply(saved, "act:item:Minor Health Potion Recipe|downtime-narrative")).statusCode());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer")).path("inventory").size());
+        for (int attempt = 0; attempt < 2; attempt++) {
+            saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+            var response = featureHttp(cookie, restRequest.apply(saved, v2Move));
+            assertEquals(200, response.statusCode(), response.body());
+        }
+        JsonNode inventory = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer")).path("inventory");
+        assertEquals(2, inventory.size(), inventory.toString());
+        JsonNode potion = inventory.get(1);
+        assertEquals("Minor Health Potion", potion.path("name").asText());
+        assertEquals("consumable", potion.path("type").asText());
+        assertEquals(2, potion.path("qty").asInt());
+        assertEquals(deathEntry("consumables.json", "Minor Health Potion").path("automation"), potion.path("automation"));
+        assertTrue(dmMessages.stream().anyMatch(m -> m.path("text").asText().contains("crafted Minor Health Potion")));
+        saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "v2-brewer"));
+        ((ObjectNode) saved.path("inventory").get(1)).put("qty", 5);
+        store.saveSheet(campaign.getId(), "v2-brewer", saved.toString());
+        var response = featureHttp(cookie, restRequest.apply(saved, v2Move));
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("already carry 5"), response.body());
+    }
+
+    private JsonNode rd2Automation(String file, String id) throws Exception {
+        JsonNode catalog = LiveCatalogs.read(catalogs, file);
+        for (JsonNode entry : catalog.path("entries"))
+            if (id.equals(entry.path("id").asText())) return entry.path("automation").deepCopy();
+        throw new AssertionError("Missing catalog entry " + id);
+    }
+
+    /**
+     * The host takes the rest a sheet commits with a rest benefit (an item the rest uses up, the Hope a benefit needs as the rest
+     * starts, a move modifier). The benefit runs on the rest's sheet, which the host validates (identity, tracks, Hope gained only
+     * by Prepare, one commit per rest); nothing of the v2 form reaches the host's own rest steps (its ally and craft/forage steps
+     * read other fields), so the committed sheet is accepted and a Hope gain no move grants is refused.
+     */
+    @Test
+    void restsWithRestBenefitsAreCommittedAsTheSheetSendsThem() throws Exception {
+        // file, id, row kind (loadout card, consumable, item), rest kind, picks
+        String[][] cases = {
+                {"consumables.json", "potion-of-stability", "consumable", "short", "tend,stress,prepare"},
+                {"consumables.json", "sleeping-sap", "consumable", "long", ""},
+                {"consumables.json", "sweet-moss", "consumable", "short", ""},
+                {"consumables.json", "pipeweed", "consumable", "short", "stress"},
+                {"items.json", "hopekeeper-locket", "gear", "long", ""},
+                {"domain-cards.json", "soothing-speech", "card", "short", "tend"},
+        };
+        String cookie = cookie();
+        for (String[] item : cases) {
+            String file = item[0], id = item[1], row = item[2], kind = item[3];
+            {
+                String actorId = "rest-" + id;
+                campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Rester " + actorId).ownerId(playerId()).build());
+                ObjectNode sheet = bloodSheet();
+                sheet.putObject("hope").put("on", 5).put("slots", 6);
+                sheet.putObject("hp").put("on", 4).put("slots", 6);
+                sheet.putObject("stress").put("on", 3).put("slots", 6);
+                sheet.putObject("armorTrack").put("on", 0).put("slots", 4);
+                sheet.putArray("effects");
+                sheet.put("shortRestsInRow", 0);
+                JsonNode automation = rd2Automation(file, id);
+                assertTrue(automation.has("rules"), id + " live entry is v2");
+                if (row.equals("card")) {
+                    for (JsonNode card : LiveCatalogs.read(catalogs, file).path("entries"))
+                        if (id.equals(card.path("id").asText())) sheet.withArray("loadout").add(((ObjectNode) card.deepCopy()).set("automation", automation));
+                } else {
+                    String name = null;
+                    for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
+                        if (id.equals(entry.path("id").asText())) name = entry.path("name").asText();
+                    sheet.putArray("inventory").addObject().put("name", name).put("type", row).put("qty", 2).set("automation", automation);
+                }
+                store.saveSheet(campaign.getId(), actorId, sheet.toString());
+                ObjectNode next = sheet.deepCopy().put("shortRestsInRow", kind.equals("short") ? 1 : 0);
+                switch (id) {
+                    case "potion-of-stability" -> { next.withObject("/hope").put("on", 6); next.withObject("/stress").put("on", 1); next.withObject("/hp").put("on", 2); }
+                    case "sleeping-sap" -> next.withObject("/stress").put("on", 0);
+                    case "sweet-moss" -> next.withObject("/hp").put("on", 1);
+                    case "pipeweed" -> next.withObject("/stress").put("on", 0);
+                    case "hopekeeper-locket" -> next.withObject("/hope").put("on", 4);
+                    default -> next.withObject("/hp").put("on", 2);
+                }
+                if (row.equals("consumable") || row.equals("gear")) ((ObjectNode) next.path("inventory").get(0)).put("qty", 1);
+                ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+                ObjectNode rest = body.putObject("rest").put("kind", kind).put("report", "Rested with " + id + ".");
+                rest.set("sheet", next);
+                var picks = rest.putArray("picks");
+                if (!item[4].isEmpty()) for (String move : item[4].split(",")) {
+                    var pick = picks.addObject().put("move", move);
+                    if (move.equals("tend") && id.equals("soothing-speech")) pick.put("ally", true);
+                }
+                var response = featureHttp(cookie, body);
+                assertEquals(200, response.statusCode(), id + ": " + response.body());
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+                for (String track : List.of("hope", "hp", "stress"))
+                    assertEquals(next.path(track).path("on").asInt(), saved.path(track).path("on").asInt(), id + " " + track);
+                assertEquals(next.path("shortRestsInRow").asInt(), saved.path("shortRestsInRow").asInt(), id);
+                for (int i = 0; i < next.path("inventory").size(); i++)
+                    assertEquals(next.path("inventory").get(i).path("qty").asInt(), saved.path("inventory").get(i).path("qty").asInt(), id);
+                // A Hope gain no picked move grants is refused (the rest was committed, so reset the actor first).
+                store.saveSheet(campaign.getId(), actorId, sheet.toString());
+                ObjectNode greedy = next.deepCopy();
+                greedy.withObject("/hope").put("on", 6);
+                greedy.withObject("/stress").put("on", 3);
+                if (!id.equals("potion-of-stability")) {
+                    ObjectNode forged = MAPPER.createObjectNode().put("actorId", actorId);
+                    forged.putObject("rest").put("kind", kind).put("report", "Forged.").set("sheet", greedy);
+                    forged.path("rest").withArray("picks");
+                    assertEquals(400, featureHttp(cookie, forged).statusCode(), id + " forged Hope");
+                }
+            }
+        }
+    }
+
+    /**
+     * The rest request of the live v2 Recovery and Armorer: the rest's own changes (Recovery's Hope) are on its sheet, and
+     * its operations on the other characters (the browser's `result.allies`: Armorer's repair, Recovery's effect) as the rest run
+     * recorded them from the host-linked copies.
+     */
+    private ObjectNode z2RestRequest(ObjectNode before, int allyArmorRead) {
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "resting");
+        ObjectNode rest = body.putObject("rest").put("kind", "short").put("report", "Repair Armor.");
+        ObjectNode next = before.deepCopy().put("shortRestsInRow", 1);
+        next.withObject("/armorTrack").put("on", 0);
+        next.withObject("/hope").put("on", before.path("hope").path("on").asInt() - 1);
+        rest.set("sheet", next);
+        rest.putArray("picks").addObject().put("move", "repair");
+        ObjectNode options = rest.putObject("options");
+        options.putObject("passives").put("recovery|rest-ally", true);
+        options.putObject("targets").putArray("recovery|rest-ally").add("rest-ally");
+        var allies = rest.putObject("result").putArray("allies");
+        ObjectNode armorer = allies.addObject().put("source", "armorer").put("kind", "card").put("name", "Armorer")
+                .put("rule", "rest-modifier-0").put("label", "Rest move benefit");
+        ObjectNode repair = armorer.putArray("operations").addObject().put("type", "change");
+        repair.putObject("resource").putObject("resource").put("actor", "rest-ally").put("track", "armor");
+        repair.put("operation", "clear").put("requested", 1).put("amount", Math.min(1, allyArmorRead))
+                .put("before", allyArmorRead).put("after", allyArmorRead - Math.min(1, allyArmorRead));
+        ObjectNode recovery = allies.addObject().put("source", "recovery").put("kind", "card").put("name", "Recovery")
+                .put("rule", "rest-ally").put("label", "Spend 1 Hope: allow an ally one long-rest move");
+        ObjectNode grant = recovery.putArray("operations").addObject().put("type", "applyEffect").put("holder", "rest-ally")
+                .put("id", "recovery-effect").put("source", "recovery");
+        ObjectNode effect = grant.putObject("effect").put("key", "Recovery").put("name", "Recovery").put("kind", "buff")
+                .put("duration", "rest").put("stacking", "replaceSource");
+        ObjectNode rule = effect.putObject("automation").putArray("rules").addObject().put("id", "rest-config");
+        rule.putObject("trigger").put("type", "passive");
+        rule.putArray("steps").addObject().put("type", "restConfig").put("longMovesInShort", true);
+        grant.putObject("params");
+        return body;
+    }
+
+    @Test
+    void boneValorRestPaysRecoveryOnceRepairsNamedAlliesAndRejectsDuplicateCommit() throws Exception {
+        // Recovery and Armorer are v2 now; their rest request carries the operations on the ally (the v1 form of this test,
+        // whose host computed them from the v1 cards, is restated by the expectations: v1 left the same tracks and effect).
+        campaign.getActors().add(Campaign.Actor.builder().id("resting").name("Resting").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("rest-ally").name("Repaired Ally").ownerId(playerId()).build());
+        ObjectNode before = bloodSheet("recovery", "armorer");
+        for (JsonNode card : before.path("loadout")) {
+            assertTrue(card.path("automation").has("rules"), card.path("name").asText() + " is v2");
+            ((ObjectNode) card).put("instanceId", card.path("id").asText());
+        }
+        before.putObject("description").put("Notes", "r".repeat(70_000));
+        before.putObject("armorTrack").put("on", 3).put("slots", 6);
+        store.saveSheet(campaign.getId(), "resting", before.toString());
+        ObjectNode ally = bloodSheet();
+        ally.putObject("armorTrack").put("on", 2).put("slots", 6);
+        store.saveSheet(campaign.getId(), "rest-ally", ally.toString());
+        String cookie = cookie();
+        // A change staged from a stale copy of the ally (it read 3 marked Armor Slots) is refused, and nothing changes.
+        var stale = featureHttp(cookie, z2RestRequest(before, 3));
+        assertEquals(409, stale.statusCode(), stale.body());
+        assertEquals(before, MAPPER.readTree(store.loadSheet(campaign.getId(), "resting")));
+        assertEquals(ally, MAPPER.readTree(store.loadSheet(campaign.getId(), "rest-ally")));
+        // An operation a rule does not declare (a non-rest rule, the resting character itself) is refused.
+        ObjectNode undeclared = z2RestRequest(before, 2);
+        ((ObjectNode) undeclared.path("rest").path("result").path("allies").get(0)).put("rule", "conditionalModifiers-0");
+        assertEquals(403, featureHttp(cookie, undeclared).statusCode());
+        ObjectNode self = z2RestRequest(before, 2);
+        ((ObjectNode) self.path("rest").path("result").path("allies").get(1).path("operations").get(0)).put("holder", "resting");
+        assertEquals(400, featureHttp(cookie, self).statusCode());
+        ObjectNode body = z2RestRequest(before, 2);
+        var response = featureHttp(cookie, body);
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), "resting")).path("hope").path("on").asInt());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "rest-ally"));
+        assertEquals(1, saved.path("armorTrack").path("on").asInt());
+        JsonNode granted = saved.path("effects").path(0);
+        assertEquals("Recovery", granted.path("name").asText());
+        assertEquals("rest", granted.path("until").asText());
+        assertEquals("resting", granted.path("sourceActorId").asText());
+        // The ally's next short rest may take one long-rest move (the host's rest check reads the held effect's declaration).
+        assertTrue(BoneValorRules.longMovesInShort(granted.path("automation")));
+        assertEquals(400, featureHttp(cookie, body).statusCode());
+    }
+
+    @Test
+    void versionedRestAndDamageActionsReturnLatestSheetWithoutApplyingStaleSnapshots() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("versioned-rest").name("Resting").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("versioned-damage").name("Damaged").ownerId(playerId()).build());
+        ObjectNode beforeRest = bloodSheet();
+        beforeRest.putObject("armorTrack").put("on", 0).put("slots", 6);
+        store.saveSheet(campaign.getId(), "versioned-rest", beforeRest.toString());
+        String cookie = cookie();
+        String staleRestVersion = MAPPER.readTree(sheetRead(cookie, "versioned-rest").body()).path("version").asText();
+        ObjectNode latestRest = beforeRest.deepCopy().put("notes", "DM note").put("gold", 25);
+        store.saveSheet(campaign.getId(), "versioned-rest", latestRest.toString());
+
+        ObjectNode restBody = MAPPER.createObjectNode().put("actorId", "versioned-rest").put("expectedSheetVersion", staleRestVersion);
+        ObjectNode staleRest = restBody.putObject("rest").put("kind", "short").put("report", "Short rest.");
+        staleRest.set("sheet", beforeRest.deepCopy().put("shortRestsInRow", 1));
+        staleRest.putArray("picks");
+        staleRest.putObject("options");
+        var restConflict = featureHttp(cookie, restBody);
+        assertEquals(409, restConflict.statusCode(), restConflict.body());
+        JsonNode restConflictBody = MAPPER.readTree(restConflict.body());
+        assertEquals("DM note", restConflictBody.path("sheet").path("notes").asText());
+        assertEquals(25, restConflictBody.path("sheet").path("gold").asInt());
+        assertEquals(latestRest, MAPPER.readTree(store.loadSheet(campaign.getId(), "versioned-rest")));
+
+        restBody.put("expectedSheetVersion", restConflictBody.path("version").asText());
+        ((ObjectNode) restBody.path("rest")).set("sheet", latestRest.deepCopy().put("shortRestsInRow", 1));
+        var restRetry = featureHttp(cookie, restBody);
+        assertEquals(200, restRetry.statusCode(), restRetry.body());
+        JsonNode savedRest = MAPPER.readTree(store.loadSheet(campaign.getId(), "versioned-rest"));
+        assertEquals("DM note", savedRest.path("notes").asText());
+        assertEquals(25, savedRest.path("gold").asInt());
+        assertEquals(1, savedRest.path("shortRestsInRow").asInt());
+
+        ObjectNode beforeDamage = bloodSheet("octarine-brace");
+        store.saveSheet(campaign.getId(), "versioned-damage", beforeDamage.toString());
+        String staleDamageVersion = MAPPER.readTree(sheetRead(cookie, "versioned-damage").body()).path("version").asText();
+        ObjectNode latestDamage = beforeDamage.deepCopy().put("notes", "Updated by DM").put("gold", 17);
+        store.saveSheet(campaign.getId(), "versioned-damage", latestDamage.toString());
+        ObjectNode damageBody = MAPPER.createObjectNode().put("actorId", "versioned-damage").put("expectedSheetVersion", staleDamageVersion);
+        damageBody.putObject("incomingDamage").set("sheet", beforeDamage);
+        var damageConflict = featureHttp(cookie, damageBody);
+        assertEquals(409, damageConflict.statusCode(), damageConflict.body());
+        JsonNode damageConflictBody = MAPPER.readTree(damageConflict.body());
+        assertEquals("Updated by DM", damageConflictBody.path("sheet").path("notes").asText());
+        assertEquals(17, damageConflictBody.path("sheet").path("gold").asInt());
+        assertEquals(latestDamage, MAPPER.readTree(store.loadSheet(campaign.getId(), "versioned-damage")));
+    }
+
+    /**
+     * The resting character's own Repair move that asks for more Armor Slots than are marked gains Reservoir Plate's Hope once
+     * (the browser's rest applies the armor's rule, `armorOverflowHope`), and the host's rest check accepts that Hope from the live v2
+     * armor.cleared rule as it accepted it from v1's overflowHope; it adds nothing of its own.
+     */
+    @Test
+    void restRepairGainsLiveV2ReservoirPlateHopeOnceLikeV1() throws Exception {
+        // Only the live v2 armor (a v1 armor's overflowHope is no longer read).
+        for (Path folder : List.of(LIVE)) {
+            String actorId = "reservoir-rest-" + (folder == LIVE ? "v2" : "v1");
+            campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
+            ObjectNode before = witchHostSheet();
+            ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
+            for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
+                if ("reservoir-plate".equals(entry.path("id").asText())) {
+                    armor.set("feature", entry.path("feature").deepCopy());
+                    armor.set("automation", entry.path("automation").deepCopy());
+                }
+            assertEquals(folder == LIVE, armor.path("automation").has("rules"));
+            before.putObject("armorTrack").put("on", 1).put("slots", 3);
+            before.withObject("/hope").put("on", 2).put("slots", 6);
+            store.saveSheet(campaign.getId(), actorId, before.toString());
+            // Repair asked for 4 slots with 1 marked: the browser cleared it and gained the armor's 1 Hope (no Prepare).
+            ObjectNode next = before.deepCopy().put("shortRestsInRow", before.path("shortRestsInRow").asInt() + 1);
+            next.withObject("/armorTrack").put("on", 0);
+            next.withObject("/hope").put("on", 3);
+            ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
+            ObjectNode rest = body.putObject("rest").put("kind", "short").put("report", "Short rest.");
+            rest.set("sheet", next);
+            rest.putArray("picks").addObject().put("move", "repair");
+            rest.putObject("options");
+            if (guardedCookie == null) guardedCookie = cookie();
+            var response = featureHttp(guardedCookie, body);
+            assertEquals(200, response.statusCode(), folder + ": " + response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
+            assertEquals(3, saved.path("hope").path("on").asInt(), folder.toString());
+            assertEquals(0, saved.path("armorTrack").path("on").asInt(), folder.toString());
+        }
+        // A sheet without Overflowing keeps v1's Prepare bound.
+        campaign.getActors().add(Campaign.Actor.builder().id("plain-rest").name("Plain").ownerId(playerId()).build());
+        ObjectNode plain = witchHostSheet();
+        plain.withObject("/hope").put("on", 2).put("slots", 6);
+        store.saveSheet(campaign.getId(), "plain-rest", plain.toString());
+        ObjectNode next = plain.deepCopy().put("shortRestsInRow", plain.path("shortRestsInRow").asInt() + 1);
+        next.withObject("/hope").put("on", 3);
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "plain-rest");
+        ObjectNode rest = body.putObject("rest").put("kind", "short").put("report", "Short rest.");
+        rest.set("sheet", next);
+        rest.putArray("picks").addObject().put("move", "repair");
+        rest.putObject("options");
+        assertEquals(400, featureHttp(guardedCookie, body).statusCode());
+    }
+
+    private ObjectNode rd3UseBatch(String actorId, String key, String kind, String name, JsonNode roll, String per) {
+        ObjectNode request = rd3Batch(actorId, "rest-use", key, kind, name, roll);
+        request.withArray("operations").addObject().put("type", "use").put("source", key).put("counter", "source")
+                .put("used", 1).put("max", 1).put("per", per);
+        return request;
+    }
+
+    private ObjectNode rd3SlayerClaim(JsonNode roll, int before) {
+        ObjectNode claim = rd3Batch("reward-actor", "hope-reward-pool", "slayer", "feature", "Slayer", roll);
+        claim.withArray("operations").addObject().put("type", "rollReward").put("source", "slayer").put("instead", true);
+        rd3Pool(claim, "slayer", "reward-actor", "slayer-dice", before, 1);
+        return claim;
+    }
+
+    /**
+     * The live v2 Slayer foundation: the roll's reward is the alternative claim (rule hope-reward-pool) that adds a Slayer
+     * Die instead of Hope and closes the claim; unspent dice become Hope (capped) only at a new session, never at a scene end, and are
+     * cleared once (the v1 test slayerRewardIsExclusiveRejectsReactionsAndConvertsUnspentDiceOnNewSessionOnly pins v1's /api/roll-reward).
+     */
+    @Test
+    void v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Warrior").ownerId(playerId()).build());
+        ObjectNode sheet = warriorSheet("Slayer");
+        for (JsonNode feature : sheet.path("features"))
+            if ("Slayer".equals(feature.path("name").asText())) assertTrue(feature.path("automation").has("rules"), "the live Slayer feature is v2");
+        sheet.put("name", "Warrior");
+        sheet.putObject("proficiency").put("on", 3).put("total", 3).put("slots", 6);
+        rd3SetInstance(sheet, "features", "Slayer", "slayer");
+        sheet.withObject("/resources").put("slayer-dice", 1);
+        sheet.withObject("/hope").put("on", 6);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action,attack", "hope");
+            var response = automationBatchHttp(cookie, rd3SlayerClaim(roll, 1));
+            assertEquals(200, response.statusCode(), response.body());
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+            assertEquals(2, saved.path("resources").path("slayer-dice").asInt());
+            assertEquals(6, saved.path("hope").path("on").asInt());
+            // One claim per roll: neither the Hope claim nor a second Slayer Die.
+            assertEquals(400, rewardHttp(cookie, "reward-actor", roll).statusCode());
+            assertTrue(List.of(400, 409).contains(automationBatchHttp(cookie, rd3SlayerClaim(roll, 2)).statusCode()));
+            // A reaction roll, a critical and a roll with Fear are refused by the claim's own host checks.
+            for (String[] other : new String[][] {{"reaction,action", "hope"}, {"action", "equal"}, {"action", "fear"}}) {
+                JsonNode refusedRoll = rd3Roll(ws, inbox, "reward-actor", other[0], other[1]);
+                assertTrue(List.of(400, 403).contains(automationBatchHttp(cookie, rd3SlayerClaim(refusedRoll, 2)).statusCode()), other[0] + " " + other[1]);
+            }
+        } finally { ws.abort(); }
+        ObjectNode stored = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(2, stored.path("resources").path("slayer-dice").asInt());
+        stored.withObject("/hope").put("on", 3);
+        store.saveSheet(campaign.getId(), "reward-actor", stored.toString());
+        assertNull(server.endScene());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("slayer-dice").asInt());
+        assertNull(server.newSession());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
+        assertEquals(0, saved.path("resources").path("slayer-dice").asInt());
+        assertEquals(5, saved.path("hope").path("on").asInt());
+        assertNull(server.newSession());
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
+    }
+
+    /** The live v2 Seaborne: Tide is gained on a Fear roll up to the level, and cleared at a new session only. */
+    @Test
+    void v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sailor").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        assertTrue(sheet.path("heritage").get(0).path("automation").has("rules"), "the live Seaborne feature is v2");
+        sheet.put("name", "Sailor");
+        sheet.putObject("proficiency").put("on", 3).put("total", 3).put("slots", 6);
+        rd3SetInstance(sheet, "heritage", "Know the Tide", "tide");
+        sheet.withObject("/resources").put("tide", 2);
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        assertNull(server.endScene());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action", "fear");
+            ObjectNode gain = rd3Batch("reward-actor", "trigger-gain", "tide", "heritage", "Know the Tide", roll);
+            rd3Pool(gain, "tide", "reward-actor", "tide", 2, 1);
+            var response = automationBatchHttp(cookie, gain);
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+            // The pool holds at most the level (3): a further gain is refused.
+            JsonNode more = rd3Roll(ws, inbox, "reward-actor", "action", "fear");
+            ObjectNode over = rd3Batch("reward-actor", "trigger-gain", "tide", "heritage", "Know the Tide", more);
+            rd3Pool(over, "tide", "reward-actor", "tide", 3, 1);
+            assertTrue(automationBatchHttp(cookie, over).statusCode() >= 400);
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+        } finally { ws.abort(); }
+        assertNull(server.newSession());
+        assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("resources").path("tide").asInt());
+    }
+
+    /**
+     * The live v2 Teleport, Pass Through (Book of Homet) and Runic Lock (Book of Vagras): the automatic rest-use rule's `use` of
+     * the source's counter commits with its roll, is stored with its period, and cannot be spent twice (a stale or exhausted use is
+     * refused). Which rolls spend it is the rule's condition, which the roll card checks (rd3-resets.test.ts against v1's host rule).
+     */
+    @Test
+    void v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Caster").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        sheet.putArray("loadout");
+        sheet.putArray("vault");
+        for (String id : List.of("teleport", "book-of-homet", "book-of-vagras")) {
+            JsonNode card = java.util.stream.StreamSupport.stream(
+                    LiveCatalogs.read(compendiumDir, "domain-cards").path("entries").spliterator(), false)
+                    .filter(item -> id.equals(item.path("id").asText())).findFirst().orElseThrow();
+            ((ObjectNode) card).put("instanceId", id);
+            sheet.withArray("loadout").add(card.deepCopy());
+        }
+        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        record Case(String key, String kind, String name, String per) { }
+        try {
+            inbox.next("hello");
+            for (Case spend : List.of(new Case("teleport", "card", "Teleport", "longRest"), new Case("book-of-homet/spell:Pass Through", "spell", "Pass Through", "rest"),
+                    new Case("book-of-vagras/spell:Runic Lock", "spell", "Runic Lock", "rest"))) {
+                JsonNode roll = rd3Roll(ws, inbox, "reward-actor", "action,spellcast,card:" + spend.name(), "any");
+                ObjectNode use = rd3UseBatch("reward-actor", spend.key(), spend.kind(), spend.name(), roll, spend.per());
+                var response = automationBatchHttp(cookie, use);
+                assertEquals(200, response.statusCode(), spend.name() + ": " + response.body());
+                JsonNode record = MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("automationState").path("sources").path(spend.key());
+                assertEquals(1, record.path("counters").path("source").path("used").asInt(), spend.name());
+                assertEquals(spend.per(), record.path("counters").path("source").path("per").asText(), spend.name());
+                // The same use again (now stale, and exhausted) is refused.
+                ((ObjectNode) use.path("sources").path(spend.key())).set("expected", record);
+                assertEquals(409, automationBatchHttp(cookie, use).statusCode(), spend.name());
+                assertNull(server.endScene());
+                assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("automationState").path("sources")
+                        .path(spend.key()).path("counters").path("source").path("used").asInt(), spend.name() + " survives a scene end");
+            }
+        } finally { ws.abort(); }
+    }
+
+    @Test
+    void volatileToxinsBlocksHealingAndManualRemovalButReleasesOnEitherRest() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
+        String cookie = cookie();
+        for (boolean longRest : List.of(false, true)) {
+            ObjectNode sheet = communitySheet("Seaborne");
+            sheet.put("permanentHp", 1);
+            sheet.putArray("effects").addObject().put("id", "locked").put("name", "Volatile Toxins")
+                    .put("kind", "debuff").put("until", "rest").put("lockedHp", 1);
+            store.saveSheet(campaign.getId(), "mutant", sheet.toString());
+            assertEquals(2, DeathMoves.recoverableHp(sheet));
+            assertEquals(2, DeathMoves.clearHp(sheet, 99));
+            assertEquals(2, sheet.path("hp").path("on").asInt());
+            sheet.withObject("/hp").put("on", 0);
+            var save = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/mutant"))
+                    .header("Cookie", cookie);
+            var healed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, healed.statusCode(), healed.body());
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(2, saved.path("hp").path("on").asInt());
+            saved.putArray("effects");
+            var removed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(saved.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, removed.statusCode(), removed.body());
+            assertTrue(removed.body().contains("locked until"));
+            if (longRest) saved.put("longRestRevision", 1);
+            else saved.put("shortRestsInRow", 1);
+            saved.withObject("/hp").put("on", 1);
+            var rested = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(saved.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, rested.statusCode(), rested.body());
+            JsonNode afterRest = MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(1, afterRest.path("hp").path("on").asInt());
+            assertEquals(1, afterRest.path("permanentHp").asInt());
+            assertEquals(0, afterRest.path("effects").size());
+        }
+    }
+
+    /**
+     * The effects of a v2 brew (the converted Mutagens, a downtime action of the rest dialog) hold the same lock: the instance
+     * the browser's rest stores carries {@code lockedHp} as v1's did, so healing and manual removal are refused and either rest
+     * releases it, with the trait effect's saved params validated for the host's folds.
+     */
+    @Test
+    void aV2MutagensBrewKeepsItsLockedHpLikeV1UntilEitherRest() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
+        String cookie = cookie();
+        JsonNode brewed = MAPPER.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile()).path("v2");
+        for (boolean longRest : List.of(false, true)) {
+            ObjectNode sheet = communitySheet("Seaborne");
+            sheet.put("permanentHp", 1);
+            sheet.set("effects", brewed.path("effects").deepCopy());
+            assertEquals(1, sheet.path("effects").findValues("lockedHp").size());
+            store.saveSheet(campaign.getId(), "mutant", sheet.toString());
+            assertEquals(2, DeathMoves.hpHealingFloor(sheet));
+            sheet.withObject("/hp").put("on", 0);
+            var save = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/mutant"))
+                    .header("Cookie", cookie);
+            var healed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, healed.statusCode(), healed.body());
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(2, saved.path("hp").path("on").asInt());
+            ObjectNode withoutLock = saved.deepCopy();
+            withoutLock.set("effects", MAPPER.createArrayNode());
+            var removed = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(withoutLock.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(400, removed.statusCode(), removed.body());
+            assertTrue(removed.body().contains("locked until"));
+            if (longRest) saved.put("longRestRevision", 1);
+            else saved.put("shortRestsInRow", 1);
+            saved.withObject("/hp").put("on", 1);
+            saved.set("effects", MAPPER.createArrayNode());
+            var rested = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(saved.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, rested.statusCode(), rested.body());
+            JsonNode afterRest = MAPPER.readTree(store.loadSheet(campaign.getId(), "mutant"));
+            assertEquals(1, afterRest.path("hp").path("on").asInt());
+            assertEquals(0, afterRest.path("effects").size());
+        }
+    }
+
+    private ObjectNode benefitRequest(String actorId, JsonNode message, String benefit) {
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", actorId).put("benefitId", benefit);
+        request.putObject("roll").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+        return request;
+    }
+
+    /**
+     * The v2 counterpart of the pinned v1 Safe Haven test: the live card's cast (the action its rest choice's restConfig cast
+     * names, which the rest dialog runs before the rest) commits through the batch: 2 Hope and the Safe Haven effect, whose automation
+     * declares the extra move, with the "Enter Safe Haven" invitation on the report; the rest then commits as any rest.
+     */
+    @Test
+    void liveV2SafeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove() throws Exception {
+        ObjectNode caster = communitySheet("Seaborne");
+        JsonNode card = null;
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+            if ("safe-haven".equals(entry.path("id").asText())) card = entry;
+        assertNotNull(card);
+        assertTrue(card.path("automation").has("rules"), "the live Safe Haven is v2");
+        caster.withArray("loadout").add(((ObjectNode) card.deepCopy()).put("instanceId", "haven"));
+        campaign.getActors().add(Campaign.Actor.builder().id("haven-caster").name("Caster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("haven-target").name("Ally").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "haven-caster", caster.toString());
+        store.saveSheet(campaign.getId(), "haven-target", communitySheet("Seaborne").toString());
+        JsonNode effect = null;
+        for (JsonNode rule : card.path("automation").path("rules"))
+            if ("action-use".equals(rule.path("id").asText()))
+                for (JsonNode step : rule.path("steps")) if ("applyEffect".equals(step.path("type").asText())) effect = step.path("effect");
+        assertNotNull(effect);
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "haven-caster").put("rule", "action-use").put("label", "Safe Haven");
+        request.putObject("source").put("key", "haven").put("name", "Safe Haven");
+        request.putObject("sources").putObject("haven").putNull("expected").put("kind", "card").put("name", "Safe Haven");
+        var operations = request.putArray("operations");
+        ObjectNode spend = operations.addObject().put("type", "spend");
+        spend.putObject("resource").putObject("resource").put("actor", "haven-caster").put("track", "hope");
+        spend.put("amount", 2).put("before", 5).put("after", 3);
+        ObjectNode apply = operations.addObject().put("type", "applyEffect").put("holder", "haven-caster").put("id", "haven-effect").put("source", "haven");
+        apply.set("effect", effect.deepCopy());
+        apply.putObject("params");
+        operations.addObject().put("type", "report").put("source", "haven").put("text", "Summoned Safe Haven for 2 Hope.");
+        ObjectNode report = request.putArray("reports").addObject().put("title", "Safe Haven");
+        report.putArray("lines").add("spent 2 Hope").add("Summoned Safe Haven for 2 Hope.");
+        report.putObject("invite").put("rule", "action-use").put("source", "haven");
+        String cookie = cookie();
+        var result = automationBatchHttp(cookie, request);
+        assertEquals(200, result.statusCode(), result.body());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "haven-caster"));
+        assertEquals(3, saved.path("hope").path("on").asInt());
+        JsonNode held = saved.path("effects").path(0);
+        assertEquals("Safe Haven", held.path("name").asText());
+        assertEquals("rest", held.path("until").asText());
+        assertEquals(1, held.path("automation").path("rules").path(0).path("steps").path(0).path("extraMoves").asInt());
+        ObjectNode invitation = (ObjectNode) dmMessages.stream().filter(m -> m.has("actionBenefits")).reduce((a, b) -> b).orElseThrow();
+        assertTrue(invitation.path("actionBenefits").toString().contains("Enter Safe Haven"), invitation.toString());
+        // The rest with the effect's extra move (three picks) commits; it is the rest that ends the effect.
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "haven-caster");
+        ObjectNode rest = body.putObject("rest").put("kind", "long").put("report", "Rested in the Safe Haven.");
+        ObjectNode next = ((ObjectNode) saved.deepCopy()).put("shortRestsInRow", 0);
+        next.putArray("effects");
+        next.withObject("/hp").put("on", 0);
+        next.withObject("/stress").put("on", 0);
+        next.withObject("/armorTrack").put("on", 0);
+        rest.set("sheet", next);
+        var picks = rest.putArray("picks");
+        for (String move : List.of("tend-all", "stress-all", "repair-all")) picks.addObject().put("move", move);
+        var rested = featureHttp(cookie, body);
+        assertEquals(200, rested.statusCode(), rested.body());
+        assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "haven-caster")).path("effects").size());
+    }
+
+    /**
+     * The live Cockerel Claw Tea's refreshUses through the batch: the v1 usage entries and the saved counters (legacy mirrors
+     * included) of a short, any or long rest are cleared on every other source, other periods and the tea's own counters are kept, as
+     * v1's runAction refreshes them; a rule without the step, or that declares another period, is refused (403).
+     */
+    @Test
+    void liveV2CockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("tea-drinker").name("Drinker").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet("Seaborne");
+        JsonNode tea = null;
+        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "consumables").path("entries"))
+            if ("cockerel-claw-tea".equals(entry.path("id").asText())) tea = entry;
+        assertNotNull(tea);
+        assertTrue(tea.path("automation").has("rules"), "the live tea is v2");
+        sheet.putArray("inventory").addObject().put("name", tea.path("name").asText()).put("type", "consumable").put("qty", 2)
+                .put("instanceId", "tea").set("automation", tea.path("automation").deepCopy());
+        ObjectNode usage = sheet.putObject("usage");
+        usage.putObject("feat:A").put("used", 1).put("per", "shortRest");
+        usage.putObject("feat:B").put("used", 1).put("per", "longRest");
+        usage.putObject("feat:C").put("used", 1).put("per", "session");
+        // The tea's own spent use (its legacy usage key) is not refreshed by its own action, as v1 skips the acting key.
+        usage.putObject("item:Cockerel Claw Tea").put("used", 1).put("per", "shortRest");
+        ObjectNode sources = sheet.putObject("automationState").put("version", 1).putObject("sources");
+        ObjectNode own = sources.putObject("tea");
+        own.putObject("source").put("kind", "item").put("name", tea.path("name").asText());
+        own.putObject("counters").putObject("own").put("used", 1).put("per", "rest");
+        store.saveSheet(campaign.getId(), "tea-drinker", sheet.toString());
+        JsonNode stored = MAPPER.readTree(store.loadSheet(campaign.getId(), "tea-drinker"));
+        java.util.function.Function<String, ObjectNode> batch = through -> {
+            ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "tea-drinker").put("rule", "action-drink")
+                    .put("label", "Drink: refresh features");
+            request.putObject("source").put("key", "tea").put("name", "Cockerel Claw Tea");
+            ObjectNode declaration = request.putObject("sources").putObject("tea");
+            declaration.set("expected", stored.path("automationState").path("sources").path("tea").deepCopy());
+            declaration.put("kind", "item").put("name", "Cockerel Claw Tea");
+            var operations = request.putArray("operations");
+            operations.addObject().put("type", "refreshUses").put("source", "tea").put("through", through).put("refreshed", 2);
+            operations.addObject().put("type", "consumeItem").put("source", "tea").put("amount", 1).put("before", 2).put("after", 1);
+            request.putArray("reports").addObject().put("title", "Cockerel Claw Tea").putArray("lines")
+                    .add("refreshed 2 limited feature uses as if after a " + through + " rest");
+            return request;
+        };
+        String cookie = cookie();
+        assertEquals(403, automationBatchHttp(cookie, batch.apply("short")).statusCode());
+        var result = automationBatchHttp(cookie, batch.apply("long"));
+        assertEquals(200, result.statusCode(), result.body());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "tea-drinker"));
+        assertEquals(List.of("feat:C", "item:Cockerel Claw Tea"), dmmt.online.automation.Js.keys(saved.path("usage")));
+        assertEquals(1, saved.path("automationState").path("sources").path("tea").path("counters").path("own").path("used").asInt());
+        assertEquals(1, saved.path("inventory").path(0).path("qty").asInt());
+    }
+
+    /** The batch of the live v2 Oasis's rest.reported rule for die 0 of a rest report, rolled by the sheet to {@code rolled}. */
+    private ObjectNode oasisRerollBatch(String actorId, JsonNode report, JsonNode expected, int previous, int rolled) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId).put("rule", "rest-reroll")
+                .put("label", "Reroll downtime die");
+        request.putObject("source").put("key", "oasis").put("name", "Oasis");
+        ObjectNode declaration = request.putObject("sources").putObject("oasis");
+        declaration.set("expected", expected == null ? MAPPER.nullNode() : expected);
+        declaration.put("kind", "heritage").put("name", "Oasis");
+        var operations = request.putArray("operations");
+        operations.addObject().put("type", "use").put("source", "oasis").put("counter", "source").put("used", 1).put("max", 1).put("per", "rest");
+        ObjectNode reroll = operations.addObject().put("type", "rerollRestDie").put("source", "oasis");
+        reroll.putObject("message").put("id", report.path("id").asLong()).put("ts", report.path("ts").asLong());
+        reroll.put("die", 0).put("expression", "1d4+1").put("previous", previous).put("rolled", rolled).put("kept", Math.max(previous, rolled));
+        request.putArray("reports").addObject().put("title", "Oasis - Reroll downtime die").putArray("lines");
+        return request;
+    }
+
+    /**
+     * The v2 counterpart of the v1 Oasis test below (pinned to the v1 catalog, which drives v1's feature endpoint): the live
+     * Oasis's rest.reported rule rerolls a die of an ally's posted short-rest report through the batch. The sheet rolls the die; the
+     * host keeps the higher value on the stored report and clears the ally's track by the improvement within the die's recovery, as
+     * v1's host did, spends the use, and refuses a die already rerolled (409), a stale value (409) and a rule without the step (403).
+     */
+    @Test
+    void liveV2OasisRerollsAnAlliesRestDieThroughTheBatchAndRefusesARerolledOrStaleDie() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("source").name("Dune").ownerId(playerId()).build());
+        Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        campaign.getActors().add(Campaign.Actor.builder().id("target").name("Ally").ownerId(bob.getId()).build());
+        ObjectNode dune = communitySheet("Duneborne");
+        assertTrue(dune.path("heritage").get(0).path("automation").has("rules"), "the live Oasis is v2");
+        ((ObjectNode) dune.path("heritage").get(0)).put("instanceId", "oasis");
+        store.saveSheet(campaign.getId(), "source", dune.toString());
+        store.saveSheet(campaign.getId(), "target", communitySheet("Freeborne").toString());
+        String cookie = cookie();
+        Inbox sourceInbox = new Inbox();
+        Inbox targetInbox = new Inbox();
+        WebSocket ws = connect(cookie, sourceInbox);
+        WebSocket targetWs = connect(playerCookie(bob), targetInbox);
+        try {
+            ObjectNode chat = MAPPER.createObjectNode().put("type", "chat").put("actorId", "target")
+                    .put("text", "SHORT REST\nAlly\n• Tend to Wounds on self: clears 2 HP (1d4+1 = 2)");
+            ArrayNode restDice = chat.putArray("restDice");
+            ObjectNode restDie = restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2)
+                    .put("resource", "hp").put("recovery", 4).put("cleared", 2);
+            // The die's line as data; a die without it (or whose line it does not fill to) is not kept.
+            restDie.putObject("text").put("template", "Tend to Wounds on self: clears {cleared} HP (1d4+1 = {roll})")
+                    .putObject("values").put("roll", "2").put("cleared", "2");
+            restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2);
+            restDice.addObject().put("line", 0).put("expression", "1d4+1").put("value", 2).putObject("text")
+                    .put("template", "Clear Stress: {roll}").putObject("values").put("roll", "2");
+            targetWs.sendText(chat.toString(), true).join();
+            JsonNode report = sourceInbox.next("chat");
+            assertEquals(1, report.path("restDice").size(), report.toString());
+            // A stale value (the report shows 2) and a rule without the step are refused, changing nothing.
+            assertEquals(409, automationBatchHttp(cookie, oasisRerollBatch("source", report, null, 3, 4)).statusCode());
+            ObjectNode foreign = oasisRerollBatch("source", report, null, 2, 4).put("rule", "limits");
+            assertEquals(403, automationBatchHttp(cookie, foreign).statusCode());
+            assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("hp").path("on").asInt());
+            var result = automationBatchHttp(cookie, oasisRerollBatch("source", report, null, 2, 4));
+            assertEquals(200, result.statusCode(), result.body());
+            JsonNode updated = sourceInbox.next("chatUpdate").path("message");
+            // v1's edit of the report line, the ally's HP and the action report lines.
+            assertTrue(updated.path("text").asText().contains("2/4, kept 4"), updated.path("text").asText());
+            assertTrue(updated.path("text").asText().contains("clears 4 HP"));
+            assertTrue(updated.path("restDice").get(0).path("used").asBoolean());
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("hp").path("on").asInt());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "source")).path("automationState").path("sources")
+                    .path("oasis").path("counters").path("source").path("used").asInt());
+            JsonNode action = sourceInbox.next("chat");
+            assertTrue(action.path("text").asText().contains("Ally's downtime die"), action.path("text").asText());
+            assertTrue(action.path("text").asText().contains("cleared 2 additional HP"));
+            assertTrue(new CampaignStore(store.root()).historyTail(campaign.getId(), 3).contains(updated));
+            // The rerolled die again (with the use refreshed) is refused.
+            JsonNode record = MAPPER.readTree(store.loadSheet(campaign.getId(), "source")).path("automationState").path("sources").path("oasis");
+            ObjectNode again = oasisRerollBatch("source", report, record, 4, 4);
+            ((ObjectNode) again.path("operations").get(0)).put("used", 2).put("max", 2);
+            assertEquals(409, automationBatchHttp(cookie, again).statusCode());
+        } finally { ws.abort(); targetWs.abort(); }
+    }
+
+    @Test
+    void restartingHostingKeepsUsesUntilTheDmEndsTheSceneOrStartsANewSession() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "actor", """
+                {"featureRevision":0,"usage":{"session":{"used":1,"per":"session"},
+                "scene":{"used":1,"per":"scene"},"rest":{"used":1,"per":"longRest"}},
+                "effects":[{"id":"e1","name":"Fury","until":"scene"},{"id":"e2","name":"Rally","until":"session"},
+                {"id":"e3","name":"Ward","until":"manual"}]}
+                """);
+        Inbox initialInbox = new Inbox();
+        WebSocket initial = connect(cookie(), initialInbox);
+        String oldSession = initialInbox.next("hello").path("sessionId").asText();
+        initial.abort();
+        server.stop();
+        server.start();
+
+        Inbox nextInbox = new Inbox();
+        WebSocket next = connect(cookie(), nextInbox);
+        try {
+            String nextSession = nextInbox.next("hello").path("sessionId").asText();
+            assertFalse(oldSession.equals(nextSession));
+            JsonNode afterRestart = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            assertTrue(afterRestart.path("usage").has("session"));
+            assertTrue(afterRestart.path("usage").has("scene"));
+            assertEquals(3, afterRestart.path("effects").size());
+
+            assertNull(server.endScene());
+            JsonNode state = nextInbox.next("sheetFeature");
+            assertFalse(state.path("usage").has("scene"));
+            assertTrue(state.path("usage").has("session"));
+            assertEquals(1, state.path("featureRevision").asInt());
+            JsonNode sceneMessage = nextInbox.next("chat");
+            assertEquals("sceneEnd", sceneMessage.path("system").asText());
+            assertTrue(sceneMessage.path("text").asText().startsWith("SCENE ENDED\n"));
+            assertTrue(sceneMessage.path("text").asText().contains("Alice"));
+            JsonNode afterScene = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            assertFalse(afterScene.path("usage").has("scene"));
+            assertTrue(afterScene.path("usage").has("session"));
+            assertEquals(List.of("Rally", "Ward"), java.util.stream.StreamSupport.stream(afterScene.path("effects").spliterator(), false)
+                    .map(e -> e.path("name").asText()).toList());
+
+            assertNull(server.newSession());
+            assertEquals("newSession", nextInbox.next("chat").path("system").asText());
+            JsonNode afterSession = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            assertFalse(afterSession.path("usage").has("session"));
+            assertEquals(1, afterSession.path("usage").path("rest").path("used").asInt());
+            assertEquals(List.of("Ward"), java.util.stream.StreamSupport.stream(afterSession.path("effects").spliterator(), false)
+                    .map(e -> e.path("name").asText()).toList());
+            assertTrue(store.historyTail(campaign.getId(), 20).stream().anyMatch(m -> "newSession".equals(m.path("system").asText())));
+        } finally {
+            next.abort();
+        }
+    }
+
+    @Test
+    void sceneEndAndNewSessionRefreshV2UseCountersByTheirRecordedPeriodLikeUsage() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
+        // A v2 source's counters of every period, beside the v1 usage of the same periods; v1 and v2 must refresh alike.
+        store.saveSheet(campaign.getId(), "actor", """
+                {"featureRevision":0,"usage":{"feat:A":{"used":1,"per":"scene"},"feat:B":{"used":1,"per":"session"},
+                "feat:C":{"used":1,"per":"rest"}},
+                "automationState":{"version":1,"sources":{
+                "feat-1":{"source":{"kind":"feature","name":"Luckbender"},"counters":{
+                  "source":{"used":1,"per":"session"},"action-a":{"used":1,"per":"scene"},"action-b":{"used":2,"per":"rest"},
+                  "action-c":{"used":1,"per":"shortRest"},"action-d":{"used":1,"per":"longRest"}}},
+                "feat-2":{"source":{"kind":"feature","name":"Heartsteel"},"counters":{"source":{"used":1,"per":"scene"}}}}}}
+                """);
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            assertNull(server.endScene());
+            JsonNode state = inbox.next("sheetFeature");
+            // The browser receives the refreshed counters with the usage.
+            JsonNode counters = state.path("automationState").path("sources").path("feat-1").path("counters");
+            assertFalse(counters.has("action-a"));
+            assertTrue(counters.has("source"));
+            assertFalse(state.path("automationState").path("sources").path("feat-2").has("counters"));
+            assertTrue(inbox.next("chat").path("text").asText().contains("3 uses refreshed"));
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            counters = saved.path("automationState").path("sources").path("feat-1").path("counters");
+            assertEquals(List.of("action-b", "action-c", "action-d", "source"), dmmt.online.automation.Js.keys(counters).stream().sorted().toList());
+            assertFalse(saved.path("usage").has("feat:A"));
+            assertTrue(saved.path("usage").has("feat:B"));
+
+            assertNull(server.newSession());
+            saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+            counters = saved.path("automationState").path("sources").path("feat-1").path("counters");
+            assertEquals(List.of("action-b", "action-c", "action-d"), dmmt.online.automation.Js.keys(counters).stream().sorted().toList());
+            assertEquals(2, counters.path("action-b").path("used").asInt());
+            assertFalse(saved.path("usage").has("feat:B"));
+            assertTrue(saved.path("usage").has("feat:C"));
+            assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")));
+        } finally {
+            ws.abort();
+        }
+    }
+
+    /**
+     * period-resets.json (written by web/src/daggerheart/rest-resets.test.ts): a sheet of live v2 catalog sources with every limit
+     * spent, and what a scene end and a new session must leave on it. The browser test checks those results against its own counter
+     * rule; this checks the host's real resetPeriod produces them.
+     */
+    @Test
+    void sceneEndAndNewSessionMatchTheSharedPeriodResetFixture() throws Exception {
+        JsonNode fixture;
+        try (var in = OnlineServerRestAndDowntimeTest.class.getResourceAsStream("/daggerheart/automation-v2/period-resets.json")) {
+            assertNotNull(in, "period-resets.json is missing");
+            fixture = MAPPER.readTree(in);
+        }
+        campaign.getActors().add(Campaign.Actor.builder().id("v2").name("New").ownerId(playerId()).build());
+        for (String event : List.of("scene", "session")) {
+            store.saveSheet(campaign.getId(), "v2", fixture.path("v2").toString());
+            assertNull("scene".equals(event) ? server.endScene() : server.newSession());
+            JsonNode expected = fixture.path("after").path(event);
+            for (String actor : List.of("v2")) {
+                JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), actor));
+                assertEquals(expected.path("usage"), saved.path("usage"), event + " usage of " + actor);
+                assertTrue(dmmt.online.automation.SavedAutomationState.valid(saved.path("automationState")), event + " " + actor);
+                // Session resources (v1 `session`, v2 `reset {per: "session"}`) are cleared at a new session, and the
+                // Slayer Dice first become Hope (v1 `sessionHope`, v2 a `session.started` rule).
+                expected.path("pools").fields().forEachRemaining(pool ->
+                        assertEquals(pool.getValue().asInt(), saved.path("resources").path(pool.getKey()).asInt(), event + " pool " + pool.getKey() + " of " + actor));
+                assertEquals(expected.path("hope").asInt(), saved.path("hope").path("on").asInt(), event + " Hope of " + actor);
+            }
+            JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "v2"));
+            ObjectNode counters = MAPPER.createObjectNode();
+            saved.path("automationState").path("sources").fields().forEachRemaining(entry -> {
+                if (!entry.getValue().path("legacy").asBoolean() && entry.getValue().has("counters"))
+                    counters.set(entry.getKey(), entry.getValue().get("counters"));
+            });
+            assertEquals(expected.path("counters"), counters, event + " v2 counters");
+            // Something was refreshed and something kept.
+            assertTrue(fixture.path("v2").path("usage").size() > expected.path("usage").size(), event);
+            assertTrue(expected.path("counters").size() > 0, event);
+        }
+    }
+
+    @Test
+    void sceneEndLeavesInvalidSavedAutomationStateUnchanged() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("actor").name("Alice").ownerId(playerId()).build());
+        String invalid = "{\"version\":2,\"sources\":{\"feat-1\":{\"source\":{\"kind\":\"feature\",\"name\":\"X\"},"
+                + "\"counters\":{\"source\":{\"used\":1,\"per\":\"scene\"}}}}}";
+        store.saveSheet(campaign.getId(), "actor", "{\"featureRevision\":0,\"usage\":{\"feat:A\":{\"used\":1,\"per\":\"scene\"}},"
+                + "\"automationState\":" + invalid + "}");
+        assertNull(server.endScene());
+        JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "actor"));
+        assertEquals(MAPPER.readTree(invalid), saved.path("automationState"));
+        assertFalse(saved.path("usage").has("feat:A"));
+    }
+}

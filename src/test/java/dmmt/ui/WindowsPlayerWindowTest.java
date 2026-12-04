@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.testkit.Fx;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -14,7 +15,6 @@ import com.sun.jna.platform.win32.WinNT.HRESULT;
 import com.sun.jna.ptr.PointerByReference;
 import com.sun.jna.win32.StdCallLibrary;
 import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -43,7 +43,7 @@ class WindowsPlayerWindowTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

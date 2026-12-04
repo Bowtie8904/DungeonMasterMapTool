@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.api.LocalApiServer;
 import dmmt.service.MapLibraryService;
@@ -37,13 +37,7 @@ class MapBrowserApiTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
-    }
-
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(action, null);
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        Fx.start();
     }
 
     private MapBrowser browser() {
@@ -65,7 +59,7 @@ class MapBrowserApiTest {
 
     @Test
     void copiesMapAndMultilevelUrlsOnlyWhenHookIsInstalled() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             MapBrowser browser = browser();
             assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
@@ -92,7 +86,7 @@ class MapBrowserApiTest {
 
     @Test
     void providerFailureShowsAnErrorAndDoesNotReplaceClipboard() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             MapBrowser browser = browser();
             ClipboardContent previous = new ClipboardContent();
             previous.putString("keep this");
@@ -130,7 +124,7 @@ class MapBrowserApiTest {
     void previousMapIsDiscoverableWithArtworkAndSwitchesThroughTheHost() throws Exception {
         Path a = Files.writeString(dir.resolve("First.dmmap"), "{}");
         Path b = Files.writeString(dir.resolve("Second.dmlevels"), "{}");
-        onFx(() -> {
+        Fx.run(() -> {
             AtomicReference<Path> current = new AtomicReference<>();
             AtomicReference<Path> requested = new AtomicReference<>();
             MapBrowser.Host host = (MapBrowser.Host) Proxy.newProxyInstance(getClass().getClassLoader(),

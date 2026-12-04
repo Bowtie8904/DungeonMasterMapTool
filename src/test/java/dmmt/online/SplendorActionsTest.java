@@ -12,7 +12,7 @@ class SplendorActionsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     // Task M5: v1's Healing Hands lock effect (healingHands: true) is written by nothing any more (v2 Healing Hands marks the patient
-    // with a keyed effect, AutomationBatchK7Test), so its save guard and long-rest removal were removed.
+    // with a keyed effect, AutomationBatchLinkedActorsTest), so its save guard and long-rest removal were removed.
 
     @Test
     void restoreDecrementsExactlyOneUseAndRejectsExhaustedCounters() throws Exception {

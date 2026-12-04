@@ -1,0 +1,132 @@
+[ {
+  "step" : "plain roll",
+  "player" : [ {
+    "id" : "<id-1>",
+    "type" : "roll",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Alice",
+    "expression" : "2d6+1",
+    "rolls" : [ "<die>", "<die>" ],
+    "total" : "<die>"
+  } ],
+  "dm" : [ {
+    "id" : "<id-1>",
+    "type" : "roll",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Alice",
+    "expression" : "2d6+1",
+    "rolls" : [ "<die>", "<die>" ],
+    "total" : "<die>"
+  } ]
+}, {
+  "step" : "duality roll with a breakdown",
+  "player" : [ {
+    "id" : "<id-3>",
+    "type" : "roll",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Alice",
+    "expression" : "2d12-1d6+3+1d4",
+    "rolls" : [ "<die>", "<die>", "<die>", "<die>" ],
+    "total" : "<die>",
+    "markedEntries" : true,
+    "breakdown" : [ {
+      "label" : "Hope die",
+      "expression" : "1d12",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Fear die",
+      "expression" : "1d12",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Disadvantage",
+      "expression" : "-1d6",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Agility",
+      "expression" : "2",
+      "rolls" : [ ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Potion",
+      "expression" : "1+1d4",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null,
+      "notes" : [ {
+        "label" : "Potion bonus die",
+        "impact" : "+1d4"
+      } ]
+    } ],
+    "label" : "Agility",
+    "kind" : "duality",
+    "rewardClaimed" : false,
+    "difficulty" : 12
+  } ],
+  "dm" : [ {
+    "id" : "<id-3>",
+    "type" : "roll",
+    "ts" : "<time>",
+    "fromId" : "<id-2>",
+    "from" : "Alice",
+    "expression" : "2d12-1d6+3+1d4",
+    "rolls" : [ "<die>", "<die>", "<die>", "<die>" ],
+    "total" : "<die>",
+    "markedEntries" : true,
+    "breakdown" : [ {
+      "label" : "Hope die",
+      "expression" : "1d12",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Fear die",
+      "expression" : "1d12",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Disadvantage",
+      "expression" : "-1d6",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Agility",
+      "expression" : "2",
+      "rolls" : [ ],
+      "total" : "<die>",
+      "rollSource" : null
+    }, {
+      "label" : "Potion",
+      "expression" : "1+1d4",
+      "rolls" : [ "<die>" ],
+      "total" : "<die>",
+      "rollSource" : null,
+      "notes" : [ {
+        "label" : "Potion bonus die",
+        "impact" : "+1d4"
+      } ]
+    } ],
+    "label" : "Agility",
+    "kind" : "duality",
+    "rewardClaimed" : false,
+    "difficulty" : 12
+  } ]
+}, {
+  "step" : "breakdown that does not add up",
+  "player" : [ {
+    "type" : "error",
+    "message" : "Roll breakdown does not match the dice expression"
+  } ],
+  "dm" : [ ]
+} ]

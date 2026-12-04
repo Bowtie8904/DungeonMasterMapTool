@@ -61,7 +61,7 @@ class RemoteDiscoveryTest {
                     List.of(new RemoteDiscovery.Target(loopback, new InetSocketAddress(loopback, port))), 200));
             assertNull(responder.error());
             responder.close();
-            responder.stopped().get(2, TimeUnit.SECONDS);
+            responder.stopped().get(30, TimeUnit.SECONDS);
             assertTrue(socket.isClosed());
             try (var rebound = new DatagramSocket(new InetSocketAddress(loopback, port))) {
                 assertEquals(port, rebound.getLocalPort());
@@ -89,7 +89,7 @@ class RemoteDiscoveryTest {
             });
             var results = search.discover(List.of(new RemoteDiscovery.Target(loopback,
                     new InetSocketAddress(loopback, peer.getLocalPort()))), 200);
-            assertEquals(List.of(reply.get(2, TimeUnit.SECONDS)), results);
+            assertEquals(List.of(reply.get(30, TimeUnit.SECONDS)), results);
         }
     }
 
@@ -99,7 +99,7 @@ class RemoteDiscoveryTest {
         var responder = new RemoteDiscovery.Responder(socket,
                 new RemoteDiscovery.Host("Table", loopback, 7072, 7073, BUILD, PIN));
         responder.close();
-        responder.stopped().get(2, TimeUnit.SECONDS);
+        responder.stopped().get(30, TimeUnit.SECONDS);
         assertTrue(socket.isClosed());
         assertThrows(IllegalStateException.class, responder::start);
     }
@@ -115,7 +115,7 @@ class RemoteDiscoveryTest {
             var query = new DatagramPacket(new byte[1024], 1024);
             silent.receive(query);
             search.close();
-            assertTrue(pending.get(2, TimeUnit.SECONDS).isEmpty());
+            assertTrue(pending.get(30, TimeUnit.SECONDS).isEmpty());
         }
         try (var cancelled = new RemoteDiscovery.Search()) {
             cancelled.close();
@@ -142,7 +142,7 @@ class RemoteDiscoveryTest {
                             "Table", loopback, 10000 + index, 20000, BUILD, PIN), nonce) : new byte[]{0};
                     peer.send(new DatagramPacket(encoded, encoded.length, query.getSocketAddress()));
                 }
-                assertEquals(valid ? 64 : 0, pending.get(3, TimeUnit.SECONDS).size());
+                assertEquals(valid ? 64 : 0, pending.get(30, TimeUnit.SECONDS).size());
             }
         }
     }

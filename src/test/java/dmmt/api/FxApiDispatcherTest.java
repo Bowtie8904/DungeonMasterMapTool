@@ -1,6 +1,6 @@
 package dmmt.api;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FxApiDispatcherTest {
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

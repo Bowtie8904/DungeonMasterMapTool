@@ -1,6 +1,6 @@
 package dmmt.lighting;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.PerformanceMode;
@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class IndoorLightingRenderTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @AfterEach
@@ -37,7 +37,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void weatherClipFollowsPanningZoomAndEntirelyIndoorViewports() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             Tuning.apply(key -> key.equals("weather.rain.particles") ? "10000" : null);
             DmProject project = IndoorLightingTest.room("door", "open");
             project.getWeather().setType("rain");
@@ -76,7 +76,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void weatherIsClippedToEnclosuresAndIndoorFlagsApplyLiveInBothViews() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             DmProject project = IndoorLightingTest.room("door", "open");
             project.getWeather().setIntensity(1);
             LightingEngine engine = new LightingEngine();
@@ -115,7 +115,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void lightningThroughOpeningsTracksOutdoorFlashEvenAtNightAndClosedRoomsStayDark() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             Tuning.apply(key -> key.equals("weather.thunderstorm.particles") ? "0" : null);
             DmProject project = IndoorLightingTest.room("window", "open");
             project.getWeather().setType("thunderstorm");
@@ -201,7 +201,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void enclosedDarknessMatchesNightInAllPresetsAndDaylightIsNotPresentAtNight() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             DmProject project = IndoorLightingTest.room("door", "closed");
             LightingEngine engine = new LightingEngine();
             engine.update(project);
@@ -232,7 +232,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void indoorLightsIlluminateAndFlickerDuringDayButOutdoorLightsStayOff() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             DmProject project = IndoorLightingTest.room("door", "closed");
             LightingEngine engine = new LightingEngine();
             engine.update(project);
@@ -274,7 +274,7 @@ class IndoorLightingRenderTest {
 
     @Test
     void indoorDarknessSwitchAndPerformanceModeApplyToBothViewsAndRestoreCachedLighting() throws Exception {
-        runFx(() -> {
+        Fx.run(() -> {
             DmProject project = IndoorLightingTest.room("door", "closed");
             LightingEngine engine = new LightingEngine();
             engine.update(project);
@@ -339,15 +339,6 @@ class IndoorLightingRenderTest {
         parameters.setFill(Color.TRANSPARENT);
         Color color = canvas.snapshot(parameters, null).getPixelReader().getColor(x, y);
         return Math.max(color.getRed(), Math.max(color.getGreen(), color.getBlue())) * color.getOpacity();
-    }
-
-    private static void runFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
     }
 
     private static double luminance(javafx.scene.paint.Color c) {

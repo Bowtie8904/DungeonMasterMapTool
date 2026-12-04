@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.testkit.Fx;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,7 +19,7 @@ class RemoteImagesTest
     @org.junit.jupiter.api.BeforeAll
     static void startFx() throws Exception
     {
-        dmmt.FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

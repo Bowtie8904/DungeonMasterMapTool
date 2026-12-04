@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -17,9 +18,7 @@ class RestDieRerollTest {
     private static final Campaign.Actor ALLY = Campaign.Actor.builder().id("target").name("Ally").build();
 
     private static ObjectNode sheet(int hpMarked) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("hp").put("on", hpMarked).put("slots", 6).put("total", 6);
-        return sheet;
+        return Sheets.blank().track("hp", hpMarked, 6, 6).build();
     }
 
     private static ObjectNode report(String line) {

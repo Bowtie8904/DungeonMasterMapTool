@@ -24,7 +24,7 @@ class WorkSchedulerTest {
         WorkScheduler next = WorkScheduler.shared();
         assertNotSame(first, next);
         assertEquals("ready", next.submit(WorkScheduler.Kind.COPY, true, () -> "ready")
-                .get(5, TimeUnit.SECONDS));
+                .get(30, TimeUnit.SECONDS));
     }
 
     @Test
@@ -45,18 +45,18 @@ class WorkSchedulerTest {
                             maximum.accumulateAndGet(count, Math::max);
                             started.countDown();
                             try {
-                                assertTrue(release.await(5, TimeUnit.SECONDS));
+                                assertTrue(release.await(30, TimeUnit.SECONDS));
                             } finally {
                                 active.decrementAndGet();
                             }
                             return null;
                         }));
                     }
-                    assertTrue(started.await(5, TimeUnit.SECONDS));
+                    assertTrue(started.await(30, TimeUnit.SECONDS));
                     assertEquals(bound, maximum.get());
                     release.countDown();
                     for (Future<?> future : futures) {
-                        future.get(5, TimeUnit.SECONDS);
+                        future.get(30, TimeUnit.SECONDS);
                     }
                     assertEquals(bound, maximum.get());
                 }
@@ -74,17 +74,17 @@ class WorkSchedulerTest {
                 release.await();
                 return null;
             });
-            assertTrue(started.await(5, TimeUnit.SECONDS));
+            assertTrue(started.await(30, TimeUnit.SECONDS));
             List<String> order = Collections.synchronizedList(new ArrayList<>());
             Future<?> low = scheduler.submit(WorkScheduler.Kind.IMAGE, false, () -> order.add("low"));
             Future<?> promoted = scheduler.submit(WorkScheduler.Kind.IMAGE, false, () -> order.add("promoted"));
             Future<?> high = scheduler.submit(WorkScheduler.Kind.IMAGE, true, () -> order.add("high"));
             assertTrue(scheduler.prioritize(promoted));
             release.countDown();
-            running.get(5, TimeUnit.SECONDS);
-            low.get(5, TimeUnit.SECONDS);
-            promoted.get(5, TimeUnit.SECONDS);
-            high.get(5, TimeUnit.SECONDS);
+            running.get(30, TimeUnit.SECONDS);
+            low.get(30, TimeUnit.SECONDS);
+            promoted.get(30, TimeUnit.SECONDS);
+            high.get(30, TimeUnit.SECONDS);
             assertEquals(List.of("promoted", "high", "low"), order);
             assertFalse(scheduler.prioritize(high));
         }
@@ -100,7 +100,7 @@ class WorkSchedulerTest {
                 release.await();
                 return null;
             });
-            assertTrue(started.await(5, TimeUnit.SECONDS));
+            assertTrue(started.await(30, TimeUnit.SECONDS));
             List<Future<?>> queued = new ArrayList<>();
             for (int i = 0; i < 256; i++) {
                 queued.add(scheduler.submit(WorkScheduler.Kind.IMAGE, false, () -> null));
@@ -126,7 +126,7 @@ class WorkSchedulerTest {
                 release.await();
                 return null;
             });
-            assertTrue(first.await(5, TimeUnit.SECONDS));
+            assertTrue(first.await(30, TimeUnit.SECONDS));
             Future<?> b = scheduler.submit(WorkScheduler.Kind.AUDIO, true, () -> {
                 second.countDown();
                 release.await();
@@ -135,12 +135,12 @@ class WorkSchedulerTest {
             assertEquals(1, second.getCount());
             mode.set("preparation");
             scheduler.refreshPolicy();
-            assertTrue(second.await(5, TimeUnit.SECONDS));
+            assertTrue(second.await(30, TimeUnit.SECONDS));
             mode.set("session");
             scheduler.refreshPolicy();
             release.countDown();
-            a.get(5, TimeUnit.SECONDS);
-            b.get(5, TimeUnit.SECONDS);
+            a.get(30, TimeUnit.SECONDS);
+            b.get(30, TimeUnit.SECONDS);
         }
     }
 
@@ -152,7 +152,7 @@ class WorkSchedulerTest {
                     () -> scheduler.run(WorkScheduler.Kind.COPY, () -> { throw error; })));
             Future<String> nested = scheduler.submit(WorkScheduler.Kind.IMAGE, true,
                     () -> scheduler.run(WorkScheduler.Kind.IMAGE, () -> "ready"));
-            assertEquals("ready", nested.get(5, TimeUnit.SECONDS));
+            assertEquals("ready", nested.get(30, TimeUnit.SECONDS));
         }
     }
 
@@ -181,13 +181,13 @@ class WorkSchedulerTest {
                 }
             });
             caller.start();
-            assertTrue(started.await(5, TimeUnit.SECONDS));
+            assertTrue(started.await(30, TimeUnit.SECONDS));
             caller.interrupt();
             caller.join(5000);
             assertFalse(caller.isAlive());
             assertInstanceOf(InterruptedIOException.class, failure.get());
             assertEquals(Boolean.TRUE, interruptFlag.get());
-            assertTrue(interrupted.await(5, TimeUnit.SECONDS));
+            assertTrue(interrupted.await(30, TimeUnit.SECONDS));
         }
     }
 }

@@ -1,7 +1,7 @@
 package dmmt.ui;
 
+import dmmt.testkit.Fx;
 import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
 import dmmt.model.DmProject;
 import dmmt.service.AppSettings;
 import javafx.application.Platform;
@@ -36,12 +36,12 @@ class ControlVisibilityTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void hidesReadoutsEmptyRowsAndRedundantSeparatorsAndRestoresThem() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ControlVisibility visibility = new ControlVisibility();
             Button torch = new Button();
             Button remove = new Button();
@@ -79,7 +79,7 @@ class ControlVisibilityTest {
 
     @Test
     void actualPanelRegistersEveryControlAndAppliesChoicesWithoutChangingValues() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             String oldProperty = System.getProperty(AppSettings.SYSTEM_PROPERTY);
             System.setProperty(AppSettings.SYSTEM_PROPERTY, dir.resolve("panel.ini").toString());
             try {
@@ -166,7 +166,7 @@ class ControlVisibilityTest {
 
     @Test
     void settingsExposeEveryControlAndCheckboxChangesApplyImmediately() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             AppSettings settings = new AppSettings(dir.resolve("window.ini"));
             int[] calls = {0};
             SettingsWindow.show(null, settings, () -> calls[0]++);
@@ -218,16 +218,4 @@ class ControlVisibilityTest {
         return field.get(target);
     }
 
-    private static void onFx(ThrowingRunnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
-    }
-
-    private interface ThrowingRunnable {
-        void run() throws Exception;
-    }
 }

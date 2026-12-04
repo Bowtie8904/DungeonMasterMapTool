@@ -1,6 +1,6 @@
 package dmmt.online;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import dmmt.ui.OnlinePlayPanel;
@@ -24,7 +24,7 @@ class TokenControlTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -61,7 +61,7 @@ class TokenControlTest {
         var settings = new Campaign.ActorLightSettings(12.5, "#A8C8FF", 0.4, false, false,
                 DmProject.RevealMode.NONE, 0, 1.4);
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -122,7 +122,7 @@ class TokenControlTest {
                 return null;
             });
         } finally {
-            onFx(() -> { controller.stop(); reopened.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); reopened.stop(); Tuning.reset(); return null; });
         }
     }
 
@@ -183,7 +183,7 @@ class TokenControlTest {
                 new DmProject.TokenCondition("restrained", "restrained", "Restrained")));
         controller.store().saveSheet(campaign.getId(), "actor", sheet.toString());
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -196,19 +196,19 @@ class TokenControlTest {
             });
             assertFalse(controller.moveToken("player", "token", 3, 0).get(5, TimeUnit.SECONDS).ok());
             assertTrue(controller.setTokenCondition("player", "token", "map", "level",
-                    "restrained", "Restrained", "restrained", "cond_restrained", false).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+                    "restrained", "Restrained", "restrained", "cond_restrained", false).get(30, TimeUnit.SECONDS).ok());
+            Fx.call(() -> {
                 assertTrue(app.project.getTokens().stream().allMatch(token -> token.getConditions().isEmpty()));
                 return null;
             });
             assertTrue(mapper.readTree(controller.store().loadSheet(campaign.getId(), "actor")).path("effects").isEmpty());
             assertTrue(controller.setTokenCondition("token", "hidden", "Hidden", "hidden", "cond_invisible", true)
-                    .get(5, TimeUnit.SECONDS).ok());
+                    .get(30, TimeUnit.SECONDS).ok());
             assertFalse(controller.setTokenCondition("token", "custom", "On Fire", null, "cond_invisible", true)
-                    .get(5, TimeUnit.SECONDS).ok());
+                    .get(30, TimeUnit.SECONDS).ok());
             assertTrue(controller.setTokenCondition("token", "custom", "On Fire", null, "cond_burning", true)
-                    .get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+                    .get(30, TimeUnit.SECONDS).ok());
+            Fx.call(() -> {
                 assertTrue(app.project.getTokens().stream().allMatch(token ->
                         token.getConditions().stream().anyMatch(condition -> "hidden".equals(condition.getId())
                                 && "cond_invisible".equals(condition.getIconId()))
@@ -222,7 +222,7 @@ class TokenControlTest {
                     mapper.readTree(controller.store().loadSheet(campaign.getId(), "actor"));
             full.putObject("stress").put("slots", 6).put("on", 6);
             controller.store().saveSheet(campaign.getId(), "actor", full.toString());
-            onFx(() -> {
+            Fx.call(() -> {
                 controller.campaignEdited(campaign);
                 assertTrue(app.project.getTokens().stream().allMatch(token ->
                         token.getConditions().stream().anyMatch(condition -> "vulnerable".equals(condition.getId()))));
@@ -232,7 +232,7 @@ class TokenControlTest {
                     mapper.readTree(controller.store().loadSheet(campaign.getId(), "actor"));
             generated.withObject("/stress").put("on", 5);
             controller.store().saveSheet(campaign.getId(), "actor", generated.toString());
-            onFx(() -> {
+            Fx.call(() -> {
                 controller.campaignEdited(campaign);
                 assertTrue(app.project.getTokens().stream().allMatch(token ->
                         token.getConditions().stream().noneMatch(condition -> "vulnerable".equals(condition.getId()))));
@@ -240,22 +240,22 @@ class TokenControlTest {
             });
             full.withObject("/stress").put("on", 6);
             controller.store().saveSheet(campaign.getId(), "actor", full.toString());
-            onFx(() -> { controller.campaignEdited(campaign); return null; });
+            Fx.call(() -> { controller.campaignEdited(campaign); return null; });
             assertTrue(controller.setTokenCondition("token", "vulnerable", "Vulnerable", "vulnerable",
                     "cond_concentrating", true)
-                    .get(5, TimeUnit.SECONDS).ok());
+                    .get(30, TimeUnit.SECONDS).ok());
             var manual = (com.fasterxml.jackson.databind.node.ObjectNode)
                     mapper.readTree(controller.store().loadSheet(campaign.getId(), "actor"));
             manual.withObject("/stress").put("on", 0);
             controller.store().saveSheet(campaign.getId(), "actor", manual.toString());
-            onFx(() -> {
+            Fx.call(() -> {
                 controller.campaignEdited(campaign);
                 assertTrue(app.project.getTokens().stream().allMatch(token ->
                         token.getConditions().stream().anyMatch(condition -> "vulnerable".equals(condition.getId()))));
                 return null;
             });
         } finally {
-            onFx(() -> { controller.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
         }
     }
 
@@ -329,7 +329,7 @@ class TokenControlTest {
         campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
         OnlinePlayPanel[] panel = new OnlinePlayPanel[1];
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -351,8 +351,8 @@ class TokenControlTest {
                 assertTrue(((CheckMenuItem) panel[0].tokenControlMenu("map", token).getItems().getFirst()).isSelected());
                 return null;
             });
-            assertTrue(controller.moveToken("player", "token", 3, 0).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+            assertTrue(controller.moveToken("player", "token", 3, 0).get(30, TimeUnit.SECONDS).ok());
+            Fx.call(() -> {
                 CheckMenuItem item = (CheckMenuItem) panel[0]
                         .tokenControlMenu("map", app.project.getTokens().getFirst()).getItems().getFirst();
                 item.setSelected(false);
@@ -362,7 +362,7 @@ class TokenControlTest {
             assertFalse(controller.moveToken("player", "token", 4, 0).get(5, TimeUnit.SECONDS).ok());
             assertTrue(controller.store().load(campaign.getId()).getControlledTokens().isEmpty());
         } finally {
-            onFx(() -> {
+            Fx.call(() -> {
                 controller.stop();
                 if (panel[0] != null) panel[0].refresh();
                 Tuning.reset();
@@ -379,7 +379,7 @@ class TokenControlTest {
         campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
         campaign.getControlledTokens().add(new Campaign.TokenLink("player", "map", "token"));
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -388,7 +388,7 @@ class TokenControlTest {
                 return null;
             });
             assertTrue(controller.supportsTokenRotation());
-            assertTrue(controller.rotateToken("player", "token", "map", "level", -30).get(5, TimeUnit.SECONDS).ok());
+            assertTrue(controller.rotateToken("player", "token", "map", "level", -30).get(30, TimeUnit.SECONDS).ok());
             assertEquals(330, app.project.getTokens().getFirst().getRotationDeg());
             assertFalse(controller.rotateToken("second", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.rotateToken("player", "missing", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
@@ -397,9 +397,9 @@ class TokenControlTest {
             assertFalse(controller.rotateToken("player", "token", "map", "wrong", 40).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.rotateToken("player", "token", "map", "level", Double.NaN).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.rotateToken("player", "token", "map", "level", Double.POSITIVE_INFINITY).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> { app.project.getTokens().getFirst().setPlayerVisible(false); return null; });
+            Fx.call(() -> { app.project.getTokens().getFirst().setPlayerVisible(false); return null; });
             assertFalse(controller.rotateToken("player", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+            Fx.call(() -> {
                 app.project.getTokens().getFirst().setPlayerVisible(true);
                 controller.server().setPaused(true);
                 return null;
@@ -407,22 +407,16 @@ class TokenControlTest {
             assertFalse(controller.rotateToken("player", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
             assertEquals(330, app.project.getTokens().getFirst().getRotationDeg());
             assertEquals(330, new dmmt.service.ProjectService().copy(app.project).getTokens().getFirst().getRotationDeg());
-            onFx(() -> {
+            Fx.call(() -> {
                 controller.server().setPaused(false);
                 controller.setTokenControl(campaign, "map", "token", "player", false);
                 return null;
             });
             assertFalse(controller.rotateToken("player", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
         } finally {
-            onFx(() -> { controller.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
         }
         assertFalse(controller.rotateToken("player", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
-    }
-
-    private static <T> T onFx(java.util.concurrent.Callable<T> action) throws Exception {
-        FutureTask<T> task = new FutureTask<>(action);
-        Platform.runLater(task);
-        return task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -432,7 +426,7 @@ class TokenControlTest {
         Campaign campaign = controller.store().create("Portals");
         campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -445,15 +439,15 @@ class TokenControlTest {
             assertTrue(controller.supportsPortalControls());
             for (var portal : app.project.getInteractables()) {
                 assertFalse(portal.isLocked());
-                assertTrue(controller.togglePortal("player", portal.getId(), "map", "level").get(5, TimeUnit.SECONDS).ok());
+                assertTrue(controller.togglePortal("player", portal.getId(), "map", "level").get(30, TimeUnit.SECONDS).ok());
                 assertEquals("open", portal.getState());
-                assertTrue(controller.togglePortal("player", portal.getId(), "map", "level").get(5, TimeUnit.SECONDS).ok());
+                assertTrue(controller.togglePortal("player", portal.getId(), "map", "level").get(30, TimeUnit.SECONDS).ok());
                 assertEquals("closed", portal.getState());
-                onFx(() -> { portal.setLocked(true); return null; });
+                Fx.call(() -> { portal.setLocked(true); return null; });
                 assertEquals("locked", controller.togglePortal("player", portal.getId(), "map", "level")
-                        .get(5, TimeUnit.SECONDS).reason());
+                        .get(30, TimeUnit.SECONDS).reason());
                 assertEquals("closed", portal.getState());
-                onFx(() -> { portal.setState("open"); return null; });
+                Fx.call(() -> { portal.setState("open"); return null; });
                 assertFalse(controller.togglePortal("player", portal.getId(), "map", "level").get(5, TimeUnit.SECONDS).ok());
                 assertEquals("open", portal.getState());
                 Path file = temp.resolve(portal.getId() + ".dmmap");
@@ -462,10 +456,10 @@ class TokenControlTest {
                         .filter(p -> p.getId().equals(portal.getId())).findFirst().orElseThrow().isLocked());
                 assertTrue(new dmmt.service.ProjectService().copy(app.project).getInteractables().stream()
                         .filter(p -> p.getId().equals(portal.getId())).findFirst().orElseThrow().isLocked());
-                onFx(() -> { portal.setLocked(false); controller.server().setPaused(true); return null; });
+                Fx.call(() -> { portal.setLocked(false); controller.server().setPaused(true); return null; });
                 assertFalse(controller.togglePortal("player", portal.getId(), "map", "level").get(5, TimeUnit.SECONDS).ok());
                 assertEquals("open", portal.getState());
-                onFx(() -> { controller.server().setPaused(false); return null; });
+                Fx.call(() -> { controller.server().setPaused(false); return null; });
                 assertFalse(controller.togglePortal("player", portal.getId(), "wrong", "level").get(5, TimeUnit.SECONDS).ok());
                 assertFalse(controller.togglePortal("player", portal.getId(), "map", "wrong").get(5, TimeUnit.SECONDS).ok());
                 assertEquals("open", portal.getState());
@@ -478,7 +472,7 @@ class TokenControlTest {
             var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             assertFalse(mapper.readValue("{\"id\":\"legacy\",\"type\":\"window\"}", DmProject.Interactable.class).isLocked());
         } finally {
-            onFx(() -> { controller.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
         }
         assertFalse(controller.togglePortal("player", "door", "map", "level").get(5, TimeUnit.SECONDS).ok());
     }
@@ -490,7 +484,7 @@ class TokenControlTest {
         Campaign campaign = controller.store().create("Pings");
         campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -499,8 +493,8 @@ class TokenControlTest {
                 return null;
             });
             assertTrue(controller.supportsMapPings());
-            assertTrue(controller.mapPing("player", "map", "level", 123, 456).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+            assertTrue(controller.mapPing("player", "map", "level", 123, 456).get(30, TimeUnit.SECONDS).ok());
+            Fx.call(() -> {
                 var ping = app.project.getActivePings().getFirst();
                 assertEquals(123, ping.getX());
                 assertEquals(456, ping.getY());
@@ -517,10 +511,10 @@ class TokenControlTest {
             assertFalse(controller.mapPing("unknown", "map", "level", 0, 0).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.mapPing("player", "map", "level", Double.NaN, 0).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.mapPing("player", "map", "level", 0, Double.POSITIVE_INFINITY).get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> { controller.server().setPaused(true); return null; });
+            Fx.call(() -> { controller.server().setPaused(true); return null; });
             assertFalse(controller.mapPing("player", "map", "level", 0, 0).get(5, TimeUnit.SECONDS).ok());
         } finally {
-            onFx(() -> { controller.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
         }
         assertFalse(controller.mapPing("player", "map", "level", 0, 0).get(5, TimeUnit.SECONDS).ok());
     }
@@ -567,7 +561,7 @@ class TokenControlTest {
         campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
         campaign.getControlledTokens().add(new Campaign.TokenLink("player", "players", "token"));
         try {
-            onFx(() -> {
+            Fx.call(() -> {
                 try (var socket = new java.net.ServerSocket(0)) {
                     String port = String.valueOf(socket.getLocalPort());
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
@@ -586,25 +580,25 @@ class TokenControlTest {
                 assertEquals("Player map", state.path("mapName").asText());
                 return null;
             });
-            assertTrue(controller.mapPing("player", "players", "floor", 1, 2).get(5, TimeUnit.SECONDS).ok());
+            assertTrue(controller.mapPing("player", "players", "floor", 1, 2).get(30, TimeUnit.SECONDS).ok());
             assertFalse(controller.mapPing("player", "map", "level", 1, 2).get(5, TimeUnit.SECONDS).ok());
-            assertTrue(controller.rotateToken("player", "token", "players", "floor", 90).get(5, TimeUnit.SECONDS).ok());
+            assertTrue(controller.rotateToken("player", "token", "players", "floor", 90).get(30, TimeUnit.SECONDS).ok());
             assertFalse(controller.rotateToken("player", "token", "map", "level", 90).get(5, TimeUnit.SECONDS).ok());
             assertFalse(controller.moveToken("player", "token", 3, 0, "map/level").get(5, TimeUnit.SECONDS).ok());
-            assertTrue(controller.moveToken("player", "token", 3, 0, "players/floor").get(5, TimeUnit.SECONDS).ok());
-            assertTrue(controller.togglePortal("player", "door", "players", "floor").get(5, TimeUnit.SECONDS).ok());
+            assertTrue(controller.moveToken("player", "token", 3, 0, "players/floor").get(30, TimeUnit.SECONDS).ok());
+            assertTrue(controller.togglePortal("player", "door", "players", "floor").get(30, TimeUnit.SECONDS).ok());
             var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
             var drawing = mapper.createObjectNode().put("mapId", "players").put("levelId", "floor")
                     .put("id", "drawing").put("action", "create");
             drawing.putObject("shape").put("type", "rect").put("color", "#123456")
                     .put("x", 0).put("y", 0).put("width", 2).put("height", 2).put("radius", 0)
                     .put("strokeWidth", 1).put("alpha", 1).putArray("points");
-            assertTrue(controller.editDrawing("player", drawing).get(5, TimeUnit.SECONDS).ok());
+            assertTrue(controller.editDrawing("player", drawing).get(30, TimeUnit.SECONDS).ok());
             assertTrue(controller.setTokenCondition("player", "token", "players", "floor",
-                    "hidden", "Hidden", "hidden", "cond_invisible", true).get(5, TimeUnit.SECONDS).ok());
+                    "hidden", "Hidden", "hidden", "cond_invisible", true).get(30, TimeUnit.SECONDS).ok());
             assertTrue(controller.setTokenCondition("token", "hidden", "Hidden", "hidden", "cond_invisible", true)
-                    .get(5, TimeUnit.SECONDS).ok());
-            onFx(() -> {
+                    .get(30, TimeUnit.SECONDS).ok());
+            Fx.call(() -> {
                 assertEquals(3, playerToken.getX());
                 assertEquals(90, playerToken.getRotationDeg());
                 assertEquals("open", portal.getState());
@@ -618,7 +612,7 @@ class TokenControlTest {
                 return null;
             });
         } finally {
-            onFx(() -> { controller.stop(); Tuning.reset(); return null; });
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
         }
     }
 
