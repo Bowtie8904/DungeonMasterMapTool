@@ -212,11 +212,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private HBox applicationStatusBar;
     private HBox audioStatusSection;
     private boolean remoteOnlyAudioControls;
-    private record QueuedMapOperation(String action, com.fasterxml.jackson.databind.JsonNode payload,
-                                      UUID context, java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> result) { }
-    private QueuedMapOperation queuedMapOperation;
-    private boolean preparingRemoteMapOperation;
-    private String remoteLevelStamp;
     private RemoteSettingsLink remoteSettingsLink;
     RemotePlayerLink remotePlayerLink;
     RemotePlayerSession remotePlayerHost;
@@ -239,10 +234,6 @@ public class DungeonMasterMapToolApplication extends Application {
     String actorResourceCampaignId;
     RemoteSessionPanel sessionPanel;
     private ScrollPane sessionScroll;
-    private dmmt.ui.RemoteBusyDialog remoteBusyDialog;
-    private dmmt.ui.RemoteTransferOverlay remoteTransferOverlay;
-    private Runnable remoteMapBusyEnd;
-    private long remoteMapBusyDeadline;
     DmProject remoteTransitionProject;
     long remoteTransitionVersion;
     String remoteTransitionFingerprint;
@@ -837,8 +828,8 @@ public class DungeonMasterMapToolApplication extends Application {
         center.getChildren().add(countdownOverlay);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
         center.getChildren().add(createBrushSizeLabel());
-        remoteTransferOverlay = new dmmt.ui.RemoteTransferOverlay();
-        center.getChildren().add(remoteTransferOverlay);
+        remoteMaps.remoteTransferOverlay = new dmmt.ui.RemoteTransferOverlay();
+        center.getChildren().add(remoteMaps.remoteTransferOverlay);
         if (audioControls != null && Tuning.AUDIO_ENABLED.get()) {
             center.getChildren().add(audioControls.overlayLayer());
         }
@@ -6568,7 +6559,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     connection::operation, connection::transfer, store, cache.resolve("operations"),
                     workerExecutor, Platform::runLater);
             remoteOperationLink.setErrorHandler(remoteSession::reportRemoteError);
-            remoteOperationLink.setUploadObserver(this::beginRemoteUploadBusy);
+            remoteOperationLink.setUploadObserver(remoteMaps::beginRemoteUploadBusy);
             remoteOperationLink.setProgressSource(() -> remoteSession.remoteConnectionController != null
                     && remoteSession.remoteConnectionController.active()
                     ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of());
@@ -6582,7 +6573,7 @@ public class DungeonMasterMapToolApplication extends Application {
             if (mapBrowser != null) {
                 mapBrowser.getProperties().put("remote.lifecycle", true);
                 mapBrowser.setRemoteErrorHandler(remoteSession::reportRemoteError);
-                mapBrowser.beginRemote(remoteLibraryConnection());
+                mapBrowser.beginRemote(remoteMaps.remoteLibraryConnection());
             }
             var player = connection.player();
             var saves = connection.saves();
@@ -6618,15 +6609,15 @@ public class DungeonMasterMapToolApplication extends Application {
     }
 
     void endRemoteReplica() {
-        if (queuedMapOperation != null) queuedMapOperation.result().completeExceptionally(
+        if (remoteMaps.queuedMapOperation != null) remoteMaps.queuedMapOperation.result().completeExceptionally(
                 new IOException("Remote workspace closed before the map operation was confirmed."));
-        queuedMapOperation = null;
-        preparingRemoteMapOperation = false;
-        remoteLevelStamp = null;
-        endRemoteMapBusy();
+        remoteMaps.queuedMapOperation = null;
+        remoteMaps.preparingRemoteMapOperation = false;
+        remoteMaps.remoteLevelStamp = null;
+        remoteMaps.endRemoteMapBusy();
         remoteDmCameras.clear();
-        if (remoteBusyDialog != null) remoteBusyDialog.close();
-        if (remoteTransferOverlay != null) remoteTransferOverlay.update(null);
+        if (remoteMaps.remoteBusyDialog != null) remoteMaps.remoteBusyDialog.close();
+        if (remoteMaps.remoteTransferOverlay != null) remoteMaps.remoteTransferOverlay.update(null);
         if (remoteOperationLink != null) {
             remoteOperationLink.close();
             remoteOperationLink = null;
@@ -6903,7 +6894,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 if (remoteDisplayedContext != null) rememberRemoteDmCamera(state.getProject());
                 state.setProject(shown.project());
                 restoreRemoteDmCamera(state.getProject());
-                endRemoteMapBusy();
+                remoteMaps.endRemoteMapBusy();
                 state.setProjectFile(null);
                 state.setSelectedTokenId(null);
                 state.setSelectedOverlayId(null);
@@ -6970,19 +6961,19 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         remoteSettingsLink.tick();
-        updateRemoteBusyProgress();
+        remoteMaps.updateRemoteBusyProgress();
         if (remoteOperationLink != null) remoteOperationLink.tick();
         if (tokenBrowser != null) tokenBrowser.tickRemote();
         if (audioControls != null) audioControls.tickRemote();
         if (mapBrowser != null) {
             mapBrowser.tickRemote();
             String stamp = mapBrowser.remoteCurrentLevelId() + ":" + mapBrowser.remoteLevels();
-            if (!stamp.equals(remoteLevelStamp)) {
-                remoteLevelStamp = stamp;
+            if (!stamp.equals(remoteMaps.remoteLevelStamp)) {
+                remoteMaps.remoteLevelStamp = stamp;
                 multiLevel.updateLevelSwitcher();
             }
         }
-        flushRemoteMapOperation();
+        remoteMaps.flushRemoteMapOperation();
         if (!remoteEditsReady()) {
             remoteWorkspaceReplica.tick();
         }
@@ -7024,451 +7015,6 @@ public class DungeonMasterMapToolApplication extends Application {
         } else {
             lightingEngine.updateReplica(state.getProject());
         }
-    }
-
-    private dmmt.remote.RemoteOperations.Connection remoteLibraryConnection() {
-        var link = remoteOperationLink;
-        return new dmmt.remote.RemoteOperations.Connection() {
-            @Override public boolean connected() { return remoteOperationLink == link && link.connected(); }
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> query(
-                    String domain, String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                return connected() ? link.query(domain, action, payload)
-                        : java.util.concurrent.CompletableFuture.failedFuture(new IOException("Remote workspace changed."));
-            }
-            @Override public java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> command(
-                    String domain, String action, com.fasterxml.jackson.databind.JsonNode payload) {
-                if (!connected()) return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Host is disconnected."));
-                if (!"maps".equals(domain)) return link.command(domain, action, payload);
-                if (remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.workspaceFailure() != null) {
-                    var failure = remoteSession.remoteConnectionController.workspaceFailure();
-                    remoteSession.reportRemoteError(failure.exception());
-                    return java.util.concurrent.CompletableFuture.failedFuture(failure.exception());
-                }
-                if (payload == null || !payload.isObject())
-                    return java.util.concurrent.CompletableFuture.failedFuture(new IllegalArgumentException("Invalid remote map command."));
-                if (queuedMapOperation != null || preparingRemoteMapOperation || remoteWorkspaceReplica.accepted() == null) {
-                    return java.util.concurrent.CompletableFuture.failedFuture(new IOException("Wait for the current host map operation."));
-                }
-                var result = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
-                groupSelection.finishNudge();
-                textEditing.commitTextEdit();
-                queuedMapOperation = new QueuedMapOperation(action, payload.deepCopy(),
-                        remoteWorkspaceReplica.accepted().contextId(), result);
-                flushReplicaCommit();
-                flushRemoteMapOperation();
-                return result;
-            }
-            @Override public java.util.concurrent.CompletableFuture<RemoteAssetStore.AssetDescriptor> upload(Path file) {
-                return connected() ? link.upload(file)
-                        : java.util.concurrent.CompletableFuture.failedFuture(new IOException("Remote workspace changed."));
-            }
-            @Override public java.util.concurrent.CompletableFuture<Path> download(RemoteAssetStore.AssetDescriptor asset) {
-                return connected() ? link.download(asset)
-                        : java.util.concurrent.CompletableFuture.failedFuture(new IOException("Remote workspace changed."));
-            }
-            @Override public java.util.concurrent.CompletableFuture<Path> download(RemoteAssetStore.AssetDescriptor asset, String label) {
-                return connected() ? link.download(asset, label)
-                        : java.util.concurrent.CompletableFuture.failedFuture(new IOException("Remote workspace changed."));
-            }
-            @Override public java.util.List<dmmt.remote.RemoteSessionClient.TransferProgress> transferProgress() {
-                return remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
-                        ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of();
-            }
-        };
-    }
-
-    private void flushRemoteMapOperation() {
-        if (queuedMapOperation == null || preparingRemoteMapOperation || !remoteEditsReady()
-                || remoteWorkspaceGestureInProgress() || remoteEditLabel != null) return;
-        var operation = queuedMapOperation;
-        var link = remoteOperationLink;
-        var accepted = remoteWorkspaceReplica.accepted();
-        if (!operation.context().equals(accepted.contextId())) {
-            queuedMapOperation = null;
-            operation.result().completeExceptionally(new IOException("The host switched maps; the queued operation was cancelled."));
-            return;
-        }
-        preparingRemoteMapOperation = true;
-        link.query("workspace", "state", com.fasterxml.jackson.databind.node.NullNode.getInstance())
-                .whenComplete((state, failure) -> {
-                    if (queuedMapOperation != operation || remoteOperationLink != link) return;
-                    if (failure != null) {
-                        finishRemoteMapOperation(operation, null, failure);
-                        return;
-                    }
-                    if (!operation.context().toString().equals(state.path("context").asText())
-                            || accepted.revision() != state.path("revision").asLong(-1)) {
-                        finishRemoteMapOperation(operation, null, new IOException("A changed the map; synchronize before repeating the operation."));
-                        return;
-                    }
-                    var payload = (com.fasterxml.jackson.databind.node.ObjectNode) operation.payload().deepCopy();
-                    var options = payload.path("options").isObject()
-                            ? (com.fasterxml.jackson.databind.node.ObjectNode) payload.path("options")
-                            : dmmt.service.JsonMappers.create().createObjectNode();
-                    payload.set("options", options);
-                    options.put("workspaceRevision", accepted.revision());
-                    boolean leaving = Set.of("new", "open", "openLevel", "import", "importMultiLevel").contains(operation.action());
-                    if (leaving && !state.path("saved").asBoolean() && state.path("hasContent").asBoolean()) {
-                        switch (Dialogs.askSaveChanges(primaryStage, "Save the new map on host A?",
-                                "The current host map has not been saved. Save it before this operation?")) {
-                            case CANCEL -> finishRemoteMapOperation(operation, null, new IOException("Host map operation cancelled."));
-                            case DISCARD -> {
-                                options.put("discardUnsaved", true);
-                                sendRemoteMapOperation(operation, payload);
-                            }
-                            case SAVE -> {
-                                if (remoteSaveLink == null) {
-                                    finishRemoteMapOperation(operation, null, new IOException("Host saving is unavailable."));
-                                } else {
-                                    remoteSaveLink.saveAsync(accepted, mapSession::chooseRemoteSaveDestination)
-                                            .whenComplete((saved, saveFailure) -> {
-                                                if (queuedMapOperation != operation) return;
-                                                if (saveFailure != null) finishRemoteMapOperation(operation, null, saveFailure);
-                                                else if (!saved) finishRemoteMapOperation(operation, null, new IOException("Host map operation cancelled."));
-                                                else continueSavedMapOperation(operation, payload, accepted.history().version());
-                                            });
-                                }
-                            }
-                        }
-                    } else sendRemoteMapOperation(operation, payload);
-                });
-    }
-
-    private void sendRemoteMapOperation(QueuedMapOperation operation, com.fasterxml.jackson.databind.JsonNode payload) {
-        if (queuedMapOperation != operation || remoteOperationLink == null) return;
-        beginRemoteMapBusy(operation.action());
-        remoteOperationLink.command("maps", operation.action(), payload)
-                .whenComplete((value, failure) -> finishRemoteMapOperation(operation, value, failure));
-    }
-
-    private void continueSavedMapOperation(QueuedMapOperation operation, com.fasterxml.jackson.databind.node.ObjectNode payload,
-                                          long expectedHistory) {
-        var link = remoteOperationLink;
-        if (link == null || queuedMapOperation != operation) return;
-        link.query("workspace", "state", com.fasterxml.jackson.databind.node.NullNode.getInstance())
-                .thenCompose(state -> {
-                    if (!operation.context().toString().equals(state.path("context").asText())
-                            || state.path("historyVersion").asLong(-1) != expectedHistory) {
-                        return java.util.concurrent.CompletableFuture.<com.fasterxml.jackson.databind.JsonNode>failedFuture(
-                                new IOException("A changed the map while saving. Your map was saved; review the host workspace before switching."));
-                    }
-                    ((com.fasterxml.jackson.databind.node.ObjectNode) payload.path("options"))
-                            .put("workspaceRevision", state.path("revision").asLong());
-                    return link.query("maps", "list", com.fasterxml.jackson.databind.node.NullNode.getInstance());
-                }).whenComplete((listing, failure) -> {
-                    if (queuedMapOperation != operation || remoteOperationLink != link) return;
-                    if (failure != null) {
-                        finishRemoteMapOperation(operation, null, failure);
-                        return;
-                    }
-                    var handles = new HashSet<String>();
-                    listing.path("nodes").forEach(node -> handles.add(node.path("id").asText()));
-                    boolean missing = false;
-                    for (var selected : payload.path("entries")) missing |= !handles.contains(selected.asText());
-                    if (!payload.path("destination").isNull() && !payload.path("destination").isMissingNode()) {
-                        missing |= !handles.contains(payload.path("destination").asText());
-                    }
-                    if (missing || !operation.context().toString().equals(listing.path("context").asText())) {
-                        finishRemoteMapOperation(operation, null, new IOException("The host library selection changed while saving. Refresh and repeat the action."));
-                    } else {
-                        payload.put("revision", listing.path("revision").asLong());
-                        if (Set.of("import", "importFolder", "importMultiLevel").contains(operation.action())) {
-                            refreshSavedImportPreflight(operation, payload);
-                        } else sendRemoteMapOperation(operation, payload);
-                    }
-                });
-    }
-
-    private void refreshSavedImportPreflight(QueuedMapOperation operation,
-                                            com.fasterxml.jackson.databind.node.ObjectNode payload) {
-        var link = remoteOperationLink;
-        var mapper = dmmt.service.JsonMappers.create();
-        var options = (com.fasterxml.jackson.databind.node.ObjectNode) payload.path("options");
-        var checkOptions = mapper.createObjectNode();
-        var names = checkOptions.putArray("names");
-        options.path("sources").forEach(source -> names.add(source.path("name").asText()));
-        var check = new dmmt.remote.RemoteMaps.Command(operation.context(), payload.path("revision").asLong(),
-                List.of(), null, null, checkOptions);
-        link.query("maps", "importPreflight", mapper.valueToTree(check)).whenComplete((reply, failure) -> {
-            if (queuedMapOperation != operation || remoteOperationLink != link) return;
-            if (failure != null) {
-                finishRemoteMapOperation(operation, null, failure);
-                return;
-            }
-            var approved = new HashSet<String>();
-            options.path("duplicateAccepted").forEach(name -> approved.add(name.asText()));
-            String behavior = reply.path("behavior").asText();
-            if (!reply.path("duplicates").isArray() || !reply.path("preflight").isTextual()
-                    || !Set.of("ask", "always", "never").contains(behavior)) {
-                finishRemoteMapOperation(operation, null, new IOException("Invalid host import confirmation."));
-                return;
-            }
-            for (var duplicate : reply.path("duplicates")) {
-                if (behavior.equals("never") || behavior.equals("ask") && !approved.contains(duplicate.asText())) {
-                    finishRemoteMapOperation(operation, null, new IOException(
-                            "The host map was saved, but its library now contains additional duplicates. Repeat the import to review them."));
-                    return;
-                }
-            }
-            options.set("preflight", reply.path("preflight"));
-            sendRemoteMapOperation(operation, payload);
-        });
-    }
-
-    private void finishRemoteMapOperation(QueuedMapOperation operation, com.fasterxml.jackson.databind.JsonNode value, Throwable failure) {
-        if (queuedMapOperation == operation) {
-            queuedMapOperation = null;
-            preparingRemoteMapOperation = false;
-        }
-        if (failure != null || !MAP_SWITCHING_ACTIONS.contains(operation.action())) endRemoteMapBusy();
-        else remoteMapBusyDeadline = System.nanoTime() + 20_000_000_000L; // keep busy until the new map is shown
-        if (failure != null) operation.result().completeExceptionally(failure);
-        else operation.result().complete(value);
-    }
-
-    private static final Set<String> MAP_SWITCHING_ACTIONS =
-            Set.of("new", "open", "openLevel", "import", "importMultiLevel");
-
-    private dmmt.ui.RemoteBusyDialog remoteBusy() {
-        if (remoteBusyDialog == null) remoteBusyDialog = new dmmt.ui.RemoteBusyDialog(primaryStage);
-        return remoteBusyDialog;
-    }
-
-    private void beginRemoteMapBusy(String action) {
-        endRemoteMapBusy();
-        String[] text = switch (action) {
-            case "open", "openLevel" -> new String[] {"Opening map", "Waiting for the host to load the map..."};
-            case "new" -> new String[] {"Creating map", "Waiting for the host to create the map..."};
-            case "import", "importFolder", "importMultiLevel" ->
-                    new String[] {"Importing map", "The host is importing the map. Large maps can take a while..."};
-            case "export" -> new String[] {"Exporting maps", "The host is exporting the selected maps..."};
-            default -> new String[] {"Updating host library", "Waiting for the host..."};
-        };
-        remoteMapBusyEnd = remoteBusy().begin(text[0], text[1]);
-        remoteMapBusyDeadline = 0;
-    }
-
-    private void endRemoteMapBusy() {
-        remoteMapBusyDeadline = 0;
-        if (remoteMapBusyEnd != null) {
-            var end = remoteMapBusyEnd;
-            remoteMapBusyEnd = null;
-            end.run();
-        }
-    }
-
-    /** Shows import progress for asset uploads from this client to the host. */
-    private Runnable beginRemoteUploadBusy(Path file) {
-        var name = file == null || file.getFileName() == null ? "file" : file.getFileName().toString();
-        return remoteBusy().begin("Uploading to host", "Sending " + name + " to the host...");
-    }
-
-    private void updateRemoteBusyProgress() {
-        if (remoteTransferOverlay != null) {
-            remoteTransferOverlay.update(remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()
-                    ? remoteSession.remoteConnectionController.transferProgress() : java.util.List.of(),
-                    sha -> remoteOperationLink == null ? null : remoteOperationLink.transferLabel(sha));
-        }
-        if (remoteBusyDialog == null || !remoteBusyDialog.busy()) return;
-        if (remoteMapBusyDeadline != 0 && System.nanoTime() > remoteMapBusyDeadline) endRemoteMapBusy();
-        long total = 0;
-        long done = 0;
-        if (remoteSession.remoteConnectionController != null && remoteSession.remoteConnectionController.active()) {
-            for (var transfer : remoteSession.remoteConnectionController.transferProgress()) {
-                total += transfer.totalBytes();
-                done += transfer.transferredBytes();
-            }
-        }
-        if (total > 0) {
-            remoteBusyDialog.progress(done / (double) total, String.format(Locale.ROOT, "%.1f / %.1f MB",
-                    done / 1_048_576.0, total / 1_048_576.0));
-        } else remoteBusyDialog.progress(-1, null);
-    }
-
-    private record RemoteLibraryOutcome(MapLibraryService.Result result, MapSessionController.LoadedProject loaded,
-                                        boolean preserveHistory, boolean deleted, MultiLevelManifest manifest,
-                                        List<String> tags, com.fasterxml.jackson.databind.JsonNode reply) { }
-
-    private java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode> executeRemoteMapRequest(
-            dmmt.remote.RemoteMaps.Request request, RemoteAssetStore store, Path cache) {
-        var completion = new java.util.concurrent.CompletableFuture<com.fasterxml.jackson.databind.JsonNode>();
-        try {
-            if (stopping || remoteWorkspaceHost == null || !remoteWorkspaceHost.ready()
-                    || remoteWorkspaceGestureInProgress() || state.isIoBusy() || !mapSession.pendingImageAdds.isEmpty() || mapSession.imageAddTask != null) {
-                throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
-            }
-            var state = remoteWorkspaceHost.state();
-            if (!state.contextId().equals(request.context()) || request.options() == null
-                    || request.options().path("workspaceRevision").asLong(-1) != state.revision()) {
-                throw new IOException("A changed the workspace before this map action. Synchronize and repeat it.");
-            }
-            boolean leaving = Set.of("new", "open", "openLevel", "import", "importMultiLevel").contains(request.action());
-            if (leaving && this.state.getProjectFile() == null && mapSession.hasContent(this.state.getProject())
-                    && !request.options().path("discardUnsaved").asBoolean(false)) {
-                throw new IOException("Save or explicitly discard the new host map before leaving it.");
-            }
-            if (request.action().equals("open") || request.action().equals("openLevel")) {
-                var entry = request.entries().getFirst();
-                if (!entry.isMap()) throw new IOException("Choose a map, not a folder.");
-                return mapSession.switchToMapAsync(entry.mapFile(), request.action().equals("openLevel")
-                        ? request.options().path("id").asText() : null)
-                        .thenApply(ignored -> com.fasterxml.jackson.databind.node.NullNode.getInstance());
-            }
-            if (onlineController != null && onlineController.running()) {
-                throw new IOException("Stop Online Play before changing the map library.");
-            }
-            var library = mapLibrary;
-            var service = projectService;
-            var files = new dmmt.remote.RemoteMapFiles(store, cache, library, service);
-            var mapper = dmmt.service.JsonMappers.create();
-            Path oldFile = this.state.getProjectFile() == null ? null : this.state.getProjectFile().toAbsolutePath().normalize();
-            Path oldManifest = this.state.getMultiLevelFile() == null ? null : this.state.getMultiLevelFile().toAbsolutePath().normalize();
-            var selected = new ArrayList<>(request.entries());
-            if (request.destination() != null && request.destination().isMap()) selected.add(request.destination());
-            boolean touches = oldFile != null && selected.stream().anyMatch(entry ->
-                    oldFile.startsWith(entry.path().toAbsolutePath().normalize()));
-            MapSessionController.SaveTarget saveTarget = mapSession.currentSaveTarget();
-            DmProject live = this.state.getProject();
-            long version = editorHistory.version();
-            DmProject snapshot = saveTarget != null && (touches || leaving) ? service.copy(this.state.getProject()) : null;
-            var dmViewport = MapSessionController.imageViewport(dmBaseCanvas);
-            var playerViewport = MapSessionController.imageViewport(playerWindow.playerBaseCanvas);
-            if (mapSession.adjacentPrefetch != null && touches) {
-                mapSession.prefetchGeneration++;
-                mapSession.adjacentPrefetch.clear();
-            }
-            runInBackground("Applying remote map operation...", "Remote map operation failed: ", () -> {
-                if (snapshot != null) mapSession.saveTo(saveTarget, snapshot, library, service);
-                MapLibraryService.Result result = new MapLibraryService.Result(Map.of(), null);
-                MapSessionController.LoadedProject loaded = null;
-                boolean preserveHistory = false;
-                boolean deleted = false;
-                MultiLevelManifest manifest = null;
-                List<String> tags = null;
-                com.fasterxml.jackson.databind.JsonNode reply = com.fasterxml.jackson.databind.node.NullNode.getInstance();
-                switch (request.action()) {
-                    case "new" -> {
-                        Path target = library.newMapFile(request.destination().path(), request.name());
-                        var fresh = mapSession.freshProject();
-                        new FogService().ensureMask(fresh);
-                        service.save(target, fresh);
-                        loaded = mapSession.prepareLoadedProject(fresh, target, null, dmViewport, playerViewport);
-                        result = new MapLibraryService.Result(Map.of(), target);
-                    }
-                    case "import", "importFolder", "importMultiLevel" -> {
-                        var options = (com.fasterxml.jackson.databind.node.ObjectNode) request.options().deepCopy();
-                        options.remove(List.of("workspaceRevision", "discardUnsaved", "preflight", "duplicateAccepted", "batch"));
-                        var inputs = mapper.treeToValue(options, dmmt.remote.RemoteMapFiles.Import.class);
-                        var imported = files.importFiles(inputs, request.destination().path());
-                        var report = mapper.createObjectNode().put("imported", imported.imported().size()).put("total", imported.total());
-                        var failures = report.putArray("failures");
-                        for (var failure : imported.failures()) failures.addObject()
-                                .put("source", failure.source().getFileName().toString()).put("reason", failure.reason());
-                        reply = report;
-                        if (imported.imported().isEmpty() && !imported.failures().isEmpty()) {
-                            throw new IOException("No maps were imported. " + imported.failures().getFirst().reason());
-                        }
-                        if (!imported.imported().isEmpty()) {
-                            Path first = imported.imported().getFirst();
-                            result = new MapLibraryService.Result(Map.of(), first);
-                            if (!request.action().equals("importFolder") && !request.options().path("batch").asBoolean(false)
-                                    && (inputs.multiLevel() || inputs.sources().size() == 1 && !MapExportService.isPackFile(
-                                    Path.of(inputs.sources().getFirst().name())))) {
-                                loaded = multiLevel.loadAnyMap(library.multiLevels(), first, null, dmViewport, playerViewport);
-                            }
-                        }
-                    }
-                    case "export" -> reply = mapper.valueToTree(files.export(request.entries()));
-                    default -> {
-                        Files.createDirectories(cache);
-                        Path staging = Files.createTempDirectory(cache, "level-import-");
-                        try {
-                            result = dmmt.remote.RemoteMaps.mutate(library, request, item -> {
-                                var asset = mapper.treeToValue(item.path("asset"), RemoteAssetStore.AssetDescriptor.class);
-                                var input = new dmmt.remote.RemoteMapFiles.Input(item.path("sourceName").asText(), asset, null);
-                                if (MapExportService.isPackFile(Path.of(input.name()))) throw new IOException("Choose a Universal VTT level.");
-                                if (!store.descriptor(asset.sha256()).equals(asset)) throw new IOException("Level asset metadata does not match.");
-                                Path source = staging.resolve(UUID.randomUUID() + "-" + input.name());
-                                try (var output = Files.newOutputStream(source, java.nio.file.StandardOpenOption.CREATE_NEW)) {
-                                    store.transferTo(asset.sha256(), output);
-                                }
-                                return source;
-                            });
-                        } finally {
-                            MapLibraryService.deleteRecursive(staging);
-                        }
-                    }
-                }
-                if (touches && loaded == null && !request.action().equals("export") && !request.action().equals("copy")) {
-                    Path moved = MapSessionController.movedLocation(result, oldFile);
-                    if (moved != null) {
-                        loaded = multiLevel.loadAnyMap(library.multiLevels(), moved, null, dmViewport, playerViewport);
-                        preserveHistory = Set.of("rename", "move").contains(request.action());
-                    }
-                    else if (!Files.isRegularFile(oldFile)) {
-                        if (oldManifest != null && Files.isRegularFile(oldManifest)) {
-                            loaded = multiLevel.loadAnyMap(library.multiLevels(), oldManifest, null, dmViewport, playerViewport);
-                        } else if (result.createdMap() != null && Files.isRegularFile(result.createdMap())) {
-                            loaded = multiLevel.loadAnyMap(library.multiLevels(), result.createdMap(), null, dmViewport, playerViewport);
-                        } else deleted = true;
-                    } else {
-                        if (request.action().equals("tags")) tags = library.tags().readTags(oldFile);
-                        if (oldManifest != null && Files.isRegularFile(oldManifest)) manifest = library.multiLevels().loadManifest(oldManifest);
-                    }
-                }
-                return new RemoteLibraryOutcome(result, loaded, preserveHistory, deleted, manifest, tags, reply);
-            }, outcome -> {
-                try {
-                    if (this.state.getProject() == live && snapshot != null) {
-                        mapSession.adoptCopiedAssetPaths(snapshot);
-                        mapSession.markSaved(snapshot, version);
-                    }
-                    if (outcome.loaded() != null) {
-                        var loaded = outcome.loaded();
-                        ImagePyramidStore.shared().adopt(loaded.images());
-                        if (outcome.preserveHistory() && this.state.getProject() == live) {
-                            this.state.setProjectFile(loaded.file());
-                            if (oldManifest != null) {
-                                Path movedManifest = MapSessionController.movedLocation(outcome.result(), oldManifest);
-                                if (movedManifest != null) this.state.setMultiLevelFile(movedManifest);
-                            }
-                            mapSession.adoptCopiedAssetPaths(loaded.project());
-                            requestRemoteWorkspaceCommit();
-                        } else switchProject(loaded.project(), loaded.file(), loaded.level());
-                    } else if (outcome.deleted()) switchProject(mapSession.freshProject(), null);
-                    else if (this.state.getProject() == live) {
-                        if (outcome.manifest() != null) this.state.setMultiLevelManifest(outcome.manifest());
-                        if (outcome.tags() != null) {
-                            this.state.getProject().getMap().setTags(new ArrayList<>(outcome.tags()));
-                            mapSession.savedFingerprint = mapSession.fingerprintOrNull(this.state.getProject());
-                            requestRemoteWorkspaceCommit();
-                        }
-                    }
-                    if (playerWindow.frozenPlayerProjectFile != null) {
-                        Path moved = MapSessionController.movedLocation(outcome.result(), playerWindow.frozenPlayerProjectFile.toAbsolutePath().normalize());
-                        if (moved != null) playerWindow.frozenPlayerProjectFile = moved;
-                    }
-                    if (remoteMapsHost != null) remoteMapsHost.invalidate();
-                    if (mapBrowser != null) {
-                        mapBrowser.refresh();
-                        mapBrowser.invalidateThumbnails();
-                        if (outcome.result().createdMap() != null) mapBrowser.select(outcome.result().createdMap());
-                        mapBrowser.updateCurrentMap();
-                    }
-                    multiLevel.updateLevelSwitcher();
-                    mapSession.updateWindowTitle();
-                    mapSession.scheduleAdjacentPrefetch();
-                    status("Remote map operation completed on host A.");
-                    completion.complete(outcome.reply());
-                } catch (RuntimeException failure) {
-                    completion.completeExceptionally(failure);
-                    statusFailure("Could not display the remote library result: " + failure.getMessage(), failure);
-                }
-            }, completion::completeExceptionally);
-        } catch (IOException | RuntimeException failure) {
-            completion.completeExceptionally(failure);
-        }
-        return completion;
     }
 
     RemoteWorkspaceHost beginRemoteWorkspace(RemoteAssetStore store, Path cache,
@@ -7587,7 +7133,7 @@ public class DungeonMasterMapToolApplication extends Application {
                         state.getProjectFile() == null ? "Unsaved new map" : mapSession.currentSaveTarget().displayName(),
                         saveHost.state().contextId()),
                 () -> new RecentMaps(preferences).snapshot(), store, workerExecutor, Platform::runLater,
-                request -> executeRemoteMapRequest(request, store, cache.resolve("map-files")));
+                request -> remoteMaps.executeRemoteMapRequest(request, store, cache.resolve("map-files")));
         saveHost.operations().register("maps", remoteMapsHost);
         saveHost.configureSaves(new RemoteSaves(saveHost::state,
                 () -> new RemoteSaves.Target(state.getProjectFile() != null,
@@ -7910,4 +7456,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final GroupSelection groupSelection = new GroupSelection(this);
 
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
+
+    final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
 }
