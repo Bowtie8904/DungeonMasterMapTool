@@ -676,7 +676,7 @@ class RemoteEditorIntegrationTest {
             java.nio.file.Files.writeString(localRoot.resolve("Local-only map.dmmap"), "{}");
             var localLibrary = new dmmt.service.MapLibraryService(localRoot, service);
             client.mapLibrary = localLibrary;
-            var browser = new dmmt.ui.MapBrowser(localLibrary, (dmmt.ui.MapBrowser.Host) client.library.createBrowserHost(),
+            var browser = new dmmt.ui.MapBrowser(localLibrary, client.library.createBrowserHost(),
                     new dmmt.service.RecentMaps(preferences));
             client.mapBrowser = browser;
             ((javafx.scene.control.TextField) browser.lookup(".search-field")).setText("Local-only map");

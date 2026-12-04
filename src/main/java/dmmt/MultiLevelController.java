@@ -360,7 +360,7 @@ final class MultiLevelController {
                 MapBrowser.displayName(manifestFile) + " — the lowest level is at the top", "Apply");
     }
 
-    /** Drag and drop of library maps onto another map (see {@link MapBrowser.Host#dropMapOnMap}). */
+    /** Drag and drop of library maps onto another map (see {@link dmmt.ui.MapBrowserHost#dropMapOnMap}). */
     void handleDropMapOnMap(List<MapLibraryService.Entry> dragged, MapLibraryService.Entry target) {
         if (dragged.isEmpty()) {
             return;
