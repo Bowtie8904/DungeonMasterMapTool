@@ -180,14 +180,14 @@ public final class OnlineSessionServer {
 
     // ---- instance state; each mutable field names the lock or threading rule that guards it ----
 
+    final SessionContext session;
     private final Config config;
     private final CampaignStore store;
     private final CampaignNotes notes;
     private final AssetRegistry assets;
     private final Host host;
     private final LoginRateLimiter limiter;
-    // Thread-safe (its own monitor).
-    private final HostCatalog hostCatalog = new HostCatalog();
+    private final HostCatalog hostCatalog;
     // Per request thread: the HTTP or WebSocket handler that set it.
     private final ThreadLocal<SheetOperation> sheetOperation = new ThreadLocal<>();
     // Volatile: written at the end of each sheet operation, read by tests and diagnostics.
@@ -195,22 +195,12 @@ public final class OnlineSessionServer {
     private final Object handoutsLock = new Object();
     // Guarded by handoutsLock.
     private CampaignHandouts handouts;
-    /**
-     * The hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts).
-     * Volatile: set when hosting starts.
-     */
-    private volatile TextCatalog texts;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String dmCompendiumToken = UUID.randomUUID() + "-" + UUID.randomUUID();
-    // Written under this when hosting starts; some reads (onMessage, outbox) are unsynchronized, which looks unintended
-    // (unclear; a candidate for volatile).
-    private String sessionId = UUID.randomUUID().toString();
     // Used under this (roll handlers); java.util.Random is thread-safe anyway.
     private final Random diceRandom = new Random();
     // Concurrent map; compound updates happen under this.
     private final Map<String, String> sessions = new ConcurrentHashMap<>();
-    // Concurrent map; compound updates happen under this.
-    private final Map<String, Client> clients = new ConcurrentHashMap<>();
     // Guarded by this.
     private final ChatActionReports chatActions = new ChatActionReports();
     // Guarded by this (handleLogin, onConnect, onDisconnect, kick, stop).
@@ -226,8 +216,6 @@ public final class OnlineSessionServer {
     };
     /** How long an unconnected login keeps its player reserved; volatile, tests shorten it instead of waiting the full time. */
     volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
-    // Volatile: replaced under this (setCampaign), read anywhere.
-    private volatile Campaign campaign;
     // Volatile: written under this, read anywhere.
     private volatile boolean paused;
     // Volatile: the last audio state, written under this, read on connect.
@@ -261,12 +249,8 @@ public final class OnlineSessionServer {
             return size() > 512;
         }
     };
-    // Concurrent map.
-    private final Map<String, OnlineOutbox> outboxes = new ConcurrentHashMap<>();
     // Guarded by this.
     private final Map<String, Long> publishedRosterPing = new HashMap<>();
-    // Volatile: created when hosting starts, shut down by stop().
-    private volatile ExecutorService sendExecutor;
     // Concurrent map; grants are created and revoked under this.
     private final Map<String, DmSheetGrant> dmSheetGrants = new ConcurrentHashMap<>();
     /**
@@ -276,8 +260,6 @@ public final class OnlineSessionServer {
      * Volatile: set when hosting starts, cleared by stop().
      */
     private volatile String dmChatToken;
-    // Concurrent map.
-    private final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
     // Written under this and the lifecycle lock (start, stop).
     private ScheduledExecutorService pinger;
     // Guarded by this (pingClients).
@@ -372,32 +354,11 @@ public final class OnlineSessionServer {
         }
     }
 
-    private static final int OUTBOX_MAX_MESSAGES = 512;
-    private static final long OUTBOX_MAX_BYTES = 8L * 1024 * 1024;
-    private static final class Client {
-        final WsContext ctx;
-        final String playerId;
-        final String playerName;
-        String dmActorId;
-        String dmToken;
-        boolean fullSheets;
-        volatile long pingId;
-        volatile long pingSentNanos;
-        /** Last measured round trip in milliseconds; -1 until the first pong. */
-        volatile long rttMs = -1;
-
-        Client(WsContext ctx, String playerId, String playerName) {
-            this.ctx = ctx;
-            this.playerId = playerId;
-            this.playerName = playerName;
-        }
-    }
-
     private record DmSheetGrant(String actorId, String ownerId) { }
 
     public synchronized String dmSheetUrl(String actorId) {
-        Campaign.Actor actor = campaign == null ? null : campaign.actor(actorId);
-        if (!isRunning() || actor == null || campaign.player(actor.getOwnerId()) == null)
+        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
+        if (!isRunning() || actor == null || campaign().player(actor.getOwnerId()) == null)
             throw new IllegalArgumentException("Start hosting this actor's campaign and assign it to a player before opening its sheet.");
         String token = UUID.randomUUID().toString();
         dmSheetGrants.put(token, new DmSheetGrant(actorId, actor.getOwnerId()));
@@ -408,20 +369,19 @@ public final class OnlineSessionServer {
         String token = URI.create(url).getFragment();
         DmSheetGrant grant = dmSheetGrants.remove(token);
         if (grant == null) return;
-        for (Client client : new ArrayList<>(clients.values()))
-            if (token.equals(client.dmToken)) closeAfterFlush(client.ctx, 1001, "DM sheet closed");
+        for (OnlineClient client : new ArrayList<>(session.channels.clients.values()))
+            if (token.equals(client.dmToken)) session.channels.closeAfterFlush(client.ctx, 1001, "DM sheet closed");
     }
 
     private DmSheetGrant dmSheetGrant(String address, String token) {
         if (!("127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address)))
             return null;
         DmSheetGrant grant = token == null ? null : dmSheetGrants.get(token);
-        Campaign.Actor actor = grant == null || campaign == null ? null : campaign.actor(grant.actorId());
+        Campaign.Actor actor = grant == null || campaign() == null ? null : campaign().actor(grant.actorId());
         return actor != null && grant.ownerId().equals(actor.getOwnerId())
-                && campaign.player(grant.ownerId()) != null ? grant : null;
+                && campaign().player(grant.ownerId()) != null ? grant : null;
     }
 
-    private record DmChatClient(WsContext ctx, String token) { }
     static final int DM_CHAT_HISTORY = 200;
 
     /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
@@ -454,10 +414,11 @@ public final class OnlineSessionServer {
     static final long PING_INTERVAL_SECONDS = 3;
 
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
+        this.session = new SessionContext(this, config, campaign, store, assets, host);
         this.config = config;
-        this.campaign = campaign;
         this.store = store;
-        this.notes = new CampaignNotes(store.root());
+        this.notes = session.notes;
+        this.hostCatalog = session.hostCatalog;
         this.chatId = Math.max(System.currentTimeMillis(), store.historyTail(campaign.getId(), Integer.MAX_VALUE)
                 .stream().mapToLong(m -> m.path("id").asLong()).max().orElse(0));
         this.assets = assets;
@@ -483,11 +444,11 @@ public final class OnlineSessionServer {
         // runs without catalogs and with the shipped texts. The texts are read once here: the host's phrases and GET /api/texts use
         // this snapshot for the whole session, so the host and every page agree; edits count from the next hosting start.
         TextCatalog snapshot = TextCatalog.forHosting(host.compendiumDirectory());
-        texts = snapshot;
+        session.texts(snapshot);
         TextCatalog.useHosting(snapshot);
-        sessionId = UUID.randomUUID().toString();
+        session.channels.sessionId = UUID.randomUUID().toString();
         dmSheetGrants.clear();
-        dmChatClients.clear();
+        session.channels.dmChatClients.clear();
         dmChatToken = newDmChatToken();
         sessionRolls.clear();
         Javalin javalin = Javalin.create(cfg -> {
@@ -564,7 +525,7 @@ public final class OnlineSessionServer {
                     onMessage(ctx, ctx.message());
                 } catch (Exception e) {
                     LOG.log(Level.WARNING, "WebSocket message failed: " + e, e);
-                    sendTo(ctx, error("Request failed"));
+                    session.channels.sendTo(ctx, session.channels.error("Request failed"));
                 } finally {
                     sheetOperation.remove();
                 }
@@ -574,7 +535,7 @@ public final class OnlineSessionServer {
         javalin.start(config.port());
         app = javalin;
         AtomicInteger senderIds = new AtomicInteger();
-        sendExecutor = Executors.newCachedThreadPool(r -> {
+        session.channels.sendExecutor = Executors.newCachedThreadPool(r -> {
             Thread thread = new Thread(r, "online-send-" + senderIds.incrementAndGet());
             thread.setDaemon(true);
             return thread;
@@ -590,17 +551,17 @@ public final class OnlineSessionServer {
 
     /** Sends an application-level ping; the browser answers with {@code pong} so the DM sees each player's latency. */
     synchronized void pingClients() {
-        for (Client client : clients.values()) {
+        for (OnlineClient client : session.channels.clients.values()) {
             long id = ++pingCounter;
             client.pingId = id;
             client.pingSentNanos = System.nanoTime();
-            sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
+            session.channels.sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
         }
         // Keeps the DM chat page's socket from idling out; it needs no answer.
-        sendToDmChat("{\"type\":\"ping\",\"id\":0}");
+        session.channels.sendToDmChat("{\"type\":\"ping\",\"id\":0}");
     }
 
-    private synchronized void onPong(Client client, long id) {
+    private synchronized void onPong(OnlineClient client, long id) {
         if (id != 0 && id == client.pingId && client.pingSentNanos != 0) {
             client.rttMs = Math.max(0, (System.nanoTime() - client.pingSentNanos) / 1_000_000L);
             client.pingSentNanos = 0;
@@ -627,30 +588,30 @@ public final class OnlineSessionServer {
                     pinger.shutdownNow();
                     pinger = null;
                 }
-                broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
-                for (Client client : new ArrayList<>(clients.values())) {
+                session.channels.broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
                     try {
-                        closeAfterFlush(client.ctx, 1001, "Session ended");
+                        session.channels.closeAfterFlush(client.ctx, 1001, "Session ended");
                     } catch (RuntimeException e) {
                         // Already closed.
                         LOG.log(Level.FINE, "Could not close a player connection", e);
                     }
                 }
-                clients.clear();
+                session.channels.clients.clear();
                 dmChatToken = null;
-                for (DmChatClient chat : new ArrayList<>(dmChatClients.values())) {
+                for (ClientChannels.DmChatClient chat : new ArrayList<>(session.channels.dmChatClients.values())) {
                     try {
-                        sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
-                        closeAfterFlush(chat.ctx(), 1001, "Session ended");
+                        session.channels.sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                        session.channels.closeAfterFlush(chat.ctx(), 1001, "Session ended");
                     } catch (RuntimeException e) {
                         // Already closed.
                         LOG.log(Level.FINE, "Could not close a DM chat connection", e);
                     }
                 }
-                dmChatClients.clear();
-                if (texts != null) TextCatalog.releaseHosting(texts);
-                sender = sendExecutor;
-                sendExecutor = null;
+                session.channels.dmChatClients.clear();
+                if (session.texts() != null) TextCatalog.releaseHosting(session.texts());
+                sender = session.channels.sendExecutor;
+                session.channels.sendExecutor = null;
                 if (sender != null) sender.shutdown();
             }
             if (sender != null) {
@@ -662,7 +623,7 @@ public final class OnlineSessionServer {
                 }
             }
             synchronized (this) {
-                outboxes.clear();
+                session.channels.outboxes.clear();
                 dmSheetGrants.clear();
                 sessions.clear();
                 loginClaims.clear();
@@ -671,10 +632,10 @@ public final class OnlineSessionServer {
             stopping.stop();
             synchronized (this) {
                 app = null;
-                clients.clear();
-                dmChatClients.clear();
+                session.channels.clients.clear();
+                session.channels.dmChatClients.clear();
                 dmChatToken = null;
-                outboxes.clear();
+                session.channels.outboxes.clear();
                 dmSheetGrants.clear();
                 sessions.clear();
                 loginClaims.clear();
@@ -718,8 +679,8 @@ public final class OnlineSessionServer {
     private synchronized void handleDmCompendiumActors(Context ctx) {
         if (!requireDmCompendium(ctx)) return;
         ArrayNode actors = MAPPER.createArrayNode();
-        for (Campaign.Actor actor : campaign.getActors()) {
-            Campaign.Player owner = campaign.player(actor.getOwnerId());
+        for (Campaign.Actor actor : campaign().getActors()) {
+            Campaign.Player owner = campaign().player(actor.getOwnerId());
             if (owner != null)
                 actors.addObject().put("id", actor.getId()).put("name", actor.getName() + " (" + owner.getName() + ")");
         }
@@ -791,7 +752,7 @@ public final class OnlineSessionServer {
             } finally {
                 hostCatalog.invalidate(directory, category);
             }
-            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+            session.channels.broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
             ObjectNode response = MAPPER.createObjectNode().put("id", saved.id()).put("file", saved.file()).put("revision", saved.revision());
             if (saved.backup() != null) response.put("backup", saved.backup());
             json(ctx, 200, response);
@@ -883,7 +844,7 @@ public final class OnlineSessionServer {
      * character (and the GM) get a whisper in chat saying so, once per host run.
      */
     private void reportRemovedFeatures(String actorId, List<RemovedFeatures.Removed> removed) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Actor actor = c == null ? null : c.actor(actorId);
         for (RemovedFeatures.Removed feature : removed) {
             if (!reportedRemovals.add(actorId + "/" + feature.key())) continue;
@@ -933,8 +894,8 @@ public final class OnlineSessionServer {
                         "feature", item, 0, "", true);
                 json(ctx, 200, MAPPER.createObjectNode().put("linked", true));
             } else {
-                Campaign.Actor actor = campaign.actor(request.path("actorId").asText());
-                if (actor == null || campaign.player(actor.getOwnerId()) == null)
+                Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
+                if (actor == null || campaign().player(actor.getOwnerId()) == null)
                     throw new IllegalArgumentException("Choose a player-owned campaign character.");
                 ObjectNode sheet = storedSheet(actor.getId());
                 ObjectNode before = sheet.deepCopy();
@@ -945,7 +906,7 @@ public final class OnlineSessionServer {
                     sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
                 if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
                     throw new IllegalArgumentException("The receiving character sheet is too large.");
-                store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+                store.saveSheet(campaign().getId(), actor.getId(), sheet.toString());
                 inventoryChanged(actor, sheet);
                 json(ctx, 200, MAPPER.createObjectNode().put("target", target));
             }
@@ -961,24 +922,25 @@ public final class OnlineSessionServer {
     // ---- state publication ----
 
     public synchronized void setCampaign(Campaign campaign) {
-        boolean switched = this.campaign != null && !this.campaign.getId().equals(campaign.getId());
+        Campaign previous = session.campaign();
+        boolean switched = previous != null && !previous.getId().equals(campaign.getId());
         if (switched) dmSheetGrants.clear();
-        this.campaign = campaign;
+        session.campaign(campaign);
         sharedCards.clear();
-        if (switched) for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), dmChatHistoryJson());
+        if (switched) for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values()) session.channels.sendTo(chat.ctx(), dmChatHistoryJson());
         publishRoster();
         host.rosterChanged();
     }
 
     public Campaign campaign() {
-        return campaign;
+        return session.campaign();
     }
 
     // ---- handouts ----
 
     /** The handout library of the hosted campaign; players see it filtered by their grants. */
     public CampaignHandouts handouts() {
-        Campaign c = campaign;
+        Campaign c = campaign();
         synchronized (handoutsLock) {
             if (handouts == null || !handouts.campaignId().equals(c.getId())) {
                 handouts = new CampaignHandouts(store.root(), c.getId());
@@ -991,14 +953,14 @@ public final class OnlineSessionServer {
     /** Sends every connected player their own filtered handout list; {@code showId} also opens that image for all. */
     private void publishHandouts(String showId) {
         CampaignHandouts library = handouts();
-        for (Client client : clients.values()) {
+        for (OnlineClient client : session.channels.clients.values()) {
             sendHandouts(library, client);
         }
         if (showId != null) {
             try {
                 CampaignHandouts.FileEntry entry = library.find(showId);
                 if (entry != null) {
-                    broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
+                    session.channels.broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
                             .put("name", entry.name).toString());
                 }
             } catch (IOException e) {
@@ -1007,9 +969,9 @@ public final class OnlineSessionServer {
         }
     }
 
-    private void sendHandouts(CampaignHandouts library, Client client) {
+    private void sendHandouts(CampaignHandouts library, OnlineClient client) {
         try {
-            sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
+            session.channels.sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not list the handouts of player " + client.playerId, e);
         }
@@ -1069,13 +1031,13 @@ public final class OnlineSessionServer {
         ObjectNode message = audio.deepCopy();
         message.put("type", "audio");
         audioJson = message.toString();
-        broadcast(audioJson);
+        session.channels.broadcast(audioJson);
     }
 
     public synchronized void setPaused(boolean paused) {
         this.paused = paused;
         for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
-        broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
+        session.channels.broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
     }
 
     /** Sequence of the DM's open map (or the default map when the DM's map has no players). */
@@ -1085,7 +1047,7 @@ public final class OnlineSessionServer {
         return channel == null ? 0 : channel.seq;
     }
 
-    private synchronized long seq(Client client) {
+    private synchronized long seq(OnlineClient client) {
         MapChannel channel = channelOf(client);
         return channel == null ? 0 : channel.seq;
     }
@@ -1123,8 +1085,8 @@ public final class OnlineSessionServer {
     public synchronized void publishMaps(Map<String, ObjectNode> states, Map<String, String> assignments,
                                          String defaultKey, String dmKey) {
         if (!states.containsKey(defaultKey)) throw new IllegalArgumentException("The default map must be published.");
-        Map<Client, String> before = new HashMap<>();
-        for (Client client : clients.values()) before.put(client, channelKey(client));
+        Map<OnlineClient, String> before = new HashMap<>();
+        for (OnlineClient client : session.channels.clients.values()) before.put(client, channelKey(client));
         playerMapKeys.clear();
         playerMapKeys.putAll(assignments);
         defaultMapKey = defaultKey;
@@ -1143,17 +1105,17 @@ public final class OnlineSessionServer {
                 measurementsChanged = true;
             }
         }
-        Set<Client> moved = new HashSet<>();
-        for (Client client : clients.values()) {
+        Set<OnlineClient> moved = new HashSet<>();
+        for (OnlineClient client : session.channels.clients.values()) {
             if (!Objects.equals(before.get(client), channelKey(client))) moved.add(client);
         }
         for (var entry : states.entrySet()) {
             MapChannel channel = channels.get(entry.getKey());
             if (!created.contains(channel)) publishDelta(channel, entry.getValue(), moved);
         }
-        for (Client client : moved) {
-            sendTo(client.ctx, snapshotJson(client));
-            sendTo(client.ctx, measurementsJson(channelOf(client)));
+        for (OnlineClient client : moved) {
+            session.channels.sendTo(client.ctx, snapshotJson(client));
+            session.channels.sendTo(client.ctx, measurementsJson(channelOf(client)));
         }
         if (measurementsChanged) host.measurementsChanged();
     }
@@ -1167,7 +1129,7 @@ public final class OnlineSessionServer {
         }
     }
 
-    private void publishDelta(MapChannel channel, ObjectNode state, Set<Client> excluded) {
+    private void publishDelta(MapChannel channel, ObjectNode state, Set<OnlineClient> excluded) {
         ArrayNode ops = MAPPER.createArrayNode();
         for (String category : DIFF_CATEGORIES) {
             JsonNode before = channel.current.get(category);
@@ -1198,24 +1160,24 @@ public final class OnlineSessionServer {
             channel.logSeqs.removeFirst();
             channel.logJson.removeFirst();
         }
-        for (Client client : clients.values()) {
-            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) sendTo(client.ctx, json);
+        for (OnlineClient client : session.channels.clients.values()) {
+            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
         }
     }
 
     /** Key of the published map a connection sees, or null before anything is published. */
-    private String channelKey(Client client) {
+    private String channelKey(OnlineClient client) {
         return mapKeyOf(client.playerId);
     }
 
-    private MapChannel channelOf(Client client) {
+    private MapChannel channelOf(OnlineClient client) {
         String key = channelKey(client);
         return key == null ? null : channels.get(key);
     }
 
     private void sendToChannel(MapChannel channel, String json) {
-        for (Client client : clients.values()) {
-            if (channel.key.equals(channelKey(client))) sendTo(client.ctx, json);
+        for (OnlineClient client : session.channels.clients.values()) {
+            if (channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
         }
     }
 
@@ -1247,11 +1209,11 @@ public final class OnlineSessionServer {
         return op;
     }
 
-    private String snapshotJson(Client client) {
+    private String snapshotJson(OnlineClient client) {
         MapChannel channel = channelOf(client);
         ObjectNode state = channel.current.deepCopy();
         state.put("paused", paused);
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c != null) {
             ArrayNode tail = state.putArray("chatTail");
             for (JsonNode entry : store.historyTail(c.getId(), 50)) {
@@ -1290,7 +1252,7 @@ public final class OnlineSessionServer {
     public List<RosterEntry> roster() {
         Map<String, long[]> stats = new LinkedHashMap<>();
         Map<String, String> names = new HashMap<>();
-        for (Client client : clients.values()) {
+        for (OnlineClient client : session.channels.clients.values()) {
             if (client.dmActorId != null) continue;
             long[] s = stats.computeIfAbsent(client.playerId, k -> new long[]{0, -1});
             s[0]++;
@@ -1301,7 +1263,7 @@ public final class OnlineSessionServer {
         }
         List<RosterEntry> result = new ArrayList<>();
         stats.forEach((id, s) -> {
-            Campaign.Player player = campaign.player(id);
+            Campaign.Player player = campaign().player(id);
             if (player != null) {
                 Campaign.Actor actor = chatActor(id);
                 result.add(new RosterEntry(id, names.get(id), (int) s[0], s[1],
@@ -1314,7 +1276,7 @@ public final class OnlineSessionServer {
     private String rosterPronouns(Campaign.Actor actor) {
         if (actor == null) return "";
         try {
-            String stored = store.loadSheet(campaign.getId(), actor.getId());
+            String stored = store.loadSheet(campaign().getId(), actor.getId());
             return stored == null ? "" : sheetPronouns(MAPPER.readTree(stored));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not read pronouns for actor " + actor.getId(), e);
@@ -1335,17 +1297,17 @@ public final class OnlineSessionServer {
     private synchronized void publishRoster() {
         List<RosterEntry> entries = roster();
         ObjectNode out = MAPPER.createObjectNode().put("type", "roster");
-        out.put("dmColor", campaign.getDmColor());
+        out.put("dmColor", campaign().getDmColor());
         out.set("players", MAPPER.valueToTree(entries));
         publishedRosterPing.clear();
         for (RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
-        broadcast(out.toString());
-        sendToDmChat(out.toString());
+        session.channels.broadcast(out.toString());
+        session.channels.sendToDmChat(out.toString());
     }
 
     private void publishRosterIfPingChanged() {
         Map<String, Long> currentPing = new HashMap<>();
-        for (Client connected : clients.values()) {
+        for (OnlineClient connected : session.channels.clients.values()) {
             if (connected.dmActorId != null) continue;
             currentPing.merge(connected.playerId, connected.rttMs,
                     (before, next) -> before < 0 || next >= 0 && next < before ? next : before);
@@ -1402,7 +1364,7 @@ public final class OnlineSessionServer {
         return out.toString();
     }
 
-    private synchronized void onMeasurement(Client client, JsonNode msg) {
+    private synchronized void onMeasurement(OnlineClient client, JsonNode msg) {
         String cmdId = msg.path("cmdId").asText("");
         MapChannel channel = channelOf(client);
         try {
@@ -1425,13 +1387,13 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("Measurement limit reached; delete old measurements");
                 }
                 measurements.put(id, OnlineMeasurement.parse(msg, client.playerId,
-                        before == null ? campaign.player(client.playerId).getColor() : before.color()));
+                        before == null ? campaign().player(client.playerId).getColor() : before.color()));
             } else throw new IllegalArgumentException("Unknown measurement action");
             publishMeasurements(channel);
             host.measurementsChanged();
         } catch (IllegalArgumentException ex) {
-            sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
-            sendTo(client.ctx, measurementsJson(channel));
+            session.channels.sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
+            session.channels.sendTo(client.ctx, measurementsJson(channel));
         }
     }
 
@@ -1439,11 +1401,11 @@ public final class OnlineSessionServer {
     public synchronized void kick(String playerId, String reason) {
         sessions.values().removeIf(playerId::equals);
         loginClaims.remove(playerId);
-        for (Client client : new ArrayList<>(clients.values())) {
+        for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
             if (client.dmActorId == null && client.playerId.equals(playerId)) {
-                sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
-                clients.remove(client.ctx.sessionId());
-                closeAfterFlush(client.ctx, 1008, reason);
+                session.channels.sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
+                session.channels.clients.remove(client.ctx.sessionId());
+                session.channels.closeAfterFlush(client.ctx, 1008, reason);
             }
         }
         host.rosterChanged();
@@ -1452,7 +1414,7 @@ public final class OnlineSessionServer {
 
     /** Recent chat the DM may see: public messages and whispers to or from the DM, with secret rolls unmasked. */
     public List<JsonNode> dmHistory(int limit) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         List<JsonNode> result = new ArrayList<>();
         if (c == null) {
             return result;
@@ -1489,7 +1451,7 @@ public final class OnlineSessionServer {
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
     public synchronized String dmShareAdversaryFeature(String adversary, String name, String classification, String text) {
-        if (campaign == null) return "No online session is running.";
+        if (campaign() == null) return "No online session is running.";
         if (name == null || name.isBlank()) return "The feature has no name.";
         String plain = text == null ? "" : text.replaceAll("\\[([^\\]]+)]\\([^)\\s]*\\)", "$1")
                 .replace("**", "").replace("__", "")
@@ -1510,7 +1472,7 @@ public final class OnlineSessionServer {
 
     /** Host-only moderation; deliberately not exposed through any player HTTP or socket command. */
     public synchronized String dmDeleteMessage(long id, long timestamp) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null) {
             return "No online session is running.";
         }
@@ -1529,9 +1491,9 @@ public final class OnlineSessionServer {
         ObjectNode deleted = MAPPER.createObjectNode().put("type", "chatDeleted").put("id", id).put("ts", timestamp);
         String to = entry.path("toId").asText("");
         String from = entry.path("fromId").asText("");
-        for (Client client : clients.values()) {
+        for (OnlineClient client : session.channels.clients.values()) {
             if (to.isEmpty() || to.equals(client.playerId) || from.equals(client.playerId)) {
-                sendTo(client.ctx, deleted.toString());
+                session.channels.sendTo(client.ctx, deleted.toString());
             }
         }
         toDm(deleted);
@@ -1554,7 +1516,7 @@ public final class OnlineSessionServer {
             return e.getMessage();
         }
         String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
-        if (to != null && clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
+        if (to != null && session.channels.clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             return "Whisper recipient is offline. Choose another recipient.";
         }
         ObjectNode out = MAPPER.createObjectNode();
@@ -1641,14 +1603,14 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void onDisconnect(String sessionId) {
-        OnlineOutbox outbox = outboxes.remove(sessionId);
+        OnlineOutbox outbox = session.channels.outboxes.remove(sessionId);
         if (outbox != null) outbox.discard();
-        if (dmChatClients.remove(sessionId) != null) return;
-        Client removed = clients.remove(sessionId);
+        if (session.channels.dmChatClients.remove(sessionId) != null) return;
+        OnlineClient removed = session.channels.clients.remove(sessionId);
         if (removed != null) {
             if (removed.dmActorId != null) return;
             chatActions.disconnect(sessionId).forEach(this::toDm);
-            if (clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
+            if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
                 loginClaims.remove(removed.playerId);
             }
             host.rosterChanged();
@@ -1665,7 +1627,7 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleSession(Context ctx) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         ObjectNode body = MAPPER.createObjectNode();
         body.put("protocol", OnlineProtocol.VERSION);
         body.put("sessionName", config.sessionName());
@@ -1725,7 +1687,7 @@ public final class OnlineSessionServer {
             json(ctx, 429, out);
             return;
         }
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Player player = c == null ? null : c.player(playerId);
         boolean ok = player != null && PasswordHasher.verify(password, player.getPasswordHash());
         if (!ok) {
@@ -1821,7 +1783,7 @@ public final class OnlineSessionServer {
                 return null;
             }
         }
-        Campaign.Actor actor = campaign == null ? null : campaign.actor(actorId);
+        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
         if (actor != null && actor.isDisabled()) {
             json(ctx, 403, errorBody("This actor is disabled and its sheet is read-only."));
             return null;
@@ -1835,12 +1797,12 @@ public final class OnlineSessionServer {
         ctx.header("Cache-Control", "no-store");
         String authorization = ctx.header("Authorization");
         boolean dm = authorization != null && authorization.startsWith("Bearer ");
-        Campaign.Player player = dm ? null : campaign.player(playerId);
+        Campaign.Player player = dm ? null : campaign().player(playerId);
         if (!dm && player == null) {
             json(ctx, 403, errorBody("The player account is no longer available."));
             return;
         }
-        String previous = dm ? campaign.getDmDomainCardView() : player.getDomainCardView();
+        String previous = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
         if (save) {
             try {
                 JsonNode request = MAPPER.readTree(ctx.body());
@@ -1849,24 +1811,24 @@ public final class OnlineSessionServer {
                     json(ctx, 400, errorBody("Domain card view must be card or list."));
                     return;
                 }
-                if (dm) campaign.setDmDomainCardView(value.asText());
+                if (dm) campaign().setDmDomainCardView(value.asText());
                 else player.setDomainCardView(value.asText());
             } catch (IOException e) {
                 json(ctx, 400, errorBody("Invalid preference request."));
                 return;
             }
             try {
-                store.save(campaign);
+                store.save(campaign());
             } catch (IOException e) {
-                if (dm) campaign.setDmDomainCardView(previous);
+                if (dm) campaign().setDmDomainCardView(previous);
                 else player.setDomainCardView(previous);
                 json(ctx, 500, errorBody("Could not save the domain card view preference: " + e.getMessage()));
                 return;
             }
         }
-        String view = dm ? campaign.getDmDomainCardView() : player.getDomainCardView();
+        String view = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
         json(ctx, 200, MAPPER.createObjectNode()
-                .put("userId", dm ? "dm:" + campaign.getId() : playerId)
+                .put("userId", dm ? "dm:" + campaign().getId() : playerId)
                 .put("domainCardView", "list".equals(view) ? "list" : "card"));
     }
 
@@ -1876,7 +1838,7 @@ public final class OnlineSessionServer {
         String player = requirePlayer(ctx);
         if (player == null) return;
         ctx.header("Cache-Control", "no-store");
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null || c.player(player) == null) {
             json(ctx, 403, errorBody("Campaign player is unavailable."));
             return;
@@ -1996,7 +1958,7 @@ public final class OnlineSessionServer {
             return;
         }
         try {
-            byte[] bytes = (texts != null ? texts : TextCatalog.current()).bytes();
+            byte[] bytes = (session.texts() != null ? session.texts() : TextCatalog.current()).bytes();
             if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
             ctx.status(200).contentType("application/json").result(bytes);
         } catch (TextCatalog.InvalidTexts e) {
@@ -2033,7 +1995,7 @@ public final class OnlineSessionServer {
         if (playerId == null) {
             return;
         }
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Actor actor = c == null ? null : c.actor(ctx.pathParam("id"));
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             json(ctx, 404, errorBody("Unknown actor"));
@@ -2057,7 +2019,7 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode sheetState(Campaign.Actor actor) throws IOException {
-        String stored = store.loadSheet(campaign.getId(), actor.getId());
+        String stored = store.loadSheet(campaign().getId(), actor.getId());
         ObjectNode body = MAPPER.createObjectNode().put("actorId", actor.getId()).put("saved", true)
                 .put("name", actor.getName()).put("testingCharacter", actor.isTestingCharacter())
                 .put("disabled", actor.isDisabled()).put("version", sheetVersion(stored, actor));
@@ -2095,13 +2057,13 @@ public final class OnlineSessionServer {
         synchronized (this) {
             String playerId = requirePlayer(ctx);
             if (playerId == null) return;
-            Campaign.Actor actor = campaign == null ? null : campaign.actor(ctx.pathParam("id"));
+            Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
             if (actor == null || !playerId.equals(actor.getOwnerId()) || actor.isDisabled()) {
                 json(ctx, 403, errorBody("Only an enabled actor's owner can import its character."));
                 return;
             }
             try {
-                String stored = store.loadSheet(campaign.getId(), actor.getId());
+                String stored = store.loadSheet(campaign().getId(), actor.getId());
                 JsonNode sheet = stored == null ? MAPPER.createObjectNode() : MAPPER.readTree(stored);
                 if (!sheet.path("className").asText("").isBlank()
                         || sheet.path("mancer").path("done").asBoolean(false)) {
@@ -2139,7 +2101,7 @@ public final class OnlineSessionServer {
         if (playerId == null) {
             return;
         }
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Actor actor = c == null ? null : c.actor(ctx.pathParam("id"));
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             json(ctx, 403, errorBody("Not your actor"));
@@ -2237,7 +2199,7 @@ public final class OnlineSessionServer {
             if (!saved.equals(beforeNormalization) || changes.size() > 1
                     || saved.path("longRestRevision").asLong() != previous.path("longRestRevision").asLong()
                     || !saved.path("pendingDeathRoll").equals(previous.path("pendingDeathRoll"))) {
-                ObjectNode report = deathReports.isEmpty() ? null : deathStateMessage(playerId, campaign.player(playerId).getName(),
+                ObjectNode report = deathReports.isEmpty() ? null : deathStateMessage(playerId, campaign().player(playerId).getName(),
                         actor.getName(), deathReports);
                 persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
                 for (var entry : changes.entrySet()) sendFeatureState(c.actor(entry.getKey()), entry.getValue());
@@ -2306,16 +2268,16 @@ public final class OnlineSessionServer {
 
     /** Rename from the desktop actor tree under the same lock as sheet saves. */
     public synchronized void renameActor(String actorId, String name) throws IOException {
-        Campaign.Actor actor = campaign.actor(actorId);
+        Campaign.Actor actor = campaign().actor(actorId);
         if (actor == null) throw new IllegalArgumentException("Unknown actor.");
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Enter a name.");
-        String stored = store.loadSheet(campaign.getId(), actorId);
+        String stored = store.loadSheet(campaign().getId(), actorId);
         ObjectNode sheet = stored == null ? null : (ObjectNode) MAPPER.readTree(stored);
         if (sheet != null) setSheetName(sheet, name);
-        store.renameActor(campaign, actor, name, sheet);
+        store.renameActor(campaign(), actor, name, sheet);
         sheetChanged(actorId);
         publishRoster();
-        host.campaignChanged(campaign);
+        host.campaignChanged(campaign());
     }
 
     public synchronized void sheetChanged(String actorId) {
@@ -2324,26 +2286,26 @@ public final class OnlineSessionServer {
 
     /** {@link #sheetChanged(String)} with the sheet just saved, when the caller has it (no read of the store). */
     private synchronized void sheetChanged(String actorId, JsonNode saved) {
-        Campaign.Actor actor = campaign.actor(actorId);
+        Campaign.Actor actor = campaign().actor(actorId);
         if (actor == null) return;
         host.actorSheetChanged(actorId);
         ObjectNode notification = MAPPER.createObjectNode().put("type", "sheetChanged").put("actorId", actorId);
         try {
-            notification.put("version", sheetVersion(store.loadSheet(campaign.getId(), actorId), actor));
+            notification.put("version", sheetVersion(store.loadSheet(campaign().getId(), actorId), actor));
         } catch (IOException e) {
             // A notification without a version still tells clients to reload the sheet.
             LOG.log(Level.WARNING, "Could not read the sheet version of " + actorId, e);
         }
         String message = notification.toString();
-        for (Client client : clients.values())
+        for (OnlineClient client : session.channels.clients.values())
             if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                     && (client.dmActorId == null || client.dmActorId.equals(actorId)))
-                sendTo(client.ctx, message);
+                session.channels.sendTo(client.ctx, message);
         broadcastLinkedActor(actor, saved);
     }
 
     private boolean linkedMember(Campaign.Actor actor) {
-        return !actor.isDisabled() && actor.getOwnerId() != null && campaign.player(actor.getOwnerId()) != null;
+        return !actor.isDisabled() && actor.getOwnerId() != null && campaign().player(actor.getOwnerId()) != null;
     }
 
     /** The host-linked copy of an active party member from its sheet (the store's when {@code sheet} is null), or null. */
@@ -2351,7 +2313,7 @@ public final class OnlineSessionServer {
         if (!linkedMember(actor)) return null;
         try {
             if (sheet == null) {
-                String stored = store.loadSheet(campaign.getId(), actor.getId());
+                String stored = store.loadSheet(campaign().getId(), actor.getId());
                 if (stored == null) return null;
                 sheet = MAPPER.readTree(stored);
             }
@@ -2419,15 +2381,15 @@ public final class OnlineSessionServer {
 
     /** The current copies, rebuilt from the store when the campaign changed or no client held them. */
     private Map<String, ObjectNode> linkedCopies() {
-        if (!campaign.getId().equals(linkedCampaignId)) {
+        if (!campaign().getId().equals(linkedCampaignId)) {
             linkedCopies.clear();
             linkedRestorers.clear();
             // A copy of the actor list: the desktop host edits the campaign's actors on its own thread.
-            for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new)) {
+            for (Campaign.Actor actor : campaign().getActors().toArray(Campaign.Actor[]::new)) {
                 ObjectNode copy = linkedActor(actor, null);
                 if (copy != null) linkedCopies.put(actor.getId(), copy);
             }
-            linkedCampaignId = campaign.getId();
+            linkedCampaignId = campaign().getId();
         }
         return linkedCopies;
     }
@@ -2438,7 +2400,7 @@ public final class OnlineSessionServer {
      * joining client gets (onConnect), so no older copy can follow a newer one.
      */
     private void broadcastLinkedActor(Campaign.Actor actor, JsonNode saved) {
-        if (clients.isEmpty()) {
+        if (session.channels.clients.isEmpty()) {
             linkedCampaignId = null;
             return;
         }
@@ -2449,8 +2411,8 @@ public final class OnlineSessionServer {
             linkedRestorers.remove(actor.getId());
         } else copies.put(actor.getId(), copy);
         Map<String, String> messages = new HashMap<>();
-        for (Client client : clients.values())
-            sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
+        for (OnlineClient client : session.channels.clients.values())
+            session.channels.sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
     }
 
     private static final String LINKED_ACTORS_KEY = "linkedActors";
@@ -2463,7 +2425,7 @@ public final class OnlineSessionServer {
     private String linkedActorsMessage(String playerId) {
         Map<String, ObjectNode> copies = linkedCopies();
         Set<String> own = new HashSet<>();
-        for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new))
+        for (Campaign.Actor actor : campaign().getActors().toArray(Campaign.Actor[]::new))
             if (playerId != null && playerId.equals(actor.getOwnerId())) own.add(actor.getId());
         boolean restorer = own.stream().anyMatch(linkedRestorers::contains);
         List<ObjectNode> list = new ArrayList<>();
@@ -2635,8 +2597,8 @@ public final class OnlineSessionServer {
             JsonNode request = MAPPER.readTree(ctx.body());
             if (request == null || !request.isObject())
                 throw new IllegalArgumentException("Invalid death move request.");
-            if (campaign == null) throw new IllegalArgumentException("No online session is running.");
-            Campaign.Actor actor = campaign.actor(request.path("actorId").asText());
+            if (campaign() == null) throw new IllegalArgumentException("No online session is running.");
+            Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
             if (actor == null || !playerId.equals(actor.getOwnerId())) {
                 json(ctx, 403, errorBody("Not your actor."));
                 return;
@@ -2647,9 +2609,9 @@ public final class OnlineSessionServer {
             normalized.put(actor.getId(), sheet);
             List<String> pendingReports = normalizeDeathChanges(normalized);
             if (!pendingReports.isEmpty()) {
-                ObjectNode report = deathStateMessage(playerId, campaign.player(playerId).getName(), actor.getName(), pendingReports);
+                ObjectNode report = deathStateMessage(playerId, campaign().player(playerId).getName(), actor.getName(), pendingReports);
                 persistFeatureSheets(normalized, report, true);
-                for (var entry : normalized.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+                for (var entry : normalized.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
                 deliver(report, null, false);
                 if (sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) {
                     actionResponse(ctx, playerId, actor);
@@ -2659,7 +2621,7 @@ public final class OnlineSessionServer {
             DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), diceRandom);
             ObjectNode message;
             if (result.dice() == null) {
-                message = chatMessage(playerId, campaign.player(playerId).getName(), null,
+                message = chatMessage(playerId, campaign().player(playerId).getName(), null,
                         ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
                                 List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
                 message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
@@ -2667,7 +2629,7 @@ public final class OnlineSessionServer {
                 ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
                         .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
                 message = featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
-                message.put("from", chatName(playerId, campaign.player(playerId).getName()));
+                message.put("from", chatName(playerId, campaign().player(playerId).getName()));
                 if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                 message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
                         .put("consequence", result.consequence());
@@ -2702,7 +2664,7 @@ public final class OnlineSessionServer {
             if (CopycatCards.activeCard(own, "Copycat") == null)
                 throw new IllegalArgumentException("Copycat must be in your active loadout.");
             Map<String, ObjectNode> unique = new TreeMap<>();
-            for (Campaign.Actor actor : campaign.getActors()) {
+            for (Campaign.Actor actor : campaign().getActors()) {
                 if (actor.isDisabled() || actor.getId().equals(borrower.getId())) continue;
                 for (JsonNode loaded : storedSheet(actor.getId()).path("loadout")) {
                     String name = loaded.path("name").asText();
@@ -2760,7 +2722,7 @@ public final class OnlineSessionServer {
             if (node instanceof ObjectNode card && "Copycat".equals(card.path("name").asText())
                     && borrowing.source().equals(card.path("instanceId").asText())) copycat = card;
         if (copycat == null) throw new AutomationBatch.Rejection(400, "Copycat must be in your active loadout.", actorId);
-        Campaign.Actor source = campaign.actor(borrowing.actor());
+        Campaign.Actor source = campaign().actor(borrowing.actor());
         if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
             throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
         if (CopycatCards.activeCard(storedSheet(source.getId()), borrowing.card()) == null)
@@ -2797,7 +2759,7 @@ public final class OnlineSessionServer {
             if (caster.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
             ObjectNode response = MAPPER.createObjectNode();
             ArrayNode allies = response.putArray("allies"), features = response.putArray("features");
-            for (Campaign.Actor actor : campaign.getActors()) {
+            for (Campaign.Actor actor : campaign().getActors()) {
                 if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
                 ObjectNode sheet = storedSheet(actor.getId());
                 if (!actor.getId().equals(caster.getId()))
@@ -2851,7 +2813,7 @@ public final class OnlineSessionServer {
             JsonNode request = MAPPER.readTree(ctx.body());
             if (request == null || !request.isObject())
                 throw new AutomationBatch.Rejection(400, "Automation batch must be a JSON object.", null);
-            Campaign c = campaign;
+            Campaign c = campaign();
             if (c == null) throw new AutomationBatch.Rejection(400, "No online session is running.", null);
             String actorId = request.path("actorId").asText("");
             Campaign.Actor sourceActor;
@@ -3139,11 +3101,11 @@ public final class OnlineSessionServer {
             actionResponse(ctx, playerId, sourceActor);
         } catch (AutomationBatch.Rejection e) {
             ObjectNode body = errorBody(e.getMessage());
-            if (e.status() == 409 && e.actorId() != null && campaign != null) {
-                Campaign.Actor actor = campaign.actor(e.actorId());
+            if (e.status() == 409 && e.actorId() != null && campaign() != null) {
+                Campaign.Actor actor = campaign().actor(e.actorId());
                 if (actor != null) {
                     try {
-                        String stored = store.loadSheet(campaign.getId(), actor.getId());
+                        String stored = store.loadSheet(campaign().getId(), actor.getId());
                         ObjectNode latest = stored == null ? MAPPER.createObjectNode() : hydrateSheet(actor.getId(), stored);
                         setSheetName(latest, actor.getName());
                         body.set("sheet", latest);
@@ -3172,7 +3134,7 @@ public final class OnlineSessionServer {
         if (roll.path("secret").asBoolean() || !recipient.isEmpty()
                 && !actor.getOwnerId().equals(recipient) && !actor.getOwnerId().equals(roll.path("fromId").asText()))
             throw new AutomationBatch.Rejection(403, "This roll is not visible to you.", actor.getId());
-        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
+        Campaign.Actor rolled = campaign().actor(roll.path("actorId").asText(""));
         if (rolled == null) throw new AutomationBatch.Rejection(403, "This roll is not linked to a character.", actor.getId());
         if (rolled.isDisabled()) throw new AutomationBatch.Rejection(403, "This roll's actor is disabled.", actor.getId());
     }
@@ -3183,9 +3145,9 @@ public final class OnlineSessionServer {
      */
     private JsonNode rollIdentity(ObjectNode roll) throws IOException {
         if (roll.path("rollIdentity").isObject()) return roll.path("rollIdentity");
-        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
-        String stored = rolled == null ? null : store.loadSheet(campaign.getId(), rolled.getId());
-        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign), campaign.getFear());
+        Campaign.Actor rolled = campaign().actor(roll.path("actorId").asText(""));
+        String stored = rolled == null ? null : store.loadSheet(campaign().getId(), rolled.getId());
+        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign()), campaign().getFear());
     }
 
     /**
@@ -3312,7 +3274,7 @@ public final class OnlineSessionServer {
                 json(ctx, 413, errorBody("Feature request is too large."));
                 return;
             }
-            Campaign c = campaign;
+            Campaign c = campaign();
             if (c == null) throw new IllegalArgumentException("No online session is running.");
             Campaign.Actor sourceActor = ownedActor(playerId, request.path("actorId").asText());
             if (sourceActor.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
@@ -3493,7 +3455,7 @@ public final class OnlineSessionServer {
             }
             if (option.has("clearStress")) special = true;
             if (option.path("hiddenRoll").asBoolean()) {
-                int count = CharacterSheetRules.proficiencyTotal(before, campaign);
+                int count = CharacterSheetRules.proficiencyTotal(before, campaign());
                 if (count < 1) throw new IllegalArgumentException("Unyielding Armor needs positive current Proficiency.");
                 DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), diceRandom);
                 int saved = dice.rolls().contains(6) ? 1 : 0;
@@ -3570,7 +3532,7 @@ public final class OnlineSessionServer {
                     if (!"event".equals(rule.path("trigger").path("type").asText())
                             || !"damage.after".equals(rule.path("trigger").path("event").asText())) continue;
                     if (rewardFold == null)
-                        rewardFold = CharacterSheetRules.lifecycleFold(before, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+                        rewardFold = CharacterSheetRules.lifecycleFold(before, campaign().getFear(), CharacterSheetRules.disabledActors(campaign()));
                     boolean holds;
                     try {
                         holds = rewardFold.eventCondition(card.path("automation"), rule, Map.of("damage", Map.of(
@@ -3606,7 +3568,7 @@ public final class OnlineSessionServer {
         if (result.path("final").asInt() >= 3) {
             changed.putAll(removeSourceSevereEffects(actor, result.path("final").asInt()));
             // The damaged sheet itself is saved from `next`, so its own v2 source ends run on it too.
-            HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign);
+            HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign());
         }
         changed.put(actor.getId(), next);
         if (fearGrant > 0) report += "\n" + TextCatalog.sharedText("damage.gaveFear", Map.of("source", fearSource, "amount", fearGrant));
@@ -3614,19 +3576,19 @@ public final class OnlineSessionServer {
         message.put("actorId", actor.getId());
         message.put("incomingDamage", result.path("damage").asInt(input.path("damage").asInt()) > 0
                 && !result.path("negated").asBoolean());
-        int fear = campaign.getFear() + fearGrant;
+        int fear = campaign().getFear() + fearGrant;
         normalizeDeathChanges(changed);
         for (ObjectNode sheet : changed.values()) sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-        store.saveFearReward(campaign.getId(), changed, null, List.of(message), fear);
-        campaign.setFear(fear);
+        store.saveFearReward(campaign().getId(), changed, null, List.of(message), fear);
+        campaign().setFear(fear);
         if (fearGrant > 0) patchAllMaps(snapshot -> snapshot.put("fear", fear));
-        host.campaignChanged(campaign);
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        host.campaignChanged(campaign());
+        for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
     }
 
     private synchronized void resolveHelpAlly(Campaign.Actor actor, JsonNode request) throws IOException {
-        Campaign.Actor ally = campaign.actor(request.path("targetActorId").asText());
+        Campaign.Actor ally = campaign().actor(request.path("targetActorId").asText());
         if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !hasPlayerSheet(ally))
             throw new IllegalArgumentException("Choose an active ally with a saved player character sheet.");
         ObjectNode sheet = storedSheet(actor.getId());
@@ -3646,7 +3608,7 @@ public final class OnlineSessionServer {
         changed.put(actor.getId(), sheet);
         changed.put(ally.getId(), target);
         commitFeatureSheets(changed, message, true);
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
     }
 
@@ -3762,8 +3724,8 @@ public final class OnlineSessionServer {
     private int helpAllyDie(ObjectNode sheet, int ownDie) {
         int sides = ownDie;
         // The v2 declarations, evaluated like the browser's (their rule condition reads the helper's tracks).
-        for (PassiveStatFold.PassiveOperation operation : CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(),
-                CharacterSheetRules.disabledActors(campaign)).activePassiveOperations("helpDie"))
+        for (PassiveStatFold.PassiveOperation operation : CharacterSheetRules.lifecycleFold(sheet, campaign().getFear(),
+                CharacterSheetRules.disabledActors(campaign())).activePassiveOperations("helpDie"))
             if (HelpAllyRules.DICE.contains(operation.operation().path("die").asInt()))
                 sides = Math.max(sides, operation.operation().path("die").asInt());
         return sides;
@@ -3786,7 +3748,7 @@ public final class OnlineSessionServer {
         DmEffectProtection.validate(before, next, kind);
         if (next.path("featureRevision").asLong() != before.path("featureRevision").asLong())
             throw new IllegalArgumentException("The character changed. Reopen downtime.");
-        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign);
+        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign());
         if (problem != null) throw new IllegalArgumentException(problem);
         BoneValorRules.validateRest(before, next, request);
         refreshCatalogSheet(next);
@@ -3838,7 +3800,7 @@ public final class OnlineSessionServer {
         if ("short".equals(kind) && request.path("result").path("dice").isArray()) message.set("restDice", request.path("result").path("dice"));
         commitFeatureSheets(changed, message, true);
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         deliver(message, null, false);
     }
 
@@ -3916,13 +3878,13 @@ public final class OnlineSessionServer {
         sheets.put(actorId, next);
         for (String targetId : automationBatchTargetIds(batch)) {
             if (sheets.containsKey(targetId)) continue;
-            Campaign.Actor target = campaign.actor(targetId);
+            Campaign.Actor target = campaign().actor(targetId);
             if (target == null || target.isDisabled() || !hasPlayerSheet(target))
                 throw new AutomationBatch.Rejection(403, "Choose an active character with a saved sheet.", actorId);
             sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : storedSheet(targetId));
         }
-        AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign.getFear(), null,
-                CharacterSheetRules.disabledActors(campaign), (card, spell) -> false,
+        AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign().getFear(), null,
+                CharacterSheetRules.disabledActors(campaign()), (card, spell) -> false,
                 key -> batchSourceRules(next, key, sources.path(key).path("name").asText("")));
         for (var entry : sheets.entrySet())
             if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
@@ -3981,7 +3943,7 @@ public final class OnlineSessionServer {
 
     private void ensureForageCapacity(ObjectNode sheet, String actorId) throws IOException {
         int carried = 0;
-        for (Campaign.Actor actor : campaign.getActors()) {
+        for (Campaign.Actor actor : campaign().getActors()) {
             if (!hasPlayerSheet(actor)) continue;
             JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : storedSheet(actor.getId())).path("inventory");
             for (JsonNode item : inventory)
@@ -4085,8 +4047,8 @@ public final class OnlineSessionServer {
     }
 
     private boolean hasPlayerSheet(Campaign.Actor actor) throws IOException {
-        return actor.getOwnerId() != null && campaign.player(actor.getOwnerId()) != null
-                && store.loadSheet(campaign.getId(), actor.getId()) != null;
+        return actor.getOwnerId() != null && campaign().player(actor.getOwnerId()) != null
+                && store.loadSheet(campaign().getId(), actor.getId()) != null;
     }
 
     /**
@@ -4244,7 +4206,7 @@ public final class OnlineSessionServer {
         try {
             if (!sessionRolls.contains(rollKey(id, ts)))
                 throw new IllegalArgumentException("That performance is not from this hosting session.");
-            JsonNode history = store.historyEntry(campaign.getId(), id, ts);
+            JsonNode history = store.historyEntry(campaign().getId(), id, ts);
             ObjectNode message = history instanceof ObjectNode object
                     && List.of("chat", "roll").contains(history.path("type").asText()) ? object.deepCopy() : null;
             if (message == null || !message.path("actionBenefits").isObject())
@@ -4272,8 +4234,8 @@ public final class OnlineSessionServer {
             String source = benefit.path("source").asText();
             if (!source.equals(request.path("source").path("key").asText()) || !benefit.path("rule").asText().equals(request.path("rule").asText()))
                 throw new IllegalArgumentException("The claim does not run the claimed benefit.");
-            Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
-            if (caster == null || caster.isDisabled() || store.loadSheet(campaign.getId(), caster.getId()) == null)
+            Campaign.Actor caster = campaign().actor(message.path("actorId").asText());
+            if (caster == null || caster.isDisabled() || store.loadSheet(campaign().getId(), caster.getId()) == null)
                 throw new IllegalArgumentException("The source actor is disabled or no longer available.");
             // A rule that changes the inviting character cannot be claimed by that character (Share the Burden).
             if (caster.getId().equals(actor.getId()) && StreamSupport.stream(
@@ -4319,7 +4281,7 @@ public final class OnlineSessionServer {
         // no catalog source offers benefit steps outside its claim rules.
         boolean self = false;
         for (JsonNode benefit : benefits) self |= benefit.path("sourceOnly").asBoolean();
-        ObjectNode claims = message.putObject("actionBenefits").put("sessionId", sessionId);
+        ObjectNode claims = message.putObject("actionBenefits").put("sessionId", session.channels.sessionId);
         if (action.has("chatBenefitLimit")) claims.put("maxClaims", action.path("chatBenefitLimit").asInt());
         if (action.path("excludeSourceActor").asBoolean()) claims.put("excludeSourceActor", true);
         if (self || action.path("allowSourceOwner").asBoolean()) claims.put("allowSourceOwner", true);
@@ -4327,7 +4289,7 @@ public final class OnlineSessionServer {
         if (!v2Sources.isEmpty()) claims.set("sources", v2Sources);
         claims.putArray("claimedBy");
         ArrayNode eligible = claims.putArray("actorIds");
-        for (Campaign.Actor actor : campaign.getActors()) {
+        for (Campaign.Actor actor : campaign().getActors()) {
             if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
             boolean sourceActor = actor.getId().equals(source.getId());
             if (sourceActor && (self || action.path("allowSourceOwner").asBoolean()) || !sourceActor && (action.path("allowSourceOwner").asBoolean()
@@ -4340,7 +4302,7 @@ public final class OnlineSessionServer {
         JsonNode ref = request.path("roll");
         if (!sessionRolls.contains(rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
             throw new IllegalArgumentException("That performance is not from this hosting session.");
-        JsonNode history = store.historyEntry(campaign.getId(), ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
+        JsonNode history = store.historyEntry(campaign().getId(), ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
         ObjectNode message = history instanceof ObjectNode object
                 && List.of("chat", "roll").contains(history.path("type").asText()) ? object : null;
         if (message == null || !message.path("actionBenefits").isObject())
@@ -4369,7 +4331,7 @@ public final class OnlineSessionServer {
         List<String> lines = new ArrayList<>();
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         changed.put(actor.getId(), sheet);
-        Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
+        Campaign.Actor caster = campaign().actor(message.path("actorId").asText());
         if (caster == null || caster.isDisabled())
             throw new IllegalArgumentException("The source actor is disabled or no longer available.");
         // Only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
@@ -4386,7 +4348,7 @@ public final class OnlineSessionServer {
         List<String> deathReports = normalizeDeathChanges(changed);
         if (!deathReports.isEmpty()) report.put("text", report.path("text").asText() + "\n" + String.join("\n", deathReports));
         persistFeatureSheets(changed, message, false, report);
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         if ("roll".equals(message.path("type").asText())) broadcastRollUpdate(message);
         else broadcastChatUpdate(message);
         deliver(report, null, false);
@@ -4395,7 +4357,7 @@ public final class OnlineSessionServer {
     /** A public short-rest report of this hosting session (the report a rest die reroll edits), from the stored history. */
     private ObjectNode restReport(long id, long ts) throws IOException {
         if (!sessionRolls.contains(rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
-        JsonNode entry = store.historyEntry(campaign.getId(), id, ts);
+        JsonNode entry = store.historyEntry(campaign().getId(), id, ts);
         ObjectNode message = entry instanceof ObjectNode object && "chat".equals(entry.path("type").asText()) ? object : null;
         if (message == null || !ChatReportMarkers.isShortRestReport(message.path("text").asText()) || message.has("toId"))
             throw new IllegalArgumentException("Choose a public short-rest report.");
@@ -4412,7 +4374,7 @@ public final class OnlineSessionServer {
 
     /** The resting character of a rest report. */
     private Campaign.Actor restRecipient(ObjectNode message) {
-        Campaign.Actor recipient = campaign.actor(message.path("actorId").asText());
+        Campaign.Actor recipient = campaign().actor(message.path("actorId").asText());
         if (recipient == null || recipient.isDisabled()) throw new IllegalArgumentException("The resting character is disabled or no longer exists.");
         return recipient;
     }
@@ -4516,7 +4478,7 @@ public final class OnlineSessionServer {
     void broadcastChatUpdate(ObjectNode message) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
         update.set("message", message);
-        broadcast(update.toString());
+        session.channels.broadcast(update.toString());
         toDm(update);
     }
 
@@ -4527,7 +4489,7 @@ public final class OnlineSessionServer {
                 throw new IllegalArgumentException("Copycat has no active copied card. Copy it again after resting.");
             JsonNode borrowed = copycat.path("borrowedCard");
             String name = borrowed.path("card").path("name").asText();
-            Campaign.Actor original = campaign.actor(borrowed.path("sourceActorId").asText());
+            Campaign.Actor original = campaign().actor(borrowed.path("sourceActorId").asText());
             try {
                 if (original == null || original.isDisabled() || CopycatCards.activeCard(storedSheet(original.getId()), name) == null)
                     throw new IllegalArgumentException("The copied card's source has vaulted or removed it.");
@@ -4557,7 +4519,7 @@ public final class OnlineSessionServer {
             for (JsonNode candidate : sheet.path("effects"))
                 if (name.equals(candidate.path("id").asText())) effect = candidate;
             if (effect == null) throw new IllegalArgumentException("The effect is no longer active.");
-            Campaign.Actor effectSource = campaign.actor(effect.path("sourceActorId").asText());
+            Campaign.Actor effectSource = campaign().actor(effect.path("sourceActorId").asText());
             if (effectSource != null && effectSource.isDisabled())
                 throw new IllegalArgumentException("The effect's source actor is disabled.");
             // The effect instance itself: a v2 instance carries its rules in `automation`.
@@ -4632,7 +4594,7 @@ public final class OnlineSessionServer {
     private ObjectNode findHistoryRoll(JsonNode ref) throws IOException {
         long id = ref.path("id").asLong(-1);
         long ts = ref.path("ts").asLong(-1);
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null) throw new IllegalArgumentException("No online session is running.");
         JsonNode entry = store.historyEntry(c.getId(), id, ts);
         if (entry instanceof ObjectNode object && "roll".equals(entry.path("type").asText())) return object;
@@ -4696,7 +4658,7 @@ public final class OnlineSessionServer {
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
                 throw new IllegalArgumentException("The character sheet is too large.");
-            store.saveSheetsAndRoll(campaign.getId(), Map.of(actor.getId(), sheet), roll);
+            store.saveSheetsAndRoll(campaign().getId(), Map.of(actor.getId(), sheet), roll);
             sendFeatureState(actor, sheet);
             broadcastRollUpdate(roll);
             actionResponse(ctx, playerId, actor);
@@ -4887,8 +4849,8 @@ public final class OnlineSessionServer {
     private int overflowGain(JsonNode before, ObjectNode next, int requested, int cleared) {
         if (!SourceAutomation.of(before.path("activeArmor").path("automation")).isV2()) return 0;
         int gain = 0;
-        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(before, requested, cleared, campaign.getFear(),
-                CharacterSheetRules.disabledActors(campaign))) {
+        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(before, requested, cleared, campaign().getFear(),
+                CharacterSheetRules.disabledActors(campaign()))) {
             if ("hope".equals(step.path("resource").path("track").asText()) && "gain".equals(step.path("operation").asText()))
                 gain += step.path("amount").asInt();
             else ArmorFeatureRules.applyLiteralTrackChange(next, step, "");
@@ -4903,8 +4865,8 @@ public final class OnlineSessionServer {
     private void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
         if (!SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) return;
         String label = ArmorFeatureRules.reportLabel(sheet);
-        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, campaign.getFear(),
-                CharacterSheetRules.disabledActors(campaign)))
+        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, campaign().getFear(),
+                CharacterSheetRules.disabledActors(campaign())))
             report.add(prefix + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
     }
 
@@ -4929,16 +4891,16 @@ public final class OnlineSessionServer {
             if (text.matches("\\d*d\\d+(?:[+-]\\d+)?"))
                 return DiceRoller.roll(text, config.maxDice(), diceRandom).total();
             if ("@level".equals(text)) return Math.max(1, sheet.path("level").asInt(1));
-            if ("@fear".equals(text)) return campaign.getFear();
+            if ("@fear".equals(text)) return campaign().getFear();
             if ("@proficiency".equals(text)) return Math.max(0, sheet.path("proficiency").path("on").asInt());
-            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign);
+            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign());
             if (text.startsWith("@total_")) {
                 String name = text.substring("@total_".length());
                 name = name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
-                return CharacterSheetRules.traitTotal(sheet, name, campaign);
+                return CharacterSheetRules.traitTotal(sheet, name, campaign());
             }
             if ("@spellcast".equals(text)) {
-                return CharacterSheetRules.spellcastTotal(sheet, campaign);
+                return CharacterSheetRules.spellcastTotal(sheet, campaign());
             }
             if ("@tier".equals(text)) {
                 int level = Math.max(1, sheet.path("level").asInt(1));
@@ -4991,7 +4953,7 @@ public final class OnlineSessionServer {
     private List<JsonNode> removeLifeWards(Map<String, ObjectNode> changes, String casterId,
                                            Map<String, ObjectNode> originals) throws IOException {
         List<JsonNode> anyRemoved = new ArrayList<>();
-        for (Campaign.Actor actor : campaign.getActors()) {
+        for (Campaign.Actor actor : campaign().getActors()) {
             if (actor.isDisabled()) continue;
             ObjectNode sheet = changes.get(actor.getId());
             boolean loaded = sheet != null;
@@ -5083,14 +5045,14 @@ public final class OnlineSessionServer {
             if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
                 List<JsonNode> removed = removeLifeWards(changes, id, originals);
                 // Worded by the ward's declaration.
-                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign.actor(id).getName()));
+                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign().actor(id).getName()));
                 if (line != null) reports.add(line);
             }
         }
         for (var entry : changes.entrySet()) {
             ObjectNode sheet = entry.getValue();
             ObjectNode previous = normalizationOriginal(originals, entry.getKey());
-            String name = campaign.actor(entry.getKey()).getName();
+            String name = campaign().actor(entry.getKey()).getName();
             boolean spectral = hasSpectral(previous);
             int slots = sheet.path("hp").path("slots").asInt();
             int on = sheet.path("hp").path("on").asInt();
@@ -5104,7 +5066,7 @@ public final class OnlineSessionServer {
                 for (int i = 0; i < effects.size(); i++) {
                     JsonNode effect = effects.get(i);
                     if (!DeathMoves.isLifeWard(effect)) continue;
-                    Campaign.Actor caster = campaign.actor(effect.path("sourceActorId").asText());
+                    Campaign.Actor caster = campaign().actor(effect.path("sourceActorId").asText());
                     effects.remove(i);
                     int cleared = DeathMoves.clearHp(sheet, 1);
                     // Worded by the ward's declaration.
@@ -5123,7 +5085,7 @@ public final class OnlineSessionServer {
             }
         }
         Map<String, ObjectNode> party = new LinkedHashMap<>();
-        for (Campaign.Actor actor : campaign.getActors()) {
+        for (Campaign.Actor actor : campaign().getActors()) {
             if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
             party.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
                     : normalizationOriginal(originals, actor.getId()).deepCopy());
@@ -5139,7 +5101,7 @@ public final class OnlineSessionServer {
         // The v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
         List<String> effectReports = new ArrayList<>();
         for (var entry : party.entrySet())
-            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign, effectReports);
+            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign(), effectReports);
         // Consequence lines of ended effects (Wild Surge's "exceeded 6") are posted with the change.
         reports.addAll(effectReports);
         if (effectReportLines.size() > 1000) effectReportLines.clear();
@@ -5150,21 +5112,21 @@ public final class OnlineSessionServer {
         LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         // V2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect).
         Set<String> disabledAppliers = new HashSet<>();
-        for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
+        for (Campaign.Actor actor : campaign().getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
         LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
         party.values().forEach(DruidEffects::normalize);
         // Party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
         PartyGrants.synchronize(party);
         Map<String, ObjectNode> warriors = new LinkedHashMap<>(party);
-        for (Campaign.Actor actor : campaign.getActors())
-            if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign.getId(), actor.getId()) != null)
+        for (Campaign.Actor actor : campaign().getActors())
+            if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign().getId(), actor.getId()) != null)
                 warriors.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
                         : normalizationOriginal(originals, actor.getId()).deepCopy());
         warriors.forEach((id, sheet) -> before.putIfAbsent(id, sheet.deepCopy()));
         Map<String, ObjectNode> previousCopycatParty = new LinkedHashMap<>();
         Map<String, ObjectNode> copycatParty = new LinkedHashMap<>(warriors);
-        for (Campaign.Actor actor : campaign.getActors()) {
-            if (actor.isDisabled() && store.loadSheet(campaign.getId(), actor.getId()) != null)
+        for (Campaign.Actor actor : campaign().getActors()) {
+            if (actor.isDisabled() && store.loadSheet(campaign().getId(), actor.getId()) != null)
                 copycatParty.put(actor.getId(), normalizationOriginal(originals, actor.getId()).deepCopy());
         }
         for (String id : copycatParty.keySet()) previousCopycatParty.put(id, normalizationOriginal(originals, id));
@@ -5190,16 +5152,16 @@ public final class OnlineSessionServer {
      */
     private LinkedGrants.SourcePools sourcePoolLocator() {
         Map<ObjectNode, PassiveStatFold> folds = new IdentityHashMap<>();
-        Set<String> disabled = CharacterSheetRules.disabledActors(campaign);
+        Set<String> disabled = CharacterSheetRules.disabledActors(campaign());
         return (sheet, sourceKey, pool) -> folds.computeIfAbsent(sheet,
-                key -> CharacterSheetRules.lifecycleFold(key, campaign.getFear(), disabled)).sourcePool(sourceKey, pool);
+                key -> CharacterSheetRules.lifecycleFold(key, campaign().getFear(), disabled)).sourcePool(sourceKey, pool);
     }
 
     private void restoreDisabledSourceEffects(ObjectNode sheet, ObjectNode before) {
         if (before == null) return;
         for (JsonNode old : before.path("effects")) {
             if (old.path("partyDowntimeGrant").asBoolean()) continue;
-            Campaign.Actor source = campaign.actor(old.path("sourceActorId").asText());
+            Campaign.Actor source = campaign().actor(old.path("sourceActorId").asText());
             if (source == null || !source.isDisabled()) continue;
             ArrayNode effects = sheet.withArray("effects");
             boolean present = false;
@@ -5209,7 +5171,7 @@ public final class OnlineSessionServer {
         }
         // A disabled character's linked item stays where it is.
         for (JsonNode old : before.path("inventory")) {
-            Campaign.Actor source = campaign.actor(old.path(LinkedGrants.ITEM).path("sourceActorId").asText());
+            Campaign.Actor source = campaign().actor(old.path(LinkedGrants.ITEM).path("sourceActorId").asText());
             if (source == null || !source.isDisabled()) continue;
             ArrayNode inventory = sheet.withArray("inventory");
             boolean present = false;
@@ -5220,13 +5182,13 @@ public final class OnlineSessionServer {
             // So does the mirror of a disabled character's pool.
             if (PassiveStatFold.isSourcePoolKey(entry.getKey())) {
                 String[] parts = entry.getKey().split(":", 3);
-                Campaign.Actor source = parts.length > 2 ? campaign.actor(parts[1]) : null;
+                Campaign.Actor source = parts.length > 2 ? campaign().actor(parts[1]) : null;
                 if (source != null && source.isDisabled()) sheet.withObject("/resources").set(entry.getKey(), entry.getValue().deepCopy());
                 return;
             }
             if (!entry.getKey().startsWith("talisman-tokens:")) return;
             String[] parts = entry.getKey().split(":", 3);
-            Campaign.Actor source = parts.length > 1 ? campaign.actor(parts[1]) : null;
+            Campaign.Actor source = parts.length > 1 ? campaign().actor(parts[1]) : null;
             if (source != null && source.isDisabled()) sheet.withObject("/resources").set(entry.getKey(), entry.getValue().deepCopy());
         });
     }
@@ -5245,7 +5207,7 @@ public final class OnlineSessionServer {
         ObjectNode report = reports.isEmpty() ? null : deathStateMessage("dm", "DM", "Party", reports);
         persistFeatureSheets(changes, message, newMessage, report);
         for (var entry : changes.entrySet())
-            if (!changedSheets.containsKey(entry.getKey())) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+            if (!changedSheets.containsKey(entry.getKey())) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         if (report != null) deliver(report, null, false);
     }
 
@@ -5286,15 +5248,15 @@ public final class OnlineSessionServer {
         if (newMessage && message != null) newMessages.add(message);
         if (report != null) newMessages.add(report);
         if (renamedActor == null)
-            store.saveSheetsAndResults(campaign.getId(), changedSheets, newMessage ? null : message, newMessages);
+            store.saveSheetsAndResults(campaign().getId(), changedSheets, newMessage ? null : message, newMessages);
         else
-            store.saveSheetsAndRename(campaign, renamedActor, name, changedSheets, newMessage ? null : message, newMessages);
+            store.saveSheetsAndRename(campaign(), renamedActor, name, changedSheets, newMessage ? null : message, newMessages);
         stockChanges.forEach(this::stockChanged);
     }
 
     private void sendFeatureState(Campaign.Actor actor, ObjectNode sheet) {
         sheetChanged(actor.getId(), sheet);
-        List<Client> recipients = partialSheetClients(actor);
+        List<OnlineClient> recipients = partialSheetClients(actor);
         if (recipients.isEmpty()) return;
         ObjectNode message = MAPPER.createObjectNode().put("type", "sheetFeature").put("actorId", actor.getId())
                 .put("featureRevision", sheet.path("featureRevision").asLong(0));
@@ -5305,11 +5267,11 @@ public final class OnlineSessionServer {
         }
         message.set("pendingDeathRoll", sheet.has("pendingDeathRoll") ? sheet.get("pendingDeathRoll") : MAPPER.nullNode());
         String json = message.toString();
-        for (Client client : recipients) sendTo(client.ctx, json);
+        for (OnlineClient client : recipients) session.channels.sendTo(client.ctx, json);
     }
 
-    private List<Client> partialSheetClients(Campaign.Actor actor) {
-        return clients.values().stream().filter(client -> !client.fullSheets && actor.getOwnerId() != null
+    private List<OnlineClient> partialSheetClients(Campaign.Actor actor) {
+        return session.channels.clients.values().stream().filter(client -> !client.fullSheets && actor.getOwnerId() != null
                 && actor.getOwnerId().equals(client.playerId)
                 && (client.dmActorId == null || client.dmActorId.equals(actor.getId()))).toList();
     }
@@ -5354,7 +5316,7 @@ public final class OnlineSessionServer {
     private ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
         String text = ChatReportMarkers.actionReport(title, actor.getName(), lines);
         String toId = roll == null ? null : roll.path("toId").asText(null);
-        ObjectNode message = chatMessage(actor.getOwnerId(), campaign.player(actor.getOwnerId()).getName(), toId, clip(text));
+        ObjectNode message = chatMessage(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName(), toId, clip(text));
         message.set("rollSource", featureSourceDescription(source));
         return message;
     }
@@ -5392,7 +5354,7 @@ public final class OnlineSessionServer {
         String sourceName = source.path("name").asText();
         ObjectNode out = MAPPER.createObjectNode().put("id", nextChatId()).put("type", "roll")
                 .put("ts", System.currentTimeMillis()).put("fromId", actor.getOwnerId())
-                .put("from", chatName(actor.getOwnerId(), campaign.player(actor.getOwnerId()).getName())).put("expression", result.expression())
+                .put("from", chatName(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName())).put("expression", result.expression())
                 .put("total", result.total()).put("label", label).put("kind", "dice").put("actorId", actor.getId());
         putChatArtwork(out, actor.getOwnerId());
         ArrayNode rolls = out.putArray("rolls");
@@ -5425,11 +5387,11 @@ public final class OnlineSessionServer {
         String toId = roll.path("toId").asText("");
         String fromId = roll.path("fromId").asText("");
         if (toId.isEmpty()) {
-            broadcast(update.toString());
+            session.channels.broadcast(update.toString());
         } else {
             String json = update.toString();
-            for (Client client : clients.values())
-                if (client.playerId.equals(toId) || client.playerId.equals(fromId)) sendTo(client.ctx, json);
+            for (OnlineClient client : session.channels.clients.values())
+                if (client.playerId.equals(toId) || client.playerId.equals(fromId)) session.channels.sendTo(client.ctx, json);
         }
         if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) toDm(update);
     }
@@ -5461,7 +5423,7 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         for (String id : actorIds) {
             if (changed.containsKey(id)) throw new IllegalArgumentException("A character was selected more than once.");
-            Campaign.Actor actor = campaign.actor(id);
+            Campaign.Actor actor = campaign().actor(id);
             if (actor == null || actor.isDisabled() || !hasPlayerSheet(actor))
                 throw new IllegalArgumentException("A selected character is unavailable or has no saved sheet.");
             ObjectNode sheet = storedSheet(id);
@@ -5477,12 +5439,12 @@ public final class OnlineSessionServer {
             changed.put(id, sheet);
         }
         commitFeatureSheets(changed);
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
     }
 
     public synchronized ArrayNode dmEffects(String actorId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign.actor(actorId);
+        Campaign.Actor actor = campaign().actor(actorId);
         if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
         ArrayNode result = MAPPER.createArrayNode();
         for (JsonNode effect : storedSheet(actorId).path("effects"))
@@ -5496,7 +5458,7 @@ public final class OnlineSessionServer {
      */
     public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign.actor(actorId);
+        Campaign.Actor actor = campaign().actor(actorId);
         if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
         ObjectNode sheet = storedSheet(actorId);
         for (JsonNode effect : sheet.path("effects"))
@@ -5507,7 +5469,7 @@ public final class OnlineSessionServer {
 
     public synchronized void removeDmEffect(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
-        Campaign.Actor actor = campaign.actor(actorId);
+        Campaign.Actor actor = campaign().actor(actorId);
         if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
         ObjectNode sheet = storedSheet(actorId);
         ArrayNode effects = sheet.withArray("effects");
@@ -5525,7 +5487,7 @@ public final class OnlineSessionServer {
     }
 
     private String resetPeriod(boolean session) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null) return "No online session is running.";
         Set<String> periods = session ? Set.of("scene", "session") : Set.of("scene");
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
@@ -5662,9 +5624,9 @@ public final class OnlineSessionServer {
             if (!changed.isEmpty()) {
                 for (ObjectNode sheet : changed.values())
                     sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
-                store.saveSheets(campaign.getId(), changed);
+                store.saveSheets(campaign().getId(), changed);
                 for (var entry : changed.entrySet()) {
-                    Campaign.Actor changedActor = campaign.actor(entry.getKey());
+                    Campaign.Actor changedActor = campaign().actor(entry.getKey());
                     if (changedActor != null) sendFeatureState(changedActor, entry.getValue());
                 }
             }
@@ -5680,20 +5642,20 @@ public final class OnlineSessionServer {
 
     private Map<String, ObjectNode> removeSourceSevereEffects(Campaign.Actor source, int severity) throws IOException {
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
-        for (Campaign.Actor target : campaign.getActors()) {
+        for (Campaign.Actor target : campaign().getActors()) {
             if (target.isDisabled()) continue;
             ObjectNode sheet = storedSheet(target.getId());
             if (!sheet.path("effects").isArray()) continue;
             // V2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere);
             // the effect fields endOnSourceSevere/endOnDamage themselves are never read.
-            if (HostEffectLifecycle.afterSourceDamage(sheet, target.getId(), source.getId(), severity, campaign))
+            if (HostEffectLifecycle.afterSourceDamage(sheet, target.getId(), source.getId(), severity, campaign()))
                 changed.put(target.getId(), sheet);
         }
         return changed;
     }
 
     private ObjectNode storedSheet(String actorId) throws IOException {
-        String stored = store.loadSheet(campaign.getId(), actorId);
+        String stored = store.loadSheet(campaign().getId(), actorId);
         if (stored == null)
             return MAPPER.createObjectNode();
         return hydrateSheet(actorId, stored);
@@ -5723,7 +5685,7 @@ public final class OnlineSessionServer {
     }
 
     private Campaign.Actor ownedActor(String playerId, String actorId) {
-        Campaign.Actor actor = campaign == null ? null : campaign.actor(actorId);
+        Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             throw new IllegalArgumentException("Choose a character you own.");
         }
@@ -5774,7 +5736,7 @@ public final class OnlineSessionServer {
                 offerQuantity = quantity.asInt();
             }
             String to = chatRecipient(request);
-            ObjectNode card = publishSharedCard(playerId, campaign.player(playerId).getName(), actorId, actorName,
+            ObjectNode card = publishSharedCard(playerId, campaign().player(playerId).getName(), actorId, actorName,
                     category, item, offerQuantity, to, request.has("compendium"));
             json(ctx, 200, card);
         } catch (IllegalArgumentException e) {
@@ -5814,7 +5776,7 @@ public final class OnlineSessionServer {
                 (ChatCards.GOLD.equals(category) && offerQuantity > 0 ? offer
                         : offer + item.path("name").asText() + (description.isBlank() ? "" : "\n" + description)));
         message.set("sharedCard", card);
-        store.appendHistoryChecked(campaign.getId(), message);
+        store.appendHistoryChecked(campaign().getId(), message);
         sharedCards.put(card.path("cardId").asText(), message);
         deliver(message, to, false);
         return card;
@@ -5823,7 +5785,7 @@ public final class OnlineSessionServer {
     private JsonNode sharedCardMessage(String cardId) {
         JsonNode message = sharedCards.get(cardId);
         if (message == null) {
-            message = store.historyCard(campaign.getId(), cardId);
+            message = store.historyCard(campaign().getId(), cardId);
             if (message != null) sharedCards.put(cardId, message);
         }
         return message;
@@ -5847,7 +5809,7 @@ public final class OnlineSessionServer {
         try {
             JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
             int count = card.path("fromDm").asBoolean(false) ? dmRemaining(card)
-                    : campaign.actor(card.path("actorId").asText()) == null || campaign.actor(card.path("actorId").asText()).isDisabled() ? 0
+                    : campaign().actor(card.path("actorId").asText()) == null || campaign().actor(card.path("actorId").asText()).isDisabled() ? 0
                     : ChatCards.remaining(storedSheet(card.path("actorId").asText()), card);
             json(ctx, 200, MAPPER.createObjectNode().put("available", count));
         } catch (IllegalArgumentException e) {
@@ -5876,7 +5838,7 @@ public final class OnlineSessionServer {
                 return;
             }
             String sourceId = card.path("actorId").asText();
-            Campaign.Actor sourceActor = campaign.actor(sourceId);
+            Campaign.Actor sourceActor = campaign().actor(sourceId);
             Campaign.Actor targetActor = ownedActor(playerId, request.path("actorId").asText());
             if (sourceActor == null || sourceActor.isDisabled() || sourceId.equals(targetActor.getId())) {
                 throw new IllegalArgumentException("Choose a different receiving character.");
@@ -5946,7 +5908,7 @@ public final class OnlineSessionServer {
         ObjectNode shared = (ObjectNode)updated.get("sharedCard");
         shared.put("claimed", shared.path("claimed").asInt(0) + quantity);
         shared.put("available", remaining - quantity);
-        store.saveSheetsAndRoll(campaign.getId(), Map.of(targetActor.getId(), target), updated);
+        store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
         sharedCards.put(cardId, updated);
         inventoryChanged(targetActor, target);
         stockChanged("");
@@ -5961,7 +5923,7 @@ public final class OnlineSessionServer {
 
     /** Posts a DM transfer offer of coins that players can grab into their own characters. */
     public synchronized String dmOfferGold(int amount, String toPlayerId) {
-        if (campaign == null)
+        if (campaign() == null)
             return "No online session is running.";
         if (amount <= 0)
             return "Offer a whole amount of gold of at least 1.";
@@ -5975,7 +5937,7 @@ public final class OnlineSessionServer {
     }
 
     private void inventoryChanged(Campaign.Actor actor, ObjectNode sheet) {
-        List<Client> recipients = partialSheetClients(actor);
+        List<OnlineClient> recipients = partialSheetClients(actor);
         if (!recipients.isEmpty()) {
             ObjectNode message = MAPPER.createObjectNode().put("type", "sheetInventory").put("actorId", actor.getId());
             ObjectNode inventory = message.putObject("inventory");
@@ -5984,7 +5946,7 @@ public final class OnlineSessionServer {
                 if (sheet.has(field)) inventory.set(field, sheet.get(field));
             }
             String json = message.toString();
-            for (Client client : recipients) sendTo(client.ctx, json);
+            for (OnlineClient client : recipients) session.channels.sendTo(client.ctx, json);
         }
         stockChanged(actor.getId());
     }
@@ -5992,8 +5954,8 @@ public final class OnlineSessionServer {
     private void stockChanged(String actorId) {
         sheetChanged(actorId);
         String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
-        broadcast(stock);
-        sendToDmChat(stock);
+        session.channels.broadcast(stock);
+        session.channels.sendToDmChat(stock);
         host.cardStockChanged(actorId);
     }
 
@@ -6001,9 +5963,9 @@ public final class OnlineSessionServer {
     public synchronized int cardRemaining(JsonNode sharedCard) {
         String actorId = sharedCard.path("actorId").asText();
         try {
-            if (campaign != null && sharedCard.path("fromDm").asBoolean(false))
+            if (campaign() != null && sharedCard.path("fromDm").asBoolean(false))
                 return dmRemaining(sharedCard);
-            return campaign == null || campaign.actor(actorId) == null || campaign.actor(actorId).isDisabled() ? 0
+            return campaign() == null || campaign().actor(actorId) == null || campaign().actor(actorId).isDisabled() ? 0
                     : ChatCards.remaining(storedSheet(actorId), sharedCard);
         } catch (IOException e) {
             return 0;
@@ -6013,22 +5975,22 @@ public final class OnlineSessionServer {
     private synchronized void handleArtworkSettings(Context ctx) {
         String playerId = requirePlayer(ctx);
         if (playerId == null) return;
-        Campaign.Actor actor = campaign == null ? null : campaign.actor(ctx.pathParam("id"));
+        Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             json(ctx, 403, errorBody("Not your actor"));
             return;
         }
         Campaign.ActorArtwork art = actor.getTokenArtwork();
         boolean dm = ctx.header("Authorization") != null && ctx.header("Authorization").startsWith("Bearer ");
-        Campaign.Player player = campaign.player(playerId);
+        Campaign.Player player = campaign().player(playerId);
         ObjectNode result = MAPPER.createObjectNode();
-        result.put("color", art == null ? dm ? campaign.getDmColor() : player.getColor() : art.getColor());
+        result.put("color", art == null ? dm ? campaign().getDmColor() : player.getColor() : art.getColor());
         result.put("sizeTiles", art == null ? 1 : art.getSizeTiles());
         result.put("zoom", art == null ? 1 : art.getZoom());
         result.put("centerX", art == null ? .5 : art.getCenterX());
         result.put("centerY", art == null ? .5 : art.getCenterY());
         String source = art == null ? actor.getArtwork() : art.getSource();
-        if (source != null) result.put("source", assets.artworkUrl(campaign.getId(), source));
+        if (source != null) result.put("source", assets.artworkUrl(campaign().getId(), source));
         ctx.header("Cache-Control", "no-store");
         json(ctx, 200, result);
     }
@@ -6038,7 +6000,7 @@ public final class OnlineSessionServer {
         if (playerId == null) {
             return;
         }
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Actor actor = c == null ? null : c.actor(ctx.pathParam("id"));
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             json(ctx, 403, errorBody("Not your actor"));
@@ -6182,7 +6144,7 @@ public final class OnlineSessionServer {
         DmSheetGrant grant = dmSheetGrant(ctx.session.getRemoteAddress() instanceof InetSocketAddress address
                 ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
         String playerId = grant == null ? playerOf(token) : grant.ownerId();
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Player player = c == null ? null : c.player(playerId);
         if (player == null) {
             ctx.closeSession(1008, "Login required");
@@ -6195,18 +6157,18 @@ public final class OnlineSessionServer {
         }
         ctx.session.setIdleTimeout(Duration.ofMinutes(10));
         Set<String> connected = new LinkedHashSet<>();
-        clients.values().stream().filter(cl -> cl.dmActorId == null).forEach(cl -> connected.add(cl.playerId));
+        session.channels.clients.values().stream().filter(cl -> cl.dmActorId == null).forEach(cl -> connected.add(cl.playerId));
         if (grant == null && !connected.contains(playerId) && connected.size() >= config.maxPlayers()) {
             ctx.closeSession(1008, "Session is full");
             return;
         }
-        Client client = new Client(ctx, playerId, player.getName());
+        OnlineClient client = new OnlineClient(ctx, playerId, player.getName());
         client.dmActorId = grant == null ? null : grant.actorId();
         client.dmToken = grant == null ? null : ctx.queryParam("dm-sheet");
         client.fullSheets = "1".equals(ctx.queryParam("sheet-sync"));
         if (grant == null) loginClaims.put(playerId, new LoginClaim(token, Long.MAX_VALUE));
         synchronized (this) {
-            clients.put(ctx.sessionId(), client);
+            session.channels.clients.put(ctx.sessionId(), client);
             ObjectNode hello = MAPPER.createObjectNode();
             hello.put("type", "hello").put("protocol", OnlineProtocol.VERSION);
             hello.put("playerId", playerId).put("playerName", player.getName());
@@ -6216,7 +6178,7 @@ public final class OnlineSessionServer {
             hello.put("sessionName", config.sessionName());
             hello.put("campaignName", c.getName());
             hello.put("paused", paused);
-            hello.put("sessionId", sessionId);
+            hello.put("sessionId", session.channels.sessionId);
             hello.put("campaignId", c.getId()).put("drawingTools", host.supportsDrawing()).put("measurementTools", true);
             hello.put("tokenRotation", host.supportsTokenRotation());
             hello.put("tokenConditions", host.supportsTokenConditions());
@@ -6261,48 +6223,48 @@ public final class OnlineSessionServer {
             hello.put("sheetPatches", true);
             hello.put("sheetActionRebase", true);
             hello.put("handouts", true);
-            sendTo(ctx, hello.toString());
-            sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
+            session.channels.sendTo(ctx, hello.toString());
+            session.channels.sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
             sendHandouts(handouts(), client);
             if (audioJson != null) {
-                sendTo(ctx, audioJson);
+                session.channels.sendTo(ctx, audioJson);
             }
             if (channelOf(client) != null) {
-                sendTo(ctx, snapshotJson(client));
+                session.channels.sendTo(ctx, snapshotJson(client));
             }
-            sendTo(ctx, measurementsJson(channelOf(client)));
+            session.channels.sendTo(ctx, measurementsJson(channelOf(client)));
         }
         host.rosterChanged();
         publishRoster();
     }
 
     private void onMessage(WsContext ctx, String text) throws IOException {
-        DmChatClient dmChat = dmChatClients.get(ctx.sessionId());
+        ClientChannels.DmChatClient dmChat = session.channels.dmChatClients.get(ctx.sessionId());
         if (dmChat != null) {
             onDmChatMessage(dmChat, text);
             return;
         }
-        Client client = clients.get(ctx.sessionId());
+        OnlineClient client = session.channels.clients.get(ctx.sessionId());
         if (client == null) {
             return;
         }
         if (text.length() > config.maxMessageBytes()) {
-            sendTo(ctx, error("Message too large"));
+            session.channels.sendTo(ctx, session.channels.error("Message too large"));
             return;
         }
         JsonNode msg = MAPPER.readTree(text);
         if (client.dmActorId == null && List.of("roll", "chat").contains(msg.path("type").asText())
                 && msg.hasNonNull("actorId")) {
-            Campaign.Actor actor = campaign == null ? null : campaign.actor(msg.path("actorId").asText());
+            Campaign.Actor actor = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
             if (actor != null && actor.isDisabled()) {
-                sendTo(ctx, error("This actor is disabled."));
+                session.channels.sendTo(ctx, session.channels.error("This actor is disabled."));
                 return;
             }
         }
         if (client.dmActorId != null) {
             if (!dmSheetGrants.containsKey(client.dmToken)
-                    || campaign.actor(client.dmActorId) == null
-                    || !client.playerId.equals(campaign.actor(client.dmActorId).getOwnerId())) {
+                    || campaign().actor(client.dmActorId) == null
+                    || !client.playerId.equals(campaign().actor(client.dmActorId).getOwnerId())) {
                 ctx.closeSession(1008, "The DM sheet session has expired.");
                 return;
             }
@@ -6310,7 +6272,7 @@ public final class OnlineSessionServer {
             boolean infrastructure = List.of("clockSync", "pong", "resync").contains(type);
             boolean sheetAction = List.of("roll", "chat").contains(type) && client.dmActorId.equals(msg.path("actorId").asText());
             if (!infrastructure && !sheetAction) {
-                sendTo(ctx, error("This DM sheet can only control its own character."));
+                session.channels.sendTo(ctx, session.channels.error("This DM sheet can only control its own character."));
                 return;
             }
         }
@@ -6321,30 +6283,30 @@ public final class OnlineSessionServer {
                 out.set("id", msg.path("id"));
                 out.set("clientSent", msg.path("clientSent"));
                 out.put("serverTime", System.currentTimeMillis());
-                sendTo(ctx, out.toString());
+                session.channels.sendTo(ctx, out.toString());
             }
             case "pong" -> onPong(client, msg.path("id").asLong(0));
             case "command" -> onCommand(client, msg);
             case "measurement" -> onMeasurement(client, msg);
             case "chat" -> onChat(client, msg);
             case "chatActions" -> onChatActions(client, msg);
-            case "chatIdentity" -> sendTo(ctx, error("Chat names are chosen automatically from your first enabled actor."));
+            case "chatIdentity" -> session.channels.sendTo(ctx, session.channels.error("Chat names are chosen automatically from your first enabled actor."));
             case "roll" -> onRoll(client, msg);
             case "fogExplored" -> onFogExplored(client, msg);
             case "resync" -> onResync(client, msg.path("lastSeq").asLong(0));
-            default -> sendTo(ctx, error("Unknown message"));
+            default -> session.channels.sendTo(ctx, session.channels.error("Unknown message"));
         }
     }
 
-    private synchronized void onChatActions(Client client, JsonNode msg) throws IOException {
-        if (clients.get(client.ctx.sessionId()) != client) return;
+    private synchronized void onChatActions(OnlineClient client, JsonNode msg) throws IOException {
+        if (session.channels.clients.get(client.ctx.sessionId()) != client) return;
         try {
             if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
                     || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
                 throw new IllegalArgumentException("Invalid chat message reference.");
             ArrayNode actions = ChatActionReports.validate(msg.path("actions"));
             long id = msg.path("id").asLong(), ts = msg.path("ts").asLong();
-            JsonNode entry = store.historyEntry(campaign.getId(), id, ts);
+            JsonNode entry = store.historyEntry(campaign().getId(), id, ts);
             // Delayed reports for deleted messages are harmless; they must never resurrect the card.
             if (entry == null) return;
             String to = entry.path("toId").asText("");
@@ -6355,11 +6317,11 @@ public final class OnlineSessionServer {
             chatActions.update(client.ctx.sessionId(), client.playerId, client.playerName,
                     new ChatActionReports.Ref(id, ts), actions).forEach(this::toDm);
         } catch (IllegalArgumentException e) {
-            sendTo(client.ctx, error(e.getMessage()));
+            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
         }
     }
 
-    private void onCommand(Client client, JsonNode msg) {
+    private void onCommand(OnlineClient client, JsonNode msg) {
         String cmdId = msg.path("cmdId").asText("");
         if ("mapPing".equals(msg.path("kind").asText())) {
             double x = msg.path("x").asDouble(Double.NaN);
@@ -6368,15 +6330,15 @@ public final class OnlineSessionServer {
                     || !Double.isFinite(x) || !Double.isFinite(y)
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
+                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
                 return;
             }
             host.mapPing(client.playerId, msg.path("mapId").asText(), msg.path("levelId").asText(), x, y)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
+                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6393,17 +6355,17 @@ public final class OnlineSessionServer {
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()
                     || !msg.path("enabled").isBoolean()) {
-                sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
+                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
                 return;
             }
             host.setTokenCondition(client.playerId, tokenId, msg.path("mapId").asText(),
                     msg.path("levelId").asText(), type, name, conditionId, iconId, enabled)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            sendTo(client.ctx, reject(cmdId,
+                            session.channels.sendTo(client.ctx, reject(cmdId,
                                     error != null || result == null ? "Condition update failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
+                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
                                     .put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
@@ -6414,15 +6376,15 @@ public final class OnlineSessionServer {
                     || !msg.path("id").isTextual() || msg.path("id").asText().isBlank()
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
+                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
                 return;
             }
             host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(), msg.path("levelId").asText())
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
+                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -6433,35 +6395,35 @@ public final class OnlineSessionServer {
             if (paused || !host.supportsTokenRotation() || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
                     || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
                     || msg.path("levelId").asText("").isEmpty()) {
-                sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
+                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
                 return;
             }
             host.rotateToken(client.playerId, tokenId, msg.path("mapId").asText(), msg.path("levelId").asText(), rotation)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
+                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
                         } else {
-                            sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
         }
         if ("drawing".equals(msg.path("kind").asText())) {
             if (paused) {
-                sendTo(client.ctx, reject(cmdId, "paused", null));
+                session.channels.sendTo(client.ctx, reject(cmdId, "paused", null));
                 return;
             }
             host.editDrawing(client.playerId, msg).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                 if (error != null || result == null || !result.ok()) {
-                    sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
+                    session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
                 } else {
-                    sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                    session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                 }
             });
             return;
         }
         if (!"moveToken".equals(msg.path("kind").asText())) {
-            sendTo(client.ctx, reject(cmdId, "unknown command", null));
+            session.channels.sendTo(client.ctx, reject(cmdId, "unknown command", null));
             return;
         }
         String tokenId = msg.path("tokenId").asText("");
@@ -6469,33 +6431,33 @@ public final class OnlineSessionServer {
         double y = msg.path("y").asDouble(Double.NaN);
         String moveMapKey = lockedChannelKey(client);
         if (paused) {
-            sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
+            session.channels.sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
             return;
         }
         if (tokenId.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
-            sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
+            session.channels.sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
             return;
         }
         if (moveMapKey == null || msg.has("mapKey") && (!msg.path("mapKey").isTextual()
                 || !Objects.equals(moveMapKey, msg.path("mapKey").asText()))) {
-            sendTo(client.ctx, reject(cmdId, "Map changed", null));
+            session.channels.sendTo(client.ctx, reject(cmdId, "Map changed", null));
             return;
         }
         host.moveToken(client.playerId, tokenId, x, y, moveMapKey).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
             if (error != null || result == null) {
-                sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
+                session.channels.sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
             } else if (result.ok()) {
                 ObjectNode ack = MAPPER.createObjectNode();
                 ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq(client));
-                sendTo(client.ctx, ack.toString());
+                session.channels.sendTo(client.ctx, ack.toString());
                 relayTokenMove(client, tokenId, x, y, moveMapKey);
             } else {
-                sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
+                session.channels.sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
             }
         });
     }
 
-    private synchronized String lockedChannelKey(Client client) {
+    private synchronized String lockedChannelKey(OnlineClient client) {
         return channelKey(client);
     }
 
@@ -6504,7 +6466,7 @@ public final class OnlineSessionServer {
      * next published delta. Only tokens in the published player state are relayed, so hidden tokens never leak; the
      * authoritative position still arrives with the next delta.
      */
-    private synchronized void relayTokenMove(Client sender, String tokenId, double x, double y, String moveMapKey) {
+    private synchronized void relayTokenMove(OnlineClient sender, String tokenId, double x, double y, String moveMapKey) {
         MapChannel channel = moveMapKey == null ? null : channels.get(moveMapKey);
         if (channel == null) {
             return;
@@ -6521,9 +6483,9 @@ public final class OnlineSessionServer {
         }
         String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", channel.key)
                 .put("id", tokenId).put("x", x).put("y", y).toString();
-        for (Client other : clients.values()) {
+        for (OnlineClient other : session.channels.clients.values()) {
             if (other != sender && channel.key.equals(channelKey(other))) {
-                sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
+                session.channels.sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
             }
         }
     }
@@ -6564,7 +6526,7 @@ public final class OnlineSessionServer {
     }
 
     private Campaign.Actor chatActor(String playerId) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null || playerId == null || c.player(playerId) == null) return null;
         return c.getActors().stream()
                 .filter(actor -> playerId.equals(actor.getOwnerId()) && !actor.isDisabled()
@@ -6580,14 +6542,14 @@ public final class OnlineSessionServer {
     private void putChatArtwork(ObjectNode message, String playerId) {
         Campaign.Actor actor = chatActor(playerId);
         if (actor == null || actor.getArtwork() == null) return;
-        String url = assets.artworkUrl(campaign.getId(), actor.getArtwork());
+        String url = assets.artworkUrl(campaign().getId(), actor.getArtwork());
         if (url != null) message.put("fromArtwork", url);
     }
 
     private void registerChatArtwork(JsonNode message) {
         String url = message.path("fromArtwork").asText("");
         if (url.startsWith("/a/") && url.endsWith(".img"))
-            assets.artworkUrl(campaign.getId(), url.substring(3, url.length() - 4));
+            assets.artworkUrl(campaign().getId(), url.substring(3, url.length() - 4));
     }
 
     private String chatName(String playerId, String accountName) {
@@ -6595,7 +6557,7 @@ public final class OnlineSessionServer {
         return identity.isEmpty() ? accountName : identity;
     }
 
-    private void onChat(Client client, JsonNode msg) {
+    private void onChat(OnlineClient client, JsonNode msg) {
         String text = clip(msg.path("text").asText(""));
         if (text.isBlank()) {
             return;
@@ -6653,7 +6615,7 @@ public final class OnlineSessionServer {
             }
             deliver(out, to);
         } catch (IllegalArgumentException e) {
-            sendTo(client.ctx, error(e.getMessage()));
+            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
         }
     }
 
@@ -6662,11 +6624,11 @@ public final class OnlineSessionServer {
         if (to.isEmpty()) {
             return msg.path("whisper").asBoolean(false) ? "dm" : null;
         }
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (!"dm".equals(to) && (c == null || c.player(to) == null)) {
             throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
         }
-        if (!"dm".equals(to) && clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
+        if (!"dm".equals(to) && session.channels.clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
         }
         return to;
@@ -6675,16 +6637,16 @@ public final class OnlineSessionServer {
     private void putRecipient(ObjectNode out, String to) {
         if (to == null || to.isEmpty()) return;
         out.put("toId", to);
-        Campaign c = campaign;
+        Campaign c = campaign();
         Campaign.Player player = c == null ? null : c.player(to);
         if ("dm".equals(to)) out.put("to", "Gamemaster");
         else if (player != null) out.put("to", chatName(to, player.getName()));
     }
 
-    private synchronized void onRoll(Client client, JsonNode msg) {
+    private synchronized void onRoll(OnlineClient client, JsonNode msg) {
         String invisibilityRef = invisibilityRollRef(client, msg);
         if (invisibilityRef != null && invisibilityRolls.containsKey(invisibilityRef)) {
-            sendTo(client.ctx, invisibilityRolls.get(invisibilityRef).toString());
+            session.channels.sendTo(client.ctx, invisibilityRolls.get(invisibilityRef).toString());
             return;
         }
         DiceRoller.Result result;
@@ -6700,7 +6662,7 @@ public final class OnlineSessionServer {
             // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
             if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
             rollSource = rollSource(msg);
-            Campaign.Actor roller = campaign == null ? null : campaign.actor(msg.path("actorId").asText());
+            Campaign.Actor roller = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
             if (roller != null && client.playerId.equals(roller.getOwnerId())) {
                 ObjectNode rollerSheet = null;
                 for (String tag : msg.path("source").asText("").split(",")) {
@@ -6717,7 +6679,7 @@ public final class OnlineSessionServer {
                         } catch (IOException e) { throw new IllegalArgumentException("Could not verify the selected effect.", e); }
                         for (JsonNode effect : rollerSheet.path("effects")) {
                             String prefix = "option:effect:" + effect.path("id").asText() + ":";
-                            Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
+                            Campaign.Actor source = campaign().actor(effect.path("sourceActorId").asText());
                             // A v2 DM effect's options commit after the send ; a leftover version-1 one fails visibly.
                             if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
                                 throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
@@ -6737,7 +6699,7 @@ public final class OnlineSessionServer {
             doublingEntry = resolved.doublingEntry();
             comboEntry = resolved.comboEntry();
         } catch (IllegalArgumentException e) {
-            sendTo(client.ctx, error(e.getMessage()));
+            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
             return;
         }
         ObjectNode out = MAPPER.createObjectNode();
@@ -7105,7 +7067,7 @@ public final class OnlineSessionServer {
         return label;
     }
 
-    private void completeRoll(Client client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {
+    private void completeRoll(OnlineClient client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {
         String invisibilityRef = invisibilityRollRef(client, msg);
         String label = msg.path("label").asText("").strip();
         if (!label.isEmpty()) {
@@ -7129,13 +7091,13 @@ public final class OnlineSessionServer {
         }
         try {
             // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2, G2b).
-            Campaign.Actor roller = campaign == null ? null : campaign.actor(out.path("actorId").asText(""));
+            Campaign.Actor roller = campaign() == null ? null : campaign().actor(out.path("actorId").asText(""));
             String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
-                    : store.loadSheet(campaign.getId(), roller.getId());
-            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign), campaign.getFear()));
+                    : store.loadSheet(campaign().getId(), roller.getId());
+            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign()), campaign().getFear()));
         } catch (IOException | IllegalArgumentException e) {
             // An unreadable catalog file fails hydration with IllegalArgumentException; the roll is not posted.
-            sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
+            session.channels.sendTo(client.ctx, session.channels.error("Could not read the character sheet for this roll: " + e.getMessage()));
             return;
         }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
@@ -7145,7 +7107,7 @@ public final class OnlineSessionServer {
             deliver(out, to, !persisted);
         } catch (IOException | IllegalArgumentException e) {
             sessionRolls.remove(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
-            sendTo(client.ctx, error("Could not apply the automatic feature: " + e.getMessage()));
+            session.channels.sendTo(client.ctx, session.channels.error("Could not apply the automatic feature: " + e.getMessage()));
         }
     }
 
@@ -7156,8 +7118,8 @@ public final class OnlineSessionServer {
      * Spellcast success steps and effect ends) are not run; a roll that names a leftover version-1 source fails visibly
      * ({@link #requireCurrentTags}).
      */
-    private synchronized boolean applyAutomaticFeatureTriggers(Client client, ObjectNode roll) throws IOException {
-        Campaign.Actor actor = campaign.actor(roll.path("actorId").asText());
+    private synchronized boolean applyAutomaticFeatureTriggers(OnlineClient client, ObjectNode roll) throws IOException {
+        Campaign.Actor actor = campaign().actor(roll.path("actorId").asText());
         if (actor == null || !client.playerId.equals(actor.getOwnerId())) return false;
         ObjectNode sheet = storedSheet(actor.getId());
         List<String> tags = List.of(roll.path("source").asText("").split(","));
@@ -7167,7 +7129,7 @@ public final class OnlineSessionServer {
         // The v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll (on a damage or plain
         // roll, damage.dealt ends an effect once the damage roll was sent). The roll is not in chat yet; nothing waits on a host
         // round trip.
-        HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign);
+        HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign());
         changed |= lifecycle.changed();
         if (!lifecycle.lines().isEmpty()) {
             roll.putObject("featureRoll").put("name", "Card automation").put("result", roll.path("total").asInt())
@@ -7241,7 +7203,7 @@ public final class OnlineSessionServer {
 
     /** The sheet's passive fold (v2 passive operations of its runnable sources), for host reads of converted weapon fields. */
     private PassiveStatFold weaponFold(JsonNode sheet) {
-        return CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+        return CharacterSheetRules.lifecycleFold(sheet, campaign().getFear(), CharacterSheetRules.disabledActors(campaign()));
     }
 
     /**
@@ -7304,11 +7266,11 @@ public final class OnlineSessionServer {
         return true;
     }
 
-    private String invisibilityRollRef(Client client, JsonNode request) {
+    private String invisibilityRollRef(OnlineClient client, JsonNode request) {
         if (!request.path("source").asText().contains("option:effect:")) return null;
         String ref = request.path("ref").asText();
         if (ref.isBlank() || ref.length() > 80) return null;
-        return sessionId + ":" + client.playerId + ":" + request.path("actorId").asText() + ":" + ref;
+        return session.channels.sessionId + ":" + client.playerId + ":" + request.path("actorId").asText() + ":" + ref;
     }
 
     private JsonNode catalogDomainCard(String name) throws IOException {
@@ -7353,18 +7315,18 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void deliver(ObjectNode message, String toId, boolean persist) {
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c != null && persist) {
             store.appendHistory(c.getId(), message);
         }
         String json = playerView(message).toString();
         String fromId = message.path("fromId").asText();
         if (toId == null || toId.isEmpty()) {
-            broadcast(json);
+            session.channels.broadcast(json);
         } else {
-            for (Client client : clients.values()) {
+            for (OnlineClient client : session.channels.clients.values()) {
                 if (client.playerId.equals(toId) || client.playerId.equals(fromId)) {
-                    sendTo(client.ctx, json);
+                    session.channels.sendTo(client.ctx, json);
                 }
             }
         }
@@ -7381,9 +7343,9 @@ public final class OnlineSessionServer {
      */
     private void toDm(JsonNode message) {
         host.dmMessage(message);
-        if (dmChatClients.isEmpty()) return;
+        if (session.channels.dmChatClients.isEmpty()) return;
         if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
-        sendToDmChat(message.toString());
+        session.channels.sendToDmChat(message.toString());
     }
 
     private static boolean dmMaySee(JsonNode entry) {
@@ -7391,30 +7353,26 @@ public final class OnlineSessionServer {
         return to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText());
     }
 
-    private void sendToDmChat(String json) {
-        for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), json);
-    }
-
     private void onDmChatConnect(WsConnectContext ctx) {
         String address = ctx.session.getRemoteAddress() instanceof InetSocketAddress remote
                 ? remote.getAddress().getHostAddress() : "";
         String token = ctx.queryParam("dm-chat");
-        Campaign c = campaign;
+        Campaign c = campaign();
         if (c == null || !dmChatAuthorized(address, token)) {
             ctx.closeSession(1008, "DM chat access denied");
             return;
         }
         ctx.session.setIdleTimeout(Duration.ofMinutes(10));
-        dmChatClients.put(ctx.sessionId(), new DmChatClient(ctx, token));
+        session.channels.dmChatClients.put(ctx.sessionId(), new ClientChannels.DmChatClient(ctx, token));
         ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
-        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", sessionId).put("sessionName", config.sessionName());
+        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", session.channels.sessionId).put("sessionName", config.sessionName());
         hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
         hello.put("historyLimit", DM_CHAT_HISTORY);
-        sendTo(ctx, hello.toString());
+        session.channels.sendTo(ctx, hello.toString());
         ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
         roster.set("players", MAPPER.valueToTree(roster()));
-        sendTo(ctx, roster.toString());
-        sendTo(ctx, dmChatHistoryJson());
+        session.channels.sendTo(ctx, roster.toString());
+        session.channels.sendTo(ctx, dmChatHistoryJson());
     }
 
     /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
@@ -7428,16 +7386,16 @@ public final class OnlineSessionServer {
         return out.toString();
     }
 
-    private void onDmChatMessage(DmChatClient chat, String text) throws IOException {
+    private void onDmChatMessage(ClientChannels.DmChatClient chat, String text) throws IOException {
         String current = dmChatToken;
         if (current == null || !MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
                 chat.token().getBytes(StandardCharsets.UTF_8))) {
-            dmChatClients.remove(chat.ctx().sessionId());
-            closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
+            session.channels.dmChatClients.remove(chat.ctx().sessionId());
+            session.channels.closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
             return;
         }
         if (text.length() > config.maxMessageBytes()) {
-            sendTo(chat.ctx(), error("Message too large"));
+            session.channels.sendTo(chat.ctx(), session.channels.error("Message too large"));
             return;
         }
         JsonNode msg = MAPPER.readTree(text);
@@ -7449,7 +7407,7 @@ public final class OnlineSessionServer {
                 out.set("id", msg.path("id"));
                 out.set("clientSent", msg.path("clientSent"));
                 out.put("serverTime", System.currentTimeMillis());
-                sendTo(chat.ctx(), out.toString());
+                session.channels.sendTo(chat.ctx(), out.toString());
             }
             case "pong" -> { }
             case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
@@ -7465,9 +7423,9 @@ public final class OnlineSessionServer {
                     result.set("reqId", reqId);
                 result.put("command", type).put("ok", failure == null);
                 if (failure != null) result.put("error", failure);
-                sendTo(chat.ctx(), result.toString());
+                session.channels.sendTo(chat.ctx(), result.toString());
             }
-            default -> sendTo(chat.ctx(), error("The DM chat page cannot send this message."));
+            default -> session.channels.sendTo(chat.ctx(), session.channels.error("The DM chat page cannot send this message."));
         }
     }
 
@@ -7475,7 +7433,7 @@ public final class OnlineSessionServer {
 
     /** Runs a DM chat page command through the same DM methods as the native chat; returns an error message or {@code null}. */
     private String dmChatCommand(String type, JsonNode msg) {
-        if (campaign == null) return "No online session is running.";
+        if (campaign() == null) return "No online session is running.";
         return switch (type) {
             case "dmChat" -> {
                 String text = dmChatText(msg, "text");
@@ -7525,11 +7483,11 @@ public final class OnlineSessionServer {
     private String dmChatRecipient(JsonNode msg) {
         JsonNode raw = msg.get("toId");
         if (raw == null || raw.isNull() || raw.isTextual() && raw.asText().isEmpty()) return null;
-        Campaign c = campaign;
+        Campaign c = campaign();
         String to = raw.isTextual() ? raw.asText() : "";
         if (to.isEmpty() || "dm".equals(to) || c == null || c.player(to) == null)
             throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
-        if (clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
+        if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
             throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
         return to;
     }
@@ -7541,7 +7499,7 @@ public final class OnlineSessionServer {
      * @return an error message, or {@code null} when the emote was posted
      */
     public String dmEmote(String action, String toPlayerId) {
-        if (campaign == null) return "No online session is running.";
+        if (campaign() == null) return "No online session is running.";
         String clipped = action == null ? "" : clip(action);
         if (clipped.isBlank()) return "Use /em followed by an action.";
         String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
@@ -7556,8 +7514,8 @@ public final class OnlineSessionServer {
         return trimmed.length() > MAX_CHAT_CHARS ? trimmed.substring(0, MAX_CHAT_CHARS) : trimmed;
     }
 
-    private void onFogExplored(Client client, JsonNode msg) {
-        Campaign c = campaign;
+    private void onFogExplored(OnlineClient client, JsonNode msg) {
+        Campaign c = campaign();
         String mapId = msg.path("mapId").asText("");
         String levelId = msg.path("levelId").asText("");
         if (c == null || !CampaignStore.safeId(mapId) || !CampaignStore.safeId(levelId)) {
@@ -7575,7 +7533,7 @@ public final class OnlineSessionServer {
         }
     }
 
-    private synchronized void onResync(Client client, long lastSeq) {
+    private synchronized void onResync(OnlineClient client, long lastSeq) {
         MapChannel channel = channelOf(client);
         if (channel == null) {
             return;
@@ -7588,7 +7546,7 @@ public final class OnlineSessionServer {
         boolean contiguous = lastSeq > 0 && lastSeq < seq && !channel.logSeqs.isEmpty()
                 && channel.logSeqs.peekFirst()[0] <= first;
         if (!contiguous) {
-            sendTo(client.ctx, snapshotJson(client));
+            session.channels.sendTo(client.ctx, snapshotJson(client));
             return;
         }
         Iterator<long[]> s = channel.logSeqs.iterator();
@@ -7597,82 +7555,16 @@ public final class OnlineSessionServer {
             long n = s.next()[0];
             String json = j.next();
             if (n >= first) {
-                sendTo(client.ctx, json);
+                session.channels.sendTo(client.ctx, json);
             }
         }
     }
 
     // ---- helpers ----
 
-    private String error(String message) {
-        return MAPPER.createObjectNode().put("type", "error").put("message", message).toString();
-    }
-
-    private void broadcast(String json) {
-        for (Client client : clients.values()) {
-            sendTo(client.ctx, json);
-        }
-    }
-
-    private void sendTo(WsContext ctx, String json) {
-        OnlineOutbox outbox = outbox(ctx);
-        if (outbox == null) {
-            try {
-                ctx.send(json);
-            } catch (Exception e) {
-                // The connection is closing; its own close handler cleans up.
-                LOG.log(Level.FINE, "Could not send to a closing connection", e);
-            }
-            return;
-        }
-        outbox.send(json);
-    }
-
-    private void sendLatestTo(WsContext ctx, String key, String json) {
-        OnlineOutbox outbox = outbox(ctx);
-        if (outbox == null) {
-            sendTo(ctx, json);
-            return;
-        }
-        outbox.sendLatest(key, json);
-    }
-
-    /** Closes after everything already queued for this connection has been written. */
-    private void closeAfterFlush(WsContext ctx, int code, String reason) {
-        OnlineOutbox outbox = outbox(ctx);
-        if (outbox == null) {
-            ctx.closeSession(code, reason);
-            return;
-        }
-        outbox.close(code, reason);
-    }
-
-    /** Null while the server is not running; sends then fall back to direct writes. */
-    private OnlineOutbox outbox(WsContext ctx) {
-        ExecutorService executor = sendExecutor;
-        if (executor == null || !ctx.session.isOpen()) return null;
-        String id = ctx.sessionId();
-        return outboxes.computeIfAbsent(id, key -> new OnlineOutbox(new OnlineOutbox.Sink() {
-            @Override
-            public void send(String message) {
-                ctx.send(message);
-            }
-
-            @Override
-            public void close(int code, String reason) {
-                try {
-                    ctx.closeSession(code, reason);
-                } catch (RuntimeException e) {
-                    // Already closed.
-                    LOG.log(Level.FINE, "Could not close a connection", e);
-                }
-            }
-        }, executor, OUTBOX_MAX_MESSAGES, OUTBOX_MAX_BYTES, () -> resyncSnapshot(id)));
-    }
-
-    private String resyncSnapshot(String sessionId) {
+    String resyncSnapshot(String sessionId) {
         synchronized (this) {
-            Client client = clients.get(sessionId);
+            OnlineClient client = session.channels.clients.get(sessionId);
             return client == null || channelOf(client) == null ? null : snapshotJson(client);
         }
     }
