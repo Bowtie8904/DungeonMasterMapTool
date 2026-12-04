@@ -1,11 +1,12 @@
-// Every maintained entry loads into the editor, is drawn on every screen with every
+// Every test catalog entry (the test-step-zoo entries hold every step type) loads into the editor, is drawn on every screen with every
 // step open, in the normal and the expert view, and saves back unchanged: deep-equal, with the same key order.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import { automationTab } from './automation-tab';
 import { basicsTab } from './basics-tab';
+import { STEPS } from './descriptors';
 import { EntryModel, automationSources, getAt } from './model';
-import { catalogFiles } from '../test-support/entry-catalog';
+import { testCatalogFiles } from '../test-support/test-catalogs';
 
 /** Every step pointer of an automation (to draw every step open). */
 function stepPointers(value: unknown, at: string, found: Set<string>): Set<string> {
@@ -24,9 +25,8 @@ describe('entry editor round trip', () => {
   beforeAll(() => { installFakeDom(); });
   afterAll(() => { vi.unstubAllGlobals(); });
 
-  it('loads, draws and saves every maintained entry unchanged', () => {
-    const files = catalogFiles();
-    expect(files.length).toBeGreaterThan(1000);
+  it('loads, draws and saves every test catalog entry unchanged', () => {
+    const files = testCatalogFiles();
     const changed: string[] = [];
     let cards = 0;
     let openSteps = 0;
@@ -50,7 +50,7 @@ describe('entry editor round trip', () => {
     }
     expect(changed).toEqual([]);
     // Every behaviour and every step was really drawn, with its settings open.
-    expect(cards).toBeGreaterThan(2000);
-    expect(openSteps).toBeGreaterThan(4000);
+    expect(cards).toBeGreaterThan(Object.keys(STEPS).length);
+    expect(openSteps).toBeGreaterThan(cards);
   }, 300_000);
 });

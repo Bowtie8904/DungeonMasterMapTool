@@ -1,4 +1,4 @@
-// "Save as new…" on a copy of a real maintained entry, in every category, against a host that behaves like the host's create
+// "Save as new…" on a copy of a test catalog entry, in every category, against a host that behaves like the host's create
 // endpoint (name required and unique ignoring case, id from the name with `-2` on a clash, the validator on the result): the name
 // must be refused while it is taken, the new entry must get its own id and validate, and the original must stay untouched.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,12 +8,12 @@ import { validateEntry } from './checks';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp } from './host-api';
 import { EntryModel } from './model';
-import { catalogFiles } from '../test-support/entry-catalog';
+import { testCatalogFiles as catalogFiles } from '../test-support/test-catalogs';
 
 /** CatalogFiles.idFromName. */
 const idFromName = (name: string) => name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 100);
 
-describe('Save as new on a copy of a maintained entry', () => {
+describe('Save as new on a copy of a catalog entry', () => {
   let dom: FakeDom;
   beforeEach(() => { dom = installFakeDom(); });
   afterEach(() => { vi.unstubAllGlobals(); });

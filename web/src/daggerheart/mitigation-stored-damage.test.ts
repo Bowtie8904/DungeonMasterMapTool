@@ -1,22 +1,24 @@
 // The remaining mitigation options of automation sources: stored rolls, stored halved damage (which adds to the stored value of
 // the effect already held) and the counterfactual end (an effect that ends when the option kept every HP unmarked). The option
-// fields (FIXTURES.fields) and the catalog sources that use them (Sparkleweave, Claws of Yifang, Shield Aura's effect) are resolved
-// through their `damage.before` rules over randomized damage, sheets, held effects, dice and selections, several hits in a row, and
-// the applied effect instance must be a runnable automation source (its rules read its typed saved bindings). The arithmetic, dice,
-// blockers, costs, the stored, kept and ended effects, the stored values and the report are pinned as a digest of that trace or as
-// literals. The host half is MitigationRulesTest and the validation and evaluation conformance fixtures.
+// fields (FIXTURES.fields), frozen sources that use them (FIXTURES.sparkleweave, FIXTURES.claws) and the effect of the test card
+// test-armor-aura-card are resolved through their `damage.before` rules over randomized damage, sheets, held effects, dice and
+// selections, several hits in a row, and the applied effect instance must be a runnable automation source (its rules read its typed
+// saved bindings). The arithmetic, dice, blockers, costs, the stored, kept and ended effects, the stored values and the report are
+// pinned as a digest of that trace (with the test texts) or as literals. The host half is MitigationRulesTest and the validation and
+// evaluation conformance fixtures.
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { readFileSync } from 'node:fs';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import type { Automation, Category, Effect } from '../automation/schema';
-import { rollOptionViews } from './automation/surfaces';
+import { costText, rollOptionViews } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';
 import { derivedStats, syncResources } from './engine';
 import { sheetRollEvent } from './sheet-roll-event';
+import { sharedText } from './text-catalog';
 
 import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-stored-damage.json';
 
@@ -140,7 +142,6 @@ function resolve(name: string, v2: unknown, category: Category, seed: number, ru
 }
 
 type Holder = { id?: string; name: string; automation?: Automation; features?: Holder[] };
-const entryOf = (text: string, id: string): Holder => (JSON.parse(text).entries as Holder[]).find(entry => entry.id === id)!;
 
 /** Every object of `value` (depth first) that `test` accepts. */
 function walk<T>(value: unknown, test: (item: Record<string, unknown>) => boolean, out: T[] = []): T[] {
@@ -172,41 +173,36 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
   it('resolves every option field over randomized damage, sheets, held effects and dice', () => {
     const { applied, digest } = resolve('Ward', FIELDS, 'classes', 1, 120, HELD);
     expect(applied).toBeGreaterThan(150);
-    expect(digest).toBe('1bf54515ecf7963e0eadec201f85f1286c7ce1e9');
+    expect(digest).toBe('db3f9d93639a9ab5484346fb56f783520706ca81');
   }, 120_000);
 
   it('resolves Sparkleweave and Claws of Yifang', () => {
-    for (const [category, id, seed, source, expected] of [['armor', 'sparkleweave', 11, FIXTURES.sparkleweave, 'af8f52529fefa78b11ebd7bb0f7ab5a840db3db9'],
-      ['weapons', 'claws-of-yifang', 12, FIXTURES.claws, '9951d3254492e8542dd1fd24fcf10e0f95b8aa79']] as const) {
+    for (const [category, id, seed, source, expected] of [['armor', 'sparkleweave', 11, FIXTURES.sparkleweave, '665d474f908115ee698eaedb09950ef160b14488'],
+      ['weapons', 'claws-of-yifang', 12, FIXTURES.claws, 'fd339b80896140af41daa9c0110fba9b5633195b']] as const) {
       const { applied, digest } = resolve(source.name, source.automation, category, seed, 40, []);
       expect(applied, id).toBeGreaterThan(40);
       expect(digest, id).toBe(expected);
     }
   }, 120_000);
 
-  it('ships Sparkleweave, Claws of Yifang and Shield Aura as v2', () => {
-    for (const [category, id] of [['armor', 'sparkleweave'], ['weapons', 'claws-of-yifang'], ['domain-cards', 'shield-aura']] as const) {
-      const automation = entryOf(liveCatalogText(category), id).automation!;
-      expect(Object.hasOwn(automation, 'rules'), id).toBe(true);
-      expect(JSON.stringify(automation)).not.toContain('"mitigation"');
-    }
-  });
-
-  it('resolves Shield Aura\'s held effect, several hits in a row', () => {
-    const v2 = walk<Effect>(entryOf(liveCatalogText('domain-cards'), 'shield-aura'), item => item.key === 'Shield Aura' && typeof item.stacking === 'string')[0];
+  it('resolves a held armor-severity effect that ends when it kept every HP unmarked, several hits in a row', () => {
+    // test-armor-aura-card: the target reduces the severity by one more threshold when marking an Armor Slot; the effect ends when
+    // that reduction prevented all HP marking.
+    const card = testEntry<Holder>('domain-cards', 'test-armor-aura-card');
+    const v2 = walk<Effect>(card, item => typeof item.key === 'string' && typeof item.stacking === 'string')[0];
     const trace: unknown[] = [];
     let applied = 0, ended = 0;
     for (let run = 0; run < 60; run++) {
       const c = baseSheet(random(500 + run));
       c.armorTrack.slots = 6; c.armorTrack.on = 0;
-      c.effects.push(v2Instance(v2, 'Shield Aura', `aura-${run}`));
+      c.effects.push(v2Instance(v2, card.name, `aura-${run}`));
       expect(syncAutomationState(c)).toBeUndefined();
       syncResources(c);
-      applied += hits('Shield Aura', c, 500, run, 4, trace);
+      applied += hits(card.name, c, 500, run, 4, trace);
       if (!c.effects.length) ended++;
     }
     // Some runs end the aura (an Armor Slot keeps every HP unmarked), others keep it.
-    expect({ applied, ended, digest: digest(trace) }).toEqual({ applied: 232, ended: 10, digest: '9be6efd742699133a886e6d0c025121a9dff82b5' });
+    expect({ applied, ended, digest: digest(trace) }).toEqual({ applied: 232, ended: 10, digest: 'b6294d739bc45e064a7a8a337b97bad3d68b058c' });
   }, 120_000);
 
   it('resolves a DM effect with mitigation presets (the host creates it as v2)', () => {
@@ -223,7 +219,7 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
         applied += hits(entry.name, c, 700, run, 3, trace);
       }
     }
-    expect({ applied, digest: digest(trace) }).toEqual({ applied: 138, digest: '32459365a910499b4701c7bd8a9596007edfcd94' });
+    expect({ applied, digest: digest(trace) }).toEqual({ applied: 138, digest: '647f6d28818c826ab74ccab7b7862adf8f83b5d3' });
   }, 120_000);
 
   it('offers the stored value on the next magic damage roll', async () => {
@@ -249,9 +245,11 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
       expect(r.error).toBeNull();
       lines.push(applyDamage(c, r, 'magic', () => 1)!);
     }
+    // The used option and its cost, in the texts in use; the stored line is the fixture's own report text.
+    const paid = `• ${sharedText('damage.used', { text: 'Channeling' })}\n• ${sharedText('damage.paid', { cost: costText([{ pool: { track: 'stress' }, amount: 1 }] as never) })}`;
     expect(lines).toEqual([
-      'DAMAGE TAKEN\nMira Ashvale\n9 magic damage → 5 · Major · 1 HP marked\n• Used Channeling\n• Paid 1 Stress\n• Claws of Yifang: Channeling: stored 4 damage (4 total) for the next damage roll with Claws of Yifang.',
-      'DAMAGE TAKEN\nMira Ashvale\n6 magic damage → 3 · Minor · 0 HP marked\n• Used Channeling\n• Paid 1 Stress\n• Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.']);
+      `DAMAGE TAKEN\nMira Ashvale\n9 magic damage → 5 · ${sharedText('damage.severity.major')} · 1 HP marked\n${paid}\n• Claws of Yifang: Channeling: stored 4 damage (4 total) for the next damage roll with Claws of Yifang.`,
+      `DAMAGE TAKEN\nMira Ashvale\n6 magic damage → 3 · ${sharedText('damage.severity.minor')} · 0 HP marked\n${paid}\n• Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.`]);
     expect(state(c)).toEqual({ hp: 5, stress: 2, hope: 5, armor: 0, resources: {}, effects: [{ name: 'Claws of Yifang: Channeling', kind: 'buff',
       until: 'rest', text: CLAWS_TEXT(7), source: 'Claws of Yifang', stored: 7 }], evasion: 12, major: 4, severe: 8 });
     expect(sheetSources(c).problems).toEqual([]);

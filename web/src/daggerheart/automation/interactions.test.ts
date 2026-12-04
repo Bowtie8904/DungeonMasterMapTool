@@ -8,10 +8,15 @@ import type { Automation } from '../../automation/schema';
 import { withTexts } from '../../test-support/automation-texts';
 import { runAndCommit, type CommitRequest } from './surfaces';
 import { type FakeElement, installFakeDom, openDialog, settle } from '../../test-support/fake-dom';
+import { sharedJoin, sharedText } from '../text-catalog';
+import { trackCountText } from '../texts';
+
+/** The report line of the Rally cost: 1 Hope and `charge` Charge. */
+const spent = (charge: number) => sharedText('report.spent', { cost: [trackCountText('hope', 1), sharedText('cost.part', { amount: charge, resource: 'Charge' })].join(sharedJoin('cost.join')) });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-async function answer(body: FakeElement, title: string, act: (dialog: FakeElement) => void, button = 'Continue'): Promise<void> {
+async function answer(body: FakeElement, title: string, act: (dialog: FakeElement) => void, button = sharedText('dialog.continue')): Promise<void> {
   await settle();
   const dialog = openDialog(body, title);
   if (!dialog) throw new Error(`No open "${title}" dialog`);
@@ -55,7 +60,7 @@ describe('dialog interactions', () => {
     ];
     for (const prompt of prompts) {
       const pending = prompt();
-      await answer(body, 'Rally', () => {}, 'Cancel');
+      await answer(body, 'Rally', () => {}, sharedText('dialog.cancel'));
       expect(await pending).toBe(CANCELLED);
     }
   });
@@ -133,7 +138,7 @@ describe('runtime prompts through dialogs', () => {
     expect(run.result.results).toMatchObject({ boon: ['sure'], amount: 2, targets: [{ actor: 'self' }] });
     expect(run.result.state.sources[source.key].resources).toEqual({ charge: 1 });
     expect(run.result.state.actors.self.tracks.hope.current).toBe(1);
-    expect(run.report).toEqual({ title: 'Banner - Rally', lines: ['spent 1 Hope, 2 Charge', 'Rallied with 2 charge.'] });
+    expect(run.report).toEqual({ title: 'Banner - Rally', lines: [spent(2), 'Rallied with 2 charge.'] });
     expect(c).toEqual(before);
   });
 
@@ -143,7 +148,7 @@ describe('runtime prompts through dialogs', () => {
     const commit = vi.fn(async () => true);
     const outcome = runAndCommit(sheetContext(c, { sources, interactions: dialogInteractions({ title: 'Rally' }) }),
       sources, source, rule, { actor: c.name }, commit);
-    await answer(body, 'Rally', () => {}, 'Cancel');
+    await answer(body, 'Rally', () => {}, sharedText('dialog.cancel'));
     expect(await outcome).toEqual({ status: 'cancelled' });
     expect(commit).not.toHaveBeenCalled();
   });
@@ -158,7 +163,7 @@ describe('runtime prompts through dialogs', () => {
     const notice = openDialog(body, 'Rally')!;
     expect(notice.querySelector('h3')!.text()).toBe('Rally');
     expect(notice.querySelectorAll('p').map(p => p.text())).toEqual([COMMIT_UNAVAILABLE, 'Banner - Rally']);
-    expect(notice.querySelectorAll('li').map(li => li.text())).toEqual(['spent 1 Hope, 1 Charge', 'Rallied with 1 charge.']);
+    expect(notice.querySelectorAll('li').map(li => li.text())).toEqual([spent(1), 'Rallied with 1 charge.']);
     expect(notice.buttons().map(button => button.text())).toEqual(['OK']);
     await notice.buttons('OK')[0].click();
     expect((await outcome).status).toBe('notApplied');

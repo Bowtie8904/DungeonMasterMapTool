@@ -1,0 +1,227 @@
+{
+ "id": "test-formula-patterns-card",
+ "name": "Test Formula Patterns Card",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "Holds a formula of every pattern the entry editor reads in words (conditions and amounts), for the formula pattern tests.",
+ "automation": {
+  "rules": [
+   {
+    "id": "declarations",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-sparks",
+      "label": "Test Sparks",
+      "initial": 0
+     },
+     {
+      "type": "state",
+      "id": "stanceCount",
+      "valueType": "number",
+      "initial": 0
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Formula Patterns",
+    "trigger": {
+     "type": "action"
+    },
+    "condition": {
+     "expr": "true"
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Test trait",
+      "as": "pick",
+      "min": 1,
+      "max": 1,
+      "options": [
+       {
+        "id": "Finesse",
+        "label": "Finesse"
+       },
+       {
+        "id": "Agility",
+        "label": "Agility"
+       }
+      ]
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "coalesce(first(results.pick), \"Finesse\") == \"Finesse\" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "actor.level >= 5 ? (2) : (1)"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-sparks"
+      },
+      "amount": {
+       "expr": "max(0, gm.fear)"
+      }
+     },
+     {
+      "type": "setState",
+      "state": "stanceCount",
+      "value": {
+       "expr": "state.stanceCount + 1"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "hasEffect(\"Test Ward\") && actor.tier >= 2"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Warded and seasoned."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "actor.tracks.hope.current == 0 || resources[\"test-sparks\"] >= 3"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Out of Hope or full of sparks."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "equipped(\"armor\")"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Armored."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.pick, \"Agility\")"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Agility picked."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Formula Patterns",
+     "chatButton": "Test Formula Patterns",
+     "reportTitle": "Test Formula Patterns"
+    }
+   },
+   {
+    "id": "trigger-critical",
+    "label": "Test Critical Spark",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && event.roll.critical"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-sparks"
+      },
+      "amount": {
+       "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(event.roll.tags, \"attack\")"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "An attack."
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.roll.hasDuality"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "A Duality roll."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Critical Spark",
+     "reportTitle": "Test Critical Spark",
+     "roll": "Test Critical Spark"
+    }
+   },
+   {
+    "id": "event-damage",
+    "label": "Test Magic Sting",
+    "trigger": {
+     "type": "event",
+     "event": "damage.after"
+    },
+    "condition": {
+     "expr": "event.damage.amount > 0 && event.damage.type == \"magic\""
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-sparks"
+      },
+      "amount": 1
+     }
+    ]
+   }
+  ]
+ }
+}

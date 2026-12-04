@@ -16,51 +16,40 @@ import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import type { ClaimButton } from './sheet/sheet-bus';
 import { SheetBus } from './view';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { claimButton, runSourceAction } from './sheet/sheet-actions';
-
-const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
-  { converted: { file: string; category: Category; id: string; feature?: string; automation: V2Automation }[]; authored: Record<string, V2Automation>;
-    claims: ClaimCase[] };
+import { sharedText } from './text-catalog';
 
 /**
- * A claim of a maintained entry's benefit (shared with OnlineSessionServerTest): the claim batch the claimant's sheet sends for the
- * entry's claim rule (dice show `die`, effect IDs are fixed), which the host test runs through the real host.
+ * The claim sources shared with OnlineSessionServerTest: frozen copies of entries' automation with claim rules (`converted`, the
+ * fixture holds the automation itself) and hand-written sources (`authored`), and the claim cases below.
+ */
+const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
+  { converted: Converted[]; authored: Record<string, V2Automation>; claims: ClaimCase[] };
+
+interface Converted { file: string; category: Category; id: string; name?: string; feature?: string; automation: V2Automation }
+
+/**
+ * A claim of a fixture source's benefit (shared with OnlineSessionServerTest): the claim batch the claimant's sheet sends for the
+ * source's claim rule (dice show `die`, effect IDs are fixed), which the host test runs through the real host.
  */
 interface ClaimCase { name: string; file?: string; id?: string; feature?: string; authored?: string; sourceName?: string; category: Category;
   kind: string; instance: string; caster?: string; option: string; claimant: { hope: number; stress: number; hp: number };
   die?: number; effects?: unknown[]; batch: Record<string, unknown> }
 
-type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
-function entry(file: string, id: string): Entry {
-  const found = (liveCatalog(file).entries as Entry[]).find(item => item.id === id);
+/** The fixture source `file`/`id` (and `feature`). */
+function converted(file: string, id: string, feature?: string): Converted {
+  const found = fixture.converted.find(item => item.file === file && item.id === id && item.feature === feature);
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }
 const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
 
+/** A test weapon whose after-roll rule invites an exclusive claim that applies a buff with host stacking. */
+const BUFF_WEAPON = () => testEntry<{ name: string; automation: V2Automation }>('weapons', 'test-claimed-buff-weapon');
+const BUFF_CLAIM = 'trigger-boost-claim';
+
 afterEach(() => vi.unstubAllGlobals());
-
-describe('catalog claim rules', () => {
-  it('keeps the shared fixture equal to the catalog entries\' automation', () => {
-    for (const item of fixture.converted) {
-      const found = entry(item.file, item.id);
-      const automation = item.feature ? found.features!.find(feature => feature.name === item.feature)!.automation : found.automation;
-      expect(automation, item.id).toEqual(item.automation);
-    }
-  });
-
-  it('turns each benefit into a claim rule the inviting rule names, with the claim limits as trigger and invitation fields', () => {
-    const helm = entry('items.json', 'heros-helm');
-    expect(rule(helm.automation, 'trigger-helm').invite).toEqual({ rules: ['trigger-helm-claim-hope'], allowSourceOwner: true });
-    const staff = entry('weapons.json', 'staff-of-augma');
-    const catalytic = rule(staff.automation, 'trigger-catalytic-claim-catalytic');
-    expect(catalytic.trigger).toEqual({ type: 'claim', exclusive: true });
-    // The claimed effect applies with host stacking; its single-use bonus is a prepared option.
-    expect(catalytic.steps).toEqual([expect.objectContaining({ type: 'applyEffect', effect: expect.objectContaining({ key: 'Catalytic', stacking: 'replaceSource',
-      automation: { rules: [expect.objectContaining({ id: 'prepared-0' })] } }) })]);
-  });
-});
 
 function sheet(hope: number, stress: number): CharacterSheet {
   const c = emptyCharacter('Hero');
@@ -92,7 +81,8 @@ describe('invitations and claims on the sheet', () => {
     expect(await runSourceAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-use', changed: 'Battle Cry', rowLabel: 'Battle Cry' })).toBe('');
     const request = commit.mock.calls[0][0];
     // An action that offers benefits without other lines reports "Used <label>.".
-    expect(request.reports).toEqual([expect.objectContaining({ lines: ['Used Battle Cry.'], invite: { rule: 'action-use', source: key } })]);
+    expect(request.reports).toEqual([expect.objectContaining({ lines: [sharedText('report.usedLabel', { label: 'Battle Cry' })],
+      invite: { rule: 'action-use', source: key } })]);
     expect(buildRequestBatch(request, { self: 'caster' }).reports).toEqual([expect.objectContaining({ invite: { rule: 'action-use', source: key } })]);
   });
 
@@ -144,15 +134,16 @@ describe('invitations and claims on the sheet', () => {
 
   it('applies a claimed effect with host stacking from the inviting source', async () => {
     installFakeDom();
-    const staff = entry('weapons.json', 'staff-of-augma');
-    const message = hostReport('staff-1', 'Staff of Augma', 'weapon', 'weapons', staff.automation as unknown as V2Automation, ['trigger-catalytic-claim-catalytic']);
+    const weapon = BUFF_WEAPON();
+    const message = hostReport('staff-1', weapon.name, 'weapon', 'weapons', weapon.automation, [BUFF_CLAIM]);
     const c = sheet(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
     const commit = vi.fn(async (_request: CommitRequest) => true);
-    const claim = (await claimButton(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'trigger-catalytic-claim-catalytic'))!;
+    const claim = (await claimButton(c, { commit }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, BUFF_CLAIM))!;
     expect(await claim.run()).toEqual({ claimed: true });
+    const step = rule(weapon.automation, BUFF_CLAIM).steps[0] as Extract<V2Automation['rules'][number]['steps'][number], { type: 'applyEffect' }>;
     expect(commit.mock.calls[0][0].runs[0].result.operations).toEqual([expect.objectContaining({ type: 'applyEffect', holder: 'self', source: 'staff-1',
-      effect: expect.objectContaining({ key: 'Catalytic', stacking: 'replaceSource' }) })]);
+      effect: expect.objectContaining({ key: step.effect.key, stacking: 'replaceSource' }) })]);
   });
 });
 
@@ -243,10 +234,9 @@ async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
     name = item.sourceName!;
     automation = fixture.authored[item.authored];
   } else {
-    const found = entry(item.file!, item.id!);
-    const feature = item.feature ? found.features!.find(candidate => candidate.name === item.feature)! : undefined;
-    name = feature?.name ?? found.name;
-    automation = (feature ?? found).automation as unknown as V2Automation;
+    const found = converted(item.file!, item.id!, item.feature);
+    name = found.name!;
+    automation = structuredClone(found.automation);
   }
   // The host keys a report's source by the inviting character and its instance key.
   const key = `claim:${item.caster ?? 'caster'}:${item.instance}`;

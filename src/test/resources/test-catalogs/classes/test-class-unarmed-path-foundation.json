@@ -1,0 +1,58 @@
+{
+ "id": "test-class-unarmed-path-foundation",
+ "name": "Test Class: Unarmed Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose feature grants a generated weapon with its own Evasion bonus.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Test Generated Weapon Feature",
+   "text": "While you have no other active weapon, you wield Test Fists (a trait of your choice) and gain +1 Evasion.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "generated-weapon",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "weaponTrait",
+        "valueType": "string",
+        "initial": "Agility"
+       },
+       {
+        "type": "generatedWeapon",
+        "name": "Test Fists",
+        "slot": "Primary",
+        "range": "Melee",
+        "damage": "d8+d6",
+        "damageType": "phys",
+        "hands": 2,
+        "tier": 1,
+        "trait": {
+         "state": "weaponTrait"
+        },
+        "steps": [
+         {
+          "type": "modify",
+          "stat": "evasion",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

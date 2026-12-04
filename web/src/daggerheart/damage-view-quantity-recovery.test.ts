@@ -3,6 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
+import { sharedText } from './text-catalog';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
 import FIXTURES from '../test-support/fixtures/daggerheart/damage-view-quantity-recovery.json';
@@ -60,9 +61,9 @@ it('shows and applies a v2 quantity and recovery option exactly like its v1 opti
   };
   const two = dialog(FIXTURES['quantity and recovery']);
   expect(two.before).toContain('Not Done Yet (automatic on Severe damage)');
-  expect(two.before).toContain('Reduce by 1 per token (1 Tokens each)');
+  expect(two.before).toContain(sharedText('damageDialog.withInfo', { text: 'Reduce by 1 per token', info: `${sharedText('cost.part', { amount: 1, resource: 'Tokens' })} each` }));
   expect(two.select.all(e => e.tag === 'option').map(e => e.text)).toEqual(['Gain 1 Hope', 'Clear 1 Stress']);
-  await two.root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+  await two.root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
   expect(two.done.mock.calls[0][0]).toContain('Not Done Yet: cleared 1 Stress.');
   expect({ before: two.before, after: two.after, done: two.done.mock.calls, resources: two.c.resources,
     tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
@@ -82,7 +83,7 @@ it('commits a v2 option that gives Fear, clears Stress or hides its roll through
     openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 9, type: 'physical' }, commit);
     const armor = root.all(e => e.className === 'dh-roll-option-row')[0].all(e => e.type === 'checkbox')[0];
     armor.checked = true; armor.fire('change');
-    await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+    await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
     return { done, commit, text: root.text };
   };
   const two = await run(FIXTURES['Fear, Stress and hidden roll']);
@@ -108,7 +109,7 @@ it('posts the counted dice of a v2 option that reports its roll like its v1 opti
     const done = vi.fn();
     const posted = vi.fn();
     openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 12, type: 'physical' }, undefined, posted);
-    await root.all(e => e.tag === 'button' && e.text === 'Apply')[0].onclick!();
+    await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
     return { c, done, posted };
   };
   const two = await run(FIXTURES['reported roll']);

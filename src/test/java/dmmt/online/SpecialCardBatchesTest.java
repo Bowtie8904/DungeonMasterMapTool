@@ -55,12 +55,13 @@ class SpecialCardBatchesTest {
     }
 
     @Test
-    void aCountdownCardMarksAStressAndStartsAnEightCountdownNamedForTheActor() throws Exception {
+    void aCountdownCardMarksAStressAndStartsItsCountdownNamedForTheActor() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
         JsonNode steps = steps(COUNTDOWN);
         JsonNode countdown = step(steps, "startCountdown");
         assertEquals("actor.name", countdown.path("values").path("actor").path("expr").asText());
-        assertEquals(8, countdown.path("start").asInt());
+        int start = countdown.path("start").asInt();
+        assertTrue(start > 0);
         assertEquals(1, step(steps, "spend").path("amount").asInt());
 
         ObjectNode hero = sheet("Test Countdown Card");
@@ -73,7 +74,7 @@ class SpecialCardBatchesTest {
         AutomationBatch.Result result = AutomationBatch.apply(request, "hero", sheets(hero), 0);
 
         assertEquals(MAPPER.readTree("{\"on\":1,\"slots\":6,\"total\":12}"), hero.path("stress"));
-        assertEquals(List.of(new AutomationBatch.NewCountdown(countdown.path("name").asText().replace("{actor}", "Ana"), 8)), result.countdowns());
+        assertEquals(List.of(new AutomationBatch.NewCountdown(countdown.path("name").asText().replace("{actor}", "Ana"), start)), result.countdowns());
         assertEquals(0, result.fear());
     }
 

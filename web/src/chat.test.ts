@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
 import { installFakeDom, type FakeElement } from './test-support/fake-dom';
 import type { ChatMessage, RollMessage } from './protocol';
+import { sharedText } from './daggerheart/text-catalog';
 
 const message: RollMessage = {
   id: 1, ts: 0, fromId: 'player', from: 'Player', kind: 'duality',
@@ -40,7 +41,7 @@ it('renders public and whispered emotes distinctly without interpreting their te
       text: 'Erzmagier Phylax · Agility Reaction - make an Agility Reaction Roll.',
       reactionPrompt: { trait: 'Agility' },
     } }, 'player') as unknown as Element;
-    expect(reaction.find('reaction-banner')?.text).toBe('Agility Reaction Roll');
+    expect(reaction.find('reaction-banner')?.text).toBe(sharedText('chat.reactionPrompt', { trait: 'Agility' }));
     expect(reaction.text).not.toContain('Erzmagier Phylax');
     expect(reaction.text).not.toContain('Make an Agility Reaction Roll');
   } finally { vi.unstubAllGlobals(); }
@@ -65,11 +66,11 @@ it('renders structured Help an Ally announcements as a themed card', () => {
       helpAlly: { helper: 'Aria', ally: 'Bram', die: 10, feature: 'Epic Poetry', hopeSpent: 1, evasion: 1 },
     } }, 'helper-id') as unknown as Element;
     expect(card.className).toContain('help-ally-report');
-    expect(card.find('help-ally-banner')?.text).toBe('Help an Allyd10 advantage');
+    expect(card.find('help-ally-banner')?.text).toBe(sharedText('chat.banner.helpAlly') + sharedText('help.card.die', { die: 10 }));
     expect(card.find('help-ally-pair')?.text).toBe('Aria→Bram');
     expect(card.find('help-ally-details')?.text).toContain('Epic Poetry');
-    expect(card.find('help-ally-details')?.text).toContain('1 Hope spent');
-    expect(card.find('help-ally-bonus')?.text).toBe('Helper armor: +1 Evasion to both characters');
+    expect(card.find('help-ally-details')?.text).toContain(sharedText('help.card.hopeSpent', { amount: 1 }));
+    expect(card.find('help-ally-bonus')?.text).toBe(sharedText('help.helperArmor', { amount: 1 }));
     expect(card.text).not.toContain('legacy fallback');
   } finally { vi.unstubAllGlobals(); }
 });
@@ -274,7 +275,7 @@ describe('roll breakdowns', () => {
       const legacy = renderLogEntry({ kind: 'roll', m: message }, 'player') as unknown as Element;
       expect(legacy.find('message-avatar')!.children).toEqual(['P']);
       const dm = renderLogEntry({ kind: 'roll', m: { ...message, fromId: 'dm', fromArtwork: '/a/portrait.img' } }, 'player') as unknown as Element;
-      expect(dm.find('message-avatar')!.children).toEqual(['G']);
+      expect(dm.find('message-avatar')!.children).toEqual([sharedText('chat.gmName').slice(0, 1).toUpperCase()]);
     } finally { vi.unstubAllGlobals(); }
   });
   it('explains doubled damage without treating the multiplier as another flat bonus', () => {
@@ -312,7 +313,7 @@ describe('roll breakdowns', () => {
       const reaction = renderLogEntry({ kind: 'roll', m: {
         ...message, label: 'Agility', source: 'trait:Agility,reaction',
       } }, 'player') as unknown as Element;
-      expect(reaction.find('roll-title')?.text).toBe('Agility - Reaction roll');
+      expect(reaction.find('roll-title')?.text).toBe(sharedText('roll.title.reaction', { title: 'Agility' }));
       const death = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'dice', deathMove: 'risk', label: 'Aria - Risk It All',
         expression: '2d12', rolls: [9, 4], total: 13,
@@ -320,21 +321,21 @@ describe('roll breakdowns', () => {
           { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }],
         featureRoll: { name: 'Risk It All', result: 13, consequence: 'Clear 9 HP and/or Stress.' },
       } }, 'player') as unknown as Element;
-      expect(death.find('roll-dice')?.text).toBe('Hope9Fear4');
+      expect(death.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}9${sharedText('roll.die.fear')}4`);
       expect(death.find('roll-feature-result')?.text).toBe('Clear 9 HP and/or Stress.');
       const adjusted = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'dice', deathMove: 'risk', expression: '2d12', rolls: [4, 5], total: 9,
         deathResult: { outcome: 'hope', hope: 4, fear: 5, adjustedHope: 5, bonus: 1, budget: 5, claimed: false, undying: false },
       } }, 'player') as unknown as Element;
-      expect(adjusted.find('roll-dice')?.text).toBe('Hope4Fear5');
-      expect(adjusted.find('roll-outcome hope')?.text).toBe('With Hope');
-      expect(adjusted.text).toContain('Adjusted Hope 5 (+1 bonus)');
+      expect(adjusted.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}4${sharedText('roll.die.fear')}5`);
+      expect(adjusted.find('roll-outcome hope')?.text).toBe(sharedText('roll.outcome.hope'));
+      expect(adjusted.text).toContain(sharedText('chat.roll.deathResult', { hope: 5, bonus: '+1', budget: 5 }));
       const rawCrit = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'dice', deathMove: 'risk', expression: '2d12', rolls: [5, 5], total: 10,
         deathResult: { outcome: 'crit', hope: 5, fear: 5, adjustedHope: 7, bonus: 2, budget: 7, claimed: false, undying: false },
       } }, 'player') as unknown as Element;
-      expect(rawCrit.find('roll-dice')?.text).toBe('Hope5Fear5');
-      expect(rawCrit.find('roll-outcome crit')?.text).toBe('Critical success');
+      expect(rawCrit.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}5${sharedText('roll.die.fear')}5`);
+      expect(rawCrit.find('roll-outcome crit')?.text).toBe(sharedText('roll.outcome.crit'));
       expect(rawCrit.className).toContain('critical-roll');
       expect(rawCrit.find('roll-die hope')).toBeDefined();
       expect(rawCrit.find('roll-die fear')).toBeDefined();
@@ -344,14 +345,14 @@ describe('roll breakdowns', () => {
       } }, 'player') as unknown as Element;
       expect(dualityCrit.className).toContain('critical-roll');
       const dm = renderLogEntry({ kind: 'roll', m: { ...message, fromId: 'dm', from: 'DM' } }, 'player') as unknown as Element;
-      expect(dm.find('message-sender')?.text).toBe('Gamemaster');
-      expect(dm.find('message-avatar')?.text).toBe('G');
+      expect(dm.find('message-sender')?.text).toBe(sharedText('chat.gmName'));
+      expect(dm.find('message-avatar')?.text).toBe(sharedText('chat.gmName').slice(0, 1).toUpperCase());
       const scene = renderLogEntry({ kind: 'chat', m: {
         id: 2, ts: 0, fromId: 'dm', from: 'DM', system: 'sceneEnd',
         text: 'SCENE ENDED\nScene limits reset.\n• Aria: 1 use refreshed; ended Fury',
       } }, 'player') as unknown as Element;
       expect(scene.className).toContain('system-report');
-      expect(scene.find('system-banner')?.text).toBe('Scene ended');
+      expect(scene.find('system-banner')?.text).toBe(sharedText('chat.banner.sceneEnded'));
       expect(scene.find('rest-moves')?.text).toBe('Aria: 1 use refreshed; ended Fury');
       const forged = renderLogEntry({ kind: 'chat', m: { id: 3, ts: 0, fromId: 'player', from: 'P', system: 'newSession', text: 'NEW SESSION' } }, 'player') as unknown as Element;
       expect(forged.find('system-banner')).toBeUndefined();
@@ -375,7 +376,7 @@ describe('roll breakdowns', () => {
   it('explains legacy duality dice, disadvantage and unnamed modifiers', () => {
     const details = rollDetails(message);
     expect(details.map(d => [d.label, d.total])).toEqual([
-      ['Hope die', 9], ['Fear die', 4], ['Disadvantage', -2], ['Modifier', 3],
+      [sharedText('roll.breakdown.hopeDie'), 9], [sharedText('roll.breakdown.fearDie'), 4], [sharedText('roll.breakdown.disadvantage'), -2], [sharedText('roll.breakdown.modifier'), 3],
     ]);
     expect(details.reduce((sum, d) => sum + d.total, 0)).toBe(message.total);
   });
@@ -405,7 +406,7 @@ it('shows the rolls an automation batch committed on its action report, and igno
     expect(card.className).toContain('action-report');
     const rolls = card.querySelector('details.automation-rolls')!;
     expect(rolls.querySelectorAll('div.roll-detail').map(row => row.text())).toEqual([
-      'Calm[d6: 4]4', 'Fortune[d6: 6, d6: 3, d6: 1 (dropped)]9', 'magic damage[d8: 7]7', 'Requested roll15']);
+      'Calm[d6: 4]4', 'Fortune[d6: 6, d6: 3, d6: 1 (dropped)]9', `${sharedText('chat.rolls.typedDamage', { type: 'magic' })}[d8: 7]7`, `${sharedText('chat.rolls.requested')}15`]);
     expect(automationRollsView(undefined)).toBeNull();
     expect(automationRollsView([{ type: 'roll', roll: { roll: { total: Infinity } } }])).toBeNull();
     const plain = renderLogEntry({ kind: 'chat', m: { ...m, automationRolls: undefined } }, 'player') as unknown as FakeElement;

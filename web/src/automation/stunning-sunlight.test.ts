@@ -1,33 +1,36 @@
-// Splendor's Stunning Sunlight, with primitives and no handler: a roll trigger that asks for Hope, spends it, rolls both damage
-// results and reports them. `hostResult` restates the expected result of the Online Play host. The batches the runtime builds
-// are pinned in `k3-sunlight-batches.json`, which `AutomationBatchK3Test` replays against the host. The card's automation is a
-// frozen fixture (test-support/fixtures/automation/stunning-sunlight.json) because the pinned batches carry it verbatim.
+// A card modelled on Stunning Sunlight (Test Hope Burst Card), with primitives and no handler: a roll trigger on the card's own
+// Spellcast roll that asks for Hope, spends it, rolls both damage results and reports them. `hostResult` restates the expected
+// result of the Online Play host. The batches the runtime builds are pinned in `k3-sunlight-batches.json`, which
+// `AutomationBatchSplendorSunlightTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { liveCatalog } from '../test-support/catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
+import { sharedText } from '../daggerheart/text-catalog';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { actionReport, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
-import FIXTURES from '../test-support/fixtures/automation/stunning-sunlight.json';
+import { actionReport, costText, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 
-type Entry = { id: string; name: string; level: number; cardType: string; recall: number; text?: string };
-const cards = liveCatalog<{ entries: Entry[] }>('domain-cards').entries;
-const NAME = 'Stunning Sunlight';
-const card = () => cards.find(item => item.name === NAME)!;
-const automation = (): Automation => structuredClone(FIXTURES[NAME]) as unknown as Automation;
+type Entry = { id: string; name: string; domain: string; level: number; cardType: string; recall: number; text?: string; automation: Automation };
+const card = () => testEntry<Entry>('domain-cards', 'test-hope-burst-card');
+const NAME = card().name;
+const automation = (): Automation => card().automation;
+type AnyStep = Record<string, unknown> & { type: string };
+const steps = () => automation().rules.find(item => item.id === 'trigger-damage')!.steps as unknown as AnyStep[];
+const DICE = steps().filter(step => step.type === 'roll').map(step => step.dice as { count: number; sides: number; bonus: number });
+const LINES = steps().filter(step => step.type === 'report').map(step => String(step.text));
 
 function sheet(hope = 6): CharacterSheet {
   const c = mockCharacter();
   c.heritage = []; c.features = []; c.loadout = []; c.vault = []; c.inventory = []; c.effects = []; c.usage = {}; c.activeWeapons = []; c.name = 'Hero';
   const entry = card();
-  c.loadout = [{ name: entry.name, domain: 'Splendor', level: entry.level, type: entry.cardType as 'Spell', recall: entry.recall, text: entry.text ?? '',
+  c.loadout = [{ name: entry.name, domain: entry.domain, level: entry.level, type: entry.cardType as 'Spell', recall: entry.recall, text: entry.text ?? '',
     automation: automation() as never }];
   c.hope.on = hope;
   expect(syncAutomationState(c)).toBeUndefined();
@@ -60,28 +63,15 @@ async function run(c: CharacterSheet, amount: number, faces: number[], roll = po
 function hostResult(c: CharacterSheet, amount: number, faces: number[]) {
   if (!Number.isInteger(amount) || amount < 1) throw new Error('Choose a positive amount of Hope.');
   if (amount > c.hope.on) throw new Error('Not enough Hope');
-  const success = faces.slice(0, 3), failure = faces.slice(3, 7);
+  const [success, failure] = DICE;
+  const groups = [faces.slice(0, success.count), faces.slice(success.count, success.count + failure.count)];
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
-  return { hope: c.hope.on - amount, lines: [
-    `Successful reaction: 3d20+3 [${success.join(', ')}] + 3 = ${sum(success) + 3} magic damage.`,
-    `Failed reaction: 4d20+5 [${failure.join(', ')}] + 5 = ${sum(failure) + 5} magic damage; temporarily Stunned.`] };
+  const line = (template: string, dice: number[], bonus: number) =>
+    template.replace('{faces}', dice.join(', ')).replace('{total}', String(sum(dice) + bonus));
+  return { hope: c.hope.on - amount, lines: [line(LINES[1], groups[0], success.bonus), line(LINES[2], groups[1], failure.bonus)] };
 }
 
-describe('Stunning Sunlight in the maintained catalog', () => {
-  it('asks for an amount of Hope, spends it, rolls twice and reports both results', () => {
-    const live = liveCatalog<{ entries: Array<{ name: string; automation: Automation }> }>('domain-cards').entries.find(item => item.name === NAME)!.automation;
-    const rule = live.rules.find(item => item.id === 'trigger-damage')!;
-    expect(rule.trigger).toMatchObject({ type: 'roll', phase: 'after', on: 'source:card:Stunning Sunlight', audience: 'self', section: 'result' });
-    expect(rule.steps.map(step => step.type)).toEqual(['requestAmount', 'spend', 'report', 'roll', 'roll', 'forEach', 'forEach', 'report', 'report']);
-    expect(rule.steps[0]).toMatchObject({ type: 'requestAmount', min: 1, max: { expr: 'actor.tracks.hope.current' }, as: 'amount', unavailable: 'Not enough Hope' });
-    expect(rule.steps[1]).toEqual({ type: 'spend', resource: { track: 'hope' }, amount: { expr: 'results.amount' } });
-    // It requires its own card's Spellcast roll that is not a reaction, and a met difficulty when one is known.
-    expect(JSON.stringify(rule.condition)).toContain('contains(event.roll.tags, \\"spellcast\\") && !contains(event.roll.tags, \\"reaction\\")');
-    expect(JSON.stringify(rule.condition)).toContain('event.roll.successKnown');
-  });
-});
-
-describe('Stunning Sunlight availability', () => {
+describe('availability of a roll trigger on the Spellcast roll of its own card', () => {
   // The last column is whether it is offered: the card's own Spellcast roll without a reaction tag, and a met difficulty when one is known.
   const contexts: Array<[string, string[], number, number, number, number | undefined, boolean]> = [
     ['a Spellcast roll of the card with Hope', SPELLCAST, 15, 10, 3, undefined, true],
@@ -90,7 +80,7 @@ describe('Stunning Sunlight availability', () => {
     ['a Spellcast roll that met its difficulty', SPELLCAST, 15, 10, 3, 15, true],
     ['a Spellcast roll that missed its difficulty', SPELLCAST, 15, 10, 3, 16, false],
     ['a Spellcast reaction roll of the card', [...SPELLCAST, 'reaction'], 15, 10, 3, undefined, false],
-    ['a roll of another card', ['action', 'spellcast', 'card:Healing Hands'], 15, 10, 3, undefined, false],
+    ['a roll of another card', ['action', 'spellcast', 'card:Test Other Card'], 15, 10, 3, undefined, false],
     ['a plain action roll', ['action'], 15, 10, 3, undefined, false],
   ];
   it.each(contexts)('is offered on %s exactly when expected', async (_name, tags, total, hope, fear, difficulty, offered) => {
@@ -105,11 +95,11 @@ describe('Stunning Sunlight availability', () => {
     const src = source(c);
     const found = src.automation.rules.find(item => item.id === 'trigger-damage')!;
     const blocker = await ruleBlocker(sheetContext(c, { sources: sheetSources(c).sources }), src, found, { roll: posted(SPELLCAST) });
-    expect(blocker).toBe('Not enough Hope');
+    expect(blocker).toBe(steps()[0].unavailable);
   });
 });
 
-describe('Stunning Sunlight result: the staged result equals the host result', () => {
+describe('the staged result equals the host result', () => {
   const cases: Array<[string, number, number[]]> = [
     ['one Hope', 1, [20, 1, 7, 3, 4, 5, 6]],
     ['all six Hope', 6, [1, 1, 1, 1, 1, 1, 1]],
@@ -120,12 +110,12 @@ describe('Stunning Sunlight result: the staged result equals the host result', (
     const { result, report } = await run(sheet(), amount, faces);
     expect(result.state.actors.self.tracks.hope.current).toBe(expected.hope);
     // The cost line is generated ("spent N Hope"); the rest are the rule's.
-    expect(report.lines[0]).toBe(`spent ${amount} Hope`);
-    expect(report.lines[1]).toBe('That many targets make a Reaction Roll (14).');
+    expect(report.lines[0]).toBe(sharedText('report.spent', { cost: costText([{ pool: { track: 'hope' }, amount }] as never) }));
+    expect(report.lines[1]).toBe(LINES[0]);
     expect(report.lines.slice(2)).toEqual(expected.lines);
     const rolls = result.operations.filter(op => op.type === 'roll') as unknown as Array<{ roll: { roll: { dice: Array<{ sides: number }> } } }>;
-    expect(rolls.map(op => op.roll.roll.dice.length)).toEqual([3, 4]);
-    expect(rolls.flatMap(op => op.roll.roll.dice.map(die => die.sides))).toEqual([20, 20, 20, 20, 20, 20, 20]);
+    expect(rolls.map(op => op.roll.roll.dice.length)).toEqual(DICE.map(dice => dice.count));
+    expect(rolls.flatMap(op => op.roll.roll.dice.map(die => die.sides))).toEqual(DICE.flatMap(dice => Array(dice.count).fill(dice.sides)));
   });
 
   it('refuses an amount outside 1..Hope (the dialog bounds), without paying anything', async () => {
@@ -142,8 +132,8 @@ describe('Stunning Sunlight result: the staged result equals the host result', (
 
 // ---- the real host path ---------------------------------------------------------------------------------------------------------
 // The batches the runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
-// `AutomationBatchK3Test` replays against the host. `ACTOR` is the character ID.
-describe('Stunning Sunlight batches for the host (read by AutomationBatchK3Test)', () => {
+// `AutomationBatchSplendorSunlightTest` replays against the host. `ACTOR` is the character ID.
+describe('batches for the host (read by AutomationBatchSplendorSunlightTest)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json', import.meta.url));
 
   async function scenario(name: string, hope: number, amount: number, faces: number[]) {
@@ -168,7 +158,7 @@ describe('Stunning Sunlight batches for the host (read by AutomationBatchK3Test)
   });
 });
 
-describe('Copycat-borrowed Stunning Sunlight', () => {
+describe('a Copycat-borrowed roll-trigger card', () => {
   /** A Copycat row holding the borrowed card, as the host stores it (`CopycatCards.prepare`). */
   function copycatSheet(): CharacterSheet {
     const c = sheet();

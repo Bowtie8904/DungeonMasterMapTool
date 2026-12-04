@@ -1,0 +1,69 @@
+{
+ "id": "test-armor-held-watch",
+ "name": "Test Armor Held Watch",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 12,
+  "severe": 30
+ },
+ "feature": {
+  "name": "Test Held Watch",
+  "text": "While at least half of your Armor Slots are marked, you have the Test Held Watch effect."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "armor-half-enter",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Test Held Watch\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Held Watch",
+       "name": "Test Held Watch",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "stack",
+       "text": "Held while at least half of the Armor Slots are marked."
+      }
+     }
+    ],
+    "label": "Test Armor Held Watch",
+    "texts": {
+     "reportTitle": "Test Armor Held Watch"
+    }
+   },
+   {
+    "id": "armor-half-exit",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Test Held Watch",
+      "fromSource": true
+     }
+    ],
+    "label": "Test Armor Held Watch",
+    "texts": {
+     "reportTitle": "Test Armor Held Watch"
+    }
+   }
+  ]
+ }
+}

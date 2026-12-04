@@ -1,0 +1,131 @@
+{
+ "id": "test-dice-edit-card",
+ "name": "Test Dice Edit Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 3,
+ "recall": 1,
+ "text": "After a damage roll, spend a Test Edit Token to reroll any number of its dice, or mark a Stress to double one of its dice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "edit-tokens",
+      "label": "Test Edit Tokens",
+      "initial": 2
+     }
+    ]
+   },
+   {
+    "id": "trigger-reroll",
+    "label": "Test Reroll Dice",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+      },
+      "unavailable": "Test: a damage roll only."
+     },
+     {
+      "type": "selectDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "prompt": "Test: dice to reroll.",
+      "where": {
+       "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+      },
+      "min": 1,
+      "max": 1000,
+      "as": "dice"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "edit-tokens"
+      },
+      "amount": 1
+     },
+     {
+      "type": "editDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "operation": "reroll",
+      "where": {
+       "expr": "contains(results.dice, die.index)"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Reroll Dice",
+     "reportTitle": "{source} - Test Reroll Dice"
+    }
+   },
+   {
+    "id": "trigger-double",
+    "label": "Test Double a Die",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "selectDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "prompt": "Test: one die to double.",
+      "where": {
+       "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+      },
+      "min": 1,
+      "max": 1,
+      "as": "dice"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "editDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "operation": "double",
+      "where": {
+       "expr": "contains(results.dice, die.index)"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Double a Die",
+     "reportTitle": "{source} - Test Double a Die"
+    }
+   }
+  ]
+ }
+}

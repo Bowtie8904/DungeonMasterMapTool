@@ -10,6 +10,8 @@ import {
 } from './surfaces';
 import { validateCatalog } from '../../automation/validate';
 import { withTexts } from '../../test-support/automation-texts';
+import { sharedText } from '../text-catalog';
+import { trackCountText } from '../texts';
 
 const traits = { Agility: 2, Strength: 1, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
 const actor = (id: string): ActorSnapshot => ({
@@ -74,7 +76,7 @@ describe('v2 surfaces: commit runs', () => {
     expect([run.rule, run.label, run.phase, run.event, run.before]).toEqual(['boost', 'Boost', 'before', event, ctx.state]);
     expect(run.result.operations.map(item => item.type)).toEqual(['spend']);
     expect(run.folded.map(item => item.type)).toEqual(['rollModifier', 'rollDifficulty', 'dualityDice']);
-    expect(run.report.lines).toEqual(['spent 1 Hope', 'added +2 to the roll']);
+    expect(run.report.lines).toEqual([sharedText('report.spent', { cost: trackCountText('hope', 1) }), sharedText('report.rollModifier', { amount: '+2' })]);
     expect(result.operations).toHaveLength(4);
   });
 
@@ -315,10 +317,10 @@ describe('v2 surfaces: titles and report lines', () => {
       op('rollModifier', { dice: { count: 2, sides: 4 } }), op('rollModifier', {}),
     ] } as Completed;
     expect(actionReport(ctx, src, rule, result, labels).lines).toEqual([
-      'rolled 1d12+1 = 9: A trinket.',
-      'rolled magic damage = 9', 'rolled damage = 4', 'changed the dice; new total 6',
-      'changed the outcome to With Fear', 'changed the outcome to With Hope',
-      'added +2+1d6 to the roll', 'added -1 to the roll', 'added +2d4 to the roll',
+      sharedText('report.tableDice', { dice: '1d12+1', result: 9, text: 'A trinket.' }),
+      sharedText('report.damageRollTyped', { damageType: 'magic', result: 9 }), sharedText('report.damageRoll', { result: 4 }),
+      sharedText('report.editDice', { result: 6 }), sharedText('report.rollOutcome.fear'), sharedText('report.rollOutcome.hope'),
+      ...['+2+1d6', '-1', '+2d4'].map(amount => sharedText('report.rollModifier', { amount })),
     ]);
   });
 });
@@ -363,7 +365,7 @@ describe('v2 surfaces: roll views', () => {
     ] });
     const roll = rollEventData(actionRoll(), { total: 9, duality: { hope: 3, fear: 6 } });
     const views = await rollTriggerViews(context(), [src], roll, meta, () => labels);
-    expect(views.map(view => view.button)).toEqual(['Use Chat (1 Hope)', 'Sheet (1 Hope)']);
+    expect(views.map(view => view.button)).toEqual(['Use Chat', 'Sheet'].map(text => sharedText('cost.withCost', { text, cost: trackCountText('hope', 1) })));
   });
 });
 

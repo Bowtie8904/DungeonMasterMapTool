@@ -1,0 +1,46 @@
+{
+ "id": "test-step-zoo-ancestry",
+ "name": "Test Step Zoo Ancestry",
+ "text": "The heritage-only steps, for the entry editor tests.",
+ "features": [
+  {
+   "name": "Test Zoo ignoreWeaponBurden Step",
+   "text": "The ignoreWeaponBurden step.",
+   "automation": {
+    "rules": [
+     {
+      "id": "zoo-ignoreWeaponBurden",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "ignoreWeaponBurden"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Zoo creation Step",
+   "text": "The creation step.",
+   "automation": {
+    "rules": [
+     {
+      "id": "zoo-creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "hp": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

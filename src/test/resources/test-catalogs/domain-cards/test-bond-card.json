@@ -1,0 +1,82 @@
+{
+ "id": "test-bond-card",
+ "name": "Test Bond Card",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Once per long rest, choose an ally: you both gain 3 Hope. Built in the entry editor with normal-view controls only.",
+ "automation": {
+  "rules": [
+   {
+    "id": "2999974a-fea9-42c2-b0f7-3efb6bcb974f",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "uses",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "1dde748e-584f-42c5-99f2-f56f2f6eab61",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "uses"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose allies",
+      "from": "connectedParty",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 10,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 3,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 3
+     }
+    ],
+    "label": "Test Bond Card",
+    "texts": {
+     "button": "Test Bond Card",
+     "reportTitle": "Test Bond Card"
+    }
+   }
+  ]
+ }
+}
