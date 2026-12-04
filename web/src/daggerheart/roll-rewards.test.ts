@@ -98,7 +98,7 @@ describe('rewards taken instead of Hope', () => {
     const request = ui.commit.mock.calls[0][0];
     expect(request.runs[0].result.operations).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'rollReward', instead: true }),
       expect.objectContaining({ type: 'changeFear', operation: 'clear' })]));
-    expect(request.reports[0].lines).toEqual(['cleared 1 Fear', 'Instead of gaining Hope from this roll.']);
+    expect(request.reports![0].lines).toEqual(['cleared 1 Fear', 'Instead of gaining Hope from this roll.']);
   });
 
   it('is not offered once the reward was claimed, on a Fear result or on a critical', async () => {

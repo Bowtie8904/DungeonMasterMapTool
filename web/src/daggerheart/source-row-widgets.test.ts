@@ -38,7 +38,7 @@ describe('effect counters', () => {
     const unstoppable = entry('classes', 'guardian').features!.find(item => item.name === 'Unstoppable')!;
     c.features = [{ source: 'Class', ...structuredClone(unstoppable) }] as CharacterSheet['features'];
     if (active) {
-      const step = unstoppable.automation!.rules.flatMap(rule => rule.steps).find(item => item.type === 'applyEffect') as { effect: Record<string, unknown> };
+      const step = unstoppable.automation!.rules.flatMap(rule => rule.steps).find(item => item.type === 'applyEffect') as unknown as { effect: Record<string, unknown> };
       const { duration, ...definition } = structuredClone(step.effect);
       c.effects = [{ ...definition, id: 'unstoppable-1', until: duration, source: 'Unstoppable' }] as never;
     }
