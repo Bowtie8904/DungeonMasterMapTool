@@ -26,10 +26,10 @@ class BoneValorRulesTest {
         assertThrows(IllegalArgumentException.class, () -> BoneValorRules.validateRest(before, before.deepCopy(), request));
     }
 
-    /** Task RD1: a v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
+    /** A v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
     @Test
     void v2LongMovesInShortAllowsOneLongRestMoveLikeV1() throws Exception {
-        // Task M3: v1's rest.longMovesInShort is no longer read; the v2 restConfig is.
+        // V1's rest.longMovesInShort is no longer read; the v2 restConfig is.
         assertFalse(BoneValorRules.longMovesInShort(JSON.readTree("{\"rest\":{\"longMovesInShort\":true}}")));
         for (String automation : List.of(
                 "{\"rules\":[{\"id\":\"rest-config\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"restConfig\",\"longMovesInShort\":true}]}]}")) {
@@ -52,14 +52,14 @@ class BoneValorRulesTest {
         assertFalse(BoneValorRules.longMovesInShort(conditional));
     }
 
-    /** Task Z2: a rest whose own v2 rules (or Overflowing armor) gain Hope is not bounded by Prepare's gain; other rests still are. */
+    /** A rest whose own v2 rules (or Overflowing armor) gain Hope is not bounded by Prepare's gain; other rests still are. */
     @Test
     void aRestRuleThatGainsHopeLiftsThePrepareBound() throws Exception {
         String gain = "{\"rules\":[{\"id\":\"rest-b\",\"label\":\"B\",\"trigger\":{\"type\":\"event\",\"event\":\"rest.completed\",\"activation\":\"optional\"},"
                 + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}]}";
         String ally = "{\"rules\":[{\"id\":\"rest-b\",\"label\":\"B\",\"trigger\":{\"type\":\"event\",\"event\":\"rest.completed\",\"activation\":\"optional\"},"
                 + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1,\"target\":{\"expr\":\"locals.ally\"}}]}]}";
-        // Task M3: a v1 armor's overflowHope is no longer read, so it lifts nothing.
+        // A v1 armor's overflowHope is no longer read, so it lifts nothing.
         String overflow = "{\"overflowHope\":1}";
         for (String[] item : new String[][] {{gain, "heritage", "true"}, {ally, "heritage", "false"}, {overflow, "armor", "false"}, {"{}", "heritage", "false"}}) {
             ObjectNode before = (ObjectNode) JSON.readTree("""

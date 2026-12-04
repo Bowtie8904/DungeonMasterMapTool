@@ -28,8 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * P3: the host's stat totals ({@link CharacterSheetRules}) on the sheets of the shared fixture host-stat-parity.json (generated
- * by web/src/daggerheart/p3-host-stat-parity.test.ts): every case's sheet is v2 (task M2 retired the browser's v1 engine), and
+ * The host's stat totals ({@link CharacterSheetRules}) on the sheets of the shared fixture host-stat-parity.json (generated
+ * by web/src/daggerheart/p3-host-stat-parity.test.ts): every case's sheet is v2 (the browser has no v1 engine), and
  * the host gives the browser's totals and problem rows exactly.
  */
 class CharacterSheetRulesParityTest {
@@ -74,7 +74,7 @@ class CharacterSheetRulesParityTest {
             ArrayNode list = problems.putArray(String.join(",", group.stream().sorted().toList()));
             for (PassiveStatFold.Contribution row : rows) list.addObject().put("label", row.label()).put("problem", row.problem());
         }
-        // Task R2: the browser's Evasion, Armor Score and thresholds, computed on the host (BrowserStatRules).
+        // The browser's Evasion, Armor Score and thresholds, computed on the host (BrowserStatRules).
         BrowserStatRules browser = CharacterSheetRules.browserRules(sheet, fear, disabled);
         out.putObject("derived").put("evasion", browser.evasion()).put("armorScore", browser.armorScore())
                 .put("majorThreshold", browser.majorThreshold()).put("severeThreshold", browser.severeThreshold());
@@ -96,7 +96,7 @@ class CharacterSheetRulesParityTest {
     }
 
     /**
-     * The v1 fold fix's Proficiency floor: base 1 with a -2 modifier is derivedStat's 1 (the pre-R2 host gave 0), while
+     * The v1 fold fix's Proficiency floor: base 1 with a -2 modifier is derivedStat's 1, while
      * Deathrun keeps deathrunProficiency's floor of 0.
      */
     @Test

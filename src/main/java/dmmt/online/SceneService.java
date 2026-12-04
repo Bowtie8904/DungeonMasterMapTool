@@ -129,100 +129,11 @@ final class SceneService extends SessionService {
             for (Campaign.Actor actor : c.getActors()) {
                 if (store.loadSheet(c.getId(), actor.getId()) == null) continue;
                 ObjectNode sheet = sheets().storedSheet(actor.getId());
-                if (actor.isDisabled()) {
-                    if (sheet.get("effects") instanceof ArrayNode effects) {
-                        List<String> ended = new ArrayList<>();
-                        for (int i = effects.size() - 1; i >= 0; i--) {
-                            JsonNode effect = effects.get(i);
-                            if (effect.path("dmManaged").asBoolean() && periods.contains(effect.path("until").asText())) {
-                                ended.add(effect.path("name").asText("Effect"));
-                                effects.remove(i);
-                            }
-                        }
-                        if (!ended.isEmpty()) {
-                            changed.put(actor.getId(), sheet);
-                            lines.add(TextTemplates.otherActorLine(actor.getName(), TextCatalog.sharedText("period.ended",
-                                    Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended))))));
-                        }
-                    }
-                    continue;
-                }
-                int uses = 0;
-                if (sheet.get("usage") instanceof ObjectNode usage) {
-                    List<String> stale = new ArrayList<>();
-                    usage.fields().forEachRemaining(entry -> {
-                        if (periods.contains(entry.getValue().path("per").asText())) stale.add(entry.getKey());
-                    });
-                    stale.forEach(usage::remove);
-                    uses = stale.size();
-                }
-                // v2 sources keep their use counters in their saved automation state; each refreshes by the period it records.
-                uses += SavedAutomationState.resetCounters(sheet, periods);
-                List<String> ended = new ArrayList<>();
-                if (sheet.get("effects") instanceof ArrayNode effects) {
-                    ArrayNode kept = MAPPER.createArrayNode();
-                    for (JsonNode effect : effects) {
-                        if (periods.contains(effect.path("until").asText())) ended.add(effect.path("name").asText("Effect"));
-                        else kept.add(effect);
-                    }
-                    if (!ended.isEmpty()) sheet.set("effects", kept);
-                }
-                List<String> cleared = new ArrayList<>();
-                // V2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
-                // their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2
-                // resources reset by their period (a new session: scene and session, a scene end: scene).
-                List<String> v2Parts = new ArrayList<>();
-                {
-                    var disabledActors = CharacterSheetRules.disabledActors(c);
-                    // The resets are evaluated first: when one cannot be evaluated the event rules (a Hope gain from the pool the reset
-                    // clears) are skipped, so the next reset does not gain it again.
-                    var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
-                    v2Parts.addAll(resets.problems());
-                    if (resets.problems().isEmpty()) {
-                        for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
-                            var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
-                            v2Parts.addAll(run.lines());
-                            v2Parts.addAll(run.problems());
-                        }
-                    } else v2Parts.add(TextCatalog.sharedText(session ? "period.eventsSkipped.session" : "period.eventsSkipped.scene"));
-                    ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
-                    for (var entry : resets.pools().entrySet()) {
-                        double value = entry.getValue();
-                        double before = pools.path(entry.getKey()).asDouble(0);
-                        if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
-                        else pools.put(entry.getKey(), value);
-                        if (before != value) v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", entry.getKey(),
-                                "amount", HostValues.numberText(value))));
-                    }
-                    for (var entry : resets.resources().entrySet()) {
-                        var info = resets.sources().get(entry.getKey());
-                        if (!(sheet.get("automationState") instanceof ObjectNode state) || !(state.get("sources") instanceof ObjectNode sources)) continue;
-                        ObjectNode record = sources.get(entry.getKey()) instanceof ObjectNode existing ? existing : sources.putObject(entry.getKey());
-                        if (record.path("legacy").asBoolean(false)) continue;
-                        if (!record.has("source")) record.putObject("source").put("kind", info.get(0)).put("name", info.get(1));
-                        ObjectNode values = record.withObject("/resources");
-                        for (var value : entry.getValue().entrySet()) {
-                            double next = value.getValue();
-                            if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
-                            else values.put(value.getKey(), next);
-                            v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", value.getKey(),
-                                    "amount", HostValues.numberText(next))));
-                        }
-                    }
-                }
-                // Only v2 resources are reset here; they
-                // reset by their period above.
-                if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
+                String line = actor.isDisabled() ? endDisabledActorEffects(actor, sheet, periods)
+                        : resetActor(c, actor, sheet, periods, session);
+                if (line == null) continue;
                 changed.put(actor.getId(), sheet);
-                List<String> parts = new ArrayList<>();
-                // Texts.json period.*; the first line of the message is its protocol marker (never shown).
-                String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
-                if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
-                if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
-                if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
-                        Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
-                if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
-                lines.add(TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts)));
+                lines.add(line);
             }
             if (lines.isEmpty()) lines.add(TextCatalog.sharedText(session ? "period.none.session" : "period.none.scene"));
             String text = (session ? "NEW SESSION\n" + TextCatalog.sharedText("period.subtitle.session") : "SCENE ENDED\n" + TextCatalog.sharedText("period.subtitle.scene"))
@@ -236,5 +147,107 @@ final class SceneService extends SessionService {
         } catch (IOException | RuntimeException e) {
             return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();
         }
+    }
+
+    /** Ends a disabled actor's DM effects that last for the period; returns its report line, or null when none ended. */
+    private static String endDisabledActorEffects(Campaign.Actor actor, ObjectNode sheet, Set<String> periods) {
+        if (!(sheet.get("effects") instanceof ArrayNode effects)) return null;
+        List<String> ended = new ArrayList<>();
+        for (int i = effects.size() - 1; i >= 0; i--) {
+            JsonNode effect = effects.get(i);
+            if (effect.path("dmManaged").asBoolean() && periods.contains(effect.path("until").asText())) {
+                ended.add(effect.path("name").asText("Effect"));
+                effects.remove(i);
+            }
+        }
+        if (ended.isEmpty()) return null;
+        return TextTemplates.otherActorLine(actor.getName(), TextCatalog.sharedText("period.ended",
+                Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
+    }
+
+    /**
+     * Resets an active actor's sheet for the period: refreshes its uses, ends its effects that last for the period and runs its
+     * v2 period rules and resets. Returns its report line, or null when nothing changed.
+     */
+    private static String resetActor(Campaign c, Campaign.Actor actor, ObjectNode sheet, Set<String> periods, boolean session) {
+        int uses = 0;
+        if (sheet.get("usage") instanceof ObjectNode usage) {
+            List<String> stale = new ArrayList<>();
+            usage.fields().forEachRemaining(entry -> {
+                if (periods.contains(entry.getValue().path("per").asText())) stale.add(entry.getKey());
+            });
+            stale.forEach(usage::remove);
+            uses = stale.size();
+        }
+        // v2 sources keep their use counters in their saved automation state; each refreshes by the period it records.
+        uses += SavedAutomationState.resetCounters(sheet, periods);
+        List<String> ended = new ArrayList<>();
+        if (sheet.get("effects") instanceof ArrayNode effects) {
+            ArrayNode kept = MAPPER.createArrayNode();
+            for (JsonNode effect : effects) {
+                if (periods.contains(effect.path("until").asText())) ended.add(effect.path("name").asText("Effect"));
+                else kept.add(effect);
+            }
+            if (!ended.isEmpty()) sheet.set("effects", kept);
+        }
+        List<String> cleared = new ArrayList<>();
+        List<String> v2Parts = runPeriodRules(c, sheet, periods, session);
+        // Only v2 resources reset here, by their period (runPeriodRules).
+        if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) return null;
+        List<String> parts = new ArrayList<>();
+        // Texts.json period.*; the first line of the message is its protocol marker (never shown).
+        String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
+        if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
+        if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
+        if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
+                Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
+        if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
+        return TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts));
+    }
+
+    /**
+     * V2 sources run their {@code session.started} / {@code scene.ended} rules (a new session also ends the scene) before
+     * their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2 resources
+     * reset by their period (a new session: scene and session, a scene end: scene). Returns the report parts.
+     */
+    private static List<String> runPeriodRules(Campaign c, ObjectNode sheet, Set<String> periods, boolean session) {
+        List<String> v2Parts = new ArrayList<>();
+        var disabledActors = CharacterSheetRules.disabledActors(c);
+        // The resets are evaluated first: when one cannot be evaluated the event rules (a Hope gain from the pool the reset
+        // clears) are skipped, so the next reset does not gain it again.
+        var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
+        v2Parts.addAll(resets.problems());
+        if (resets.problems().isEmpty()) {
+            for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
+                var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
+                v2Parts.addAll(run.lines());
+                v2Parts.addAll(run.problems());
+            }
+        } else v2Parts.add(TextCatalog.sharedText(session ? "period.eventsSkipped.session" : "period.eventsSkipped.scene"));
+        ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
+        for (var entry : resets.pools().entrySet()) {
+            double value = entry.getValue();
+            double before = pools.path(entry.getKey()).asDouble(0);
+            if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
+            else pools.put(entry.getKey(), value);
+            if (before != value) v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", entry.getKey(),
+                    "amount", HostValues.numberText(value))));
+        }
+        for (var entry : resets.resources().entrySet()) {
+            var info = resets.sources().get(entry.getKey());
+            if (!(sheet.get("automationState") instanceof ObjectNode state) || !(state.get("sources") instanceof ObjectNode sources)) continue;
+            ObjectNode record = sources.get(entry.getKey()) instanceof ObjectNode existing ? existing : sources.putObject(entry.getKey());
+            if (record.path("legacy").asBoolean(false)) continue;
+            if (!record.has("source")) record.putObject("source").put("kind", info.get(0)).put("name", info.get(1));
+            ObjectNode values = record.withObject("/resources");
+            for (var value : entry.getValue().entrySet()) {
+                double next = value.getValue();
+                if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
+                else values.put(value.getKey(), next);
+                v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", value.getKey(),
+                        "amount", HostValues.numberText(next))));
+            }
+        }
+        return v2Parts;
     }
 }

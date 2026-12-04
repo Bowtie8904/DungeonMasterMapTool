@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** P3 carried items: sheet data errors surface as evaluation diagnostics with code {@code value}, never as crashes. */
+/** Carried items: sheet data errors surface as evaluation diagnostics with code {@code value}, never as crashes. */
 class HostSheetDataErrorsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 

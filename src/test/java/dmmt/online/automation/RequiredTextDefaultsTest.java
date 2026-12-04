@@ -11,7 +11,7 @@ import java.io.InputStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Task TX3b: the host's defaults for missing required texts ({@link RuleTexts}) are exactly the browser's (required-texts.ts),
+ * The host's defaults for missing required texts ({@link RuleTexts}) are exactly the browser's (required-texts.ts),
  * pinned by the shared fixture {@code required-text-defaults.json} that required-text-defaults.test.ts reads too.
  */
 class RequiredTextDefaultsTest {

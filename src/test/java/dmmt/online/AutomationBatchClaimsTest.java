@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * G2b: per-roll claims of v2 after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
+ * Per-roll claims of v2 after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
  * identity. Claims follow v1's `featureUses` semantics (once per roll, exclusive groups, repeatable triggers, the
  * once-per-effect claim of an actor-wide group); a repeated, duplicate or stale batch is rejected and changes nothing.
  */
@@ -231,7 +231,7 @@ class AutomationBatchClaimsTest {
         assertEquals(1, other.get("hero").path("effects").size());
     }
 
-    /** F1 batches carry several runs: each after-roll run claims the roll by its own source and rule, into one featureUses list. */
+    /** Multi-run batches carry several runs: each after-roll run claims the roll by its own source and rule, into one featureUses list. */
     @Test
     void claimsEachAfterRollRunOfAMultiRunBatch() {
         SourceAutomation.V2 rules = rules(rule("hope", ",\"group\":\"g\"", SPEND), rule("fear", ",\"group\":\"g\"", SPEND), rule("other", "", SPEND),

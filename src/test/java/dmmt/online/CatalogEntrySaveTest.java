@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Task CE3: the DM's entry saves (overwrite in place, save as new) and their backups. */
+/** The DM's entry saves (overwrite in place, save as new) and their backups. */
 class CatalogEntrySaveTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     @TempDir Path temp;

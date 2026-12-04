@@ -35,7 +35,7 @@ class CopycatCardsTest {
         ObjectNode copy = CopycatCards.prepare(catalog, borrower());
         assertEquals("Grimoire", copy.path("type").asText());
         assertEquals("Presence", copy.path("spellcast").asText());
-        // Task M2c: v1 resource IDs are no longer renamed (a v2 borrowed source runs scoped by its pool scope).
+        // V1 resource IDs are no longer renamed (a v2 borrowed source runs scoped by its pool scope).
         assertEquals("tokens", copy.path("automation").path("resources").get(0).path("id").asText());
         assertEquals("Copycat/Test Card: Bonus", copy.path("automation").path("actions").get(0).path("steps").get(0).path("effect").path("name").asText());
         assertEquals("featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rollTriggers").get(0).path("on").asText());
@@ -103,7 +103,7 @@ class CopycatCardsTest {
         assertEquals(1, saved.path("loadout").size());
     }
 
-    /** Task J3: a v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
+    /** A v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
     @Test
     void aV2EffectGroupIsNamespacedAsAnId() throws Exception {
         ObjectNode v2 = (ObjectNode) JSON.readTree("""
@@ -123,7 +123,7 @@ class CopycatCardsTest {
     }
 
     /**
-     * Task J3: every effect group of a borrowed v2 card is namespaced the same way wherever an Effect appears (an applied effect, a
+     * Every effect group of a borrowed v2 card is namespaced the same way wherever an Effect appears (an applied effect, a
      * mode's effect, a linked grant's effect, an effect's own nested rules), while a mode group and a state ID, which belong to the
      * borrowed source's own saved record, keep their names (no maintained card uses effect groups or modes; this card is synthetic).
      */
@@ -152,7 +152,7 @@ class CopycatCardsTest {
         assertEquals(stance, aura.path("linked").path("effect").path("group").asText());
     }
 
-    /** Task J3: ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
+    /** Ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
     @Test
     void clearingAV2BorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
         ObjectNode sheet = (ObjectNode) JSON.readTree("""

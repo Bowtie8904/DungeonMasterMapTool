@@ -23,9 +23,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Task H1: a roll in chat posted again without some of its dice ({@link RepostedRolls}, the v2 {@code repostRoll} step), compared
+ * A roll in chat posted again without some of its dice ({@link RepostedRolls}, the v2 {@code repostRoll} step), compared
  * with v1's Deathrun continuation. {@link V1} is the v1 host's {@code BoneValorRules.continueDeathrun} and {@code keptWeaponDice}
- * kept here verbatim as the parity reference (the live copy still runs v1 sources until task M).
+ * kept here verbatim as the parity reference.
  */
 class RepostedRollsTest {
     private static final ObjectMapper JSON = new ObjectMapper();

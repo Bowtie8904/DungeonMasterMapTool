@@ -96,6 +96,43 @@ sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait wh
 an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
 edit. A map switch requested through the local API does not count as user input.
 
+## Online Play host
+
+`dmmt.online` is the Online Play host. It never uses JavaFX: `OnlineSessionController` (application side) starts it,
+publishes map states into it and answers its `OnlineSessionServer.Host` callbacks.
+
+`OnlineSessionServer` is an assembler. It owns the Javalin app and the session lifecycle (start, stop, hosting a
+campaign) and keeps the public API the application calls; the work lives in services. The server creates one
+`ServerContext`, which holds what every service shares (the configuration, the `CampaignStore`, campaign notes, assets,
+the `Host`, the hosted `Campaign` and its `TextCatalog`) and constructs the services in a fixed order. Each service
+extends `SessionService`, which gives it the shared collaborators, accessors for the other services and the JSON reply
+helpers, and registers its own routes in `registerRoutes`.
+
+- transport: `ClientChannels` (sockets, outboxes, broadcast), `PlayerSessions` (login, sessions, DM capabilities,
+  roster), `GameSocket` (the WebSocket handshake and the dispatch of incoming messages), `MapPublisher` (published
+  maps, deltas, snapshots, and the map commands players send, dispatched through a table by command kind);
+- chat and dice: `ChatService`, `DiceService` (rolls, roll identity and visibility, roll updates) with `RollResolver`
+  (rolling a roll request's dice and building its breakdown with the damage rules);
+- sheets: `SheetStore` (reading and hydrating sheets), `SheetCommits` (death normalization, saving changed sheets with
+  their messages, announcing them), `SheetService` (the sheet HTTP endpoints), `LinkedActorCopies`;
+- game actions: `FeatureService` (feature actions, Bone and Valor damage), `FeatureSteps` (costs, limits and steps),
+  `FeatureClaims`, `RestService`, `DeathMoveService`, `CardSharingService`, `SceneService` (scene end, new session, DM
+  effects) and `AutomationBatchEndpoint` (applies one browser-built automation batch per transaction, checked by
+  `AutomationBatch` and the `Batch*Ops` operation handlers);
+- files and catalogs: `CatalogEndpoints`, `HandoutAssetEndpoints`.
+
+**One lock.** `ServerContext.lock` is the server instance, and every service guards its mutable state with it, so an
+operation runs under one monitor from reading the sheets to committing and announcing them, and the application side
+(which synchronizes on the server) excludes the services. Each service's javadoc names the state the lock guards and the
+state that is thread-safe on its own. Do not give a service its own lock: actions span several services (a batch reads
+sheets, rolls dice, saves and posts chat in one transaction).
+
+The campaign classes (`Campaign`, `CampaignStore`, `CampaignNotes`, `CampaignHandouts`) and the pure rules classes
+(`CharacterSheetRules`, `DeathMoves`, `BoneValorRules`, the automation host in `dmmt.online.automation`) stay in
+`dmmt.online`. They use `dmmt.model` and `dmmt.service`, which are in a package cycle with `dmmt.online` (frozen in
+`ArchitectureTest`), so a separate `dmmt.campaign` or `dmmt.daggerheart` package would join that cycle. Move them once
+that cycle is broken.
+
 ## Browser client
 
 `web/src/main.ts` picks the page from the URL: the player page (`App`), a pop-out character sheet (`sheet.ts`), the DM

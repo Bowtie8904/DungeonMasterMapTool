@@ -36,7 +36,7 @@ class TextTemplatesTest {
         assertEquals(List.of("spent 1 Hope", "Ayla feels better", "Cleared 2 HP"), result);
     }
 
-    /** Task TX0: the same outputs as the 'count wording' tests in texts.test.ts. */
+    /** The same outputs as the 'count wording' tests in texts.test.ts. */
     @Test
     void countWording() {
         assertEquals(List.of("die", "dice", "dice"), List.of(TextTemplates.plural(1, "die", "dice"), TextTemplates.plural(0, "die", "dice"),

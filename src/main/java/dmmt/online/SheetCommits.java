@@ -161,51 +161,8 @@ final class SheetCommits extends SessionService {
         Map<String, ObjectNode> originals = new LinkedHashMap<>();
         sheets().sheetOperation.get().normalizations++;
         List<String> reports = new ArrayList<>();
-        for (String id : List.copyOf(changes.keySet())) {
-            ObjectNode sheet = changes.get(id);
-            ObjectNode previous = normalizationOriginal(originals, id);
-            if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
-                List<JsonNode> removed = removeLifeWards(changes, id, originals);
-                // Worded by the ward's declaration.
-                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign().actor(id).getName()));
-                if (line != null) reports.add(line);
-            }
-        }
-        for (var entry : changes.entrySet()) {
-            ObjectNode sheet = entry.getValue();
-            ObjectNode previous = normalizationOriginal(originals, entry.getKey());
-            String name = campaign().actor(entry.getKey()).getName();
-            boolean spectral = hasSpectral(previous);
-            int slots = sheet.path("hp").path("slots").asInt();
-            int on = sheet.path("hp").path("on").asInt();
-            if (spectral && slots > 0 && on >= slots) {
-                sheet.put("spectralBlocked", true);
-                if (sheet.path("effects") instanceof ArrayNode effects) {
-                    for (int i = effects.size() - 1; i >= 0; i--) if (effects.get(i).has("spectralHp")) effects.remove(i);
-                }
-            }
-            if (slots > 0 && on >= slots && sheet.path("effects") instanceof ArrayNode effects) {
-                for (int i = 0; i < effects.size(); i++) {
-                    JsonNode effect = effects.get(i);
-                    if (!DeathMoves.isLifeWard(effect)) continue;
-                    Campaign.Actor caster = campaign().actor(effect.path("sourceActorId").asText());
-                    effects.remove(i);
-                    int cleared = DeathMoves.clearHp(sheet, 1);
-                    // Worded by the ward's declaration.
-                    String line = lifeWardText(effect, cleared > 0 ? "consumed" : "consumedNone", Map.of("actor", name,
-                            "caster", caster != null ? caster.getName() : effect.path("source").isTextual() ? effect.path("source").asText()
-                                    : TextCatalog.sharedText("death.lifeWard.unknownCaster"), "amount", cleared));
-                    if (line != null) reports.add(line);
-                    break;
-                }
-            }
-            DeathMoves.sync(sheet);
-            if (spectral && !hasSpectral(sheet)) {
-                // Worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
-                String ended = spectralEndedLine(previous, name);
-                if (ended != null) reports.add(ended);
-            }
-        }
+        endRestedLifeWards(changes, originals, reports);
+        for (var entry : changes.entrySet()) settleDeathState(entry.getKey(), entry.getValue(), originals, reports);
         Map<String, ObjectNode> party = new LinkedHashMap<>();
         for (Campaign.Actor actor : campaign().getActors()) {
             if (actor.isDisabled() || !sheets().hasPlayerSheet(actor)) continue;
@@ -216,6 +173,87 @@ final class SheetCommits extends SessionService {
         party.forEach((id, sheet) -> before.put(id, sheet.deepCopy()));
         Map<String, ObjectNode> previousParty = new LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
+        settlePartyEffects(party, previousParty, reports);
+        Map<String, ObjectNode> warriors = new LinkedHashMap<>(party);
+        for (Campaign.Actor actor : campaign().getActors())
+            if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign().getId(), actor.getId()) != null)
+                warriors.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
+                        : normalizationOriginal(originals, actor.getId()).deepCopy());
+        warriors.forEach((id, sheet) -> before.putIfAbsent(id, sheet.deepCopy()));
+        synchronizeCopycats(warriors, originals);
+        InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
+        // The pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
+        for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
+        warriors.forEach((id, sheet) -> {
+            if (!sheet.equals(before.get(id))) changes.put(id, sheet);
+        });
+        party.forEach((id, sheet) -> {
+            if (!sheet.equals(before.get(id))) changes.put(id, sheet);
+        });
+        return reports;
+    }
+
+    /** A long rest ends the Life Wards the resting character cast; their lines join the reports. */
+    private void endRestedLifeWards(Map<String, ObjectNode> changes, Map<String, ObjectNode> originals, List<String> reports)
+            throws IOException {
+        for (String id : List.copyOf(changes.keySet())) {
+            ObjectNode sheet = changes.get(id);
+            ObjectNode previous = normalizationOriginal(originals, id);
+            if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
+                List<JsonNode> removed = removeLifeWards(changes, id, originals);
+                // Worded by the ward's declaration.
+                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign().actor(id).getName()));
+                if (line != null) reports.add(line);
+            }
+        }
+    }
+
+    /**
+     * Settles one changed sheet's death state: full HP blocks and ends a Spectral Form, consumes a Life Ward, and syncs the
+     * death fields; the report lines join the reports.
+     */
+    private void settleDeathState(String id, ObjectNode sheet, Map<String, ObjectNode> originals, List<String> reports)
+            throws IOException {
+        ObjectNode previous = normalizationOriginal(originals, id);
+        String name = campaign().actor(id).getName();
+        boolean spectral = hasSpectral(previous);
+        int slots = sheet.path("hp").path("slots").asInt();
+        int on = sheet.path("hp").path("on").asInt();
+        if (spectral && slots > 0 && on >= slots) {
+            sheet.put("spectralBlocked", true);
+            if (sheet.path("effects") instanceof ArrayNode effects) {
+                for (int i = effects.size() - 1; i >= 0; i--) if (effects.get(i).has("spectralHp")) effects.remove(i);
+            }
+        }
+        if (slots > 0 && on >= slots && sheet.path("effects") instanceof ArrayNode effects) {
+            for (int i = 0; i < effects.size(); i++) {
+                JsonNode effect = effects.get(i);
+                if (!DeathMoves.isLifeWard(effect)) continue;
+                Campaign.Actor caster = campaign().actor(effect.path("sourceActorId").asText());
+                effects.remove(i);
+                int cleared = DeathMoves.clearHp(sheet, 1);
+                // Worded by the ward's declaration.
+                String line = lifeWardText(effect, cleared > 0 ? "consumed" : "consumedNone", Map.of("actor", name,
+                        "caster", caster != null ? caster.getName() : effect.path("source").isTextual() ? effect.path("source").asText()
+                                : TextCatalog.sharedText("death.lifeWard.unknownCaster"), "amount", cleared));
+                if (line != null) reports.add(line);
+                break;
+            }
+        }
+        DeathMoves.sync(sheet);
+        if (spectral && !hasSpectral(sheet)) {
+            // Worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
+            String ended = spectralEndedLine(previous, name);
+            if (ended != null) reports.add(ended);
+        }
+    }
+
+    /**
+     * Settles the effects that span the party sheets: linked source pools, the v2 effect lifecycle, linked grants, effects
+     * that require their applier's effect, Druid forms and party grants. Lifecycle report lines join the reports.
+     */
+    private void settlePartyEffects(Map<String, ObjectNode> party, Map<String, ObjectNode> previousParty, List<String> reports) {
         // A holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
         // before the lifecycle reads them (an effect that lasts while its applier's tokens remain).
         LinkedGrants.settleSourcePools(party, previousParty, sourcePoolLocator());
@@ -239,12 +277,10 @@ final class SheetCommits extends SessionService {
         party.values().forEach(DruidEffects::normalize);
         // Party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
         PartyGrants.synchronize(party);
-        Map<String, ObjectNode> warriors = new LinkedHashMap<>(party);
-        for (Campaign.Actor actor : campaign().getActors())
-            if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign().getId(), actor.getId()) != null)
-                warriors.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
-                        : normalizationOriginal(originals, actor.getId()).deepCopy());
-        warriors.forEach((id, sheet) -> before.putIfAbsent(id, sheet.deepCopy()));
+    }
+
+    /** Synchronizes the Copycat cards of the active sheets and of disabled actors' stored sheets, which lend cards. */
+    private void synchronizeCopycats(Map<String, ObjectNode> warriors, Map<String, ObjectNode> originals) throws IOException {
         Map<String, ObjectNode> previousCopycatParty = new LinkedHashMap<>();
         Map<String, ObjectNode> copycatParty = new LinkedHashMap<>(warriors);
         for (Campaign.Actor actor : campaign().getActors()) {
@@ -253,19 +289,6 @@ final class SheetCommits extends SessionService {
         }
         for (String id : copycatParty.keySet()) previousCopycatParty.put(id, normalizationOriginal(originals, id));
         CopycatCards.synchronize(copycatParty, previousCopycatParty);
-        Map<String, ObjectNode> disabledSources = new LinkedHashMap<>(copycatParty);
-        disabledSources.keySet().removeAll(warriors.keySet());
-        InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
-        // The pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
-        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
-        for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
-        warriors.forEach((id, sheet) -> {
-            if (!sheet.equals(before.get(id))) changes.put(id, sheet);
-        });
-        party.forEach((id, sheet) -> {
-            if (!sheet.equals(before.get(id))) changes.put(id, sheet);
-        });
-        return reports;
     }
 
     /**

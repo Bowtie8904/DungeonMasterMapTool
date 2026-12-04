@@ -12,7 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Test access to catalog folders (task C1): the combined envelope the host serves for a category, read from its folder (or an
+ * Test access to catalog folders: the combined envelope the host serves for a category, read from its folder (or an
  * old single file), and copies of a category into a test's own catalog folder.
  */
 public final class LiveCatalogs {

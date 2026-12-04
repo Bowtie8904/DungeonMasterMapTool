@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task I6: the host side of the ancestry replacement ({@code replaceAncestry}). The batches the v2 runtime builds for Shapeshifter's
+ * The host side of the ancestry replacement ({@code replaceAncestry}). The batches the v2 runtime builds for Shapeshifter's
  * Change Shape and Only Skin Deep, pinned by the browser test {@code i6-ancestry-choice.test.ts} in {@code i6-ancestry-batches.json}
  * with the sheet v1's {@code replaceAncestry} (rules.ts) leaves, apply on the host ({@link AutomationBatch} checks the operation,
  * {@link AncestryReplacement} replaces the rows from the served catalog) and leave the same ancestry, heritage rows, creation-granted
@@ -154,7 +154,7 @@ class AncestryReplacementTest {
         assertEquals(1, AncestryReplacement.grant(v2, "hp"));
         assertEquals(2, AncestryReplacement.grant(v2, "evasion"));
         assertEquals(0, AncestryReplacement.grant(v2, "stress"));
-        // Task M3: a v1 creation grant is no longer read.
+        // A v1 creation grant is no longer read.
         assertEquals(0, AncestryReplacement.grant(MAPPER.readTree("{\"creation\":{\"stress\":1}}"), "stress"));
         ArrayNode entries = MAPPER.createArrayNode();
         ObjectNode stone = entries.addObject().put("name", "Stonekin");

@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.Map;
 
 /**
- * Test helper (task TX2b): rules a test builds inline get the required texts ({@link AutomationValidator#requiredRuleTexts}) the app
+ * Test helper: rules a test builds inline get the required texts ({@link AutomationValidator#requiredRuleTexts}) the app
  * showed for them before they were required ({@link RuleTexts}), named by their source, so each test checks only what it is about.
  * Nested automations (an applied effect's, its features') are named by their holder.
  */

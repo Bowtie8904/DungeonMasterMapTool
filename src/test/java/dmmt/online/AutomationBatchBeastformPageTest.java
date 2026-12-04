@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The Beastform page of a v2 transformed Druid (user report after G3x): the batch a form feature's action button builds, pinned by
+ * The Beastform page of a v2 transformed Druid: the batch a form feature's action button builds, pinned by
  * the browser test {@code beastform-page.test.ts} in {@code beastform-page-batches.json}, applies on the host as its nested source
  * {@code effect:<id>/feature:<i>} with the report's complete roll source; the page's chat posts of the form weapon and a form
  * feature find those entries on the stored sheet.

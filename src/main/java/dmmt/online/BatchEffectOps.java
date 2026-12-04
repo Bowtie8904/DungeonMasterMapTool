@@ -47,8 +47,43 @@ final class BatchEffectOps {
             if (!"rest".equals(effect.path("duration").asText()))
                 reject(400, "Locked HP is released by the next rest; the effect must last until rest.", actorId);
         }
-        // A transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
-        // catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
+        validateTransformationParts(effect, actorId);
+        validateGrants(effect, actorId, linkable);
+        // The effect's tags (hasEffectTag), as in the catalog schema.
+        if (effect.has("tags")) {
+            if (!effect.path("tags").isArray() || effect.path("tags").isEmpty() || effect.path("tags").size() > 16)
+                reject(400, "Effect tags must be a list of 1 to 16 tags.", actorId);
+            Set<String> tags = new HashSet<>();
+            for (JsonNode tag : effect.path("tags"))
+                if (!tag.isTextual() || !tag.textValue().matches("[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?") || !tags.add(tag.textValue()))
+                    reject(400, "Effect tags must be distinct IDs or ID:ID pairs.", actorId);
+        }
+        // A named effect group, an ID as in the catalog schema.
+        if (effect.has("group") && !text(effect.path("group"), "effect group", 1, 128).matches("[A-Za-z0-9_-]{1,128}"))
+            reject(400, "Effect group must be an ID.", actorId);
+        text(effect.path("key"), "effect key", 1, 240);
+        if (text(effect.path("name"), "effect name", 1, 240).isBlank())
+            reject(400, "Effect name cannot be blank.", actorId);
+        oneOf(effect.path("kind"), "effect kind", Set.of("buff", "debuff"), actorId);
+        oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session", PERMANENT), actorId);
+        if (PERMANENT.equals(effect.path("duration").asText()) && (effect.has("ends") || effect.has("while")))
+            reject(400, "A permanent effect ends only in sheet edit mode.", actorId);
+        oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey", "replaceSourceEverywhere"), actorId);
+        if (effect.has("text")) text(effect.path("text"), "effect text", 0, 16000);
+        validateEnds(effect, actorId);
+        // The lifecycle evaluates `while`; a token condition is shown by the host (OnlineTokenConditions).
+        if (effect.has("while") && !effect.path("while").isBoolean() && !effect.path("while").isObject())
+            reject(400, "Effect while must be a boolean expression.", actorId);
+        if (effect.has("onlineCondition")) validateTokenCondition(effect, actorId);
+        if (effect.has("automation") && !effect.path("automation").isObject())
+            reject(400, "Effect automation must be an object.", actorId);
+    }
+
+    /**
+     * A transformation's replacement weapon, the features the effect grants and the transformation marker, as in the
+     * catalog schema (the v2 transform step composes them in the browser; the host checks their shape only, like every effect).
+     */
+    private static void validateTransformationParts(JsonNode effect, String actorId) {
         if (effect.has("weapon")) {
             ObjectNode weapon = object(effect.path("weapon"), "effect weapon");
             closed(weapon, Set.of("name", "trait", "damage", "damageType", "range", "slot", "hands", "tier"),
@@ -81,6 +116,10 @@ final class BatchEffectOps {
             if (text(transformation.path("label"), "transformation label", 1, 240).isBlank())
                 reject(400, "Transformation label cannot be blank.", actorId);
         }
+    }
+
+    /** The effects this effect grants while held: a linked grant and a party grant, one level deep only. */
+    private static void validateGrants(JsonNode effect, String actorId, boolean linkable) {
         // A linked grant's effect, which LinkedGrants gives the party while this effect is held (one level only).
         if (effect.has("linked")) {
             if (!linkable) reject(400, "A linked effect cannot grant another.", actorId);
@@ -109,56 +148,35 @@ final class BatchEffectOps {
                 reject(400, "The party grant's dismissal reason cannot be blank.", actorId);
             validateEffect(object(grant.path("effect"), "granted effect"), actorId, false);
         }
-        // The effect's tags (hasEffectTag), as in the catalog schema.
-        if (effect.has("tags")) {
-            if (!effect.path("tags").isArray() || effect.path("tags").isEmpty() || effect.path("tags").size() > 16)
-                reject(400, "Effect tags must be a list of 1 to 16 tags.", actorId);
-            Set<String> tags = new HashSet<>();
-            for (JsonNode tag : effect.path("tags"))
-                if (!tag.isTextual() || !tag.textValue().matches("[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?") || !tags.add(tag.textValue()))
-                    reject(400, "Effect tags must be distinct IDs or ID:ID pairs.", actorId);
+    }
+
+    /** The effect's end conditions ({@code ends}): at most 16 events with their optional condition, count, actor and option. */
+    private static void validateEnds(JsonNode effect, String actorId) {
+        if (!effect.has("ends")) return;
+        if (!effect.path("ends").isArray() || effect.path("ends").size() > 16)
+            reject(400, "Effect end conditions must contain at most 16 entries.", actorId);
+        for (JsonNode end : effect.path("ends")) {
+            ObjectNode condition = object(end, "effect end condition");
+            closed(condition, Set.of("event", "when", "count", "actor", "unlessOption"), Set.of("event"));
+            oneOf(condition.path("event"), "effect end event", EFFECT_EVENTS, actorId);
+            if (condition.has("when") && !condition.path("when").isBoolean() && !condition.path("when").isObject())
+                reject(400, "Effect end condition when must be a boolean expression.", actorId);
+            if (condition.has("count")) boundedInt(condition.path("count"), "effect end count", 1, 1000, actorId);
+            if (condition.has("actor")) oneOf(condition.path("actor"), "effect end actor", Set.of("holder", "source"), actorId);
+            if (condition.has("unlessOption")) text(condition.path("unlessOption"), "effect end option", 1, 128);
         }
-        // A named effect group, an ID as in the catalog schema.
-        if (effect.has("group") && !text(effect.path("group"), "effect group", 1, 128).matches("[A-Za-z0-9_-]{1,128}"))
-            reject(400, "Effect group must be an ID.", actorId);
-        text(effect.path("key"), "effect key", 1, 240);
-        if (text(effect.path("name"), "effect name", 1, 240).isBlank())
-            reject(400, "Effect name cannot be blank.", actorId);
-        oneOf(effect.path("kind"), "effect kind", Set.of("buff", "debuff"), actorId);
-        oneOf(effect.path("duration"), "effect duration", Set.of("manual", "rest", "shortRest", "longRest", "scene", "session", PERMANENT), actorId);
-        if (PERMANENT.equals(effect.path("duration").asText()) && (effect.has("ends") || effect.has("while")))
-            reject(400, "A permanent effect ends only in sheet edit mode.", actorId);
-        oneOf(effect.path("stacking"), "effect stacking", Set.of("stack", "replaceSource", "replaceKey", "replaceSourceEverywhere"), actorId);
-        if (effect.has("text")) text(effect.path("text"), "effect text", 0, 16000);
-        if (effect.has("ends")) {
-            if (!effect.path("ends").isArray() || effect.path("ends").size() > 16)
-                reject(400, "Effect end conditions must contain at most 16 entries.", actorId);
-            for (JsonNode end : effect.path("ends")) {
-                ObjectNode condition = object(end, "effect end condition");
-                closed(condition, Set.of("event", "when", "count", "actor", "unlessOption"), Set.of("event"));
-                oneOf(condition.path("event"), "effect end event", EFFECT_EVENTS, actorId);
-                if (condition.has("when") && !condition.path("when").isBoolean() && !condition.path("when").isObject())
-                    reject(400, "Effect end condition when must be a boolean expression.", actorId);
-                if (condition.has("count")) boundedInt(condition.path("count"), "effect end count", 1, 1000, actorId);
-                if (condition.has("actor")) oneOf(condition.path("actor"), "effect end actor", Set.of("holder", "source"), actorId);
-                if (condition.has("unlessOption")) text(condition.path("unlessOption"), "effect end option", 1, 128);
-            }
-        }
-        // The lifecycle evaluates `while`; a token condition is shown by the host (OnlineTokenConditions).
-        if (effect.has("while") && !effect.path("while").isBoolean() && !effect.path("while").isObject())
-            reject(400, "Effect while must be a boolean expression.", actorId);
-        if (effect.has("onlineCondition")) {
-            ObjectNode condition = object(effect.path("onlineCondition"), "effect token condition");
-            closed(condition, Set.of("id", "iconId"), Set.of("id"));
-            String id = text(condition.path("id"), "token condition", 1, 128);
-            String type = OnlineTokenConditions.builtInName(id) == null ? "custom" : id;
-            String problem = OnlineTokenConditions.validationProblem(type, effect.path("name").asText());
-            if (problem == null && condition.has("iconId"))
-                problem = OnlineTokenConditions.iconValidationProblem(type, text(condition.path("iconId"), "token condition icon", 1, 64));
-            if (problem != null) reject(400, problem, actorId);
-        }
-        if (effect.has("automation") && !effect.path("automation").isObject())
-            reject(400, "Effect automation must be an object.", actorId);
+    }
+
+    /** The token condition the effect shows ({@code onlineCondition}), checked as the host's token conditions are. */
+    private static void validateTokenCondition(JsonNode effect, String actorId) {
+        ObjectNode condition = object(effect.path("onlineCondition"), "effect token condition");
+        closed(condition, Set.of("id", "iconId"), Set.of("id"));
+        String id = text(condition.path("id"), "token condition", 1, 128);
+        String type = OnlineTokenConditions.builtInName(id) == null ? "custom" : id;
+        String problem = OnlineTokenConditions.validationProblem(type, effect.path("name").asText());
+        if (problem == null && condition.has("iconId"))
+            problem = OnlineTokenConditions.iconValidationProblem(type, text(condition.path("iconId"), "token condition icon", 1, 64));
+        if (problem != null) reject(400, problem, actorId);
     }
 
     /** Whether an operation after {@code index} applies an effect of {@code key} to {@code holder}. */

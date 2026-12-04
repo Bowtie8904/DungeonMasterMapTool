@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * Test helper (task TX2b): the host batch requires its {@code label} (the rule's, which the browser's commit request always carries,
+ * Test helper: the host batch requires its {@code label} (the rule's, which the browser's commit request always carries,
  * buildRequestBatch). Fixtures written from the browser runtime's bare batches (buildBatch without a label) get the label the host
  * used to default to, the source's name, so they keep testing what they test.
  */

@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task J3: the {@code borrowCard} batch operation. The batch checks its shape and its source and hands the borrowing to the caller
+ * The {@code borrowCard} batch operation. The batch checks its shape and its source and hands the borrowing to the caller
  * (which holds the campaign and the catalog); the host cases are in {@code OnlineServerFeaturesTest}.
  */
 class AutomationBatchBorrowCardTest {

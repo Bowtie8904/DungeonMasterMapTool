@@ -9,17 +9,13 @@ import dmmt.online.automation.RuleTexts;
 import dmmt.online.automation.SourceAutomation;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
@@ -198,59 +194,25 @@ final class DiceService extends SessionService {
                 channels().sendTo(client.ctx, invisibilityRolls.get(invisibilityRef).toString());
                 return;
             }
-            DiceRoller.Result result;
             ObjectNode rollSource;
-            List<DiceRoller.Detail> breakdown = null;
-            List<ArrayNode> breakdownNotes = new ArrayList<>();
-            int doublingEntry = -1;
-            int comboEntry = -1;
+            RollResolver.ResolvedDice resolved;
             String to;
             ObjectNode helpPool = null;
             try {
                 to = chat().chatRecipient(msg);
                 // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
                 if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
-                rollSource = rollSource(msg);
-                Campaign.Actor roller = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
-                if (roller != null && client.playerId.equals(roller.getOwnerId())) {
-                    ObjectNode rollerSheet = null;
-                    for (String tag : msg.path("source").asText("").split(",")) {
-                        if (tag.startsWith("card:Copycat/")) {
-                            try {
-                                if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
-                                sheets().featureSource(rollerSheet, tag);
-                            }
-                            catch (IOException e) { throw new IllegalArgumentException("Could not verify the copied card.", e); }
-                        }
-                        if (tag.startsWith("option:effect:")) {
-                            try {
-                                if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
-                            } catch (IOException e) { throw new IllegalArgumentException("Could not verify the selected effect.", e); }
-                            for (JsonNode effect : rollerSheet.path("effects")) {
-                                String prefix = "option:effect:" + effect.path("id").asText() + ":";
-                                Campaign.Actor source = campaign().actor(effect.path("sourceActorId").asText());
-                                // A v2 DM effect's options commit after the send ; a leftover version-1 one fails visibly.
-                                if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
-                                    throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
-                                if (tag.startsWith(prefix) && source != null && source.isDisabled())
-                                    throw new IllegalArgumentException("The selected effect's source actor is disabled.");
-                            }
-                        }
-                    }
-                }
+                rollSource = RollResolver.rollSource(msg);
+                verifyRollerSources(client, msg);
                 if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
                         || msg.path("consequence").asText().length() > 1000))
                     throw new IllegalArgumentException("Invalid roll consequence.");
-                ResolvedDice resolved = resolveDice(msg);
-                result = resolved.result();
-                breakdown = resolved.breakdown();
-                breakdownNotes = resolved.notes();
-                doublingEntry = resolved.doublingEntry();
-                comboEntry = resolved.comboEntry();
+                resolved = new RollResolver(config.maxDice(), diceRandom).resolve(msg);
             } catch (IllegalArgumentException e) {
                 channels().sendTo(client.ctx, channels().error(e.getMessage()));
                 return;
             }
+            DiceRoller.Result result = resolved.result();
             ObjectNode out = MAPPER.createObjectNode();
             synchronized (lock) {
                 out.put("id", ++chat().chatId);
@@ -264,22 +226,7 @@ final class DiceService extends SessionService {
             result.rolls().forEach(rolls::add);
             out.put("total", result.total());
             if (rollSource != null) out.set("rollSource", rollSource);
-            if (breakdown != null) {
-                ArrayNode details = MAPPER.valueToTree(breakdown);
-                for (int i = 0; i < breakdownNotes.size(); i++) {
-                    if (!breakdownNotes.get(i).isEmpty()) {
-                        ((ObjectNode)details.get(i)).set("notes", breakdownNotes.get(i));
-                    }
-                }
-                tagOptionDetails(details, msg.path("contributions"));
-                if (doublingEntry >= 0 && details.get(doublingEntry) instanceof ObjectNode doubling)
-                    doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
-                if (comboEntry >= 0 && details.get(comboEntry) instanceof ObjectNode combo)
-                    combo.put(PostedRollEdits.COMBO_ENTRY, true);
-                // This roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
-                out.put(PostedRollEdits.MARKED_ENTRIES, true);
-                out.set("breakdown", details);
-            }
+            if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {
                 out.set("helpAlly", helpPool);
                 HelpAllyRules.refreshPool(out);
@@ -295,16 +242,55 @@ final class DiceService extends SessionService {
     }
 
     /**
-     * {@code doublingEntry}: the index of the breakdown entry a doubling feature's doubled part became (-1: none). The
-     * posted roll marks it {@code doubling: true}, which later dice edits read instead of the entry's label. {@code comboEntry}: the
-     * index of the Combo Dice entry (-1: none); the posted roll marks it {@code comboDice: true}, which dice edits and
-     * removals read instead of its label.
+     * Checks the sources a player's roll for their own character names: a copied card must still be the character's, and a
+     * selected effect option must be a v2 one whose source actor is enabled.
      */
-    private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int doublingEntry,
-                                int comboEntry) {
-        ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int comboEntry) {
-            this(result, breakdown, notes, -1, comboEntry);
+    private void verifyRollerSources(OnlineClient client, JsonNode msg) {
+        Campaign.Actor roller = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
+        if (roller == null || !client.playerId.equals(roller.getOwnerId())) return;
+        ObjectNode rollerSheet = null;
+        for (String tag : msg.path("source").asText("").split(",")) {
+            if (tag.startsWith("card:Copycat/")) {
+                try {
+                    if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
+                    sheets().featureSource(rollerSheet, tag);
+                }
+                catch (IOException e) { throw new IllegalArgumentException("Could not verify the copied card.", e); }
+            }
+            if (tag.startsWith("option:effect:")) {
+                try {
+                    if (rollerSheet == null) rollerSheet = sheets().storedSheet(roller.getId());
+                } catch (IOException e) { throw new IllegalArgumentException("Could not verify the selected effect.", e); }
+                for (JsonNode effect : rollerSheet.path("effects")) {
+                    String prefix = "option:effect:" + effect.path("id").asText() + ":";
+                    Campaign.Actor source = campaign().actor(effect.path("sourceActorId").asText());
+                    // A v2 DM effect's options commit after the send ; a leftover version-1 one fails visibly.
+                    if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
+                        throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
+                    if (tag.startsWith(prefix) && source != null && source.isDisabled())
+                        throw new IllegalArgumentException("The selected effect's source actor is disabled.");
+                }
+            }
         }
+    }
+
+    /** The posted roll's breakdown: its entries with their notes and option tags, and the doubling and Combo Dice markers. */
+    private static void putBreakdown(ObjectNode out, JsonNode msg, RollResolver.ResolvedDice resolved) {
+        List<ArrayNode> breakdownNotes = resolved.notes();
+        ArrayNode details = MAPPER.valueToTree(resolved.breakdown());
+        for (int i = 0; i < breakdownNotes.size(); i++) {
+            if (!breakdownNotes.get(i).isEmpty()) {
+                ((ObjectNode)details.get(i)).set("notes", breakdownNotes.get(i));
+            }
+        }
+        tagOptionDetails(details, msg.path("contributions"));
+        if (resolved.doublingEntry() >= 0 && details.get(resolved.doublingEntry()) instanceof ObjectNode doubling)
+            doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
+        if (resolved.comboEntry() >= 0 && details.get(resolved.comboEntry()) instanceof ObjectNode combo)
+            combo.put(PostedRollEdits.COMBO_ENTRY, true);
+        // This roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
+        out.put(PostedRollEdits.MARKED_ENTRIES, true);
+        out.set("breakdown", details);
     }
 
     /**
@@ -331,290 +317,6 @@ final class DiceService extends SessionService {
                     break;
                 }
         }
-    }
-
-    /**
-     * The doubling marker of a client roll contribution ({@code doublingOption: {label, options}}): the browser sets it on every
-     * contribution of a damage roll an option with the explicit doubling flag ({@code outgoingDamage multiplier: 2}) doubled, with
-     * the doubling entry's label (the rule's {@code texts.doubled}) and the applied labels of the doubling options. Null when the
-     * contribution has none; an invalid one is refused. (Before TX3b the host recognized three doubling features by their labels.)
-     */
-    private static JsonNode doublingMarker(JsonNode part) {
-        JsonNode marker = part.path("doublingOption");
-        if (marker.isMissingNode() || marker.isNull()) return null;
-        String label = marker.path("label").asText("").strip();
-        if (!marker.isObject() || !marker.path("label").isTextual() || label.isEmpty() || label.length() > 120
-                || !marker.path("options").isArray() || marker.path("options").size() > 64
-                || !StreamSupport.stream(marker.path("options").spliterator(), false).allMatch(JsonNode::isTextual))
-            throw new IllegalArgumentException("Invalid roll contribution");
-        return marker;
-    }
-
-    /**
-     * The breakdown index of the contribution a damage rule's extra dice go to: the first contribution carrying the
-     * marker {@code field} (a combo option's {@code combo} label, a matching-dice option's {@code matchingDice: true}), whatever its
-     * value (the option may add a modifier too). Before TX3b the host found it by its label (Combo Strike, Sacred Resonance).
-     */
-    private static int anchorIndex(JsonNode msg, List<DiceRoller.Detail> breakdown, String field) {
-        JsonNode parts = msg.path("contributions");
-        for (int i = 0; i < parts.size() && i < breakdown.size(); i++) {
-            JsonNode marker = parts.get(i).path(field);
-            if (marker.isMissingNode() || marker.isNull() || marker.isBoolean() && !marker.asBoolean()) continue;
-            return i;
-        }
-        throw new IllegalArgumentException("combo".equals(field) ? "Invalid Combo Die." : "Invalid roll contribution");
-    }
-
-    private ResolvedDice resolveDice(JsonNode msg) {
-        JsonNode marker = null;
-        if (msg.path("expression").asText().matches("^\\(.*\\)\\*2$") && msg.path("contributions").isArray())
-            for (JsonNode part : msg.path("contributions")) {
-                JsonNode found = doublingMarker(part);
-                if (found != null && marker == null) marker = found;
-            }
-        if (marker != null) {
-            String label = marker.path("label").asText().strip();
-            Set<String> options = new HashSet<>();
-            for (JsonNode part : msg.path("contributions"))
-                if (part.path("doublingOption").path("options") instanceof ArrayNode list) list.forEach(option -> options.add(option.asText()));
-            Predicate<JsonNode> isDoublingLabel = node -> options.contains(node.path("label").asText());
-            JsonNode doublingSource = null;
-            for (JsonNode part : msg.path("contributions"))
-                if (isDoublingLabel.test(part) && part.hasNonNull("rollSource"))
-                    doublingSource = rollSource(part);
-            ObjectNode base = msg.deepCopy();
-            base.put("expression", msg.path("expression").asText().replaceFirst("^\\((.*)\\)\\*2$", "$1"));
-            ArrayNode contributions = (ArrayNode) base.path("contributions");
-            for (int i = contributions.size() - 1; i >= 0; i--) {
-                JsonNode part = contributions.get(i);
-                String expression = part.path("expression").asText();
-                if (!expression.matches("^\\(.*\\)\\*2$"))
-                    throw new IllegalArgumentException(label + " must double every damage contribution.");
-                String single = expression.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-                if ("0".equals(single) && isDoublingLabel.test(part)) {
-                    contributions.remove(i);
-                    continue;
-                }
-                ((ObjectNode) part).put("expression", single);
-                ((ObjectNode) part).remove("doublingOption");
-                if (part.path("notes") instanceof ArrayNode notes)
-                    for (int j = notes.size() - 1; j >= 0; j--)
-                        if (isDoublingLabel.test(notes.get(j))) notes.remove(j);
-            }
-            ResolvedDice resolved = resolveDice(base);
-            List<DiceRoller.Detail> details = resolved.breakdown() == null
-                    ? new ArrayList<>(List.of(new DiceRoller.Detail("Damage", resolved.result().expression(),
-                    resolved.result().rolls(), resolved.result().total()))) : new ArrayList<>(resolved.breakdown());
-            details.add(new DiceRoller.Detail(label, String.valueOf(resolved.result().total()), List.of(), resolved.result().total(), doublingSource));
-            List<ArrayNode> notes = new ArrayList<>(resolved.notes());
-            while (notes.size() < details.size()) notes.add(MAPPER.createArrayNode());
-            notes.getLast().addObject().put("label", label).put("impact", TextCatalog.sharedText("damage.note.doubledTotal"));
-            return new ResolvedDice(new DiceRoller.Result("(" + resolved.result().expression() + ")*2", resolved.result().rolls(),
-                    Math.multiplyExact(resolved.result().total(), 2)), details, notes, details.size() - 1, resolved.comboEntry());
-        }
-        DiceRoller.Result result = DiceRoller.roll(msg.path("expression").asText(""), config.maxDice(), diceRandom);
-        List<DiceRoller.Detail> breakdown = null;
-        DiceRoller.Detail comboMarker = null;
-        List<ArrayNode> breakdownNotes = new ArrayList<>();
-            if (msg.has("damageRules")) {
-                if (!msg.path("damageRules").isObject() || !List.of(msg.path("source").asText("").split(",")).contains("damage")
-                        || "duality".equals(msg.path("kind").asText()))
-                    throw new IllegalArgumentException("Brawler dice rules apply only to damage rolls.");
-                if (msg.path("damageRules").path("maximumOnes").asBoolean()) result = DiceRoller.maximumOnes(result, config.maxDice());
-                if (msg.path("damageRules").has("rerollBelow")) {
-                    JsonNode threshold = msg.path("damageRules").path("rerollBelow");
-                    if (!threshold.isInt()) throw new IllegalArgumentException("Invalid reroll threshold.");
-                    result = DiceRoller.rerollBelow(result, threshold.asInt(), config.maxDice(), diceRandom);
-                }
-                JsonNode weaponRules = msg.path("damageRules").path("weaponRules");
-                if (!weaponRules.isMissingNode() && (!weaponRules.isObject()
-                        || weaponRules.has("onesAs") && !weaponRules.path("onesAs").isInt()
-                        || weaponRules.has("onesBonus") && (!weaponRules.path("onesBonus").isInt()
-                            || weaponRules.path("onesBonus").asInt() < 2 || weaponRules.path("onesBonus").asInt() > 100)
-                        || weaponRules.has("explode") && !List.of("once", "repeat").contains(weaponRules.path("explode").asText())
-                        || weaponRules.path("label").asText().length() > 60))
-                    throw new IllegalArgumentException("Invalid weapon damage rules.");
-                rollSource(weaponRules);
-                if (weaponRules.has("onesAs")) result = DiceRoller.onesAs(result, weaponRules.path("onesAs").asInt(), config.maxDice());
-            }
-            if (msg.has("contributions")) {
-                JsonNode sources = msg.path("contributions");
-                if (!sources.isArray() || sources.isEmpty() || sources.size() > 64) {
-                    throw new IllegalArgumentException("Roll contributions must contain 1 to 64 sources");
-                }
-                List<DiceRoller.Contribution> contributions = new ArrayList<>();
-                for (JsonNode source : sources) {
-                    String name = source.path("label").asText("").strip();
-                    String expression = source.path("expression").asText("");
-                    if (name.isEmpty() || name.length() > 120 || expression.length() > 100) {
-                        throw new IllegalArgumentException("Invalid roll contribution");
-                    }
-                    contributions.add(new DiceRoller.Contribution(name, expression));
-                    rollSource(source);
-                    ArrayNode notes = MAPPER.createArrayNode();
-                    if (source.has("notes")) {
-                        if (!source.path("notes").isArray() || source.path("notes").size() > 64) {
-                            throw new IllegalArgumentException("Invalid roll source notes");
-                        }
-                        for (JsonNode note : source.path("notes")) {
-                            String noteLabel = note.path("label").asText("").strip();
-                            String impact = note.path("impact").asText("").strip();
-                            if (noteLabel.isEmpty() || noteLabel.length() > 120 || impact.isEmpty() || impact.length() > 120) {
-                                throw new IllegalArgumentException("Invalid roll source note");
-                            }
-                            notes.addObject().put("label", noteLabel).put("impact", impact);
-                        }
-                    }
-                    breakdownNotes.add(notes);
-                }
-                breakdown = DiceRoller.breakdown(result, contributions, config.maxDice());
-                for (int i = 0; i < breakdown.size(); i++) {
-                    DiceRoller.Detail detail = breakdown.get(i);
-                    breakdown.set(i, new DiceRoller.Detail(detail.label(), detail.expression(), detail.rolls(),
-                            detail.total(), rollSource(sources.get(i))));
-                }
-                // The notes are labelled by the sources the browser names (the damage rules step's label, the reroll
-                // option's name); a request without a label gets no note.
-                String maximumOnesLabel = noteLabel(msg.path("damageRules").path("maximumOnesLabel"));
-                if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty() && maximumOnesLabel != null)
-                    breakdownNotes.getFirst().addObject().put("label", maximumOnesLabel).put("impact", TextCatalog.sharedText("damage.note.maximumOnes"));
-                String rerollBelowLabel = noteLabel(msg.path("damageRules").path("rerollBelowLabel"));
-                if (msg.path("damageRules").has("rerollBelow") && !breakdownNotes.isEmpty() && rerollBelowLabel != null)
-                    breakdownNotes.getFirst().addObject().put("label", rerollBelowLabel).put("impact", TextCatalog.sharedText("damage.note.rerollBelow",
-                            Map.of("amount", msg.path("damageRules").path("rerollBelow").asInt())));
-                JsonNode onesRule = msg.path("damageRules").path("weaponRules");
-                if (onesRule.has("onesAs") && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", onesRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : onesRule.path("label").asText())
-                            .put("impact", TextCatalog.sharedText("damage.note.onesAs", Map.of("amount", onesRule.path("onesAs").asInt())));
-            }
-            String matchingExpression = result.expression();
-            JsonNode onesBonusRule = msg.path("damageRules").path("weaponRules");
-            int onesBonusDice = onesBonusRule.has("onesBonus") ? DiceRoller.countOnes(result, config.maxDice()) : 0;
-            JsonNode explodeRule = msg.path("damageRules").path("weaponRules");
-            if (explodeRule.has("explode")) {
-                boolean repeat = "repeat".equals(explodeRule.path("explode").asText());
-                List<int[]> extraDice = DiceRoller.explode(result, repeat, config.maxDice(), diceRandom);
-                if (!extraDice.isEmpty()) {
-                    int extra = extraDice.stream().mapToInt(die -> die[1]).sum();
-                    // The weapon rule's label the browser sends; an old request without one gets the generic name, not an entry's.
-                    String label = explodeRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : explodeRule.path("label").asText();
-                    if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                    StringBuilder expression = new StringBuilder();
-                    for (int i = 0; i < extraDice.size(); ) {
-                        int sides = extraDice.get(i)[0], run = 0;
-                        while (i < extraDice.size() && extraDice.get(i)[0] == sides) { run++; i++; }
-                        expression.append(expression.isEmpty() ? "" : "+").append(run).append("d").append(sides);
-                    }
-                    List<Integer> faces = extraDice.stream().map(die -> die[1]).toList();
-                    breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), expression.toString(), faces, extra,
-                            explodeRule.hasNonNull("rollSource") ? rollSource(explodeRule) : breakdown.getFirst().rollSource()));
-                    while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
-                    breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)
-                            .put("impact", TextCatalog.sharedText(repeat ? "damage.note.explodeRepeat" : "damage.note.explodeOnce"));
-                    List<Integer> all = new ArrayList<>(result.rolls());
-                    all.addAll(faces);
-                    result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
-                }
-            }
-            if (onesBonusDice > 0) {
-                int sides = onesBonusRule.path("onesBonus").asInt();
-                if (result.rolls().size() + onesBonusDice > config.maxDice())
-                    throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
-                List<Integer> faces = new ArrayList<>();
-                for (int i = 0; i < onesBonusDice; i++) faces.add(diceRandom.nextInt(sides) + 1);
-                int extra = faces.stream().mapToInt(Integer::intValue).sum();
-                String label = onesBonusRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : onesBonusRule.path("label").asText();
-                if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), onesBonusDice + "d" + sides, faces, extra,
-                        onesBonusRule.hasNonNull("rollSource") ? rollSource(onesBonusRule) : breakdown.getFirst().rollSource()));
-                while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
-                breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)
-                        .put("impact", TextCatalog.sharedText("damage.note.onesBonus", Map.of("sides", sides)));
-                List<Integer> all = new ArrayList<>(result.rolls());
-                all.addAll(faces);
-                result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
-            }
-            // The matching-dice option's own contribution, found before the Combo Dice move entries.
-            DiceRoller.Detail matchingAnchor = msg.path("damageRules").path("matchingDice").asBoolean() && breakdown != null
-                    ? breakdown.get(anchorIndex(msg, breakdown, "matchingDice")) : null;
-            if (msg.path("damageRules").has("comboDie")) {
-                JsonNode die = msg.path("damageRules").path("comboDie");
-                if (!die.isInt()) throw new IllegalArgumentException("Invalid Combo Die.");
-                List<Integer> combo = DiceRoller.combo(die.asInt(), config.maxDice() - result.rolls().size(), diceRandom);
-                int extra = combo.stream().mapToInt(Integer::intValue).sum();
-                if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                // The combo option's own contribution (its `combo` label, the rule's texts.combo) is where the Combo Dice go.
-                int comboIndex = anchorIndex(msg, breakdown, "combo");
-                String comboLabel = msg.path("contributions").path(comboIndex).path("combo").asText("").strip();
-                if (comboLabel.isEmpty() || comboLabel.length() > 120) throw new IllegalArgumentException("Invalid Combo Die.");
-                DiceRoller.Detail comboDetail = new DiceRoller.Detail(comboLabel,
-                        combo.size() + "d" + die.asInt(), combo, extra, breakdown.get(comboIndex).rollSource());
-                comboMarker = comboDetail;
-                ArrayNode comboNotes = MAPPER.createArrayNode();
-                // A plain zero contribution becomes the Combo Dice entry; one with its own value stays beside it.
-                DiceRoller.Detail anchor = breakdown.get(comboIndex);
-                if (anchor.total() == 0 && anchor.rolls().isEmpty() && "0".equals(anchor.expression().strip())) {
-                    breakdown.remove(comboIndex);
-                    if (comboIndex < breakdownNotes.size()) comboNotes = breakdownNotes.remove(comboIndex);
-                }
-                while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
-                breakdown.add(comboDetail);
-                breakdownNotes.add(comboNotes);
-                List<Integer> all = new ArrayList<>(result.rolls());
-                all.addAll(combo);
-                result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
-            }
-            if (msg.path("damageRules").path("matchingDice").asBoolean()) {
-                List<Integer> bonuses = DiceRoller.matchingDiceBonuses(
-                        new DiceRoller.Result(matchingExpression, result.rolls(), result.total()), config.maxDice());
-                int extra = bonuses.stream().mapToInt(Integer::intValue).sum();
-                if (breakdown == null) breakdown = new ArrayList<>(List.of(
-                        new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                // The matching-dice option's own contribution (`matchingDice: true`) shows the bonus, under its label.
-                if (matchingAnchor == null) throw new IllegalArgumentException("Invalid roll contribution");
-                int resonanceIndex = -1;
-                for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == matchingAnchor) resonanceIndex = i;
-                if (resonanceIndex < 0) throw new IllegalArgumentException("Invalid roll contribution");
-                DiceRoller.Detail detail = breakdown.get(resonanceIndex);
-                // A plain zero contribution shows the bonus; one with its own value adds it.
-                boolean plain = detail.total() == 0 && detail.rolls().isEmpty() && "0".equals(detail.expression().strip());
-                breakdown.set(resonanceIndex, plain ? new DiceRoller.Detail(detail.label(), String.valueOf(extra), List.of(), extra, detail.rollSource())
-                        : new DiceRoller.Detail(detail.label(), detail.expression() + "+" + extra, detail.rolls(),
-                                Math.addExact(detail.total(), extra), detail.rollSource()));
-                while (breakdownNotes.size() <= resonanceIndex) breakdownNotes.add(MAPPER.createArrayNode());
-                breakdownNotes.get(resonanceIndex).addObject().put("label", TextCatalog.sharedText("damage.note.matchedLabel"))
-                        .put("impact", TextCatalog.sharedText("damage.note.matched", Map.of("amount", extra)));
-                result = new DiceRoller.Result(result.expression(), result.rolls(), result.total() + extra);
-            }
-        if (breakdown != null) {
-            while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
-            for (int i = breakdown.size() - 1; i > 0; i--) {
-                DiceRoller.Detail previous = breakdown.get(i - 1), current = breakdown.get(i);
-                if (!previous.label().equals(current.label())
-                        || !Objects.equals(previous.rollSource(), current.rollSource())) continue;
-                List<Integer> faces = new ArrayList<>(previous.rolls());
-                faces.addAll(current.rolls());
-                String expression = previous.expression() + (current.expression().startsWith("-") ? "" : "+")
-                        + current.expression().replaceFirst("^\\+", "");
-                breakdown.set(i - 1, new DiceRoller.Detail(previous.label(), expression, faces,
-                        Math.addExact(previous.total(), current.total()), previous.rollSource()));
-                breakdown.remove(i);
-                breakdownNotes.get(i - 1).addAll(breakdownNotes.get(i));
-                breakdownNotes.remove(i);
-            }
-        }
-        int comboEntry = -1;
-        if (breakdown != null && comboMarker != null)
-            for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == comboMarker) comboEntry = i;
-        return new ResolvedDice(result, breakdown, breakdownNotes, comboEntry);
-    }
-
-    /** A breakdown note label a damage request names (as a roll source note's label: 1 to 120 characters), or null. */
-    private static String noteLabel(JsonNode value) {
-        if (value.isMissingNode() || value.isNull()) return null;
-        String label = value.isTextual() ? value.asText().strip() : "";
-        if (label.isEmpty() || label.length() > 120) throw new IllegalArgumentException("Invalid roll source note");
-        return label;
     }
 
     private void completeRoll(OnlineClient client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {
@@ -823,23 +525,5 @@ final class DiceService extends SessionService {
         String ref = request.path("ref").asText();
         if (ref.isBlank() || ref.length() > 80) return null;
         return channels().sessionId + ":" + client.playerId + ":" + request.path("actorId").asText() + ":" + ref;
-    }
-
-    ObjectNode rollSource(JsonNode msg) {
-        // The host's own roll breakdown writes an absent source as null, which a repeat of that roll sends back.
-        if (!msg.hasNonNull("rollSource")) return null;
-        JsonNode source = msg.path("rollSource");
-        if (!source.isObject()) throw new IllegalArgumentException("Invalid roll source description");
-        ObjectNode out = MAPPER.createObjectNode();
-        for (String field : new String[]{"name", "text", "source"}) {
-            JsonNode value = source.path(field);
-            int limit = "text".equals(field) ? 16_000 : 240;
-            if (!value.isTextual() || value.asText().length() > limit
-                    || ("name".equals(field) && value.asText().isBlank())) {
-                throw new IllegalArgumentException("Invalid roll source " + field + " (maximum " + limit + " characters)");
-            }
-            out.put(field, value.asText());
-        }
-        return out;
     }
 }

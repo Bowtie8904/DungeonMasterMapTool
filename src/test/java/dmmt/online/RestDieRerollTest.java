@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Task TX4: a rerolled rest die restates its report line from the die's structured line (template and values), so the wording of
+ * A rerolled rest die restates its report line from the die's structured line (template and values), so the wording of
  * the line does not matter; the dice of reports stored before (no structured line) are still edited as before.
  */
 class RestDieRerollTest {

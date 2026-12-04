@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * G2d: the consequences of an after-roll rule (a resource payment, an item, Fear) commit with the change of the posted
- * roll in one G1 batch, as v1's host applies them while it applies the roll trigger. A batch that cannot apply one of
+ * The consequences of an after-roll rule (a resource payment, an item, Fear) commit with the change of the posted
+ * roll in one batch, as v1's host applies them while it applies the roll trigger. A batch that cannot apply one of
  * them changes neither the roll nor a sheet nor Fear.
  */
 class AutomationBatchPostRollConsequencesTest {
@@ -86,7 +86,7 @@ class AutomationBatchPostRollConsequencesTest {
 
     @Test
     void aStaleItemOrPaymentRejectsTheWholeBatch() {
-        // Task I5: a Fear gain applies to the campaign's live pool (v1's host gave Fear to the pool as it was), so changed Fear no
+        // A Fear gain applies to the campaign's live pool (v1's host gave Fear to the pool as it was), so changed Fear no
         // longer rejects the batch (AutomationBatchEffectToggleAndFearTest covers it).
         for (String[] operations : new String[][] {
                 {MODIFIER, SPEND, item(5), FEAR}, // the item quantity changed

@@ -20,9 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Task G3a: the host's effect lifecycle ({@link EffectLifecycle}, produced by {@link HostEffectLifecycle}) on v2 effects as the
+ * The host's effect lifecycle ({@link EffectLifecycle}, produced by {@link HostEffectLifecycle}) on v2 effects as the
  * batch commit stores them, beside v1's host rules for the same fields ({@code ArcanaSageRules.finishForms} and v1's retired
- * {@code WitchEffects.normalize}, task M2c: its results are literals): both end or keep the same effects and zero the same resources.
+ * {@code WitchEffects.normalize}: its results are literals): both end or keep the same effects and zero the same resources.
  */
 class HostEffectLifecycleTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -100,7 +100,7 @@ class HostEffectLifecycleTest {
         assertTrue(result.problems().getFirst().startsWith("Broken: end condition 1"), result.problems().toString());
     }
 
-    /** The live v2 Night's Glamour effect (witch-moon-foundation, released by task L2c) and its archived v1 definition. */
+    /** The live v2 Night's Glamour effect (witch-moon-foundation) and its archived v1 definition. */
     private static ObjectNode glamour(java.nio.file.Path folder, String id) throws Exception {
         JsonNode catalog = LiveCatalogs.read(folder, "classes");
         java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(catalog));
@@ -117,7 +117,7 @@ class HostEffectLifecycleTest {
     }
 
     /**
-     * Task L2c: the live Night's Glamour is a v2 instance whose hp.marked end names its maintain option. A saved change that marks HP
+     * The live Night's Glamour is a v2 instance whose hp.marked end names its maintain option. A saved change that marks HP
      * keeps it when Stress rose too and ends it otherwise, as v1's WitchEffects.normalize; the browser's damage application keeps it
      * when the applied option's tag is passed (the option was chosen) and ends it otherwise.
      */
@@ -147,7 +147,7 @@ class HostEffectLifecycleTest {
     }
 
     /**
-     * Task L2c: "Maintain Glamour" pays a Stress that a Stress-clearing option of the same HP-marking damage clears again, so the
+     * "Maintain Glamour" pays a Stress that a Stress-clearing option of the same HP-marking damage clears again, so the
      * saved change marks HP without raising Stress. The browser's hpMaintenance receipt (raised by 1) keeps the v2 Night's Glamour
      * on the host's hp.marked, as it keeps the v1 one in WitchEffects.normalize; without the receipt both end.
      */

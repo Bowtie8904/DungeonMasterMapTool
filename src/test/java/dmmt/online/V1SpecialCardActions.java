@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Frozen v1 reference (task M5): v1's host special card actions (Vitality, Mass Disguise, Night Terror) and v1's Vitality effect
+ * Frozen v1 reference: v1's host special card actions (Vitality, Mass Disguise, Night Terror) and v1's Vitality effect
  * record, moved out of {@code SpecialCardActions} when the host stopped writing v1 effects. Parity tests compare the v2 runtime's
  * results with what this v1 code produced; nothing in the application calls it.
  */

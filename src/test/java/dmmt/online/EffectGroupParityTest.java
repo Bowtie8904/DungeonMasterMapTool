@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Task I3: the host side of v2 {@code Effect.group} (v1 {@code EffectDef.group}), from the shared fixture
- * {@code effect-group-parity.json}, whose browser test compares the v2 runtime with v1's {@code addEffect}. The G1 batch commits
+ * The host side of v2 {@code Effect.group} (v1 {@code EffectDef.group}), from the shared fixture
+ * {@code effect-group-parity.json}, whose browser test compares the v2 runtime with v1's {@code addEffect}. The batch commits
  * the runtime's operations (the removals of the group members and of the same key, then the effect) and keeps exactly the
  * effects v1 keeps; it refuses the grouped effect while a removed member is still held (stale), but not beside a DM-managed
  * member, which v1 keeps too. The host watch path removes a group through {@code EffectLifecycle.removeGroup}.

@@ -39,7 +39,7 @@ class OnlineTokenConditionsTest {
             var sheet = MAPPER.createObjectNode();
             sheet.putObject("stress").put("slots", 6).put("on", 6);
             var effects = sheet.putArray("effects");
-            // Task TX4: an unlinked Vulnerable says so with its marker; its shown name is not read.
+            // An unlinked Vulnerable says so with its marker; its shown name is not read.
             var original = MAPPER.createObjectNode().put("id", "outside-source").put("name", linked ? "Vulnerable" : "Verwundbar")
                     .put("kind", "debuff");
             if (linked) OnlineTokenConditions.effect(original, "token",
@@ -58,7 +58,7 @@ class OnlineTokenConditionsTest {
     }
 
     /**
-     * Task TX4: a Vulnerable effect stored before the marker (a hand-added one named Vulnerable) is marked when its sheet loads, so full
+     * A Vulnerable effect stored before the marker (a hand-added one named Vulnerable) is marked when its sheet loads, so full
      * Stress still keeps it as the character's Vulnerable; an effect of another name without the marker is not Vulnerable.
      */
     @Test

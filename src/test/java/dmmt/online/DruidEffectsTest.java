@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DruidEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /** Task TX3c: the Earth aura effect the catalog's aura benefit applies, with its party grant (the aura's held instance). */
+    /** The Earth aura effect the catalog's aura benefit applies, with its party grant (the aura's held instance). */
     private static ObjectNode earthAura(String id) throws Exception {
         JsonNode entry = MAPPER.readTree(java.nio.file.Path.of("dmmap-daggerheart", "classes", "druid-warden-of-the-elements-specialization.json").toFile());
         for (JsonNode feature : entry.path("features"))
@@ -40,7 +40,7 @@ class DruidEffectsTest {
         for (ObjectNode sheet : sheets.values()) {
             var grant = java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
                     .filter(e -> e.has(PartyGrants.FROM)).findFirst().orElseThrow();
-            // Task M2: a v2 instance whose optional before-roll rule adds +1 to Strength rolls; task TX3c: from the aura's data.
+            // A v2 instance whose optional before-roll rule adds +1 to Strength rolls, from the aura's data.
             var rule = grant.path("automation").path("rules").get(0);
             assertEquals(1, rule.path("steps").get(0).path("value").asInt());
             assertEquals("optional", rule.path("trigger").path("activation").asText());
@@ -79,7 +79,7 @@ class DruidEffectsTest {
         assertEquals("second", first.path("effects").get(0).path("sourceActorId").asText());
     }
 
-    /** Task TX3c: no effect is found by its name: a held effect named like the aura grants nothing without its partyGrant. */
+    /** No effect is found by its name: a held effect named like the aura grants nothing without its partyGrant. */
     @Test
     void namesGrantNothingAndPreTx3cCopiesAreReplacedFromData() throws Exception {
         ObjectNode druid = (ObjectNode) MAPPER.readTree("""
@@ -90,7 +90,7 @@ class DruidEffectsTest {
                 """);
         Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("druid", druid, "ally", ally));
         PartyGrants.synchronize(sheets);
-        // The pre-TX3c copy is kept while its druid's aura has no partyGrant (no compendium, or its source not found).
+        // An older copy is kept while its druid's aura has no partyGrant (no compendium, or its source not found).
         assertEquals(1, ally.path("effects").size());
         assertTrue(ally.path("effects").get(0).path("earthAuraGrant").asBoolean());
         assertEquals(2, druid.path("effects").size());

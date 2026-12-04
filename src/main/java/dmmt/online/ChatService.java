@@ -216,7 +216,7 @@ final class ChatService extends SessionService {
             }
             ObjectNode out = chatMessage(client.playerId, client.playerName, to, text);
             if (emote) out.put("emote", true);
-            ObjectNode rollSource = dice().rollSource(msg);
+            ObjectNode rollSource = RollResolver.rollSource(msg);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (msg.path("incomingDamage").asBoolean()) {
                 Campaign.Actor actor = sheets().ownedActor(client.playerId, msg.path("actorId").asText());
