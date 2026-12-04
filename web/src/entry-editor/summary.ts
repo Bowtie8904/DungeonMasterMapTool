@@ -5,9 +5,9 @@
 // `describeExpression` to word them.
 
 import { isObject } from '../automation-v2/diagnostics';
-import { AUDIENCE_SUBJECT, EVENTS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, TRACK_OPTIONS, VALUE_WORDS, WHEN_PHRASES }
+import { AUDIENCE_SUBJECT, EVENTS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, TRACK_OPTIONS, VALUE_WORDS, WHEN_PHRASES }
   from './descriptors';
-import type { FieldDescriptor, StepDescriptor } from './types';
+import type { FieldDescriptor, IdRef, StepDescriptor } from './types';
 
 export interface SummaryLine {
   text: string;
@@ -24,11 +24,28 @@ export interface RuleSummary {
   steps: SummaryLine[];
 }
 
+/**
+ * What the summary needs to name the things an automation declares by their labels instead of their internal names
+ * (`summaryNames`): the GM never sees a counter, resource, saved value, behaviour or effect id.
+ */
+export interface SummaryNames {
+  /** Resource and pool-binding labels by local id; a binding without a label is a shared pool. */
+  resources: Record<string, string | undefined>;
+  /** Counters by id: their uses and reset period. */
+  counters: Record<string, { max: unknown; per: unknown }>;
+  /** Saved values by id: their editable field's label, if the sheet shows one. */
+  states: Record<string, string | undefined>;
+  /** Behaviour labels by rule id. */
+  rules: Record<string, string | undefined>;
+  /** Effect names by effect key (effects the automation applies or switches to). */
+  effects: Record<string, string>;
+}
+
 export interface SummaryOptions {
   /** Words for a formula (task CE2); default: the formula quoted. */
   describeExpression?: (expr: string) => string;
-  /** The names of the entry's own resources by internal name (`{resource: id}`), from its "Resource" steps. */
-  resources?: Readonly<Record<string, string>>;
+  /** The declarations of the automation the behaviour belongs to (`summaryNames`). */
+  names?: Partial<SummaryNames>;
 }
 
 const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
@@ -40,7 +57,7 @@ const isScalar = (value: unknown): value is string | number | boolean =>
 const MAX_FORMULA = 60;
 
 /** The default words for a formula: a few common shapes by name, anything else quoted. */
-export function describeExpressionDefault(expr: string): string {
+export function describeExpressionDefault(expr: string, names: Partial<SummaryNames> = {}): string {
   const text = expr.trim();
   if (/^-?\d+(\.\d+)?$/.test(text)) return text;
   if (text === 'true') return VALUE_WORDS.always;
@@ -52,11 +69,44 @@ export function describeExpressionDefault(expr: string): string {
       case 'results': return fill(VALUE_WORDS.result, { name });
       case 'locals': return fill(VALUE_WORDS.local, { name });
       case 'params': return fill(VALUE_WORDS.param, { name });
-      case 'resources': return fill(VALUE_WORDS.resource, { name });
-      default: return fill(VALUE_WORDS.state, { name });
+      case 'resources': return refWords('resource', name, names);
+      default: return refWords('state', name, names);
     }
   }
   return text.length > MAX_FORMULA ? VALUE_WORDS.longFormula : fill(VALUE_WORDS.formula, { expr: text });
+}
+
+/** An internal id is never id-shaped on its own when it reads like a name ("Deathrun"); "wild-surge" or "heal_2" does. */
+const ID_SHAPED = /^[a-z0-9]+([-_.:][a-z0-9]+)*$/;
+
+/** A thing an `id` field names, by its label or described ("one of its uses (1 per long rest)"), never by the id itself. */
+function refWords(ref: IdRef, id: string, names: Partial<SummaryNames>): string {
+  const labelled = (label: string | undefined) => label?.trim() ? fill(VALUE_WORDS.labelled, { label }) : undefined;
+  switch (ref) {
+    case 'counter': {
+      const counter = names.counters?.[id];
+      if (!counter) return VALUE_WORDS.usesUnknown;
+      const period = typeof counter.per === 'string' ? PERIOD_SHORT[counter.per] : undefined;
+      return typeof counter.max === 'number' && period ? fill(VALUE_WORDS.uses, { max: String(counter.max), period }) : VALUE_WORDS.usesUnknown;
+    }
+    case 'otherCounter': return VALUE_WORDS.otherUses;
+    case 'resource':
+      return labelled(names.resources?.[id]) ?? (names.resources && Object.hasOwn(names.resources, id) ? VALUE_WORDS.sharedPool : VALUE_WORDS.ownResource);
+    case 'pool': return VALUE_WORDS.sharedPool;
+    case 'state': return labelled(names.states?.[id]) ?? VALUE_WORDS.savedValue;
+    case 'rule': return labelled(names.rules?.[id]) ?? VALUE_WORDS.rule;
+    case 'effect': return labelled(names.effects?.[id]) ?? (ID_SHAPED.test(id) ? VALUE_WORDS.effect : fill(VALUE_WORDS.labelled, { label: id }));
+    case 'entry': {
+      const name = id.replace(/^(feat|card|weapon|armor|item):/, '');
+      return name !== id && name.trim() ? fill(VALUE_WORDS.labelled, { label: name }) : VALUE_WORDS.entry;
+    }
+    case 'template': return VALUE_WORDS.template;
+    case 'handler': return VALUE_WORDS.handler;
+    case 'mode': return VALUE_WORDS.mode;
+    case 'entity': return VALUE_WORDS.entity;
+    case 'craft': return VALUE_WORDS.craft;
+    case 'restMove': return VALUE_WORDS.restMove;
+  }
 }
 
 class Words {
@@ -64,7 +114,7 @@ class Words {
 
   expression(value: unknown): string | undefined {
     if (!isObject(value) || typeof value.expr !== 'string') return undefined;
-    return (this.options.describeExpression ?? describeExpressionDefault)(value.expr);
+    return this.options.describeExpression ? this.options.describeExpression(value.expr) : describeExpressionDefault(value.expr, this.options.names);
   }
 
   number(value: unknown): string | undefined {
@@ -85,7 +135,7 @@ class Words {
   resource(value: unknown): string | undefined {
     if (!isObject(value)) return undefined;
     if (typeof value.track === 'string') return TRACK_OPTIONS.find(option => option.value === value.track)?.label ?? `“${value.track}”`;
-    if (typeof value.resource === 'string') return this.options.resources?.[value.resource] ?? `“${value.resource}”`;
+    if (typeof value.resource === 'string') return refWords('resource', value.resource, this.options.names ?? {});
     return this.expression(value);
   }
 
@@ -95,6 +145,11 @@ class Words {
     const expression = this.expression(value);
     if (expression !== undefined) return expression;
     const label = (item: unknown) => descriptor?.options?.find(option => option.value === item)?.label;
+    if (descriptor?.ref) {
+      const ref = descriptor.ref;
+      const one = (item: unknown) => typeof item === 'string' ? refWords(ref, item, this.options.names ?? {}) : undefined;
+      return Array.isArray(value) ? this.join(value.map(one), VALUE_WORDS.andJoin) : one(value) ?? VALUE_WORDS.custom;
+    }
     switch (descriptor?.kind) {
       case 'choice': case 'period': case 'duration': {
         if (Array.isArray(value)) return this.join(value.map(item => label(item) ?? this.value(item, undefined)), VALUE_WORDS.andJoin);
@@ -250,7 +305,9 @@ function stepLines(step: unknown, words: Words, options: SummaryOptions): Summar
     case 'applyEffect': case 'setMode': {
       const rules = isObject(step.effect) && isObject(step.effect.automation) && Array.isArray(step.effect.automation.rules)
         ? step.effect.automation.rules : [];
-      if (rules.length) line.children = [{ text: VALUE_WORDS.effectWhile, children: rules.map(rule => ruleLine(rule, options)) }];
+      // The effect is a source of its own: its declarations name its steps, the outer ones stay known for shared pools.
+      const inner = { ...options, names: mergeNames(options.names, summaryNames((step.effect as Record<string, unknown>).automation)) };
+      if (rules.length) line.children = [{ text: VALUE_WORDS.effectWhile, children: rules.map(rule => ruleLine(rule, inner)) }];
       break;
     }
   }
@@ -263,7 +320,12 @@ function rollTarget(on: unknown): string {
   const option = ROLL_ON_OPTIONS.find(item => item.value === on);
   if (option) return option.label;
   if (on.startsWith('source:')) {
-    const name = on.slice('source:'.length).replace(/^(featureAction:|option:)?(card|feat|weapon|armor|item):/, '');
+    const tag = on.slice('source:'.length);
+    if (tag === 'experience') return VALUE_WORDS.experienceRoll;
+    if (tag === 'companion') return VALUE_WORDS.companionRoll;
+    const match = /^(featureAction:|option:)?(?:card|feat|weapon|armor|item):(.+)$/.exec(tag);
+    // A feature action's or option's roll ends in the action's or option's id, which the GM never sees.
+    const name = match ? match[1] ? match[2].replace(/:[^:]*$/, '') : match[2] : tag;
     return fill(WHEN_PHRASES.sourceRoll, { name });
   }
   return `“${on}”`;
@@ -351,12 +413,41 @@ export function ruleSentence(rule: unknown, options: SummaryOptions = {}): strin
   return `${heading(summary)} ${steps || WHEN_PHRASES.stepsNone}`;
 }
 
-/** The names of an automation's resources by internal name, for `SummaryOptions.resources`. */
-export function resourceNames(automation: unknown): Record<string, string> {
-  const names: Record<string, string> = {};
-  const rules = isObject(automation) && Array.isArray(automation.rules) ? automation.rules : [];
-  for (const rule of rules) for (const step of isObject(rule) && Array.isArray(rule.steps) ? rule.steps : [])
-    if (isObject(step) && (step.type === 'resource' || step.type === 'bindPool') && typeof step.id === 'string' && typeof step.label === 'string')
-      names[step.id] = step.label;
+const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
+
+/** The declarations of an automation by id, for `SummaryOptions.names` (nested automations of effects are left to their own). */
+export function summaryNames(automation: unknown): SummaryNames {
+  const names: SummaryNames = { resources: {}, counters: {}, states: {}, rules: {}, effects: {} };
+  if (!isObject(automation)) return names;
+  const rules = Array.isArray(automation.rules) ? automation.rules : [];
+  const visit = (steps: unknown): void => {
+    if (!Array.isArray(steps)) return;
+    for (const step of steps) {
+      if (!isObject(step)) continue;
+      const id = typeof step.id === 'string' ? step.id : undefined;
+      if (id && (step.type === 'resource' || step.type === 'bindPool')) names.resources[id] = text(step.label);
+      if (id && step.type === 'counter') names.counters[id] = { max: step.max, per: step.per };
+      if (id && step.type === 'state' && !Object.hasOwn(names.states, id)) names.states[id] = undefined;
+      if ((step.type === 'applyEffect' || step.type === 'setMode') && isObject(step.effect) && typeof step.effect.key === 'string'
+          && typeof step.effect.name === 'string') names.effects[step.effect.key] = step.effect.name;
+      for (const key of ['then', 'else', 'steps']) visit(step[key]);
+      if (Array.isArray(step.outcomes)) step.outcomes.forEach(outcome => isObject(outcome) && visit(outcome.steps));
+    }
+  };
+  for (const rule of rules) {
+    if (!isObject(rule)) continue;
+    if (typeof rule.id === 'string') names.rules[rule.id] = text(rule.label);
+    visit(rule.steps);
+  }
+  const presentation = isObject(automation.presentation) ? automation.presentation : {};
+  for (const field of Array.isArray(presentation.stateFields) ? presentation.stateFields : [])
+    if (isObject(field) && typeof field.state === 'string') names.states[field.state] = text(field.label);
   return names;
+}
+
+function mergeNames(outer: Partial<SummaryNames> | undefined, inner: SummaryNames): SummaryNames {
+  return {
+    resources: { ...outer?.resources, ...inner.resources }, counters: { ...outer?.counters, ...inner.counters },
+    states: { ...outer?.states, ...inner.states }, rules: inner.rules, effects: { ...outer?.effects, ...inner.effects },
+  };
 }

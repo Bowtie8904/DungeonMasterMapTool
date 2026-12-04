@@ -67,6 +67,9 @@ export const STAT_OPTIONS = opts(['evasion', 'Evasion'], ['armorScore', 'Armor S
   ['trait.Agility', 'Agility'], ['trait.Strength', 'Strength'], ['trait.Finesse', 'Finesse'], ['trait.Instinct', 'Instinct'],
   ['trait.Presence', 'Presence'], ['trait.Knowledge', 'Knowledge']);
 
+/** A reset period in "per …" form ("1 per long rest"). */
+export const PERIOD_SHORT: Readonly<Record<string, string>> = { rest: 'rest', shortRest: 'short rest', longRest: 'long rest', scene: 'scene', session: 'session' };
+
 export const PERIOD_OPTIONS = opts(['rest', 'every rest'], ['shortRest', 'every short rest'], ['longRest', 'every long rest'],
   ['scene', 'every scene'], ['session', 'every session']);
 
@@ -209,7 +212,7 @@ export const TRIGGERS: Readonly<Record<'passive' | 'action' | 'roll' | 'event' |
         fields: {
           effect: field('Effect', 'name', 'The key of the effect the claim applies.'),
           feature: field('Feature number', 'whole', 'Which feature of that effect (counting from 0).'),
-          rule: field('Action', 'id', 'The action of that feature.'),
+          rule: field('Action', 'id', 'The action of that feature.', { ref: 'rule' }),
         },
       })),
     },
@@ -246,7 +249,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       description: field('Description', 'text', 'A longer explanation shown with the behaviour.'),
       texts: field('What players see', 'group', 'Buttons, titles and labels.', { shape: 'texts' }),
       presentation: advanced(field('Display', 'group', 'How the sheet shows it.', { shape: 'rulePresentation' })),
-      followUp: advanced(field('Follow-up action', 'id', 'An action of this entry offered on its chat report.')),
+      followUp: advanced(field('Follow-up action', 'id', 'An action of this entry offered on its chat report.', { ref: 'rule' })),
       invite: advanced(field('Claims on the report', 'group', 'Claims other characters may take from the chat report.', { shape: 'invite' })),
       steps: field('Do', 'steps', 'What happens, in order.'),
     },
@@ -272,7 +275,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
   invite: {
     name: 'Claims on the report', help: 'Other characters claim these from the chat report.',
     fields: {
-      rules: field('Claims offered', 'list', 'The claim behaviours of this entry offered on the report.', { item: 'id' }),
+      rules: field('Claims offered', 'list', 'The claim behaviours of this entry offered on the report.', { item: 'id', ref: 'rule' }),
       allowSourceOwner: field('The poster may claim too', 'toggle', 'The character who posted the report can claim as well.'),
       maxClaims: field('At most', 'number', 'How many characters may claim.'),
       excludeSourceActor: field('Not the poster', 'toggle', 'The posting character cannot claim.'),
@@ -292,7 +295,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
     fields: {
       hideProseControls: field('Hide text buttons', 'toggle', 'Hides the buttons the sheet makes from the card text.'),
       spellcastDifficulty: field('Spellcast difficulty', 'decimal', 'The difficulty the card\'s Spellcast roll shows.'),
-      spellcastCounter: field('Spellcast uses', 'id', 'The uses counter the card\'s Spellcast roll spends.'),
+      spellcastCounter: field('Spellcast uses', 'id', 'The uses counter the card\'s Spellcast roll spends.', { ref: 'counter' }),
       effectCounters: field('Effect counters', 'list', 'Counts of an effect shown on the card.', {
         fields: {
           label: field('Label', 'name', 'Shown next to the count.'),
@@ -312,7 +315,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       groupGrantedFeatures: field('Group granted features', 'toggle', 'Shows granted features grouped under the entry.'),
       stateFields: field('Editable values', 'list', 'Saved values the player can edit on the sheet.', {
         fields: {
-          state: field('Saved value', 'id', 'The saved value (a "Saved value" step) edited here.'),
+          state: field('Saved value', 'id', 'The saved value (a "Saved value" step) edited here.', { ref: 'state' }),
           label: field('Label', 'name', 'The field\'s label.'),
           once: field('Set only once', 'toggle', 'Read-only once it holds a value.'),
         },
@@ -504,11 +507,11 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Use up a use', group: 'costs', help: 'Uses one of a limited number of uses (declared with "Uses per …"). When none are left, the behaviour cannot be used.',
     example: { category: 'ancestries', entry: 'aetheris' },
     fields: {
-      counter: field('Uses', 'id', 'Which uses (the internal name of a "Uses per …" step).'),
+      counter: field('Uses', 'id', 'Which uses (the internal name of a "Uses per …" step).', { ref: 'counter' }),
       deferred: advanced(field('Only check', 'toggle', 'Only checks that a use is left; a later behaviour uses it.')),
     },
     defaults: { counter: 'uses' },
-    summary: 'Use one use of “{counter}”.',
+    summary: 'Use {counter}.',
     placement: ANYWHERE,
   },
   consumeItem: {
@@ -535,12 +538,12 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Set a saved value', group: 'costs', help: 'Stores a value (declared with "Saved value") or clears it.',
     example: { category: 'classes', entry: 'guardian' },
     fields: {
-      state: field('Saved value', 'id', 'Which saved value.'),
+      state: field('Saved value', 'id', 'Which saved value.', { ref: 'state' }),
       value: field('New value', 'value', 'The value stored.'),
       clear: field('Clear it', 'toggle', 'Removes the stored value (optional saved values only).'),
     },
     defaults: { state: 'value', value: 0 },
-    summary: 'Set “{state}”[ to {value}][{clear|clear}].',
+    summary: 'Set {state}[ to {value}][{clear|clear}].',
     phrases: { clear: { true: ' (clear it)' } },
     placement: ANYWHERE,
   },
@@ -579,7 +582,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     fields: {
       value: field('Number', 'number', 'A flat number added (negative to subtract).'),
       dice: field('Dice', 'dice', 'Dice added to the roll.', { shape: 'rollModifierDice' }),
-      diceResource: advanced(field('Dice belong to', 'id', 'Before a roll: marks the dice as dice of this pool.', { placement: BEFORE_ROLL })),
+      diceResource: advanced(field('Dice belong to', 'id', 'Before a roll: marks the dice as dice of this pool.', { ref: 'pool', placement: BEFORE_ROLL })),
     },
     defaults: { value: 1 },
     summary: 'Add[ {value}][ {dice}] to the roll.',
@@ -721,7 +724,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       reaction: field('Reaction', 'toggle', 'It is a reaction roll.'),
       difficulty: field('Difficulty', 'number', 'The roll\'s difficulty.'),
       action: advanced(field('Action tag', 'id', 'Tags the roll so other behaviours can react to it.')),
-      weapon: advanced(field('Damage action', 'id', 'An action of this entry whose damage the roll offers.')),
+      weapon: advanced(field('Damage action', 'id', 'An action of this entry whose damage the roll offers.', { ref: 'rule' })),
       weaponEffect: advanced(field('From the effect', 'name', 'The damage action belongs to the effect this behaviour applies.')),
       record: advanced(field('Numbers carried', 'numbers', 'Numbers the posted roll carries for later behaviours.')),
       as: resultName(),
@@ -780,7 +783,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Roll dice', group: 'roll', help: 'Rolls dice and remembers the total for later steps.',
     fields: { dice: dice(), label: field('Label', 'name', 'The roll\'s label.'), as: resultName() },
     defaults: { dice: { count: 1, sides: 6 }, label: 'Roll' },
-    summary: 'Roll {dice} ("{label}")[ as “{as}”].',
+    summary: 'Roll {dice} ("{label}").',
     placement: ANYWHERE,
   },
   roll: {
@@ -788,7 +791,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'ancestries', entry: 'firbolg' },
     fields: { dice: dice(), label: field('Label', 'name', 'The roll\'s label.'), as: resultName() },
     defaults: { dice: { count: 1, sides: 6 }, as: 'roll' },
-    summary: 'Roll {dice}[ ("{label}")] as “{as}”.',
+    summary: 'Roll {dice}[ ("{label}")].',
     placement: ANYWHERE_OR_CLAIM,
   },
   damageRoll: {
@@ -850,13 +853,13 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Remove an effect', group: 'effects', help: 'Ends an effect on the character or a target.',
     example: { category: 'armor', entry: 'blacksignal-harness' },
     fields: {
-      key: field('Effect key', 'name', 'The key of the effect removed.'),
+      key: field('Effect key', 'name', 'The key of the effect removed.', { ref: 'effect' }),
       target: field('From', 'formula', 'Whose effect (the character itself when empty).'),
       fromSource: field('Only this entry\'s', 'toggle', 'Only the copies this entry applied.'),
       self: field('This effect itself', 'toggle', 'In an effect: ends this effect.'),
     },
     defaults: { key: 'effect' },
-    summary: 'Remove[ the effect “{key}”][ from {target}][{fromSource|from}][{self|self}].',
+    summary: 'Remove[ the effect {key}][ from {target}][{fromSource|from}][{self|self}].',
     phrases: { fromSource: { true: ' (only this entry\'s)' }, self: { true: ' this effect' } },
     placement: ANYWHERE_OR_CLAIM,
   },
@@ -864,19 +867,19 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Switch to a mode', group: 'effects', help: 'Switches to one of several modes (stances); the previous mode of the group ends.',
     example: { category: 'classes', entry: 'brawler-martial-artist-foundation' },
     fields: {
-      group: field('Mode group', 'id', 'The group of modes.'),
-      mode: field('Mode', 'id', 'The new mode.'),
+      group: field('Mode group', 'id', 'The group of modes.', { ref: 'mode' }),
+      mode: field('Mode', 'id', 'The new mode.', { ref: 'mode' }),
       effect: field('Mode effect', 'effect', 'The effect of the mode.', { shape: 'effect' }),
     },
     defaults: { group: 'stance', mode: 'mode', effect: { key: 'mode', name: 'Mode', kind: 'buff', duration: 'manual', stacking: 'replaceSource' } },
-    summary: 'Switch {group} to “{mode}” ({effect}).',
+    summary: 'Switch to the mode “{effect}”.',
     placement: ANYWHERE,
   },
   clearMode: {
     name: 'End the mode', group: 'effects', help: 'Ends the current mode of a group.',
-    fields: { group: field('Mode group', 'id', 'The group of modes.') },
+    fields: { group: field('Mode group', 'id', 'The group of modes.', { ref: 'mode' }) },
     defaults: { group: 'stance' },
-    summary: 'End the {group} mode.',
+    summary: 'End the current mode.',
     placement: ANYWHERE,
   },
   report: {
@@ -979,11 +982,11 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
   selectEntities: {
     name: 'Ask the player to pick creatures', group: 'choices', help: 'The player picks creatures (summons, constructs) of this entry.',
     fields: {
-      prompt: prompt(), kind: field('Kind', 'id', 'Which kind of creature.'), ...minMax,
+      prompt: prompt(), kind: field('Kind', 'id', 'Which kind of creature.', { ref: 'entity' }), ...minMax,
       filter: advanced(field('Only if', 'condition', 'Only creatures for which this is true.')), as: resultName(),
     },
     defaults: { prompt: 'Choose', kind: 'entity', min: 1, max: 1, as: 'entities' },
-    summary: 'Ask the player to pick {pick} “{kind}” ("{prompt}").',
+    summary: 'Ask the player to pick {pick} creatures ("{prompt}").',
     placement: ANYWHERE,
   },
   borrowCard: {
@@ -1031,7 +1034,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       as: resultName('Later steps read the collected values under this name.'),
     },
     defaults: { collection: { expr: 'results.targets' }, item: 'target', maxIterations: 10, steps: [] },
-    summary: 'For each “{item}” in {collection}:',
+    summary: 'For each item of {collection}:',
     placement: place(['passive', ...ORDINARY, 'claim'], 'Not in an effect ending or an Armor clear.'),
   },
   let: {
@@ -1039,7 +1042,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'armor', entry: 'cloverweave-cloak' },
     fields: { value: field('Value', 'value', 'The value.'), as: resultName() },
     defaults: { value: 0, as: 'value' },
-    summary: 'Remember {value} as “{as}”.',
+    summary: 'Remember {value}.',
     placement: place(['passive', ...ORDINARY, 'claim'], 'Not in an effect ending or an Armor clear.'),
   },
   // Uses and resources (declarations)
@@ -1047,19 +1050,19 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Uses per …', group: 'declarations', help: 'A limited number of uses that come back each rest, scene or session.',
     example: { category: 'ancestries', entry: 'aetheris' },
     fields: {
-      id: field('Internal name', 'id', '"Use up a use" steps name it.'),
+      id: field('Internal name', 'id', '"Use up a use" steps name it.', { ref: 'counter' }),
       max: field('Uses', 'number', 'How many uses.'),
       per: field('Come back', 'period', 'When the uses come back.', { options: PERIOD_OPTIONS }),
     },
     defaults: { id: 'uses', max: 1, per: 'longRest' },
-    summary: 'Uses “{id}”: {max}, back {per}.',
+    summary: 'Uses: {max}, back {per}.',
     placement: DECLARATION,
   },
   resource: {
     name: 'Resource', group: 'declarations', help: 'Points the entry keeps track of, such as tokens or charges, shown on the sheet.',
     example: { category: 'classes', entry: 'assassin-poisoners-guild-foundation' },
     fields: {
-      id: field('Internal name', 'id', 'Other steps name the resource by it.'),
+      id: field('Internal name', 'id', 'Other steps name the resource by it.', { ref: 'resource' }),
       label: field('Name', 'name', 'The resource\'s name on the sheet.'),
       initial: field('Starts at', 'number', 'The starting value.'),
       max: field('At most', 'number', 'The maximum (none when empty).'),
@@ -1073,7 +1076,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       group: advanced(field('Shared limit group', 'name', 'Resources of the same group share a limit.')),
       groupMax: advanced(field('Shared limit', 'number', 'The limit of the group.')),
       cardOnly: advanced(field('Only on the card', 'toggle', 'Shown only on the card.')),
-      pool: advanced(field('Shared pool', 'id', 'Shares the resource with other entries under this name.')),
+      pool: advanced(field('Shared pool', 'id', 'Shares the resource with other entries under this name.', { ref: 'pool' })),
       while: advanced(field('Only while', 'condition', 'The shared pool is 0 while this is not true.')),
       display: advanced(field('Shown value', 'number', 'The number the sheet shows instead of the value.')),
     },
@@ -1085,22 +1088,22 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Use a shared pool', group: 'declarations', help: 'Uses a resource another entry shares, under a name of this entry.',
     example: { category: 'classes', entry: 'assassin-poisoners-guild-mastery' },
     fields: {
-      id: field('Internal name', 'id', 'This entry\'s name for the pool.'),
-      pool: field('Shared pool', 'id', 'The pool\'s shared name.'),
+      id: field('Internal name', 'id', 'This entry\'s name for the pool.', { ref: 'resource' }),
+      pool: field('Shared pool', 'id', 'The pool\'s shared name.', { ref: 'pool' }),
       access: choice('Access', 'Whether this entry can change the pool.', opts(['read', 'read only'], ['write', 'read and change'])),
       actor: advanced(field('The source\'s pool', 'toggle', 'Uses the pool of the character who applied the effect.')),
       label: field('Name', 'name', 'The pool\'s name on the sheet and in costs.'),
       display: advanced(field('Shown value', 'number', 'The number the sheet shows.')),
     },
     defaults: { id: 'pool', pool: 'pool', access: 'read' },
-    summary: 'Use the shared pool “{pool}” as “{id}” ({access}).',
+    summary: 'Use a shared pool[ “{label}”] ({access}).',
     placement: DECLARATION,
   },
   state: {
     name: 'Saved value', group: 'declarations', help: 'A value the entry remembers, such as a chosen element.',
     example: { category: 'classes', entry: 'brawler-martial-artist-foundation' },
     fields: {
-      id: field('Internal name', 'id', 'Other steps name the value by it.'),
+      id: field('Internal name', 'id', 'Other steps name the value by it.', { ref: 'state' }),
       valueType: field('Kind of value', 'type', 'A number, yes/no, a text, one of a list, or a list.'),
       initial: field('Starts as', 'value', 'The starting value.'),
       reset: field('Resets', 'period', 'When it goes back to the starting value.', { options: PERIOD_OPTIONS }),
@@ -1108,27 +1111,27 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       optional: field('May be empty', 'toggle', 'The value may be unset.'),
     },
     defaults: { id: 'value', valueType: 'number', initial: 0 },
-    summary: 'A saved value “{id}”[ starting as {initial}].',
+    summary: '{id}[ starts as {initial}].',
     placement: DECLARATION,
   },
   counterMax: {
     name: 'More uses for another entry', group: 'declarations', help: 'While the character has this, another entry\'s uses are at least this many.',
     example: { category: 'classes', entry: 'bard-troubadour-mastery' },
     fields: {
-      source: field('Entry', 'id', 'The other entry ("feat:<name>", "card:<name>", …).'),
-      counter: field('Uses', 'id', 'The other entry\'s uses.'),
+      source: field('Entry', 'id', 'The other entry ("feat:<name>", "card:<name>", …).', { ref: 'entry' }),
+      counter: field('Uses', 'id', 'The other entry\'s uses.', { ref: 'otherCounter' }),
       max: field('At least', 'whole', 'The number of uses.'),
     },
     defaults: { source: 'feat:Name', counter: 'uses', max: 2 },
-    summary: '{source} has at least {max} uses of “{counter}”.',
+    summary: '{source} has at least {max} uses.',
     placement: DECLARATION,
   },
   entityPool: {
     name: 'Creature count', group: 'declarations', help: 'A resource that counts creatures this entry has summoned.',
     example: { category: 'classes', entry: 'summoner-necromancy-foundation' },
-    fields: { resource: field('Resource', 'id', 'The resource that counts them.'), name: field('Creature name', 'name', 'What they are called.') },
+    fields: { resource: field('Resource', 'id', 'The resource that counts them.', { ref: 'resource' }), name: field('Creature name', 'name', 'What they are called.') },
     defaults: { resource: 'points', name: 'Creature' },
-    summary: 'Count “{name}” creatures in “{resource}”.',
+    summary: 'Count “{name}” creatures in {resource}.',
     placement: DECLARATION,
   },
   // Damage
@@ -1344,7 +1347,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
         { placement: place(['passive'], 'Only in an always-on behaviour.') }),
       rest: choice('Rest', 'Only for a short or a long rest.', opts(['short', 'short rest'], ['long', 'long rest']),
         { placement: place(['downtime', ...REST_CHOICES], 'Only in a rest choice or a downtime move.') }),
-      move: field('Move', 'name', 'The rest move it changes.', { placement: place(['event:rest.move'], 'Only with a rest move.') }),
+      move: field('Move', 'id', 'The rest move it changes.', { ref: 'restMove', placement: place(['event:rest.move'], 'Only with a rest move.') }),
       bonus: field('Bonus', 'whole', 'A bonus to that move.', { placement: place(['event:rest.move'], 'Only with a rest move.') }),
       reroll: field('Reroll', 'toggle', 'A rest die can be rerolled.', { placement: place(['event:rest.started'], 'Only as a rest starts.') }),
       additional: field('Additional move', 'toggle', 'This downtime move does not take a move slot.', { placement: place(['downtime'], 'Only in a downtime move.') }),
@@ -1356,8 +1359,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
           outcomes: field('Rows', 'list', 'The table\'s rows.', { item: 'name' }),
         },
       }),
-      craft: field('Craft', 'id', 'A downtime move that crafts.', { placement: place(['downtime'], 'Only in a downtime move.') }),
-      cast: field('Cast', 'id', 'An action of this entry cast as the rest starts.', { placement: place(['event:rest.started'], 'Only as a rest starts.') }),
+      craft: field('Craft', 'id', 'A downtime move that crafts.', { ref: 'craft', placement: place(['downtime'], 'Only in a downtime move.') }),
+      cast: field('Cast', 'id', 'An action of this entry cast as the rest starts.', { ref: 'rule', placement: place(['event:rest.started'], 'Only as a rest starts.') }),
       forage: field('Forage', 'toggle', 'A downtime move that forages.', { placement: place(['downtime'], 'Only in a downtime move.') }),
     },
     defaults: { extraMoves: 1 },
@@ -1398,7 +1401,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       moves: field('Moves', 'list', 'Which death moves it changes.', { options: opts(['risk', 'Risk It All'], ['avoid', 'Avoid Death']),
         placement: place(['passive'], 'Only in an always-on behaviour.') }),
       bonus: field('Bonus', 'whole', 'A bonus to the move.', { placement: place(['passive'], 'Only in an always-on behaviour.') }),
-      counter: field('Uses', 'id', 'The uses it spends.', { placement: place(['passive'], 'Only in an always-on behaviour.') }),
+      counter: field('Uses', 'id', 'The uses it spends.', { ref: 'counter', placement: place(['passive'], 'Only in an always-on behaviour.') }),
       move: choice('Opens', 'The death move the action opens.', opts(['risk', 'Risk It All'], ['avoid', 'Avoid Death'], ['spectral', 'spectral form'],
         ['egg', 'egg'], ['battleHardened', 'battle-hardened'], ['unbreakable', 'unbreakable']),
         { placement: place(['action'], 'Only in an action.') }),
@@ -1505,7 +1508,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
   createEntity: {
     name: 'Create a creature', group: 'class', help: 'Creates a creature (a construct, a summon) with its own stats.',
     fields: {
-      kind: field('Kind', 'id', 'The kind of creature.'), name: field('Name', 'name', 'Its name.'),
+      kind: field('Kind', 'id', 'The kind of creature.', { ref: 'entity' }), name: field('Name', 'name', 'Its name.'),
       stats: field('Stats', 'numbers', 'Its stats.'), as: resultName(),
     },
     defaults: { kind: 'entity', name: 'Creature', stats: { hp: 1 }, as: 'creature' },
@@ -1561,9 +1564,9 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
   helpEvasion: {
     name: 'Help with Evasion', group: 'class', help: 'When helping, the ally gains Evasion, using one of these uses.',
     example: { category: 'armor', entry: 'love-guard' },
-    fields: { amount: field('Evasion', 'whole', 'How much Evasion.'), counter: field('Uses', 'id', 'The uses it spends.') },
+    fields: { amount: field('Evasion', 'whole', 'How much Evasion.'), counter: field('Uses', 'id', 'The uses it spends.', { ref: 'counter' }) },
     defaults: { amount: 1, counter: 'uses' },
-    summary: 'Help with +{amount} Evasion (uses “{counter}”).',
+    summary: 'Help with {+amount} Evasion, using {counter}.',
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
   creation: {
@@ -1616,16 +1619,16 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
   // Expert
   call: {
     name: 'Use a template', group: 'expert', help: 'Runs a template of this catalog with the given inputs.',
-    fields: { template: field('Template', 'id', 'Which template.'), args: field('Inputs', 'values', 'The template\'s inputs.'), as: resultName() },
+    fields: { template: field('Template', 'id', 'Which template.', { ref: 'template' }), args: field('Inputs', 'values', 'The template\'s inputs.'), as: resultName() },
     defaults: { template: 'template', args: {} },
-    summary: 'Use the template “{template}”.',
+    summary: 'Use {template}.',
     placement: place(['passive', ...ORDINARY, 'claim'], 'Not in an effect ending or an Armor clear.'),
   },
   handler: {
     name: 'Registered handler', group: 'expert', help: 'Runs a handler the app registered.',
-    fields: { handler: field('Handler', 'id', 'Which handler.'), args: field('Inputs', 'values', 'The handler\'s inputs.'), as: resultName() },
+    fields: { handler: field('Handler', 'id', 'Which handler.', { ref: 'handler' }), args: field('Inputs', 'values', 'The handler\'s inputs.'), as: resultName() },
     defaults: { handler: 'handler', args: {} },
-    summary: 'Run the handler “{handler}”.',
+    summary: 'Run {handler}.',
     placement: ANYWHERE,
   },
 };
@@ -1650,9 +1653,9 @@ export const SETTING_PHRASES: Readonly<Record<string, Readonly<Record<string, st
     experienceBonus: '{value} Experience bonus', domains: 'domains: {value}',
   },
   restConfig: {
-    extraMoves: '{value} extra moves', longMovesInShort: 'long rest moves in a short rest', rest: 'on a {value}', move: 'the move “{value}”',
+    extraMoves: '{value} extra moves', longMovesInShort: 'long rest moves in a short rest', rest: 'on a {value}', move: 'changes {value}',
     bonus: 'a bonus of {value}', reroll: 'a rest die can be rerolled', additional: 'does not take a move', afterRefresh: 'after uses are refreshed',
-    table: 'rolls on a table', craft: 'crafts “{value}”', cast: 'casts “{value}”', forage: 'forages',
+    table: 'rolls on a table', craft: 'crafts', cast: 'uses {value}', forage: 'forages',
   },
 };
 
@@ -1683,6 +1686,12 @@ export const VALUE_WORDS = {
   list: '{count} values', group: 'several values', steps: '{count} steps', noSteps: 'nothing', none: 'none',
   range: '{min} to {max}',
   diceFormula: 'dice worked out by a formula',
+  // Things the summary names by their label or describes, never by their internal name.
+  uses: 'one of its uses ({max} per {period})', usesUnknown: 'one of its uses', otherUses: 'its uses',
+  savedValue: 'a saved value', ownResource: 'a resource of this entry', sharedPool: 'shared pool points', restMove: 'a rest move',
+  rule: 'another behaviour of this entry', template: 'a template', handler: 'a registered handler', mode: 'a mode',
+  entity: 'a creature', entry: 'another entry', effect: 'an effect', craft: 'a crafting move', labelled: '“{label}”',
+  experienceRoll: 'an Experience roll', companionRoll: 'a companion roll',
   unknownStep: 'Unknown step',
   orJoin: ' or ', andJoin: ' and ', listJoin: ', ',
   otherwise: 'Otherwise:', row: 'On {range}:', rowText: '“{text}”', effectWhile: 'While the effect lasts:',

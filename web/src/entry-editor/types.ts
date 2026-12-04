@@ -65,11 +65,20 @@ export interface FieldDescriptor {
   item?: FieldKind;
   /** The shape (`SHAPES`) a field of this kind edits, when it is a shared one: `effect`, `dice` and similar. */
   shape?: ShapeName;
+  /**
+   * What an `id` field names, so the summary shows that thing by its label (or describes it) instead of the internal name: a
+   * counter, resource, saved value, shared pool, behaviour, template, handler, mode group, creature kind, another entry's uses,
+   * another entry (`feat:<name>`, …), an effect key or a crafting move.
+   */
+  ref?: IdRef;
   /** Shown only in the expert view or under "More settings": rare, technical or legacy fields. */
   advanced?: true;
   /** Where the field may be set when that is narrower than its step's placement. */
   placement?: Placement;
 }
+
+export type IdRef = 'counter' | 'resource' | 'state' | 'pool' | 'rule' | 'template' | 'handler' | 'mode' | 'entity' | 'otherCounter'
+  | 'entry' | 'effect' | 'craft' | 'restMove';
 
 export type FieldTable = Readonly<Record<string, FieldDescriptor>>;
 
