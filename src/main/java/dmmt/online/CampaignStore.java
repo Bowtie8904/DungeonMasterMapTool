@@ -440,7 +440,7 @@ public final class CampaignStore {
         writeSheetTransaction(campaignId, transaction);
     }
 
-    /** Task I5: an automation batch's sheets and results with the session's Fear and countdowns (a countdown it started). */
+    /** Saves an automation batch's sheets and results with the session's Fear and countdowns (a countdown it started). */
     public synchronized void saveSheetsResultsAndCountdowns(String campaignId, Map<String, ObjectNode> sheets,
                                                             ObjectNode replacement, List<ObjectNode> messages, int fear,
                                                             List<Campaign.Countdown> countdowns) throws IOException {

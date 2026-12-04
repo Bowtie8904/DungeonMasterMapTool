@@ -29,7 +29,7 @@ import java.util.function.DoubleConsumer;
 import java.util.stream.Stream;
 
 /**
- * The global audio library (3.35.1): an app-managed folder with the imported audio files, the index that gives them
+ * The global audio library: an app-managed folder with the imported audio files, the index that gives them
  * names, kinds and categories, and the cached waveform peaks.
  *
  * <pre>
@@ -252,7 +252,7 @@ public class AudioLibraryService {
             loaded.getCategories().add(AudioCategory.uncategorised());
         }
         if (loaded.getSchemaVersion() < SCHEMA_VERSION) {
-            // Schema 2 hides "Uncategorised" from the overlay; older libraries are migrated once (3.35.2).
+            // Schema 2 hides "Uncategorised" from the overlay; older libraries are migrated once.
             if (loaded.getSchemaVersion() < 2) {
                 loaded.getCategories().stream().filter(AudioCategory::isUncategorised)
                         .forEach(category -> category.setHidden(true));
@@ -314,7 +314,7 @@ public class AudioLibraryService {
         return category;
     }
 
-    /** Finds a category by name, ignoring case (3.35.2). */
+    /** Finds a category by name, ignoring case. */
     public synchronized Optional<AudioCategory> categoryByName(String name) {
         if (name == null || name.isBlank()) {
             return Optional.empty();
@@ -327,7 +327,7 @@ public class AudioLibraryService {
 
     /**
      * The category with this name, created with exactly this spelling when none matches case-insensitively.
-     * Used by the folder import, where subfolder names become categories (3.35.1).
+     * Used by the folder import, where subfolder names become categories.
      */
     public synchronized AudioCategory categoryForName(String name) throws IOException {
         Optional<AudioCategory> existing = categoryByName(name);
@@ -426,7 +426,7 @@ public class AudioLibraryService {
 
     /**
      * Categories that the audio overlay shows: not hidden and not empty. An empty category has nothing to play,
-     * so its ring button would only take up a slot (3.35.2).
+     * so its ring button would only take up a slot.
      */
     public synchronized List<AudioCategory> visibleCategories() {
         return categories().stream()
@@ -435,7 +435,7 @@ public class AudioLibraryService {
                 .toList();
     }
 
-    /** Sound effects that the audio overlay shows, i.e. everything that is not hidden (3.35.2). */
+    /** Sound effects that the audio overlay shows, i.e. everything that is not hidden. */
     public synchronized List<AudioTrack> visibleEffects() {
         return effects().stream().filter(AudioTrack::isReady).filter(t -> !t.isHidden()).toList();
     }
@@ -637,7 +637,7 @@ public class AudioLibraryService {
     }
 
     /**
-     * Collects the supported audio files of a folder and all of its subfolders (3.35.1), in a stable order.
+     * Collects the supported audio files of a folder and all of its subfolders, in a stable order.
      * A file inside a subfolder carries the name of its <em>direct</em> parent folder, however deeply it is
      * nested; a file lying directly in {@code root} carries {@code null}. Hidden files and folders are skipped.
      */
@@ -672,7 +672,7 @@ public class AudioLibraryService {
     }
 
     /**
-     * Adds a file that has already been written into the library's {@code files/} folder (a cut clip, 3.35.3).
+     * Adds a file that has already been written into the library's {@code files/} folder (a cut clip).
      * {@code sourceTrack} is only recorded for information; the new track is fully standalone.
      */
     public AudioTrack addClip(Path fileInLibrary, String name, AudioKind kind, String categoryId,

@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Content of the audio library index file ({@code library.json}, 3.35.1). */
+/** Content of the audio library index file ({@code library.json}). */
 @Data
 @Builder
 @NoArgsConstructor

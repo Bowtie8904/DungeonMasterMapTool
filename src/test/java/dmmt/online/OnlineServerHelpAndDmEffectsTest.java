@@ -293,7 +293,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
 
     /**
      * The DM dialog creates a typed v2 instance; the host reads its uses through its use state, a plain roll of a
-     * v2 DM effect's option is no longer refused as a v1 host-rolled option, and its options are not host options.
+     * v2 DM effect's option is not refused as a v1 host-rolled option, and its options are not host options.
      */
     @Test
     void dmEffectsAreCreatedAsV2InstancesWhoseOptionsCommitAfterTheRoll() throws Exception {

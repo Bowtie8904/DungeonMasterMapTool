@@ -71,7 +71,7 @@ public final class SavedAutomationState {
     }
 
     /**
-     * Task R3: whether a top-level row holding a v2 source (its own automation or a spell's) has no valid {@code instanceId}
+     * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid {@code instanceId}
      * yet ({@code hasUnassignedV2Row} in automation-state.ts). Host passive folds skip such a source, so a character saved
      * before its rows had IDs would fail host stat reads once a catalog source it holds is v2.
      */
@@ -149,7 +149,7 @@ public final class SavedAutomationState {
     }
 
     /**
-     * Task Z2 ({@code refreshUses}): {@link #resetCounters(com.fasterxml.jackson.databind.node.ObjectNode, Set)} except the record
+     * {@code refreshUses}: {@link #resetCounters(com.fasterxml.jackson.databind.node.ObjectNode, Set)} except the record
      * of the source {@code keep} (the source that refreshes the others keeps its own counters), when it is not null.
      */
     public static int resetCounters(ObjectNode sheet, Set<String> periods, String keep) {

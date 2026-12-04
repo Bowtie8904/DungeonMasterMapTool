@@ -34,7 +34,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * The Online Play host: HTTP login, asset and sheet endpoints plus the WebSocket game channel (protocol 3.41.4).
+ * The Online Play host: HTTP login, asset and sheet endpoints plus the WebSocket game channel.
  * It never touches JavaFX; the application feeds it states with {@link #publish} and answers moves through
  * {@link Host}.
  *

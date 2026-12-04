@@ -32,8 +32,8 @@ import java.util.logging.Logger;
 /**
  * Content-revision cache of the catalog folder (one folder per category, one file per entry, {@link CatalogFolders}).
  * Each category is read once and kept in memory; a snapshot lists each category folder (names, sizes and modification times,
- * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next request
- * as before. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
+ * no file contents) and re-reads only the files whose size or time changed, so direct edits are picked up on the next
+ * request. A file modified within {@value #RACY_MILLIS} ms of the scan that read it is "racy" (a later edit could keep its
  * size and time on a coarse file system) and is re-read and compared byte for byte until it settles. A category is
  * reassembled, revalidated and reindexed only when a file's bytes changed. The host's own writes {@link #invalidate} it.
  * An old single {@code <category>.json} is converted to its folder on first read; one that cannot be converted keeps being
@@ -372,10 +372,10 @@ final class HostCatalog {
 
         /**
          * The catalog copy of a source's automation by its usage key and name (the action-scope read of
-         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. (P4 carried
-         * item 1): a category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
+         * {@code SourceAutomation.resolve}), or {@code fallback} when no catalog indexes the name. A
+         * category catalog file (one {@link #refresh} reads, {@code CatalogFiles.CATEGORIES}) that cannot be read
          * fails the lookup instead of silently falling back to the stored copy, since it may hold a newer (v2) copy of the
-         * source. Any other unreadable {@code *.json} file in the folder keeps the pre-R2 rule (the stored copy is used).
+         * source. Any other unreadable {@code *.json} file in the folder falls back to the stored copy.
          *
          * @throws IOException naming the unreadable category catalog file
          */

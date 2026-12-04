@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
 /**
- * Task TX2a: machine markers of the chat report messages (protocol, not texts). Clients and the host recognise a report by the
+ * Machine markers of the chat report messages (protocol, not texts). Clients and the host recognise a report by the
  * first line of its text ({@code web/src/daggerheart/action-summary.ts}, {@code rest-summary.ts}, {@code damage-summary.ts}); the
  * browser never shows that line and renders its own banner instead. Changing a marker breaks older peers, so markers stay out of
  * {@code texts.json}. Shown wording around them (report titles, lines) is display text.
@@ -20,8 +20,8 @@ public final class ChatReportMarkers {
     /** First line of a damage report. */
     public static final String DAMAGE = "DAMAGE TAKEN";
     /**
-     * Message flag of an action report that records a death move (the browser shows the "Death move" banner). Messages of hosts
-     * before task TX2a lack it; their titles start with {@link #LEGACY_DEATH_MOVE_TITLE_PREFIX}.
+     * Message flag of an action report that records a death move (the browser shows the "Death move" banner). Messages of older
+     * hosts lack it; their titles start with {@link #LEGACY_DEATH_MOVE_TITLE_PREFIX}.
      */
     public static final String DEATH_MOVE_REPORT = "deathMoveReport";
     /** The death-move title prefix that older clients and stored history recognise a death-move report by. */

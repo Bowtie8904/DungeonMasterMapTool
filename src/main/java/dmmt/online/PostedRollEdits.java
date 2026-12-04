@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * the current faces, so an edit can change which dice are kept, exactly as {@link DiceRoller#totalFor} recomputes a
  * term's total. The one stored exception is Help Ally's pool of single advantage dice: {@link HelpAllyRules#refreshPool}
  * keeps only the highest, records {@code dropped} on the other entries and zeroes their totals, and callers run it again
- * after an edit, as v1 does.
+ * after an edit.
  */
 final class PostedRollEdits {
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
@@ -50,19 +50,19 @@ final class PostedRollEdits {
     /**
      * A damage roll a feature doubled carries the doubling as a dice-less breakdown entry worth the doubled part (the host
      * creates it in {@code resolveDice}). After dice edits that change the dice total by {@code delta}, that entry grows by
-     * {@code delta} and the roll total by twice it; returns the change of the roll total. This is v1's check, moved here
-     * unchanged so v1 and v2 edits share it. Task TX2a: the host marks the entry {@code doubling: true} when it creates it; rolls
+     * {@code delta} and the roll total by twice it; returns the change of the roll total. v1 and v2
+     * edits share this check. The host marks the entry {@code doubling: true} when it creates it; rolls
      * posted before that are recognised by the entry's label ({@link #isDoublingEntry}).
      */
-    /** Task TX2a: the breakdown entry flag of a doubling feature's doubled part (machine marker; its label is display text). */
+    /** The breakdown entry flag of a doubling feature's doubled part (machine marker; its label is display text). */
     static final String DOUBLING_ENTRY = "doubling";
     /** The labels of doubling entries in rolls posted before the {@link #DOUBLING_ENTRY} flag (stored chat history). */
     static final List<String> LEGACY_DOUBLING_LABELS = List.of("Smite", "Invoke Torment", "First Strike");
 
-    /** Task TX3b: the breakdown entry flag of a damage roll's Combo Dice (machine marker; its label is the rule's texts.combo). */
+    /** The breakdown entry flag of a damage roll's Combo Dice (machine marker; its label is the rule's texts.combo). */
     static final String COMBO_ENTRY = "comboDice";
     /**
-     * Task TX3b: the roll-level flag of a roll the host posted with marked breakdown entries ({@link #COMBO_ENTRY}): in such a roll
+     * The roll-level flag of a roll the host posted with marked breakdown entries ({@link #COMBO_ENTRY}): in such a roll
      * an entry without the flag is not Combo Dice, whatever its label.
      */
     static final String MARKED_ENTRIES = "markedEntries";
@@ -70,7 +70,7 @@ final class PostedRollEdits {
     static final String LEGACY_COMBO_LABEL_PREFIX = "Combo Strike";
 
     /**
-     * Task TX3b: whether a breakdown entry of {@code roll} holds Combo Dice: its flag in a roll with marked entries; in an older roll
+     * Whether a breakdown entry of {@code roll} holds Combo Dice: its flag in a roll with marked entries; in an older roll
      * (stored chat history) the label prefix it had.
      */
     static boolean isComboEntry(JsonNode roll, JsonNode entry) {
@@ -158,8 +158,8 @@ final class PostedRollEdits {
 
     /**
      * Rolls one extra Hope or Fear die (the size of that Duality die) and keeps the higher of it and the rolled die; the total and
-     * outcome follow. v1's host does this for a host-owned roll option with {@code extraHopeDie} when it posts the roll, and a v2
-     * after-roll {@code dualityDice extraDie} (task G2e) does it to the posted roll.
+     * outcome follow. The host does this for a v1 host roll option with {@code extraHopeDie} when it posts the roll, and a v2
+     * after-roll {@code dualityDice extraDie} does it to the posted roll.
      */
     static void extraDualityDie(ObjectNode roll, String die, String label, int maxDice, Random random, List<String> report) {
         if (!List.of("hope", "fear").contains(die)) throw new IllegalArgumentException("Choose the Hope or Fear die.");
@@ -268,7 +268,7 @@ final class PostedRollEdits {
      * adds to the roll total. Report lines name each die by its 1-based position.
      *
      * @param editable  whether the dice of a breakdown entry may be edited
-     * @param anyDie    whether negative (subtracted) dice may be edited, as v1's luck charm allows
+     * @param anyDie    whether negative (subtracted) dice may be edited (as the luck charm allows)
      */
     static int editDice(ObjectNode roll, List<Integer> selected, String operation, List<Integer> values, String label,
                         boolean anyDie, int maxDice, Random random, List<String> report,
@@ -293,7 +293,7 @@ final class PostedRollEdits {
                     .put("total", roll.path("total").asInt());
             detail.set("rolls", roll.path("rolls").deepCopy());
         }
-        // Task TX2c: texts.json roll.edit.die.<operation> and roll.note.dice.<operation>.
+        // texts.json roll.edit.die.<operation> and roll.note.dice.<operation>.
         String verb = switch (operation) {
             case "reroll" -> "rerolled";
             case "double" -> "doubled";

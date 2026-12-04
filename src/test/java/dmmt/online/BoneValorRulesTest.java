@@ -29,7 +29,7 @@ class BoneValorRulesTest {
     /** A v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
     @Test
     void v2LongMovesInShortAllowsOneLongRestMoveLikeV1() throws Exception {
-        // V1's rest.longMovesInShort is no longer read; the v2 restConfig is.
+        // A v1 rest.longMovesInShort is not read; the v2 restConfig is.
         assertFalse(BoneValorRules.longMovesInShort(JSON.readTree("{\"rest\":{\"longMovesInShort\":true}}")));
         for (String automation : List.of(
                 "{\"rules\":[{\"id\":\"rest-config\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"restConfig\",\"longMovesInShort\":true}]}]}")) {
@@ -59,7 +59,7 @@ class BoneValorRulesTest {
                 + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1}]}]}";
         String ally = "{\"rules\":[{\"id\":\"rest-b\",\"label\":\"B\",\"trigger\":{\"type\":\"event\",\"event\":\"rest.completed\",\"activation\":\"optional\"},"
                 + "\"steps\":[{\"type\":\"change\",\"resource\":{\"track\":\"hope\"},\"operation\":\"gain\",\"amount\":1,\"target\":{\"expr\":\"locals.ally\"}}]}]}";
-        // A v1 armor's overflowHope is no longer read, so it lifts nothing.
+        // A v1 armor's overflowHope is not read, so it lifts nothing.
         String overflow = "{\"overflowHope\":1}";
         for (String[] item : new String[][] {{gain, "heritage", "true"}, {ally, "heritage", "false"}, {overflow, "armor", "false"}, {"{}", "heritage", "false"}}) {
             ObjectNode before = (ObjectNode) JSON.readTree("""

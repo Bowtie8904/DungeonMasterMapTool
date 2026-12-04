@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Describes what the DM's audio engine is playing so browsers can play the same files themselves (3.41.5a).
+ * Describes what the DM's audio engine is playing so browsers can play the same files themselves.
  * Only original library files are referenced, together with the per-track loudness-matching gain in decibels
  * (relative to the original file) that the host would otherwise bake into its prepared playback copy.
  */

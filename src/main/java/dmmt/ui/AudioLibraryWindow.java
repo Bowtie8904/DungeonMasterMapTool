@@ -60,7 +60,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The audio library window (3.35.6): categories with colour and icon on the left, the tracks of the selected
+ * The audio library window: categories with colour and icon on the left, the tracks of the selected
  * category (or all sound effects) on the right, plus import, rename, move, delete and the cut-clips action.
  * Only one window is open at a time.
  */
@@ -187,7 +187,7 @@ public final class AudioLibraryWindow {
         effectsList.getStyleClass().add("audio-effects-list");
         Icons.tooltip(effectsList, "All sound effects; they are not organised in categories.");
 
-        // The two lists form one selection: picking in one clears the other (3.35.6).
+        // The two lists form one selection: picking in one clears the other.
         categoryList.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, newValue) -> {
             if (newValue != null && !selectionSyncing) {
                 selectionSyncing = true;
@@ -326,7 +326,7 @@ public final class AudioLibraryWindow {
         trackTable.setContextMenu(trackMenu());
         trackTable.setRowFactory(table -> {
             javafx.scene.control.TableRow<AudioTrack> row = new javafx.scene.control.TableRow<>();
-            // Hidden sound effects are greyed out instead of carrying a text marker (3.35.2).
+            // Hidden sound effects are greyed out instead of carrying a text marker.
             row.itemProperty().addListener((observable, oldValue, newValue) -> {
                 row.getStyleClass().remove("audio-hidden");
                 if (newValue != null && newValue.isHidden()) {
@@ -429,7 +429,7 @@ public final class AudioLibraryWindow {
         busyBox.setManaged(busy);
     }
 
-    /** Right-click menu of the category list: style, hide from the audio overlay (3.35.2) and delete. */
+    /** Right-click menu of the category list: style, hide from the audio overlay and delete. */
     private ContextMenu categoryMenu() {
         ContextMenu menu = new ContextMenu();
         MenuItem rename = new MenuItem("Rename...");
@@ -1024,7 +1024,7 @@ public final class AudioLibraryWindow {
 
     /**
      * Drop target of the left list: a category turns the dropped tracks into music of that category, the
-     * "Sound effects" row turns them into sound effects (3.35.2).
+     * "Sound effects" row turns them into sound effects.
      */
     private void dropTracks(List<String> trackIds, Entry target) {
         if (target == null || trackIds == null || trackIds.isEmpty()) {

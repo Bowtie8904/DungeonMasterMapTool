@@ -29,7 +29,7 @@ final class ActorEquipmentLights {
         JsonNode settings = null;
         if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons")) {
             SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
-            // Task M3: a weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
+            // A weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
             if (automation.isLegacy()) {
                 LOG.warning("No token light: " + SourceAutomation.legacyProblem(weapon.path("name").asText("A weapon")));
                 continue;

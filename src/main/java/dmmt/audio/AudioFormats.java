@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-/** Which audio files the library accepts (MP3 and WAV, 3.35.1) and how long they are. */
+/** Which audio files the library accepts (MP3 and WAV) and how long they are. */
 public final class AudioFormats {
     private static final Log LOG = Log.of(AudioFormats.class);
     public static final List<String> EXTENSIONS = List.of("mp3", "wav");

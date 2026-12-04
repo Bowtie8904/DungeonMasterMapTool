@@ -28,7 +28,7 @@ public final class Expressions {
             Map.entry("==", 3), Map.entry("!=", 3), Map.entry("<", 4), Map.entry("<=", 4), Map.entry(">", 4),
             Map.entry(">=", 4), Map.entry("+", 5), Map.entry("-", 5), Map.entry("*", 6), Map.entry("/", 6), Map.entry("%", 6));
     private static final Set<String> RESERVED = Set.of("__proto__", "prototype", "constructor");
-    /** Task I6: bounds of the ancestry catalog collections ({@code ancestries()}, {@code ancestryFeatures(name)}). */
+    /** Bounds of the ancestry catalog collections ({@code ancestries()}, {@code ancestryFeatures(name)}). */
     static final int MAX_ANCESTRIES = 1000;
     static final int MAX_ANCESTRY_FEATURES = 64;
 
@@ -201,7 +201,7 @@ public final class Expressions {
     }
 
     public static ObjectType rollDie() {
-        // resource and index: task I4b (the pool whose dice a contribution rolled; the die's position in its roll's dice).
+        // resource and index: the pool whose dice a contribution rolled, and the die's position in its roll's dice.
         return object("face", NUMBER, "sides", NUMBER, "kept", BOOLEAN, "source", STRING, "pool", STRING, "option", STRING,
                 "resource", STRING, "index", NUMBER);
     }
@@ -222,7 +222,7 @@ public final class Expressions {
                     "tracks", object("hp", MARKED_TRACK, "stress", MARKED_TRACK, "armor", MARKED_TRACK,
                             "hope", object("current", NUMBER, "max", NUMBER), "scars", MARKED_TRACK, "permanentHp", MARKED_TRACK,
                             "gold", object("current", NUMBER), "companionStress", MARKED_TRACK),
-                    // Task K7: the keys of the effects the actor holds (a v1 effect's name).
+                    // The keys of the effects the actor holds (a v1 effect's name).
                     "effectKeys", new ArrayType(STRING, 1000)),
             "roll", rollResult(),
             "entity", object("id", STRING, "kind", STRING, "name", STRING),
@@ -344,18 +344,18 @@ public final class Expressions {
                     return STRING;
                 }
                 case "ancestries" -> {
-                    // Task I6: the names of the served ancestry catalog's entries, in catalog order.
+                    // The names of the served ancestry catalog's entries, in catalog order.
                     arity(node, 0, 0);
                     return new ArrayType(STRING, MAX_ANCESTRIES);
                 }
                 case "ancestryFeatures" -> {
-                    // Task I6: the features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
+                    // The features of an ancestry a character may keep (a mixed "A / B": A's first and B's second), by name.
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return new ArrayType(STRING, MAX_ANCESTRY_FEATURES);
                 }
                 case "optionTag" -> {
-                    // The option: roll tag of one of the source's own before-roll options, by its option ID (task G2e).
+                    // The option: roll tag of one of the source's own before-roll options, by its option ID.
                     arity(node, 1, 1);
                     if (!literal(node, 0).matches("[A-Za-z0-9_-]{1,128}")) throw error(node, "optionTag requires a literal option ID");
                     return STRING;
@@ -368,7 +368,7 @@ public final class Expressions {
                     return NUMBER;
                 }
                 case "weaponName", "weaponRange" -> {
-                    // Task I7: the name or range text of the active weapon in the slot, absent while the slot is empty.
+                    // The name or range text of the active weapon in the slot, absent while the slot is empty.
                     arity(node, 1, 1);
                     String slot = literal(node, 0);
                     if (!slot.equals("primary") && !slot.equals("secondary"))
@@ -376,25 +376,25 @@ public final class Expressions {
                     return new OptionalType(STRING);
                 }
                 case "hasEffectTag" -> {
-                    // Task I7: whether the actor holds an effect carrying the tag (Effect.tags).
+                    // Whether the actor holds an effect carrying the tag (Effect.tags).
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return BOOLEAN;
                 }
                 case "effectState" -> {
-                    // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+                    // The number state of the first effect of the key the actor holds, absent without one.
                     arity(node, 2, 2);
                     check(node.args().get(0), STRING);
                     if (!literal(node, 1).matches("[A-Za-z0-9_-]{1,128}")) throw error(node, "effectState requires a literal state ID");
                     return new OptionalType(NUMBER);
                 }
                 case "companionAvailable" -> {
-                    // Task J2: whether the character's companion can act (declared, created, available, an unmarked Stress slot).
+                    // Whether the character's companion can act (declared, created, available, an unmarked Stress slot).
                     arity(node, 0, 0);
                     return BOOLEAN;
                 }
                 case "companionTraining" -> {
-                    // Task J2: how many times the companion was trained in the option with this ID.
+                    // How many times the companion was trained in the option with this ID.
                     arity(node, 1, 1);
                     check(node.args().get(0), STRING);
                     return NUMBER;
@@ -460,7 +460,7 @@ public final class Expressions {
                     return NUMBER;
                 }
                 case "highest" -> {
-                    // Task Z3: the n largest numbers of the array, largest first (expression.ts).
+                    // The n largest numbers of the array, largest first (expression.ts).
                     arity(node, 2, 2);
                     ArrayType items = array(node, 0);
                     if (items.maxItems() > 0 && !isAssignable(items.element(), NUMBER))
@@ -486,14 +486,14 @@ public final class Expressions {
                     return optional.inner();
                 }
                 case "rollRecord" -> {
-                    // Task Z4: a number a requested roll carries by name (requestRoll.record), 0 when the roll carries none.
+                    // A number a requested roll carries by name (requestRoll.record), 0 when the roll carries none.
                     arity(node, 2, 2);
                     check(node.args().get(0), ROLL);
                     if (!literal(node, 1).matches("[A-Za-z_][A-Za-z0-9_]{0,63}")) throw error(node, "rollRecord requires a literal record name");
                     return NUMBER;
                 }
                 case "effectParam" -> {
-                    // Task L3: a saved binding (params) of the first held effect with the key, or the default of the same scalar type.
+                    // A saved binding (params) of the first held effect with the key, or the default of the same scalar type.
                     arity(node, 3, 3);
                     check(node.args().get(0), STRING);
                     if (!literal(node, 1).matches("[A-Za-z_][A-Za-z0-9_]{0,63}")) throw error(node, "effectParam requires a literal parameter name");

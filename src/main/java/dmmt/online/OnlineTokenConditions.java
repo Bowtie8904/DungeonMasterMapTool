@@ -25,8 +25,8 @@ public final class OnlineTokenConditions {
             .collect(Collectors.toUnmodifiableSet());
     public static final String FULL_STRESS_EFFECT_ID = "full-stress:vulnerable";
     /**
-     * Task TX4: an effect that makes its holder Vulnerable without a token condition (a hand-added one) says so with this field; the
-     * effect's shown name is never read to decide it ({@link #markLegacyVulnerable} reads it for effects stored before only).
+     * An effect that makes its holder Vulnerable without a token condition (a hand-added one) says so with this field; the
+     * effect's shown name is never read to decide it ({@link #markLegacyVulnerable} reads it for older effects only).
      */
     public static final String VULNERABLE_FIELD = "vulnerable";
     public static final String HIDDEN_TEXT = "Any rolls against a Hidden creature have disadvantage. After an adversary moves to where they would see you, you move into their line of sight, or you make an attack, you are no longer Hidden.";
@@ -140,8 +140,8 @@ public final class OnlineTokenConditions {
     }
 
     /**
-     * Task TX4, legacy read (sheets stored before it): an effect named Vulnerable that is neither a token condition nor the full-Stress
-     * one is marked {@link #VULNERABLE_FIELD}, so full Stress keeps it as the character's Vulnerable as before.
+     * Legacy read (older sheets): an effect named Vulnerable that is neither a token condition nor the full-Stress
+     * one is marked {@link #VULNERABLE_FIELD}, so full Stress keeps it as the character's Vulnerable.
      */
     public static void markLegacyVulnerable(ObjectNode sheet) {
         for (var entry : sheet.path("effects"))

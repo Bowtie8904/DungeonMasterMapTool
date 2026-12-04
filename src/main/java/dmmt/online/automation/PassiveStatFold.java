@@ -23,7 +23,7 @@ import java.util.function.Supplier;
 
 /**
  * Host fold of v2 passive {@code modify}/{@code grant} operations into derived stat totals, at parity with
- * the browser's O1 fold: {@code namedSources}/{@code sourceStats} in engine.ts choose the active sources,
+ * the browser's passive fold: {@code namedSources}/{@code sourceStats} in engine.ts choose the active sources,
  * {@code sheetSources}/{@code passiveFoldSession} in dispatch.ts map them to runnable source instances and detect
  * cycles, and {@code collectPassiveStats} in runtime.ts evaluates the requested stats' steps. Expressions run in the
  * host subset ({@link HostEvaluator}); an expression outside it fails that source with code {@code unsupported}.

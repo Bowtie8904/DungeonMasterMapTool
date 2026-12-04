@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The audio transport group in the status bar (3.35.6) and the owner of the audio library, the playback engine,
+ * The audio transport group in the status bar and the owner of the audio library, the playback engine,
  * the {@link AudioOverlay} and their shared update loop. Everything audio-related hangs off this one class so the
  * feature can be left out entirely when {@code audio.enabled} is false.
  */
@@ -238,7 +238,7 @@ public final class AudioControls {
         return true;
     }
 
-    /** Opens or closes the overlay; bound to the {@code M} key of the DM window (3.35.6). */
+    /** Opens or closes the overlay; bound to the {@code M} key of the DM window. */
     public void toggleOverlay() {
         setOverlayOpen(!overlay.isOpen());
     }
@@ -246,7 +246,7 @@ public final class AudioControls {
     // ---- Control API ----
 
     /**
-     * Every audio control the local API exposes, keyed by its id (3.35.6): the fixed transport, overlay and volume
+     * Every audio control the local API exposes, keyed by its id: the fixed transport, overlay and volume
      * ids plus one play button per music track and one toggle per category and per sound effect, addressed by their library id so that renaming an
      * entry never changes its endpoint. Hidden entries keep their endpoint, so the map is rebuilt whenever the
      * library changes.
@@ -292,7 +292,7 @@ public final class AudioControls {
 
     /**
      * The overlay button of this category, or a headless toggle with the same behaviour when the category is
-     * hidden from the overlay (3.35.2). The headless toggles are cached, so an endpoint keeps pointing at the same
+     * hidden from the overlay. The headless toggles are cached, so an endpoint keeps pointing at the same
      * node across re-registrations.
      */
     private ToggleButton categoryToggle(AudioCategory category) {

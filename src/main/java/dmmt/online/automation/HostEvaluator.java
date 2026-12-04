@@ -66,7 +66,7 @@ public final class HostEvaluator {
     }
 
     /**
-     * Evaluates an effect lifecycle condition (task G3a: an effect's {@code while}, an end condition's {@code when}, a
+     * Evaluates an effect lifecycle condition (an effect's {@code while}, an end condition's {@code when}, a
      * resource's {@code while}): a boolean or one {@code {expr}} in the lifecycle subset, which also reads the {@code event}
      * root the caller supplies ({@link HostSubset#checkLifecycle}).
      */
@@ -161,7 +161,7 @@ public final class HostEvaluator {
         }
         if (left instanceof ActorHandle)
             throw new EvaluationException("unsupported", "Comparing actor handles is outside the host evaluation subset");
-        // Task R2: resource and entity handles compare by identity, as in evaluate.ts.
+        // Resource and entity handles compare by identity, as in evaluate.ts.
         if (left instanceof HostValues.ResourceHandle resource) {
             if (!(right instanceof HostValues.ResourceHandle other)) throw mismatch(left, right);
             return resource.equals(other);
@@ -395,7 +395,7 @@ public final class HostEvaluator {
                     return queries.weaponDie(slot);
                 }
                 case "weaponName", "weaponRange" -> {
-                    // Task I7: the active weapon's name or range text, absent while the slot is empty.
+                    // The active weapon's name or range text, absent while the slot is empty.
                     arity(node, 1, 1);
                     String slot = string(args.get(0));
                     if (!slot.equals("primary") && !slot.equals("secondary"))
@@ -408,7 +408,7 @@ public final class HostEvaluator {
                     return queries.hasEffectTag(string(args.get(0)));
                 }
                 case "effectState" -> {
-                    // Task K9: the number state of the first effect of the key the actor holds, absent without one.
+                    // The number state of the first effect of the key the actor holds, absent without one.
                     arity(node, 2, 2);
                     Double found = queries.effectState(string(args.get(0)), string(args.get(1)));
                     return found == null ? Opt.ABSENT : Opt.of(found);
@@ -422,7 +422,7 @@ public final class HostEvaluator {
                     return queries.companionTraining(string(args.get(0)));
                 }
                 case "effectParam" -> {
-                    // Task L3: the held effect's saved binding when it has the default's type, else the default.
+                    // The held effect's saved binding when it has the default's type, else the default.
                     arity(node, 3, 3);
                     String key = string(args.get(0));
                     String name = string(args.get(1));
@@ -476,7 +476,7 @@ public final class HostEvaluator {
                     return result;
                 }
                 case "highest" -> {
-                    // Task Z3: the n largest numbers, largest first; a stable sort keeps equal numbers in their order (evaluate.ts).
+                    // The n largest numbers, largest first; a stable sort keeps equal numbers in their order (evaluate.ts).
                     arity(node, 2, 2);
                     double[] items = numbers(array(args.get(0)), args.get(0));
                     double count = number(args.get(1));
@@ -509,7 +509,7 @@ public final class HostEvaluator {
                     Opt item = optional(args.get(0));
                     return item.present() ? item.value() : value(args.get(1));
                 }
-                // Task R2: handle functions, as evaluate.ts evaluates them in a sheet runtime.
+                // Handle functions, as evaluate.ts evaluates them in a sheet runtime.
                 case "track" -> {
                     arity(node, 1, 1);
                     String key = string(args.get(0));

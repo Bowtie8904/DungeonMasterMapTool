@@ -47,7 +47,7 @@ public final class HostValues {
     }
 
     /**
-     * A resource handle ({@code ResourceHandle} in evaluate.ts, task R2): a core track ({@code kind} {@code track}, target the
+     * A resource handle ({@code ResourceHandle} in evaluate.ts): a core track ({@code kind} {@code track}, target the
      * track name), a shared pool ({@code pool}, target the pool key) or a source-local resource ({@code source}, target
      * {@code <source key>} and {@code resource} the resource ID). Its only field is {@code id}; handles compare by identity.
      */
@@ -62,7 +62,7 @@ public final class HostValues {
         public String id() { return "source".equals(kind) ? resource : target; }
     }
 
-    /** An entity handle ({@code EntityRef} in evaluate.ts, task R2): the declaring source's instance key and the entity ID. */
+    /** An entity handle ({@code EntityRef} in evaluate.ts): the declaring source's instance key and the entity ID. */
     public record EntityHandle(String source, String id) { }
 
     /** Records built by this class; their field values are already normalized (see {@link #normalize}). */

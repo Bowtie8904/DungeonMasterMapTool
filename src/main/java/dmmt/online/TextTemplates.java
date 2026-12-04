@@ -51,7 +51,7 @@ public final class TextTemplates {
         return names;
     }
 
-    // Task TX0: count-dependent wording; mirrors plural/countText/trackNoun/notEnoughTrackText/noUsesLeftText in texts.ts.
+    // Count-dependent wording; mirrors plural/countText/trackNoun/notEnoughTrackText/noUsesLeftText in texts.ts.
 
     /** {@code one} for exactly 1, {@code many} otherwise. */
     public static String plural(long n, String one, String many) {
@@ -79,13 +79,13 @@ public final class TextTemplates {
         return TextCatalog.sharedText("cost.part", Map.of("amount", n, "resource", trackNoun(track, n)));
     }
 
-    /** Task TX2c: a report line about another character ("Mira: gained 2 Hope"; texts.json {@code report.otherActor}). */
+    /** A report line about another character ("Mira: gained 2 Hope"; texts.json {@code report.otherActor}). */
     public static String otherActorLine(String actorName, String line) {
         return TextCatalog.sharedText("report.otherActor", Map.of("actor", actorName, "line", line));
     }
 
     /**
-     * Task TX2a: the report line of a core track gain for another character, as the browser's {@code operationLine}
+     * The report line of a core track gain for another character, as the browser's {@code operationLine}
      * (surfaces.ts) words it: "Mira: gained 2 Hope". The host rebuilds such a line from data instead of editing its text.
      */
     public static String trackGainLine(String actorName, String track, long amount) {
@@ -93,7 +93,7 @@ public final class TextTemplates {
     }
 
     /**
-     * Task TX2a: a damage report's Armor line as the browser's {@code armorUsedText} (damage.ts) words it, without the "Used "
+     * A damage report's Armor line as the browser's {@code armorUsedText} (damage.ts) words it, without the "Used "
      * part: "2 Armor Slots", "2 Armor Slots (1 marked)".
      */
     public static String armorUsed(int used, int marked) {
@@ -102,7 +102,7 @@ public final class TextTemplates {
     }
 
     /**
-     * Task TX2a: a damage report's mitigation line as {@code mitigationUsedText} (damage.ts) words it, without the "Used " part: the
+     * A damage report's mitigation line as {@code mitigationUsedText} (damage.ts) words it, without the "Used " part: the
      * option label, " x" and the quantity for a quantity option, and the dice faces in brackets ("Unyielding Armor [6, 2]").
      * {@code dice} replaces the joined faces when given (the host matches the client's line around them).
      */
@@ -153,7 +153,7 @@ public final class TextTemplates {
         } else if (node.isObject()) {
             node.fields().forEachRemaining(field -> {
                 String childPath = path.isEmpty() ? field.getKey() : path + "." + field.getKey();
-                // Task TX3c: a step's own texts (a death move's, the companion's) are not rule texts; the validators check them.
+                // A step's own texts (a death move's, the companion's) are not rule texts; the validators check them.
                 if (field.getKey().equals("texts") && !List.of("deathMove", "companion").contains(node.path("type").asText())) validateTexts(file + " " + path + ".texts", field.getValue(), problems);
                 else collectDiagnostics(file, field.getValue(), childPath, problems);
             });
@@ -200,7 +200,7 @@ public final class TextTemplates {
         if (configured == null || configured.isEmpty()) {
             return generated;
         }
-        // Task TX2a: the caller says whether the first generated line is the cost line; the shown text is never compared.
+        // The caller says whether the first generated line is the cost line; the shown text is never compared.
         boolean keepCost = leadingCost && !generated.isEmpty();
         List<String> rest = keepCost ? generated.subList(1, generated.size()) : generated;
         List<String> result = new ArrayList<>();

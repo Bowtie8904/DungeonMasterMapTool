@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * The host evaluation subset (docs/AUTOMATION_V2_SCHEMA.md, "Host evaluation subset"): the part of the v2 expression
  * language the Online Play host evaluates for rule conditions, passive {@code modify}/{@code grant} values, spend
- * amounts and bounds. Since task R2 it is the whole language except a bare {@code actor} reference (actor handles are
+ * amounts and bounds. It is the whole language except a bare {@code actor} reference (actor handles are
  * only read through their fields): resource and entity handles, {@code event}, {@code candidate} and {@code die} are in
  * it, and a root the host has no value for fails as an unavailable reference, as in evaluate.ts.
  *
@@ -27,7 +27,7 @@ public final class HostSubset {
     private HostSubset() { }
 
     /**
-     * Functions of evaluate.ts the host evaluates. Task R2 added the handle functions ({@code track}, {@code resource},
+     * Functions of evaluate.ts the host evaluates, among them the handle functions ({@code track}, {@code resource},
      * {@code entityStat}) and {@code optionTag}, which fails with evaluate.ts's own error since the host is never a roll owner.
      */
     public static final List<String> FUNCTIONS = List.of("min", "max", "floor", "ceil", "abs", "clamp", "lower",
@@ -36,8 +36,8 @@ public final class HostSubset {
             "track", "resource", "entityStat", "optionTag", "hasPool", "hasEffectTag", "weaponName", "weaponRange",
             "companionAvailable", "companionTraining", "effectState", "effectParam");
     /**
-     * Functions of evaluate.ts outside the subset: task I6's ancestry catalog collections, which only the sheet's choices read (the
-     * host holds no served-catalog query in its evaluator), and task Z4's {@code rollRecord}, which only the roll owner's after-roll
+     * Functions of evaluate.ts outside the subset: the ancestry catalog collections, which only the sheet's choices read (the
+     * host holds no served-catalog query in its evaluator), and {@code rollRecord}, which only the roll owner's after-roll
      * runs read (the host evaluates no posted roll's records).
      */
     public static final List<String> EXCLUDED_FUNCTIONS = List.of("ancestries", "ancestryFeatures", "rollRecord");
@@ -46,11 +46,11 @@ public final class HostSubset {
             "/", "%", "<", "<=", ">", ">=", "?:");
     /**
      * Roots a host caller may supply; {@code actor} only with a field path. A root the caller does not supply (for example
-     * {@code event} in a passive rule) fails as an unavailable reference, exactly as in evaluate.ts (task R2).
+     * {@code event} in a passive rule) fails as an unavailable reference, exactly as in evaluate.ts.
      */
     public static final List<String> ROOTS = List.of("actor", "source", "gm", "character", "params", "resources",
             "state", "modes", "results", "locals", "event", "entities", "candidate", "die");
-    /** Roots outside the subset (none since task R2; a bare {@code actor} reference still is). */
+    /** Roots outside the subset (none; only a bare {@code actor} reference is outside it). */
     public static final List<String> EXCLUDED_ROOTS = List.of();
 
     private static final Set<String> EXCLUDED_FUNCTION_SET = Set.copyOf(EXCLUDED_FUNCTIONS);
@@ -62,7 +62,7 @@ public final class HostSubset {
     }
 
     /**
-     * The subset of an effect lifecycle condition (task G3a): as {@link #check(Node)}, but the caller supplies the lifecycle
+     * The subset of an effect lifecycle condition: as {@link #check(Node)}, but the caller supplies the lifecycle
      * event's data (plain values: numbers, strings, records and arrays) as the {@code event} root.
      */
     public static void checkLifecycle(Node node) {

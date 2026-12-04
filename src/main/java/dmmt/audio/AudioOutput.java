@@ -3,7 +3,7 @@ package dmmt.audio;
 import java.nio.file.Path;
 
 /**
- * The thin layer between {@link AudioEngine} and the actual sound output (3.35.7). Keeping it behind an interface
+ * The thin layer between {@link AudioEngine} and the actual sound output. Keeping it behind an interface
  * lets the engine's playlist, crossfade and volume logic be unit-tested without sound hardware or a media stack.
  */
 public interface AudioOutput {

@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Plays one music category and any number of looping or play-once sound effects on top of it (3.35.4).
+ * Plays one music category and any number of looping or play-once sound effects on top of it.
  * <p>
  * Everything about playback lives here: the shuffled category playlist, the preloaded equal-power crossfades of
  * music transitions and effect repetitions (one shared {@link VoiceChain} mechanism),
@@ -462,7 +462,7 @@ public class AudioEngine {
 
     /**
      * Whether this category is the one that is loaded and not stopped. The engine keeps {@link #categoryId()} after
-     * {@link #stopMusic()} as playlist history, so the overlay asks this instead (3.35.6).
+     * {@link #stopMusic()} as playlist history, so the overlay asks this instead.
      */
     public boolean isCategoryActive(String id) {
         if (remote != null) return id != null && id.equals(remoteState.categoryId()) && remoteState.trackId() != null;
@@ -1081,8 +1081,8 @@ public class AudioEngine {
     }
 
     /**
-     * The status bar play/pause: pauses the music and every running sound effect together, or resumes both
-     * (3.35.4). Channels that are not running at all are left alone.
+     * The status bar play/pause: pauses the music and every running sound effect together, or resumes
+     * both. Channels that are not running at all are left alone.
      */
     public void toggleAll() {
         if (remoteCommand("toggleAll")) return;

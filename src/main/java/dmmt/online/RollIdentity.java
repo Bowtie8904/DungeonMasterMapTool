@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * The sheet-derived identity of a roll in chat (automation v2, G2b): the weapon and active domain card the roll was made
+ * The sheet-derived identity of a roll in chat (automation v2): the weapon and active domain card the roll was made
  * with, derived by the host from the roller's stored sheet when the roll is posted, as the roller's sheet derives
  * {@code event.roll} (`sheetRollEvent` and `postedRoll` in the browser). Other characters' clients read it to evaluate ally
  * and any after-roll triggers, and the host reads it to check a trigger's {@code scope}. Because the host derives it, it is

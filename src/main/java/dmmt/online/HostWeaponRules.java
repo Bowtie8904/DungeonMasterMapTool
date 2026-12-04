@@ -8,9 +8,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Host reads of a weapon's converted automation fields through the P4 accessor (task R2): {@code alternateProfiles}
+ * Host reads of a weapon's converted automation fields through the converted-field accessor: {@code alternateProfiles}
  * (v2 {@code weaponProfile}), {@code reloading} (v2 {@code reloading}) and the damage pools of {@code Automation.damage} and
- * {@code EffectDef.damage} (v2 {@code damageRules}). The v1 branch of each read is the host's read before R2; the v2 branch
+ * {@code EffectDef.damage} (v2 {@code damageRules}). The v1 branch of each read reads the v1 field; the v2 branch
  * reads the passive operations of the runnable v2 sources of the sheet's fold ({@link PassiveStatFold#passiveOperations}),
  * which a weapon reaches as a sheet row with an instance ID (its stored copy is the catalog copy after hydration, see
  * {@code OnlineSessionServer.preferCatalogCopies}).
@@ -25,7 +25,7 @@ final class HostWeaponRules {
     record Reloading(String dice, int fail) { }
 
     /**
-     * A weapon's alternate profiles (its v2 {@code weaponProfile} steps), in order. Task M3: a weapon still in v1 form fails
+     * A weapon's alternate profiles (its v2 {@code weaponProfile} steps), in order. A weapon still in v1 form fails
      * visibly ({@link SourceAutomation#requireCurrent}).
      */
     static List<Profile> profiles(SourceAutomation automation, JsonNode weapon, PassiveStatFold fold) {

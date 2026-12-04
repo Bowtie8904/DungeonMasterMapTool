@@ -24,7 +24,7 @@ import java.util.TreeMap;
 import java.util.logging.Logger;
 
 /**
- * Task CE3: how the shipped catalogs reach the catalog folder the host reads, without an app update ever replacing an entry the
+ * How the shipped catalogs reach the catalog folder the host reads, without an app update ever replacing an entry the
  * DM saved.
  *
  * <p>An app image ships the maintained catalogs as {@value #SHIPPED_FOLDER} beside the settings file (read-only for the app;
@@ -40,7 +40,7 @@ import java.util.logging.Logger;
  *       or of unknown origin because no manifest exists yet) is kept and reported in the log and in {@value #REPORT};</li>
  *   <li>{@code _category.json} takes the new shipped order followed by the working folder's own extra entries, and keeps the
  *       DM's envelope fields when they were changed.</li>
- *   <li>the shared texts file {@code texts.json} at the root (task TX2a) follows the entry file rules.</li>
+ *   <li>the shared texts file {@code texts.json} at the root follows the entry file rules.</li>
  * </ul>
  * Entries that are no longer shipped stay in the working folder. When the setting names a folder, that folder is used as it is
  * (the DM maintains it). A working folder that cannot be created (read-only installation) falls back to reading the shipped

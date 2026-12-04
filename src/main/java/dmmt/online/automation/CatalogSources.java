@@ -42,7 +42,7 @@ public final class CatalogSources {
 
     /** Optional validation inputs, as {@code ValidationOptions} in schema.ts. */
     /**
-     * {@code params} (task L3, {@code ValidationOptions.params}): the scalar types ({@code number}, {@code string},
+     * {@code params} ({@code ValidationOptions.params}): the scalar types ({@code number}, {@code string},
      * {@code boolean}) of a held effect instance's saved bindings, which every source automation of the catalog reads as
      * {@code params}.
      */

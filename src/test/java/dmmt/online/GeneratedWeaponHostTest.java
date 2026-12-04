@@ -48,7 +48,7 @@ class GeneratedWeaponHostTest {
         JsonNode v1 = MAPPER.readTree("{\"criticalMelee\":{\"hope\":1,\"stress\":1,\"proficiency\":1}}");
         JsonNode v2 = fixture().get("pummeljoy");
         assertTrue(v2.has("rules"));
-        // V1 criticalMelee is no longer read; the source fails visibly.
+        // A v1 criticalMelee is not read; the source fails visibly.
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> FeatureService.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
         assertEquals(1, FeatureService.criticalProficiency(SourceAutomation.of(v2), "classes", "Pummeljoy"));
