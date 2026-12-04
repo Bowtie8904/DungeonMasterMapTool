@@ -19,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Task R2: the host reads of a weapon's converted fields ({@code alternateProfiles}, {@code reloading}, {@code damage},
- * the roll options' {@code damageDie}) through the P4 accessor give the same result for a v1 source and its converted v2
+ * The host reads of a weapon's converted fields ({@code alternateProfiles}, {@code reloading}, {@code damage},
+ * the roll options' {@code damageDie}) through the automation accessor give the same result for a v1 source and its converted v2
  * form (the shapes {@code convert-v1.ts} writes).
  */
 class HostWeaponRulesTest {
@@ -73,7 +73,7 @@ class HostWeaponRulesTest {
                 HostWeaponRules.v2DamagePools(v2.path("activeWeapons").get(0), fold(v2)));
         // Another weapon's damage rules are not part of this weapon's pool (passiveDamagePools filters weapon sources).
         assertEquals(List.of(), HostWeaponRules.v2DamagePools(obj("{\"name\":\"Other\",\"instanceId\":\"w2\"}"), fold(v2)));
-        // Task M3: a v1 weapon's fields are no longer read; it fails visibly and adds no v2 pool.
+        // A v1 weapon's fields are no longer read; it fails visibly and adds no v2 pool.
         ObjectNode v1 = sheet(V1, true);
         JsonNode v1Weapon = v1.path("activeWeapons").get(0);
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,

@@ -18,7 +18,7 @@ class ActorEquipmentLightsTest {
 
     @Test
     void theLiveV2TorchGrantsTheSameCatalogLight() throws Exception {
-        // Since R3 the maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token as before.
+        // The maintained Torch weapon is a v2 tokenLight rule; a new torch row takes it and lights the token.
         var items = (ObjectNode) LiveCatalogs.read("items");
         var weapons = (ObjectNode) LiveCatalogs.read("weapons");
         var sheet = (ObjectNode) MAPPER.readTree("""
@@ -75,7 +75,7 @@ class ActorEquipmentLightsTest {
         assertEquals(360, light.getRange());
         assertEquals(Tuning.lightPreset("torch").color().get(), light.getColor());
         assertEquals(Tuning.lightPreset("torch").flicker().get(), light.getFlicker().getStrength());
-        // Task M3: the settings are fields of the v2 tokenLight step (an invalid weapon grants no light, see below); the
+        // The settings are fields of the v2 tokenLight step (an invalid weapon grants no light, see below); the
         // settings check itself still rejects every invalid value.
         for (String invalid : List.of("null", "[]", "{\"rangeTiles\":\"9\"}", "{\"rangeTiles\":0}",
                 "{\"rangeTiles\":1001}", "{\"brightness\":1.1}", "{\"flicker\":-1}", "{\"flickerSpeed\":0}",
@@ -154,7 +154,7 @@ class ActorEquipmentLightsTest {
 
     @Test
     void convertedV2WeaponsGiveTheirLightAndV1WeaponsNone() throws Exception {
-        // Task M3: the host no longer reads a v1 weapon's light keys; the converted v2 weapons still give their light.
+        // The host no longer reads a v1 weapon's light keys; the converted v2 weapons still give their light.
         for (var item : g3fFixture().path("lights")) {
             assertNull(light(item.path("v1")), item.path("name").asText());
             assertNotNull(light(item.path("v2")), item.path("name").asText());

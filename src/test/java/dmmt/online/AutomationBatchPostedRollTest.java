@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * G2a: changes of a roll in chat carried by an automation batch. The v1 roll triggers apply the same changes through
+ * Changes of a roll in chat carried by an automation batch. The v1 roll triggers apply the same changes through
  * {@link PostedRollEdits}, so each change is compared with that v1 path on an identical roll and an identically seeded
  * die roller; the rest covers the authorization, stale and shape checks and the kept/dropped dice decision.
  */
@@ -83,7 +83,7 @@ class AutomationBatchPostedRollTest {
                 roll == null ? null : new AutomationBatch.PostedRoll(roll.deepCopy(), rules, MAX_DICE, new Random(seed)), java.util.Set.of());
     }
 
-    /** The roll without the rule's per-roll claims (G2b), which the v1 edit paths do not add. */
+    /** The roll without the rule's per-roll claims, which the v1 edit paths do not add. */
     private static ObjectNode withoutClaims(ObjectNode roll) {
         ObjectNode copy = roll.deepCopy();
         copy.remove("featureUses");
@@ -217,7 +217,7 @@ class AutomationBatchPostedRollTest {
                 dualityRoll(), edit, 1)));
         assertEquals(400, status(() -> apply(request(keepRoll(), "{\"type\":\"editDice\",\"source\":\"f1\",\"from\":\"event-roll\",\"operation\":\"reroll\",\"dice\":[3]}"),
                 keepRoll(), edit, 1)));
-        // A roll reference without a change of that roll only claims the rule on that roll (G2b).
+        // A roll reference without a change of that roll only claims the rule on that roll.
         assertEquals("[\"hero:v2:f1:r\"]", apply(request(dualityRoll(),
                 "{\"type\":\"report\",\"source\":\"f1\",\"text\":\"Hi\"}"), dualityRoll(), swap, 1).postedRoll().path("featureUses").toString());
         // A swap of matching dice has no effect: the host reports it like v1.
@@ -404,7 +404,7 @@ class AutomationBatchPostedRollTest {
         assertNull(result.postedRoll());
         assertTrue(result.reports().contains("Hi"));
     }
-    /** F1: the automatic triggers of one roll, two rules of two sources, change the roll in one batch with per-run authorization. */
+    /** The automatic triggers of one roll, two rules of two sources, change the roll in one batch with per-run authorization. */
     @Test
     void runsOfSeveralSourcesChangeOneRollInOneBatch() {
         ObjectNode request = request(dualityRoll(),
@@ -482,7 +482,7 @@ class AutomationBatchPostedRollTest {
         reads[0] = 0;
         assertEquals(403, status(() -> apply.apply(batch.apply(200, new int[]{200}))));
         assertEquals(1, reads[0], "The run's source is read once per batch");
-        // G2b: repeated runs of the same after-roll rule are refused first by its per-roll claim (409).
+        // Repeated runs of the same after-roll rule are refused first by its per-roll claim (409).
         assertEquals(409, status(() -> apply.apply(batch.apply(3, new int[]{1, 1, 1}))));
     }
 }

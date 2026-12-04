@@ -14,7 +14,7 @@ class PairedEquipmentTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private List<ObjectNode> files() throws Exception {
-        // The v1 catalogs (R3 rewrote the maintained Torch weapon as v2; the v2 cases below set it from the G3g fixture).
+        // The v1 catalogs (the maintained Torch weapon is v2; the v2 cases below set it from the v2 fixture).
         return List.of(V1Catalogs.catalog("items.json"), V1Catalogs.catalog("weapons.json"));
     }
 

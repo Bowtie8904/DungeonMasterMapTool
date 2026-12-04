@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Batch validation for the sheet's multi-run commits (F1): several chained runs and their client reports in one batch. */
+/** Batch validation for the sheet's multi-run commits: several chained runs and their client reports in one batch. */
 class AutomationBatchTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -164,7 +164,7 @@ class AutomationBatchTest {
         }
     }
 
-    /** F1 with N2: each run of a multi-run batch writes its own source's declared state as the running source. */
+    /** Each run of a multi-run batch writes its own source's declared state as the running source. */
     @Test
     void eachRunWritesItsOwnSourceStateAsTheRunningSource() {
         String automation = "{\"rules\":[{\"id\":\"decl\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"state\","
@@ -241,8 +241,8 @@ class AutomationBatchTest {
     }
 
     /**
-     * Task F2: a v2 stance shift from a stance a v1 shift applied. The v1 effect has no key; the browser runtime reads it by
-     * its name, and task B seeded the source's stance mode with its ID, so the host removes it by that name too.
+     * A v2 stance shift from a stance a v1 shift applied. The v1 effect has no key; the browser runtime reads it by
+     * its name, and the conversion seeded the source's stance mode with its ID, so the host removes it by that name too.
      */
     @Test
     void aModeChangeEndsTheActiveV1StanceEffectByItsName() {
@@ -283,7 +283,7 @@ class AutomationBatchTest {
         assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(applyOnly), "hero", stale, 0)).status());
     }
 
-    /** G2d: roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
+    /** Roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
     @Test
     void rollDataAcceptsAnAttackOutcomeOnlyOnADamageRoll() {
         java.util.function.BiFunction<String, String, ObjectNode> batch = (kind, outcome) -> {

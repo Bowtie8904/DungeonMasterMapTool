@@ -17,7 +17,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Task K2, the host halves: {@link LinkedGrants} (v2 {@code Effect.linked}) for the circle and moonbeam grants (v1's retired
+ * The host halves: {@link LinkedGrants} (v2 {@code Effect.linked}) for the circle and moonbeam grants (v1's retired
  * {@code WitchEffects}' linked effects are the fixture's {@code v1Linked}, checked against the v2 copies by the browser test), and the applying actor's damage producer of {@code actor: "source"} ends against v1's
  * {@code endOnSourceSevere} removal. The fixture is written by k2-linked-grants.test.ts (the converter's output).
  */
@@ -40,7 +40,7 @@ class LinkedGrantsTest {
         throw new IllegalArgumentException(kind);
     }
 
-    /** The v2 grant effect as the G1 batch stores it on its holder (AutomationBatch.apply). */
+    /** The v2 grant effect as the batch stores it on its holder (AutomationBatch.apply). */
     private static ObjectNode v2Instance(JsonNode definition, String id, String holder, String source) {
         ObjectNode effect = definition.deepCopy();
         effect.put("id", id).put("until", definition.path("duration").asText());

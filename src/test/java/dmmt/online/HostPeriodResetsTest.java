@@ -14,7 +14,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Task RD3 on the host: the {@code session.started} / {@code scene.ended} producer ({@link PassiveStatFold#runHostEvent}) and the
+ * The {@code session.started} / {@code scene.ended} producer ({@link PassiveStatFold#runHostEvent}) and the
  * period resets of v2 resources ({@link PassiveStatFold#periodResets}), over the v2 sheet of the shared period-reset fixture
  * ({@code period-resets.json}: the live Slayer foundation, Know the Tide, Strategic Approach and Inspirational Words).
  */

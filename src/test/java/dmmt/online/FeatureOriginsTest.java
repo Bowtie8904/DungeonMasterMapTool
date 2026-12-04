@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * Task TX4: feature rows are read by their structured origin, never by their shown source text; rows stored before it get the
+ * Feature rows are read by their structured origin, never by their shown source text; rows stored before it get the
  * origin their source text named when the sheet loads (FeatureOrigins.fillLegacy, mirrored by feature-origin.ts).
  */
 class FeatureOriginsTest {

@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task M1: the host's saved-state validation has the browser's bounds (web/src/daggerheart/automation-state.test.ts, "per-source
+ * The host's saved-state validation has the browser's bounds (web/src/daggerheart/automation-state.test.ts, "per-source
  * state map limit"): every per-source map and list holds exactly {@code MAX_STATE_ITEMS} entries and a sheet exactly
  * {@code MAX_STATE_SOURCES} sources; one more makes the whole state invalid, so it is preserved unchanged and not refreshed.
  */

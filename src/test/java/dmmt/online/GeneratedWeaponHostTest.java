@@ -48,7 +48,7 @@ class GeneratedWeaponHostTest {
         JsonNode v1 = MAPPER.readTree("{\"criticalMelee\":{\"hope\":1,\"stress\":1,\"proficiency\":1}}");
         JsonNode v2 = fixture().get("pummeljoy");
         assertTrue(v2.has("rules"));
-        // Task M3: v1 criticalMelee is no longer read; the source fails visibly.
+        // V1 criticalMelee is no longer read; the source fails visibly.
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> FeatureService.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
         assertEquals(1, FeatureService.criticalProficiency(SourceAutomation.of(v2), "classes", "Pummeljoy"));
@@ -62,7 +62,7 @@ class GeneratedWeaponHostTest {
             if ("critical-melee-reward".equals(rule.path("id").asText())) reward = rule;
         assertTrue(SourceAutomation.isRollRewardRule(reward));
         assertFalse(SourceAutomation.isRollRewardRule(MAPPER.readTree(reward.toString().replace("\"automatic\"", "\"optional\""))));
-        // Task TX2a: display data (a label) does not change the classification; a presentation does.
+        // Display data (a label) does not change the classification; a presentation does.
         com.fasterxml.jackson.databind.node.ObjectNode labelled = reward.deepCopy();
         labelled.put("label", "x");
         assertTrue(SourceAutomation.isRollRewardRule(labelled));

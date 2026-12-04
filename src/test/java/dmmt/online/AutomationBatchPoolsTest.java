@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Task N1 host batch semantics: the ownerless core tracks {@code scars} and {@code permanentHp} (with the same coupled
+ * The ownerless core tracks {@code scars} and {@code permanentHp} (with the same coupled
  * Hope-slot and HP changes as the browser runtime) and a pool spend that one source makes on another source's record.
  */
 class AutomationBatchPoolsTest {
@@ -139,7 +139,7 @@ class AutomationBatchPoolsTest {
         assertTrue(sheet.path("spectralBlocked").asBoolean());
     }
 
-    // ---- task N2: shared pool writes are checked against the character's v2 declarations ----
+    // ---- Shared pool writes are checked against the character's v2 declarations ----
 
     private static final String SHARE = "{\"rules\": [{\"id\": \"resources\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
             + "{\"type\": \"resource\", \"id\": \"favor\", \"label\": \"Favor\", \"initial\": 3, \"max\": 6, \"pool\": \"favor\"},"
