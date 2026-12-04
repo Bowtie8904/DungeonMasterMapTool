@@ -14,5 +14,5 @@ Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dm
 Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:193)
 Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:203)
 Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:193)
-Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:195)
+Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)
 Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)

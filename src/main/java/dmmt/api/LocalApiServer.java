@@ -1,6 +1,5 @@
 package dmmt.api;
 
-import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.Headers;
@@ -43,7 +42,7 @@ public final class LocalApiServer implements AutoCloseable {
     private static final int DEFAULT_QUEUE = 16;
     static final int MAX_URI_LENGTH = 4096;
     static final int MAX_PARAMETERS = 32;
-    private static final ObjectMapper JSON = JsonMappers.MAPPER;
+    private static final ObjectMapper JSON = new ObjectMapper(); // Own instance: a shared one from dmmt.service would add an api -> service package cycle.
     private static final String JSON_TYPE = "application/json; charset=utf-8";
     private static final String NO_STORE = "no-store";
 
