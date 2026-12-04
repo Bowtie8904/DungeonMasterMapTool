@@ -260,10 +260,11 @@ endpoints above. It does not have a format of its own.
   the editor shows on the step the JSON Pointer names.
 - **What the file looks like after a Save.** The host writes the entry in its own layout, in the style of the file it
   replaces: the same line break (CRLF or LF) and indentation unit, `"key": value`, one array item or key per line, `[]` and
-  `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line (eight
-  maintained entries: `weapons/torch` and seven `classes/summoner*` files) is therefore re-laid out over more lines, with the
-  same content and key order. The host also drops the legacy `_editorOriginal` snapshot when it saves (ten maintained
-  weapon and armor entries still carry it). Every other maintained entry is written back byte for byte; the tests
+  `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line is
+  therefore re-laid out over more lines, with the same content and key order; every maintained file is already in this
+  layout (`shipped-catalogs.test.ts` and `ShippedCatalogFilesTest` keep it so). The host also drops the legacy
+  `_editorOriginal` snapshot when it saves (ten maintained weapon and armor entries still carry it). Every other maintained
+  entry is written back byte for byte; the tests
   `round-trip.test.ts` (load, draw every screen, save: deep-equal and key-order-equal), `round-trip-bytes.test.ts` (the
   host's write format applied to the saved entry equals the file) and `scripted-edits.test.ts` (an edit of each common step
   type changes only its own JSON Pointer and validates) pin this.
@@ -428,13 +429,24 @@ validation error; this document does not repeat it.
 
 ### Maintaining the maintained catalogs
 
-The shipped catalogs were produced from the old version-1 files by the converter, and their v2 blocks are now edited by hand like
-any other catalog content. `npm run automation:rewrite-catalogs` (in `web`) still regenerates the sources it has an archived
-v1 original for (`src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json`, keyed by category file name such as
-`classes.json`, entry ID and the source's `_catalogFeatureId` or name; it rewrites only the entry files whose text changes); `-- --check` writes nothing and exits 1 when the catalogs or the archive are out of date,
-and `npm test` runs that check. To change the mechanics of such a source by hand, delete its archive record in the same
-change; the script never touches a v2 block it has no record of. Text, artwork and other non-automation fields are edited
-in the catalog as usual.
+**The catalog files are the source of truth** (user decision 2026-12-04). The shipped catalogs were converted once from the old
+version-1 files (task R3); since then every entry, its v2 automation included, is edited like any other catalog content, normally
+in the catalog editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)), which saves straight into the entry's file. Nothing regenerates or
+overwrites them: the retired `npm run automation:rewrite-catalogs` script and its `--check` are gone.
+
+The v1 originals of the converted sources stay in `src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json` as a
+frozen test fixture only (keyed by category file name such as `classes.json`, entry ID and the source's `_catalogFeatureId` or
+name). The v1 and v1/v2 parity tests restore them (`web/src/automation-v2/v1-archive.ts`, `src/test/java/dmmt/online/V1Catalogs.java`),
+and the converter's regression test checks that converting each still gives its recorded v2 block
+(`catalog-v1-conversions.json`, `web/src/automation-v2/v1-archive.test.ts`; after an intended converter change, rewrite it with
+`V1_CONVERSIONS_OUT=1 npx vitest run src/automation-v2/v1-archive.test.ts`). The converter itself (`convert-v1.ts`) is kept only
+for old v1 data: `npm run automation:migrate-data`, the browser's on-load conversion of stored copies and Customize copies, and
+the loader's conversion mode.
+
+Every shipped file must stay valid, v2 only and in the format the host writes, so an editor save never changes another file.
+`web/src/automation-v2/shipped-catalogs.test.ts` (browser validators, `npm test`) and `ShippedCatalogFilesTest` (host loading and
+validation, and the host's own writer, `mvn test`) check that. A file edited by hand must keep that layout: one value per line,
+`"key": value`, `[]` and `{}` for empty containers, the file's indentation unit and line break, and a final line break.
 
 
 ### Writing an entry

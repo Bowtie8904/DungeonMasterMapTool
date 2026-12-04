@@ -1,6 +1,7 @@
-// Converting v1 automation that cannot run live as v2 yet, by what it uses. Shared by the maintained-catalog rewrite
-// (rewrite-catalogs.ts, task R3) and the browser's on-load conversion of stored copies (daggerheart/stored-copies.ts, task Q1),
-// so a stored copy is never converted where the same catalog entry would be held back. Browser-safe (no Node imports).
+// Converting v1 automation that cannot run live as v2 yet, by what it uses. Shared by the one-time data migration
+// (data-migration.ts, task Q3), the Customize copy conversion (daggerheart/customized-copies.ts, task Q2) and the browser's
+// on-load conversion of stored copies (daggerheart/stored-copies.ts, task Q1), so none converts what the retired
+// maintained-catalog rewrite (task R3) held back. Browser-safe (no Node imports).
 
 import { isObject } from './diagnostics';
 
@@ -37,7 +38,7 @@ function restActionHeld(action: Record<string, unknown>): boolean {
 
 /**
  * Converting entries that cannot run live as v2 yet, by what their v1 automation uses, each with its named reason. A rule
- * is removed by the task that makes the live path read the v2 form; the next run then rewrites the entries it held.
+ * is removed by the task that makes the live path read the v2 form.
  */
 export const HOLD_BACK_RULES: ReadonlyArray<{ reason: string; holds: (v1Entry: unknown) => boolean }> = [
   {

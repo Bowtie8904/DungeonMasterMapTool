@@ -75,8 +75,9 @@ Everything that reads catalog entries (the sheet refresh in `persist.ts`, creati
   of maintained and external catalogs keep running as v1. The host has no v1 converter, so it runs
   every v1 source as v1 (host reads, stored copies, host-owned actions); converting only in the
   browser would run one source as v2 in the browser and as v1 on the host. Maintained sources went
-  live as v2 when R3 rewrote their JSON (`npm run automation:rewrite-catalogs`; rerun after every
-  conversion change, `-- --check` fails when the catalogs are stale). `loadCompendiumFile(input, category, {convert: true})`
+  live as v2 when R3 rewrote their JSON once. Since the user decision of 2026-12-04 the catalog files are the source of truth
+  and are never regenerated (the rewrite script is retired; the v1 originals are a frozen test fixture, see
+  [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#maintaining-the-maintained-catalogs)). `loadCompendiumFile(input, category, {convert: true})`
   applies the contract's on-load conversion for tests and for the later switch: an entry becomes v2
   only when every one of its sources converts (the coverage test's definition); otherwise all its v1
   sources stay v1 (status `v1`, and `legacy` for the unconvertible ones).
@@ -151,8 +152,8 @@ their spells), equipment as `weapons`, `armor`, `items` or `consumables` entries
 **Whole rows, never half-converted.** A row converts exactly as `loadCompendiumFile(..., {convert: true})` converts an entry.
 Its own automation and every spell's convert, or none do. A row that cannot convert stays v1 byte for byte, with a
 `console.warn` naming it, the diagnostics and the owning tasks. `storedCopyReports(sheet)` lists the outcome (`converted`,
-`legacy`, or `held`) of every eligible row. A row that converts but would be held back by the catalog rewrite's
-`HOLD_BACK_RULES` (`hold-back.ts`, shared with `rewrite-catalogs.ts`) also stays v1, because a live path still reads
+`legacy`, or `held`) of every eligible row. A row that converts but would have been held back by the (retired) catalog rewrite's
+`HOLD_BACK_RULES` (`hold-back.ts`, shared with the data migration) also stays v1, because a live path still reads
 only its v1 form. Results are cached by row content, so an unchanged copy converts and warns once per page. A converted
 row is v2 when it is saved, so later loads skip it.
 

@@ -8,7 +8,6 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "automation:inventory": "vite-node src/automation-v2/inventory-doc.ts",
-    "automation:rewrite-catalogs": "vite-node src/automation-v2/rewrite-catalogs-cli.ts --",
     "automation:migrate-data": "vite-node src/automation-v2/data-migration-cli.ts --",
     "catalogs:split": "vite-node src/automation-v2/catalog-folders-cli.ts --"
   },

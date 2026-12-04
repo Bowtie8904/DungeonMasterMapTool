@@ -59,13 +59,14 @@ folder's contents, which emptied the main checkout's `node_modules` once.
 | All browser tests | `cd web; npm test` |
 | Type check and build | `cd web; npm run build` |
 | Regenerate inventory doc | `cd web; npm run automation:inventory` (then `git diff --exit-code docs/AUTOMATION_V2_INVENTORY.md` must be clean after committing) |
-| Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` |
+| Coverage floor | `cd web; npx vitest run src/automation-v2/coverage.test.ts src/automation-v2/inventory.test.ts` (both over the frozen v1 archive) |
+| Shipped catalog guard (replaces `rewrite-catalogs --check`, retired 2026-12-04) | `cd web; npx vitest run src/automation-v2/shipped-catalogs.test.ts src/automation-v2/v1-archive.test.ts` and `mvn -q -Dtest=ShippedCatalogFilesTest test`: every file in `dmmap-daggerheart` validates (browser and host), holds v2 automation only and is in the host's write format; the converter still gives its snapshot for the v1 archive. Both run in the full suites. |
 | Focused Java tests | `mvn -q -Dtest=<TestClass>[,<TestClass>] test` |
 | All Java tests | `mvn -q test` (about 5 minutes since the stop-deadlock fix; run it in one piece). Known flaky on Windows: `OnlineMapSwitchTest` and any `OnlineSessionServerTest` case ("Failed to close extension context", a locked temp `history.jsonl`) `TokenBrowserTest` (JavaFX `NullPointerException` on `data`) `ChatPanelTest` preview cases (under heavy machine load `comboStrikePreviewFitsItsFullDescriptionWithoutScrolling` fails even alone; rerun when the machine is idle) such as `breakdownSourcePreviewOpensOnKeyboardFocusAndEscapeClosesIt` and `comboStrikePreviewFitsItsFullDescriptionWithoutScrolling` (JavaFX focus/hover) `LocalApiRoutingTest.copyAddressSettingChangesControlAndMapUrlsLiveWithoutRebinding` ("DM API action failed") `ImportedRoomLabelsTest` ("headless import must complete", a timeout under load) and `RemoteAssetTransferTest.stopWaitsForAnInterruptedBulkWorkerToReleaseItsSocketAndUnpublishedStagingFile` (`SocketTimeoutException`) and `IndoorLightingRenderTest` (a JavaFX render assertion under load), `OnlineSessionServerTest` inbox waits ("No roll message", e.g. `wolfHopeStress…`) under full-suite load, `WorkSchedulerTest.queuedJobsAreBoundedAndCancellationFreesSpace` (a 5 s wait), `RemoteSessionTransportTest` (remote session state timing), `AudioPreparationQueueTest`, `DmControlApiTest`, `CatalogFilesTest` (locked temp settings file), `Q3DataMigrationTest` (temp catalog files "used by another process" during cleanup under parallel load; passes alone; its streams are all closed). If one of these is the only failure, rerun that class alone and report it. Run the web suite after Java-only merges too: `theme.test.ts` reads the desktop `dark.css`. |
 | Before running the Java app | `cd web; npm run build`, then `mvn process-resources` from the root |
 
-Every subtask runs its focused tests, the coverage/inventory tests, `npm run build`, and, if it touches
-Java, the focused Java tests. The orchestrator runs `npm test` and `mvn -q test` after each merge.
+Every subtask runs its focused tests, the coverage/inventory tests, the shipped catalog guard, `npm run build`, and, if it
+touches Java, the focused Java tests. The orchestrator runs `npm test` and `mvn -q test` after each merge.
 
 ## Merge protocol
 
@@ -300,6 +301,16 @@ Starts only when every other subtask is merged.
 - **Wording conflicts in TX2c:** where browser and host word the same message differently, use the browser's wording and list each change in `docs/explicit-texts/tx0-changes.md`.
 - **Doubling (TX3b), decided by the card texts (orchestrator):** only Smite ("double the result of your damage roll"), Invoke Torment ("double damage") and First Strike ("deal double damage") double; they get an explicit doubling flag in their rules and the label matching goes. Sigil of Retribution adds d8s and never doubles.
 - **Deferred by the user:** DC6 (WebView key names in DM-opened sheets) stays deferred.
+
+### Catalog files are the source of truth (user decision 2026-12-04)
+
+"Files are truth." The maintained catalogs in `dmmap-daggerheart` are edited in the catalog editor (first: the user's A Soldier's
+Bond automation) and are never regenerated. `npm run automation:rewrite-catalogs` and its `--check` are retired (script, CLI and
+test removed); the shipped catalog guard above replaces the check. `catalog-v1-sources.json` stays a frozen test fixture for the v1
+and parity tests and the converter snapshot (`catalog-v1-conversions.json`); `convert-v1.ts` stays for old v1 data only
+(`automation:migrate-data`, on-load conversion of stored and Customize copies, the loader's conversion mode). A conversion subtask
+no longer rewrites the maintained catalogs; a change to a shipped entry is made in its file. See DAGGERHEART_DATA.md, "Maintaining
+the maintained catalogs".
 
 ### Explicit texts (after C1, before the catalog editor)
 

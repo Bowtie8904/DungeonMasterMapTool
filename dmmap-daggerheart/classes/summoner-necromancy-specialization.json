@@ -5,7 +5,10 @@
  "parent": "Summoner",
  "stage": "specialization",
  "spellcastTrait": "Knowledge",
- "domains": ["Blood", "Splendor"],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
  "text": "Add protective and terrifying ghosts to your summons.",
  "features": [
   {

@@ -15,9 +15,9 @@ import java.util.Map;
 
 /**
  * Test support (automation v2 task R3): the maintained catalogs as they were before R3 rewrote their converting entries as
- * v2. The rewrite script (web/src/automation-v2/rewrite-catalogs.ts) keeps each rewritten source's v1 original in
- * catalog-v1-sources.json; this restores them ({@code restoreV1Catalog} in TypeScript). Host tests of the v1 feature-action
- * paths read these; the live host reads {@code dmmap-daggerheart} as it is.
+ * v2. The frozen v1 archive catalog-v1-sources.json keeps each converted source's v1 original; this restores them
+ * ({@code restoreV1Catalog} in web/src/automation-v2/v1-archive.ts). Host tests of the v1 feature-action paths read these; the
+ * live host reads {@code dmmap-daggerheart} as it is, the source of truth (user decision 2026-12-04).
  */
 final class V1Catalogs {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -55,7 +55,7 @@ final class V1Catalogs {
                 JsonNode records = archive.path(entry.path("id").asText());
                 for (Iterator<Map.Entry<String, JsonNode>> it = records.fields(); it.hasNext(); ) {
                     Map.Entry<String, JsonNode> record = it.next();
-                    // Keys name nested sources by identity (rewrite-catalogs.ts archiveKey): /features/name=X/automation.
+                    // Keys name nested sources by identity (v1-archive.ts holderByKey): /features/name=X/automation.
                     String[] parts = record.getKey().substring(1).split("/");
                     JsonNode holder = entry;
                     for (int i = 0; i < parts.length - 1; i++) {
@@ -69,9 +69,8 @@ final class V1Catalogs {
                                     match = child;
                                     count++;
                                 }
-                            if (count != 1) throw new IllegalStateException(fileName + " entry " + entry.path("id").asText()
-                                    + ": archive record " + record.getKey() + " matches " + count + " sources");
-                            holder = match;
+                            // A source the DM renamed or removed in the catalog editor: the record is skipped (as in TypeScript).
+                            holder = count == 1 ? match : com.fasterxml.jackson.databind.node.MissingNode.getInstance();
                         } else holder = holder.path(part);
                     }
                     if (holder instanceof ObjectNode object && object.path("automation").has("rules"))

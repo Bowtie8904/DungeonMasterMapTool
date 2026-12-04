@@ -5,7 +5,10 @@
  "parent": "Summoner",
  "stage": "mastery",
  "spellcastTrait": "Knowledge",
- "domains": ["Blood", "Splendor"],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
  "text": "Call forth one Divine Manifestation.",
  "features": [
   {

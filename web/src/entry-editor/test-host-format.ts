@@ -36,9 +36,14 @@ export function styleOf(old: string): { indent: string; linefeed: string } {
  * `_editorOriginal` snapshot of the entry (`saved.remove("_editorOriginal")`) before it writes.
  */
 export function entryText(old: string, entry: unknown): string {
-  const { indent, linefeed } = styleOf(old);
   const { _editorOriginal: _dropped, ...rest } = entry as Record<string, unknown>;
-  return print(rest, indent, linefeed, 0) + linefeed;
+  return fileText(old, rest);
+}
+
+/** `value` printed as the host prints an entry file in the style of `old` (CatalogFiles.entryText), every key kept. */
+export function fileText(old: string, value: unknown): string {
+  const { indent, linefeed } = styleOf(old);
+  return print(value, indent, linefeed, 0) + linefeed;
 }
 
 /** `_category.json` and new entry files: one space indentation, the folder's line break (CatalogFolders.entryBytes). */

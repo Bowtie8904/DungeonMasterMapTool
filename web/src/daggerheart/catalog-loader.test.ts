@@ -2,8 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
 import { v1CatalogText, catalogFiles, liveCatalog } from '../catalog-fixtures';
 import { loadCompendiumFile } from './catalog-loader';
+import { holderByKey, readConversions } from '../automation-v2/v1-archive';
 
 const files = catalogFiles();
+/** The explicit automation sources of a catalog (entries, then their features and spells, depth first). */
+const sourceCount = (catalog: { entries: unknown[] }): number => {
+  const count = (node: unknown): number => {
+    if (!node || typeof node !== 'object') return 0;
+    const source = node as Record<string, unknown>;
+    return (source.automation !== undefined ? 1 : 0) + (['features', 'spells'] as const)
+      .reduce((n, key) => n + (Array.isArray(source[key]) ? (source[key] as unknown[]).reduce<number>((m, child) => m + count(child), 0) : 0), 0);
+  };
+  return catalog.entries.reduce<number>((n, entry) => n + count(entry), 0);
+};
 const raw = (file: string) => liveCatalog<{ category: string; entries: Array<Record<string, unknown>> }>(file);
 
 const v2 = (value: unknown = 1) => ({ rules: [{ id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value }] }] });
@@ -13,8 +24,10 @@ const envelope = (entries: unknown[], extra: Record<string, unknown> = {}) =>
 describe('live compendium loader (tasks R1 and M2)', () => {
   it('returns every maintained catalog unchanged: a version-2 envelope whose sources all run on the v2 runtime', () => {
     let v2Sources = 0;
+    let sources = 0;
     for (const file of files) {
       const input = raw(file);
+      sources += sourceCount(input);
       const before = structuredClone(input);
       const loaded = loadCompendiumFile(input, input.category);
       expect((input as { version?: unknown }).version, file).toBe(2);
@@ -28,24 +41,27 @@ describe('live compendium loader (tasks R1 and M2)', () => {
         v2Sources++;
       }
     }
-    expect(v2Sources).toBe(1107);
+    // Every explicit source of the files: the catalog files are the source of truth (user decision 2026-12-04), so the count follows them.
+    expect(v2Sources).toBe(sources);
+    expect(v2Sources).toBeGreaterThan(1000);
   });
 
-  it('serves each rewritten (R3) source as the loader conversion mode converts its v1 original', () => {
+  it('converts each archived v1 source in the loader conversion mode to its converter snapshot (catalog-v1-conversions.json)', () => {
+    // Converter behaviour on the frozen v1 archive, not on the live files, which the DM edits in the catalog editor.
+    const snapshot = readConversions();
     let compared = 0;
     for (const file of files) {
-      const live = loadCompendiumFile(raw(file), raw(file).category);
-      const v1 = JSON.parse(v1CatalogText(file)) as { category: string; entries: unknown[] };
-      const converted = loadCompendiumFile(v1, v1.category, { convert: true });
-      live.sources.forEach((source, i) => {
-        if (source.status !== 'v2') return;
-        expect(converted.sources[i].path).toBe(source.path);
-        const at = (document: unknown) => source.path.split('/').slice(1).reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], document);
-        expect(at(live.file), `${file} ${source.path}`).toEqual(at(converted.file));
-        compared++;
-      });
+      const v1 = JSON.parse(v1CatalogText(file)) as { category: string; entries: Array<Record<string, unknown>> };
+      const converted = loadCompendiumFile(v1, v1.category, { convert: true }).file as unknown as { entries: Array<Record<string, unknown>> };
+      for (const [id, records] of Object.entries(snapshot[file] ?? {})) {
+        const entry = converted.entries.find(item => item.id === id)!;
+        for (const [key, automation] of Object.entries(records)) {
+          expect(holderByKey(entry, key)?.automation, `${file} ${id} ${key}`).toEqual(automation);
+          compared++;
+        }
+      }
     }
-    expect(compared).toBeGreaterThan(700);
+    expect(compared).toBeGreaterThan(1000);
   });
 
   it('validates a v2 source in a version-1 envelope and converts the v1 sources beside it on load (task M2)', () => {

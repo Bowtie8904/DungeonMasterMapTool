@@ -8,10 +8,17 @@
   "slot": "secondary",
   "trait": "Presence",
   "range": "Melee",
-  "damage": { "dice": "1d4", "bonus": 0, "type": "physical" },
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
   "burden": "One-Handed"
  },
- "feature": { "name": "Light", "text": "Grants torch light while equipped." },
+ "feature": {
+  "name": "Light",
+  "text": "Grants torch light while equipped."
+ },
  "automation": {
   "rules": [
    {

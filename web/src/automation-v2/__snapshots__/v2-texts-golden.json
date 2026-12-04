@@ -2741,6 +2741,13 @@
    "blocker": "No quantity is known for \"Foraged Luck Charm\""
   }
  },
+ "domain-cards.json a-soldiers-bond (A Soldier’s Bond)": {
+  "action:7dbd2edf-e34a-43ff-a22a-9fbfa3172b1f": {
+   "button": "A Soldier’s Bond",
+   "blocker": "At least 1 target is required, but only 0 available"
+  },
+  "counter:uses": "1/1 per long rest"
+ },
  "domain-cards.json adjust-reality (Adjust Reality)": {
   "action:action-use": "Adjust Reality (5 Hope)"
  },

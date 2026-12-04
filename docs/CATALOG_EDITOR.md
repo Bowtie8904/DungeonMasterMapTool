@@ -158,3 +158,9 @@ CE4 needs all three.
   so an update replaced them. Decision: the package ships them separately (`dmmap-daggerheart-shipped`) and the app
   updates its own folder, skipping and reporting entries whose file differs from the previously shipped version (see
   "Implemented in CE3" under Saving).
+- **The catalog files are the source of truth** (user, 2026-12-04). What the editor saves into `dmmap-daggerheart` is
+  final: nothing regenerates the maintained catalogs from the v1 archive any more (the `automation:rewrite-catalogs` script
+  and its `--check` are retired), so automation the DM adds to an entry that had none in v1 (A Soldier's Bond was the first)
+  is kept. Every shipped file is checked to validate, to hold v2 automation only and to be in the host's write format
+  (`web/src/automation-v2/shipped-catalogs.test.ts`, `ShippedCatalogFilesTest`), so a save never changes another file.
+  See [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#maintaining-the-maintained-catalogs).

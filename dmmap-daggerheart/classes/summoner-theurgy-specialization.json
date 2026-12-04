@@ -5,7 +5,10 @@
  "parent": "Summoner",
  "stage": "specialization",
  "spellcastTrait": "Knowledge",
- "domains": ["Blood", "Splendor"],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
  "text": "Summon Archangels to strengthen and assist your party.",
  "features": [
   {
