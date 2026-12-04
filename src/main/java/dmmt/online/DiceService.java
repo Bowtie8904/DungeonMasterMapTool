@@ -690,8 +690,8 @@ final class DiceService extends SessionService {
             if (!changed) return false;
             Map<String, ObjectNode> changedSheets = new LinkedHashMap<>();
             changedSheets.put(actor.getId(), sheet);
-            server().commitFeatureSheets(changedSheets, roll, true);
-            server().sendFeatureState(actor, sheet);
+            commits().commitFeatureSheets(changedSheets, roll, true);
+            commits().sendFeatureState(actor, sheet);
             return true;
         }
     }

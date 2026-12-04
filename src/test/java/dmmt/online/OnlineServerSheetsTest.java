@@ -209,12 +209,9 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         try {
             full.next("hello"); legacy.next("hello"); scopedDm.next("hello");
             // The feature state of a committed sheet action (v1's feature request is gone; a batch sends the same).
-            var sendFeatureState = OnlineSessionServer.class.getDeclaredMethod("sendFeatureState", Campaign.Actor.class, ObjectNode.class);
-            sendFeatureState.setAccessible(true);
-            sendFeatureState.invoke(server, actor, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
-            var inventoryChanged = OnlineSessionServer.class.getDeclaredMethod("inventoryChanged", Campaign.Actor.class, ObjectNode.class);
-            inventoryChanged.setAccessible(true);
-            inventoryChanged.invoke(server, actor, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
+            SheetCommits commits = server.session().commits;
+            commits.sendFeatureState(actor, (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
+            commits.inventoryChanged(actor, (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
             server.dmChat("sheet-performance-barrier", null);
             List<String> fullTypes = sheetMessagesBeforeBarrier(full);
             List<String> legacyTypes = sheetMessagesBeforeBarrier(legacy);

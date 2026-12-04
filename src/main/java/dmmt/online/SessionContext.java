@@ -35,6 +35,7 @@ final class SessionContext {
     final ChatService chat;
     final DiceService dice;
     final SheetStore sheets;
+    final SheetCommits commits;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -52,6 +53,7 @@ final class SessionContext {
         this.chat = new ChatService(this);
         this.dice = new DiceService(this);
         this.sheets = new SheetStore(this);
+        this.commits = new SheetCommits(this);
     }
 
     Campaign campaign() {

@@ -322,10 +322,10 @@ class DeathMovesTest {
         ObjectNode sheet = sheet();
         var spectral = source(sheet, "feat:Spectral Form", "spectral");
         assertEquals("Ada: Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space.",
-                OnlineSessionServer.spectralEndedLine(() -> java.util.List.of(spectral), "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(() -> { throw new java.io.IOException("items.json is not valid JSON"); }, "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(() -> { throw new IllegalStateException("broken"); }, "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(java.util.List::of, "Ada"));
+                SheetCommits.spectralEndedLine(() -> java.util.List.of(spectral), "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(() -> { throw new java.io.IOException("items.json is not valid JSON"); }, "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(() -> { throw new IllegalStateException("broken"); }, "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(java.util.List::of, "Ada"));
     }
 
     /** Task TX3c: the Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
