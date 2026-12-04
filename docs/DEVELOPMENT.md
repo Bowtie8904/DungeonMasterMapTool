@@ -116,8 +116,9 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 - Aim for files under about 800 lines and functions under about 80. When a change would grow a file past that, split
   the file as part of the change.
-- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el` for DOM,
-  `service/JsonMappers` for Jackson, `Tuning` for settings).
+- Add a new concept in one place. Before writing a helper, search for an existing one (`web/src/core/dom.ts` `el`, `button`
+  and `openDialog` for DOM, `web/src/core/util/` for JSON guards and number formatting, `automation-v2/step-tree.ts` for
+  walking automation steps, `service/JsonMappers` for Jackson, `Tuning` for settings).
 - Player-visible text lives in the catalog JSON (`texts.json`), not in code defaults.
 
 **Dependency rules are tested.**
@@ -129,5 +130,6 @@ These rules apply to all new and changed code. Existing code is brought in line 
 - Browser client: `web/src/architecture.test.ts` compares the import cycles and the `automation-v2 -> daggerheart` imports
   with `web/src/architecture-baseline.json`. The test fails on any difference, including an improvement; after an intended
   change, rewrite the baseline with `UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts` (in `web`) and commit it.
+  The same test fails when a production module imports from `web/src/test-support/`, which holds the test fixtures and helpers.
 
 ---

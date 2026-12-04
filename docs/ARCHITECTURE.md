@@ -5,7 +5,7 @@ This is a short reference to durable project structure and cross-cutting contrac
 ## Project structure
 
 - `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link.
-- `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host.
+- `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host. `web/src/core` holds the shared primitives (DOM helpers, JSON guards, text templates); `web/src/test-support` holds test fixtures and helpers, which production code never imports.
 - `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
 
