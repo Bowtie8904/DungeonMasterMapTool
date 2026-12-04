@@ -28,7 +28,7 @@ import { isPermanentEffect, removePermanentEffect } from './permanent-effect';
 import { openDemiplaneImport } from './demiplane-view';
 
 import { openCompanionMancer, openLevelUp, openMancer, openTransformation } from './mancer';
-import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredTraining, companionHopeTraining, markCompanionDamage, resolveBonded } from './companion';
+import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredOptionName, armoredTraining, companionHopeTraining, markCompanionDamage, resolveBonded } from './companion';
 import { inline, rich } from './rich';
 import { MAX_LEVEL, shortSubclass } from './rules';
 import { openTestingEditor } from './testing-view';
@@ -1647,7 +1647,8 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     dialog.append(el('h4', {}, 'Companion takes damage'),
       el('label', {}, 'Damage taken', amount), type,
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredName ?? 'Armored'}: mark one owner Armor Slot instead of Stress`)),
+      // Task TX3c: named by the companion declaration's armored option (trained or not), not by code.
+      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, `${armoredOptionName(c)}: mark one owner Armor Slot instead of Stress`)),
       error, el('div', { class: 'acts' }, cancel, apply));
     document.body.append(dialog);
     dialog.showModal();
