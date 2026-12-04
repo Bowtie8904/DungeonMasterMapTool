@@ -459,7 +459,7 @@ class RemoteEditorIntegrationTest {
             var f = clientFixture();
             try {
                 var tile = new javafx.scene.control.Spinner<Double>(0.1, 10, 1, 0.05);
-                f.host.app.controls.tileInchesSpinner = tile;
+                f.host.app.playerControls.tileInchesSpinner = tile;
                 ((AppSettings) f.client.preferences).putDouble("player.tileInches", 2);
                 f.client.remoteWorkspace.remoteReplicaFrameBoundary();
                 assertEquals(2, ((AppSettings) f.host.app.preferences).getDouble("player.tileInches", 0));

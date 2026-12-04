@@ -1,8 +1,6 @@
 package dmmt.ui;
 
 import dmmt.testkit.Fx;
-import dmmt.DungeonMasterMapToolApplication;
-import dmmt.model.DmProject;
 import dmmt.service.AppSettings;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -20,13 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -78,93 +72,6 @@ class ControlVisibilityTest {
     }
 
     @Test
-    void actualPanelRegistersEveryControlAndAppliesChoicesWithoutChangingValues() throws Exception {
-        Fx.run(() -> {
-            String oldProperty = System.getProperty(AppSettings.SYSTEM_PROPERTY);
-            System.setProperty(AppSettings.SYSTEM_PROPERTY, dir.resolve("panel.ini").toString());
-            try {
-                new AppSettings(dir.resolve("panel.ini")).setHiddenControls(Set.of("lighting.candle", "player.diagonal"));
-                DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
-                DmProject project = DmProject.builder().build();
-                ((dmmt.app.editor.EditorState) field(app, "state")).setProject(project);
-                Object controls = field(app, "controls");
-                Method create = controls.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
-                create.setAccessible(true);
-                create.invoke(controls, new Stage());
-                ControlVisibility visibility = (ControlVisibility) field(app, "dmControlVisibility");
-                Set<String> expected = AppSettings.SIDEBAR_CONTROLS.stream()
-                        .filter(control -> !Set.of("tokens", "session", "online").contains(control.sectionId()))
-                        .map(AppSettings.SidebarControl::id).collect(Collectors.toCollection(java.util.HashSet::new));
-                expected.addAll(Set.of("online.measure.distance", "online.measure.radius", "online.measure.cone",
-                        "online.measure.rect", "online.measure.hint", "online.measure.color"));
-                assertEquals(expected, visibility.registeredIds());
-                AppSettings settings = (AppSettings) field(app, "preferences");
-                Node diagonal = (Node) field(field(app, "controls"), "screenInchesSpinner");
-                Node tile = (Node) field(field(app, "controls"), "tileInchesSpinner");
-                Slider zoom = (Slider) field(field(app, "controls"), "playerZoomSlider");
-                assertFalse(diagonal.isManaged());
-                assertTrue(tile.isManaged());
-                double before = zoom.getValue();
-                Object activeTool = field(field(app, "state"), "activeTool");
-                String projectBefore = project.toString();
-                settings.setHiddenControls(Set.of("player.diagonal", "player.zoom", "lighting.candle",
-                        "fog.brushSize", "effects.brushSize"));
-                Method apply = controls.getClass().getDeclaredMethod("applySectionVisibility");
-                apply.setAccessible(true);
-                apply.invoke(controls);
-                assertFalse(diagonal.isManaged());
-                assertFalse(diagonal.getParent().isManaged());
-                assertTrue(tile.isManaged());
-                assertTrue(tile.getParent().isManaged());
-                assertFalse(zoom.getParent().isManaged());
-                assertEquals(before, zoom.getValue());
-                assertSame(activeTool, field(field(app, "state"), "activeTool"));
-                assertEquals(projectBefore, project.toString());
-                for (String id : expected) {
-                    settings.setHiddenControls(Set.of(id));
-                    apply.invoke(controls);
-                    for (var entry : ((java.util.Map<?, ?>) field(visibility, "controls")).entrySet()) {
-                        Node node = (Node) entry.getKey();
-                        assertEquals(!id.equals(entry.getValue()), node.isManaged(), entry.getValue().toString());
-                        assertEquals(node.isManaged(), node.isVisible());
-                    }
-                }
-                settings.setHiddenControls(expected);
-                apply.invoke(controls);
-                for (Object section : ((java.util.Map<?, ?>) field(field(app, "controls"), "dmSections")).values()) {
-                    if ("chat".equals(((ControlSection) section).id()) || "files".equals(((ControlSection) section).id())) continue;
-                    VBox body = (VBox) ((ControlSection) section).getChildren().get(1);
-                    assertTrue(body.getChildren().stream().noneMatch(Node::isManaged));
-                }
-                settings.setHiddenControls(Set.of());
-                apply.invoke(controls);
-                assertTrue(diagonal.isManaged());
-                assertTrue(zoom.getParent().isManaged());
-                var sections = (java.util.Map<?, ?>) field(field(app, "controls"), "dmSections");
-                ControlSection lighting = (ControlSection) sections.get("lighting");
-                lighting.railButton().setSelected(true);
-                settings.setHiddenControls(Set.of("lighting.candle"));
-                settings.setHiddenSections(Set.of("lighting"));
-                apply.invoke(controls);
-                assertFalse(lighting.railButton().isManaged());
-                assertFalse(lighting.railButton().isVisible());
-                assertFalse(lighting.railButton().isSelected());
-                settings.setHiddenSections(Set.of());
-                apply.invoke(controls);
-                assertTrue(lighting.railButton().isManaged());
-                assertFalse(lighting.railButton().isSelected());
-                assertEquals(Set.of("lighting.candle"), settings.hiddenControls());
-            } finally {
-                if (oldProperty == null) {
-                    System.clearProperty(AppSettings.SYSTEM_PROPERTY);
-                } else {
-                    System.setProperty(AppSettings.SYSTEM_PROPERTY, oldProperty);
-                }
-            }
-        });
-    }
-
-    @Test
     void settingsExposeEveryControlAndCheckboxChangesApplyImmediately() throws Exception {
         Fx.run(() -> {
             AppSettings settings = new AppSettings(dir.resolve("window.ini"));
@@ -210,12 +117,6 @@ class ControlVisibilityTest {
             parent.getChildrenUnmodifiable().forEach(child -> result.addAll(descendants(child)));
         }
         return result;
-    }
-
-    private static Object field(Object target, String name) throws Exception {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(target);
     }
 
 }

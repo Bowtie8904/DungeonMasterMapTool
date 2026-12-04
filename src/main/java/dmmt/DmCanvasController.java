@@ -230,17 +230,17 @@ final class DmCanvasController {
 
     /** Ctrl + wheel: steps the player zoom; over the player viewport the world point under the cursor stays put. */
     private void zoomPlayerView(ScrollEvent event) {
-        if (event.getDeltaY() == 0 || app.controls.playerZoomSlider == null) {
+        if (event.getDeltaY() == 0 || app.playerControls.playerZoomSlider == null) {
             return;
         }
         double delta = Math.log(Tuning.PLAYER_ZOOM_WHEEL_FACTOR.get()) / Math.log(2);
-        double oldStep = app.controls.playerZoomSlider.getValue();
+        double oldStep = app.playerControls.playerZoomSlider.getValue();
         CanvasMapRenderer.WorldRect box = app.playerViewport.getPlayerViewportRect();
         CanvasMapRenderer.WorldPoint cursor = app.renderer.screenToWorld(
                 event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(),
                 app.state.getProject().getViews().getDmCamera());
-        app.controls.playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
-        double ratio = Math.pow(2, oldStep - app.controls.playerZoomSlider.getValue());
+        app.playerControls.playerZoomSlider.setValue(oldStep + (event.getDeltaY() > 0 ? delta : -delta));
+        double ratio = Math.pow(2, oldStep - app.playerControls.playerZoomSlider.getValue());
         boolean inside = box != null && cursor.x() >= box.x() && cursor.x() <= box.x() + box.width()
                 && cursor.y() >= box.y() && cursor.y() <= box.y() + box.height();
         if (inside) {
