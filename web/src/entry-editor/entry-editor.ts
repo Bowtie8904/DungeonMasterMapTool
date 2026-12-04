@@ -8,7 +8,7 @@ import { isObject } from '../automation-v2/diagnostics';
 import { automationTab, behaviourCount } from './automation-tab';
 import { basicsTab, metaLine } from './basics-tab';
 import { entryChecks, hostChecks, stepChain, validateEntry, type Check } from './checks';
-import { CATEGORY_KIND, EDITOR_WORDS, words } from './editor-words';
+import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, words } from './editor-words';
 import {
   listCategories, listEntries, loadEntry, saveAsNew, saveEntry, type CategoryItem, type EditorHttp, type EntryItem,
 } from './host-api';
@@ -18,6 +18,7 @@ import { isKey } from '../chat';
 import { STEPS } from './descriptors';
 import { summarizeSteps, summaryNames } from './summary';
 import { TestBench } from './test-tab';
+import { LINK_POINTERS, linkChecks, linkOf, PAIRS, reconcileLink, type LinkReport } from './paired-links';
 
 type Tab = 'basics' | 'automation' | 'test' | 'json';
 
@@ -62,6 +63,8 @@ export class EntryEditor {
   private live: Array<() => void> = [];
   private checks: Check[] = [];
   private hostProblems: Check[] = [];
+  /** The entries a link dropdown offers, per category (paired-links.ts), read when an item or weapon opens. */
+  private links = new Map<string, EntryItem[]>();
   private saving = false;
   private readonly list = el('div', { class: 'ee-list-panel' });
   private readonly main = el('div', { class: 'ee-main' });
@@ -200,6 +203,22 @@ export class EntryEditor {
     this.runChecks();
     this.drawList();
     this.drawMain();
+    void this.loadLinks();
+  }
+
+  /** Reads the entries the opened entry can link to (its dropdown and its check), then draws them. */
+  private async loadLinks(): Promise<void> {
+    const model = this.model;
+    const side = model && PAIRS[model.category];
+    if (!side) return;
+    try {
+      this.links.set(side.other, await listEntries(this.http, side.other));
+    } catch {
+      this.links.delete(side.other);
+    }
+    if (this.model !== model) return;
+    this.runChecks();
+    this.drawMain();
   }
 
   private changed(change: ModelChange): void {
@@ -225,6 +244,12 @@ export class EntryEditor {
     const model = this.model;
     if (!model) { this.checks = []; return; }
     this.checks = entryChecks(model.category, model.entry, source => textNamesFor(model, source.replace(/\/automation$/, '')));
+    const side = PAIRS[model.category];
+    if (side) {
+      const label = BASICS_FIELDS[model.category]?.find(field => field.kind === 'link')?.label ?? side.field;
+      this.checks.push(...linkChecks(model, this.links.get(side.other), label,
+        () => this.applyLink(model.category, model.id, undefined, linkOf(model.original, side.field), '')));
+    }
   }
 
   private errors(): Check[] { return this.currentChecks.filter(check => check.severity === 'error'); }
@@ -279,7 +304,7 @@ export class EntryEditor {
     }
     const content = el('div', { class: 'ee-content', role: 'tabpanel' });
     switch (this.tab) {
-      case 'basics': content.append(basicsTab({ model, live: this.live })); break;
+      case 'basics': content.append(basicsTab({ model, live: this.live, links: category => this.links.get(category) })); break;
       case 'automation': content.append(automationTab({
         model, expert: this.expert, setExpert: on => this.setExpert(on), expanded: this.expanded, source: this.source,
         setSource: pointer => { this.source = pointer; this.drawMain(); }, live: this.live, refresh: () => this.drawMain(),
@@ -328,8 +353,9 @@ export class EntryEditor {
         const fix = check.fix;
         actions.append(button(fix.label, () => this.model?.set(fix.pointer, fix.value, true), { class: 'link' }));
       }
+      if (check.action) actions.append(button(check.action.label, check.action.run, { class: 'link' }));
       if (check.rule || check.step) actions.append(button(check.step ? EDITOR_WORDS.goToStep : EDITOR_WORDS.goTo, () => this.goTo(check), { class: 'link' }));
-      else if (check.pointer.startsWith('/name') || check.pointer === '') actions.append(button(EDITOR_WORDS.goTo, () => { this.tab = 'basics'; this.drawMain(); }, { class: 'link' }));
+      else if (check.pointer.startsWith('/name') || check.pointer === '' || LINK_POINTERS.has(check.pointer)) actions.append(button(EDITOR_WORDS.goTo, () => { this.tab = 'basics'; this.drawMain(); }, { class: 'link' }));
       item.append(actions);
       list.append(item);
     }
@@ -430,11 +456,14 @@ export class EntryEditor {
     this.updateHeader();
     this.status.textContent = EDITOR_WORDS.saving;
     const entry = model.toSave();
+    const side = PAIRS[model.category];
+    const before = side && linkOf(model.original, side.field), after = side && linkOf(entry, side.field);
     const result = await saveEntry(this.http, model.category, model.id, model.revision, entry);
     this.saving = false;
     // The GM may have opened another entry meanwhile: an answer about the previous one changes nothing on screen.
     if (this.model !== model) {
       if (result.status === 'saved') model.saved(entry, result.revision);
+      if (result.status === 'saved' && before !== after) await this.applyLink(model.category, model.id, before, after, EDITOR_WORDS.saved);
       return;
     }
     switch (result.status) {
@@ -442,6 +471,8 @@ export class EntryEditor {
         model.saved(entry, result.revision);
         this.status.textContent = EDITOR_WORDS.saved;
         void this.refreshList();
+        // The other side of a changed link follows only once this entry is saved.
+        if (before !== after) await this.applyLink(model.category, model.id, before, after, EDITOR_WORDS.saved);
         break;
       case 'conflict': {
         this.status.textContent = EDITOR_WORDS.conflictTitle;
@@ -461,6 +492,24 @@ export class EntryEditor {
         this.updateHeader();
         break;
     }
+  }
+
+  /**
+   * Writes the other entries of a changed link (paired-links.ts) and reports each in the status after `lead` ("Saved."). A write
+   * that fails leaves this entry saved; the status says so and offers "Try again", which finishes the rest.
+   */
+  private async applyLink(category: string, id: string, before: string | undefined, after: string | undefined, lead: string): Promise<void> {
+    this.status.replaceChildren([lead, LINK_WORDS.updating].filter(Boolean).join(' '));
+    const reports = await reconcileLink(this.http, category, id, before, after);
+    this.showLinkReports(lead, reports, () => this.applyLink(category, id, before, after, lead));
+    if (this.model?.category === category && this.model.id === id) await this.loadLinks();
+  }
+
+  private showLinkReports(lead: string, reports: readonly LinkReport[], retry: () => unknown): void {
+    const failed = reports.some(report => !report.ok);
+    const text = [lead, ...reports.map(report => report.text), ...failed ? [LINK_WORDS.failedHint] : []].filter(Boolean).join(' ');
+    this.status.replaceChildren(text);
+    if (failed) this.status.append(' ', button(LINK_WORDS.tryAgain, retry, { class: 'link' }));
   }
 
   private async refreshList(): Promise<void> {
@@ -513,18 +562,24 @@ export class EntryEditor {
     });
   }
 
-  private async createFrom(name: string, entry: Record<string, unknown>): Promise<string | undefined> {
+  private async createFrom(name: string, entry: Record<string, unknown>, note?: string): Promise<string | undefined> {
     const result = await saveAsNew(this.http, this.category, name, entry);
     const kind = CATEGORY_KIND[this.category] ?? this.category;
     if (result.status === 'conflict') return words(EDITOR_WORDS.nameTaken, { kind });
     if (result.status === 'invalid' || result.status === 'failed') return words(EDITOR_WORDS.failed, { message: result.message });
     // The changes now live in the new entry; the original stays as it was.
     if (this.model) this.dropChanges();
+    const category = this.category;
     await this.refreshList();
-    const opened = await this.openEntry(this.category, result.id, true);
+    const opened = await this.openEntry(category, result.id, true);
     // When the new entry cannot be opened, the load failure stays on screen (it was saved all the same).
-    this.status.textContent = opened ? words(EDITOR_WORDS.savedAs, { name })
-      : `${words(EDITOR_WORDS.savedAs, { name })} ${this.status.textContent ?? ''}`.trim();
+    const saved = [words(EDITOR_WORDS.savedAs, { name }), note].filter(Boolean).join(' ');
+    const lead = opened ? saved : `${saved} ${this.status.textContent ?? ''}`.trim();
+    this.status.textContent = lead;
+    // A link the GM picked for the copy: the linked entry now points back to it (and leaves the one it pointed at before).
+    const side = PAIRS[category];
+    const link = side && linkOf(entry, side.field);
+    if (link !== undefined) await this.applyLink(category, result.id, undefined, link, lead);
     return undefined;
   }
 
@@ -534,7 +589,16 @@ export class EntryEditor {
     if (!model || this.errors().length) return false;
     const kind = CATEGORY_KIND[model.category] ?? model.category;
     return this.askName(EDITOR_WORDS.saveAsTitle, words(EDITOR_WORDS.saveAsText, { kind, name: this.entryName() }), EDITOR_WORDS.saveAsNew.replace('…', ''),
-      '', name => this.createFrom(name, model.toSave()));
+      '', name => {
+        // A copied link stays with the original (a weapon goes with one item): the copy is saved without it. A link the GM
+        // picked before Save as new (different from the saved one) goes with the copy, as with Save.
+        const entry = model.toSave();
+        const side = PAIRS[model.category];
+        const link = side && linkOf(entry, side.field);
+        const copied = side !== undefined && link !== undefined && link === linkOf(model.original, side.field);
+        if (copied) delete entry[side.field];
+        return this.createFrom(name, entry, copied ? LINK_WORDS.copyNotLinked[model.category as 'items' | 'weapons'] : undefined);
+      });
   }
 
   /** + New entry: an entry with only a name, then opened for editing. */

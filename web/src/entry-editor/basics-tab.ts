@@ -4,13 +4,16 @@
 
 import { isObject } from '../automation-v2/diagnostics';
 import { markdownBlock } from '../compendium';
-import { BASICS_FIELDS, EDITOR_WORDS, META_WORDS, type BasicsField, words } from './editor-words';
+import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, type BasicsField, words } from './editor-words';
+import type { EntryItem } from './host-api';
 import { childPointer, type EntryModel } from './model';
 import { el, focusKey, row, select, button } from './ui';
 
 export interface BasicsEnv {
   model: EntryModel;
   live: Array<() => void>;
+  /** A category's entries for a link dropdown (undefined while not loaded; the dropdown then offers only the current link). */
+  links?: (category: string) => readonly EntryItem[] | undefined;
 }
 
 const pointerOf = (path: readonly string[]) => path.reduce((pointer, key) => childPointer(pointer, key), '');
@@ -29,10 +32,27 @@ function textInput(model: EntryModel, pointer: string, label: string, long: bool
   return input;
 }
 
-function basicsControl(model: EntryModel, field: BasicsField): HTMLElement {
+/**
+ * A link to an entry of another category by name ("None" and every entry; ids stay out of sight). Only picking writes, so an
+ * opened entry stays as it was; the other side is written after Save (paired-links.ts).
+ */
+function linkControl(model: EntryModel, field: BasicsField, pointer: string, entries: readonly EntryItem[] | undefined): HTMLElement {
+  const value = model.get(pointer);
+  const kind = CATEGORY_KIND[field.link ?? ''] ?? field.link ?? '';
+  const options = [{ value: '', label: LINK_WORDS.none },
+    ...[...entries ?? []].sort((a, b) => a.name.localeCompare(b.name)).map(item => ({ value: item.id, label: item.name }))];
+  if (typeof value === 'string' && !options.some(option => option.value === value))
+    options.push({ value, label: words(entries ? LINK_WORDS.missingOption : LINK_WORDS.loadingOption, { kind }) });
+  const control = focusKey(select(options, typeof value === 'string' ? value : '', field.label), pointer);
+  control.addEventListener('change', () => model.set(pointer, control.value || undefined));
+  return control;
+}
+
+function basicsControl(model: EntryModel, field: BasicsField, links?: BasicsEnv['links']): HTMLElement {
   const pointer = pointerOf(field.path);
   const value = model.get(pointer);
   switch (field.kind) {
+    case 'link': return linkControl(model, field, pointer, field.link ? links?.(field.link) : undefined);
     case 'number': {
       const input = focusKey(el('input', { type: 'number', class: 'ee-number', value: typeof value === 'number' ? String(value) : '' }), pointer);
       input.setAttribute('aria-label', field.label);
@@ -155,7 +175,7 @@ export function basicsTab(env: BasicsEnv): HTMLElement {
   const grid = el('div', { class: 'ee-basics-grid' });
   for (const field of fields) {
     // A category field the entry does not have and that is not about the whole category (a subclass's parent) is still offered.
-    grid.append(row(field.label, basicsControl(model, field), field.help));
+    grid.append(row(field.label, basicsControl(model, field, env.links), field.help));
   }
   if (fields.length) form.append(grid);
   if (typeof entry.text === 'string' || !Array.isArray(entry.features))

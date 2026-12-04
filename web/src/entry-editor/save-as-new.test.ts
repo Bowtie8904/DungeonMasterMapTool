@@ -45,6 +45,10 @@ describe('Save as new on a copy of a maintained entry', () => {
           created.set(id, saved);
           return { status: 200, body: { id, revision: 'new', file: `${category}/${id}.json` } };
         }
+        // Task CE7: an item or weapon also reads the other category's list (its "Linked" dropdown); a read, not a write.
+        const other = /^\/api\/compendium\/([\w-]+)$/.exec(url);
+        if (method === 'GET' && other)
+          return { status: 200, body: { entries: catalogFiles().filter(file => file.category === other[1]).map(file => file.entry) } };
         writes.push({ method, url, body: body as never });
         return { status: 404, body: { error: 'not used' } };
       };
