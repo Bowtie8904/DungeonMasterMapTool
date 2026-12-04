@@ -1,6 +1,7 @@
 package dmmt;
 
 import dmmt.api.DmControlApi;
+import dmmt.app.LocalApiRoutes;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
@@ -204,7 +205,6 @@ public class DungeonMasterMapToolApplication extends Application {
     final EditorState state = new EditorState();
     private LocalApiServer localApiServer;
     private DmControlApi controlApi;
-    private boolean apiActionRunning;
     private RemoteWorkspaceHost remoteWorkspaceHost;
     private RemoteWorkspaceReplica remoteWorkspaceReplica;
     private dmmt.remote.RemoteOperationLink remoteOperationLink;
@@ -261,8 +261,6 @@ public class DungeonMasterMapToolApplication extends Application {
     private boolean applyingRemoteWorkspace;
     private boolean remoteControlsPending;
     private RemoteViewStamp remoteViewStamp;
-    private volatile Path apiStateMapFile;
-    private volatile String apiStateMapId = "";
     private final Map<String, javafx.scene.Node> extraApiControls = new java.util.LinkedHashMap<>();
     private final Dd2vttImportService dd2vttImportService = new Dd2vttImportService();
     /** Created once {@link #mapLibrary} exists, see {@link #start}. */
@@ -760,6 +758,80 @@ public class DungeonMasterMapToolApplication extends Application {
         @Override
         public void updateWorkspaceLighting() {
             DungeonMasterMapToolApplication.this.updateWorkspaceLighting();
+        }
+    });
+
+    /** Package-private for tests. */
+    final LocalApiRoutes localApiRoutes = new LocalApiRoutes(state, new LocalApiRoutes.Host() {
+        @Override
+        public DmControlApi controlApi() {
+            return controlApi;
+        }
+
+        @Override
+        public MapLibraryService mapLibrary() {
+            return mapLibrary;
+        }
+
+        @Override
+        public String baseUrl() {
+            return localApiBaseUrl();
+        }
+
+        @Override
+        public boolean remoteReplica() {
+            return remoteWorkspaceReplica != null;
+        }
+
+        @Override
+        public boolean gestureInProgress() {
+            return canvasMouseDown || fogDragging;
+        }
+
+        @Override
+        public void finishNudge() {
+            DungeonMasterMapToolApplication.this.finishNudge();
+        }
+
+        @Override
+        public void markInput() {
+            lastInputNanos = System.nanoTime();
+        }
+
+        @Override
+        public void commitTextEdit() {
+            DungeonMasterMapToolApplication.this.commitTextEdit();
+        }
+
+        @Override
+        public boolean hasContent(DmProject project) {
+            return DungeonMasterMapToolApplication.this.hasContent(project);
+        }
+
+        @Override
+        public void switchToMap(Path file, String levelId) {
+            DungeonMasterMapToolApplication.this.switchToMap(file, levelId);
+        }
+
+        @Override
+        public Path openMapFile() {
+            return DungeonMasterMapToolApplication.this.openMapFile();
+        }
+
+        @Override
+        public boolean playerFrozen() {
+            return frozenPlayerProject != null;
+        }
+
+        @Override
+        public String mapDisplayName(Path file) {
+            return MapBrowser.displayName(file);
+        }
+
+        @Override
+        public void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label)
+                throws IOException {
+            DungeonMasterMapToolApplication.this.setCharacterLight(lightId, settings, label);
         }
     });
 
@@ -2155,7 +2227,7 @@ public class DungeonMasterMapToolApplication extends Application {
         if (localApiServer != null && localApiServer.port() == port) {
             return;
         }
-        LocalApiServer server = new LocalApiServer(port, this::handleLocalApi);
+        LocalApiServer server = new LocalApiServer(port, localApiRoutes::handle);
         try {
             server.start();
             LocalApiServer previous = localApiServer;
@@ -2199,264 +2271,6 @@ public class DungeonMasterMapToolApplication extends Application {
         }
         WorkScheduler.shutdownShared();
         LOG.info("Application stopped.");
-    }
-
-    private Object handleLocalApi(String path, Map<String, String> query) {
-        try {
-            if (path.equals("/api/controls")) {
-                requireApiParameters(query, Set.of("ids"));
-                if (query.containsKey("ids")) {
-                    List<String> ids = apiControlIds(query.get("ids"));
-                    return FxApiDispatcher.call(() -> controlApi.describe(ids));
-                }
-                return FxApiDispatcher.call(controlApi::describe);
-            }
-            if (path.startsWith("/api/controls/") && path.endsWith("/image")) {
-                requireApiParameters(query, Set.of("operation"));
-                String id = path.substring("/api/controls/".length(), path.length() - "/image".length())
-                        .replace('/', '.');
-                String operation = query.get("operation");
-                if (operation != null && !operation.equals("increment") && !operation.equals("decrement")) {
-                    throw new LocalApiServer.ApiException(400,
-                            "Key image operation must be 'increment' or 'decrement'.");
-                }
-                return new LocalApiServer.Binary("image/png",
-                        FxApiDispatcher.call(() -> controlApi.keyImage(id, operation)), 60);
-            }
-            if (path.startsWith("/api/controls/")) {
-                String id = path.substring("/api/controls/".length()).replace('/', '.');
-                return FxApiDispatcher.call(() -> {
-                    ensureApiCanAct();
-                    finishNudge();
-                    lastInputNanos = System.nanoTime();
-                    apiActionRunning = true;
-                    try {
-                        return controlApi.execute(id, query);
-                    } finally {
-                        apiActionRunning = false;
-                    }
-                });
-            }
-            if (path.equals("/api/character-lights")) {
-                requireApiParameters(query, Set.of());
-                return FxApiDispatcher.call(() -> state.getProject().getTokens().stream()
-                        .filter(token -> token.getActorId() != null && token.getCampaignId() != null
-                                && token.getEquipmentLight() != null)
-                        .map(this::characterLightApiState).toList());
-            }
-            if (path.startsWith("/api/character-lights/")) {
-                requireApiParameters(query, Set.of("rangeTiles", "color", "brightness", "enabled", "castsShadows",
-                        "revealMode", "flicker", "flickerSpeed", "reset"));
-                String tokenId = path.substring("/api/character-lights/".length());
-                return FxApiDispatcher.call(() -> characterLightApi(tokenId, query));
-            }
-            if (path.equals("/api/maps")) {
-                requireApiParameters(query, Set.of());
-                FxApiDispatcher.call(() -> {
-                    if (state.isIoBusy()) {
-                        throw new LocalApiServer.ApiException(409, "A map file operation is in progress.");
-                    }
-                    return null;
-                });
-                return mapLibrary.listApiMaps().stream().map(map -> Map.of(
-                        "id", map.id(), "name", map.name(), "multilevel", map.multilevel(),
-                        "url", localApiBaseUrl() + "/api/maps/" + map.id() + "/switch")).toList();
-            }
-            if (path.startsWith("/api/maps/") && path.endsWith("/switch")) {
-                requireApiParameters(query, Set.of("level"));
-                FxApiDispatcher.call(() -> {
-                    if (state.isIoBusy()) {
-                        throw new LocalApiServer.ApiException(409, "A map file operation is in progress.");
-                    }
-                    return null;
-                });
-                String id = path.substring("/api/maps/".length(), path.length() - "/switch".length());
-                try {
-                    if (!UUID.fromString(id).toString().equalsIgnoreCase(id)) {
-                        throw new IllegalArgumentException("UUID must use its canonical form.");
-                    }
-                } catch (IllegalArgumentException ex) {
-                    throw new LocalApiServer.ApiException(400, "Invalid map UUID.");
-                }
-                var map = mapLibrary.resolveApiMap(id).orElseThrow(
-                        () -> new LocalApiServer.ApiException(404, "Map ID is not in the library."));
-                String levelId = null;
-                if (query.containsKey("level")) {
-                    if (!map.multilevel()) {
-                        throw new LocalApiServer.ApiException(400, "Only multilevel maps accept a level index.");
-                    }
-                    int index;
-                    try {
-                        index = Integer.parseInt(query.get("level"));
-                    } catch (NumberFormatException ex) {
-                        throw new LocalApiServer.ApiException(400, "Level index must be an integer.");
-                    }
-                    MultiLevelManifest manifest = mapLibrary.multiLevels().loadManifest(map.path());
-                    if (index < 0 || index >= manifest.getLevels().size()) {
-                        throw new LocalApiServer.ApiException(400, "Level index is outside this map's range.");
-                    }
-                    levelId = manifest.getLevels().get(index).getId();
-                }
-                String desiredLevel = levelId;
-                return FxApiDispatcher.call(() -> {
-                    ensureApiCanAct();
-                    commitTextEdit();
-                    if (state.getProjectFile() == null && hasContent(state.getProject())) {
-                        throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
-                    }
-                    finishNudge();
-                    switchToMap(map.path(), desiredLevel);
-                    boolean alreadyOpen = openMapFile() != null
-                            && map.path().toAbsolutePath().normalize().equals(openMapFile().toAbsolutePath().normalize())
-                            && (desiredLevel == null || desiredLevel.equals(state.getCurrentLevelId()));
-                    if (!state.isIoBusy() && !alreadyOpen) {
-                        throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
-                    }
-                    return Map.of("accepted", true, "id", id, "message",
-                            "Map switch requested; loading and any errors are shown in the DM window.");
-                });
-            }
-            if (path.equals("/api/state")) {
-                requireApiParameters(query, Set.of());
-                AtomicReference<Path> openFile = new AtomicReference<>();
-                Map<String, Object> state = FxApiDispatcher.call(() -> {
-                    openFile.set(openMapFile());
-                    Map<String, Object> values = new LinkedHashMap<>();
-                    values.put("busy", this.state.isIoBusy());
-                    values.put("map", openMapFile() == null ? "" : MapBrowser.displayName(openMapFile()));
-                    values.put("level", this.state.getMultiLevelManifest() == null ? -1 : this.state.getMultiLevelManifest().indexOf(this.state.getCurrentLevelId()));
-                    values.put("frozen", frozenPlayerProject != null);
-                    return values;
-                });
-                // Resolved off the JavaFX thread and cached, so polling never scans the library per request.
-                state.put("id", apiMapId(openFile.get()));
-                return Map.copyOf(state);
-            }
-            throw new LocalApiServer.ApiException(404, "Unknown API endpoint.");
-        } catch (IOException ex) {
-            throw new LocalApiServer.ApiException(500, "Map library operation failed: " + ex.getMessage());
-        }
-    }
-
-    private Map<String, Object> characterLightApiState(DmProject.TokenInstance token) {
-        return Map.of("tokenId", token.getId(), "actorId", token.getActorId(), "campaignId", token.getCampaignId(),
-                "lightId", token.getEquipmentLight().getId(), "settings",
-                dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(), state.getProject().getMap().getGrid().getPixelsPerCell()));
-    }
-
-    private Object characterLightApi(String tokenId, Map<String, String> query) {
-        var token = findToken(tokenId);
-        if (token == null || token.getEquipmentLight() == null || token.getActorId() == null || token.getCampaignId() == null)
-            throw new LocalApiServer.ApiException(404, "Token has no equipped character light.");
-        if (query.isEmpty()) return characterLightApiState(token);
-        ensureApiCanAct(true);
-        var current = dmmt.online.Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                state.getProject().getMap().getGrid().getPixelsPerCell());
-        try {
-            dmmt.online.Campaign.ActorLightSettings next;
-            if (query.containsKey("reset")) {
-                if (query.size() != 1 || !"true".equals(query.get("reset")))
-                    throw new IllegalArgumentException("Use reset=true alone to restore the equipped weapon's light values.");
-                next = null;
-            } else {
-                next = new dmmt.online.Campaign.ActorLightSettings(
-                        characterLightApiNumber(query, "rangeTiles", current.rangeTiles()), query.getOrDefault("color", current.color()),
-                        characterLightApiNumber(query, "brightness", current.brightness()),
-                        characterLightApiBoolean(query, "enabled", current.enabled()),
-                        characterLightApiBoolean(query, "castsShadows", current.castsShadows()),
-                        DmProject.RevealMode.valueOf(query.getOrDefault("revealMode", current.revealMode().name())),
-                        characterLightApiNumber(query, "flicker", current.flicker()),
-                        characterLightApiNumber(query, "flickerSpeed", current.flickerSpeed()));
-            }
-            setCharacterLight(token.getEquipmentLight().getId(), next, next == null ? "Reset character light" : "Change character light");
-            return Map.of("accepted", true, "actorId", token.getActorId(), "campaignId", token.getCampaignId());
-        } catch (IllegalArgumentException ex) {
-            throw new LocalApiServer.ApiException(400, ex.getMessage());
-        } catch (IOException ex) {
-            throw new LocalApiServer.ApiException(500, "Could not save the character light: " + ex.getMessage());
-        }
-    }
-
-    private static double characterLightApiNumber(Map<String, String> query, String key, double current) {
-        if (!query.containsKey(key)) return current;
-        try {
-            return Double.parseDouble(query.get(key));
-        } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(key + " must be a number.");
-        }
-    }
-
-    private static boolean characterLightApiBoolean(Map<String, String> query, String key, boolean current) {
-        if (!query.containsKey(key)) return current;
-        if (!"true".equals(query.get(key)) && !"false".equals(query.get(key)))
-            throw new IllegalArgumentException(key + " must be true or false.");
-        return Boolean.parseBoolean(query.get(key));
-    }
-
-    private static void requireApiParameters(Map<String, String> query, Set<String> allowed) {
-        if (!allowed.containsAll(query.keySet())) {
-            throw new LocalApiServer.ApiException(400, "Unsupported query parameter.");
-        }
-    }
-
-    /**
-     * The library UUID of the open map for {@code /api/state} (3.36.1), cached per map file so that polling a
-     * map key does not rescan the library. Called on an API worker thread, never on the JavaFX thread.
-     */
-    private String apiMapId(Path file) {
-        if (file == null) {
-            apiStateMapFile = null;
-            apiStateMapId = "";
-            return "";
-        }
-        if (file.equals(apiStateMapFile)) {
-            return apiStateMapId;
-        }
-        String id;
-        try {
-            id = mapLibrary.findApiMap(file).map(MapLibraryService.ApiMap::id).orElse("");
-        } catch (IOException ex) {
-            return "";
-        }
-        apiStateMapFile = file;
-        apiStateMapId = id;
-        return id;
-    }
-
-    /** Parses the comma-separated {@code ids} filter of batched control discovery (3.36.1). */    private static List<String> apiControlIds(String value) {
-        List<String> ids = new ArrayList<>();
-        for (String part : value.split(",", -1)) {
-            String id = part.trim();
-            if (id.isEmpty()) {
-                throw new LocalApiServer.ApiException(400, "The ids parameter contains an empty control id.");
-            }
-            if (!ids.contains(id)) {
-                ids.add(id);
-            }
-        }
-        if (ids.isEmpty()) {
-            throw new LocalApiServer.ApiException(400, "The ids parameter must list at least one control id.");
-        }
-        if (ids.size() > 128) {
-            throw new LocalApiServer.ApiException(400, "At most 128 control ids can be requested at once.");
-        }
-        return List.copyOf(ids);
-    }
-
-    private void ensureApiCanAct() {
-        ensureApiCanAct(false);
-    }
-
-    private void ensureApiCanAct(boolean allowRemote) {
-        if ((!allowRemote && remoteWorkspaceReplica != null) || state.isIoBusy() || apiActionRunning || canvasMouseDown || fogDragging) {
-            throw new LocalApiServer.ApiException(409, "A DM operation is in progress.");
-        }
-        boolean modalDialog = javafx.stage.Window.getWindows().stream()
-                .anyMatch(window -> window instanceof Stage stage && stage.isShowing()
-                        && stage.getModality() != javafx.stage.Modality.NONE);
-        if (modalDialog) {
-            throw new LocalApiServer.ApiException(409, "Close the modal DM dialog before sending commands.");
-        }
     }
 
     private void openSettings() {
@@ -5422,7 +5236,7 @@ public class DungeonMasterMapToolApplication extends Application {
             status("That map is already open.");
             return;
         }
-        if (apiActionRunning) {
+        if (localApiRoutes.isActionRunning()) {
             commitTextEdit();
             if (state.getProjectFile() == null && hasContent(state.getProject())) {
                 throw new LocalApiServer.ApiException(409, "Save the new map before switching via the API.");
@@ -5439,7 +5253,7 @@ public class DungeonMasterMapToolApplication extends Application {
             return;
         }
         switchToMap(file);
-        if (apiActionRunning && !state.isIoBusy()) {
+        if (localApiRoutes.isActionRunning() && !state.isIoBusy()) {
             throw new LocalApiServer.ApiException(500, "Map switch could not be started; see the DM status bar.");
         }
     }
@@ -7166,7 +6980,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     private void reportOnlineMapFailure(String header, Throwable failure) {
         statusFailure(header + ": " + failure.getMessage(), failure);
-        if (!apiActionRunning && primaryStage != null && primaryStage.isShowing()) {
+        if (!localApiRoutes.isActionRunning() && primaryStage != null && primaryStage.isShowing()) {
             Dialogs.error(primaryStage, header, failure.getMessage());
         }
     }
@@ -7217,7 +7031,7 @@ public class DungeonMasterMapToolApplication extends Application {
                     : "Selected players moved to the current map and level.");
         } catch (IOException | RuntimeException ex) {
             reportOnlineMapFailure("Could not pull players", ex);
-            if (apiActionRunning) {
+            if (localApiRoutes.isActionRunning()) {
                 throw new LocalApiServer.ApiException(500, "Could not pull players: " + ex.getMessage());
             }
         }
@@ -7225,7 +7039,7 @@ public class DungeonMasterMapToolApplication extends Application {
 
     /** Menus only open for a click on a visible button; API commands and hidden controls act directly. */
     private boolean canShowOnlineMapMenu(Button button) {
-        return !apiActionRunning && button.isVisible() && button.getScene() != null
+        return !localApiRoutes.isActionRunning() && button.isVisible() && button.getScene() != null
                 && button.getScene().getWindow() != null && button.getScene().getWindow().isShowing();
     }
 

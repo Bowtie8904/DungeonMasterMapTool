@@ -116,7 +116,7 @@ class LocalApiRoutingTest {
         assertEquals(409, unsaved.status());
         assertTrue(unsaved.getMessage().contains("Save the new map"));
         assertNull(app.state.getProjectFile());
-        assertEquals(false, get(app, "apiActionRunning"));
+        assertEquals(false, app.localApiRoutes.isActionRunning());
         FxApiDispatcher.call(() -> {
             app.state.setIoBusy(true);
             return null;
@@ -245,18 +245,8 @@ class LocalApiRoutingTest {
         }
     }
 
-    private static Object request(DungeonMasterMapToolApplication app, String path, Map<String, String> query)
-            throws Exception {
-        Method method = app.getClass().getDeclaredMethod("handleLocalApi", String.class, Map.class);
-        method.setAccessible(true);
-        try {
-            return method.invoke(app, path, query);
-        } catch (InvocationTargetException ex) {
-            if (ex.getCause() instanceof Exception cause) {
-                throw cause;
-            }
-            throw ex;
-        }
+    private static Object request(DungeonMasterMapToolApplication app, String path, Map<String, String> query) {
+        return app.localApiRoutes.handle(path, query);
     }
 
             @Test

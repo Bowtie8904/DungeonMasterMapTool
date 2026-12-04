@@ -148,36 +148,35 @@ class MapBuildingToolsTest {
                 var hidden = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
                 assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
-                var listed = (java.util.List<?>) invoke(f.app, "handleLocalApi", "/api/character-lights", Map.of());
+                var listed = (java.util.List<?>) f.app.localApiRoutes.handle("/api/character-lights", Map.of());
                 assertEquals(2, listed.size());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
                         "color", "#A8C8FF", "brightness", "0.4", "castsShadows", "false", "revealMode", "NONE",
                         "flicker", "0", "flickerSpeed", "2"));
-                var state = (Map<?, ?>) invoke(f.app, "handleLocalApi", "/api/character-lights/second", Map.of());
+                var state = (Map<?, ?>) f.app.localApiRoutes.handle("/api/character-lights/second", Map.of());
                 assertEquals(new dmmt.online.Campaign.ActorLightSettings(9.5, "#A8C8FF", 0.4, false, false,
                         DmProject.RevealMode.NONE, 0, 2), state.get("settings"));
                 for (var invalid : java.util.List.of(Map.of("enabled", "0"), Map.of("rangeTiles", "NaN"),
                         Map.of("unknown", "1"), Map.of("reset", "true", "enabled", "true"))) {
-                    var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
-                            () -> invoke(f.app, "handleLocalApi", "/api/character-lights/first", invalid));
-                    assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
+                    assertThrows(dmmt.api.LocalApiServer.ApiException.class,
+                            () -> f.app.localApiRoutes.handle("/api/character-lights/first", invalid));
                 }
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 assertEquals(6 * cell, second.getEquipmentLight().getRange());
                 assertSame(manual, first.getLight());
                 f.project.getFog().setEnabled(true);
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 var fog = f.project.getFog().getMask();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 var playerFog = players.getFog().getMask();
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
                 fog.setRevealedEncoded("");
                 playerFog.setRevealedEncoded("");
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("color", "#A8C8FF"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("color", "#A8C8FF"));
                 assertTrue(fog.getRevealedEncoded().isEmpty(), "Color edits must not re-clear deliberately covered fog");
                 assertTrue(playerFog.getRevealedEncoded().isEmpty());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "NONE"));
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "NONE"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 assertFalse(fog.getRevealedEncoded().isEmpty(), "Re-enabling persistent reveal must invalidate every character light");
                 f.app.editorHistory.undo();
                 assertTrue(fog.getRevealedEncoded().isEmpty());
@@ -185,7 +184,7 @@ class MapBuildingToolsTest {
                 f.app.editorHistory.redo();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 controller.campaignEdited(campaign);
                 assertNull(controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
             } finally {

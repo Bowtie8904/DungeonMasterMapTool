@@ -245,7 +245,9 @@ class OnlineMapSwitchTest {
                 f.call("pullOnlinePlayers");
                 assertTrue(dismiss.get(5, TimeUnit.SECONDS).contains("Return to it and save it first"));
                 assertSame(f.initial, f.parkedProject());
-                f.set("apiActionRunning", true);
+                Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
+                running.setAccessible(true);
+                running.set(f.app.localApiRoutes, true);
                 InvocationTargetException failure = assertThrows(InvocationTargetException.class,
                         () -> f.call("pullOnlinePlayers"));
                 assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
