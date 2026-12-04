@@ -635,7 +635,27 @@ public class DungeonMasterMapToolApplication extends Application {
     final ImageLayerEditing imageLayers = new ImageLayerEditing(this);
     final OnlineMeasuring measuring = new OnlineMeasuring(this);
     final MapDropTarget mapDrops = new MapDropTarget(this);
-    final MapToolIndicators indicators = new MapToolIndicators(this);
+    final MapToolIndicators indicators = new MapToolIndicators(state, new MapToolIndicators.Host() {
+        @Override
+        public Canvas mapCanvas() {
+            return dmCanvas;
+        }
+
+        @Override
+        public boolean laserPointerActive() {
+            return canvas.laserToolActive;
+        }
+
+        @Override
+        public boolean pingArmed() {
+            return canvas.pingArmed;
+        }
+
+        @Override
+        public boolean measuring() {
+            return measuring.measureMode != null;
+        }
+    });
     final DmMapView mapView = new DmMapView(this);
     final RenderDiagnostics diagnostics = new RenderDiagnostics();
     final FrameLoop frameLoop = new FrameLoop(this);

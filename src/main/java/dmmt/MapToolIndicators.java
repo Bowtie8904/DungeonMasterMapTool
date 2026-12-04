@@ -1,7 +1,9 @@
 package dmmt;
 
 import dmmt.app.editor.EditorMath;
+import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
+import javafx.scene.canvas.Canvas;
 import javafx.animation.PauseTransition;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
@@ -24,7 +26,21 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
  * label next to the cursor, and size labels drawn on the overlay. Runs on the JavaFX application thread.
  */
 final class MapToolIndicators {
-    private final DungeonMasterMapToolApplication app;
+    /** The parts of the editor the indicators show. */
+    interface Host {
+        /** The DM map canvas, which the size label stays inside. */
+        Canvas mapCanvas();
+
+        boolean laserPointerActive();
+
+        boolean pingArmed();
+
+        /** True while an online measurement mode is active. */
+        boolean measuring();
+    }
+
+    private final EditorState state;
+    private final Host host;
     Label brushSizeLabel;
     final PauseTransition brushSizeLabelTimeout = new PauseTransition(Duration.millis(900));
     double brushLabelCursorX;
@@ -33,8 +49,9 @@ final class MapToolIndicators {
     FontIcon toolChipIcon;
     Label toolChipLabel;
 
-    MapToolIndicators(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    MapToolIndicators(EditorState state, Host host) {
+        this.state = state;
+        this.host = host;
     }
 
     Label createBrushSizeLabel() {
@@ -68,11 +85,11 @@ final class MapToolIndicators {
         if (brushSizeLabel == null || !brushSizeLabel.isVisible()) {
             return;
         }
-        double width = Math.min(brushSizeLabel.prefWidth(-1), app.dmCanvas.getWidth());
-        double height = Math.min(brushSizeLabel.prefHeight(width), app.dmCanvas.getHeight());
+        double width = Math.min(brushSizeLabel.prefWidth(-1), host.mapCanvas().getWidth());
+        double height = Math.min(brushSizeLabel.prefHeight(width), host.mapCanvas().getHeight());
         brushSizeLabel.resize(width, height);
-        brushSizeLabel.relocate(EditorMath.clamp(brushLabelCursorX + 16, 0, app.dmCanvas.getWidth() - width),
-                EditorMath.clamp(brushLabelCursorY + 20, 0, app.dmCanvas.getHeight() - height));
+        brushSizeLabel.relocate(EditorMath.clamp(brushLabelCursorX + 16, 0, host.mapCanvas().getWidth() - width),
+                EditorMath.clamp(brushLabelCursorY + 20, 0, host.mapCanvas().getHeight() - height));
     }
 
     void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
@@ -114,21 +131,21 @@ final class MapToolIndicators {
         if (toolChip == null) {
             return;
         }
-        if (app.canvas.laserToolActive) {
+        if (host.laserPointerActive()) {
             toolChipIcon.setIconCode(MaterialDesignL.LASER_POINTER);
             toolChipLabel.setText("Laser pointer");
             toolChip.setVisible(true);
-        } else if (app.canvas.pingArmed) {
+        } else if (host.pingArmed()) {
             toolChipIcon.setIconCode(MaterialDesignC.CROSSHAIRS_GPS);
             toolChipLabel.setText("Ping — click the map");
             toolChip.setVisible(true);
-        } else if (app.measuring.measureMode != null) {
+        } else if (host.measuring()) {
             toolChipIcon.setIconCode(MaterialDesignR.RULER);
             toolChipLabel.setText("Measure — drag on the map");
             toolChip.setVisible(true);
-        } else if (app.state.getActiveTool() != EditorTool.SELECT) {
-            toolChipIcon.setIconCode(app.state.getActiveTool().icon());
-            toolChipLabel.setText(app.state.getActiveTool().label());
+        } else if (state.getActiveTool() != EditorTool.SELECT) {
+            toolChipIcon.setIconCode(state.getActiveTool().icon());
+            toolChipLabel.setText(state.getActiveTool().label());
             toolChip.setVisible(true);
         } else {
             toolChip.setVisible(false);
