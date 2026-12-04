@@ -4,10 +4,11 @@
 // names or IDs. Runs stage their result and hand it to an injected commit callback; nothing here applies state.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
+import { formatText, type TextVars } from '../core/util/text-template';
 import { signed } from '../core/util/format';
 import { TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../daggerheart/engine';
-import { applyReportLines, formatText, notEnoughTrackText, periodText, pluralName, trackCountText, trackNoun, type TextVars } from '../daggerheart/texts';
+import { applyReportLines, notEnoughTrackText, periodText, pluralName, trackCountText, trackNoun } from '../daggerheart/texts';
 import { sharedJoin, sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';

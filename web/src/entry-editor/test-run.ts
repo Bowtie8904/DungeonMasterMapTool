@@ -44,7 +44,7 @@ import {
   type SourceView,
 } from '../automation-v2/surfaces';
 import { ruleText } from '../automation-v2/required-texts';
-import { formatText } from '../daggerheart/texts';
+import { formatText } from '../core/util/text-template';
 import { signed } from '../core/util/format';
 import type { Rule } from '../automation-v2/schema';
 import { isRollRewardRule } from '../automation-v2/validate';

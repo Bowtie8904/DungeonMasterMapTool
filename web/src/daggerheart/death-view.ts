@@ -3,7 +3,7 @@ import type { CharacterSheet } from './data';
 import { basicDeathOptions, canMakeDeathMove, recoverableHp, undyingTexts, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import type { RollMessage } from '../protocol';
 import { sharedText } from './text-catalog';
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 
 export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (move: DeathMove, extras?: DeathMoveExtras) => Promise<void>, load?: () => Promise<DeathOptions>, initial?: string): void {
   const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });

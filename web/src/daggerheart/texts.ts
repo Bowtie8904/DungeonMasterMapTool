@@ -1,4 +1,5 @@
 import { sharedPlural, sharedText } from './text-catalog';
+import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
 
 // Configurable automation texts. Catalog entries may carry an optional `texts` object; every field replaces only the
 // displayed wording at one site. Costs are never part of a template: the app keeps appending them itself.
@@ -33,25 +34,11 @@ export interface ActionTexts {
   combo?: string;
 }
 
-export type TextVars = Record<string, string | number | undefined>;
-
 export const TEXT_FIELDS: ReadonlyArray<keyof ActionTexts> =
   ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied', 'doubled', 'combo'];
 
 export const TEXT_PLACEHOLDERS: readonly string[] = ['actor', 'target', 'source', 'origin', 'label', 'amount', 'dice', 'result',
   'trait', 'traitValue', 'effect', 'item', 'qty', 'uses', 'usesMax', 'effects'];
-
-const TOKEN = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-
-/** Replaces `{name}` placeholders. `{{` and `}}` are literal braces; unknown or undefined placeholders stay literal. */
-export function formatText(template: string, vars: TextVars = {}): string {
-  return template.replace(TOKEN, (token, name?: string) => {
-    if (token === '{{') return '{';
-    if (token === '}}') return '}';
-    const value = Object.prototype.hasOwnProperty.call(vars, name!) ? vars[name!] : undefined;
-    return value === undefined ? token : String(value);
-  });
-}
 
 export function damageRollLabel(label: string): string {
   return /\bdamage\b/i.test(label) ? label : `${label} damage`;
@@ -107,13 +94,6 @@ export function noUsesLeftText(per: string | undefined): string {
 /** The name of a refresh period in counter texts ("long rest"; texts.json `period.<id>`). */
 export function periodText(per: string): string {
   return sharedText(`period.${per}`);
-}
-
-/** Names of all placeholders used by a template, in order of appearance. */
-export function templatePlaceholders(template: string): string[] {
-  const names: string[] = [];
-  for (const m of template.matchAll(TOKEN)) if (m[1]) names.push(m[1]);
-  return names;
 }
 
 /** Diagnostics for a texts object: unknown placeholders, wrong types and unknown fields. */

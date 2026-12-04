@@ -4,7 +4,7 @@
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
 
 import { randomId } from '../random-id';
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 import { sharedText } from './text-catalog';
 import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';

@@ -1,6 +1,7 @@
 // Automation engine for the dmmap-daggerheart data format (see docs/DAGGERHEART_DATA.md).
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
+import { formatText, type TextVars } from '../core/util/text-template';
 import { signed } from '../core/util/format';
 import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, tierOf } from './data';
 import { featureOrigin } from './feature-origin';
@@ -16,8 +17,8 @@ import { isAutomation, type Step as V2Step } from '../automation-v2/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { countText, damageRollLabel, formatText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
-import type { ActionTexts, TextVars } from './texts';
+import { countText, damageRollLabel, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import type { ActionTexts } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
 import type { Automation, Effect as V2Effect } from '../automation-v2/schema';
 

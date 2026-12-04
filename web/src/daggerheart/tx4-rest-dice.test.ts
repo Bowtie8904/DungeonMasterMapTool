@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
 import { reportedRestDice, resolveRest } from './rest';
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 
 const sheet = () => {
   const c = emptyCharacter('Mira');

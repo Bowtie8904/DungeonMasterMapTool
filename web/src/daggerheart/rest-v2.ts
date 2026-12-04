@@ -4,11 +4,12 @@
 // then saved like any v1 rest (or committed through the host's rest request). Contract: "Rest and downtime actions (RD1)" in
 // docs/AUTOMATION_V2_SCHEMA.md.
 
+import { formatText } from '../core/util/text-template';
 import type { CharacterSheet } from './data';
 import { randomId } from '../random-id';
 import { armorOverflowHope, syncEffectDependencies, type DiceRoll, type RestKind } from './engine';
 import { hpHealingFloor } from './death';
-import { formatText, applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
+import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText, trackNoun } from './texts';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { hasUnassignedV2Row, syncAutomationState, type SourceState } from './automation-state';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';

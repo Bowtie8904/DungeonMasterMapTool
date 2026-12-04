@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { installHostTexts, loadTextCatalog, retryTexts, sharedJoin, TextsLoadError, sharedPlural, sharedText, TEXT_KEYS, textCatalog, TextCatalog, textsFileProblems, TEXTS_ROUTE,
   type TextKeySpec } from './text-catalog';
-import type { TextVars } from './texts';
+import { type TextVars } from '../core/util/text-template';
 
 const resource = (name: string) => JSON.parse(readFileSync(new URL(`../../../src/test/resources/daggerheart/${name}`, import.meta.url), 'utf8'));
 const textsFile = () => JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/texts.json', import.meta.url), 'utf8'));

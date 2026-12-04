@@ -2,10 +2,11 @@
 // Executes statically validated rules against a staged copy of the workflow state. Nothing is written to
 // the caller's state: a completed run returns the staged state and an operation log for the owner to commit.
 
+import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
 import { randomId } from '../random-id';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
-import { formatText, pluralName, templatePlaceholders, trackNoun, type TextVars } from '../daggerheart/texts';
+import { pluralName, trackNoun } from '../daggerheart/texts';
 import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
   evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,

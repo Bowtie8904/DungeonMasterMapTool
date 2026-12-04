@@ -1,7 +1,7 @@
+import { formatText, templatePlaceholders } from '../core/util/text-template';
 import { describe, expect, it } from 'vitest';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
-import { applyReportLines, countText, damageRollLabel, formatText, noUsesLeftText, notEnoughTrackText, plural, pluralName, templatePlaceholders,
-  trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
+import { applyReportLines, countText, damageRollLabel, noUsesLeftText, notEnoughTrackText, plural, pluralName, trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
 

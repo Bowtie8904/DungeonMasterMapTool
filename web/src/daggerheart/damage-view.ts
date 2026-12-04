@@ -1,4 +1,4 @@
-import { formatText } from './texts';
+import { formatText } from '../core/util/text-template';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { el } from '../core/dom';
 import { confirmDialog } from '../dialogs';
