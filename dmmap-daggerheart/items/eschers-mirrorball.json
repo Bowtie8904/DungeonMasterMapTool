@@ -1,0 +1,44 @@
+{
+ "id": "eschers-mirrorball",
+ "image": "/item-icons/lorc/crystal-ball.svg",
+ "name": "Escher’s Mirrorball",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can command this fist-sized silver orb to capture an omnidirectional image of its surroundings on its surface. This image lasts until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

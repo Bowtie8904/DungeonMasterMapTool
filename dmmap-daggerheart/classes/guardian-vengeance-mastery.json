@@ -1,0 +1,82 @@
+{
+ "id": "guardian-vengeance-mastery",
+ "name": "Guardian: Vengeance",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "Play the Vengeance if you want to strike down enemies who harm you or your allies.",
+ "parent": "Guardian",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Nemesis",
+   "text": "**Spend 2 Hope** to *Prioritize* an adversary until your next rest. When you make an attack against your *Prioritized* adversary, you can swap the results of your Hope and Fear Dice. You can only *Prioritize* one adversary at a time.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Nemesis",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Prioritized",
+         "name": "Prioritized",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Nemesis: one prioritized adversary until your next rest. Use Swap Hope and Fear only on attacks against that adversary; using Nemesis again replaces the previous target."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Nemesis",
+       "chatButton": "Nemesis",
+       "roll": "Nemesis",
+       "reportTitle": "Vengeance - Nemesis"
+      }
+     },
+     {
+      "id": "trigger-swap",
+      "label": "Nemesis: swap Hope and Fear",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "dualityDice",
+        "operation": "swap"
+       }
+      ],
+      "description": "Only against your prioritized adversary.",
+      "texts": {
+       "chatButton": "Nemesis: swap Hope and Fear",
+       "reportTitle": "Vengeance - Nemesis: swap Hope and Fear"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Prioritized\")) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

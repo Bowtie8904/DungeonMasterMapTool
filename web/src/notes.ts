@@ -3,6 +3,7 @@ import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window
 import { el } from './login';
 import { openPopout } from './popout';
 import { folderSvg } from './handouts';
+import { isKey } from './keys';
 
 const noteIcon = 'M6 3h8l5 5v13H6Z M14 3v5h5 M9 13h7 M9 17h7';
 
@@ -90,7 +91,7 @@ class NoteEditor {
     this.reloadButton.addEventListener('click', () => { void this.reload(); });
     this.textarea.addEventListener('input', () => this.updateStatus());
     this.element.addEventListener('keydown', event => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if ((event.ctrlKey || event.metaKey) && isKey(event, 's')) {
         event.preventDefault(); void this.save();
       }
     });
@@ -250,7 +251,7 @@ export class NotesPanel {
     document.addEventListener('keydown', this.menuKey);
   }
 
-  private menuKey = (event: KeyboardEvent) => { if (event.key === 'Escape') this.dismissMenu(); };
+  private menuKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) this.dismissMenu(); };
 
   setSession(supported: boolean, campaign: string, player: string): void {
     const key = `dmmt.notes.size.${campaign}.${player}`;
@@ -306,9 +307,9 @@ export class NotesPanel {
         });
         row.addEventListener('dblclick', () => { if (!entry.folder) void this.edit(entry); });
         row.addEventListener('keydown', event => {
-          if (!entry.folder && event.key === 'Enter') { event.preventDefault(); void this.edit(entry); }
-          if (event.key === 'F2' && !entry.shared) { event.preventDefault(); void this.rename(entry); }
-          if (event.key === 'Delete' && !entry.shared) { event.preventDefault(); void this.delete(entry); }
+          if (!entry.folder && isKey(event, 'Enter')) { event.preventDefault(); void this.edit(entry); }
+          if (isKey(event, 'F2') && !entry.shared) { event.preventDefault(); void this.rename(entry); }
+          if (isKey(event, 'Delete') && !entry.shared) { event.preventDefault(); void this.delete(entry); }
         });
         row.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); this.context(event, entry); });
         list.append(el('li', {}, row, ...(entry.folder && !this.collapsed.has(entry.path) ? [branch(entry.path)] : [])));
@@ -318,7 +319,7 @@ export class NotesPanel {
     const group = this.entries.find(e => e.shared);
     const groupButton = noteRow('note-row note-group', 'Group Notes', noteSvg());
     groupButton.addEventListener('dblclick', () => { if (group) void this.edit(group); });
-    groupButton.addEventListener('keydown', e => { if (e.key === 'Enter' && group) void this.edit(group); });
+    groupButton.addEventListener('keydown', e => { if (isKey(e, 'Enter') && group) void this.edit(group); });
     groupButton.addEventListener('contextmenu', e => { e.preventDefault(); this.context(e, group); });
     const root = noteRow('note-row', 'My notes', folderSvg(), '\u25be');
     root.classList.toggle('selected', this.selected === 'private');

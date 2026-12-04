@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chooseBeastform } from './druid-view';
+import { liveCatalogText } from '../catalog-fixtures';
+import { chooseForm } from './druid-view';
 import type { CompendiumFile } from './compendium';
-import { emptyCharacter } from './data';
+import { emptyCharacter, tierOf } from './data';
+import { catalogFormSteps } from './druid';
 
 class Element {
   ariaLabel = '';
@@ -32,14 +33,14 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Beastform picker', () => {
   const setup = (level: number, evolution = false) => {
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+    // The picker of a v2 `transform` step (task M2c: v1's Beastform picker is retired) over the served Druid class's forms.
+    const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
     const c = emptyCharacter('Druid');
     c.level = level;
-    c.features = catalog.entries.find(e => e.id === 'druid')!.features!.map(f => ({ ...structuredClone(f), source: 'Class feature - Druid' }));
     const body = new Element('body');
     vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag) });
     const submit = vi.fn();
-    chooseBeastform(c, evolution, submit);
+    chooseForm({ forms: catalogFormSteps(catalog, 'beastform'), tier: tierOf(level), evolution, label: 'Beastform' }, submit);
     return { c, submit, dialog: body.children[0] as Element };
   };
   it('only offers eligible categories and cancellation does not spend anything', () => {

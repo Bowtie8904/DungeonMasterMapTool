@@ -1,0 +1,220 @@
+{
+ "id": "zone-of-protection",
+ "name": "Zone of Protection",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 6,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (16)**. Once per long rest on a success, choose a point within Far range and create a visible zone of protection there for all allies within Very Close range of that point. When you do, place a **d6** on this card with the 1 value facing up. When an ally in this zone takes damage, they reduce it by the die’s value. You then increase the die’s value by one. When the die’s value would exceed 6, this effect ends.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "protection",
+      "label": "Protection",
+      "initial": 0,
+      "pool": "protection",
+      "max": 6,
+      "reset": {
+       "per": "longRest",
+       "to": 0
+      },
+      "display": {
+       "expr": "(7 - resources[\"protection\"]) * min(resources[\"protection\"], 1)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-activate",
+    "label": "Zone of Protection: activate",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Zone of Protection",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "protection"
+      },
+      "operation": "set",
+      "amount": 6
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Zone of Protection source",
+       "name": "Zone of Protection source",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "while": {
+        "expr": "resources[\"protection\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "protection",
+            "pool": "protection",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Zone of Protection activated with Protection 1. Allies in the zone can join below."
+     }
+    ],
+    "presentation": {
+     "explicitReport": true
+    },
+    "invite": {
+     "rules": [
+      "trigger-activate-claim-join"
+     ],
+     "allowSourceOwner": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Zone of Protection: activate",
+     "reportTitle": "Zone of Protection: activate"
+    }
+   },
+   {
+    "id": "trigger-activate-claim-join",
+    "label": "Join Zone of Protection",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Zone of Protection",
+       "name": "Zone of Protection",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Zone of Protection source",
+       "text": "Reduce damage by the shared Protection value; each use increases it.",
+       "while": {
+        "expr": "resources[\"protection\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "protection",
+            "pool": "protection",
+            "access": "write",
+            "actor": "source",
+            "label": "Protection",
+            "display": {
+             "expr": "(7 - resources[\"protection\"]) * min(resources[\"protection\"], 1)"
+            }
+           }
+          ]
+         },
+         {
+          "id": "mitigation-protection",
+          "label": "Zone of Protection",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "resource": "protection"
+            },
+            "amount": 1
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "reduce",
+            "amount": {
+             "expr": "7 - resources[\"protection\"]"
+            }
+           },
+           {
+            "type": "report",
+            "text": "Zone of Protection: reduced damage by {amount}; increased the shared Protection value.",
+            "values": {
+             "amount": {
+              "expr": "6 - resources[\"protection\"]"
+             }
+            }
+           }
+          ],
+          "texts": {
+           "name": "Zone of Protection",
+           "option": "Zone of Protection"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Join Zone of Protection",
+     "reportTitle": "Join Zone of Protection"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 16
+  }
+ }
+}

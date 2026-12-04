@@ -1,0 +1,33 @@
+{
+ "id": "glider",
+ "image": "/item-icons/lorc/parachute.svg",
+ "name": "Glider",
+ "rarity": "Uncommon",
+ "text": "While falling, you can mark a Stress to deploy this small parachute and glide safely to the ground.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Deploy glider",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Deploy",
+     "chatButton": "Deploy glider",
+     "roll": "Deploy glider",
+     "reportTitle": "{source} - Deploy glider"
+    }
+   }
+  ]
+ }
+}

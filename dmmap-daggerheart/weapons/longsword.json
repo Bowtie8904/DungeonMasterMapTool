@@ -1,0 +1,36 @@
+{
+ "id": "longsword",
+ "image": "/item-icons/delapouite/two-handed-sword.svg",
+ "name": "Longsword",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true,
+ "_editorOriginal": {
+  "id": "longsword",
+  "image": "/item-icons/delapouite/ancient-sword.svg",
+  "name": "Longsword",
+  "tier": 1,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Agility",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 3,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  },
+  "starter": true
+ }
+}

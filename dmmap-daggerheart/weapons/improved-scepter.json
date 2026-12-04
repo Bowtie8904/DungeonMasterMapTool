@@ -1,0 +1,44 @@
+{
+ "id": "improved-scepter",
+ "image": "/item-icons/delapouite/winged-scepter.svg",
+ "name": "Improved Scepter",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Versatile",
+  "text": "This weapon can also be used with these statistics—Presence, Melee, d8+3."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "alternate-profile-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponProfile",
+      "label": "Versatile",
+      "trait": "Presence",
+      "range": "Melee",
+      "damage": {
+       "count": 1,
+       "sides": 8,
+       "bonus": 3
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

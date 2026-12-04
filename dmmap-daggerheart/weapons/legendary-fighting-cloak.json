@@ -1,0 +1,38 @@
+{
+ "id": "legendary-fighting-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Legendary Fighting Cloak",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Padded",
+  "text": "+5 to damage thresholds"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 5
+     }
+    ]
+   }
+  ]
+ }
+}

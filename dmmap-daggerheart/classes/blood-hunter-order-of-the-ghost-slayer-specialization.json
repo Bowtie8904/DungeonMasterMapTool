@@ -1,0 +1,98 @@
+{
+ "id": "blood-hunter-order-of-the-ghost-slayer-specialization",
+ "name": "Blood Hunter: Order of the Ghost Slayer",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Veilwalker",
+   "text": "You can briefly slip into the realm between the living and the dead. **Spend 2 Hope** to disappear and then reappear next to a creature or a corpse within Far range. You then have advantage on the next attack roll you make in this scene.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Veilwalker",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Veilwalker",
+         "name": "Veilwalker",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Advantage on your next attack in this scene.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-attack",
+            "label": "Veilwalker advantage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             },
+             {
+              "type": "removeEffect",
+              "key": "Veilwalker"
+             }
+            ],
+            "description": "Only your next attack in this scene.",
+            "texts": {
+             "option": "Advantage on your next attack",
+             "name": "Veilwalker",
+             "applied": "Veilwalker - Veilwalker advantage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "attack"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Veilwalker",
+       "chatButton": "Veilwalker",
+       "roll": "Veilwalker",
+       "reportTitle": "Order of the Ghost Slayer - Veilwalker"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

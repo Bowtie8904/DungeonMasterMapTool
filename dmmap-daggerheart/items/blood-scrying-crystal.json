@@ -1,0 +1,51 @@
+{
+ "id": "blood-scrying-crystal",
+ "image": "/item-icons/lorc/crystal-eye.svg",
+ "name": "Blood Scrying Crystal",
+ "rarity": "Legendary",
+ "text": "Once per session you may mark 2 Stress to see through the eyes of your target for a few seconds regardless of distance. This requires you to have a small quantity of the targets blood which will be consumed by the crystal.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.MitigationRules;
+import dmmt.online.automation.SourceAutomation;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.staticfiles.Location;
@@ -174,6 +176,8 @@ public final class OnlineSessionServer {
     private final AssetRegistry assets;
     private final Host host;
     private final LoginRateLimiter limiter;
+    /** Task TX2c: the hosting session's texts, read once when hosting starts (TextCatalog.current while it hosts, GET /api/texts). */
+    private volatile TextCatalog texts;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String dmCompendiumToken = java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID();
     private String sessionId = java.util.UUID.randomUUID().toString();
@@ -194,6 +198,8 @@ public final class OnlineSessionServer {
     }
 
     static final long LOGIN_RESERVATION_MILLIS = 30_000;
+    /** How long an unconnected login keeps its player reserved; tests shorten it instead of waiting the full time. */
+    volatile long loginReservationMillis = LOGIN_RESERVATION_MILLIS;
 
     /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
     private static final class MapChannel {
@@ -215,6 +221,8 @@ public final class OnlineSessionServer {
     private volatile boolean paused;
     private volatile String audioJson;
     private Javalin app;
+    /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
+    private final Object lifecycle = new Object();
     private final Map<String, MapChannel> channels = new java.util.LinkedHashMap<>();
     /** Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}. */
     private final Map<String, String> playerMapKeys = new java.util.HashMap<>();
@@ -283,6 +291,43 @@ public final class OnlineSessionServer {
                 && campaign.player(grant.ownerId()) != null ? grant : null;
     }
 
+    /**
+     * Task DC2: the DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
+     * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
+     * {@link #clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
+     */
+    private volatile String dmChatToken;
+    private record DmChatClient(WsContext ctx, String token) { }
+    private final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
+    static final int DM_CHAT_HISTORY = 200;
+
+    /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
+    public String dmChatUrl() {
+        String token = dmChatToken;
+        if (!isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the chat.");
+        return "http://127.0.0.1:" + port() + "/?dm-chat=1#" + token;
+    }
+
+    /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
+    boolean dmChatAuthorized(String address, String token) {
+        String expected = dmChatToken;
+        if (expected == null || token == null || address == null) return false;
+        if (!("127.0.0.1".equals(address) || "::1".equals(address) || "0:0:0:0:0:0:0:1".equals(address))) return false;
+        return java.security.MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean isDmChat(Context ctx) {
+        String authorization = ctx.header("Authorization");
+        return authorization != null && authorization.startsWith("Bearer ")
+                && dmChatAuthorized(ctx.req().getRemoteAddr(), authorization.substring(7));
+    }
+
+    private String newDmChatToken() {
+        byte[] bytes = new byte[32];
+        secureRandom.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
     static final long PING_INTERVAL_SECONDS = 3;
     private java.util.concurrent.ScheduledExecutorService pinger;
     private long pingCounter;
@@ -301,12 +346,28 @@ public final class OnlineSessionServer {
 
     // ---- lifecycle ----
 
-    public synchronized void start() {
+    public void start() {
+        synchronized (lifecycle) {
+            startLocked();
+        }
+    }
+
+    private synchronized void startLocked() {
         if (app != null) {
             return;
         }
+        // Task TX2a/TX2c: the shared texts file of the catalog folder must be valid before hosting starts; an invalid file is
+        // reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. A folder without one gets a
+        // copy of the shipped file (user decision 2026-12-04, logged). Without a catalog folder (none configured or created) hosting
+        // runs without catalogs and with the shipped texts. The texts are read once here: the host's phrases and GET /api/texts use
+        // this snapshot for the whole session, so the host and every page agree; edits count from the next hosting start.
+        TextCatalog snapshot = TextCatalog.forHosting(host.compendiumDirectory());
+        texts = snapshot;
+        TextCatalog.useHosting(snapshot);
         sessionId = java.util.UUID.randomUUID().toString();
         dmSheetGrants.clear();
+        dmChatClients.clear();
+        dmChatToken = newDmChatToken();
         sessionRolls.clear();
         Javalin javalin = Javalin.create(cfg -> {
             cfg.showJavalinBanner = false;
@@ -324,7 +385,8 @@ public final class OnlineSessionServer {
                                              jakarta.servlet.FilterChain chain) throws IOException, jakarta.servlet.ServletException {
                             jakarta.servlet.http.HttpServletRequest request = (jakarta.servlet.http.HttpServletRequest) req;
                             if (playerOf(cookieValue(request.getHeader("Cookie"))) == null
-                                    && dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null) {
+                                    && dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null
+                                    && !dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"))) {
                                 ((jakarta.servlet.http.HttpServletResponse) res).sendError(401, "Login required");
                                 return;
                             }
@@ -347,6 +409,7 @@ public final class OnlineSessionServer {
         javalin.get("/api/death-move/{id}", ctx -> withSheetOperation(ctx, this::handleDeathOptions));
         javalin.post("/api/death-recovery", ctx -> withSheetOperation(ctx, this::handleDeathRecovery));
         javalin.post("/api/roll-reward", ctx -> withSheetOperation(ctx, this::handleRollReward));
+        javalin.post("/api/automation/batch", ctx -> withSheetOperation(ctx, this::handleAutomationBatch));
         javalin.post("/api/damage-taken", ctx -> withSheetOperation(ctx, this::handleDamageTaken));
         javalin.get("/api/notes", ctx -> handleNotes(ctx, "list"));
         javalin.get("/api/notes/content", ctx -> handleNotes(ctx, "read"));
@@ -356,11 +419,15 @@ public final class OnlineSessionServer {
         javalin.post("/api/chat-cards", ctx -> withSheetOperation(ctx, this::handleShareCard));
         javalin.get("/api/chat-cards/{id}", ctx -> withSheetOperation(ctx, this::handleCardStock));
         javalin.post("/api/chat-cards/{id}/grab", ctx -> withSheetOperation(ctx, this::handleGrabCard));
+        javalin.get("/api/texts", this::handleTexts);
         javalin.get("/api/compendium", this::handleCompendiumIndex);
         javalin.get("/api/compendium/{category}", this::handleCompendiumCategory);
         javalin.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
-        javalin.get("/api/dm/catalog/{category}", ctx -> handleCatalogEditor(ctx, false));
-        javalin.put("/api/dm/catalog/{category}", ctx -> handleCatalogEditor(ctx, true));
+        javalin.get("/api/dm/catalog/{category}", this::handleCatalogCopy);
+        javalin.post("/api/dm/catalog/{category}/convert", this::handleCatalogCopyConversion);
+        javalin.post("/api/dm/catalog/{category}/entries", ctx -> handleCatalogEntry(ctx, "create"));
+        javalin.get("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "read"));
+        javalin.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
         javalin.post("/api/dm/compendium/add", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
         javalin.post("/api/dm/compendium/link", ctx -> withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
         javalin.put("/api/actors/{id}/artwork", this::handleArtwork);
@@ -408,6 +475,8 @@ public final class OnlineSessionServer {
             client.pingSentNanos = System.nanoTime();
             sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
         }
+        // Keeps the DM chat page's socket from idling out; it needs no answer.
+        sendToDmChat("{\"type\":\"ping\",\"id\":0}");
     }
 
     private synchronized void onPong(Client client, long id) {
@@ -418,46 +487,82 @@ public final class OnlineSessionServer {
         }
     }
 
-    public synchronized void stop() {
-        if (app == null) {
-            return;
-        }
-        if (pinger != null) {
-            pinger.shutdownNow();
-            pinger = null;
-        }
-        broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
-        for (Client client : new ArrayList<>(clients.values())) {
-            try {
-                closeAfterFlush(client.ctx, 1001, "Session ended");
-            } catch (RuntimeException ignored) {
-                // already closed
+    /**
+     * Stops the listener. The server's monitor is released while the send threads drain and while Jetty stops: Jetty's
+     * worker threads run {@link #onDisconnect} (synchronized) as the sockets close, and the thread pool's stop joins those
+     * workers, so holding the monitor across {@code app.stop()} made every stop with open sockets wait out the pool's
+     * stop timeout. {@link #lifecycle} keeps {@link #start()} and {@code stop()} from interleaving.
+     */
+    public void stop() {
+        synchronized (lifecycle) {
+            Javalin stopping;
+            java.util.concurrent.ExecutorService sender;
+            synchronized (this) {
+                if (app == null) {
+                    return;
+                }
+                stopping = app;
+                if (pinger != null) {
+                    pinger.shutdownNow();
+                    pinger = null;
+                }
+                broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                for (Client client : new ArrayList<>(clients.values())) {
+                    try {
+                        closeAfterFlush(client.ctx, 1001, "Session ended");
+                    } catch (RuntimeException ignored) {
+                        // already closed
+                    }
+                }
+                clients.clear();
+                dmChatToken = null;
+                for (DmChatClient chat : new ArrayList<>(dmChatClients.values())) {
+                    try {
+                        sendTo(chat.ctx(), "{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
+                        closeAfterFlush(chat.ctx(), 1001, "Session ended");
+                    } catch (RuntimeException ignored) {
+                        // already closed
+                    }
+                }
+                dmChatClients.clear();
+                if (texts != null) TextCatalog.releaseHosting(texts);
+                sender = sendExecutor;
+                sendExecutor = null;
+                if (sender != null) sender.shutdown();
+            }
+            if (sender != null) {
+                try {
+                    // Lets the session-ended notice and close frames reach the browsers before the listener stops.
+                    sender.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            synchronized (this) {
+                outboxes.clear();
+                dmSheetGrants.clear();
+                sessions.clear();
+                loginClaims.clear();
+                sessionRolls.clear();
+            }
+            stopping.stop();
+            synchronized (this) {
+                app = null;
+                clients.clear();
+                dmChatClients.clear();
+                dmChatToken = null;
+                outboxes.clear();
+                dmSheetGrants.clear();
+                sessions.clear();
+                loginClaims.clear();
+                sessionRolls.clear();
+                channels.clear();
+                playerMapKeys.clear();
+                defaultMapKey = null;
+                dmMapKey = null;
+                host.measurementsChanged();
             }
         }
-        clients.clear();
-        java.util.concurrent.ExecutorService sender = sendExecutor;
-        sendExecutor = null;
-        if (sender != null) {
-            sender.shutdown();
-            try {
-                // Lets the session-ended notice and close frames reach the browsers before the listener stops.
-                sender.awaitTermination(1, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        outboxes.clear();
-        dmSheetGrants.clear();
-        sessions.clear();
-        loginClaims.clear();
-        sessionRolls.clear();
-        app.stop();
-        app = null;
-        channels.clear();
-        playerMapKeys.clear();
-        defaultMapKey = null;
-        dmMapKey = null;
-        host.measurementsChanged();
     }
 
     public boolean isRunning() {
@@ -498,33 +603,123 @@ public final class OnlineSessionServer {
         json(ctx, 200, actors);
     }
 
-    private synchronized void handleCatalogEditor(Context ctx, boolean save) {
+    /** "Customize copy" support: reads a copyable catalog (the combined envelope and its revision). Copies are saved as new entries. */
+    private synchronized void handleCatalogCopy(Context ctx) {
         if (!requireDmCompendium(ctx)) return;
         ctx.header("Cache-Control", "no-store");
+        String category = ctx.pathParam("category");
         try {
-            CatalogEditor.Document document;
-            if (save) {
-                if (ctx.bodyAsBytes().length > CatalogEditor.MAX_BYTES) {
-                    json(ctx, 413, errorBody("Catalog edit is too large."));
-                    return;
-                }
-                JsonNode request = MAPPER.readTree(ctx.body());
-                if (request == null || !(request.get("entry") instanceof ObjectNode entry)
-                        || !request.path("revision").isTextual() || !request.path("existingId").isTextual())
-                    throw new CatalogEditor.Rejected(400, "Specify an entry, file revision and existing ID (empty for a new entry).");
-                document = CatalogEditor.save(host.compendiumDirectory(), ctx.pathParam("category"),
-                        request.path("revision").asText(), request.path("existingId").asText(), entry);
-                broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
-            } else document = CatalogEditor.read(host.compendiumDirectory(), ctx.pathParam("category"));
+            CatalogFiles.Document document = CatalogFiles.readCopyable(host.compendiumDirectory(), category);
             ObjectNode response = MAPPER.createObjectNode().put("revision", document.revision());
-            response.set("file", CatalogEditor.editable(document.file()));
+            response.set("file", document.file());
             json(ctx, 200, response);
-        } catch (CatalogEditor.Rejected e) {
+        } catch (CatalogFiles.Rejected e) {
             json(ctx, e.status(), errorBody(e.getMessage()));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            json(ctx, 400, errorBody("Invalid catalog JSON. Correct the file or request before retrying."));
         } catch (IOException e) {
-            json(ctx, 500, errorBody("Could not read or atomically save the catalog JSON file. Check file permissions; your draft is retained."));
+            json(ctx, 500, errorBody("Could not read the " + category + " catalog."));
+        }
+    }
+
+    /**
+     * Task CE3: the hosting DM's entry saves (any category). {@code read}: {@code GET .../entries/{id}} returns
+     * {@code {id, file, revision, entry}}, the revision being the sha256 of the entry file. {@code overwrite}:
+     * {@code PUT .../entries/{id}} with {@code {revision, entry}} replaces the entry in its file (same id; 409 when the file
+     * changed since that revision; 400 with {@code diagnostics} when the validator rejects it) after backing the old file up.
+     * {@code create}: {@code POST .../entries} with {@code {name, entry}} saves a separate entry under a required, unique name
+     * with an id derived from it. Writes answer {@code {id, file, revision, backup?}}, drop the cached category and broadcast
+     * {@code catalogChanged}, so every compendium reloads and open sheets request current rules (linked rows follow).
+     */
+    private synchronized void handleCatalogEntry(Context ctx, String action) {
+        if (!requireDmCompendium(ctx)) return;
+        ctx.header("Cache-Control", "no-store");
+        String category = ctx.pathParam("category");
+        java.nio.file.Path directory = host.compendiumDirectory();
+        try {
+            if ("read".equals(action)) {
+                CatalogFiles.Entry entry = CatalogFiles.readEntry(directory, category, ctx.pathParam("id"));
+                ObjectNode response = MAPPER.createObjectNode().put("id", ctx.pathParam("id")).put("file", entry.file())
+                        .put("revision", entry.revision());
+                response.set("entry", entry.entry());
+                json(ctx, 200, response);
+                return;
+            }
+            if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
+                json(ctx, 413, errorBody("The entry is too large."));
+                return;
+            }
+            JsonNode request;
+            try {
+                request = MAPPER.readTree(ctx.body());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new CatalogFiles.Rejected(400, "Invalid entry request JSON.");
+            }
+            if (request == null || !(request.get("entry") instanceof ObjectNode entry))
+                throw new CatalogFiles.Rejected(400, "Specify the entry to save.");
+            CatalogFiles.Saved saved;
+            try {
+                if ("overwrite".equals(action)) {
+                    if (!request.path("revision").isTextual())
+                        throw new CatalogFiles.Rejected(400, "Specify the revision of the entry file the changes started from.");
+                    saved = CatalogFiles.overwriteEntry(directory, category, ctx.pathParam("id"), request.path("revision").asText(), entry);
+                } else {
+                    if (!request.path("name").isTextual()) throw new CatalogFiles.Rejected(400, "Enter a name for the new entry.");
+                    saved = CatalogFiles.createEntry(directory, category, request.path("name").asText(), entry);
+                }
+            } finally {
+                hostCatalog.invalidate(directory, category);
+            }
+            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+            ObjectNode response = MAPPER.createObjectNode().put("id", saved.id()).put("file", saved.file()).put("revision", saved.revision());
+            if (saved.backup() != null) response.put("backup", saved.backup());
+            json(ctx, 200, response);
+        } catch (CatalogFiles.Rejected e) {
+            ObjectNode body = errorBody(e.getMessage());
+            if (e.diagnostics() != null) body.set("diagnostics", e.diagnostics());
+            json(ctx, e.status(), body);
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not read or atomically update the " + category
+                    + " catalog. Check that the Daggerheart data folder is writable."));
+        }
+    }
+
+    /**
+     * Task Q2: the DM compendium's one-time automation v2 conversion of customized copies (CatalogFiles.convertCopies). Hosting
+     * DM only, like Customize copy; every client then reloads the compendium, so both runtimes read the converted copies.
+     */
+    private synchronized void handleCatalogCopyConversion(Context ctx) {
+        if (!requireDmCompendium(ctx)) return;
+        ctx.header("Cache-Control", "no-store");
+        String category = ctx.pathParam("category");
+        try {
+            if (ctx.bodyAsBytes().length > CatalogFiles.MAX_BYTES) {
+                json(ctx, 413, errorBody("The conversion request is too large."));
+                return;
+            }
+            JsonNode request;
+            try {
+                request = MAPPER.readTree(ctx.body());
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new CatalogFiles.Rejected(400, "Invalid conversion request JSON.");
+            }
+            if (request == null || !request.path("revision").isTextual() || !request.path("conversions").isArray())
+                throw new CatalogFiles.Rejected(400, "Specify the conversions and the catalog file revision.");
+            CatalogFiles.CopyConversion result;
+            try {
+                result = CatalogFiles.convertCopies(host.compendiumDirectory(), category,
+                        request.path("revision").asText(), request.path("conversions"));
+            } finally {
+                hostCatalog.invalidate(host.compendiumDirectory(), category);
+            }
+            broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+            ObjectNode response = MAPPER.createObjectNode().put("revision", result.document().revision());
+            result.converted().forEach(response.putArray("converted")::add);
+            result.refused().forEach(response.putArray("refused")::add);
+            json(ctx, 200, response);
+        } catch (CatalogFiles.Rejected e) {
+            json(ctx, e.status(), errorBody(e.getMessage()));
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not read or atomically update the " + category
+                    + " catalog. Check that the Daggerheart data folder is writable."));
         }
     }
 
@@ -532,13 +727,63 @@ public final class OnlineSessionServer {
         refreshCatalogSheet(sheet, null);
     }
 
-    private void refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
+    /**
+     * Task R2 (P4 carried item 2): the catalog copy is the source of truth for every source the catalog indexes, so the
+     * sheet-scope reads (stat totals, save checks) and the action-scope reads ({@link #sourceAutomation}) of one source never
+     * see different versions. {@code CatalogSheets} already refreshes linked rows; a row it does not refresh (no catalog link,
+     * a renamed or hand-added row) whose stored copy differs from the catalog copy while either of them is v2 takes the
+     * catalog copy. Two differing v1 copies are left as they are (pre-R2 behaviour: v1 totals do not change), custom
+     * inventory rows keep their own automation, and a linked row keeps an override CatalogSheets kept on a version switch
+     * (task G3g's explicit token-light overrides): its totals then read that override while actions read the catalog copy.
+     */
+    /** {@code snapshot}: the hydration's one catalog snapshot (outside a sheet operation each catalogs() call reads every file). */
+    private static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
+        preferCatalogCopies(sheet, (key, name) -> {
+            try {
+                return snapshot.automation(key, name, null);
+            } catch (IOException e) {
+                throw new IllegalArgumentException(catalogError(e));
+            }
+        });
+    }
+
+    /** {@link #preferCatalogCopies(ObjectNode)} with the catalog lookup ({@code (usage key, name) -> copy or null}) supplied. */
+    static void preferCatalogCopies(ObjectNode sheet, java.util.function.BiFunction<String, String, JsonNode> catalogCopy) {
+        for (String[] row : new String[][] {{"features", "feat"}, {"heritage", "feat"}, {"loadout", "card"}, {"vault", "card"},
+                {"activeWeapons", "weapon"}, {"carriedWeapons", "weapon"}, {"activeArmor", "armor"}, {"carriedArmor", "armor"},
+                {"inventory", "item"}}) {
+            JsonNode values = sheet.path(row[0]);
+            for (JsonNode entry : values.isArray() ? values : values.isObject() ? List.of(values) : List.<JsonNode>of()) {
+                // Rows CatalogSheets links to a catalog entry follow its rules (an override is kept whole on a version switch).
+                // Task Z1: a linked grant's item is named after the card that created it, never a copy of it.
+                if (!(entry instanceof ObjectNode object) || object.path("custom").asBoolean() || object.has("generated")
+                        || object.has("catalog") || object.has(LinkedGrants.ITEM)) continue;
+                String name = object.path("name").asText("");
+                JsonNode catalog = catalogCopy.apply(row[1] + ":" + name, name);
+                if (catalog == null || !catalog.isObject()) continue;
+                JsonNode stored = object.get("automation");
+                boolean v2 = SourceAutomation.of(catalog).isV2() || SourceAutomation.of(stored).isV2();
+                if (v2 && (stored == null || !dmmt.online.automation.Js.deepEqual(stored, catalog)))
+                    object.set("automation", catalog.deepCopy());
+            }
+        }
+    }
+
+    /** Refreshes the sheet's catalog rows; returns the learned features it lost because the GM removed them from their entry. */
+    private List<RemovedFeatures.Removed> refreshCatalogSheet(ObjectNode sheet, JsonNode previous) throws IOException {
+        // Task Q2: saved v1 DM effects that convert become their v2 instances in every hydrated copy and in every saved sheet
+        // (a compact save patches the raw stored sheet), so the host, the browser (which loads the hydrated sheet) and the DM
+        // effect protection always see the same instance. Deterministic and cached; the stored file converges on its next save.
+        DmCustomEffects.migrateStored(sheet);
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || !java.nio.file.Files.isDirectory(directory)) {
-            SheetReferences.resolve(sheet, List.of());
-            return;
+            return SheetReferences.resolve(sheet, List.of());
         }
-        catalogs().refresh(sheet, previous);
+        HostCatalog.Snapshot snapshot = catalogs();
+        List<RemovedFeatures.Removed> removed = snapshot.refresh(sheet, previous);
+        preferCatalogCopies(sheet, snapshot);
+        // Task TX3c: an effect applied before its definition declared its party grant takes it from the catalog copy.
+        PartyGrants.migrateStored(sheet, snapshot::automation);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
                 if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
@@ -547,19 +792,53 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
                 if (definition == null) { CopycatCards.clear(sheet, card); continue; }
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // The copied card's Banish difficulty is card data (v1 field; a v2 card migrates it into its saved state,
+                // task N2): it is kept whatever the automation version, never dropped.
                 if (borrowed.path("card").has("banishDifficulty"))
                     canonical.set("banishDifficulty", borrowed.path("card").get("banishDifficulty"));
                 borrowed.set("card", canonical);
             }
+        assignMissingInstanceIds(sheet);
+        return removed;
+    }
+
+    /** Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row). */
+    private final Set<String> reportedRemovals = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /**
+     * A character lost learned features the GM removed from their catalog entries: logged once, and the player who owns the
+     * character (and the GM) get a whisper in chat saying so, once per host run.
+     */
+    private void reportRemovedFeatures(String actorId, List<RemovedFeatures.Removed> removed) {
+        Campaign c = campaign;
+        Campaign.Actor actor = c == null ? null : c.actor(actorId);
+        for (RemovedFeatures.Removed feature : removed) {
+            if (!reportedRemovals.add(actorId + "/" + feature.key())) continue;
+            LOG.info("Character " + actorId + " lost the feature \"" + feature.feature() + "\" of " + feature.category() + "/"
+                    + feature.entryId() + ": the catalog entry no longer has it.");
+            if (actor == null || actor.getOwnerId() == null || c.player(actor.getOwnerId()) == null) continue;
+            String text = TextCatalog.sharedText("notice.featureRemoved", Map.of("character", actor.getName(),
+                    "feature", feature.feature(), "entry", feature.entryName()));
+            deliver(chatMessage("dm", "DM", actor.getOwnerId(), clip(text)), actor.getOwnerId());
+        }
+    }
+
+    /**
+     * Task R3: a character saved before its rows had instance IDs now holds v2 catalog copies (including a Copycat card's
+     * borrowed card, swapped in above); host folds skip a v2 source without one. Assign them exactly as the browser will
+     * (deterministic), so host stat reads work at once.
+     */
+    static void assignMissingInstanceIds(ObjectNode sheet) {
+        if (dmmt.online.automation.SavedAutomationState.hasUnassignedV2Row(sheet))
+            dmmt.online.automation.SavedAutomationState.assignInstanceIds(sheet);
     }
 
     private JsonNode compendiumDocument(String category) throws IOException {
-        java.nio.file.Path dir = host.compendiumDirectory();
-        java.nio.file.Path file = dir == null || !COMPENDIUM_NAME.matcher(category).matches()
-                ? null : dir.resolve(category + ".json");
-        if (file == null || !java.nio.file.Files.isRegularFile(file))
+        if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(category).matches())
             throw new IllegalArgumentException("Unknown compendium category.");
-        return catalogs().document(category);
+        JsonNode document = catalogs().document(category);
+        if (document == null) throw new IllegalArgumentException("Unknown compendium category.");
+        return document;
     }
 
     private synchronized void handleDmCompendiumAction(Context ctx, boolean link) {
@@ -609,9 +888,11 @@ public final class OnlineSessionServer {
     // ---- state publication ----
 
     public synchronized void setCampaign(Campaign campaign) {
-        if (this.campaign != null && !this.campaign.getId().equals(campaign.getId())) dmSheetGrants.clear();
+        boolean switched = this.campaign != null && !this.campaign.getId().equals(campaign.getId());
+        if (switched) dmSheetGrants.clear();
         this.campaign = campaign;
         sharedCards.clear();
+        if (switched) for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), dmChatHistoryJson());
         publishRoster();
         host.rosterChanged();
     }
@@ -984,6 +1265,7 @@ public final class OnlineSessionServer {
         publishedRosterPing.clear();
         for (RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
         broadcast(out.toString());
+        sendToDmChat(out.toString());
     }
 
     private void publishRosterIfPingChanged() {
@@ -1125,7 +1407,7 @@ public final class OnlineSessionServer {
         if (!List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge").contains(trait)) {
             throw new IllegalArgumentException("Unsupported reaction trait.");
         }
-        ObjectNode message = chatMessage("dm", "DM", null, trait + " Reaction Roll");
+        ObjectNode message = chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.reactionPrompt", Map.of("trait", trait)));
         message.set("reactionPrompt", MAPPER.createObjectNode().put("trait", trait));
         deliver(message, null);
     }
@@ -1177,7 +1459,7 @@ public final class OnlineSessionServer {
                 sendTo(client.ctx, deleted.toString());
             }
         }
-        host.dmMessage(deleted);
+        toDm(deleted);
         chatActions.delete(new ChatActionReports.Ref(id, timestamp));
         return null;
     }
@@ -1286,10 +1568,11 @@ public final class OnlineSessionServer {
     private synchronized void onDisconnect(String sessionId) {
         OnlineOutbox outbox = outboxes.remove(sessionId);
         if (outbox != null) outbox.discard();
+        if (dmChatClients.remove(sessionId) != null) return;
         Client removed = clients.remove(sessionId);
         if (removed != null) {
             if (removed.dmActorId != null) return;
-            chatActions.disconnect(sessionId).forEach(host::dmMessage);
+            chatActions.disconnect(sessionId).forEach(this::toDm);
             if (clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
                 loginClaims.remove(removed.playerId);
             }
@@ -1396,7 +1679,7 @@ public final class OnlineSessionServer {
                 sessions.put(token, playerId);
             }
             long expiresAt = claim != null && claim.expiresAt() == Long.MAX_VALUE
-                    ? Long.MAX_VALUE : System.currentTimeMillis() + LOGIN_RESERVATION_MILLIS;
+                    ? Long.MAX_VALUE : System.currentTimeMillis() + loginReservationMillis;
             loginClaims.put(playerId, new LoginClaim(token, expiresAt));
             ctx.header("Set-Cookie", OnlineProtocol.COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict");
             json(ctx, 200, MAPPER.createObjectNode().put("playerId", player.getId()).put("playerName", player.getName()));
@@ -1425,10 +1708,10 @@ public final class OnlineSessionServer {
                         || path.equals("/api/copycat/" + grant.actorId())
                         || path.equals("/api/splendor/" + grant.actorId())
                         || path.equals("/api/death-move/" + grant.actorId())
-                        || path.startsWith("/api/compendium") || path.startsWith("/a/") || path.startsWith("/t/"))
+                        || path.startsWith("/api/compendium") || path.equals("/api/texts") || path.startsWith("/a/") || path.startsWith("/t/"))
                     return grant.ownerId();
                 if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                        "/api/chat-cards", "/api/roll-reward").contains(path)) {
+                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)) {
                     try {
                         JsonNode body = MAPPER.readTree(ctx.body());
                         if (body != null && grant.actorId().equals(body.path("actorId").asText())) return grant.ownerId();
@@ -1453,7 +1736,7 @@ public final class OnlineSessionServer {
         if ("PUT".equals(ctx.method().name()) && (path.startsWith("/api/sheet/") || path.startsWith("/api/actors/"))) {
             actorId = ctx.pathParam("id");
         } else if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                "/api/chat-cards", "/api/roll-reward").contains(path)
+                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)
                 || path.startsWith("/api/chat-cards/") && path.endsWith("/grab")) {
             try {
                 JsonNode request = MAPPER.readTree(ctx.body());
@@ -1592,11 +1875,11 @@ public final class OnlineSessionServer {
         }
         ObjectNode body = MAPPER.createObjectNode();
         body.set("categories", categories);
-        // The DM window polls the index; a content revision also covers changes made outside the editor.
+        // The DM window polls the index; a content revision picks up direct JSON file edits.
         if (isDmCompendium(ctx)) {
             try {
                 StringBuilder revisions = new StringBuilder();
-                for (String category : CatalogEditor.CATEGORIES) {
+                for (String category : CatalogFiles.CATEGORIES) {
                     String revision = catalogs.revision(category);
                     if (revision != null) revisions.append(category).append(revision);
                 }
@@ -1627,14 +1910,31 @@ public final class OnlineSessionServer {
         return false;
     }
 
+    /**
+     * Task TX2a: the shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
+     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. Task TX2c: the session's snapshot the host itself
+     * uses (read when hosting started), so pages and host agree for the whole session.
+     */
+    private void handleTexts(Context ctx) {
+        if (!isDmCompendium(ctx) && !isDmChat(ctx) && requirePlayer(ctx) == null) {
+            return;
+        }
+        try {
+            byte[] bytes = (texts != null ? texts : TextCatalog.current()).bytes();
+            if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
+            ctx.status(200).contentType("application/json").result(bytes);
+        } catch (TextCatalog.InvalidTexts e) {
+            LOG.warning(e.getMessage());
+            json(ctx, 500, errorBody(e.getMessage()));
+        }
+    }
+
     private void handleCompendiumCategory(Context ctx) {
         if (!isDmCompendium(ctx) && requirePlayer(ctx) == null) {
             return;
         }
         String name = ctx.pathParam("category");
-        java.nio.file.Path dir = host.compendiumDirectory();
-        java.nio.file.Path file = dir == null || !COMPENDIUM_NAME.matcher(name).matches() ? null : dir.resolve(name + ".json");
-        if (file == null || !java.nio.file.Files.isRegularFile(file)) {
+        if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(name).matches()) {
             json(ctx, 404, errorBody("Unknown compendium category"));
             return;
         }
@@ -1712,7 +2012,7 @@ public final class OnlineSessionServer {
         json(ctx, 200, response);
     }
 
-    static final int MAX_SHEET_BYTES = 512 * 1024;
+    static final int MAX_SHEET_BYTES = 1024 * 1024;
     private final java.util.concurrent.Semaphore demiplaneDownloads = new java.util.concurrent.Semaphore(2);
 
     private void handleDemiplaneImport(Context ctx) {
@@ -1824,7 +2124,7 @@ public final class OnlineSessionServer {
             SplendorActions.preserveSave((ObjectNode) sheet, previous);
             DmEffectProtection.validate(previous, sheet, null);
             BoneValorRules.validateSave(previous, (ObjectNode) sheet);
-            String problem = CharacterSheetRules.problem(sheet, previous, actor.isTestingCharacter(), c.getFear());
+            String problem = CharacterSheetRules.problem(sheet, previous, actor.isTestingCharacter(), c);
             if (problem != null) {
                 json(ctx, 403, errorBody(problem));
                 return;
@@ -1843,8 +2143,7 @@ public final class OnlineSessionServer {
             setSheetName(saved, name);
             boolean renamed = !name.equals(actor.getName());
             validateDeathSave(saved, previous);
-            WitchEffects.validateSave(saved, previous);
-            InvisibilityEffects.validateSave(saved, previous);
+            LinkedGrants.validateSave(saved, previous);
             if (!saved.has("scars") && previous.has("scars"))
                 saved.set("scars", previous.get("scars"));
             JsonNode scars = saved.path("scars");
@@ -1945,6 +2244,11 @@ public final class OnlineSessionServer {
     }
 
     public synchronized void sheetChanged(String actorId) {
+        sheetChanged(actorId, null);
+    }
+
+    /** {@link #sheetChanged(String)} with the sheet just saved, when the caller has it (task K7: no read of the store). */
+    private synchronized void sheetChanged(String actorId, JsonNode saved) {
         Campaign.Actor actor = campaign.actor(actorId);
         if (actor == null) return;
         host.actorSheetChanged(actorId);
@@ -1959,12 +2263,159 @@ public final class OnlineSessionServer {
             if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                     && (client.dmActorId == null || client.dmActorId.equals(actorId)))
                 sendTo(client.ctx, message);
+        broadcastLinkedActor(actor, saved);
+    }
+
+    /**
+     * Task K7: the host-linked copies of the campaign's party members by actor ID, kept in memory while clients are connected
+     * (built from the store when the first client joins) and updated from each saved sheet.
+     */
+    private final Map<String, ObjectNode> linkedCopies = new java.util.LinkedHashMap<>();
+    private String linkedCampaignId;
+
+    private boolean linkedMember(Campaign.Actor actor) {
+        return !actor.isDisabled() && actor.getOwnerId() != null && campaign.player(actor.getOwnerId()) != null;
+    }
+
+    /** The host-linked copy of an active party member from its sheet (the store's when {@code sheet} is null), or null. */
+    private ObjectNode linkedActor(Campaign.Actor actor, JsonNode sheet) {
+        if (!linkedMember(actor)) return null;
+        try {
+            if (sheet == null) {
+                String stored = store.loadSheet(campaign.getId(), actor.getId());
+                if (stored == null) return null;
+                sheet = MAPPER.readTree(stored);
+            }
+            // Task K8: a sheet without character data (one an effect started, selectTargets "anyActor") gets no copy, so the sheet knows
+            // the character by identity only and offers it to anyActor alone, not as a party or allActors member.
+            if (!LinkedActors.hasCharacter(sheet)) return null;
+            ObjectNode copy = LinkedActors.snapshot(actor.getId(), actor.getName(), sheet);
+            // Task Z5: the character's spent limited uses (restoreUse), as v1 Invigoration's listing named them. They go only to the
+            // character's own player and to players of a character that can restore a use (linkedActorsMessage).
+            copy.set("spentUses", linkedSpentUses(sheet));
+            if (holdsRestoreUse(sheet)) linkedRestorers.add(actor.getId());
+            else linkedRestorers.remove(actor.getId());
+            return copy;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Task Z5: the party members whose sheet holds a source with a {@code restoreUse} step (they see every copy's spent uses). */
+    private final Set<String> linkedRestorers = new java.util.HashSet<>();
+
+    /**
+     * Task Z5: whether a sheet holds a source that declares a {@code restoreUse} step: in its own automation, or in the catalog
+     * automation of one of its domain cards (a stored sheet may keep a catalog card's automation as a reference).
+     */
+    private boolean holdsRestoreUse(JsonNode sheet) {
+        if (sheet.toString().contains("\"restoreUse\"")) return true;
+        for (String field : List.of("loadout", "vault"))
+            for (JsonNode card : sheet.path(field)) {
+                String name = card.path("name").asText("");
+                if (name.isBlank()) continue;
+                try {
+                    if (catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
+                } catch (IllegalArgumentException e) {
+                    // An unreadable catalog grants nothing here.
+                }
+            }
+        return false;
+    }
+
+    /** Task Z5: the most spent limited uses a host-linked copy lists. */
+    static final int MAX_LINKED_SPENT_USES = 200;
+
+    /**
+     * Task Z5: the spent limited uses of a sheet as Invigoration lists them (`splendorLimitedFeature`: the v2 counters of a rest,
+     * scene or session period, with the source's name, the uses spent and their maximum), without the text. A use of a DM-managed
+     * effect is left out, so no player learns that effect's name. Task M3: v1 {@code usage} entries are no longer listed.
+     */
+    private ArrayNode linkedSpentUses(JsonNode sheet) {
+        ArrayNode out = MAPPER.createArrayNode();
+        if (!(sheet instanceof ObjectNode node)) return out;
+        for (String key : SplendorActions.v2CounterKeys(sheet)) {
+            if (out.size() >= MAX_LINKED_SPENT_USES) break;
+            if (SplendorActions.dmManagedUse(sheet, key)) continue;
+            ObjectNode feature;
+            try {
+                feature = splendorLimitedFeature(node, key);
+            } catch (RuntimeException e) {
+                // A use the listing cannot read (a malformed saved entry) is left out; the copy of the rest of the sheet still goes out.
+                continue;
+            }
+            if (feature == null) continue;
+            feature.remove("text");
+            out.add(feature);
+        }
+        return out;
+    }
+
+    /** The current copies, rebuilt from the store when the campaign changed or no client held them. */
+    private Map<String, ObjectNode> linkedCopies() {
+        if (!campaign.getId().equals(linkedCampaignId)) {
+            linkedCopies.clear();
+            linkedRestorers.clear();
+            // A copy of the actor list: the desktop host edits the campaign's actors on its own thread.
+            for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new)) {
+                ObjectNode copy = linkedActor(actor, null);
+                if (copy != null) linkedCopies.put(actor.getId(), copy);
+            }
+            linkedCampaignId = campaign.getId();
+        }
+        return linkedCopies;
+    }
+
+    /**
+     * Task K7: after a change of an actor's sheet every client gets the full set of copies under one outbox key, so a newer set
+     * replaces one still queued and a burst of saves queues one message per connection. Runs under the server lock, as the set a
+     * joining client gets (onConnect), so no older copy can follow a newer one.
+     */
+    private void broadcastLinkedActor(Campaign.Actor actor, JsonNode saved) {
+        if (clients.isEmpty()) {
+            linkedCampaignId = null;
+            return;
+        }
+        Map<String, ObjectNode> copies = linkedCopies();
+        ObjectNode copy = linkedActor(actor, saved);
+        if (copy == null) {
+            copies.remove(actor.getId());
+            linkedRestorers.remove(actor.getId());
+        } else copies.put(actor.getId(), copy);
+        Map<String, String> messages = new java.util.HashMap<>();
+        for (Client client : clients.values())
+            sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
+    }
+
+    private static final String LINKED_ACTORS_KEY = "linkedActors";
+
+    /**
+     * Task K7: the full set of host-linked copies (on joining and after each sheet change) for the player {@code playerId}. Task Z5: a
+     * copy's spent uses are kept for the character's own player and, when the player has a character that can restore a use
+     * ({@code restoreUse}), for every copy; otherwise they are left out.
+     */
+    private String linkedActorsMessage(String playerId) {
+        Map<String, ObjectNode> copies = linkedCopies();
+        Set<String> own = new java.util.HashSet<>();
+        for (Campaign.Actor actor : campaign.getActors().toArray(Campaign.Actor[]::new))
+            if (playerId != null && playerId.equals(actor.getOwnerId())) own.add(actor.getId());
+        boolean restorer = own.stream().anyMatch(linkedRestorers::contains);
+        List<ObjectNode> list = new ArrayList<>();
+        copies.forEach((id, copy) -> {
+            if (restorer || own.contains(id) || !copy.has("spentUses")) list.add(copy);
+            else {
+                ObjectNode hidden = copy.deepCopy();
+                hidden.remove("spentUses");
+                list.add(hidden);
+            }
+        });
+        return LinkedActors.message(list, List.of(), true).toString();
     }
 
     private void validateDeathSave(ObjectNode saved, ObjectNode previous) {
         int permanent = previous.path("permanentHp").asInt();
         if (saved.has("permanentHp") && (!saved.path("permanentHp").isInt() || saved.path("permanentHp").asInt() != permanent))
-            throw new IllegalArgumentException("Permanent HP can only be marked by Won't Stay Dead in chat.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.permanentHp"));
         if (permanent > saved.path("hp").path("slots").asInt())
             throw new IllegalArgumentException("The HP track cannot have fewer slots than permanently marked HP.");
         if (previous.has("permanentHp")) saved.set("permanentHp", previous.get("permanentHp"));
@@ -1988,20 +2439,52 @@ public final class OnlineSessionServer {
                 boolean retained = false;
                 for (JsonNode current : saved.path("effects"))
                     if (effect.path("id").equals(current.path("id")) && effect.equals(current)) retained = true;
-                if (!retained) throw new IllegalArgumentException("Volatile Toxins HP stays locked until your next rest.");
+                if (!retained) throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.lockedHp", Map.of("effect", effect.path("name").asText())));
             }
         }
         if (saved.path("resources").has("death-mask")) {
             int tokens = DeathMoves.integer(saved.path("resources"), "death-mask", 0);
-            if (tokens > 4) throw new IllegalArgumentException("Mask tokens must be between zero and four.");
+            if (tokens > 4) throw new IllegalArgumentException(TextCatalog.sharedText("sheet.blocked.deathMask"));
         }
     }
 
     private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
-        List<DeathMoves.Source> sources = new ArrayList<>();
+        return deathSources(sheet, new ArrayList<>());
+    }
+
+    /** Task RD4: the death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
+    private List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         java.nio.file.Path directory = host.compendiumDirectory();
         HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
         if (catalogs != null) catalogs.requireReadable();
+        List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
+        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
+        if (copycat != null && copycat.path("borrowedCard").isObject()) {
+            String name = copycat.path("borrowedCard").path("card").path("name").asText();
+            String key = "card:Copycat/" + name;
+            // Task RD4: a borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
+            String instance = copycat.path("instanceId").asText("");
+            DeathMoves.Source borrowed = DeathMoves.source(key, name, featureSource(sheet, key).path("automation"), copycat, "domain-cards",
+                    instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
+            if (borrowed != null) sources.add(borrowed);
+        }
+        for (String problem : problems) LOG.warning("Death moves: " + problem);
+        return sources;
+    }
+
+    /**
+     * The sheet's death-move sources other than Copycat's borrowed card, read as before R2 (P4 carried item 3): with a
+     * compendium folder only the catalog copy counts, found by name in file order ({@code catalogByName}, null without a
+     * folder, when the stored copy is read), so a hand-added row's stored {@code deathMove} does not count. The copy is read
+     * through the P4 accessor: (task RD4) a v2 copy's death-move declaration, which wins over a stored copy as any catalog copy
+     * does ({@link DeathMoves#source}; an invalid v2 copy or, task M3, a v1 copy is left out with its problem).
+     */
+    static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName) {
+        return deathSources(sheet, catalogByName, new ArrayList<>());
+    }
+
+    static List<DeathMoves.Source> deathSources(JsonNode sheet, java.util.function.Function<String, JsonNode> catalogByName, List<String> problems) {
+        List<DeathMoves.Source> sources = new ArrayList<>();
         for (String field : List.of("features", "heritage", "loadout", "activeArmor", "inventory")) {
             JsonNode values = sheet.path(field);
             Iterable<JsonNode> entries = values.isArray() ? values : values.isObject() ? List.of(values) : List.of();
@@ -2010,19 +2493,16 @@ public final class OnlineSessionServer {
                 String name = entry.path("name").asText();
                 String kind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
                         : "inventory".equals(field) ? "item" : "feat";
-                JsonNode automation = directory == null ? entry.path("automation") : null;
-                if (catalogs != null) automation = catalogs.automation(name);
-                if (automation != null && automation.path("deathMove").isObject())
-                    sources.add(new DeathMoves.Source(kind + ":" + name, name, automation, entry));
+                String category = "loadout".equals(field) ? "domain-cards" : "activeArmor".equals(field) ? "armor"
+                        : "inventory".equals(field) ? ("consumable".equals(entry.path("type").asText()) ? "consumables" : "items")
+                        : featureCategory(entry);
+                String sourceKind = "loadout".equals(field) ? "card" : "activeArmor".equals(field) ? "armor"
+                        : "inventory".equals(field) ? "item" : "heritage".equals(field) ? "heritage" : "feature";
+                DeathMoves.Source source = DeathMoves.source(kind + ":" + name, name,
+                        catalogByName == null ? entry.path("automation") : catalogByName.apply(name), entry, category,
+                        entry.path("instanceId").asText(""), sourceKind, problems);
+                if (source != null) sources.add(source);
             }
-        }
-        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
-        if (copycat != null && copycat.path("borrowedCard").isObject()) {
-            String name = copycat.path("borrowedCard").path("card").path("name").asText();
-            String key = "card:Copycat/" + name;
-            JsonNode borrowed = featureSource(sheet, key);
-            if (borrowed.path("automation").path("deathMove").isObject())
-                sources.add(new DeathMoves.Source(key, name, borrowed.path("automation"), copycat));
         }
         return sources;
     }
@@ -2033,7 +2513,9 @@ public final class OnlineSessionServer {
         try {
             Campaign.Actor actor = ownedActor(playerId, ctx.pathParam("id"));
             ObjectNode sheet = storedSheet(actor.getId());
-            json(ctx, 200, DeathMoves.options(sheet, deathSources(sheet)));
+            List<String> problems = new ArrayList<>();
+            List<DeathMoves.Source> sources = deathSources(sheet, problems);
+            json(ctx, 200, DeathMoves.options(sheet, sources, problems));
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
         } catch (IOException e) {
@@ -2061,7 +2543,7 @@ public final class OnlineSessionServer {
             if (!pending.isObject() || pending.path("id").asLong(-1) != roll.path("id").asLong()
                     || pending.path("ts").asLong(-1) != roll.path("ts").asLong())
                 throw new IllegalArgumentException("That death roll is no longer pending.");
-            boolean undying = deathSources(sheet).stream().anyMatch(s -> "undying".equals(s.kind()));
+            DeathMoves.Source undying = deathSources(sheet).stream().filter(s -> "undying".equals(s.kind())).findFirst().orElse(null);
             DeathMoves.recover(sheet, roll, request, undying);
             commitFeatureSheets(Map.of(actor.getId(), sheet), roll);
             sendFeatureState(actor, sheet);
@@ -2112,12 +2594,13 @@ public final class OnlineSessionServer {
             ObjectNode message;
             if (result.dice() == null) {
                 message = chatMessage(playerId, campaign.player(playerId).getName(), null,
-                        "ACTION USED\nDeath move - " + result.title() + "\n" + actor.getName()
-                                + "\n• " + actor.getName() + ": " + result.consequence());
+                        ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
+                                List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
+                message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
             } else {
                 ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
-                        .put("source", "Death move").put("text", result.consequence());
-                message = featureRollMessage(actor, source, actor.getName() + " - " + result.title(), result.dice());
+                        .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
+                message = featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
                 message.put("from", chatName(playerId, campaign.player(playerId).getName()));
                 if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                 message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
@@ -2179,27 +2662,12 @@ public final class OnlineSessionServer {
         catch (IOException e) { json(ctx, 500, errorBody("Could not load Copycat candidates.")); }
     }
 
-    private void copycatAction(JsonNode request, Campaign.Actor borrower, ObjectNode sheet, String key,
-                               JsonNode automation, JsonNode definition) throws IOException {
-        if (!"card:Copycat".equals(key) || request.has("roll"))
-            throw new IllegalArgumentException("Choose a card using Copycat on your character sheet.");
-        JsonNode cardNode = CopycatCards.activeCard(sheet, "Copycat");
-        if (!(cardNode instanceof ObjectNode copycat))
-            throw new IllegalArgumentException("Copycat must be in your active loadout.");
-        Campaign.Actor source = campaign.actor(request.path("copyActorId").asText());
-        String name = request.path("copyCardName").asText();
-        if (source == null || source.isDisabled() || source.getId().equals(borrower.getId()) || "Copycat".equals(name))
-            throw new IllegalArgumentException("Choose a domain card from another actor's active loadout.");
-        if (CopycatCards.activeCard(storedSheet(source.getId()), name) == null)
-            throw new IllegalArgumentException("The source has vaulted or removed that card. Choose again.");
-        JsonNode catalog = catalogDomainCard(name);
-        if (catalog == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
-        int hope = CopycatCards.cost(catalog.path("level").asInt());
-        applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", hope));
-        JsonNode uses = definition.has("uses") ? definition.path("uses") : automation.path("uses");
-        if (!uses.isObject() || uses.path("max").asInt() != 1 || !"longRest".equals(uses.path("per").asText()))
-            throw new IllegalArgumentException("Copycat requires its once-per-long-rest catalog limit.");
-        useFeatureLimit(sheet, key, uses);
+    /**
+     * Gives {@code copycat} (a Copycat card row of {@code sheet}) a copy of the catalog card {@code catalog} lent by
+     * {@code source}, after ending the card it borrowed before (effects, pools, uses and a v2 card's saved state), for the v2
+     * {@code borrowCard} operation.
+     */
+    private void installBorrowedCard(ObjectNode sheet, ObjectNode copycat, Campaign.Actor source, JsonNode catalog) {
         CopycatCards.clear(sheet, copycat);
         ObjectNode embedded = CopycatCards.prepare(catalog, sheet);
         ObjectNode borrowed = copycat.putObject("borrowedCard").put("sourceActorId", source.getId()).put("sourceActorName", source.getName());
@@ -2207,67 +2675,52 @@ public final class OnlineSessionServer {
         List<JsonNode> copiedSources = new ArrayList<>();
         copiedSources.add(embedded);
         embedded.path("spells").forEach(copiedSources::add);
+        // A v2 copied card's pools need no seeding: the fold reads an absent `Copycat/<card>/<pool>` value as the declaring
+        // resource's initial value (PassiveStatFold.poolValue). Task M3: a copied card still in v1 form fails visibly.
         for (JsonNode copiedSource : copiedSources)
-            for (JsonNode resource : copiedSource.path("automation").path("resources")) {
-                String id = resource.path("id").asText();
-                int initial = Math.max(0, featureAmount(resource.path("initial"), sheet));
-                sheet.withObject("/resources").put(id, initial);
-            }
+            SourceAutomation.of(copiedSource.path("automation")).requireCurrent(copiedSource.path("name").asText(""));
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
-        String copycatLabel = "Copycat - " + name;
-        Map<String, Object> copycatVars = textVars(borrower, copycat, copycatLabel);
-        copycatVars.put("amount", hope);
-        copycatVars.put("target", source.getName());
-        copycatVars.put("item", name);
-        List<String> copycatLines = configuredLines(definition, new ArrayList<>(List.of("Spent " + hope
-                + " Hope and the once-per-long-rest use. Copied from " + source.getName()
-                + "; ends on any rest or when that actor vaults the original card.")), copycatVars);
-        ObjectNode report = chatMessage(borrower.getOwnerId(), campaign.player(borrower.getOwnerId()).getName(), null,
-                "ACTION USED\n" + configuredTitle(definition, copycatLabel, copycatVars) + "\n" + borrower.getName()
-                        + copycatLines.stream().map(line -> "\n• " + line).reduce("", String::concat));
-        commitFeatureSheets(Map.of(borrower.getId(), sheet), report, true);
-        sendFeatureState(borrower, sheet);
-        deliver(report, null, false);
     }
 
-    private void resolveSpecialCardAction(JsonNode request, Campaign.Actor actor, ObjectNode sheet,
-                                          JsonNode source, String key, JsonNode automation, JsonNode definition) throws IOException {
-        String kind = definition.path("specialAction").asText();
-        String expected = switch (kind) {
-            case "vitality" -> "Vitality";
-            case "massDisguise" -> "Mass Disguise";
-            case "nightTerror" -> "Night Terror";
-            default -> throw new IllegalArgumentException("Unknown special card action.");
-        };
-        if (!key.equals("card:" + expected) || request.has("roll")
-                || java.util.stream.StreamSupport.stream(sheet.path("loadout").spliterator(), false)
-                .noneMatch(card -> expected.equals(card.path("name").asText())))
-            throw new IllegalArgumentException("This special card must be in your active loadout.");
-        useFeatureLimit(sheet, key, automation.path("uses"));
-        SpecialCardActions.Result result = SpecialCardActions.apply(sheet, actor, campaign, kind, request, config.maxDice(), diceRandom);
-        DeathMoves.sync(sheet);
-        sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-        if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
-            throw new IllegalArgumentException("The character sheet is too large.");
-        ObjectNode report = result.roll() == null
-                ? actionReportMessage(actor, source, configuredTitle(definition, expected, textVars(actor, source, expected)),
-                        configuredLines(definition, result.lines(), textVars(actor, source, expected)), null)
-                : featureRollMessage(actor, source, expected + " damage", result.roll());
-        if (result.roll() != null) {
-            report.put("source", "damage");
-            report.putObject("featureRoll").put("name", expected).put("result", result.roll().total())
-                    .put("consequence", String.join(" ", result.lines()));
+    /**
+     * Task J3: a v2 batch's {@code borrowCard} operation. The card row is the acting character's own Copycat (the key names its
+     * instance ID); the lender and the card are checked against the host's own sheets and catalog, as v1's action does, and the
+     * level the browser charged for must be the catalog's. The batch's own operations pay for it and spend its use.
+     */
+    private void applyBorrowing(Campaign.Actor borrower, ObjectNode sheet, AutomationBatch.Borrowing borrowing) throws IOException {
+        String actorId = borrower.getId();
+        ObjectNode copycat = null;
+        for (JsonNode node : sheet.path("loadout"))
+            if (node instanceof ObjectNode card && "Copycat".equals(card.path("name").asText())
+                    && borrowing.source().equals(card.path("instanceId").asText())) copycat = card;
+        if (copycat == null) throw new AutomationBatch.Rejection(400, "Copycat must be in your active loadout.", actorId);
+        Campaign.Actor source = campaign.actor(borrowing.actor());
+        if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
+            throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
+        if (CopycatCards.activeCard(storedSheet(source.getId()), borrowing.card()) == null)
+            throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
+        JsonNode catalog = catalogDomainCard(borrowing.card());
+        if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
+        int level = catalog.path("level").asInt();
+        if (level < 1 || level > borrowing.maxLevel() || level != borrowing.level())
+            throw new AutomationBatch.Rejection(409, "That card's level changed. Choose again.", actorId);
+        installBorrowedCard(sheet, copycat, source, catalog);
+    }
+
+    /**
+     * Task I6: a v2 batch's {@code replaceAncestry} operation, applied with the served ancestry catalog as the browser's
+     * {@code replaceAncestry} applies it (v1 Shapeshifter); rows it adds get instance IDs as a hydration assigns them.
+     */
+    private void applyAncestryChange(String actorId, ObjectNode sheet, AutomationBatch.AncestryChange change) throws IOException {
+        JsonNode document = host.compendiumDirectory() == null ? null : catalogs().document("ancestries");
+        if (document == null || !document.path("entries").isArray())
+            throw new AutomationBatch.Rejection(409, "The ancestry catalog is not available on the host.", actorId);
+        try {
+            AncestryReplacement.apply(sheet, document.path("entries"), change.ancestry(), change.feature());
+        } catch (IllegalArgumentException e) {
+            throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
         }
-        store.saveSpecialCardAction(campaign.getId(), actor.getId(), sheet, report, result.fear(), result.countdowns());
-        campaign.setFear(result.fear());
-        campaign.setCountdowns(result.countdowns());
-        patchAllMaps(next -> {
-            next.put("fear", result.fear());
-            next.set("countdowns", MAPPER.valueToTree(result.countdowns()));
-        });
-        host.campaignChanged(campaign);
-        sendFeatureState(actor, sheet);
-        deliver(report, null, false);
+        assignMissingInstanceIds(sheet);
     }
 
     private synchronized void handleSplendorCandidates(Context ctx) {
@@ -2284,10 +2737,10 @@ public final class OnlineSessionServer {
                 if (!actor.getId().equals(caster.getId()))
                     allies.addObject().put("actorId", actor.getId()).put("actorName", actor.getName())
                             .put("hp", DeathMoves.recoverableHp(sheet));
-                var counters = sheet.path("usage").fields();
-                while (counters.hasNext()) {
-                    var counter = counters.next();
-                    ObjectNode feature = splendorLimitedFeature(sheet, counter.getKey());
+                // Task K7 (the R2 carried item): a v2 source keeps its uses in its saved automation state, listed by its counters
+                // (task M3: v1 `usage` entries are no longer listed).
+                for (String key : SplendorActions.v2CounterKeys(sheet)) {
+                    ObjectNode feature = splendorLimitedFeature(sheet, key);
                     if (feature != null) {
                         feature.put("actorId", actor.getId()).put("actorName", actor.getName());
                         features.add(feature);
@@ -2303,179 +2756,473 @@ public final class OnlineSessionServer {
         }
     }
 
+    /** A v2 counter's spent use as Splendor and Invigoration list it ({@link SplendorActions#v2LimitedFeature}), or null. */
     private ObjectNode splendorLimitedFeature(ObjectNode sheet, String key) {
-        JsonNode counter = sheet.path("usage").path(key);
-        if (counter.path("used").asInt() < 1
-                || !List.of("rest", "shortRest", "longRest", "scene", "session").contains(counter.path("per").asText())) return null;
+        return key.startsWith(SplendorActions.V2_COUNTER) ? SplendorActions.v2LimitedFeature(sheet, key) : null;
+    }
+
+    /** Most request IDs of applied automation batches the server remembers (per campaign and character), oldest dropped first. */
+    static final int APPLIED_BATCH_MEMORY = 1000;
+    private final Set<String> appliedAutomationBatches = java.util.Collections.newSetFromMap(new java.util.LinkedHashMap<>() {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) { return size() > APPLIED_BATCH_MEMORY; }
+    });
+
+    /** An "ACTION USED" chat message of an automation batch, in the sheet's report format. */
+    private ObjectNode actionMessage(String playerId, String sender, String actorId, String title, String actorName,
+                                     List<String> lines, ObjectNode rollSource) {
+        String text = clip(ChatReportMarkers.actionReport(title, actorName, lines));
+        ObjectNode message = chatMessage(playerId, sender, null, text);
+        message.put("actorId", actorId);
+        message.set("rollSource", rollSource.deepCopy());
+        return message;
+    }
+
+    private synchronized void handleAutomationBatch(Context ctx) {
+        String playerId = requirePlayer(ctx);
+        if (playerId == null) return;
+        if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
+            json(ctx, 413, errorBody("Automation batch is too large; split the workflow into a smaller action."));
+            return;
+        }
         try {
-            String sourceKey = key.contains(":mitigation:") ? key.substring(0, key.indexOf(":mitigation:")) : key;
-            JsonNode source = featureSource(sheet, sourceKey);
-            JsonNode automation = sourceKey.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(sourceKey, source.path("name").asText(), source.path("automation"));
-            JsonNode uses = automation.path("uses");
-            if (key.contains(":mitigation:")) {
-                uses = MAPPER.nullNode();
-                String id = key.substring(key.indexOf(":mitigation:") + 12);
-                for (String field : List.of("mitigation", "conditionalMitigation"))
-                    for (JsonNode option : automation.path(field))
-                        if (id.equals(option.path("id").asText())) uses = option.path("uses");
-            } else if (!uses.isObject()) {
-                for (String field : List.of("actions", "rollTriggers", "conditionalRollTriggers"))
-                    for (JsonNode action : automation.path(field))
-                        if (action.path("uses").isObject()) uses = action.path("uses");
+            JsonNode request = MAPPER.readTree(ctx.body());
+            if (request == null || !request.isObject())
+                throw new AutomationBatch.Rejection(400, "Automation batch must be a JSON object.", null);
+            Campaign c = campaign;
+            if (c == null) throw new AutomationBatch.Rejection(400, "No online session is running.", null);
+            String actorId = request.path("actorId").asText("");
+            Campaign.Actor sourceActor;
+            try {
+                sourceActor = ownedActor(playerId, actorId);
+            } catch (IllegalArgumentException e) {
+                throw new AutomationBatch.Rejection(403, e.getMessage(), actorId);
             }
-            uses = effectiveFeatureUses(sheet, sourceKey, uses);
-            if (uses.path("max").asInt() < 1) return null;
-            return MAPPER.createObjectNode().put("key", key).put("name", source.path("name").asText())
-                    .put("text", source.path("text").asText()).put("used", counter.path("used").asInt())
-                    .put("max", uses.path("max").asInt()).put("per", counter.path("per").asText());
+            if (sourceActor.isDisabled())
+                throw new AutomationBatch.Rejection(403, "This character is disabled.", actorId);
+            // A request ID is applied at most once: a client resending a batch whose answer it lost gets success, and nothing
+            // is applied or posted again.
+            AutomationBatch.checkVersion(request, actorId);
+            String requestId = AutomationBatch.requestId(request, actorId);
+            String appliedKey = requestId == null ? null : c.getId() + "\n" + actorId + "\n" + requestId;
+            if (appliedKey != null && appliedAutomationBatches.contains(appliedKey)) {
+                actionResponse(ctx, playerId, sourceActor);
+                return;
+            }
+
+            // Task G3b2: a claim of another character's chat benefit, checked as v1 checks a claim and recorded on the report. It is
+            // checked first, so a disabled or sheetless inviting character is refused with v1's message, not as a missing target.
+            ClaimContext claim = request.has("claim") ? claimContext(request, sourceActor) : null;
+            Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
+            changedSheets.put(actorId, storedSheet(actorId));
+            for (String targetId : automationBatchTargetIds(request)) {
+                if (targetId.equals(actorId)) continue;
+                Campaign.Actor target = c.actor(targetId);
+                if (target == null || target.isDisabled())
+                    throw new AutomationBatch.Rejection(403, "Choose an active character as the workflow target.", actorId);
+                String stored = store.loadSheet(c.getId(), targetId);
+                // Task K8: an actor without a saved sheet (an NPC token, a selectTargets "anyActor" target) can receive effects, which
+                // start its sheet as v1's host did (storedSheet); nothing else can change it.
+                if (stored == null && effectsOnly(request, targetId)) {
+                    changedSheets.put(targetId, MAPPER.createObjectNode());
+                    continue;
+                }
+                if (stored == null)
+                    throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
+                changedSheets.put(targetId, hydrateSheet(targetId, stored));
+            }
+            // Task K8: an effect the caster holds on one character at a time (stacking replaceSourceEverywhere, v1 exclusiveSource)
+            // leaves every active character's saved sheet, as v1's host swept every actor: the sheets that hold one join the batch,
+            // which removes it there (AutomationBatch.removeCasterEffects).
+            List<String[]> everywhere = replacedEverywhere(request);
+            if (!everywhere.isEmpty())
+                for (Campaign.Actor other : c.getActors()) {
+                    if (other.isDisabled() || changedSheets.containsKey(other.getId())) continue;
+                    String stored = store.loadSheet(c.getId(), other.getId());
+                    if (stored == null) continue;
+                    ObjectNode sheet = hydrateSheet(other.getId(), stored);
+                    ObjectNode probe = sheet.deepCopy();
+                    boolean holds = false;
+                    String caster = claim == null ? actorId : claim.claim().sourceActorId();
+                    for (String[] replaced : everywhere) holds |= AutomationBatch.removeCasterEffects(probe, replaced[0], replaced[1], caster);
+                    if (holds) changedSheets.put(other.getId(), sheet);
+                }
+
+            // The workflow source's v2 rules, and another declared source's (the other runs of a batch, F1): an after-roll rule's
+            // run must name its roll, which it claims and whose audience and scope it is checked against (G2b).
+            ObjectNode acting = changedSheets.get(actorId);
+            String workflowKey = request.path("source").path("key").asText("");
+            SourceAutomation.V2 rules = batchSourceRules(acting, workflowKey, request.path("source").path("name").asText(""));
+            java.util.function.Function<String, SourceAutomation.V2> others =
+                    key -> batchSourceRules(acting, key, request.path("sources").path(key).path("name").asText(""));
+            Map<String, java.util.Optional<SourceAutomation.V2>> read = new java.util.HashMap<>();
+            java.util.function.Function<String, SourceAutomation.V2> rulesOfSource = key -> key.equals(workflowKey) ? rules
+                    : read.computeIfAbsent(key, k -> java.util.Optional.ofNullable(others.apply(k))).orElse(null);
+            AutomationBatch.PostedRoll posted = null;
+            if (request.has("roll")) {
+                ObjectNode roll = findSessionRoll(request.path("roll"));
+                requireVisibleRoll(sourceActor, roll);
+                // Task K8: audience otherPlayer, as v1's otherPlayerOnly compares the poster with the acting character's owner.
+                boolean otherPlayer = sourceActor.getOwnerId() == null || !sourceActor.getOwnerId().equals(roll.path("fromId").asText(""));
+                posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), diceRandom, others,
+                        roll.path("actorId").asText(""), rollIdentity(roll), otherPlayer);
+            }
+            // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
+            // batch found it (a consumable's last use removes its row, G3d).
+            ObjectNode actingBefore = acting.deepCopy();
+            // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
+            AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
+                    CharacterSheetRules.disabledActors(c),
+                    (card, spell) -> catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
+                    claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
+            // Task J3: the cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
+            for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
+            // Task I6: the ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
+            for (AutomationBatch.AncestryChange change : batch.ancestries()) applyAncestryChange(actorId, acting, change);
+            // Task Z2 (v1 restReroll): the rest report die the batch rerolled, applied to the stored report and the resting
+            // character's track in the batch's transaction; v1's report lines follow the run's report.
+            ObjectNode rerolledReport = null;
+            List<String> rerollLines = new ArrayList<>();
+            for (AutomationBatch.RestReroll reroll : batch.restRerolls()) {
+                ObjectNode report;
+                Campaign.Actor recipient;
+                try {
+                    report = restReport(reroll.messageId(), reroll.messageTs());
+                    recipient = restRecipient(report);
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
+                }
+                ObjectNode die;
+                try {
+                    die = restDie(report, reroll.die());
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+                if (die.path("value").asInt() != reroll.previous() || !die.path("expression").asText().equals(reroll.expression()))
+                    throw new AutomationBatch.Rejection(409, "That downtime die changed. Reopen the report and try again.", actorId);
+                ObjectNode recipientSheet = null;
+                if (die.has("resource")) {
+                    recipientSheet = changedSheets.get(recipient.getId());
+                    if (recipientSheet == null) {
+                        recipientSheet = storedSheet(recipient.getId());
+                        changedSheets.put(recipient.getId(), recipientSheet);
+                    }
+                }
+                String feature = request.path("sources").path(reroll.source()).path("name").asText("Feature");
+                try {
+                    rerollLines.addAll(applyRestDieReroll(report, die, reroll.rolled(), recipient, recipientSheet, feature, sourceActor.getName()));
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+                rerolledReport = report;
+            }
+            // v1 refuses a claim that changes nothing on the claimant's sheet.
+            if (claim != null && acting.equals(actingBefore))
+                throw new AutomationBatch.Rejection(409, "No benefit available: already at maximum Hope or nothing to clear.", actorId);
+            // Task K9: a claimed effect that requires the inviting character's effect is tied to the instance the invitation recorded,
+            // which the character must still hold (v1: "That circle has ended").
+            if (claim != null) {
+                String inviterId = claim.claim().sourceActorId();
+                try {
+                    LinkedGrants.claimSourceEffects(acting, actingBefore, claim.message().path("actionBenefits"),
+                            changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : storedSheet(inviterId));
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
+                }
+            }
+            // Task K1: the help of a help rule, given in the batch's transaction (the ally's help effect, the helper's Evasion and the
+            // Help an Ally announcement, as v1's help request gives them); the batch posts the announcement instead of a report.
+            List<ObjectNode> helpMessages = new ArrayList<>();
+            for (AutomationBatch.Help help : batch.helps()) {
+                Campaign.Actor ally = c.actor(help.ally());
+                if (ally == null || ally.isDisabled() || !hasPlayerSheet(ally))
+                    throw new AutomationBatch.Rejection(403, "Choose an active ally with a saved player character sheet.", actorId);
+                String feature = request.path("sources").path(help.source()).path("name").asText("");
+                helpMessages.add(giveHelp(sourceActor, acting, ally, changedSheets.get(help.ally()), feature.isBlank() ? null : feature,
+                        help.die(), help.spellcastOnly(), help.hopeSpent()));
+            }
+            List<String> deathReports = normalizeDeathChanges(changedSheets);
+            for (ObjectNode sheet : changedSheets.values()) {
+                reconcileCapacity(sheet);
+                DeathMoves.sync(sheet);
+                sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
+                if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
+                    throw new IllegalArgumentException("The character sheet is too large.");
+            }
+            String sourceName = request.path("source").path("name").asText("Automation");
+            // AutomationBatch.apply checked the required label (task TX2b).
+            String label = request.path("label").asText();
+            Campaign.Player player = c.player(playerId);
+            String sender = player == null ? sourceActor.getName() : player.getName();
+            ObjectNode defaultSource = MAPPER.createObjectNode().put("name", sourceName).put("text", "")
+                    .put("source", request.path("source").path("key").asText(""));
+            List<ObjectNode> messages = new ArrayList<>();
+            if (batch.messages() == null) {
+                // Without client reports: one message titled by the label, with the report and roll lines.
+                List<String> reportLines = new ArrayList<>(batch.reports());
+                reportLines.addAll(rerollLines);
+                reportLines.addAll(deathReports);
+                if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
+                messages.add(actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
+            } else {
+                // The client's reports are the record; an empty list posts nothing unless a death move needs reporting.
+                // The host's lines about the posted roll it changed (new faces and totals the client cannot know) follow the
+                // report of the run that made them: the sheet sends one report per run, in run order. Lines of runs without
+                // a report of their own follow the last report.
+                List<AutomationBatch.Message> reports = batch.messages();
+                List<List<String>> postedLines = batch.postedReports();
+                for (int i = 0; i < reports.size(); i++) {
+                    AutomationBatch.Message report = reports.get(i);
+                    List<String> lines = new ArrayList<>(report.lines());
+                    // Task G3c: the Hope the inviting character's live sheet really gained, where its report snapshot differed.
+                    if (claim != null && !batch.inviterGains().isEmpty()) {
+                        Campaign.Actor inviter = c.actor(claim.claim().sourceActorId());
+                        // Task TX2a: the line is rebuilt from the change (TextTemplates mirrors the browser's wording), not edited.
+                        for (AutomationBatch.InviterGain gain : batch.inviterGains()) {
+                            if (inviter == null || !"gain".equals(gain.operation())) continue;
+                            String reported = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.reported());
+                            String applied = TextTemplates.trackGainLine(inviter.getName(), gain.track(), gain.applied());
+                            lines.replaceAll(line -> line.equals(reported) ? applied : line);
+                        }
+                        // Task TX4: a claim rule's own report step that states the gain (Share the Burden: "...; Caster gained 1 Hope.")
+                        // is restated from its template and values with the applied amount (AutomationBatch.LineCorrection).
+                        for (AutomationBatch.LineCorrection correction : batch.lineCorrections())
+                            lines.replaceAll(line -> line.equals(correction.reported()) ? correction.applied() : line);
+                    }
+                    if (i < postedLines.size()) lines.addAll(postedLines.get(i));
+                    if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
+                    if (i == reports.size() - 1) lines.addAll(rerollLines);
+                    ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
+                            report.rollSource() == null ? defaultSource : report.rollSource());
+                    // Task G2e: a v2 chat follow-up (v1 followUpAction/chatDamage), resolved by the batch through the source's
+                    // v2 automation, is attached as v1's actionFollowUp with the v2 source key and rule its button runs.
+                    if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
+                    // Task G3b2: the claims the run's rule invites, resolved by the batch through the source's v2 automation,
+                    // attached as v1's actionBenefits with the v2 source and rule each option runs.
+                    if (report.invite() != null) attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
+                    messages.add(message);
+                }
+                // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
+                List<String> unreported = new ArrayList<>();
+                if (reports.isEmpty()) postedLines.forEach(unreported::addAll);
+                if (reports.isEmpty()) unreported.addAll(rerollLines);
+                unreported.addAll(deathReports);
+                if (!unreported.isEmpty()) messages.add(actionMessage(playerId, sender, actorId, label,
+                        sourceActor.getName(), unreported, defaultSource));
+            }
+            if (!messages.isEmpty()) {
+                var rollOperations = messages.getFirst().putArray("automationRolls");
+                for (JsonNode operation : request.path("operations")) {
+                    if (Set.of("roll", "chatRoll", "damageRoll", "table", "editDice", "requestRoll")
+                            .contains(operation.path("type").asText()) && operation.has("roll"))
+                        rollOperations.add(operation.deepCopy());
+                }
+            }
+
+            // Task K1: the Help an Ally announcement follows the batch's messages (a help rule posts no report of its own).
+            messages.addAll(helpMessages);
+            // Task H1: rolls the batch posts again without some of their dice (repostRoll) follow its messages, in the same
+            // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
+            List<ObjectNode> reposted = new ArrayList<>();
+            for (ObjectNode copy : batch.reposted()) {
+                copy.put("id", nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
+                reposted.add(copy);
+            }
+            // Task I5: chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
+            // rejected batch posts no roll; their card line reads the Fear the batch left ({fear}) and the total ({result}). Like
+            // reposted rolls they are session rolls that after-roll rules can name.
+            for (AutomationBatch.HostRoll hostRoll : batch.hostRolls())
+                reposted.add(hostRollMessage(sourceActor, acting, hostRoll, defaultSource, batch.fear()));
+            List<ObjectNode> persisted = new ArrayList<>(messages);
+            persisted.addAll(reposted);
+            // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
+            ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? rerolledReport : claim.message();
+            if (!batch.countdowns().isEmpty()) {
+                // Task I5: countdowns the batch starts join the session's in the same transaction (v1 Mass Disguise's journal).
+                List<Campaign.Countdown> countdowns = new ArrayList<>(c.getCountdowns());
+                for (AutomationBatch.NewCountdown started : batch.countdowns())
+                    countdowns.add(new Campaign.Countdown(java.util.UUID.randomUUID().toString(), started.name(), started.start(), started.start()));
+                store.saveSheetsResultsAndCountdowns(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear(), countdowns);
+                c.setFear(batch.fear());
+                c.setCountdowns(countdowns);
+                patchAllMaps(next -> {
+                    next.put("fear", batch.fear());
+                    next.set("countdowns", MAPPER.valueToTree(countdowns));
+                });
+                host.campaignChanged(c);
+            } else if (batch.fearChanged()) {
+                store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear());
+                c.setFear(batch.fear());
+                patchAllMaps(next -> next.put("fear", batch.fear()));
+                host.campaignChanged(c);
+            } else {
+                store.saveSheetsAndResults(c.getId(), changedSheets, replacement, List.copyOf(persisted));
+            }
+            for (ObjectNode roll : reposted) sessionRolls.add(rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
+            if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
+            if (rerolledReport != null) broadcastChatUpdate(rerolledReport);
+            if (claim != null) {
+                if ("roll".equals(claim.message().path("type").asText())) broadcastRollUpdate(claim.message());
+                else broadcastChatUpdate(claim.message());
+            }
+            batch.stockChanged().forEach(this::stockChanged);
+            for (var entry : changedSheets.entrySet()) {
+                Campaign.Actor actor = c.actor(entry.getKey());
+                if (actor != null) sendFeatureState(actor, entry.getValue());
+            }
+            if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
+            for (ObjectNode message : messages) deliver(message, null, false);
+            // A whispered roll's copy goes to the same recipients.
+            for (ObjectNode roll : reposted) deliver(roll, roll.path("toId").asText(""), false);
+            actionResponse(ctx, playerId, sourceActor);
+        } catch (AutomationBatch.Rejection e) {
+            ObjectNode body = errorBody(e.getMessage());
+            if (e.status() == 409 && e.actorId() != null && campaign != null) {
+                Campaign.Actor actor = campaign.actor(e.actorId());
+                if (actor != null) {
+                    try {
+                        String stored = store.loadSheet(campaign.getId(), actor.getId());
+                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : hydrateSheet(actor.getId(), stored);
+                        setSheetName(latest, actor.getName());
+                        body.set("sheet", latest);
+                        body.put("version", sheetVersion(stored, actor));
+                    } catch (IOException io) {
+                        LOG.log(java.util.logging.Level.WARNING, "Could not include the latest sheet in an automation conflict", io);
+                    }
+                }
+            }
+            json(ctx, e.status(), body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            json(ctx, 400, errorBody("Invalid automation batch JSON."));
         } catch (IllegalArgumentException e) {
+            json(ctx, 400, errorBody(e.getMessage()));
+        } catch (IOException e) {
+            json(ctx, 500, errorBody("Could not save the automation batch."));
+        }
+    }
+
+    /**
+     * A v2 after-roll rule reacts to a roll visible to its character's player, made by an active character (as v1's
+     * `validateTrigger`); the rule's audience (self, ally or any) is checked against the roller by `AutomationBatch`.
+     */
+    private void requireVisibleRoll(Campaign.Actor actor, ObjectNode roll) {
+        String recipient = roll.path("toId").asText("");
+        if (roll.path("secret").asBoolean() || !recipient.isEmpty()
+                && !actor.getOwnerId().equals(recipient) && !actor.getOwnerId().equals(roll.path("fromId").asText()))
+            throw new AutomationBatch.Rejection(403, "This roll is not visible to you.", actor.getId());
+        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
+        if (rolled == null) throw new AutomationBatch.Rejection(403, "This roll is not linked to a character.", actor.getId());
+        if (rolled.isDisabled()) throw new AutomationBatch.Rejection(403, "This roll's actor is disabled.", actor.getId());
+    }
+
+    /**
+     * The sheet-derived identity of a roll (`RollIdentity`): the one the host stored on the roll when it was posted, else
+     * (a roll posted before this host version) derived now from the roller's stored sheet.
+     */
+    private JsonNode rollIdentity(ObjectNode roll) throws IOException {
+        if (roll.path("rollIdentity").isObject()) return roll.path("rollIdentity");
+        Campaign.Actor rolled = campaign.actor(roll.path("actorId").asText(""));
+        String stored = rolled == null ? null : store.loadSheet(campaign.getId(), rolled.getId());
+        return stored == null ? MAPPER.createObjectNode() : RollIdentity.derive(hydrateSheet(rolled.getId(), stored), roll, CharacterSheetRules.disabledActors(campaign), campaign.getFear());
+    }
+
+    /**
+     * The validated v2 automation of a batch's workflow source, read with the action-scope copy rule of the host automation
+     * accessor (the catalog copy when the catalog indexes the source, else the stored copy), or null when the source is
+     * not v2 or not a top-level row, effect or spell of the sheet.
+     */
+    private SourceAutomation.V2 batchSourceRules(ObjectNode sheet, String key, String name) {
+        if (key.startsWith("effect:")) {
+            // Task G3x: a feature an effect grants is the nested source "effect:<id>/feature:<index>" (task J1); its after-roll
+            // rules claim a roll, and its claim rules and invitations are read, like any other v2 source's.
+            int nested = key.indexOf("/feature:");
+            String id = key.substring("effect:".length(), nested < 0 ? key.length() : nested);
+            for (JsonNode effect : sheet.path("effects"))
+                if (id.equals(effect.path("id").asText())) {
+                    JsonNode row = effect;
+                    if (nested >= 0) {
+                        try { row = effect.path("features").get(Integer.parseInt(key.substring(nested + "/feature:".length()))); }
+                        catch (NumberFormatException e) { row = null; }
+                        if (row == null) return null;
+                    }
+                    SourceAutomation stored = SourceAutomation.of(row.path("automation"));
+                    return stored.isV2() ? stored.v2("classes", row.path("name").asText(name), SourceAutomation.paramTypes(effect)) : null;
+                }
             return null;
         }
-    }
-
-    private Campaign.Actor splendorAlly(String id, Campaign.Actor caster, boolean self) throws IOException {
-        Campaign.Actor target = campaign.actor(id);
-        if (target == null || target.isDisabled() || !hasPlayerSheet(target) || !self && target.getId().equals(caster.getId()))
-            throw new IllegalArgumentException("Choose an eligible " + (self ? "character." : "ally other than yourself."));
-        return target;
-    }
-
-    private void resolveSplendorAction(JsonNode request, Campaign.Actor actor, ObjectNode sheet, JsonNode source,
-                                       String key, JsonNode automation, JsonNode definition, ObjectNode roll) throws IOException {
-        String kind = definition.path("splendorAction").asText();
-        String name = switch (kind) {
-            case "healingHands" -> "Healing Hands";
-            case "secondWind" -> "Second Wind";
-            case "zone" -> "Zone of Protection";
-            case "sunlight" -> "Stunning Sunlight";
-            case "salvation" -> "Salvation Beam";
-            case "invigoration" -> "Invigoration";
-            case "resurrection" -> "Resurrection";
-            default -> throw new IllegalArgumentException("Unknown Splendor action.");
-        };
-        if (!(key.equals("card:" + name) || key.equals("card:Copycat/" + name)) || !activeCardKey(sheet, key)
-                || roll == null && !kind.equals("secondWind"))
-            throw new IllegalArgumentException("Use this active card's qualifying roll.");
-        if (roll != null && !kind.equals("secondWind") && !kind.equals("invigoration")) {
-            List<String> tags = List.of(roll.path("source").asText().split(","));
-            if (!tags.contains("spellcast") || tags.contains("reaction") || !tags.contains(key))
-                throw new IllegalArgumentException("Use this card's Spellcast action roll.");
-        }
-        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
-        changed.put(actor.getId(), sheet);
-        List<String> lines = new ArrayList<>();
-        JsonNode uses = definition.path("uses").isObject() ? definition.path("uses")
-                : definition.path("usesSource").asBoolean(true) ? automation.path("uses") : MAPPER.nullNode();
-        useFeatureLimit(sheet, key, effectiveFeatureUses(sheet, key, uses));
-        switch (kind) {
-            case "healingHands", "secondWind" -> {
-                String resource = kind.equals("healingHands") ? definition.path("steps").path(0).path("resource").asText()
-                        : request.path("choiceId").asText();
-                if (!List.of("hp", "stress").contains(resource)) throw new IllegalArgumentException("Choose HP or Stress.");
-                String targetId = request.path("targetActorId").asText(actor.getId());
-                boolean hands = kind.equals("healingHands");
-                Campaign.Actor target = splendorAlly(targetId, actor, !hands);
-                ObjectNode targetSheet = target.getId().equals(actor.getId()) ? sheet : storedSheet(target.getId());
-                changed.put(target.getId(), targetSheet);
-                if (!hands && !target.getId().equals(actor.getId()) && (roll == null || !SplendorActions.hopeful(roll)))
-                    throw new IllegalArgumentException("Only a successful attack with Hope or a critical can benefit an ally.");
-                int amount;
-                if (hands) {
-                    for (JsonNode effect : targetSheet.path("effects"))
-                        if (effect.path("healingHands").asBoolean())
-                            throw new IllegalArgumentException("Healing Hands cannot heal this target again until their long rest.");
-                    applyFeatureCost(sheet, MAPPER.createObjectNode().put("stress", 1));
-                    amount = SplendorActions.critical(roll) || roll.path("total").asInt() >= 13 ? 2 : 1;
-                    targetSheet.withArray("effects").addObject().put("id", "hands-" + java.util.UUID.randomUUID())
-                            .put("name", "Healing Hands recovery").put("kind", "debuff").put("until", "longRest")
-                            .put("healingHands", true).put("sourceActorId", actor.getId()).put("sourceKey", key)
-                            .put("text", "Cannot receive Healing Hands again until this character's long rest.");
-                } else amount = resource.equals("hp") ? 1 : 3;
-                int healed = SplendorActions.heal(targetSheet, resource, amount);
-                lines.add(target.getName() + ": cleared " + healed + " " + (resource.equals("hp") ? "HP" : "Stress") + ".");
-            }
-            case "salvation" -> {
-                Map<String, ObjectNode> eligible = new java.util.LinkedHashMap<>();
-                for (Campaign.Actor ally : campaign.getActors())
-                    if (!ally.isDisabled() && !ally.getId().equals(actor.getId()) && hasPlayerSheet(ally))
-                        eligible.put(ally.getId(), storedSheet(ally.getId()));
-                Map<String, Integer> allocations = SplendorActions.allocations(request.path("allocations"), actor.getId(),
-                        eligible, ArcanaSageRules.available(sheet, "stress"));
-                int total = allocations.values().stream().mapToInt(Integer::intValue).sum();
-                applyFeatureCost(sheet, MAPPER.createObjectNode().put("stress", total));
-                for (var entry : allocations.entrySet()) {
-                    if (entry.getValue() == 0) continue;
-                    ObjectNode target = eligible.get(entry.getKey());
-                    SplendorActions.heal(target, "hp", entry.getValue());
-                    changed.put(entry.getKey(), target);
-                    lines.add(campaign.actor(entry.getKey()).getName() + ": cleared " + entry.getValue() + " HP.");
+        String root = key.split("/", 2)[0];
+        String spell = key.startsWith(root + "/spell:") ? key.substring((root + "/spell:").length()) : null;
+        if (!key.equals(root) && spell == null) return null;
+        Map<String, String> prefixes = Map.of("features", "feat:", "heritage", "feat:", "loadout", "card:", "vault", "card:",
+                "activeWeapons", "weapon:", "carriedWeapons", "weapon:", "activeArmor", "armor:", "carriedArmor", "armor:", "inventory", "item:");
+        Map<String, String> categories = Map.of("feat:", "classes", "card:", "domain-cards", "weapon:", "weapons", "armor:", "armor", "item:", "items");
+        for (var field : prefixes.entrySet()) {
+            JsonNode value = sheet.path(field.getKey());
+            for (JsonNode row : value.isArray() ? value : value.isObject() ? MAPPER.createArrayNode().add(value) : MAPPER.createArrayNode()) {
+                if (!root.equals(row.path("instanceId").asText(null))) continue;
+                String prefix = field.getValue();
+                JsonNode linked = row.path("catalog").path("category");
+                String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                        "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText() : categories.get(prefix);
+                if ("heritage".equals(field.getKey()) && !linked.isTextual()) category = "ancestries";
+                JsonNode stored = row.path("automation");
+                String rowName = row.path("name").asText();
+                String legacy = prefix + rowName;
+                String sourceName = rowName;
+                if (spell != null) {
+                    stored = MAPPER.missingNode();
+                    for (JsonNode candidate : row.path("spells"))
+                        if (spell.equals(candidate.path("name").asText())) stored = candidate.path("automation");
+                    legacy = "card:" + rowName + "/" + spell;
+                    sourceName = spell;
+                    category = "domain-cards";
                 }
-                lines.add("Marked " + total + " Stress.");
-            }
-            case "invigoration" -> {
-                Campaign.Actor target = splendorAlly(request.path("restoreActorId").asText(), actor, true);
-                ObjectNode targetSheet = target.getId().equals(actor.getId()) ? sheet : storedSheet(target.getId());
-                String restoreKey = request.path("restoreKey").asText();
-                ObjectNode feature = splendorLimitedFeature(targetSheet, restoreKey);
-                if (feature == null) throw new IllegalArgumentException("Choose a feature with a spent limited use.");
-                SplendorActions.restore(targetSheet, restoreKey);
-                changed.put(target.getId(), targetSheet);
-                lines.add(target.getName() + ": restored one use of " + feature.path("name").asText() + ".");
-            }
-            case "sunlight" -> {
-                JsonNode amount = request.path("amount");
-                if (!amount.isInt() || amount.asInt() < 1) throw new IllegalArgumentException("Choose a positive amount of Hope.");
-                applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", amount.asInt()));
-                lines.add("Spent " + amount.asInt() + " Hope: that many targets make a Reaction Roll (14).");
-                DiceRoller.Result success = DiceRoller.roll("3d20+3", config.maxDice(), diceRandom);
-                DiceRoller.Result failure = DiceRoller.roll("4d20+5", config.maxDice(), diceRandom);
-                lines.add("Successful reaction: 3d20+3 " + success.rolls() + " + 3 = " + success.total() + " magic damage.");
-                lines.add("Failed reaction: 4d20+5 " + failure.rolls() + " + 5 = " + failure.total() + " magic damage; temporarily Stunned.");
-            }
-            case "resurrection" -> {
-                if (sheet.path("resurrectionVaulted").asBoolean()) throw new IllegalArgumentException("Resurrection is permanently vaulted.");
-                int die = DiceRoller.roll("1d6", config.maxDice(), diceRandom).total();
-                lines.add("Resurrection d6: " + die + ".");
-                if (die <= 5) {
-                    SplendorActions.vaultResurrection(sheet, key);
-                    lines.add("Resurrection is permanently vaulted.");
-                } else lines.add("Resurrection remains available.");
-            }
-            case "zone" -> {
-                String activation = "zone-" + java.util.UUID.randomUUID();
-                sheet.withObject("/resources").put("protection", 1);
-                removeEffects(sheet, "Zone of Protection source", null, null);
-                sheet.withArray("effects").addObject().put("id", activation).put("name", "Zone of Protection source")
-                        .put("kind", "buff").put("until", "longRest").put("sourceKey", key)
-                        .put("protectionZoneSource", true);
-                lines.add("Zone of Protection activated with Protection 1. Allies in the zone can join below.");
+                SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation(legacy, sourceName, null), stored);
+                return resolved.isV2() ? resolved.v2(category, sourceName) : null;
             }
         }
-        if (roll != null) {
-            roll.withArray("featureUses").add(actor.getId() + ":" + key + ":" + definition.path("id").asText());
-            if (definition.has("exclusiveRollGroup"))
-                roll.withArray("featureUses").add(actor.getId() + ":" + key + ":group:" + definition.path("exclusiveRollGroup").asText());
+        return null;
+    }
+
+    /** Task K8: whether every operation of the batch that names {@code actorId} applies or removes one of its effects. */
+    private static boolean effectsOnly(JsonNode request, String actorId) {
+        for (JsonNode operation : request.path("operations")) {
+            String type = operation.path("type").asText();
+            boolean effect = "applyEffect".equals(type) || "removeEffect".equals(type);
+            if (!effect && operation.toString().contains("\"" + actorId + "\"")) return false;
         }
-        applyConfiguredReport(definition, lines, name, source.path("name").asText(""), actor);
-        ObjectNode report = actionReportMessage(actor, source, configuredTitle(definition, name, textVars(actor, source, name)), lines, roll);
-                report.put("actorId", actor.getId());
-                if (kind.equals("zone")) {
-            JsonNode marker = sheet.path("effects").path(sheet.path("effects").size() - 1);
-            ObjectNode action = MAPPER.createObjectNode().put("allowSourceOwner", true);
-            ArrayNode benefits = MAPPER.createArrayNode();
-            ObjectNode join = benefits.addObject().put("id", "join").put("label", "Join Zone of Protection");
-            join.putArray("steps").addObject().put("op", "effect")
-                    .set("effect", SplendorActions.zoneEffect(sheet, actor.getId(), marker.path("id").asText(), 1));
-            attachActionBenefits(report, actor, sheet, action, benefits);
+        return true;
+    }
+
+    /** Task K8: the {key, source} of each effect a batch applies with stacking replaceSourceEverywhere. */
+    private static List<String[]> replacedEverywhere(JsonNode request) {
+        List<String[]> out = new ArrayList<>();
+        for (JsonNode operation : request.path("operations"))
+            if ("applyEffect".equals(operation.path("type").asText())
+                    && "replaceSourceEverywhere".equals(operation.path("effect").path("stacking").asText()))
+                out.add(new String[] {operation.path("effect").path("key").asText(), operation.path("source").asText()});
+        return out;
+    }
+
+    private Set<String> automationBatchTargetIds(JsonNode request) {
+        Set<String> ids = new java.util.LinkedHashSet<>();
+        JsonNode operations = request.path("operations");
+        if (!operations.isArray()) return ids;
+        for (JsonNode operation : operations) {
+            // Task K1: the ally a help rule helps.
+            if ("helpAlly".equals(operation.path("type").asText()) && operation.path("ally").isTextual())
+                ids.add(operation.path("ally").asText());
+            if ("spend".equals(operation.path("type").asText()) || "change".equals(operation.path("type").asText())) {
+                JsonNode ref = operation.path("resource").path("resource");
+                if (ref.path("actor").isTextual()) ids.add(ref.path("actor").asText());
+            } else if ("applyEffect".equals(operation.path("type").asText())
+                    || "removeEffect".equals(operation.path("type").asText())
+                    // Task Z5: the character whose spent use a rule restores.
+                    || "restoreUse".equals(operation.path("type").asText())) {
+                String holder = operation.path("holder").asText("");
+                if (!holder.isBlank() && !holder.startsWith("entity:")) ids.add(holder);
+            }
         }
-        List<String> deathReports = normalizeDeathChanges(changed);
-        if (!deathReports.isEmpty()) report.put("text", report.path("text").asText() + "\n" + String.join("\n", deathReports));
-        persistFeatureSheets(changed, roll == null ? report : roll, roll == null, roll == null ? null : report);
-        for (var entry : changed.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
-        if (roll != null) broadcastRollUpdate(roll);
-        sessionRolls.add(rollKey(report.path("id").asLong(), report.path("ts").asLong()));
-        deliver(report, null, false);
+        return ids;
     }
 
     private synchronized void handleFeature(Context ctx) {
@@ -2553,663 +3300,51 @@ public final class OnlineSessionServer {
             if (key.length() > 160 || actionId.isEmpty() || actionId.length() > 100)
                 throw new IllegalArgumentException("Invalid feature action.");
 
-            ObjectNode sourceSheet = storedSheet(sourceActor.getId());
-            JsonNode source = featureSource(sourceSheet, key);
-            JsonNode automation = key.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-            if (request.has("restDie")) {
-                if (!automation.path("restReroll").asBoolean() || !"reroll".equals(actionId))
-                    throw new IllegalArgumentException("This feature cannot reroll downtime dice.");
-                rerollRestDie(request, sourceActor, source, sourceSheet, key, automation);
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-            boolean hasRoll = request.path("roll").isObject();
-            JsonNode definition = featureDefinition(automation, actionId, hasRoll);
-            if (definition == null) throw new IllegalArgumentException("This feature action is no longer available.");
-            JsonNode followUpAction = null;
-            if (definition.has("followUpAction")) {
-                for (JsonNode action : automation.path("actions"))
-                    if (definition.path("followUpAction").asText().equals(action.path("id").asText())
-                            && action.path("chatOnly").asBoolean() && action.path("actionRoll").isObject()) {
-                        followUpAction = action;
-                        break;
-                    }
-                if (followUpAction == null)
-                    throw new IllegalArgumentException("This feature's follow-up roll is not configured correctly. Update its catalog entry.");
-            }
-            if (definition.has("specialAction")) {
-                resolveSpecialCardAction(request, sourceActor, sourceSheet, source, key, automation, definition);
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-            if (definition.path("copycat").asBoolean()) {
-                copycatAction(request, sourceActor, sourceSheet, key, automation, definition);
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-            boolean conditionalTrigger = false;
-            if (hasRoll) for (JsonNode trigger : automation.path("conditionalRollTriggers"))
-                if (actionId.equals(trigger.path("id").asText())) conditionalTrigger = true;
-            if (conditionalTrigger || key.startsWith("card:")) {
-                boolean active = key.startsWith("card:") && java.util.stream.StreamSupport.stream(sourceSheet.path("loadout").spliterator(), false)
-                        .anyMatch(card -> key.equals("card:" + card.path("name").asText())
-                                || key.startsWith("card:" + card.path("name").asText() + "/"));
-                if (!active) throw new IllegalArgumentException("This card must be in your active loadout.");
-                JsonNode condition = definition.path("loadoutDomain");
-                if (condition.isObject()) {
-                    String domain = condition.path("domain").asText();
-                    int minimum = condition.path("min").asInt();
-                    long count = java.util.stream.StreamSupport.stream(sourceSheet.path("loadout").spliterator(), false)
-                            .filter(card -> domain.equalsIgnoreCase(card.path("domain").asText())).count();
-                    if (domain.isBlank() || minimum < 1 || count < minimum)
-                        throw new IllegalArgumentException("This action requires more matching domain cards in the active loadout.");
-                }
-            }
-            if (definition.path("automatic").asBoolean())
-                throw new IllegalArgumentException("This feature resolves automatically when its roll is made.");
-            if (definition.path("vaultSource").asBoolean() && (!hasRoll || !key.startsWith("card:") || key.contains("/") && !key.startsWith("card:Copycat/")))
-                throw new IllegalArgumentException("Vaulting requires this card's successful reaction roll.");
-            if (definition.path("choices").isArray()) {
-                JsonNode choice = null;
-                for (JsonNode candidate : definition.path("choices"))
-                    if (candidate.path("id").asText().equals(request.path("choiceId").asText())) choice = candidate;
-                if (choice == null) throw new IllegalArgumentException("Choose one of this feature's roll benefits.");
-                ObjectNode chosen = definition.deepCopy();
-                chosen.put("label", definition.path("label").asText() + ": " + choice.path("label").asText());
-                if (choice.has("addDice")) chosen.set("addDice", choice.path("addDice"));
-                if (choice.path("steps").isArray()) chosen.set("steps", choice.path("steps").deepCopy());
-                definition = chosen;
-            }
-            if (definition.has("deathMove"))
-                throw new IllegalArgumentException("Use the Death move dialog to resolve this feature and its costs.");
-            if (definition.has("requiresEffect")) {
-                boolean active = false;
-                for (JsonNode effect : sourceSheet.path("effects"))
-                    if (definition.path("requiresEffect").asText().equals(effect.path("name").asText())) active = true;
-                if (!active) throw new IllegalArgumentException("The required effect is no longer active.");
-            }
-            if (definition.has("excludesEffect") && DruidEffects.hasEffect(sourceSheet, definition.path("excludesEffect").asText()))
-                throw new IllegalArgumentException("This effect is already active.");
-            String requiredResource = definition.path("requiresResource").asText("");
-            if (!requiredResource.isBlank() && sourceSheet.path("resources").path(requiredResource).asInt() <= 0)
-                throw new IllegalArgumentException("This feature requires " + requiredResource + " above 0.");
-            String emptyResource = definition.path("resourceEmpty").asText("");
-            if (!emptyResource.isBlank() && sourceSheet.path("resources").path(emptyResource).asInt() > 0)
-                throw new IllegalArgumentException("This feature is available only while " + emptyResource + " is empty.");
-
-            ObjectNode originalRoll = hasRoll ? findSessionRoll(request.path("roll")) : null;
-            if (hasRoll) validateTrigger(sourceActor, key, definition, originalRoll);
-            if (definition.has("splendorAction")) {
-                resolveSplendorAction(request, sourceActor, sourceSheet, source, key, automation, definition, originalRoll);
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-            if (hasRoll) ArcanaSageRules.validateDomain(sourceSheet, definition, originalRoll);
-            definition = ArcanaSageRules.selectAmount(definition, request, sourceSheet);
-            if (definition.has("spentTokenDamage")) {
-                JsonNode tokens = originalRoll == null ? MAPPER.nullNode() : originalRoll.path("spentTokens");
-                if (!key.equals(tokens.path("key").asText()) || tokens.path("amount").asInt() < 1)
-                    throw new IllegalArgumentException("This cast has no spent Chaos tokens.");
-                ((ObjectNode) definition).putObject("damage").put("dice", tokens.path("amount").asInt() + "d"
-                        + definition.path("spentTokenDamage").path("sides").asInt()).put("fixed", true).put("type", "magic");
-            }
-            else if (!hasRoll && !definition.has("target") && !definition.has("check") && !definition.has("chatBenefits")
-                    && !definition.has("distributeHope")
-                    && !definition.has("patronDice") && !definition.path("spendFavor").asBoolean()
-                    && !definition.path("menacingReach").asBoolean() && !definition.path("hostOwned").asBoolean()
-                    && !List.of("talisman", "lifeblood").contains(definition.path("witchAction").asText()))
-                throw new IllegalArgumentException("This feature action must be made from its character sheet.");
-
-            if (definition.path("halfProficiencyDamage").asBoolean()) {
-                if (clients.values().stream().noneMatch(client -> playerId.equals(client.playerId)))
-                    throw new IllegalArgumentException("Reconnect before rolling Glancing Blow damage. No Stress was paid.");
-                resolveGlancingBlow(sourceActor, sourceSheet, source, key, automation, definition, originalRoll, request.path("damage"));
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-
-            String targetMode = definition.path("target").asText("");
-            boolean lifeWard = "lifeWard".equals(automation.path("deathMove").path("kind").asText());
-            List<Campaign.Actor> targets;
-            if (lifeWard) {
-                if (!key.startsWith("card:Copycat/") && (!sourceSheet.path("loadout").isArray() || java.util.stream.StreamSupport.stream(sourceSheet.path("loadout").spliterator(), false)
-                        .noneMatch(card -> source.path("name").asText().equals(card.path("name").asText()))))
-                    throw new IllegalArgumentException("Life Ward must be in the active loadout.");
-                Campaign.Actor target = c.actor(request.path("targetActorId").asText());
-                if (target == null || target.isDisabled() || target.getOwnerId() == null || c.player(target.getOwnerId()) == null
-                        || target.getId().equals(sourceActor.getId()))
-                    throw new IllegalArgumentException("Choose an ally within Close range for Life Ward.");
-                targets = List.of(target);
-            } else {
-                targets = resolveFeatureTargets(c, sourceActor, request.path("targetActorId").asText(""), targetMode);
-            }
-            if (definition.path("excludeSourceActor").asBoolean() && !targetMode.isEmpty()
-                    && targets.stream().anyMatch(target -> target.getId().equals(sourceActor.getId())))
-                throw new IllegalArgumentException("Choose another character.");
-            if (definition.path("vaultSource").asBoolean()) {
-                ArrayNode loadout = sourceSheet.withArray("loadout");
-                int index = -1;
-                for (int i = 0; i < loadout.size(); i++)
-                    if ((key.startsWith("card:Copycat/") ? "card:Copycat" : key).equals("card:" + loadout.get(i).path("name").asText())) index = i;
-                if (index < 0) throw new IllegalArgumentException("This card is no longer in your active loadout.");
-                sourceSheet.withArray("vault").add(loadout.remove(index));
-                sourceSheet.put("compendiumRevision", sourceSheet.path("compendiumRevision").asLong() + 1);
-            }
-            Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
-            changedSheets.put(sourceActor.getId(), sourceSheet);
-            if (lifeWard) removeLifeWards(changedSheets, sourceActor.getId(), new java.util.LinkedHashMap<>());
-            for (Campaign.Actor target : targets) {
-                changedSheets.computeIfAbsent(target.getId(), id -> {
-                    try { return storedSheet(id); }
-                    catch (IOException e) { throw new FeatureIoException(e); }
-                });
-            }
-
-            String actionLabel = definition.path("label").asText("Feature");
-            String reportSource = source.path("name").asText(sourceActor.getName());
-            DiceRoller.Result damageRoll = null;
-            DiceRoller.Result banishRoll = null;
-            DiceRoller.Result utilityRoll = null;
-            if ((key.equals("card:Invigoration") || key.equals("card:Copycat/Invigoration")) && definition.has("resourceRoll")) {
-                utilityRoll = DiceRoller.roll(definition.path("selectedAmount").asInt() + "d6", config.maxDice(), diceRandom);
-                ((ObjectNode) definition).remove("damage");
-            }
-            if (definition.path("sendRoll").isObject()) {
-                String expression = definition.path("sendRoll").path("dice").asText()
-                        .replace("@total_proficiency", String.valueOf(featureAmount(MAPPER.getNodeFactory().textNode("@total_proficiency"), sourceSheet)));
-                utilityRoll = DiceRoller.roll(expression, config.maxDice(), diceRandom);
-            }
-            if (definition.path("damage").isObject()) {
-                JsonNode damage = definition.path("damage");
-                String expression = damage.path("dice").asText("");
-                if (!damage.path("fixed").asBoolean()) {
-                    if (!definition.path("hostOwned").asBoolean())
-                        throw new IllegalArgumentException("Use the feature damage dialog for this reaction.");
-                    boolean spellcast = "spellcast".equals(damage.path("count").asText());
-                    int count = Math.max(0, spellcast ? CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear())
-                            : CharacterSheetRules.proficiencyTotal(sourceSheet, c.getFear()));
-                    var matcher = java.util.regex.Pattern.compile("(\\d*)d(\\d+)").matcher(expression);
-                    expression = matcher.replaceAll(match -> {
-                        int dice = spellcast && !match.group(1).isEmpty()
-                                ? Math.multiplyExact(count, Integer.parseInt(match.group(1))) : count;
-                        return dice == 0 ? "0" : dice + "d" + match.group(2);
-                    });
-                }
-                damageRoll = DiceRoller.roll(expression, config.maxDice(), diceRandom);
-            }
-            if (definition.has("layerRoll")) {
-                String resource = definition.path("layerRoll").asText();
-                int layers = sourceSheet.path("resources").path(resource).asInt();
-                if (layers < 1) throw new IllegalArgumentException("Confusing Aura has no remaining layers.");
-                utilityRoll = DiceRoller.roll(layers + "d6", config.maxDice(), diceRandom);
-                boolean avoided = utilityRoll.rolls().stream().anyMatch(face -> face >= 5);
-                sourceSheet.withObject("/resources").put(resource, avoided ? layers - 1 : 0);
-            }
-            List<String> reportLines = new ArrayList<>();
-            if (definition.has("selectedAmount"))
-                reportLines.add("Selected " + definition.path("selectedAmount").asInt() + " "
-                        + (definition.has("selectAmount") ? definition.path("selectAmount").path("resource").asText() : definition.path("resourceRoll").path("resource").asText()) + ".");
-            if (definition.has("layerRoll")) {
-                int remaining = sourceSheet.path("resources").path(definition.path("layerRoll").asText()).asInt();
-                boolean avoided = utilityRoll.rolls().stream().anyMatch(face -> face >= 5);
-                reportLines.add(avoided ? "Attack fails; one layer is destroyed. " + remaining + " layers remain."
-                        : "All dice were 4 or lower: take the damage and Confusing Aura ends.");
-            }
-            int fearGrant = definition.path("giveFear").asInt();
-            int fearRemoval = definition.path("removeFear").asInt();
-            if (fearRemoval < 0 || fearRemoval > 1 || fearRemoval > c.getFear())
-                throw new IllegalArgumentException("There is no GM Fear to remove.");
-            if (fearRemoval > 0) reportLines.add("Removed " + fearRemoval + " GM Fear.");
-            if (fearGrant < 0 || fearGrant > 1) throw new IllegalArgumentException("Invalid GM Fear grant.");
-            if (fearGrant > 0) reportLines.add("Gave the GM " + fearGrant + " Fear.");
-            if (definition.path("report").isObject()) {
-                JsonNode report = definition.path("report");
-                int amount = report.has("resource")
-                        ? Math.max(0, sourceSheet.path("resources").path(report.path("resource").asText()).asInt()) * report.path("per").asInt(1)
-                        : report.has("dice")
-                        ? DiceRoller.roll(report.path("dice").asText(), config.maxDice(), diceRandom).total()
-                        : report.has("amount") ? featureAmount(report.path("amount"), sourceSheet) : 0;
-                reportLines.add(report.path("text").asText().replace("{amount}", String.valueOf(Math.max(0, amount)))
-                        .replace("{result}", utilityRoll == null ? "" : String.valueOf(utilityRoll.total())));
-            }
-            if (InvisibilityEffects.isCast(key, definition)) {
-                if (!hasRoll || targets.size() != 1)
-                    throw new IllegalArgumentException("Invisibility requires a successful cast and one recipient.");
-                int tokens = CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear());
-                InvisibilityEffects.prepareCast(sourceSheet, key, tokens);
-                reportLines.add("Prepared " + Math.max(0, tokens) + " Invisibility tokens on the caster's card.");
-            }
-            if (definition.path("banishDifficulty").asBoolean()) {
-                int count = CharacterSheetRules.spellcastTotal(sourceSheet, c.getFear());
-                if (count < 1) throw new IllegalArgumentException("Banish requires a positive Spellcast trait to roll d20s.");
-                banishRoll = DiceRoller.roll(count + "d20", config.maxDice(), diceRandom);
-                int highest = banishRoll.rolls().stream().mapToInt(Integer::intValue).max().orElseThrow();
-                ((ObjectNode) source).put("banishDifficulty", highest);
-                sourceSheet.put("compendiumRevision", sourceSheet.path("compendiumRevision").asLong(0) + 1);
-                reportLines.add("Banish difficulty: " + highest + ".");
-            }
-            if (definition.path("tokenGain").isObject()) {
-                JsonNode gain = definition.path("tokenGain");
-                JsonNode amount = request.path("amount");
-                int max = gain.path("max").asInt();
-                if (!amount.isInt() || amount.asInt() < 1 || amount.asInt() > max)
-                    throw new IllegalArgumentException("Choose a whole number of Feed tokens from 1 to " + max + ".");
-                ObjectNode resources = sourceSheet.withObject("/resources");
-                String resource = gain.path("resource").asText();
-                int before = resources.path(resource).asInt();
-                int after = Math.min(max, before + amount.asInt());
-                resources.put(resource, after);
-                reportLines.add("Gained " + (after - before) + " Feed tokens (" + after + "/" + max + ").");
-            }
-            if (definition.has("distributeHope")) {
-                int total = definition.path("distributeHope").asInt();
-                JsonNode input = request.path("allocations");
-                if (total < 1 || !input.isArray())
-                    throw new IllegalArgumentException("Choose how to distribute " + total + " Hope.");
-                Map<String, Integer> given = new java.util.LinkedHashMap<>();
-                int sum = 0;
-                for (JsonNode entry : input) {
-                    String id = entry.path("actorId").asText();
-                    Campaign.Actor recipient = c.actor(id);
-                    if (recipient == null || recipient.isDisabled() || recipient.getId().equals(sourceActor.getId())
-                            || recipient.getOwnerId() == null || c.player(recipient.getOwnerId()) == null
-                            || !entry.path("amount").isInt() || entry.path("amount").asInt() < 1 || given.containsKey(id))
-                        throw new IllegalArgumentException("Choose other player characters and whole numbers of Hope.");
-                    sum = Math.addExact(sum, entry.path("amount").asInt());
-                    given.put(id, entry.path("amount").asInt());
-                }
-                if (sum < 1 || sum > total) throw new IllegalArgumentException("Distribute 1 to " + total + " Hope.");
-                for (var share : given.entrySet()) {
-                    ObjectNode recipientSheet = changedSheets.computeIfAbsent(share.getKey(), id -> {
-                        try { return storedSheet(id); }
-                        catch (IOException e) { throw new FeatureIoException(e); }
-                    });
-                    ObjectNode track = requireTrack(recipientSheet, "hope");
-                    if (share.getValue() > track.path("slots").asInt() - track.path("on").asInt())
-                        throw new IllegalArgumentException(c.actor(share.getKey()).getName() + " cannot receive that much Hope.");
-                    gainTrack(recipientSheet, "hope", share.getValue());
-                    reportLines.add("Gave " + share.getValue() + " Hope to " + c.actor(share.getKey()).getName() + ".");
-                }
-            }
-            if (definition.path("transferHope").asBoolean()) {
-                JsonNode amount = request.path("amount");
-                if (!amount.isInt() || amount.asInt() < 1 || targets.size() != 1 || targets.getFirst().equals(sourceActor))
-                    throw new IllegalArgumentException("Choose an ally and a positive whole number of Hope.");
-                ObjectNode targetSheet = changedSheets.get(targets.getFirst().getId());
-                ObjectNode hopeTrack = requireTrack(targetSheet, "hope");
-                if (amount.asInt() > hopeTrack.path("slots").asInt() - hopeTrack.path("on").asInt())
-                    throw new IllegalArgumentException("The ally cannot receive that much Hope.");
-                applyFeatureCost(sourceSheet, MAPPER.createObjectNode().put("hope", amount.asInt()));
-                gainTrack(targetSheet, "hope", amount.asInt());
-                reportLines.add("Gave " + amount.asInt() + " Hope to " + targets.getFirst().getName() + ".");
-            }
-            applyFeatureCost(sourceSheet, definition.path("cost"));
-            if (definition.path("spendHopeAmount").asBoolean()) {
-                JsonNode amount = request.path("amount");
-                if (!amount.isInt() || amount.asInt() < 1)
-                    throw new IllegalArgumentException("Choose a positive whole number of Hope.");
-                applyFeatureCost(sourceSheet, MAPPER.createObjectNode().put("hope", amount.asInt()));
-                reportLines.add("Spent " + amount.asInt() + " Hope.");
-            }
-            JsonNode uses = definition.path("uses").isObject() ? definition.path("uses")
-                    : definition.path("usesSource").asBoolean(true) ? automation.path("uses") : MAPPER.nullNode();
-            useFeatureLimit(sourceSheet, key, effectiveFeatureUses(sourceSheet, key, uses));
-            resolveWarlockAction(sourceSheet, definition, request, reportLines);
-            if ("lifeblood".equals(definition.path("witchAction").asText())) {
-                removeEffects(sourceSheet, "Lifeblood Talisman source", null, null);
-                sourceSheet.withArray("effects").addObject().put("id", "blood-" + java.util.UUID.randomUUID())
-                        .put("witchGrant", "lifeblood").put("name", "Lifeblood Talisman source")
-                        .put("kind", "buff").put("until", "manual").put("sourceKey", key);
-                reportLines.add("Created a Lifeblood Talisman. Give it from Loot to transfer its protection.");
-            }
-            if ("talisman".equals(definition.path("witchAction").asText())) {
-                JsonNode amount = request.path("amount");
-                if (!amount.isInt() || amount.asInt() < 1)
-                    throw new IllegalArgumentException("Choose a positive whole number of Hope for the Enchanted Talisman.");
-                applyFeatureCost(sourceSheet, MAPPER.createObjectNode().put("hope", amount.asInt()));
-                sourceSheet.withObject("/resources").put("enchanted-talisman", amount.asInt());
-                removeEffects(sourceSheet, "Enchanted Talisman source", null, null);
-                sourceSheet.withArray("effects").addObject().put("id", "witch-" + java.util.UUID.randomUUID())
-                        .put("witchGrant", "talisman").put("name", "Enchanted Talisman source")
-                        .put("kind", "buff").put("until", "rest").put("sourceKey", key)
-                        .put("tokenResource", "enchanted-talisman");
-                reportLines.add("Spent " + amount.asInt() + " Hope to create an Enchanted Talisman with "
-                        + amount.asInt() + " tokens.");
-            }
-
-            if (hasRoll && definition.has("damageDice")) {
-                editDamageDice(originalRoll, definition, request, reportLines);
-            }
-            if (hasRoll && definition.has("rerollResourceDice")) {
-                WarriorAutomation.rerollOnes(originalRoll, definition.path("rerollResourceDice").asText(),
-                        config.maxDice(), diceRandom, reportLines);
-            }
-
-            if (definition.path("check").isObject()) {
-                JsonNode check = definition.path("check");
-                DiceRoller.Result result = DiceRoller.roll(check.path("dice").asText(""), config.maxDice(), diceRandom);
-                int die = result.rolls().isEmpty() ? 0 : result.rolls().getFirst();
-                if (check.has("gain") || check.has("success")) {
-                    if (die == check.path("success").asInt()) {
-                        ArrayNode steps = MAPPER.createArrayNode();
-                        if (check.has("gain"))
-                            steps.addObject().put("op", "gain").put("resource", check.path("gain").asText()).put("amount", 1);
-                        else if (definition.path("steps").isArray()) steps.addAll((ArrayNode) definition.path("steps").deepCopy());
-                        applyFeatureSteps(sourceSheet, steps, actionLabel, sourceActor, key, reportLines);
-                    } else reportLines.add(check.has("gain") ? "No resource gained."
-                            : "No effect (needed " + check.path("success").asInt() + ").");
-                    if (originalRoll != null) {
-                        originalRoll.withArray("featureUses").add(sourceActor.getId() + ":" + key + ":" + actionId);
-                        sourceSheet.put("featureRevision", sourceSheet.path("featureRevision").asLong() + 1);
-                        store.saveSheetsAndRoll(c.getId(), changedSheets, originalRoll);
-                        broadcastRollUpdate(originalRoll);
-                    } else commitFeatureSheets(changedSheets);
-                    sendFeatureState(sourceActor, sourceSheet);
-                    publishFeatureCheck(sourceActor, source, actionLabel, result, String.join(" ", reportLines));
-                    actionResponse(ctx, playerId, sourceActor);
-                    return;
-                }
-                boolean marked = die != check.path("unless").asInt(Integer.MIN_VALUE);
-                String mark = check.path("mark").asText("stress");
-                if (!isTrack(mark)) throw new IllegalArgumentException("Invalid feature check consequence.");
-                if (marked) markTrack(sourceSheet, mark, 1);
-                String resourceLabel = switch (mark) {
-                    case "hp" -> "HP";
-                    case "hope" -> "Hope";
-                    case "armor" -> "Armor";
-                    default -> "Stress";
-                };
-                String consequence = marked ? "Marked 1 " + resourceLabel + "." : "No " + resourceLabel + " marked.";
-                changedSheets.put(sourceActor.getId(), sourceSheet);
-                commitFeatureSheets(changedSheets);
-                for (var entry : changedSheets.entrySet()) sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-                publishFeatureCheck(sourceActor, source, actionLabel, result, consequence);
-                actionResponse(ctx, playerId, sourceActor);
-                return;
-            }
-
-            for (JsonNode step : definition.path("steps")) {
-                JsonNode effect = step.path("effect");
-                if (!"effect".equals(step.path("op").asText())
-                        || !(effect.path("endOnSourceSevere").asBoolean() || effect.path("exclusiveSource").asBoolean())) continue;
-                for (Campaign.Actor actor : c.getActors()) {
-                    if (actor.isDisabled()) continue;
-                    ObjectNode existing = changedSheets.get(actor.getId());
-                    boolean wasLoaded = existing != null;
-                    if (existing == null) {
-                        try { existing = storedSheet(actor.getId()); }
-                        catch (IOException e) { throw new FeatureIoException(e); }
-                    }
-                    if (removeSevereEffectsFromSource(existing, sourceActor.getId(), key))
-                        changedSheets.put(actor.getId(), existing);
-                    else if (wasLoaded) changedSheets.put(actor.getId(), existing);
-                }
-            }
-
-            if (hasRoll && definition.path("swapDuality").asBoolean()) {
-                ArrayNode dice = originalRoll.withArray("rolls");
-                JsonNode hope = dice.get(0);
-                JsonNode fear = dice.get(1);
-                dice.set(0, fear);
-                dice.set(1, hope);
-                originalRoll.put("outcome", fear.asInt() > hope.asInt() ? "hope" : "fear");
-                int index = 0;
-                for (JsonNode detail : originalRoll.path("breakdown")) {
-                    if (!(detail instanceof ObjectNode part)) continue;
-                    ArrayNode values = part.withArray("rolls");
-                    int before = 0, after = 0;
-                    for (int i = 0; i < values.size(); i++, index++) {
-                        before += values.get(i).asInt();
-                        if (index < 2) values.set(i, dice.get(index));
-                        after += values.get(i).asInt();
-                    }
-                    part.put("total", part.path("total").asInt() + after - before);
-                }
-                reportLines.add("Swapped the original Hope and Fear dice; the total is unchanged.");
-            }
-            if (hasRoll && definition.has("rerollDualityDie"))
-                rerollFeatureDualityDie(originalRoll, definition.path("rerollDualityDie").asText(), reportLines);
-            if (hasRoll && (key.equals("card:Reassurance") || key.equals("card:Copycat/Reassurance")) && definition.path("hostRollAction").asBoolean()) {
-                rerollFeatureDualityDie(originalRoll, "hope", reportLines);
-                rerollFeatureDualityDie(originalRoll, "fear", reportLines);
-            }
-            if (hasRoll && definition.has("advanceEffect")) {
-                String name = definition.path("advanceEffect").asText();
-                ObjectNode effect = null;
-                for (JsonNode candidate : sourceSheet.path("effects"))
-                    if (name.equals(candidate.path("name").asText()) && candidate instanceof ObjectNode object) effect = object;
-                if (effect == null || !effect.path("counter").isObject())
-                    throw new IllegalArgumentException("The tracked effect is no longer active.");
-                ObjectNode counter = effect.withObject("/counter");
-                int max = counter.path("max").asInt();
-                int best = 0;
-                var levels = counter.path("maxByLevel").fields();
-                while (levels.hasNext()) {
-                    var entry = levels.next();
-                    int threshold = Integer.parseInt(entry.getKey());
-                    if (threshold <= sourceSheet.path("level").asInt(1) && threshold > best) {
-                        best = threshold;
-                        max = entry.getValue().asInt();
-                    }
-                }
-                int value = counter.path("value").asInt() + 1;
-                if (value > max) {
-                    removeEffects(sourceSheet, name, null, null);
-                    reportLines.add("Ended " + name + " (die exceeded d" + max + ").");
-                } else {
-                    counter.put("value", value);
-                    reportLines.add(name + " die increased to " + value + " (d" + max + ").");
-                }
-            }
-            if (hasRoll && definition.has("outcome")) {
-                String outcome = definition.path("outcome").asText("");
-                if (!"hope".equals(outcome) && !"fear".equals(outcome))
-                    throw new IllegalArgumentException("Invalid outcome conversion.");
-                originalRoll.put("outcome", outcome);
-            }
-            if (hasRoll && definition.has("dualityDieBonus")) {
-                JsonNode bonus = definition.path("dualityDieBonus");
-                String die = bonus.path("die").asText();
-                int value = bonus.path("value").asInt();
-                if (!"duality".equals(originalRoll.path("kind").asText())
-                        || !List.of("hope", "fear").contains(die) || value <= 0 || value > 100)
-                    throw new IllegalArgumentException("Invalid Duality die bonus.");
-                String effectName = definition.path("endEffect").asText("");
-                String bonusUse = sourceActor.getId() + ":effectBonus:" + effectName;
-                if (!effectName.isEmpty() && containsText(originalRoll.withArray("featureUses"), bonusUse))
-                    throw new IllegalArgumentException("This effect was already used on that roll.");
-                ArrayNode dice = originalRoll.withArray("rolls");
-                if (!originalRoll.has("originalDualityDice"))
-                    originalRoll.set("originalDualityDice", MAPPER.createArrayNode().add(dice.get(0)).add(dice.get(1)));
-                if (!originalRoll.path("breakdown").isArray() || originalRoll.path("breakdown").isEmpty()) {
-                    ArrayNode details = originalRoll.putArray("breakdown");
-                    String expression = originalRoll.path("expression").asText();
-                    String hopeExpression = expression.startsWith("1d20+") ? "1d20" : "1d12";
-                    String fearExpression = expression.matches("^1d(?:12|20)\\+1d20.*") ? "1d20" : "1d12";
-                    details.addObject().put("label", "Hope die").put("expression", hopeExpression)
-                            .put("total", dice.get(0).asInt()).putArray("rolls").add(dice.get(0));
-                    details.addObject().put("label", "Fear die").put("expression", fearExpression)
-                            .put("total", dice.get(1).asInt()).putArray("rolls").add(dice.get(1));
-                    ObjectNode other = details.addObject().put("label", "Other modifiers and dice").put("expression", "")
-                            .put("total", originalRoll.path("total").asInt() - dice.get(0).asInt() - dice.get(1).asInt());
-                    ArrayNode otherDice = other.putArray("rolls");
-                    for (int i = 2; i < dice.size(); i++) otherDice.add(dice.get(i));
-                }
-                int target = "hope".equals(die) ? 0 : 1;
-                int oldValue = dice.get(target).asInt();
-                dice.set(target, MAPPER.getNodeFactory().numberNode(Math.addExact(oldValue, value)));
-                originalRoll.put("total", Math.addExact(originalRoll.path("total").asInt(), value));
-                originalRoll.put("expression", originalRoll.path("expression").asText() + "+" + value);
-                int hope = dice.get(0).asInt(), fear = dice.get(1).asInt();
-                if (hope == fear) originalRoll.remove("outcome");
-                else originalRoll.put("outcome", hope > fear ? "hope" : "fear");
-                int index = 0;
-                for (JsonNode detail : originalRoll.path("breakdown")) {
-                    if (!(detail instanceof ObjectNode part)) continue;
-                    ArrayNode values = part.withArray("rolls");
-                    for (int i = 0; i < values.size(); i++, index++) {
-                        if (index == target) {
-                            values.set(i, dice.get(target));
-                            part.put("total", Math.addExact(part.path("total").asInt(), value));
-                            part.withArray("notes").addObject().put("label", actionLabel)
-                                    .put("impact", "+" + value + " to " + die + " die (rolled " + oldValue + ")");
-                        }
-                    }
-                }
-                reportLines.add("Added " + value + " to the " + die + " die (rolled " + oldValue + ").");
-                if (!effectName.isEmpty()) originalRoll.withArray("featureUses").add(bonusUse);
-            }
-            if (hasRoll && definition.has("addDice")) {
-                DiceRoller.Result extra = DiceRoller.roll(definition.path("addDice").asText(), config.maxDice(), diceRandom);
-                if (originalRoll.path("rolls").size() + extra.rolls().size() > config.maxDice())
-                    throw new IllegalArgumentException("Adding these dice exceeds the host's dice limit.");
-                originalRoll.put("total", Math.addExact(originalRoll.path("total").asInt(), extra.total()));
-                originalRoll.put("expression", originalRoll.path("expression").asText() + "+" + extra.expression());
-                for (int die : extra.rolls()) originalRoll.withArray("rolls").add(die);
-                ObjectNode detail = originalRoll.withArray("breakdown").addObject()
-                        .put("label", actionLabel).put("expression", extra.expression()).put("total", extra.total());
-                detail.set("rolls", MAPPER.valueToTree(extra.rolls()));
-                String added = extra.rolls().isEmpty() ? String.valueOf(extra.total()) : extra.expression() + " = " + extra.total();
-                reportLines.add("Added " + added + " to the original roll.");
-            }
-
-            for (Campaign.Actor target : targets) {
-                ObjectNode targetSheet = changedSheets.get(target.getId());
-                if (definition.has("endEffect")) {
-                    String effectName = definition.path("endEffect").asText();
-                    if (definition.path("deathrunResult").asBoolean()) {
-                        ArrayNode effects = targetSheet.withArray("effects");
-                        for (int i = effects.size() - 1; i >= 0; i--)
-                            if (effectName.equals(effects.get(i).path("name").asText())
-                                    && originalRoll.path("deathrun").path("effectId").equals(effects.get(i).path("id"))) effects.remove(i);
-                    } else removeEffects(targetSheet, effectName, null, null);
-                }
-                if (definition.path("steps").isArray()) {
-                    List<String> targetLines = new ArrayList<>();
-                    applyFeatureSteps(targetSheet, definition.path("steps"), actionLabel, sourceActor, key, targetLines);
-                    for (String line : targetLines)
-                        reportLines.add(("actor".equals(targetMode) || "party".equals(targetMode) || !target.equals(sourceActor)
-                                ? target.getName() + ": " : "") + line);
-                }
-            }
-
-            if (source.path("dmManaged").asBoolean() && !source.has("dmConsumeOnRoll"))
-                DmCustomEffects.consume(sourceSheet, Set.of(key.substring("effect:".length())));
-
-            if (hasRoll) {
-                ArrayNode featureUses = originalRoll.withArray("featureUses");
-                String use = sourceActor.getId() + ":" + key + ":" + actionId;
-                if (!definition.path("repeatable").asBoolean() && !containsText(featureUses, use)) featureUses.add(use);
-                if (definition.has("exclusiveRollGroup"))
-                    featureUses.add(sourceActor.getId() + ":" + key + ":group:" + definition.path("exclusiveRollGroup").asText());
-            }
-
-            applyConfiguredReport(definition, reportLines, actionLabel, reportSource, sourceActor);
-            ArrayNode benefits = actionBenefits(sourceSheet, key, definition);
-            ObjectNode benefitReport = null;
-            if (utilityRoll != null) {
-                benefitReport = featureRollMessage(sourceActor, source, actionLabel, utilityRoll);
-                benefitReport.put("source", "featureAction:" + key + ":" + actionId);
-                benefitReport.putObject("featureRoll").put("name", reportSource).put("result", utilityRoll.total())
-                        .put("consequence", definition.path("sendRoll").path("base").asText().equals("evasion")
-                                ? "+" + utilityRoll.total() + " Evasion against this attack." : String.join(" ", reportLines));
-            }
-            if (damageRoll != null) {
-                benefitReport = featureRollMessage(sourceActor, source, actionLabel, damageRoll);
-                String damageType = definition.path("damage").path("type").asText("physical");
-                benefitReport.put("source", ("magic".equals(damageType) ? "damage,magicdamage" : "damage")
-                        + ",featureAction:" + key + ":" + actionId);
-                benefitReport.putObject("featureRoll").put("name", reportSource).put("result", damageRoll.total())
-                        .put("consequence", damageType + " damage. " + definition.path("description").asText(""));
-            }
-            if (!benefits.isEmpty()) {
-                if (reportLines.isEmpty()) reportLines.add("Used " + actionLabel + ".");
-                benefitReport = actionReportMessage(sourceActor, source, configuredReportTitle(sourceSheet, source, definition, actionLabel, sourceActor), reportLines, null);
-                benefitReport.put("actorId", sourceActor.getId());
-                attachActionBenefits(benefitReport, sourceActor, sourceSheet, definition, benefits);
-            }
-            if (definition.has("chatDamage") || fearGrant > 0) {
-                if (benefitReport == null)
-                    benefitReport = actionReportMessage(sourceActor, source, configuredReportTitle(sourceSheet, source, definition, actionLabel, sourceActor), reportLines, originalRoll);
-                benefitReport.put("actorId", sourceActor.getId());
-                if (definition.has("chatDamage")) {
-                    ObjectNode button = benefitReport.putObject("actionDamage").put("label", "Damage");
-                    button.set("damage", definition.path("chatDamage"));
-                }
-            }
-            if (benefitReport == null && banishRoll == null && (!definition.has("reroll") || definition.path("hostRollAction").asBoolean())) {
-                if (reportLines.isEmpty()) reportLines.add("Used " + actionLabel + ".");
-                benefitReport = actionReportMessage(sourceActor, source, configuredReportTitle(sourceSheet, source, definition, actionLabel, sourceActor), reportLines, originalRoll);
-            }
-            if (benefitReport != null && followUpAction != null) {
-                benefitReport.put("actorId", sourceActor.getId());
-                benefitReport.putObject("actionFollowUp").put("name", source.path("name").asText())
-                        .put("id", followUpAction.path("id").asText()).put("label", followUpAction.path("label").asText());
-            }
-            if (fearGrant > 0 || fearRemoval > 0) {
-                if (benefitReport == null)
-                    benefitReport = actionReportMessage(sourceActor, source, configuredReportTitle(sourceSheet, source, definition, actionLabel, sourceActor), reportLines, originalRoll);
-                List<String> deathReports = normalizeDeathChanges(changedSheets);
-                for (ObjectNode sheet : changedSheets.values()) {
-                    sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-                    if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
-                        throw new IllegalArgumentException("The character sheet is too large.");
-                }
-                int fear = Math.addExact(c.getFear(), fearGrant) - fearRemoval;
-                List<ObjectNode> reports = new ArrayList<>();
-                reports.add(benefitReport);
-                if (!deathReports.isEmpty()) reports.add(deathStateMessage("dm", "DM", "Party", deathReports));
-                store.saveFearReward(c.getId(), changedSheets, originalRoll, reports, fear);
-                c.setFear(fear);
-                patchAllMaps(next -> next.put("fear", fear));
-                host.campaignChanged(c);
-                for (int i = 1; i < reports.size(); i++) deliver(reports.get(i), null, false);
-            } else if (benefitReport != null && originalRoll != null) {
-                List<String> deathReports = normalizeDeathChanges(changedSheets);
-                if (!deathReports.isEmpty()) benefitReport.put("text", benefitReport.path("text").asText() + "\n" + String.join("\n", deathReports));
-                persistFeatureSheets(changedSheets, originalRoll, false, benefitReport);
-            } else commitFeatureSheets(changedSheets, benefitReport == null ? originalRoll : benefitReport, benefitReport != null);
-            if (hasRoll) broadcastRollUpdate(originalRoll);
-            for (var entry : changedSheets.entrySet()) {
-                Campaign.Actor actor = c.actor(entry.getKey());
-                if (actor != null) sendFeatureState(actor, entry.getValue());
-            }
-            if (benefitReport != null) {
-                sessionRolls.add(rollKey(benefitReport.path("id").asLong(), benefitReport.path("ts").asLong()));
-                deliver(benefitReport, null, false);
-            } else if (banishRoll != null) {
-                publishFeatureCheck(sourceActor, source, actionLabel, banishRoll, String.join(" ", reportLines));
-            } else if (utilityRoll != null) {
-                publishFeatureCheck(sourceActor, source, actionLabel, utilityRoll, String.join(" ", reportLines));
-            } else if (damageRoll != null) {
-                String damageType = definition.path("damage").path("type").asText("physical");
-                ObjectNode damage = featureRollMessage(sourceActor, source, actionLabel, damageRoll);
-                damage.put("source", "magic".equals(damageType) ? "damage,magicdamage" : "damage");
-                damage.putObject("featureRoll").put("name", reportSource).put("result", damageRoll.total())
-                        .put("consequence", damageType + " damage. " + definition.path("description").asText(""));
-                deliver(damage, null);
-            } else if (!definition.has("reroll")) {
-                if (reportLines.isEmpty()) reportLines.add("Used " + actionLabel + ".");
-                if (hasRoll && definition.has("outcome"))
-                    reportLines.add(0, "Changed the original roll to " + ("hope".equals(definition.path("outcome").asText()) ? "Hope" : "Fear") + ".");
-                publishActionReport(sourceActor, source, configuredReportTitle(sourceSheet, source, definition, actionLabel, sourceActor), reportLines, originalRoll);
-            }
-            actionResponse(ctx, playerId, sourceActor);
+            // Task M3: the host's v1 feature-action path is gone (actions, roll triggers, rest rerolls, Banish, checks and the
+            // rest). A v2 source runs its actions through the automation batch (POST /api/automation/batch); a source still in v1
+            // form fails visibly.
+            JsonNode source = featureSource(storedSheet(sourceActor.getId()), key);
+            String sourceName = source.path("name").asText("");
+            SourceAutomation resolved = key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
+                    : sourceAutomation(key, sourceName, source.path("automation"));
+            if (resolved.isV2())
+                throw new IllegalArgumentException((sourceName.isEmpty() ? "This feature" : sourceName)
+                        + " uses automation v2. Use its controls on the character sheet or the roll's chat card.");
+            resolved.requireCurrent(sourceName);
+            if (key.startsWith("effect:") && !source.has("key")) throw new IllegalArgumentException(SourceAutomation.legacyProblem(sourceName));
+            throw new IllegalArgumentException("This feature action is no longer available.");
         } catch (FeatureIoException e) {
             json(ctx, 500, errorBody("Could not read the target character sheet."));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             json(ctx, 400, errorBody("Invalid feature request."));
         } catch (IllegalArgumentException e) {
             json(ctx, 400, errorBody(e.getMessage()));
+        } catch (AutomationBatch.Rejection e) {
+            // Task Z2: a rest's operations on other characters are checked as a batch's (a stale copy answers 409).
+            json(ctx, e.status(), errorBody(e.getMessage()));
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not save the feature action."));
         }
     }
-
-    private static boolean containsNumber(JsonNode values, int number) {
-        for (JsonNode value : values) if (value.isInt() && value.asInt() == number) return true;
-        return false;
+    /**
+     * Task M3: a transactional card roll carried v1 roll options ({@code hostOptions}) and v1 host-paid action rolls
+     * ({@code hostAction}), which the host no longer runs: a v2 source's options and requested rolls commit through its automation
+     * batch after the roll is sent. The request is refused with the problem of the source it names.
+     */
+    private void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
+        ObjectNode sheet = storedSheet(actor.getId());
+        List<JsonNode> named = new ArrayList<>();
+        request.path("hostOptions").forEach(named::add);
+        if (request.path("hostAction").isObject()) named.add(request.path("hostAction"));
+        for (JsonNode option : named) {
+            String key = option.path("key").asText("");
+            JsonNode source = featureSource(sheet, key);
+            String name = source.path("name").asText("");
+            (key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
+                    : sourceAutomation(key, name, source.path("automation"))).requireCurrent(name);
+            if (key.startsWith("effect:") && !source.has("key")) throw new IllegalArgumentException(SourceAutomation.legacyProblem(name));
+        }
+        throw new IllegalArgumentException("This roll's options are no longer run by the host. Reopen the roll from the character sheet.");
     }
 
     private synchronized void resolveBoneValorDamage(Campaign.Actor actor, JsonNode request) throws IOException {
@@ -3241,19 +3376,35 @@ public final class OnlineSessionServer {
             String key = selected.path("key").asText(), id = selected.path("id").asText();
             if (!ids.add(key + "/" + id)) throw new IllegalArgumentException("Duplicate mitigation option.");
             JsonNode auto;
+            // Task L1: a v2 source's options are its damage.before rules, read through the P4 accessor in v1's option shape.
+            SourceAutomation v2 = null;
+            String v2Category = "classes", v2Name;
             if (key.startsWith("effect:")) {
                 auto = null;
                 for (JsonNode effect : before.path("effects"))
                     if (key.equals("effect:" + effect.path("id").asText())) auto = effect;
                 if (auto == null) throw new IllegalArgumentException("The selected mitigation effect is no longer active.");
+                v2Name = auto.path("name").asText("");
+                SourceAutomation stored = SourceAutomation.of(auto.path("automation"));
+                if (stored.isV2()) v2 = stored;
+                // Task M3: a v1 effect instance's mitigation fields are no longer read.
+                else throw new IllegalArgumentException(SourceAutomation.legacyProblem(v2Name));
             } else {
                 JsonNode source = featureSource(before, key);
-                auto = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
+                v2Name = source.path("name").asText();
+                SourceAutomation resolved = sourceAutomation(key, v2Name, source.path("automation")).requireCurrent(v2Name);
+                auto = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+                if (resolved.isV2()) {
+                    v2 = resolved;
+                    JsonNode linked = source.path("catalog").path("category");
+                    v2Category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                            "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText()
+                            : key.startsWith("card:") ? "domain-cards" : key.startsWith("armor:") ? "armor"
+                            : key.startsWith("weapon:") ? "weapons" : key.startsWith("item:") ? "items" : "classes";
+                }
             }
             JsonNode option = null;
-            for (String field : List.of("mitigation", "conditionalMitigation"))
-                for (JsonNode candidate : auto.path(field))
-                    if (id.equals(candidate.path("id").asText())) option = candidate;
+            if (v2 != null) option = MitigationRules.legacyOption(v2.v2(v2Category, v2Name.isBlank() ? "source" : v2Name), id);
             if (option == null || key.startsWith("card:") && !activeCardKey(before, key))
                 throw new IllegalArgumentException("A selected mitigation is no longer available.");
             if (!option.path("passive").asBoolean() && !(input.path("selected") instanceof ArrayNode selectedIds
@@ -3279,20 +3430,35 @@ public final class OnlineSessionServer {
                 special = true;
             }
             if (option.has("clearStress")) special = true;
-            if (option.path("protectionZone").asBoolean()) special = true;
             if (option.path("hiddenRoll").asBoolean()) {
-                int count = CharacterSheetRules.proficiencyTotal(before, campaign.getFear());
+                int count = CharacterSheetRules.proficiencyTotal(before, campaign);
                 if (count < 1) throw new IllegalArgumentException("Unyielding Armor needs positive current Proficiency.");
                 DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), diceRandom);
                 int saved = dice.rolls().contains(6) ? 1 : 0;
                 int clientSaved = armorUsed - armorMarked;
                 int difference = clientSaved - saved;
                 next.withObject("/armorTrack").put("on", next.path("armorTrack").path("on").asInt() + difference);
+                int shownMarked = armorMarked;
                 armorMarked += difference;
-                report = report.replaceAll("Unyielding Armor \\[[^\\]]*\\]", "Unyielding Armor " + dice.rolls())
-                        .replaceAll("Used \\d+ Armor Slots?(?: \\(\\d+ marked\\))?",
-                                "Used " + armorUsed + " Armor Slot" + (armorUsed == 1 ? "" : "s")
-                                        + (armorMarked == armorUsed ? "" : " (" + armorMarked + " marked)"));
+                // Task TX2a: the option's and the Armor line of the client's report are found and rebuilt from the damage data
+                // (TextTemplates words them as damage.ts does), not matched by an entry name or a pattern of the shown text.
+                Integer shownQuantity = option.path("quantity").asBoolean() ? quantity : null;
+                String label = option.path("label").asText();
+                // Task TX2c: the lines are texts.json templates; the option's line is found around its client-rolled faces.
+                String marker = "\u0000";
+                String optionLine = "• " + TextTemplates.damageUsed(TextTemplates.mitigationWithDice(TextTemplates.mitigationUsed(label, shownQuantity, null), marker));
+                String optionStart = optionLine.substring(0, optionLine.indexOf(marker));
+                String optionEnd = optionLine.substring(optionLine.indexOf(marker) + marker.length());
+                String armorLine = "• " + TextTemplates.damageUsed(TextTemplates.armorUsed(armorUsed, shownMarked));
+                String[] reportLines = report.split("\n", -1);
+                for (int i = 0; i < reportLines.length; i++) {
+                    if (reportLines[i].startsWith(optionStart) && reportLines[i].endsWith(optionEnd)
+                            && reportLines[i].length() > optionStart.length() + optionEnd.length())
+                        reportLines[i] = "• " + TextTemplates.damageUsed(TextTemplates.mitigationUsed(label, shownQuantity, dice.rolls()));
+                    else if (reportLines[i].equals(armorLine))
+                        reportLines[i] = "• " + TextTemplates.damageUsed(TextTemplates.armorUsed(armorUsed, armorMarked));
+                }
+                report = String.join("\n", reportLines);
                 special = true;
             }
         }
@@ -3332,21 +3498,37 @@ public final class OnlineSessionServer {
             freeStress -= marked;
         }
         int armorBeforeRewards = before.path("armorTrack").path("on").asInt() + armorMarked;
+        dmmt.online.automation.PassiveStatFold rewardFold = null;
         for (JsonNode card : before.path("loadout")) {
-            for (JsonNode reward : card.path("automation").path("conditionalDamageRewards")) {
-                if (hp < Math.max(1, reward.path("minHp").asInt())
-                        || reward.path("noArmorMarked").asBoolean() && armorMarked > 0) continue;
-                JsonNode gate = reward.path("loadoutDomain");
-                int count = 0;
-                for (JsonNode active : before.path("loadout"))
-                    if (gate.path("domain").asText().equalsIgnoreCase(active.path("domain").asText())) count++;
-                if (!gate.isMissingNode() && count < gate.path("min").asInt()) continue;
-                gainHope += reward.path("gainHope").asInt();
-                int clear = reward.path("clearArmor").asInt();
-                if (clear > 0) {
-                    int cleared = Math.min(armorBeforeRewards, clear);
-                    armorBeforeRewards -= cleared;
-                    if (clear > cleared) gainHope += Math.max(0, before.path("activeArmor").path("automation").path("overflowHope").asInt());
+            // Task L2c: a v2 card's damage.after rules (v1 conditionalDamageRewards), whose conditions read the committed damage.
+            // Task M3: a loadout card still in v1 form fails visibly (its rewards are no longer read).
+            SourceAutomation.of(card.path("automation")).requireCurrent(card.path("name").asText(""));
+            if (SourceAutomation.of(card.path("automation")).isV2()) {
+                for (JsonNode rule : card.path("automation").path("rules")) {
+                    if (!"event".equals(rule.path("trigger").path("type").asText())
+                            || !"damage.after".equals(rule.path("trigger").path("event").asText())) continue;
+                    if (rewardFold == null)
+                        rewardFold = CharacterSheetRules.lifecycleFold(before, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+                    boolean holds;
+                    try {
+                        holds = rewardFold.eventCondition(card.path("automation"), rule, Map.of("damage", Map.of(
+                                "amount", (double) (result.path("negated").asBoolean() ? 0 : result.path("damage").asInt()),
+                                "severity", (double) (result.path("negated").asBoolean() ? 0 : result.path("final").asInt()),
+                                "markedHp", (double) hp, "type", input.path("type").asText("physical"),
+                                // As v1's host reads noArmorMarked here: the committed Armor Slots the damage marked.
+                                "armorMarked", (double) armorMarked)));
+                    } catch (RuntimeException error) {
+                        throw new IllegalArgumentException("This mitigation uses a value the host cannot apply.");
+                    }
+                    // An inactive card, or a reward whose condition fails, gives nothing (as the browser skips it).
+                    if (!holds) continue;
+                    int[] reward = MitigationRules.damageReward(rule);
+                    gainHope += reward[0];
+                    if (reward[1] > 0) {
+                        int cleared = Math.min(armorBeforeRewards, reward[1]);
+                        armorBeforeRewards -= cleared;
+                        gainHope += overflowGain(before, next, reward[1], cleared);
+                    }
                 }
             }
         }
@@ -3358,30 +3540,14 @@ public final class OnlineSessionServer {
                 before.path("hope").path("on").asInt() - hopeCost + gainHope));
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), next);
-        for (JsonNode selected : result.path("applied")) {
-            if (!selected.path("key").asText().startsWith("effect:")) continue;
-            for (JsonNode effect : before.path("effects")) {
-                if (!selected.path("key").asText().equals("effect:" + effect.path("id").asText())
-                        || !effect.path("protectionZone").asBoolean()) continue;
-                advanceProtectionZone(effect, changed);
-                report += "\nZone of Protection: reduced damage by "
-                        + effect.path("mitigation").path(0).path("reduce").asInt() + "; increased the shared Protection value.";
-            }
-        }
+        // Task M3: v1's Zone of Protection effects (protectionZone) and v1 endOnSourceSevere/endOnDamage fields are no longer read.
         if (result.path("final").asInt() >= 3) {
-            changed.putAll(removeSourceSevereEffects(actor));
-            JsonNode ending = changed.get(actor.getId());
-            if (ending != null && ending != next) {
-                java.util.Set<String> retained = new java.util.HashSet<>();
-                for (JsonNode effect : ending.path("effects")) retained.add(effect.path("id").asText());
-                if (next.path("effects") instanceof ArrayNode effects)
-                    for (int i = effects.size() - 1; i >= 0; i--)
-                        if (effects.path(i).path("endOnSourceSevere").asBoolean()
-                                && !retained.contains(effects.path(i).path("id").asText())) effects.remove(i);
-            }
+            changed.putAll(removeSourceSevereEffects(actor, result.path("final").asInt()));
+            // Task K2: the damaged sheet itself is saved from `next`, so its own v2 source ends run on it too.
+            HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign);
         }
         changed.put(actor.getId(), next);
-        if (fearGrant > 0) report += "\n" + fearSource + ": gave the GM " + fearGrant + " Fear.";
+        if (fearGrant > 0) report += "\n" + TextCatalog.sharedText("damage.gaveFear", Map.of("source", fearSource, "amount", fearGrant));
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, report);
         message.put("actorId", actor.getId());
         message.put("incomingDamage", result.path("damage").asInt(input.path("damage").asInt()) > 0
@@ -3403,63 +3569,17 @@ public final class OnlineSessionServer {
             throw new IllegalArgumentException("Choose an active ally with a saved player character sheet.");
         ObjectNode sheet = storedSheet(actor.getId());
         ObjectNode target = storedSheet(ally.getId());
+        // Task M3: this request is the standard Help an Ally (1 Hope, d6). A feature's help is a v2 help rule run through the
+        // automation batch (task K1); the v1 helpAlly actions are gone.
         String key = request.path("key").asText();
-        JsonNode rule = MAPPER.createObjectNode();
-        int hopeCost = 1;
-        boolean spentArmorUse = false;
         if (!key.isBlank()) {
             JsonNode source = featureSource(sheet, key);
-            JsonNode auto = helpAllyAutomation(sheet, key, source);
-            JsonNode action = featureDefinition(auto, request.path("actionId").asText(), false);
-            if (action == null || !action.path("helpAlly").isObject()
-                    || key.startsWith("card:") && !activeCardKey(sheet, key))
-                throw new IllegalArgumentException("This Help feature is no longer available. Reopen Help an Ally.");
-            rule = action.path("helpAlly");
-            hopeCost = action.path("cost").path("hope").asInt();
-            applyFeatureCost(sheet, action.path("cost"));
-            if (!action.has("usesSource") || action.path("usesSource").asBoolean()) {
-                useFeatureLimit(sheet, key, effectiveFeatureUses(sheet, key, auto.path("uses")));
-                spentArmorUse = key.startsWith("armor:") && auto.path("helpAllyEvasion").asInt() > 0;
-            }
-            if (action.has("uses")) useFeatureLimit(sheet, key + ":action:" + action.path("id").asText(), action.path("uses"));
-        } else applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
-        ArrayNode experiences = MAPPER.createArrayNode();
-        for (JsonNode card : sheet.path("loadout")) {
-            String cardKey = "card:" + card.path("name").asText();
-            JsonNode auto = catalogAutomation(cardKey, card.path("name").asText(), card.path("automation"));
-            if (auto.path("helpAllyExperience").asBoolean()) experiences.addAll((ArrayNode) sheet.withArray("experiences"));
+            String name = source.path("name").asText("");
+            sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
+            throw new IllegalArgumentException(TextCatalog.sharedText("help.blocked.gone"));
         }
-        ObjectNode helpRule = ((ObjectNode) rule).deepCopy();
-        helpRule.put("die", helpAllyDie(sheet, rule));
-        ObjectNode effect = HelpAllyRules.effect(actor.getId(), actor.getName(), helpRule, experiences);
-        target.withArray("effects").add(effect);
-        List<String> report = new ArrayList<>();
-        report.add(actor.getName() + " helps " + ally.getName() + " with a d" + effect.path("helpAlly").path("die").asInt()
-                + " advantage die" + (rule.path("spellcastOnly").asBoolean() ? " on a Spellcast action" : "")
-                + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
-        JsonNode armor = sheet.path("activeArmor");
-        String armorKey = "armor:" + armor.path("name").asText();
-        JsonNode armorAuto = catalogAutomation(armorKey, armor.path("name").asText(), armor.path("automation"));
-        int evasion = armorAuto.path("helpAllyEvasion").asInt();
-        int grantedEvasion = 0;
-        if (hopeCost > 0 && evasion > 0 && (spentArmorUse || sheet.path("usage").path(armorKey).path("used").asInt() == 0)) {
-            if (!spentArmorUse) useFeatureLimit(sheet, armorKey, MAPPER.createObjectNode().put("max", 1).put("per", "scene"));
-            grantedEvasion = evasion;
-            for (ObjectNode recipient : List.of(sheet, target)) {
-                ObjectNode bonus = recipient.withArray("effects").addObject().put("id", "helper-" + java.util.UUID.randomUUID())
-                        .put("name", "Helper").put("source", armor.path("name").asText()).put("kind", "buff")
-                        .put("until", "scene").put("text", "+" + evasion + " Evasion until the end of the scene.");
-                bonus.putArray("modifiers").addObject().put("stat", "evasion").put("value", evasion);
-            }
-            report.add("Helper: both characters gain +" + evasion + " Evasion until the end of the scene.");
-        }
-        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
-        message.put("actorId", actor.getId());
-        ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
-                .put("die", effect.path("helpAlly").path("die").asInt()).put("hopeSpent", hopeCost);
-        if (!key.isBlank()) announcement.put("feature", key.substring(key.indexOf(':') + 1));
-        if (rule.path("spellcastOnly").asBoolean()) announcement.put("spellcastOnly", true);
-        if (grantedEvasion > 0) announcement.put("evasion", grantedEvasion);
+        applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
+        ObjectNode message = giveHelp(actor, sheet, ally, target, null, 6, false, 1);
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), sheet);
         changed.put(ally.getId(), target);
@@ -3468,303 +3588,124 @@ public final class OnlineSessionServer {
         deliver(message, null, false);
     }
 
-    private int helpAllyDie(ObjectNode sheet, JsonNode rule) throws IOException {
-        int sides = rule.has("die") ? HelpAllyRules.die(rule.path("die")) : 6;
-        Map<String, JsonNode> sources = new java.util.LinkedHashMap<>();
-        for (String field : List.of("features", "heritage", "loadout", "activeWeapons", "inventory")) {
-            String prefix = switch (field) {
-                case "loadout" -> "card:";
-                case "activeWeapons" -> "weapon:";
-                case "inventory" -> "item:";
-                default -> "feat:";
-            };
-            for (JsonNode source : sheet.path(field)) {
-                if (source.path("permanentlyVaulted").asBoolean()
-                        || field.equals("inventory") && source.path("qty").asInt() <= 0) continue;
-                sources.put(prefix + source.path("name").asText(), source);
-                JsonNode borrowed = source.path("borrowedCard");
-                if (field.equals("loadout") && source.path("name").asText().equals("Copycat") && borrowed.isObject()) {
-                    Campaign.Actor original = campaign.actor(borrowed.path("sourceActorId").asText());
-                    String name = borrowed.path("card").path("name").asText();
-                    if (original != null && !original.isDisabled() && hasPlayerSheet(original)
-                            && CopycatCards.activeCard(storedSheet(original.getId()), name) != null) {
-                        String key = "card:Copycat/" + name;
-                        sources.put(key, featureSource(sheet, key));
-                    }
-                }
-            }
+    /**
+     * Gives {@code ally} the help of {@code actor} and returns the Help an Ally announcement (not yet delivered): the help's own
+     * {@code die} raised by the helper's help declarations, the helper's Experiences and the helper armor's Evasion. Task K1: the
+     * ally's help effect is a v2 effect (`HelpAllyRules.v2Effect`), for a v1 help request and a v2 help rule's batch alike, so the
+     * ally's roll with it is sent first through the ordinary roll path; the helper's v2 declarations are read (task M3: no v1 ones).
+     * {@code feature} names the help's source (null for the standard help); {@code hopeCost} is the Hope it cost.
+     */
+    private ObjectNode giveHelp(Campaign.Actor actor, ObjectNode sheet, Campaign.Actor ally, ObjectNode target, String feature, int ownDie,
+                                boolean spellcastOnly, int hopeCost) throws IOException {
+        int die = helpAllyDie(sheet, ownDie);
+        ObjectNode effect = HelpAllyRules.v2Effect("help-" + java.util.UUID.randomUUID(), actor.getId(), actor.getName(), die,
+                spellcastOnly, helpExperiences(sheet));
+        target.withArray("effects").add(effect);
+        List<String> report = new ArrayList<>();
+        report.add(TextCatalog.sharedText("help.announce." + (spellcastOnly ? "spellcast" : "action") + (hopeCost > 0 ? "Hope" : "NoHope"),
+                Map.of("actor", actor.getName(), "ally", ally.getName(), "die", die, "amount", hopeCost)));
+        int grantedEvasion = helperEvasion(sheet, target, hopeCost);
+        if (grantedEvasion > 0) report.add(TextCatalog.sharedText("help.helperArmor", Map.of("amount", grantedEvasion)));
+        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+        message.put("actorId", actor.getId());
+        ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
+                .put("die", die).put("hopeSpent", hopeCost);
+        if (feature != null) announcement.put("feature", feature);
+        if (spellcastOnly) announcement.put("spellcastOnly", true);
+        if (grantedEvasion > 0) announcement.put("evasion", grantedEvasion);
+        return message;
+    }
+
+    /**
+     * The helper's Experiences the ally may add (task K1's v2 {@code helpExperiences} marker on a loadout card), once per such card.
+     */
+    private List<HelpAllyRules.Experience> helpExperiences(ObjectNode sheet) {
+        List<HelpAllyRules.Experience> experiences = new ArrayList<>();
+        for (JsonNode card : sheet.path("loadout")) {
+            String name = card.path("name").asText();
+            String cardKey = "card:" + name;
+            SourceAutomation automation = sourceAutomation(cardKey, name, card.path("automation"));
+            boolean offers = automation.isV2() && automation.validate("domain-cards", name).valid()
+                    && !automation.validate("domain-cards", name).automation().steps("passive", "helpExperiences").isEmpty();
+            if (offers) experiences.addAll(HelpAllyRules.experiences(sheet.path("experiences")));
         }
+        return experiences;
+    }
+
+    /**
+     * The Evasion the helper's active armor gives both characters for this help (0 for none): task K1's v2 {@code helpEvasion}
+     * marker, spending its counter while that has a use left. Only a help that cost Hope gives it. The Helper effects are added to
+     * both sheets as v2 effect instances (a passive {@code modify} of Evasion until the end of the scene; task M3: no longer a
+     * v1 instance with {@code modifiers}).
+     */
+    private int helperEvasion(ObjectNode sheet, ObjectNode target, int hopeCost) {
         JsonNode armor = sheet.path("activeArmor");
-        if (armor.isObject()) sources.put("armor:" + armor.path("name").asText(), armor);
-        for (JsonNode effect : sheet.path("effects")) {
-            Campaign.Actor owner = campaign.actor(effect.path("sourceActorId").asText());
-            if (owner != null && owner.isDisabled()) continue;
-            for (JsonNode feature : effect.path("features"))
-                sources.put("feat:" + feature.path("name").asText(), feature);
-            if (effect.path("weapon").isObject()) {
-                sources.keySet().removeIf(key -> key.startsWith("weapon:"));
-                JsonNode weapon = effect.path("weapon");
-                sources.put("weapon:" + weapon.path("name").asText(), weapon);
-            }
+        if (!armor.isObject() || hopeCost <= 0) return 0;
+        String armorName = armor.path("name").asText();
+        SourceAutomation automation = sourceAutomation("armor:" + armorName, armorName, armor.path("automation"));
+        int evasion = automation.isV2() ? spendHelpEvasion(sheet, armor, automation, armorName) : 0;
+        if (evasion <= 0) return 0;
+        for (ObjectNode recipient : List.of(sheet, target)) {
+            String id = "helper-" + java.util.UUID.randomUUID();
+            ObjectNode bonus = recipient.withArray("effects").addObject().put("id", id).put("key", id)
+                    .put("name", TextCatalog.sharedText("help.evasion.name")).put("source", armorName).put("kind", "buff").put("stacking", "stack")
+                    .put("until", "scene").put("text", TextCatalog.sharedText("help.evasion.text", Map.of("amount", evasion)));
+            bonus.putObject("params");
+            ObjectNode rule = bonus.putObject("automation").putArray("rules").addObject().put("id", "helper-evasion");
+            rule.putObject("trigger").put("type", "passive");
+            rule.putArray("steps").addObject().put("type", "modify").put("stat", "evasion").put("value", evasion);
         }
-        for (var entry : sources.entrySet()) {
-            JsonNode source = entry.getValue();
-            JsonNode override = helpAllyAutomation(sheet, entry.getKey(), source).path("helpAllyDie");
-            if (override.isObject() && sheet.path("hp").path("on").asInt() >= override.path("markedHp").asInt())
-                sides = Math.max(sides, HelpAllyRules.die(override.path("die")));
+        return evasion;
+    }
+
+    /**
+     * Task K1: a v2 armor's {@code helpEvasion {amount, counter}}: while the counter (a literal maximum) has a use left, spends one in
+     * the armor's saved automation state and returns the amount; otherwise 0.
+     */
+    private static int spendHelpEvasion(ObjectNode sheet, JsonNode armor, SourceAutomation automation, String armorName) {
+        SourceAutomation.Validation validation = automation.validate("armor", armorName);
+        String instance = armor.path("instanceId").asText("");
+        if (!validation.valid() || instance.isEmpty()) return 0;
+        List<SourceAutomation.Step> markers = validation.automation().steps("passive", "helpEvasion");
+        if (markers.isEmpty()) return 0;
+        JsonNode marker = markers.getFirst().node();
+        String counter = marker.path("counter").asText();
+        JsonNode declaration = null;
+        for (SourceAutomation.Declaration candidate : validation.automation().declarations().counters())
+            if (candidate.id().equals(counter)) declaration = candidate.step().node();
+        if (declaration == null || !declaration.path("max").isNumber()) return 0;
+        if (!(sheet.path("automationState") instanceof ObjectNode state)) {
+            ObjectNode created = sheet.putObject("automationState").put("version", 1);
+            created.putObject("sources");
+            return spendHelpEvasion(sheet, armor, automation, armorName);
         }
+        if (state.path("version").asInt(-1) != 1) return 0;
+        if (!(state.path("sources") instanceof ObjectNode sources)) return 0;
+        if (!(sources.path(instance) instanceof ObjectNode record)) {
+            ObjectNode created = sources.putObject(instance);
+            created.putObject("source").put("kind", "armor").put("name", armorName);
+            return spendHelpEvasion(sheet, armor, automation, armorName);
+        }
+        if (record.path("legacy").asBoolean(false)) return 0;
+        ObjectNode counters = record.path("counters") instanceof ObjectNode existing ? existing : record.putObject("counters");
+        int used = counters.path(counter).path("used").asInt(0);
+        if (used >= declaration.path("max").asInt()) return 0;
+        counters.putObject(counter).put("used", used + 1).put("per", declaration.path("per").asText());
+        return marker.path("amount").asInt();
+    }
+
+    /**
+     * The help's advantage die: its own {@code sides}, raised by (task K1) the {@code helpDie} declarations of the helper's active v2
+     * sources whose rule condition holds. Task M3: v1 {@code helpAllyDie} overrides are no longer read.
+     */
+    private int helpAllyDie(ObjectNode sheet, int ownDie) {
+        int sides = ownDie;
+        // The v2 declarations, evaluated like the browser's (their rule condition reads the helper's tracks).
+        for (dmmt.online.automation.PassiveStatFold.PassiveOperation operation : CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(),
+                CharacterSheetRules.disabledActors(campaign)).activePassiveOperations("helpDie"))
+            if (HelpAllyRules.DICE.contains(operation.operation().path("die").asInt()))
+                sides = Math.max(sides, operation.operation().path("die").asInt());
         return sides;
-    }
-
-    private JsonNode helpAllyAutomation(ObjectNode sheet, String key, JsonNode source) {
-        if (key.startsWith("feat:")) {
-            // Granted Companion rules belong to the beastform, not the same-named Ranger feature.
-            for (JsonNode effect : sheet.path("effects")) for (JsonNode feature : effect.path("features"))
-                if (feature == source) return feature.path("automation");
-        }
-        return catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-    }
-
-    private synchronized void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
-        if (!(request instanceof ObjectNode input)) throw new IllegalArgumentException("Invalid card roll.");
-        String ref = input.path("ref").asText();
-        if (ref.isBlank() || ref.length() > 80) throw new IllegalArgumentException("The card roll needs a request identifier.");
-        String reference = sessionId + ":card:" + actor.getId() + ":" + ref;
-        if (invisibilityRolls.containsKey(reference)) return;
-        ObjectNode sheet = storedSheet(actor.getId());
-        List<String> tags = List.of(input.path("source").asText().split(","));
-        boolean damage = tags.contains("damage");
-        if (!damage && (!"duality".equals(input.path("kind").asText()) || !input.path("expression").asText()
-                .matches("^(?:2d12|1d(?:12|20)\\+1d(?:12|20))(?:[+-](?:\\d*d\\d+|\\d+))*$")))
-            throw new IllegalArgumentException("This option requires a real Duality action roll.");
-        String weaponName = input.path("weapon").asText();
-        JsonNode weapon = null;
-        for (JsonNode candidate : sheet.path("activeWeapons"))
-            if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
-        for (JsonNode effect : sheet.path("effects"))
-            if (weaponName.equals(effect.path("weapon").path("name").asText())) weapon = effect.path("weapon");
-        if (weapon != null) weapon = profiledWeapon(weapon, tags);
-        ObjectNode run = null;
-        List<String> lines = new ArrayList<>();
-        List<JsonNode> definitions = new ArrayList<>();
-        List<String> keys = new ArrayList<>();
-        java.util.Set<String> selected = new java.util.HashSet<>();
-        java.util.Set<String> dmEffectUses = new java.util.HashSet<>();
-        java.util.Set<String> dmExclusiveEffects = new java.util.HashSet<>();
-        for (JsonNode selection : input.path("hostOptions")) {
-            String key = selection.path("key").asText();
-            String id = selection.path("id").asText();
-            if (!selected.add(key + ":" + id)) throw new IllegalArgumentException("Duplicate card roll option.");
-            JsonNode source = featureSource(sheet, key);
-            JsonNode automation = key.startsWith("effect:") ? source.path("automation")
-                    : catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-            JsonNode definition = null;
-            for (JsonNode option : automation.path("rollOptions"))
-                if (id.equals(option.path("id").asText())) definition = option;
-            if (definition == null) throw new IllegalArgumentException("This card roll option is no longer available.");
-            boolean dmManaged = key.startsWith("effect:") && source.path("dmManaged").asBoolean();
-            if (source.has("helpAlly") && definition.has("exclusive") && !dmExclusiveEffects.add("tactician-experience"))
-                throw new IllegalArgumentException("Choose only one helper Experience.");
-            if (dmManaged && definition.has("exclusive") && !dmExclusiveEffects.add(key))
-                throw new IllegalArgumentException("Choose only one option from this effect.");
-            if (dmManaged && !source.has("dmConsumeOnRoll")) dmEffectUses.add(key.substring("effect:".length()));
-            if (key.startsWith("card:") && !activeCardKey(sheet, key))
-                throw new IllegalArgumentException("This card must be in the active loadout.");
-            boolean actionRoll = "duality".equals(definition.path("roll").asText()) && "duality".equals(input.path("kind").asText())
-                    && (tags.contains("action") || tags.contains("reaction"));
-            if (!actionRoll && !tags.contains(definition.path("roll").asText())
-                    || definition.has("weapon") && (weapon == null || tags.contains("spelldamage")))
-                throw new IllegalArgumentException("This option requires a matching equipped weapon roll.");
-            if (definition.path("deathrun").asBoolean()) {
-                for (JsonNode effect : sheet.path("effects"))
-                    if (key.equals("effect:" + effect.path("id").asText()) && effect.path("deathrun").asBoolean())
-                        run = (ObjectNode) effect;
-                if (run == null || !input.path("deathrun").path("effectId").asText().equals(run.path("id").asText())
-                        || !input.path("deathrun").path("count").isInt()
-                        || input.path("deathrun").path("count").asInt() != run.path("counter").path("value").asInt())
-                    throw new IllegalArgumentException("Deathrun changed. Reopen its damage window.");
-                int proficiency = run.has("deathrunRoll") ? run.path("deathrunRemaining").size() - 1
-                        : CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1 - run.path("counter").path("value").asInt();
-                if (proficiency <= 0) throw new IllegalArgumentException("Deathrun is exhausted. End Run before rolling damage.");
-                if (!run.has("deathrunRoll")) BoneValorRules.validateWeaponDice(input, weapon, proficiency, sheet);
-            }
-            if (definition.has("endEffect") && !DruidEffects.hasEffect(sheet, definition.path("endEffect").asText()))
-                throw new IllegalArgumentException("This prepared effect is no longer active.");
-            if (definition.has("dice")) {
-                String die = definition.path("dice").asText();
-                String expected = (dmManaged ? definition.path("value").asInt() : 0) + (die.startsWith("-") ? "" : "+") + die;
-                boolean contributed = false;
-                for (JsonNode part : input.path("contributions"))
-                    if ((dmManaged ? part.path("label").asText().equals(source.path("name").asText())
-                            : part.path("label").asText().contains(definition.path("label").asText()))
-                            && (expected.equals(part.path("expression").asText())
-                            || dmManaged && ("(" + expected + ")*2").equals(part.path("expression").asText())))
-                        contributed = true;
-                if (!contributed) throw new IllegalArgumentException("The selected prepared damage dice must be rolled.");
-            }
-            if (dmManaged && !definition.has("dice")) {
-                String expected = String.valueOf(definition.path("value").asInt());
-                boolean contributed = false;
-                for (JsonNode part : input.path("contributions"))
-                    if (part.path("label").asText().equals(source.path("name").asText())
-                            && (expected.equals(part.path("expression").asText())
-                            || ("(" + expected + ")*2").equals(part.path("expression").asText()))) contributed = true;
-                if (!contributed) throw new IllegalArgumentException("The selected effect bonus must be included.");
-            }
-            if (source.has("helpAlly") && definition.has("value")) {
-                String expected = String.valueOf(definition.path("value").asInt());
-                String label = optionContributionLabel(source.path("name").asText(), definition.path("label").asText());
-                boolean contributed = false;
-                for (JsonNode part : input.path("contributions"))
-                    if (label.equals(part.path("label").asText()) && expected.equals(part.path("expression").asText()))
-                        contributed = true;
-                if (!contributed) throw new IllegalArgumentException("Include the selected helper Experience bonus.");
-            }
-            if (definition.has("resourceMultiplier")) {
-                JsonNode multiplier = definition.path("resourceMultiplier");
-                int bonus = Math.multiplyExact(sheet.path("resources").path(multiplier.path("resource").asText()).asInt(),
-                        multiplier.path("value").asInt());
-                boolean contributed = false;
-                for (JsonNode part : input.path("contributions"))
-                    if (part.path("label").asText().contains(definition.path("label").asText())
-                            && String.valueOf(bonus).equals(part.path("expression").asText())) contributed = true;
-                if (bonus <= 0 || !contributed)
-                    throw new IllegalArgumentException("The token bonus changed. Reopen this action roll.");
-            }
-            applyFeatureCost(sheet, definition.path("cost"));
-            useFeatureLimit(sheet, key, automation.path("uses"));
-            definitions.add(definition);
-            keys.add(key);
-        }
-        JsonNode actionSource = null;
-        JsonNode actionDefinition = null;
-        String actionKey = null;
-        if (input.path("hostAction").isObject()) {
-            String key = input.path("hostAction").path("key").asText();
-            actionSource = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, actionSource.path("name").asText(), actionSource.path("automation"));
-            JsonNode definition = featureDefinition(automation, input.path("hostAction").path("id").asText(), false);
-            if (definition == null || !definition.path("hostRollAction").asBoolean() || !activeCardKey(sheet, key)
-                    || !"duality".equals(input.path("kind").asText()) || tags.contains("reaction")
-                    || !tags.contains("featureAction:" + key + ":" + definition.path("id").asText())
-                    || !tags.contains("spellcast".equals(definition.path("actionRoll").path("trait").asText())
-                        ? "spellcast" : "trait:" + definition.path("actionRoll").path("trait").asText()))
-                throw new IllegalArgumentException("This card requires its action roll.");
-            definition = ArcanaSageRules.selectAmount(definition, input.path("hostAction"), sheet);
-            applyFeatureCost(sheet, definition.path("cost"));
-            useFeatureLimit(sheet, key, automation.path("uses"));
-            actionDefinition = definition;
-            actionKey = key;
-        }
-        if (definitions.isEmpty() && actionSource == null) throw new IllegalArgumentException("No transactional card option was selected.");
-        ResolvedDice resolved = run != null && run.path("deathrunRoll").isObject() ? null : resolveDice(input);
-        JsonNode source = actionSource == null ? MAPPER.createObjectNode().put("name", weaponName) : actionSource;
-        ObjectNode roll;
-        if (resolved == null) {
-            if (!weaponName.equals(run.path("deathrunRoll").path("weapon").asText()))
-                throw new IllegalArgumentException("Continue Deathrun with the weapon used for its first damage roll.");
-            roll = BoneValorRules.continueDeathrun(run, input.path("deathrunRemove"));
-            roll.put("id", nextChatId()).put("ts", System.currentTimeMillis());
-            roll.put("label", input.path("label").asText("Deathrun damage"));
-            roll.putObject("featureRoll").put("name", "Deathrun").put("result", roll.path("total").asInt())
-                    .put("consequence", "Removed one chosen weapon die; reused the remaining first-roll damage.");
-        } else {
-            roll = featureRollMessage(actor, source, input.path("label").asText("Roll"), resolved.result());
-            putDiceBreakdown(roll, resolved);
-        }
-        ObjectNode deathrunSheet = run != null && !run.has("deathrunRoll") ? sheet.deepCopy() : null;
-        int deathrunProficiency = deathrunSheet == null ? 0
-                : CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1 - run.path("counter").path("value").asInt();
-        roll.put("ref", ref).put("source", input.path("source").asText());
-        if (actionDefinition != null && actionDefinition.has("castTokens"))
-            roll.putObject("spentTokens").put("key", actionKey).put("amount", actionDefinition.path("selectedAmount").asInt());
-        if (!weaponName.isBlank()) roll.put("weapon", weaponName);
-        if ("duality".equals(input.path("kind").asText())) {
-            roll.put("kind", "duality").put("rewardClaimed", false);
-            if (input.path("difficulty").isInt()) roll.set("difficulty", input.path("difficulty"));
-        }
-        HelpAllyRules.applyRoll(sheet, input, roll, config.maxDice(), diceRandom);
-        applyDomainSuccess(sheet, actor, roll);
-        for (int i = 0; i < definitions.size(); i++) {
-            JsonNode definition = definitions.get(i);
-            if (definition.path("steps").isArray())
-                applyFeatureSteps(sheet, definition.path("steps"), definition.path("label").asText(), actor, keys.get(i), lines);
-            if (definition.has("effect")) {
-                if (DruidEffects.hasEffect(sheet, definition.path("effect").path("name").asText()))
-                    throw new IllegalArgumentException("This run is already active. End it before starting another.");
-                ArrayNode steps = MAPPER.createArrayNode();
-                steps.addObject().put("op", "effect").set("effect", definition.path("effect"));
-                applyFeatureSteps(sheet, steps, definition.path("label").asText(), actor, keys.get(i), lines);
-            }
-            if (definition.has("endEffect")) removeEffects(sheet, definition.path("endEffect").asText(), null, null);
-            if (definition.path("extraHopeDie").isObject())
-                applyExtraHopeDie(sheet, roll, definition.path("label").asText(), definition.path("extraHopeDie"), lines);
-        }
-        if (damage && sheet.path("effects") instanceof ArrayNode effects) {
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.path(i);
-                boolean preserved = definitions.stream().anyMatch(d -> d.path("preserveEffect").asText().equals(effect.path("name").asText()));
-                if (effect.path("endOnDealtDamage").asBoolean() && !preserved) effects.remove(i);
-            }
-        }
-        if (run != null) {
-            int count = run.path("counter").path("value").asInt();
-            if (!run.has("deathrunRoll")) {
-                ObjectNode first = BoneValorRules.deathrunSnapshot(roll, input, weapon, deathrunProficiency, deathrunSheet);
-                run.set("deathrunRoll", first);
-                ArrayNode remaining = run.putArray("deathrunRemaining");
-                for (int index : BoneValorRules.keptWeaponDice(first.path("breakdown").path(0))) remaining.add(index);
-            }
-            roll.putObject("deathrun").put("effectId", run.path("id").asText()).put("count", count);
-            run.withObject("/counter").put("value", count + 1);
-            run.put("text", "Damage rolls used: " + (count + 1) + ". Next weapon damage has "
-                    + Math.max(0, run.path("deathrunRemaining").size() - 1) + " dice. End Deathrun when no targets remain.");
-        }
-        lines.addAll(ArcanaSageRules.finishForms(sheet, roll));
-        dmEffectUses.addAll(DmCustomEffects.matchingRolls(sheet, tags, "duality".equals(input.path("kind").asText())));
-        DmCustomEffects.consume(sheet, dmEffectUses);
-        if (!lines.isEmpty()) roll.putObject("featureRoll").put("name", "Card automation")
-                .put("result", roll.path("total").asInt()).put("consequence", String.join(" ", lines));
-        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
-        changed.put(actor.getId(), sheet);
-        commitFeatureSheets(changed, roll, true);
-        sessionRolls.add(rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
-        invisibilityRolls.put(reference, roll.deepCopy());
-        sendFeatureState(actor, sheet);
-        deliver(roll, null, false);
-    }
-
-    /** Rolls one extra Hope die for a Duality roll and keeps the higher of it and the normal Hope die. */
-    private void applyExtraHopeDie(ObjectNode sheet, ObjectNode roll, String label, JsonNode rule, List<String> lines) {
-        ArrayNode values = roll.withArray("rolls");
-        if (!"duality".equals(roll.path("kind").asText()) || values.size() < 2)
-            throw new IllegalArgumentException("An extra Hope die needs a Duality roll.");
-        int sides = roll.path("expression").asText().startsWith("1d20+") ? 20 : 12;
-        int previous = values.get(0).asInt();
-        int extra = DiceRoller.roll("1d" + sides, config.maxDice(), diceRandom).total();
-        if (extra > previous) {
-            int delta = extra - previous;
-            values.set(0, MAPPER.getNodeFactory().numberNode(extra));
-            roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
-            for (JsonNode raw : roll.path("breakdown")) {
-                if (raw instanceof ObjectNode detail && detail.path("rolls").size() > 0) {
-                    ((ArrayNode) detail.path("rolls")).set(0, MAPPER.getNodeFactory().numberNode(extra));
-                    detail.put("total", detail.path("total").asInt() + delta);
-                    detail.withArray("notes").addObject().put("label", label)
-                            .put("impact", "Extra Hope die " + extra + " replaced Hope die " + previous);
-                    break;
-                }
-            }
-            int fear = values.get(1).asInt();
-            if (extra == fear) roll.remove("outcome");
-            else roll.put("outcome", extra > fear ? "hope" : "fear");
-            lines.add(label + ": extra Hope die " + extra + " beats " + previous + ". Hope die is now " + extra + ".");
-        } else lines.add(label + ": extra Hope die " + extra + " does not beat " + previous + ". Hope die stays " + previous + ".");
-        String dismiss = rule.path("dismiss").asText();
-        if (!dismiss.isBlank() && sheet.path("resources").path(rule.path("resource").asText()).asInt() <= 0) {
-            sheet.withObject("/resources").put(dismiss, 0);
-            lines.add("No extra Hope dice remain; the Divine Manifestation disappears.");
-        }
     }
 
     private boolean activeCardKey(ObjectNode sheet, String key) {
@@ -3773,26 +3714,6 @@ public final class OnlineSessionServer {
             if (!card.path("permanentlyVaulted").asBoolean()
                     && (key.equals("card:" + card.path("name").asText()) || key.startsWith("card:" + card.path("name").asText() + "/"))) return true;
         return false;
-    }
-
-    private boolean applyDomainSuccess(ObjectNode sheet, Campaign.Actor actor, ObjectNode roll) throws IOException {
-        List<String> tags = List.of(roll.path("source").asText().split(","));
-        if (!"duality".equals(roll.path("kind").asText()) || !tags.contains("spellcast") || tags.contains("reaction")) return false;
-        boolean changed = false;
-        for (String key : tags) {
-            if (!key.startsWith("card:") || !activeCardKey(sheet, key)) continue;
-            JsonNode source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-            if (!automation.path("spellcastSuccessSteps").isArray()) continue;
-            JsonNode difficulty = automation.path("spellcastDifficulty");
-            if (!difficulty.isInt()) throw new IllegalArgumentException("Automatic spell activation needs a known difficulty.");
-            roll.set("difficulty", difficulty);
-            if (roll.path("rolls").path(0).asInt() != roll.path("rolls").path(1).asInt()
-                    && roll.path("total").asInt() < difficulty.asInt()) continue;
-            applyFeatureSteps(sheet, automation.path("spellcastSuccessSteps"), source.path("name").asText(), actor, key, new ArrayList<>());
-            changed = true;
-        }
-        return changed;
     }
 
     private synchronized void resolveBoneValorRest(Campaign.Actor actor, JsonNode request) throws IOException {
@@ -3804,77 +3725,50 @@ public final class OnlineSessionServer {
         DmEffectProtection.validate(before, next, kind);
         if (next.path("featureRevision").asLong() != before.path("featureRevision").asLong())
             throw new IllegalArgumentException("The character changed. Reopen downtime.");
-        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign.getFear());
+        String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign);
         if (problem != null) throw new IllegalArgumentException(problem);
         BoneValorRules.validateRest(before, next, request);
         refreshCatalogSheet(next);
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), next);
         List<String> report = new ArrayList<>();
-        report.add(request.path("report").asText("Completed rest."));
-        for (JsonNode card : before.path("loadout")) {
-            String key = "card:" + card.path("name").asText();
-            JsonNode automation = catalogAutomation(key, card.path("name").asText(), card.path("automation"));
-            for (JsonNode modifier : automation.path("rest").path("modifiers")) {
-                int repair = modifier.path("repairAllies").asInt();
-                if (repair <= 0) continue;
-                for (JsonNode pick : request.path("picks")) {
-                    if (!modifier.path("move").asText().equals(pick.path("move").asText()) || pick.path("ally").asBoolean()) continue;
-                    for (Campaign.Actor ally : campaign.getActors()) {
-                        if (ally.getId().equals(actor.getId()) || ally.isDisabled() || !hasPlayerSheet(ally)) continue;
-                        ObjectNode sheet = changed.computeIfAbsent(ally.getId(), id -> {
-                            try { return storedSheet(id); } catch (IOException e) { throw new FeatureIoException(e); }
-                        });
-                        int marked = sheet.path("armorTrack").path("on").asInt();
-                        int cleared = Math.min(marked, repair);
-                        sheet.withObject("/armorTrack").put("on", marked - cleared);
-                        report.add("Armorer: " + ally.getName() + " cleared " + cleared + " Armor Slot.");
-                        armorOverflowHope(sheet, repair, cleared, ally.getName() + ": ", report);
-                    }
-                }
-            }
-            for (JsonNode benefit : automation.path("rest").path("passives")) {
-                String id = key + "|" + benefit.path("id").asText();
-                if (!benefit.path("chooseAlly").asBoolean() || !request.path("options").path("passives").path(id).asBoolean()) continue;
-                if (!"short".equals(kind)) throw new IllegalArgumentException("Recovery is a short-rest option.");
-                Campaign.Actor ally = campaign.actor(request.path("options").path("allies").path(id).asText());
-                if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !hasPlayerSheet(ally))
-                    throw new IllegalArgumentException("Choose an active ally for Recovery.");
-                applyFeatureCost(next, benefit.path("cost"));
-                ObjectNode sheet = changed.computeIfAbsent(ally.getId(), targetId -> {
-                    try { return storedSheet(targetId); } catch (IOException e) { throw new FeatureIoException(e); }
-                });
-                applyFeatureSteps(sheet, benefit.path("steps"), "Recovery", actor, key, report);
-                report.add("Recovery: " + ally.getName() + " may choose exactly one long-rest move at their short rest.");
-            }
-        }
+        // As asText(default) did: a missing or null report gets the shared default.
+        report.add(request.path("report").isMissingNode() || request.path("report").isNull()
+                ? TextCatalog.sharedText("rest.completed") : request.path("report").asText());
+        // Task Z2: the operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
+        if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
+        // Task M3: v1 rest modifiers and passives of loadout cards (Armorer's repairAllies, Recovery's chooseAlly) are no longer
+        // run: their v2 rest rules stage their changes on other characters (task Z2, applyRestAllies above).
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
-            JsonNode automation = catalogAutomation(key, card.path("name").asText(), card.path("automation"));
-            for (JsonNode action : automation.path("actions")) {
-                if (!action.path("downtime").path("table").path("forage").asBoolean()) continue;
+            // Task RD1: a v2 downtime action's restConfig forage.
+            for (String move : hostDowntimeMoves(key, card, "domain-cards", "forage", request.path("picks")).keySet()) {
                 long picks = java.util.stream.StreamSupport.stream(request.path("picks").spliterator(), false)
-                        .filter(pick -> !pick.path("ally").asBoolean()
-                                && ("act:" + key + "|" + action.path("id").asText()).equals(pick.path("move").asText())).count();
-                if (picks > 1) throw new IllegalArgumentException("Forage only once per rest.");
+                        .filter(pick -> !pick.path("ally").asBoolean() && move.equals(pick.path("move").asText())).count();
+                if (picks > 1) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageOnce"));
                 if (picks == 0) continue;
                 ensureForageCapacity(next, actor.getId());
                 DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), diceRandom);
                 int face = forage.total();
-                report.add("Forager: 1d6 = " + face + ".");
+                // Task TX3c: the forage lines are shared texts, named by the card that forages (its name, not a literal).
+                String forager = card.path("name").asText();
+                report.add(TextCatalog.sharedText("rest.forage.roll", Map.of("source", forager, "dice", "1d6", "result", face)));
                 if (face < 6) addForagedItem(next, actor.getId(), FORAGED_ITEMS.get(face - 1), report);
                 else {
                     ArrayNode choices = MAPPER.createArrayNode();
                     for (String id : FORAGED_ITEMS) {
                         JsonNode item = foragedItem(id);
-                        ObjectNode choice = choices.addObject().put("id", id).put("label", "Forager: " + item.path("name").asText())
+                        String label = TextCatalog.sharedText("rest.forage.option", Map.of("source", forager, "item", item.path("name").asText()));
+                        ObjectNode choice = choices.addObject().put("id", id).put("label", label)
                                 .put("sourceOnly", true).put("exclusiveClaim", true);
+                        // Task TX2b: the option's button and report title are explicit, as a claim rule's are.
+                        choice.putObject("texts").put("chatButton", label).put("reportTitle", label);
                         choice.putArray("steps").addObject().put("op", "inventory").put("itemId", id);
                     }
                     attachActionBenefits(message, actor, next, MAPPER.createObjectNode().put("allowSourceOwner", true), choices);
-                    report.add("Choose one foraged consumable using this message's buttons.");
+                    report.add(TextCatalog.sharedText("rest.forage.choose"));
                 }
             }
         }
@@ -3887,15 +3781,141 @@ public final class OnlineSessionServer {
         deliver(message, null, false);
     }
 
+    private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
+
+    /**
+     * Task Z2 (cross-actor rest operations): the operations the rest's v2 rules staged on other characters ({@code result.allies}:
+     * per rule run its source, rule and operations, as the runtime records them), applied to those characters' saved sheets in the
+     * rest's transaction through {@link AutomationBatch}, which refuses a change staged from a stale copy (409). Each run's rule must be
+     * a rest rule (a rule on a rest event, or a downtime action) of a source of the resting character that declares the step with a
+     * {@code target}; an operation on the resting character itself is refused (the rest's own changes are in its sheet). A v2
+     * armor's {@code armor.cleared} rules run in the batch (task Z4).
+     */
+    private void applyRestAllies(Campaign.Actor actor, ObjectNode before, ObjectNode next, JsonNode allies, Map<String, ObjectNode> changed,
+                                 List<String> report) throws IOException {
+        String actorId = actor.getId();
+        if (!allies.isArray() || allies.isEmpty() || allies.size() > AutomationBatch.MAX_RUNS)
+            throw new AutomationBatch.Rejection(400, "Invalid rest operations on other characters.", actorId);
+        ArrayNode operations = MAPPER.createArrayNode();
+        ArrayNode runs = MAPPER.createArrayNode();
+        ObjectNode sources = MAPPER.createObjectNode();
+        JsonNode saved = next.path("automationState").path("sources");
+        for (JsonNode run : allies) {
+            String key = run.path("source").asText("");
+            String ruleId = run.path("rule").asText("");
+            String name = run.path("name").asText("");
+            JsonNode ops = run.path("operations");
+            if (key.isBlank() || ruleId.isBlank() || !ops.isArray() || ops.isEmpty())
+                throw new AutomationBatch.Rejection(400, "Invalid rest operations on other characters.", actorId);
+            SourceAutomation.V2 rules = batchSourceRules(before, key, name);
+            JsonNode rule = null;
+            if (rules != null)
+                for (SourceAutomation.Rule candidate : rules.rules()) {
+                    JsonNode trigger = candidate.node().path("trigger");
+                    boolean restRule = "event".equals(trigger.path("type").asText()) && REST_EVENTS.contains(trigger.path("event").asText())
+                            || "action".equals(trigger.path("type").asText()) && "downtime".equals(trigger.path("timing").asText());
+                    if (candidate.id().equals(ruleId) && restRule) rule = candidate.node();
+                }
+            if (rule == null) throw new AutomationBatch.Rejection(403, "This rule cannot change other characters during a rest.", actorId);
+            for (JsonNode op : ops) {
+                String type = op.path("type").asText("");
+                String target = "change".equals(type) ? op.path("resource").path("resource").path("actor").asText("") : op.path("holder").asText("");
+                boolean declared = "change".equals(type) ? targetedStep(rule.path("steps"), "change")
+                        : ("applyEffect".equals(type) || "removeEffect".equals(type)) && targetedStep(rule.path("steps"), "applyEffect");
+                if (!declared) throw new AutomationBatch.Rejection(403, "This rule cannot change other characters that way during a rest.", actorId);
+                if (target.isBlank() || target.equals(actorId) || target.startsWith("entity:"))
+                    throw new AutomationBatch.Rejection(400, "A rest's own changes are in its sheet; its operations act on other characters only.", actorId);
+                operations.add(op);
+            }
+            // Task TX2b: a run names its rule's label (required), never its ID.
+            String label = run.path("label").asText("").strip();
+            if (label.isEmpty()) throw new AutomationBatch.Rejection(400, "A rest run needs its rule's label.", actorId);
+            runs.addObject().put("source", key).put("rule", ruleId).put("operations", ops.size())
+                    .put("label", label.substring(0, Math.min(240, label.length())));
+            if (!sources.has(key)) {
+                ObjectNode declaration = sources.putObject(key);
+                declaration.set("expected", saved.has(key) ? saved.get(key).deepCopy() : MAPPER.nullNode());
+                declaration.put("kind", run.path("kind").asText("")).put("name", name);
+            }
+        }
+        ObjectNode batch = MAPPER.createObjectNode().put("version", 1).put("actorId", actorId);
+        String first = runs.get(0).path("source").asText();
+        batch.putObject("source").put("key", first).put("name", sources.path(first).path("name").asText());
+        batch.put("rule", runs.get(0).path("rule").asText());
+        // Task TX2b: the batch's required label, its runs' rule labels joined as the browser joins a multi-run request's.
+        List<String> labels = new ArrayList<>();
+        runs.forEach(run -> labels.add(run.path("label").asText()));
+        String joined = String.join(", ", labels);
+        batch.put("label", joined.substring(0, Math.min(240, joined.length())));
+        batch.set("sources", sources);
+        batch.set("operations", operations);
+        batch.set("runs", runs);
+        batch.putArray("reports");
+        Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
+        sheets.put(actorId, next);
+        for (String targetId : automationBatchTargetIds(batch)) {
+            if (sheets.containsKey(targetId)) continue;
+            Campaign.Actor target = campaign.actor(targetId);
+            if (target == null || target.isDisabled() || !hasPlayerSheet(target))
+                throw new AutomationBatch.Rejection(403, "Choose an active character with a saved sheet.", actorId);
+            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : storedSheet(targetId));
+        }
+        AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign.getFear(), null,
+                CharacterSheetRules.disabledActors(campaign), (card, spell) -> false,
+                key -> batchSourceRules(next, key, sources.path(key).path("name").asText("")));
+        for (var entry : sheets.entrySet())
+            if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
+        // Task Z4: the batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).
+        report.addAll(result.reports());
+    }
+
+    /** Task Z2: whether {@code steps} (nested ones included) hold a step of {@code type} with a {@code target}. */
+    private static boolean targetedStep(JsonNode steps, String type) {
+        for (JsonNode step : steps) {
+            if (type.equals(step.path("type").asText()) && step.has("target")) return true;
+            for (String nested : List.of("then", "else", "steps"))
+                if (step.path(nested).isArray() && targetedStep(step.path(nested), type)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Task RD1: the downtime moves of a sheet row that the host resolves at the rest, keyed by the move ID the rest dialog sends
+     * ({@code act:<key>|<action or rule ID>}): {@code craft} (the consumable a recipe crafts) or {@code forage} (a forage roll), named
+     * in the top-level {@code restConfig} of a v2 downtime action rule. Only a source one of the rest's {@code picks} names is read; an
+     * invalid v2 source or (task M3) a source still in v1 form named that way refuses the rest (it is not silently skipped).
+     */
+    private Map<String, JsonNode> hostDowntimeMoves(String key, JsonNode row, String defaultCategory, String field, JsonNode picks) {
+        Map<String, JsonNode> moves = new java.util.LinkedHashMap<>();
+        boolean named = false;
+        for (JsonNode pick : picks) named |= pick.path("move").asText().startsWith("act:" + key + "|");
+        if (!named) return moves;
+        String name = row.path("name").asText();
+        SourceAutomation source = sourceAutomation(key, name, row.path("automation")).requireCurrent(name);
+        if (!source.isV2()) return moves;
+        JsonNode linked = row.path("catalog").path("category");
+        String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
+                "domain-cards", "items", "transformations", "weapons").contains(linked.asText()) ? linked.asText() : defaultCategory;
+        for (SourceAutomation.Rule rule : source.v2(category, name.isBlank() ? "source" : name).rules("action")) {
+            if (!"downtime".equals(rule.node().path("trigger").path("timing").asText())) continue;
+            for (JsonNode step : rule.steps()) {
+                if (!"restConfig".equals(step.path("type").asText())) continue;
+                if (step.has(field)) moves.put("act:" + key + "|" + rule.id(), step.get(field));
+                break;
+            }
+        }
+        return moves;
+    }
+
     private static final List<String> FORAGED_ITEMS = List.of("foraged-food", "foraged-relic", "foraged-rune", "foraged-vial", "foraged-charm");
 
     private JsonNode foragedItem(String id) throws IOException {
-        if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException("Choose a Forager consumable.");
-        java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory == null) throw new IllegalArgumentException("The consumable compendium is unavailable.");
-        for (JsonNode entry : MAPPER.readTree(directory.resolve("consumables.json").toFile()).path("entries"))
+        if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageItem"));
+        JsonNode consumables = host.compendiumDirectory() == null ? null : catalogs().document("consumables");
+        if (consumables == null) throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.compendiumUnavailable"));
+        for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
-        throw new IllegalArgumentException("The foraged consumable is missing from the compendium.");
+        throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageMissing"));
     }
 
     private void ensureForageCapacity(ObjectNode sheet, String actorId) throws IOException {
@@ -3904,10 +3924,11 @@ public final class OnlineSessionServer {
             if (!hasPlayerSheet(actor)) continue;
             JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : storedSheet(actor.getId())).path("inventory");
             for (JsonNode item : inventory)
-                if (item.path("foraged").asBoolean() || item.path("name").asText().startsWith("Foraged "))
+                // Task TX3c: a foraged consumable by its flag or its catalog id, not by its shown name.
+                if (item.path("foraged").asBoolean() || FORAGED_ITEMS.contains(item.path("catalog").path("id").asText()))
                     carried = Math.addExact(carried, Math.max(0, item.path("qty").asInt()));
         }
-        if (carried >= 5) throw new IllegalArgumentException("The party can carry at most five foraged consumables. Use or remove one before foraging.");
+        if (carried >= 5) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageCarry"));
     }
 
     private void addForagedItem(ObjectNode sheet, String actorId, String id, List<String> report) throws IOException {
@@ -3921,11 +3942,11 @@ public final class OnlineSessionServer {
             if (recipe.path("custom").asBoolean() || recipe.path("qty").asInt() < 1) continue;
             String name = recipe.path("name").asText();
             String key = "item:" + name;
-            JsonNode automation = catalogAutomation(key, name, recipe.path("automation"));
-            for (JsonNode action : automation.path("actions")) {
-                String craft = action.path("downtime").path("craft").asText("");
+            // Task RD1: a v2 downtime action's restConfig craft.
+            for (Map.Entry<String, JsonNode> crafted : hostDowntimeMoves(key, recipe, "consumable".equals(recipe.path("type").asText()) ? "consumables" : "items", "craft", picks).entrySet()) {
+                String craft = crafted.getValue().asText("");
                 if (craft.isBlank()) continue;
-                String move = "act:" + key + "|" + action.path("id").asText();
+                String move = crafted.getKey();
                 for (JsonNode pick : picks) {
                     if (pick.path("ally").asBoolean() || !move.equals(pick.path("move").asText())) continue;
                     JsonNode entry = consumableEntry(craft);
@@ -3935,7 +3956,7 @@ public final class OnlineSessionServer {
                                 && entry.path("name").asText().equals(item.path("name").asText())) carried += Math.max(0, item.path("qty").asInt());
                     if (carried >= 5)
                         throw new IllegalArgumentException("You already carry 5 " + entry.path("name").asText() + ". Use or remove one before crafting.");
-                    report.add(name + ": crafted " + entry.path("name").asText() + ".");
+                    report.add(TextCatalog.sharedText("rest.crafted", Map.of("source", name, "item", entry.path("name").asText())));
                     addCatalogConsumable(next, entry, false, report);
                 }
             }
@@ -3946,7 +3967,7 @@ public final class OnlineSessionServer {
         JsonNode consumables = catalogs().document("consumables");
         if (consumables != null) for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
-        throw new IllegalArgumentException("The crafted consumable is missing from the compendium.");
+        throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.craftedMissing"));
     }
 
     private void addCatalogConsumable(ObjectNode sheet, JsonNode entry, boolean foraged, List<String> report) {
@@ -3974,338 +3995,32 @@ public final class OnlineSessionServer {
             if (foraged) stack.put("foraged", true);
         }
         sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-        report.add("Added " + entry.path("name").asText() + " to inventory.");
+        report.add(TextCatalog.sharedText("rest.inventoryAdded", Map.of("item", entry.path("name").asText())));
     }
 
-    private void resolveGlancingBlow(Campaign.Actor actor, ObjectNode sheet, JsonNode source, String key,
-                                     JsonNode automation, JsonNode definition, ObjectNode attack, JsonNode requestedDamage) throws IOException {
-        if (attack == null || !"duality".equals(attack.path("kind").asText())
-                || !actor.getId().equals(attack.path("actorId").asText()))
-            throw new IllegalArgumentException("Glancing Blow requires your own failed weapon attack.");
-        String weaponName = attack.path("weapon").asText();
-        JsonNode weapon = null;
-        JsonNode replacement = null;
-        for (JsonNode effect : sheet.path("effects"))
-            if (effect.path("weapon").isObject()) { replacement = effect.path("weapon"); break; }
-        if (replacement != null) {
-            if (weaponName.equals(replacement.path("name").asText())) weapon = replacement;
-        } else for (JsonNode candidate : sheet.path("activeWeapons"))
-            if (weaponName.equals(candidate.path("name").asText())) { weapon = candidate; break; }
-        if (weapon == null) throw new IllegalArgumentException("The attack's weapon is no longer equipped.");
-        int proficiency = Math.max(1, (CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear()) + 1) / 2);
-        String expression = weapon.path("damage").asText().replaceAll("\\s", "");
-        if (!expression.matches("(?i)(?:\\d*d\\d+\\+)*\\d*d\\d+(?:[+-]\\d+)?"))
-            throw new IllegalArgumentException("The attack's weapon has no valid damage dice.");
-        int extra = weapon.path("automation").path("damage").path("extraDice").asInt();
-        int drop = weapon.path("automation").path("damage").path("dropLowest").asInt();
-        boolean maximumOnes = weapon.path("automation").path("damage").path("maximumOnes").asBoolean();
-        for (JsonNode effect : sheet.path("effects")) {
-            JsonNode pool = effect.path("damage");
-            if (pool.path("proficiencyOnly").asBoolean() && weapon.path("fixedDice").asBoolean()) continue;
-            extra += pool.path("extraDice").asInt();
-            drop += pool.path("dropLowest").asInt();
-            maximumOnes |= pool.path("maximumOnes").asBoolean();
+    /**
+     * The critical-hit Proficiency a source adds to a manually marked critical (read through the P4 accessor): (task F4) the
+     * critical-only {@code outgoingDamage} Proficiency of its automatic before-roll damage rules; the weapon's range is not checked
+     * here. Task M3: a source still in v1 form fails visibly.
+     */
+    static int criticalProficiency(SourceAutomation automation, String category, String name) {
+        automation.requireCurrent(name);
+        if (!automation.isV2()) return 0;
+        int total = 0;
+        for (SourceAutomation.Rule source : automation.v2(category, name).rules("roll")) {
+            JsonNode rule = source.node();
+            JsonNode trigger = rule.path("trigger");
+            if (!"roll".equals(trigger.path("type").asText()) || !"before".equals(trigger.path("phase").asText())
+                    || !"damage".equals(trigger.path("on").asText()) || !"automatic".equals(trigger.path("activation").asText())) continue;
+            for (JsonNode step : rule.path("steps"))
+                if ("outgoingDamage".equals(step.path("type").asText()) && step.path("critical").asBoolean())
+                    total += step.path("proficiency").asInt();
         }
-        var matcher = java.util.regex.Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(expression);
-        StringBuilder formula = new StringBuilder();
-        while (matcher.find()) {
-            int count = (weapon.path("fixedDice").asBoolean()
-                    ? matcher.group(1).isEmpty() ? 1 : Integer.parseInt(matcher.group(1)) : proficiency) + extra;
-            if (count < 1 || drop < 0 || drop >= count)
-                throw new IllegalArgumentException("The attack's weapon damage pool is invalid.");
-            matcher.appendReplacement(formula, count + "d" + matcher.group(2) + (drop > 0 ? "kh" + (count - drop) : ""));
-        }
-        matcher.appendTail(formula);
-        ResolvedDice resolved = null;
-        DiceRoller.Result result;
-        if (!requestedDamage.isMissingNode()) {
-            validateGlancingDamage(sheet, weapon, proficiency, extra, drop, requestedDamage);
-            ObjectNode damageRequest = requestedDamage.deepCopy();
-            damageRequest.put("source", "damage");
-            if (maximumOnes) damageRequest.withObject("/damageRules").put("maximumOnes", true);
-            resolved = resolveDice(damageRequest);
-            result = resolved.result();
-        } else {
-            result = DiceRoller.roll(formula.toString(), config.maxDice(), diceRandom);
-            if (maximumOnes) result = DiceRoller.maximumOnes(result, config.maxDice());
-        }
-        applyFeatureCost(sheet, definition.path("cost"));
-        useFeatureLimit(sheet, key, effectiveFeatureUses(sheet, key, automation.path("uses")));
-        ObjectNode damage = featureRollMessage(actor, source, "Glancing Blow - " + weaponName + " damage", result);
-        if (resolved != null) putDiceBreakdown(damage, resolved);
-        boolean magic = "magic".equals(weapon.path("damageType").asText())
-                || List.of(requestedDamage.path("source").asText().split(",")).contains("magicdamage");
-        damage.put("source", magic ? "damage,magicdamage" : "damage").put("weapon", weaponName);
-        damage.putObject("linkedAttack").set("id", attack.path("id"));
-        damage.withObject("/linkedAttack").set("ts", attack.path("ts"));
-        damage.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total())
-                .put("consequence", "Marked 1 Stress. " + (magic ? "Magic" : "Physical")
-                        + " weapon damage using half Proficiency rounded up (" + proficiency + ").");
-        String recipient = attack.path("toId").asText(null);
-        putRecipient(damage, recipient);
-        attack.withArray("featureUses").add(actor.getId() + ":" + key + ":" + definition.path("id").asText());
-        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
-        changed.put(actor.getId(), sheet);
-        normalizeDeathChanges(changed);
-        persistFeatureSheets(changed, attack, false, damage);
-        sessionRolls.add(rollKey(damage.path("id").asLong(), damage.path("ts").asLong()));
-        sendFeatureState(actor, sheet);
-        broadcastRollUpdate(attack);
-        deliver(damage, recipient, false);
-    }
-
-    private void validateGlancingDamage(ObjectNode sheet, JsonNode weapon, int proficiency, int extra, int drop,
-                                        JsonNode damage) {
-        JsonNode context = damage.path("weaponDamage");
-        if (!damage.isObject() || !context.path("proficiency").isInt()
-                || context.path("proficiency").asInt() != proficiency)
-            throw new IllegalArgumentException("Proficiency changed. Reopen Glancing Blow's damage window.");
-        int bonus = 0;
-        boolean maximize = false;
-        boolean doubleDamage = false;
-        if (!context.path("options").isArray() || context.path("options").size() > 64)
-            throw new IllegalArgumentException("Invalid damage options.");
-        Set<String> selected = new java.util.HashSet<>();
-        for (JsonNode option : context.path("options")) {
-            String optionKey = option.path("key").asText().replaceFirst(":roll:[^:]+$", "");
-            String id = option.path("id").asText();
-            if (!selected.add(optionKey + ":" + id)) throw new IllegalArgumentException("Duplicate damage option.");
-            // Prepared bonuses cannot change the weapon's proficiency, multiplier or maximization.
-            if (id.startsWith("prepared:")) continue;
-            JsonNode source;
-            if (optionKey.startsWith("effect:")) {
-                source = null;
-                for (JsonNode effect : sheet.path("effects"))
-                    if (optionKey.equals("effect:" + effect.path("id").asText())) source = effect;
-                if (source == null) throw new IllegalArgumentException("The selected effect is no longer active.");
-            } else source = featureSource(sheet, optionKey);
-            JsonNode auto = optionKey.startsWith("effect:") ? source : catalogAutomation(optionKey,
-                    source.path("name").asText(), source.path("automation"));
-            JsonNode chosen = null;
-            for (String field : List.of("rollOptions", "conditionalRollOptions"))
-                for (JsonNode candidate : auto.path(field))
-                    if (id.equals(candidate.path("id").asText()) && "damage".equals(candidate.path("roll").asText())) chosen = candidate;
-            if (chosen == null) throw new IllegalArgumentException("The selected damage option is no longer available.");
-            bonus += chosen.path("proficiency").asInt();
-            maximize |= chosen.path("maximizeDie").asBoolean();
-            doubleDamage |= chosen.path("multiplier").asInt() == 2;
-        }
-        // The normal dialog permits manually marking a critical, including critical-melee proficiency.
-        int criticalBonus = 0;
-        if (damage.path("contributions").findValuesAsText("label").stream().anyMatch(label -> label.equals("Critical hit (maximum dice)")))
-            for (String field : List.of("features", "heritage"))
-                for (JsonNode feature : sheet.path(field))
-                    criticalBonus += feature.path("automation").path("criticalMelee").path("proficiency").asInt();
-        if (!context.path("proficiencyBonus").isInt()
-                || context.path("proficiencyBonus").asInt() != bonus + criticalBonus
-                || context.path("multiplier").asInt() != (doubleDamage ? 2 : 1)
-                || context.has("maximizeDie") && (!maximize || !context.path("maximizeDie").isInt()
-                    || context.path("maximizeDie").asInt() < 0))
-            throw new IllegalArgumentException("The weapon damage options changed. Reopen the damage window.");
-        String expression = weapon.path("damage").asText().replaceAll("\\s", "");
-        var matcher = java.util.regex.Pattern.compile("(?i)(\\d*)d(\\d+)").matcher(expression);
-        StringBuilder base = new StringBuilder();
-        while (matcher.find()) {
-            int count = (weapon.path("fixedDice").asBoolean()
-                    ? matcher.group(1).isEmpty() ? 1 : Integer.parseInt(matcher.group(1)) : proficiency + bonus + criticalBonus) + extra;
-            if (count < 1 || drop < 0 || drop >= count) throw new IllegalArgumentException("Invalid weapon damage pool.");
-            matcher.appendReplacement(base, count + "d" + matcher.group(2) + (drop > 0 ? "kh" + (count - drop) : ""));
-        }
-        matcher.appendTail(base);
-        String expected = base.toString();
-        var simple = java.util.regex.Pattern.compile("(?i)^(\\d+d\\d+(?:kh\\d+)?)([+-]\\d+)?$").matcher(expected);
-        if (simple.matches()) expected = simple.group(1);
-        int index = context.path("maximizeDie").asInt(-1);
-        if (index >= 0) expected = maximizeWeaponDamageDie(expected, index);
-        if (doubleDamage) expected = "(" + expected + ")*2";
-        JsonNode first = damage.path("contributions").path(0);
-        String expectedLabel = weapon.path("name").asText() + " damage (Proficiency " + (proficiency + bonus + criticalBonus) + ")";
-        if (!expected.equals(first.path("expression").asText())
-                || !expectedLabel.substring(0, Math.min(120, expectedLabel.length())).equals(first.path("label").asText()))
-            throw new IllegalArgumentException("Weapon damage must use half current Proficiency rounded up.");
-    }
-
-    private String maximizeWeaponDamageDie(String expression, int index) {
-        var matcher = java.util.regex.Pattern.compile("(?i)(\\d*)d(\\d+)(?:kh(\\d+))?").matcher(expression);
-        StringBuilder result = new StringBuilder();
-        int offset = 0;
-        while (matcher.find()) {
-            int count = matcher.group(1).isEmpty() ? 1 : Integer.parseInt(matcher.group(1));
-            int sides = Integer.parseInt(matcher.group(2));
-            int kept = matcher.group(3) == null ? count : Integer.parseInt(matcher.group(3));
-            if (index >= offset && index < offset + count) {
-                int remaining = count - 1;
-                matcher.appendReplacement(result, (remaining > 0 ? remaining + "d" + sides
-                        + (kept < count ? "kh" + (kept - 1) : "") + "+" : "") + sides);
-            }
-            offset += count;
-        }
-        matcher.appendTail(result);
-        return result.toString();
+        return total;
     }
 
     private static final class FeatureIoException extends RuntimeException {
         FeatureIoException(IOException cause) { super(cause); }
-    }
-
-    private void resolveWarlockAction(ObjectNode sheet, JsonNode action, JsonNode request, List<String> report) {
-        if (action.path("menacingReach").asBoolean()) {
-            JsonNode primary = null;
-            for (JsonNode weapon : sheet.path("activeWeapons"))
-                if ("Primary".equals(weapon.path("slot").asText())) primary = weapon;
-            if (primary == null) throw new IllegalArgumentException("Equip a primary weapon first.");
-            List<String> ranges = List.of("Melee", "Very Close", "Close", "Far", "Very Far");
-            int index = -1;
-            for (int i = 0; i < ranges.size(); i++)
-                if (ranges.get(i).equalsIgnoreCase(primary.path("range").asText())) index = i;
-            if (index < 0) throw new IllegalArgumentException("The primary weapon has no supported range.");
-            for (JsonNode effect : sheet.path("effects"))
-                if ("Menacing Reach".equals(effect.path("name").asText()))
-                    throw new IllegalArgumentException("Menacing Reach is already active.");
-            String range = ranges.get(Math.min(index + 1, ranges.size() - 1));
-            String text = primary.path("name").asText() + " reach: " + range
-                    + " (normally " + primary.path("range").asText() + "). Ends after a successful attack with this weapon.";
-            sheet.withArray("effects").addObject().put("id", "f" + java.util.UUID.randomUUID())
-                    .put("name", "Menacing Reach").put("kind", "buff").put("until", "manual")
-                    .put("source", "Menacing Reach").put("text", text);
-            report.add("Spent 1 Favor. " + text);
-            return;
-        }
-        String mode = action.path("patronDice").asText();
-        if (mode.isEmpty() && !action.path("spendFavor").asBoolean()) return;
-        JsonNode input = request.path("amount");
-        boolean vengeance = "vengeance".equals(mode);
-        int max = vengeance ? sheet.path("hp").path("slots").asInt() : sheet.path("resources").path("favor").asInt();
-        if (!input.isInt() || input.asInt() < 1 || input.asInt() > max)
-            throw new IllegalArgumentException("Enter a whole number from 1 to " + max + (vengeance ? " HP marked." : " Favor."));
-        int amount = input.asInt();
-        if (!vengeance) applyFeatureCost(sheet, MAPPER.createObjectNode().put("favor", amount));
-        if (action.path("spendFavor").asBoolean()) {
-            report.add("Spent " + amount + " Favor after a successful action roll with Hope; the target marks " + amount + " Stress.");
-            return;
-        }
-        int sides = sheet.path("level").asInt(1) >= 5 ? 8 : 6;
-        DiceRoller.Result dice = DiceRoller.roll(amount + "d" + sides, config.maxDice(), diceRandom);
-        report.add("Spent " + (vengeance ? 1 : amount) + " Favor. Rolled " + dice.expression() + ": " + dice.rolls() + ".");
-        int hits = (int) dice.rolls().stream().filter(n -> n >= 4).count();
-        switch (mode) {
-            case "heal" -> {
-                ObjectNode hp = requireTrack(sheet, "hp");
-                int before = hp.path("on").asInt();
-                hp.put("on", Math.max(DeathMoves.hpHealingFloor(sheet), before - hits));
-                report.add(hits + " results of 4+: cleared " + (before - hp.path("on").asInt()) + " HP.");
-            }
-            case "vengeance" -> report.add("For " + amount + " HP marked from the attack, the attacker marks " + hits + " HP (one per 4+).");
-            case "ire" -> report.add("Highest result: " + dice.rolls().stream().mapToInt(Integer::intValue).max().orElseThrow()
-                    + ". Target that many creatures within Close range; each target marks 1 HP.");
-            default -> throw new IllegalArgumentException("Unsupported Patron Dice action.");
-        }
-    }
-
-    private void editDamageDice(ObjectNode roll, JsonNode definition, JsonNode request, List<String> reportLines) {
-        if (!roll.path("rolls").equals(request.path("expectedDice")))
-            throw new IllegalArgumentException("The damage dice changed. Reopen this action from the updated roll.");
-        JsonNode selection = request.path("dice");
-        if (definition.path("rerollAnyDie").asBoolean() && selection.size() != 1)
-            throw new IllegalArgumentException("Select exactly one die for the luck charm.");
-        boolean reroll = "reroll".equals(definition.path("damageDice").asText());
-        if (!selection.isArray() || selection.isEmpty() || selection.size() > config.maxDice() || !reroll && selection.size() != 1)
-            throw new IllegalArgumentException(reroll ? "Select at least one damage die." : "Select exactly one damage die.");
-        java.util.Set<Integer> selected = new java.util.HashSet<>();
-        for (JsonNode index : selection) {
-            if (!index.isInt() || index.asInt() < 0 || index.asInt() >= roll.path("rolls").size() || !selected.add(index.asInt()))
-                throw new IllegalArgumentException("Select distinct dice from this damage roll.");
-            int threshold = definition.path("damageDiceBelow").asInt();
-            if (threshold > 0 && (roll.path("rolls").path(index.asInt()).asInt() <= 0
-                    || roll.path("rolls").path(index.asInt()).asInt() >= threshold))
-                throw new IllegalArgumentException("Only eligible damage dice below " + threshold + " can be rerolled.");
-        }
-
-        ArrayNode details = roll.withArray("breakdown");
-        if (details.isEmpty()) {
-            ObjectNode detail = details.addObject().put("label", "Damage").put("expression", roll.path("expression").asText())
-                    .put("total", roll.path("total").asInt());
-            detail.set("rolls", roll.path("rolls").deepCopy());
-        }
-        int offset = 0, delta = 0, changed = 0;
-        for (JsonNode raw : details) {
-            if (!(raw instanceof ObjectNode detail)) throw new IllegalArgumentException("Invalid damage breakdown.");
-            List<Integer> values = new ArrayList<>();
-            for (JsonNode value : detail.path("rolls")) values.add(value.asInt());
-            List<Integer> local = new ArrayList<>();
-            for (int i = 0; i < values.size(); i++) if (selected.contains(offset + i)) local.add(i);
-            if (!local.isEmpty()) {
-                if (detail.path("label").asText().startsWith("Combo Strike") && !definition.path("rerollAnyDie").asBoolean())
-                    throw new IllegalArgumentException("Combo Dice cannot be modified.");
-                DiceRoller.Result before = new DiceRoller.Result(detail.path("expression").asText(), values, detail.path("total").asInt());
-                DiceRoller.Result after = DiceRoller.editDice(before, local, reroll, config.maxDice(), diceRandom, definition.path("rerollAnyDie").asBoolean());
-                for (int i : local) reportLines.add((reroll ? "Rerolled" : "Doubled") + (definition.path("rerollAnyDie").asBoolean() ? " die " : " damage die ") + (offset + i + 1)
-                        + ": " + values.get(i) + " -> " + after.rolls().get(i) + ".");
-                // Preserve non-dice adjustments already recorded on this contribution.
-                int originalFormulaTotal = DiceRoller.totalFor(before.expression(), before.rolls(), config.maxDice());
-                int difference = after.total() - originalFormulaTotal;
-                delta = Math.addExact(delta, difference);
-                detail.put("total", Math.addExact(before.total(), difference));
-                detail.set("rolls", MAPPER.valueToTree(after.rolls()));
-                detail.withArray("notes").addObject().put("label", definition.path("label").asText())
-                        .put("impact", (reroll ? "Rerolled" : "Doubled") + " selected dice: " + values + " -> " + after.rolls());
-                for (int i = 0; i < values.size(); i++) roll.withArray("rolls").set(offset + i, MAPPER.getNodeFactory().numberNode(after.rolls().get(i)));
-                changed += local.size();
-            }
-            offset += values.size();
-        }
-        if (changed != selected.size()) throw new IllegalArgumentException("Some selected dice are no longer available.");
-        for (JsonNode raw : details)
-            if (List.of("Smite", "Invoke Torment", "First Strike").contains(raw.path("label").asText())
-                    && raw.path("rolls").isEmpty() && raw instanceof ObjectNode smite) {
-                int bonus = Math.addExact(smite.path("total").asInt(), delta);
-                smite.put("total", bonus).put("expression", String.valueOf(bonus));
-                delta = Math.multiplyExact(delta, 2);
-                break;
-            }
-        int previousTotal = roll.path("total").asInt();
-        int updatedTotal = Math.addExact(previousTotal, delta);
-        roll.put("total", updatedTotal);
-        if (definition.path("rerollAnyDie").asBoolean() && "duality".equals(roll.path("kind").asText())) {
-            HelpAllyRules.refreshPool(roll);
-            updatedTotal = roll.path("total").asInt();
-            int hope = roll.path("rolls").path(0).asInt(), fear = roll.path("rolls").path(1).asInt();
-            if (hope == fear) roll.remove("outcome");
-            else roll.put("outcome", hope > fear ? "hope" : "fear");
-        }
-        reportLines.add((definition.path("rerollAnyDie").asBoolean() ? "Roll" : "Damage") + " total: " + previousTotal + " -> " + updatedTotal + ".");
-    }
-
-    private void rerollFeatureDualityDie(ObjectNode roll, String die, List<String> report) {
-        if (!"duality".equals(roll.path("kind").asText()) || !List.of("hope", "fear").contains(die))
-            throw new IllegalArgumentException("Choose a Hope or Fear die from a Duality roll.");
-        int target = "hope".equals(die) ? 0 : 1;
-        ArrayNode values = roll.withArray("rolls");
-        if (values.size() < 2) throw new IllegalArgumentException("The original Duality dice are unavailable.");
-        String expression = roll.path("expression").asText();
-        int sides = target == 0 ? expression.startsWith("1d20+") ? 20 : 12
-                : expression.matches("^1d(?:12|20)\\+1d20.*") ? 20 : 12;
-        int previous = values.get(target).asInt();
-        int replacement = DiceRoller.roll("1d" + sides, config.maxDice(), diceRandom).total();
-        int delta = replacement - previous;
-        values.set(target, MAPPER.getNodeFactory().numberNode(replacement));
-        roll.put("total", Math.addExact(roll.path("total").asInt(), delta));
-        int offset = 0;
-        for (JsonNode raw : roll.path("breakdown")) {
-            if (!(raw instanceof ObjectNode detail)) continue;
-            ArrayNode dice = detail.withArray("rolls");
-            if (target >= offset && target < offset + dice.size()) {
-                dice.set(target - offset, MAPPER.getNodeFactory().numberNode(replacement));
-                detail.put("total", detail.path("total").asInt() + delta);
-                detail.withArray("notes").addObject().put("label", "Endless Charisma")
-                        .put("impact", "Rerolled " + die + " die: " + previous + " -> " + replacement);
-            }
-            offset += dice.size();
-        }
-        int hope = values.get(0).asInt(), fear = values.get(1).asInt();
-        if (hope == fear) roll.remove("outcome");
-        else roll.put("outcome", hope > fear ? "hope" : "fear");
-        report.add("Rerolled the " + die + " die: " + previous + " -> " + replacement + ". Total: " + roll.path("total").asInt() + ".");
     }
 
     private boolean hasPlayerSheet(Campaign.Actor actor) throws IOException {
@@ -4313,53 +4028,242 @@ public final class OnlineSessionServer {
                 && store.loadSheet(campaign.getId(), actor.getId()) != null;
     }
 
-    private JsonNode effectiveFeatureUses(ObjectNode sheet, String key, JsonNode uses) {
-        if (!uses.isObject()) return uses;
-        ObjectNode result = uses.deepCopy();
-        int max = result.path("max").asInt();
-        for (JsonNode feature : sheet.path("features")) {
-            JsonNode automation = catalogAutomation("feat:" + feature.path("name").asText(),
-                    feature.path("name").asText(), feature.path("automation"));
-            max = Math.max(max, automation.path("usesOverrides").path(key).asInt());
-        }
-        result.put("max", max);
-        return result;
-    }
-
-    private ArrayNode actionBenefits(ObjectNode sheet, String key, JsonNode action) {
+    /**
+     * The benefits the character's features add to the reports of the source tagged {@code key} (task G3b2: the claim rules of a v2
+     * feature whose trigger is invited by that tag), as chat options. {@code except} skips that source instance. Task M3: v1
+     * {@code actionBenefits} are no longer read.
+     */
+    private ArrayNode invitedClaims(ObjectNode sheet, String key, String except) {
         ArrayNode benefits = MAPPER.createArrayNode();
-        if (action.path("chatBenefits").isArray()) benefits.addAll((ArrayNode) action.path("chatBenefits"));
         for (JsonNode feature : sheet.path("features")) {
-            JsonNode automation = catalogAutomation("feat:" + feature.path("name").asText(),
-                    feature.path("name").asText(), feature.path("automation"));
-            JsonNode extra = automation.path("actionBenefits").path(key);
-            if (extra.isArray()) benefits.addAll((ArrayNode) extra);
+            String name = feature.path("name").asText();
+            SourceAutomation resolved = SourceAutomation.resolve(catalogAutomation("feat:" + name, name, null), feature.path("automation"));
+            if (resolved.isV2()) {
+                String instance = feature.path("instanceId").asText("");
+                if (instance.isEmpty() || instance.equals(except)) continue;
+                // An invalid v2 feature offers nothing here rather than failing every other action of the character; the sheet
+                // reports the problem on the feature's row.
+                SourceAutomation.Validation validation = resolved.validate(featureCategory(feature), name);
+                if (!validation.valid()) {
+                    LOG.warning("Ignoring the chat claims of invalid v2 feature " + name + ": " + validation.problem());
+                    continue;
+                }
+                SourceAutomation.V2 rules = validation.automation();
+                List<JsonNode> claims = new ArrayList<>();
+                for (SourceAutomation.Rule rule : rules.rules("claim"))
+                    if (key.equals(rule.node().path("trigger").path("invitedBy").asText(null))) claims.add(rule.node());
+                benefits.addAll(claimOptions(instance, name, AutomationBatch.sourceKind((ObjectNode) sheet, instance),
+                        featureCategory(feature), claims));
+            }
         }
         return benefits;
+    }
+
+    private static String featureCategory(JsonNode feature) {
+        JsonNode linked = feature.path("catalog").path("category");
+        return linked.isTextual() && Set.of("ancestries", "classes", "communities", "transformations").contains(linked.asText())
+                ? linked.asText() : "classes";
+    }
+
+    /**
+     * Chat options of v2 claim rules (task G3b2) in v1's ChatBenefit wire shape ({id, label, texts, exclusiveClaim, sourceOnly,
+     * steps: []}) plus the source instance key and rule; each carries its source ({name, kind, category, automation: {rules}} with
+     * the offered claim rules) under "$source", which attachActionBenefits moves into the claims' sources.
+     */
+    private static ArrayNode claimOptions(String source, String name, String kind, String category, List<JsonNode> claims) {
+        ArrayNode options = MAPPER.createArrayNode();
+        if (claims.isEmpty()) return options;
+        ObjectNode meta = MAPPER.createObjectNode().put("name", name).put("kind", kind).put("category", category);
+        ArrayNode rules = meta.putObject("automation").putArray("rules");
+        claims.forEach(rule -> rules.add(rule.deepCopy()));
+        for (JsonNode rule : claims) {
+            ObjectNode option = options.addObject().put("id", rule.path("id").asText()).put("label", rule.path("label").asText());
+            if (rule.path("texts").isObject()) option.set("texts", rule.path("texts").deepCopy());
+            if (rule.path("trigger").path("exclusive").asBoolean()) option.put("exclusiveClaim", true);
+            if (rule.path("trigger").path("sourceOnly").asBoolean()) option.put("sourceOnly", true);
+            option.putArray("steps");
+            option.put("source", source).put("rule", rule.path("id").asText());
+            option.set("$source", meta);
+        }
+        return options;
+    }
+
+    /**
+     * Attaches a batch report's invitation (task G3b2) to its chat message as v1's actionBenefits: the inviting rule's claim rules,
+     * then the claim rules other features of the character offer on reports of that source (v1 actionBenefits), with the
+     * invitation's allowSourceOwner, maxClaims and excludeSourceActor, and the eligibility of v1's attachActionBenefits.
+     */
+    private void attachInvite(ObjectNode message, Campaign.Actor actor, ObjectNode sheet, AutomationBatch.Invite invite,
+                              ObjectNode current) throws IOException {
+        JsonNode spec = invite.invite();
+        ArrayNode options = claimOptions(invite.source(), invite.name(), AutomationBatch.sourceKind(sheet, invite.source()),
+                sourceCategory(sheet, invite.source()), invite.claims());
+        String tag = legacySourceKey(sheet, invite.source());
+        if (tag != null) options.addAll(invitedClaims(sheet, tag, invite.source()));
+        if (options.isEmpty()) return;
+        ObjectNode action = MAPPER.createObjectNode();
+        if (spec.path("allowSourceOwner").asBoolean()) action.put("allowSourceOwner", true);
+        if (spec.has("maxClaims")) action.put("chatBenefitLimit", spec.path("maxClaims").asInt());
+        if (spec.path("excludeSourceActor").asBoolean()) action.put("excludeSourceActor", true);
+        attachActionBenefits(message, actor, sheet, action, options);
+        // Task G3c: a claim rule reads the inviting character's tracks as the report's posted them (event.claim.source); the host
+        // applies a claim's change of the character to its live sheet.
+        if (message.path("actionBenefits") instanceof ObjectNode claims) {
+            // Task K9: the inviting character's current instance of each effect the claim rules require (v1 activationId).
+            try {
+                LinkedGrants.recordSourceEffects(claims, current);
+            } catch (IllegalArgumentException e) {
+                throw new AutomationBatch.Rejection(409, e.getMessage(), actor.getId());
+            }
+            ObjectNode tracks = MAPPER.createObjectNode();
+            for (String track : List.of("hp", "stress", "armorTrack", "hope")) {
+                JsonNode value = current.path(track);
+                String name = "armorTrack".equals(track) ? "armor" : track;
+                if ("hope".equals(track)) tracks.putObject(name).put("current", value.path("on").asInt()).put("max", value.path("slots").asInt());
+                else tracks.putObject(name).put("marked", value.path("on").asInt()).put("max", value.path("slots").asInt());
+            }
+            claims.putObject("sourceActor").put("id", actor.getId()).put("name", actor.getName()).set("tracks", tracks);
+        }
+        sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
+    }
+
+    /** The legacy usage key of a top-level sheet row or spell (`feat:`, `card:`, `weapon:`, `armor:`, `item:`), or null. */
+    private static String legacySourceKey(ObjectNode sheet, String key) {
+        String root = key.split("/", 2)[0];
+        Map<String, String> prefixes = Map.of("features", "feat:", "heritage", "feat:", "loadout", "card:", "vault", "card:",
+                "activeWeapons", "weapon:", "carriedWeapons", "weapon:", "activeArmor", "armor:", "carriedArmor", "armor:", "inventory", "item:");
+        for (var field : prefixes.entrySet()) {
+            JsonNode value = sheet.path(field.getKey());
+            for (JsonNode row : value.isArray() ? value : value.isObject() ? MAPPER.createArrayNode().add(value) : MAPPER.createArrayNode()) {
+                if (!root.equals(row.path("instanceId").asText(null))) continue;
+                String name = field.getValue() + row.path("name").asText();
+                if (key.equals(root)) return name;
+                return key.startsWith(root + "/spell:") ? name + "/" + key.substring((root + "/spell:").length()) : null;
+            }
+        }
+        return null;
+    }
+
+    /** The catalog category of a batch source of the sheet, as batchSourceRules reads it. */
+    private static String sourceCategory(ObjectNode sheet, String key) {
+        if (key.startsWith("effect:")) return "classes";
+        if (key.contains("/spell:")) return "domain-cards";
+        return switch (AutomationBatch.sourceKind(sheet, key)) {
+            case "feature" -> "classes";
+            case "heritage" -> "ancestries";
+            case "card" -> "domain-cards";
+            case "weapon" -> "weapons";
+            case "armor" -> "armor";
+            case "item" -> "items";
+            default -> "classes";
+        };
+    }
+
+    /** The key of an inviting character's source in a report's claims and in a claim batch (task G3b2). */
+    static String claimSourceKey(String actorId, String sourceKey) {
+        return "claim:" + actorId + ":" + sourceKey;
+    }
+
+    /** A claim batch's message, claim and inviting character (task G3b2). */
+    private record ClaimContext(ObjectNode message, AutomationBatch.Claim claim) { }
+
+    /**
+     * Checks a claim batch (task G3b2) as v1's claimActionBenefit checks a claim, in the same order and with its messages: the
+     * report is from this session and offers benefits, the claimant is eligible, its player has not claimed one yet, the claims
+     * left (maxClaims), the source character (excludeSourceActor), the option, sourceOnly and an exclusive claim. The option must
+     * be a v2 claim rule, the batch must run it, and its source is read from the inviting character's sheet through P4. Returns
+     * a copy of the message with the claim recorded, for the batch to save in its transaction.
+     */
+    private ClaimContext claimContext(JsonNode request, Campaign.Actor actor) throws IOException {
+        JsonNode value = request.path("claim");
+        if (!value.isObject() || !value.path("message").isObject() || !value.path("benefit").isTextual())
+            throw new AutomationBatch.Rejection(400, "A claim names its report and benefit.", actor.getId());
+        JsonNode ref = value.path("message");
+        long id = ref.path("id").asLong(-1), ts = ref.path("ts").asLong(-1);
+        try {
+            if (!sessionRolls.contains(rollKey(id, ts)))
+                throw new IllegalArgumentException("That performance is not from this hosting session.");
+            JsonNode history = store.historyEntry(campaign.getId(), id, ts);
+            ObjectNode message = history instanceof ObjectNode object
+                    && List.of("chat", "roll").contains(history.path("type").asText()) ? object.deepCopy() : null;
+            if (message == null || !message.path("actionBenefits").isObject())
+                throw new IllegalArgumentException("That message has no claimable benefit.");
+            ObjectNode claims = (ObjectNode) message.path("actionBenefits");
+            if (!containsText(claims.withArray("actorIds"), actor.getId())
+                    || !claims.path("allowSourceOwner").asBoolean() && actor.getOwnerId().equals(message.path("fromId").asText()))
+                throw new IllegalArgumentException("Choose an eligible ally who received this performance.");
+            if (containsText(claims.withArray("claimedBy"), actor.getOwnerId()))
+                throw new IllegalArgumentException("You already claimed a benefit from this performance.");
+            if (claims.has("maxClaims") && claims.path("claimedBy").size() >= claims.path("maxClaims").asInt())
+                throw new IllegalArgumentException("All conjured steeds from this cast are already claimed.");
+            if (claims.path("excludeSourceActor").asBoolean() && actor.getId().equals(message.path("actorId").asText()))
+                throw new IllegalArgumentException("The caster already has a conjured steed.");
+            JsonNode benefit = null;
+            for (JsonNode option : claims.path("options"))
+                if (option.path("id").asText().equals(value.path("benefit").asText())) { benefit = option; break; }
+            if (benefit == null) throw new IllegalArgumentException("That benefit is not available.");
+            if (benefit.path("sourceOnly").asBoolean() && !actor.getId().equals(message.path("actorId").asText()))
+                throw new IllegalArgumentException("Only the original caster can recover this payment.");
+            if (benefit.path("exclusiveClaim").asBoolean() && !claims.withArray("claimedBy").isEmpty())
+                throw new IllegalArgumentException("Another ally has already accepted this action.");
+            if (!benefit.path("source").isTextual() || !benefit.path("rule").isTextual())
+                throw new IllegalArgumentException("Claim this benefit with its own chat button.");
+            String source = benefit.path("source").asText();
+            if (!source.equals(request.path("source").path("key").asText()) || !benefit.path("rule").asText().equals(request.path("rule").asText()))
+                throw new IllegalArgumentException("The claim does not run the claimed benefit.");
+            Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
+            if (caster == null || caster.isDisabled() || store.loadSheet(campaign.getId(), caster.getId()) == null)
+                throw new IllegalArgumentException("The source actor is disabled or no longer available.");
+            // A rule that changes the inviting character cannot be claimed by that character (v1: Share the Burden).
+            if (caster.getId().equals(actor.getId()) && java.util.stream.StreamSupport.stream(
+                    claims.path("sources").path(source).path("automation").path("rules").spliterator(), false)
+                    .anyMatch(rule -> rule.path("id").asText().equals(request.path("rule").asText()) && changesInvitingCharacter(rule)))
+                throw new IllegalArgumentException("Choose another willing creature to transfer Stress.");
+            // As v1 carries a benefit's steps in the report, the claim is authorized against the claim rules the host stored with
+            // the report (not the caster's sheet, whose source may be used up or gone by now).
+            JsonNode stored = claims.path("sources").path(source);
+            SourceAutomation automation = SourceAutomation.of(stored.path("automation"));
+            if (!stored.isObject() || !automation.isV2()) throw new IllegalArgumentException("That benefit is not available.");
+            SourceAutomation.Validation rules = automation.validate(stored.path("category").asText("classes"), stored.path("name").asText());
+            if (!rules.valid()) throw new IllegalArgumentException("That benefit is not available.");
+            claims.withArray("claimedBy").add(actor.getOwnerId());
+            return new ClaimContext(message, new AutomationBatch.Claim(caster.getId(), rules.automation(),
+                    stored.path("kind").asText(), stored.path("name").asText()));
+        } catch (IllegalArgumentException e) {
+            throw new AutomationBatch.Rejection(409, e.getMessage(), actor.getId());
+        }
+    }
+
+    /** Whether any step in the automation names the inviting character as its target (task G3c). */
+    private static boolean changesInvitingCharacter(JsonNode node) {
+        if ("event.claim.source".equals(node.path("target").path("expr").asText())) return true;
+        for (JsonNode child : node) if (changesInvitingCharacter(child)) return true;
+        return false;
     }
 
     private void attachActionBenefits(ObjectNode message, Campaign.Actor source, ObjectNode sheet,
                                       JsonNode action, ArrayNode benefits) throws IOException {
         benefits = benefits.deepCopy();
-        boolean self = false;
-        for (JsonNode benefit : benefits) {
-            self |= benefit.path("sourceOnly").asBoolean();
-            for (JsonNode step : benefit.path("steps")) {
-                if (!(step.path("effect") instanceof ObjectNode effect) || !effect.has("requiresSourceEffect")) continue;
-                JsonNode marker = null;
-                for (JsonNode candidate : sheet.path("effects"))
-                    if (effect.path("requiresSourceEffect").asText().equals(candidate.path("name").asText())) marker = candidate;
-                if (marker == null) throw new IllegalArgumentException("The source effect is no longer active.");
-                effect.put("activationId", marker.path("id").asText());
+        // Task G3b2: the claim rules of v2 options travel once per source with the report, which is what a claim of them is
+        // authorized against. A source is keyed by the inviting character and its instance key (claimSourceKey), since instance
+        // keys are per sheet: two characters' sources never share a key, nor one with the claimant's own sources.
+        ObjectNode v2Sources = MAPPER.createObjectNode();
+        for (JsonNode benefit : benefits)
+            if (benefit instanceof ObjectNode option && option.has("$source")) {
+                String key = claimSourceKey(source.getId(), option.path("source").asText());
+                option.put("source", key);
+                v2Sources.set(key, option.remove("$source"));
             }
-        }
+        // Task M5: the options are v2 claim rules (claimOptions, empty steps) or the host's own plain options (Forager's choice);
+        // no catalog source offers v1 benefit steps any more (v1's activationId and stressCapacity are not needed).
+        boolean self = false;
+        for (JsonNode benefit : benefits) self |= benefit.path("sourceOnly").asBoolean();
         ObjectNode claims = message.putObject("actionBenefits").put("sessionId", sessionId);
         if (action.has("chatBenefitLimit")) claims.put("maxClaims", action.path("chatBenefitLimit").asInt());
         if (action.path("excludeSourceActor").asBoolean()) claims.put("excludeSourceActor", true);
         if (self || action.path("allowSourceOwner").asBoolean()) claims.put("allowSourceOwner", true);
-        if (java.util.stream.StreamSupport.stream(benefits.spliterator(), false).anyMatch(b -> b.path("transferStress").asBoolean()))
-            claims.put("stressCapacity", Math.max(0, sheet.path("stress").path("slots").asInt() - sheet.path("stress").path("on").asInt()));
         claims.set("options", benefits);
+        if (!v2Sources.isEmpty()) claims.set("sources", v2Sources);
         claims.putArray("claimedBy");
         ArrayNode eligible = claims.putArray("actorIds");
         for (Campaign.Actor actor : campaign.getActors()) {
@@ -4398,6 +4302,8 @@ public final class OnlineSessionServer {
             throw new IllegalArgumentException("Only the original caster can recover this payment.");
         if (benefit.path("exclusiveClaim").asBoolean() && !claims.withArray("claimedBy").isEmpty())
             throw new IllegalArgumentException("Another ally has already accepted this action.");
+        // Task G3b2: a v2 claim rule runs on the claimant's sheet and commits as a claim batch.
+        if (benefit.has("rule")) throw new IllegalArgumentException("Claim this benefit with its automation v2 button. Reload the page if it is missing.");
         ObjectNode before = sheet.deepCopy();
         List<String> lines = new ArrayList<>();
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
@@ -4405,55 +4311,17 @@ public final class OnlineSessionServer {
         Campaign.Actor caster = campaign.actor(message.path("actorId").asText());
         if (caster == null || caster.isDisabled())
             throw new IllegalArgumentException("The source actor is disabled or no longer available.");
-        ObjectNode casterSheetForEffects = storedSheet(caster.getId());
+        // Task M5: only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
+        // effect); v1 catalog benefits (costs, requiresSourceEffect effects, transferStress) are v2 claim rules.
         benefit = benefit.deepCopy();
-        for (JsonNode step : benefit.path("steps")) {
-            JsonNode effect = step.path("effect");
-            if (!effect.has("requiresSourceEffect")) continue;
-            boolean active = false;
-            for (JsonNode marker : casterSheetForEffects.path("effects"))
-                if (effect.path("requiresSourceEffect").equals(marker.path("name"))
-                        && effect.path("activationId").equals(marker.path("id"))) active = true;
-            if (!active) throw new IllegalArgumentException("That circle has ended. Use the invitation from the current cast.");
-            if (effect.path("protectionZone").asBoolean()) {
-                int protection = casterSheetForEffects.path("resources").path("protection").asInt();
-                if (protection < 1 || protection > 6) throw new IllegalArgumentException("That protection zone has ended.");
-                ((ObjectNode) effect.path("mitigation").path(0)).put("reduce", protection);
-            }
-        }
-        if (benefit.has("cost") && DeathMoves.recoverableHp(sheet) <= 0
-                && java.util.stream.StreamSupport.stream(benefit.path("steps").spliterator(), false)
-                .anyMatch(step -> "clear".equals(step.path("op").asText()) && "hp".equals(step.path("resource").asText())))
-            throw new IllegalArgumentException("There is no recoverable HP to clear. No Stress was marked.");
-        applyFeatureCost(sheet, benefit.path("cost"));
-        if (benefit.path("transferStress").asBoolean()) {
-            if (caster == null || caster.getId().equals(actor.getId()))
-                throw new IllegalArgumentException("Choose another willing creature to transfer Stress.");
-            ObjectNode casterSheet = storedSheet(caster.getId());
-            ObjectNode from = requireTrack(sheet, "stress");
-            ObjectNode to = requireTrack(casterSheet, "stress");
-            int max = Math.min(from.path("on").asInt(), Math.max(0, to.path("slots").asInt() - to.path("on").asInt()));
-            JsonNode input = request.path("amount");
-            if (!input.isInt() || input.asInt() < 1 || input.asInt() > max)
-                throw new IllegalArgumentException("Transfer a whole number from 1 to " + max + " Stress.");
-            int amount = input.asInt();
-            from.put("on", from.path("on").asInt() - amount);
-            to.put("on", to.path("on").asInt() + amount);
-            int hope = gainTrack(casterSheet, "hope", amount);
-            lines.add("Transferred " + amount + " Stress from " + actor.getName() + " to " + caster.getName()
-                    + "; " + caster.getName() + " gained " + hope + " Hope.");
-            changed.put(caster.getId(), casterSheet);
-        } else {
-            applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(),
-                    caster == null ? actor : caster, "", lines);
-        }
+        applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(), caster, "", lines);
         if (sheet.equals(before)) throw new IllegalArgumentException("No benefit available: already at maximum Hope or nothing to clear.");
         if (benefit.path("report").has("text")) lines.add(benefit.path("report").path("text").asText());
         claims.withArray("claimedBy").add(actor.getOwnerId());
         ObjectNode source = MAPPER.createObjectNode().put("name", benefit.path("label").asText());
         String benefitLabel = benefit.path("label").asText();
         applyConfiguredReport(benefit, lines, benefitLabel, benefitLabel, actor);
-        ObjectNode report = actionReportMessage(actor, source, configuredTitle(benefit, benefitLabel, textVars(actor, source, benefitLabel)), lines, null);
+        ObjectNode report = actionReportMessage(actor, source, configuredTitle(benefit, textVars(actor, source, benefitLabel)), lines, null);
         List<String> deathReports = normalizeDeathChanges(changed);
         if (!deathReports.isEmpty()) report.put("text", report.path("text").asText() + "\n" + String.join("\n", deathReports));
         persistFeatureSheets(changed, message, false, report);
@@ -4463,81 +4331,132 @@ public final class OnlineSessionServer {
         deliver(report, null, false);
     }
 
-    private void rerollRestDie(JsonNode request, Campaign.Actor sourceActor, JsonNode source,
-                               ObjectNode sourceSheet, String key, JsonNode automation) throws IOException {
-        String featureName = source.path("name").asText("Feature");
-        JsonNode ref = request.path("roll");
-        if (!sessionRolls.contains(rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
-            throw new IllegalArgumentException("That rest is not from this hosting session.");
-        JsonNode entry = store.historyEntry(campaign.getId(), ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
+    /** A public short-rest report of this hosting session (the report a rest die reroll edits), from the stored history. */
+    private ObjectNode restReport(long id, long ts) throws IOException {
+        if (!sessionRolls.contains(rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
+        JsonNode entry = store.historyEntry(campaign.getId(), id, ts);
         ObjectNode message = entry instanceof ObjectNode object && "chat".equals(entry.path("type").asText()) ? object : null;
-        if (message == null || !message.path("text").asText().startsWith("SHORT REST\n") || message.has("toId"))
+        if (message == null || !ChatReportMarkers.isShortRestReport(message.path("text").asText()) || message.has("toId"))
             throw new IllegalArgumentException("Choose a public short-rest report.");
-        JsonNode index = request.path("restDie");
-        if (!index.isInt() || index.asInt() < 0 || !(message.path("restDice").path(index.asInt()) instanceof ObjectNode die))
+        return message;
+    }
+
+    /** A die of a rest report that was not rerolled yet. */
+    private static ObjectNode restDie(ObjectNode message, int index) {
+        if (index < 0 || !(message.path("restDice").path(index) instanceof ObjectNode die))
             throw new IllegalArgumentException("Choose a downtime die on that report.");
         if (die.path("used").asBoolean()) throw new IllegalArgumentException("That downtime die was already rerolled.");
+        return die;
+    }
+
+    /** The resting character of a rest report. */
+    private Campaign.Actor restRecipient(ObjectNode message) {
         Campaign.Actor recipient = campaign.actor(message.path("actorId").asText());
         if (recipient == null || recipient.isDisabled()) throw new IllegalArgumentException("The resting character is disabled or no longer exists.");
-        useFeatureLimit(sourceSheet, key, automation.path("uses"));
+        return recipient;
+    }
+
+    /**
+     * Applies a rerolled rest die (v1 {@code restReroll}, and task Z2's {@code rerollRestDie}): the higher of its value and
+     * {@code rolled} is kept, the recipient's track the die cleared ({@code recipientSheet}, when it has a resource) clears what the
+     * kept value adds within the die's recovery and the recoverable track, the report's line shows both results and who rerolled, and
+     * the die is marked used. Returns v1's action report lines.
+     */
+    static List<String> applyRestDieReroll(ObjectNode message, ObjectNode die, int rolled, Campaign.Actor recipient,
+                                                   ObjectNode recipientSheet, String featureName, String rollerName) {
         int previous = die.path("value").asInt();
-        int rolled = DiceRoller.roll(die.path("expression").asText(), config.maxDice(), diceRandom).total();
         int kept = Math.max(previous, rolled);
         int improvement = kept - previous;
         String[] lines = message.path("text").asText().split("\n", -1);
         int line = die.path("line").asInt() + 2;
         if (line >= lines.length) throw new IllegalArgumentException("That downtime die is not visible on the report.");
-        Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
-        changed.put(sourceActor.getId(), sourceSheet);
+        // Task TX4: a die with its structured line is restated from it; the text edits below are read only for the dice of reports
+        // stored before (legacy, no "text").
+        ObjectNode structured = die.get("text") instanceof ObjectNode text ? restDieText(text) : null;
+        String prefix = null;
+        if (structured != null) {
+            String shown = restDieLine(structured);
+            if (!lines[line].endsWith(shown)) throw new IllegalArgumentException("That downtime die is not visible on the report.");
+            prefix = lines[line].substring(0, lines[line].length() - shown.length());
+        }
+        ObjectNode values = structured == null ? null : (ObjectNode) structured.get("values");
         int applied = improvement;
         if (die.has("resource")) {
-            ObjectNode sheet = recipient.equals(sourceActor) ? sourceSheet : storedSheet(recipient.getId());
-            ObjectNode track = requireTrack(sheet, die.path("resource").asText());
+            ObjectNode track = requireTrack(recipientSheet, die.path("resource").asText());
             int recoverable = "hp".equals(die.path("resource").asText())
-                    ? DeathMoves.recoverableHp(sheet) : Math.max(0, track.path("on").asInt());
+                    ? DeathMoves.recoverableHp(recipientSheet) : Math.max(0, track.path("on").asInt());
             applied = Math.min(improvement, Math.min(die.path("recovery").asInt(0), recoverable));
             track.put("on", track.path("on").asInt() - applied);
             die.put("recovery", Math.max(0, die.path("recovery").asInt() - applied));
             int beforeClear = die.path("cleared").asInt();
-            lines[line] = lines[line].replaceFirst("(clears|cleared) " + beforeClear + "\\b", "$1 " + (beforeClear + applied));
+            if (values != null) {
+                if (values.has("cleared")) values.put("cleared", String.valueOf(beforeClear + applied));
+            } else lines[line] = lines[line].replaceFirst("(clears|cleared) " + beforeClear + "\\b", "$1 " + (beforeClear + applied));
             die.put("cleared", beforeClear + applied);
-            changed.put(recipient.getId(), sheet);
         } else if (improvement > 0) {
-            var clears = java.util.regex.Pattern.compile("clears (\\d+)").matcher(lines[line]);
-            if (clears.find()) lines[line] = clears.replaceFirst("clears " + (Integer.parseInt(clears.group(1)) + improvement));
+            if (values != null) {
+                if (values.has("cleared")) values.put("cleared", String.valueOf(Integer.parseInt(values.path("cleared").asText()) + improvement));
+            } else {
+                var clears = java.util.regex.Pattern.compile("clears (\\d+)").matcher(lines[line]);
+                if (clears.find()) lines[line] = clears.replaceFirst("clears " + (Integer.parseInt(clears.group(1)) + improvement));
+            }
         }
-        lines[line] = lines[line].replaceFirst(java.util.regex.Pattern.quote(die.path("expression").asText() + " = " + previous) + "(?![\\d/])",
-                java.util.regex.Matcher.quoteReplacement(die.path("expression").asText() + " = " + previous + "/" + rolled + ", kept " + kept));
-        lines[line] += " (" + featureName + ": " + sourceActor.getName() + ")";
+        String rerolled = previous + "/" + rolled + ", kept " + kept;
+        if (values != null) {
+            values.put("roll", rerolled);
+            lines[line] = prefix + restDieLine(structured);
+            die.set("text", structured);
+        } else lines[line] = lines[line].replaceFirst(java.util.regex.Pattern.quote(die.path("expression").asText() + " = " + previous) + "(?![\\d/])",
+                java.util.regex.Matcher.quoteReplacement(die.path("expression").asText() + " = " + rerolled));
+        lines[line] += " (" + featureName + ": " + rollerName + ")";
         die.put("value", kept).put("used", true);
         message.put("text", String.join("\n", lines));
-        commitFeatureSheets(changed, message);
-        changed.forEach((id, sheet) -> sendFeatureState(campaign.actor(id), sheet));
-        broadcastChatUpdate(message);
         List<String> report = new ArrayList<>();
-        report.add("Rerolled " + recipient.getName() + "'s downtime die (" + die.path("expression").asText()
-                + "): " + previous + " → " + rolled + "; kept " + kept + ".");
+        report.add(TextCatalog.sharedText("rest.reroll.report", Map.of("actor", recipient.getName(), "dice", die.path("expression").asText(),
+                "before", previous, "rolled", rolled, "kept", kept)));
         if (die.has("resource")) {
-            String resource = switch (die.path("resource").asText()) {
-                case "hp" -> "HP";
-                case "armor" -> "Armor";
-                default -> "Stress";
-            };
-            report.add(applied > 0 ? recipient.getName() + " cleared " + applied + " additional " + resource + "."
-                    : "No additional " + resource + " cleared.");
+            String resource = TextCatalog.sharedText(switch (die.path("resource").asText()) {
+                case "hp" -> "rest.reroll.resource.hp";
+                case "armor" -> "rest.reroll.resource.armor";
+                default -> "rest.reroll.resource.stress";
+            });
+            report.add(applied > 0 ? TextCatalog.sharedText("rest.reroll.cleared", Map.of("actor", recipient.getName(), "amount", applied, "resource", resource))
+                    : TextCatalog.sharedText("rest.reroll.clearedNone", Map.of("resource", resource)));
         } else if (improvement == 0) {
-            report.add("No improvement; kept the original result.");
+            report.add(TextCatalog.sharedText("rest.reroll.noImprovement"));
         }
-        report = configuredLines(automation, report, textVars(sourceActor, source, "Reroll downtime die"));
-        publishActionReport(sourceActor, source, configuredTitle(automation, actionReportTitle(sourceSheet, source, "Reroll downtime die"),
-                textVars(sourceActor, source, "Reroll downtime die")), report, null);
+        return report;
     }
 
-    private void broadcastChatUpdate(ObjectNode message) {
+    /**
+     * Task TX4: a rest die's structured report line ({@code RestDieText} in rest.ts), checked and copied: a template of at most 1000
+     * characters and its values {@code roll} (the die's shown result) and optional {@code cleared} (a whole number), or null.
+     */
+    static ObjectNode restDieText(JsonNode raw) {
+        if (!(raw instanceof ObjectNode text) || !text.path("template").isTextual() || text.path("template").asText().length() > 1000
+                || !(text.path("values") instanceof ObjectNode values)) return null;
+        for (var entry : values.properties())
+            if (!Set.of("roll", "cleared").contains(entry.getKey()) || !entry.getValue().isTextual()) return null;
+        if (!values.path("roll").isTextual() || values.path("roll").asText().length() > 100
+                || values.has("cleared") && !values.path("cleared").asText().matches("\\d{1,4}")) return null;
+        ObjectNode copy = MAPPER.createObjectNode().put("template", text.path("template").asText());
+        ObjectNode filled = copy.putObject("values").put("roll", values.path("roll").asText());
+        if (values.has("cleared")) filled.put("cleared", values.path("cleared").asText());
+        return copy;
+    }
+
+    /** Task TX4: the report line a rest die's structured line fills to. */
+    static String restDieLine(ObjectNode text) {
+        Map<String, Object> values = new java.util.LinkedHashMap<>();
+        text.path("values").properties().forEach(entry -> values.put(entry.getKey(), entry.getValue().asText()));
+        return TextTemplates.format(text.path("template").asText(), values);
+    }
+
+    void broadcastChatUpdate(ObjectNode message) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
         update.set("message", message);
         broadcast(update.toString());
-        host.dmMessage(update);
+        toDm(update);
     }
 
     private JsonNode featureSource(ObjectNode sheet, String key) {
@@ -4557,6 +4476,7 @@ public final class OnlineSessionServer {
                 JsonNode definition = catalogDomainCard(name);
                 if (definition == null) throw new IllegalArgumentException("The copied card is no longer in the domain catalog.");
                 ObjectNode canonical = CopycatCards.prepare(definition, sheet);
+                // Card data, kept for v1 and v2 copies alike (task N2; a v2 card reads state.banishDifficulty).
                 if (card.has("banishDifficulty")) canonical.set("banishDifficulty", card.get("banishDifficulty"));
                 ((ObjectNode) borrowed).set("card", canonical);
                 card = canonical;
@@ -4576,95 +4496,12 @@ public final class OnlineSessionServer {
             for (JsonNode candidate : sheet.path("effects"))
                 if (name.equals(candidate.path("id").asText())) effect = candidate;
             if (effect == null) throw new IllegalArgumentException("The effect is no longer active.");
-            if (effect.has("helpAlly")) {
-                Campaign.Actor helper = campaign.actor(effect.path("sourceActorId").asText());
-                if (helper == null || helper.isDisabled()) throw new IllegalArgumentException("The helper is no longer active.");
-                ObjectNode source = ((ObjectNode) effect).deepCopy();
-                source.putObject("automation").set("rollOptions", effect.path("rollOptions").deepCopy());
-                return source;
-            }
-            if (effect.path("dmManaged").asBoolean()) {
-                ObjectNode source = MAPPER.createObjectNode().put("name", effect.path("name").asText()).put("dmManaged", true);
-                if (effect.has("dmConsumeOnRoll")) source.set("dmConsumeOnRoll", effect.get("dmConsumeOnRoll"));
-                ObjectNode automation = source.putObject("automation");
-                if (effect.path("rollOptions").isArray()) automation.set("rollOptions", effect.path("rollOptions").deepCopy());
-                if (effect.path("actions").isArray()) automation.set("actions", effect.path("actions").deepCopy());
-                return source;
-            }
             Campaign.Actor effectSource = campaign.actor(effect.path("sourceActorId").asText());
             if (effectSource != null && effectSource.isDisabled())
                 throw new IllegalArgumentException("The effect's source actor is disabled.");
-            if (effect.path("sourceKey").asText().startsWith("card:")) {
-                String cardKey = effect.path("sourceKey").asText();
-                JsonNode cardSource = featureSource(sheet, cardKey);
-                JsonNode auto = catalogAutomation(cardKey, cardSource.path("name").asText(), cardSource.path("automation"));
-                for (JsonNode definition : auto.findValues("effect")) {
-                    if (!definition.path("name").asText().equals(effect.path("name").asText())) continue;
-                    ObjectNode source = MAPPER.createObjectNode().put("name", effect.path("name").asText());
-                    ObjectNode automation = source.putObject("automation");
-                    for (String field : List.of("actions", "rollOptions", "rollTriggers"))
-                        if (definition.path(field).isArray()) automation.set(field, definition.path(field));
-                    return source;
-                }
-            }
-            if (effect.path("partyDowntimeGrant").asBoolean() && !effect.hasNonNull("sourceActorId")) {
-                boolean activeSource = false;
-                try {
-                    for (Campaign.Actor actor : campaign.getActors()) {
-                        if (actor.isDisabled() || store.loadSheet(campaign.getId(), actor.getId()) == null) continue;
-                        for (JsonNode feature : storedSheet(actor.getId()).path("features"))
-                            if (feature.path("automation").path("partyDowntime").asBoolean()
-                                    && effect.path("name").asText().equals(feature.path("name").asText()))
-                                activeSource = true;
-                    }
-                } catch (IOException e) { throw new FeatureIoException(e); }
-                if (!activeSource) throw new IllegalArgumentException("The effect's source actor is disabled or unavailable.");
-            }
-            for (String field : List.of("features", "heritage")) {
-                for (JsonNode feature : sheet.path(field)) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
-                            feature.path("name").asText(), feature.path("automation"));
-                    JsonNode pool = auto.path("dicePool");
-                    if (pool.isObject() && pool.path("id").asText().equals(effect.path("dicePool").asText())) {
-                        int value = effect.path("counter").path("value").asInt();
-                        if (value < 1 || value > pool.path("sides").asInt())
-                            throw new IllegalArgumentException("Invalid stored pool die.");
-                        ObjectNode source = ((ObjectNode) feature).deepCopy();
-                        ObjectNode trigger = source.putObject("automation").putArray("rollTriggers").addObject();
-                        trigger.put("id", "spend").put("label", "Prayer die: +" + value)
-                                .put("on", "any").put("audience", "any").put("addDice", String.valueOf(value))
-                                .put("endEffect", effect.path("name").asText()).put("usesSource", false);
-                        return source;
-                    }
-                    for (JsonNode action : auto.path("actions"))
-                        for (JsonNode step : action.path("steps")) {
-                            JsonNode def = step.path("effect");
-                            if (effect.path("name").asText().equals(def.path("name").asText()) && def.path("rollTriggers").isArray()) {
-                                ObjectNode source = ((ObjectNode) feature).deepCopy();
-                                source.putObject("automation").set("rollTriggers", def.path("rollTriggers"));
-                                return source;
-                            }
-                        }
-                }
-            }
-            try {
-                JsonNode consumables = catalogs().document("consumables");
-                if (consumables != null) for (JsonNode item : consumables.path("entries")) {
-                    String sourceKey = effect.path("sourceKey").asText();
-                    if (!sourceKey.isBlank() && !sourceKey.equals("item:" + item.path("name").asText())) continue;
-                    for (JsonNode action : item.path("automation").path("actions"))
-                        for (JsonNode step : action.path("steps")) {
-                            JsonNode definition = step.path("effect");
-                            if (effect.path("name").asText().equals(definition.path("name").asText())
-                                    && definition.path("rollTriggers").isArray()) {
-                                ObjectNode source = MAPPER.createObjectNode().put("name", item.path("name").asText());
-                                source.putObject("automation").set("rollTriggers", definition.path("rollTriggers"));
-                                return source;
-                            }
-                        }
-                }
-            } catch (IOException e) { throw new FeatureIoException(e); }
-            throw new IllegalArgumentException("The effect's feature is no longer available.");
+            // Task M3: the effect instance itself (a v2 instance carries its rules in `automation`). The v1 shaping of an effect's
+            // options, actions and roll triggers from its applying source (help, DM, card, dice-pool and consumable effects) is gone.
+            return effect;
         }
         List<String> fields = switch (kind) {
             case "feat" -> List.of("features", "heritage");
@@ -4697,23 +4534,31 @@ public final class OnlineSessionServer {
         throw new IllegalArgumentException("Feature not found on the source character.");
     }
 
-    private JsonNode featureDefinition(JsonNode automation, String actionId, boolean trigger) {
-        for (String field : trigger ? List.of("rollTriggers", "conditionalRollTriggers") : List.of("actions", "conditionalActions")) {
-            for (JsonNode item : automation.path(field))
-                if (actionId.equals(item.path("id").asText())) return item;
-        }
-        return null;
-    }
-
+    /**
+     * The catalog copy of a source's automation (the action-scope copy rule of {@link SourceAutomation#resolve}), or
+     * {@code fallback} when there is no compendium folder, the key is a Copycat borrowed card or the catalog does not index
+     * the name. Task R2 (P4 carried item 1): a catalog that cannot be read fails the request with a visible error instead of
+     * silently using the stored copy, which could be a stale v1 copy of a source the unreadable catalog holds as v2.
+     */
     private JsonNode catalogAutomation(String key, String name, JsonNode fallback) {
         if (key.startsWith("card:Copycat/")) return fallback;
         java.nio.file.Path directory = host.compendiumDirectory();
         if (directory == null || name.isBlank()) return fallback;
         try {
             return catalogs().automation(key, name, fallback);
-        } catch (IOException | RuntimeException ignored) {
-            return fallback;
+        } catch (IOException e) {
+            throw new IllegalArgumentException(catalogError(e));
         }
+    }
+
+    /** The request error of a Daggerheart catalog file that cannot be read (task R2). */
+    private static String catalogError(IOException error) {
+        return "A Daggerheart catalog file on the host cannot be read, so catalog rules are unavailable. " + error.getMessage();
+    }
+
+    /** The P4 accessor for an action-scope read of a source identified by its usage key and name (task R2). */
+    private SourceAutomation sourceAutomation(String key, String name, JsonNode stored) {
+        return SourceAutomation.resolve(catalogAutomation(key, name, null), stored);
     }
 
     private ObjectNode findSessionRoll(JsonNode ref) throws IOException {
@@ -4771,124 +4616,22 @@ public final class OnlineSessionServer {
             boolean withHope = "hope".equals(roll.path("outcome").asText(hope > fear ? "hope" : "fear"));
             if (!critical && !withHope)
                 throw new IllegalArgumentException("Only Hope or critical results have a reward.");
-            if ("slayer".equals(request.path("reward").asText())) {
-                JsonNode slayerSource = null;
-                JsonNode reward = null;
-                for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
-                            feature.path("name").asText(), feature.path("automation"));
-                    JsonNode candidate = auto.path("hopeReward");
-                    if ("slayer-dice".equals(candidate.path("resource").asText())
-                            && List.of(roll.path("source").asText("").split(",")).contains(candidate.path("roll").asText())) {
-                        slayerSource = feature;
-                        reward = candidate;
-                    }
-                }
-                if (slayerSource == null || critical)
-                    throw new IllegalArgumentException("This roll has no Slayer Die reward.");
-                String resource = reward.path("resource").asText();
-                JsonNode definition = findResourceDefinition(sheet, resource);
-                if (definition == null || sheet.path("resources").path(resource).asInt() >= featureAmount(definition.path("max"), sheet))
-                    throw new IllegalArgumentException("The Slayer Dice pool is full or unavailable.");
-                List<String> lines = new ArrayList<>();
-                ArrayNode steps = MAPPER.createArrayNode();
-                steps.addObject().put("op", "gain").put("resource", resource).set("amount", reward.path("amount"));
-                applyFeatureSteps(sheet, steps, "Slayer", actor, "feat:Slayer", lines);
-                lines.add("Instead of gaining Hope from this roll.");
-                roll.put("rewardClaimed", true);
-                applyConfiguredReport(reward, lines, "Slayer", slayerSource.path("name").asText(""), actor);
-                ObjectNode report = actionReportMessage(actor, slayerSource, configuredTitle(reward, "Slayer", textVars(actor, slayerSource, "Slayer")), lines, roll);
-                sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-                store.saveSheetsAndResults(campaign.getId(), Map.of(actor.getId(), sheet), roll, List.of(report));
-                sendFeatureState(actor, sheet);
-                broadcastRollUpdate(roll);
-                deliver(report, report.path("toId").asText(null), false);
-                actionResponse(ctx, playerId, actor);
-                return;
-            }
-            if ("favor".equals(request.path("reward").asText())) {
-                JsonNode favorSource = null;
-                JsonNode favorReward = null;
-                for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
-                            feature.path("name").asText(), feature.path("automation"));
-                    JsonNode reward = auto.path("hopeReward");
-                    if (reward.path("favor").asInt() > 0
-                            && List.of(roll.path("source").asText("").split(",")).contains(reward.path("roll").asText())) {
-                        favorSource = feature;
-                        favorReward = reward;
-                    }
-                }
-                if (favorSource == null || critical)
-                    throw new IllegalArgumentException("Favor requires a successful action roll with Hope.");
-                if (roll.has("difficulty") && roll.path("total").asDouble() < roll.path("difficulty").asDouble())
-                    throw new IllegalArgumentException("Favor requires a successful action roll with Hope.");
-                List<String> lines = new ArrayList<>();
-                ArrayNode steps = MAPPER.createArrayNode();
-                steps.addObject().put("op", "gain").put("resource", "favor").set("amount", favorReward.path("favor"));
-                applyFeatureSteps(sheet, steps, "Favor", actor, "feat:Favor", lines);
-                lines.add("Instead of gaining Hope from the successful action roll.");
-                roll.put("rewardClaimed", true);
-                applyConfiguredReport(favorReward, lines, "Favor", favorSource.path("name").asText(""), actor);
-                ObjectNode report = actionReportMessage(actor, favorSource, configuredTitle(favorReward, "Favor", textVars(actor, favorSource, "Favor")), lines, roll);
-                sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-                store.saveSheetsAndResults(campaign.getId(), Map.of(actor.getId(), sheet), roll, List.of(report));
-                sendFeatureState(actor, sheet);
-                broadcastRollUpdate(roll);
-                deliver(report, report.path("toId").asText(null), false);
-                actionResponse(ctx, playerId, actor);
-                return;
-            }
-            if (request.has("reward")) {
-                if (!"removeFear".equals(request.path("reward").asText()))
-                    throw new IllegalArgumentException("Unknown roll reward.");
-                JsonNode alternative = null;
-                JsonNode alternativeSource = null;
-                for (JsonNode feature : sheet.path("features")) {
-                    JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(),
-                            feature.path("name").asText(), feature.path("automation"));
-                    JsonNode reward = auto.path("hopeReward");
-                    if (reward.path("removeFear").asInt() > 0 && List.of(roll.path("source").asText("").split(",")).contains(reward.path("roll").asText())) {
-                        alternative = reward;
-                        alternativeSource = feature;
-                    }
-                }
-                if (alternative == null || critical)
-                    throw new IllegalArgumentException("This roll has no Fear-removal reward.");
-                if (roll.has("difficulty") && roll.path("total").asDouble() < roll.path("difficulty").asDouble())
-                    throw new IllegalArgumentException("Ethereal Visage requires a successful Presence roll.");
-                int amount = alternative.path("removeFear").asInt();
-                if (amount < 1 || campaign.getFear() < amount)
-                    throw new IllegalArgumentException("There is not enough GM Fear to remove.");
-                int remaining = campaign.getFear() - amount;
-                roll.put("rewardClaimed", true);
-                sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-                String alternativeName = alternativeSource.path("name").asText();
-                List<String> alternativeLines = new ArrayList<>(List.of("Removed " + amount + " GM Fear instead of gaining Hope (GM Fear: " + remaining + ")."));
-                Map<String, Object> alternativeVars = textVars(actor, alternativeSource, alternativeName);
-                alternativeVars.put("amount", amount);
-                ObjectNode report = actionReportMessage(actor, alternativeSource, configuredTitle(alternative, alternativeName, alternativeVars),
-                        configuredLines(alternative, alternativeLines, alternativeVars), roll);
-                store.saveFearReward(campaign.getId(), Map.of(actor.getId(), sheet), roll, List.of(report), remaining);
-                campaign.setFear(remaining);
-                patchAllMaps(next -> next.put("fear", remaining));
-                host.campaignChanged(campaign);
-                sendFeatureState(actor, sheet);
-                broadcastRollUpdate(roll);
-                deliver(report, report.path("toId").asText(null), false);
-                actionResponse(ctx, playerId, actor);
-                return;
-            }
-            JsonNode meleeReward = critical ? criticalMeleeReward(sheet, roll) : MAPPER.createObjectNode();
-            int gained = gainTrack(sheet, "hope", 1 + meleeReward.path("hope").asInt());
+            // Task M3: v1's alternative rewards (hopeReward: removeFear, favor, slayer) are gone; a v2 source's alternative is an
+            // optional after-roll rule with rollReward {instead: true} (task I8), committed by its automation batch.
+            if (request.has("reward"))
+                throw new IllegalArgumentException("This roll reward is no longer available. Use the roll card's buttons again.");
+            // Task F4: v2 roll reward bonuses the client found applicable join this one claim; amounts come from the host's copy
+            // (task M3: v1 criticalMelee is no longer read).
+            int[] bonus = rollRewardBonuses(sheet, request.path("bonuses"));
+            int gained = gainTrack(sheet, "hope", 1 + bonus[0]);
             int cleared = 0;
             if (critical) {
                 ObjectNode stress = requireTrack(sheet, "stress");
-                cleared = Math.min(1 + meleeReward.path("stress").asInt(), Math.max(0, stress.path("on").asInt()));
+                cleared = Math.min(1 + bonus[1], Math.max(0, stress.path("on").asInt()));
                 stress.put("on", stress.path("on").asInt() - cleared);
             }
             if (gained <= 0 && cleared == 0)
-                throw new IllegalArgumentException("Already at maximum Hope with no Stress to clear.");
+                throw new IllegalArgumentException("Already at maximum Hope with no available reward");
             roll.put("rewardClaimed", true);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
@@ -4906,220 +4649,33 @@ public final class OnlineSessionServer {
         }
     }
 
-    private JsonNode criticalMeleeReward(ObjectNode sheet, ObjectNode roll) {
-        if (!List.of(roll.path("source").asText("").split(",")).contains("attack")) return MAPPER.createObjectNode();
-        if (!matchingWeaponRange(sheet, roll, "Melee")) return MAPPER.createObjectNode();
-        for (JsonNode feature : sheet.path("features")) {
-            JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
-            if (auto.path("criticalMelee").isObject()) return auto.path("criticalMelee");
-        }
-        return MAPPER.createObjectNode();
-    }
-
-    private boolean matchingWeaponRange(ObjectNode sheet, ObjectNode roll, String range) {
-        String profile = null;
-        for (String tag : roll.path("source").asText("").split(","))
-            if (tag.startsWith("weaponProfile:")) profile = tag.substring("weaponProfile:".length());
-        List<JsonNode> weapons = new ArrayList<>();
-        for (JsonNode effect : sheet.path("effects"))
-            if (effect.path("weapon").isObject()) { weapons.add(effect.path("weapon")); break; }
-        if (weapons.isEmpty()) sheet.path("activeWeapons").forEach(weapons::add);
-        for (JsonNode weapon : weapons) {
-            if (!weapon.path("name").asText().equals(roll.path("weapon").asText())) continue;
-            String weaponRange = weapon.path("range").asText();
-            if (profile != null) {
-                JsonNode automation = catalogAutomation("weapon:" + weapon.path("name").asText(), weapon.path("name").asText(), weapon.path("automation"));
-                for (JsonNode alternate : automation.path("alternateProfiles"))
-                    if (profile.equals(alternate.path("label").asText())) weaponRange = alternate.path("range").asText(weaponRange);
+    /**
+     * Task F4: the Hope and Stress of the v2 roll reward bonus rules a claim names ({@code [{source, rule}]}, the roller's own v2
+     * sources by instance key). The client decides which apply (their trigger and condition read the roll), as for posted-roll
+     * changes; the host reads each rule through the P4 accessor and takes its literal amounts. A named rule that is not a roll
+     * reward bonus of a v2 source of the sheet, or a repeated name, rejects the claim.
+     */
+    int[] rollRewardBonuses(ObjectNode sheet, JsonNode bonuses) {
+        int[] total = new int[2];
+        if (bonuses.isMissingNode() || bonuses.isNull()) return total;
+        if (!bonuses.isArray() || bonuses.size() > 64) throw new IllegalArgumentException("Invalid roll reward bonuses.");
+        Set<String> seen = new java.util.HashSet<>();
+        for (JsonNode named : bonuses) {
+            String key = named.path("source").asText("");
+            String id = named.path("rule").asText("");
+            if (key.isEmpty() || id.isEmpty() || !seen.add(key + "\u0000" + id)) throw new IllegalArgumentException("Invalid roll reward bonuses.");
+            SourceAutomation.V2 source = key.startsWith("effect:") ? null : batchSourceRules(sheet, key, "");
+            JsonNode rule = null;
+            if (source != null) for (SourceAutomation.Rule candidate : source.rules())
+                if (id.equals(candidate.node().path("id").asText())) rule = candidate.node();
+            if (rule == null || !SourceAutomation.isRollRewardRule(rule))
+                throw new IllegalArgumentException("A roll reward bonus is no longer available. Reload before claiming.");
+            for (JsonNode step : rule.path("steps")) {
+                total[0] += step.path("hope").asInt(0);
+                total[1] += step.path("stress").asInt(0);
             }
-            if (range.equalsIgnoreCase(weaponRange)) return true;
         }
-        JsonNode companion = sheet.path("companion");
-        if (!companion.isObject() || companion.path("unavailable").asBoolean()
-                || companion.path("stress").path("slots").asInt() <= companion.path("stress").path("on").asInt()) return false;
-        boolean granted = false;
-        for (JsonNode feature : sheet.path("features")) {
-            JsonNode auto = catalogAutomation("feat:" + feature.path("name").asText(), feature.path("name").asText(), feature.path("automation"));
-            if (auto.path("companion").isObject()) granted = true;
-        }
-        return granted && List.of(roll.path("source").asText("").split(",")).contains("companion")
-                && (companion.path("name").asText() + ": " + companion.path("attack").asText()).equals(roll.path("weapon").asText())
-                && range.equalsIgnoreCase(companion.path("range").asText());
-    }
-
-    private void validateTrigger(Campaign.Actor sourceActor, String key, JsonNode trigger, ObjectNode roll) throws IOException {
-        String recipient = roll.path("toId").asText("");
-        if (roll.path("secret").asBoolean() || !recipient.isEmpty()
-                && !sourceActor.getOwnerId().equals(recipient) && !sourceActor.getOwnerId().equals(roll.path("fromId").asText()))
-            throw new IllegalArgumentException("This roll is not visible to you.");
-        String rolledActorId = roll.path("actorId").asText("");
-        Campaign.Actor rolledActor = campaign.actor(rolledActorId);
-        if (rolledActor != null && rolledActor.isDisabled())
-            throw new IllegalArgumentException("This roll's actor is disabled.");
-        if (rolledActor == null && !"any".equals(trigger.path("on").asText()))
-            throw new IllegalArgumentException("This roll is not linked to a character.");
-        String audience = trigger.path("audience").asText("self");
-        if (trigger.path("otherPlayerOnly").asBoolean() && sourceActor.getOwnerId().equals(roll.path("fromId").asText()))
-            throw new IllegalArgumentException("Reassurance applies only to another player's action roll.");
-        if ("self".equals(audience) && !sourceActor.getId().equals(rolledActorId))
-            throw new IllegalArgumentException("This feature only applies to your own character's roll.");
-        if ("ally".equals(audience) && sourceActor.getId().equals(rolledActorId))
-            throw new IllegalArgumentException("This feature only applies to another character's roll.");
-        if (key.startsWith("weapon:") && !trigger.path("primaryWeapon").asBoolean() && !trigger.path("anyWeapon").asBoolean()
-                && !key.substring("weapon:".length()).equals(roll.path("weapon").asText()))
-            throw new IllegalArgumentException("This weapon feature applies only to rolls with " + key.substring("weapon:".length()) + ".");
-        String source = roll.path("source").asText("");
-        List<String> tags = List.of(source.split(","));
-        if (trigger.has("damageSource") && (!tags.contains("damage")
-                || !trigger.path("damageSource").asText().equals(roll.path("rollSource").path("name").asText())))
-            throw new IllegalArgumentException("This feature requires its own damage result.");
-        if (trigger.has("containsDie") && !containsNumber(roll.path("rolls"), trigger.path("containsDie").asInt()))
-            throw new IllegalArgumentException("This roll has no qualifying die.");
-        if (trigger.path("deathrunResult").asBoolean() && !roll.path("deathrun").isObject())
-            throw new IllegalArgumentException("This is not a Deathrun damage result.");
-        if (trigger.path("weaponDamage").asBoolean() && (!tags.contains("damage") || tags.contains("spelldamage") || roll.path("weapon").asText().isBlank()))
-            throw new IllegalArgumentException("This feature requires weapon damage.");
-        if (trigger.path("criticalOnly").asBoolean()
-                && (!"duality".equals(roll.path("kind").asText())
-                    || roll.path("rolls").path(0).asInt() < 1
-                    || roll.path("rolls").path(0).asInt() != roll.path("rolls").path(1).asInt()))
-            throw new IllegalArgumentException("This feature requires a critical Duality roll.");
-        if (trigger.path("failedOnly").asBoolean()
-                && (roll.path("rolls").path(0).asInt() > 0
-                    && roll.path("rolls").path(0).asInt() == roll.path("rolls").path(1).asInt()
-                    || (trigger.has("difficulty") || roll.has("difficulty")) && roll.path("total").asDouble()
-                        >= (trigger.has("difficulty") ? trigger.path("difficulty") : roll.path("difficulty")).asDouble()))
-            throw new IllegalArgumentException("This feature requires a failed roll.");
-        if (trigger.has("rerollResourceDice") && (!(tags.contains("attack") || tags.contains("damage"))
-                || !WarriorAutomation.hasOnes(roll, trigger.path("rerollResourceDice").asText())))
-            throw new IllegalArgumentException("This attack or damage roll has no Slayer Dice showing 1.");
-        boolean magic = tags.contains("magicdamage") || tags.contains("spelldamage");
-        if (!magic && rolledActor != null) {
-            ObjectNode rolledSheet = storedSheet(rolledActorId);
-            for (JsonNode weapon : rolledSheet.path("activeWeapons"))
-                if (weapon.path("name").asText().equals(roll.path("weapon").asText())
-                        && "magic".equals(weapon.path("damageType").asText())) magic = true;
-        }
-        if (trigger.path("magicOnly").asBoolean() && !magic)
-            throw new IllegalArgumentException("This feature requires magic damage.");
-        if (trigger.path("magicAction").asBoolean() && !(tags.contains("spellcast") || tags.contains("attack") && magic))
-            throw new IllegalArgumentException("This feature requires a Spellcast roll or a magic-damage attack.");
-        if (trigger.has("damageDice") && !trigger.path("rerollAnyDie").asBoolean()
-                && ("duality".equals(roll.path("kind").asText()) || !tags.contains("damage")))
-            throw new IllegalArgumentException("Select dice from a damage roll.");
-        String on = trigger.path("on").asText("");
-        for (JsonNode excluded : trigger.path("excludeRolls")) {
-            if (List.of(source.split(",")).contains(excluded.asText()))
-                throw new IllegalArgumentException("This feature does not apply to that roll.");
-        }
-        boolean duality = "duality".equals(roll.path("kind").asText());
-        if ("duality".equals(on) && !duality)
-            throw new IllegalArgumentException("This feature requires a Duality roll.");
-        if ("trait".equals(on) && tags.stream().noneMatch(tag -> tag.startsWith("trait:")))
-            throw new IllegalArgumentException("This feature requires a trait roll.");
-        if (!"any".equals(on) && !"duality".equals(on) && !"trait".equals(on) && !List.of(source.split(",")).contains(on))
-            throw new IllegalArgumentException("This feature does not apply to that roll.");
-        if ("companion".equals(on)) {
-            ObjectNode sheet = storedSheet(sourceActor.getId());
-            JsonNode companion = sheet.path("companion");
-            if (!companion.isObject() || companion.path("unavailable").asBoolean()
-                    || companion.path("stress").path("on").asInt() >= companion.path("stress").path("slots").asInt())
-                throw new IllegalArgumentException("Your companion is unavailable until the next long rest.");
-        }
-        if (trigger.path("weaponAttack").asBoolean()
-                && (!List.of(source.split(",")).contains("attack") || roll.path("weapon").asText("").isBlank()))
-            throw new IllegalArgumentException("This feature requires a weapon attack.");
-        if (trigger.path("primaryWeapon").asBoolean()) {
-            boolean matching = false;
-            for (JsonNode weapon : storedSheet(sourceActor.getId()).path("activeWeapons"))
-                if ("Primary".equals(weapon.path("slot").asText())
-                        && weapon.path("name").asText().equals(roll.path("weapon").asText())) matching = true;
-            if (!matching) throw new IllegalArgumentException("This feature requires a primary weapon attack.");
-        }
-        if (trigger.has("weapon") && !trigger.path("weapon").asText().equals(roll.path("weapon").asText()))
-            throw new IllegalArgumentException("This feature requires a " + trigger.path("weapon").asText() + " attack.");
-        if (trigger.has("weaponRange")) {
-            if (!matchingWeaponRange(storedSheet(sourceActor.getId()), roll, trigger.path("weaponRange").asText()))
-                throw new IllegalArgumentException("This feature requires a " + trigger.path("weaponRange").asText() + " weapon attack.");
-        }
-        if (trigger.path("weaponRanges").isArray()) {
-            boolean matching = false;
-            ObjectNode sheet = storedSheet(sourceActor.getId());
-            for (JsonNode range : trigger.path("weaponRanges"))
-                if (matchingWeaponRange(sheet, roll, range.asText())) matching = true;
-            if (!matching) throw new IllegalArgumentException("This feature requires a matching weapon range.");
-        }
-        ArrayNode uses = roll.withArray("featureUses");
-        String usageKey = sourceActor.getId() + ":" + key + ":" + trigger.path("id").asText();
-        if (!trigger.path("repeatable").asBoolean() && containsText(uses, usageKey))
-            throw new IllegalArgumentException("This feature was already used on that roll.");
-        if (trigger.has("exclusiveRollGroup") && containsText(uses,
-                sourceActor.getId() + ":" + key + ":group:" + trigger.path("exclusiveRollGroup").asText()))
-            throw new IllegalArgumentException("Another choice from this feature was already used on that roll.");
-        if (!duality) {
-            if (!(List.of("damage", "any").contains(on) || trigger.has("containsDie") && tags.contains(on)) || !"always".equals(trigger.path("when").asText("always"))
-                    || trigger.has("outcome") || trigger.has("reroll") || trigger.has("dualityDieBonus") || trigger.path("swapDuality").asBoolean())
-                throw new IllegalArgumentException("This feature requires a Duality roll.");
-            return;
-        }
-        int hope = roll.path("rolls").path(0).asInt(Integer.MIN_VALUE);
-        int fear = roll.path("rolls").path(1).asInt(Integer.MIN_VALUE);
-        if (hope < 1 || fear < 1) throw new IllegalArgumentException("The original roll has no valid Hope and Fear dice.");
-        if (trigger.path("swapDuality").asBoolean() && hope == fear)
-            throw new IllegalArgumentException("Swapping matching Hope and Fear dice has no effect.");
-        if (trigger.path("successIfKnown").asBoolean() && roll.path("difficulty").isNumber()
-                && hope != fear && roll.path("total").asDouble() < roll.path("difficulty").asDouble())
-            throw new IllegalArgumentException("This feature requires a successful roll.");
-        String actualOutcome = roll.path("outcome").asText("");
-        if (!"hope".equals(actualOutcome) && !"fear".equals(actualOutcome))
-            actualOutcome = hope == fear ? "crit" : (fear > hope ? "fear" : "hope");
-        String when = trigger.path("when").asText("always");
-        if (trigger.path("spendFavor").asBoolean() && roll.has("difficulty")
-                && roll.path("total").asDouble() < roll.path("difficulty").asDouble())
-            throw new IllegalArgumentException("Diminish My Foes requires a successful action roll with Hope.");
-        if ("success".equals(when)) {
-            JsonNode difficulty = trigger.has("difficulty") ? trigger.path("difficulty") : roll.path("difficulty");
-            if (!difficulty.isNumber() || hope != fear && roll.path("total").asDouble() < difficulty.asDouble())
-                throw new IllegalArgumentException("This feature requires a successful roll.");
-        }
-        if ("hope".equals(when) && !"hope".equals(actualOutcome)
-                || "hopeOrCritical".equals(when) && !"hope".equals(actualOutcome) && !"crit".equals(actualOutcome)
-                || "fear".equals(when) && !"fear".equals(actualOutcome)
-                || ("hope".equals(actualOutcome) || "fear".equals(actualOutcome)) && "crit".equals(actualOutcome))
-            throw new IllegalArgumentException("The original roll no longer meets this feature's condition.");
-        if (trigger.has("outcome") && ("crit".equals(actualOutcome)
-                || trigger.path("outcome").asText().equals(actualOutcome)))
-            throw new IllegalArgumentException("The original roll cannot be changed to that outcome.");
-    }
-
-    private List<Campaign.Actor> resolveFeatureTargets(Campaign c, Campaign.Actor source, String targetActorId, String mode) {
-        if ("allActors".equals(mode)) {
-            List<Campaign.Actor> targets = new ArrayList<>();
-            for (Campaign.Actor actor : c.getActors()) {
-                try { if (!actor.isDisabled() && hasPlayerSheet(actor)) targets.add(actor); }
-                catch (IOException e) { throw new FeatureIoException(e); }
-            }
-            return targets;
-        }
-        if ("party".equals(mode)) {
-            Set<String> online = new LinkedHashSet<>();
-            clients.values().forEach(client -> online.add(client.playerId));
-            return c.getActors().stream().filter(a -> !a.isDisabled() && a.getOwnerId() != null && online.contains(a.getOwnerId())).toList();
-        }
-        if ("anyActor".equals(mode)) {
-            Campaign.Actor target = c.actor(targetActorId);
-            if (target == null || target.isDisabled()) throw new IllegalArgumentException("Choose an active actor as the target.");
-            return List.of(target);
-        }
-        if ("actor".equals(mode)) {
-            Campaign.Actor target = c.actor(targetActorId);
-            if (target == null || target.isDisabled() || target.getOwnerId() == null || campaign.player(target.getOwnerId()) == null
-                    || clients.values().stream().noneMatch(client -> target.getOwnerId().equals(client.playerId)))
-                throw new IllegalArgumentException("Choose a connected player's character as the target.");
-            return List.of(target);
-        }
-        if (!targetActorId.isEmpty()) throw new IllegalArgumentException("This action does not accept a target.");
-        return List.of(source);
+        return total;
     }
 
     private void applyFeatureCost(ObjectNode sheet, JsonNode costs) {
@@ -5134,12 +4690,12 @@ public final class OnlineSessionServer {
                 ObjectNode track = requireTrack(sheet, resource);
                 int on = track.path("on").asInt();
                 if ("hope".equals(resource) ? on < amount : on + amount > track.path("slots").asInt())
-                    throw new IllegalArgumentException("Not enough " + resource.toUpperCase(java.util.Locale.ROOT) + ".");
+                    throw new IllegalArgumentException(TextTemplates.notEnoughTrack(resource));
                 track.put("on", "hope".equals(resource) ? on - amount : on + amount);
             } else {
                 ObjectNode resources = sheet.withObject("/resources");
                 if (resources.path(resource).asInt(-1) < amount)
-                    throw new IllegalArgumentException("Not enough " + resource + ".");
+                    throw new IllegalArgumentException("Not enough " + resource);
                 resources.put(resource, resources.path(resource).asInt() - amount);
             }
         }
@@ -5152,7 +4708,7 @@ public final class OnlineSessionServer {
         ObjectNode counters = sheet.withObject("/usage");
         ObjectNode counter = counters.with(key);
         int used = counter.path("used").asInt(0);
-        if (used >= max) throw new IllegalArgumentException("This feature has no uses remaining.");
+        if (used >= max) throw new IllegalArgumentException(TextTemplates.noUsesLeft(uses.path("per").asText("session")));
         counter.put("used", used + 1);
         counter.put("per", uses.path("per").asText("session"));
     }
@@ -5263,15 +4819,33 @@ public final class OnlineSessionServer {
         return null;
     }
 
-    /** Overflowing: an Armor clear that requests more slots than are marked gains Hope instead. */
-    private static void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
-        int gain = sheet.path("activeArmor").path("automation").path("overflowHope").asInt();
-        if (gain <= 0 || requested <= cleared) return;
-        ObjectNode hope = requireTrack(sheet, "hope");
-        int before = hope.path("on").asInt();
-        hope.put("on", Math.min(hope.path("slots").asInt(), before + gain));
-        String feature = sheet.path("activeArmor").path("feature").path("name").asText(sheet.path("activeArmor").path("name").asText());
-        report.add(prefix + feature + ": gained " + (hope.path("on").asInt() - before) + " Hope.");
+    /**
+     * The Overflowing Hope of a damage reward's Armor clear (pooled with the damage's other Hope gains): task Z4: the Hope gains of a
+     * v2 armor's armor.cleared rules (read on {@code before}); their other literal track changes apply to {@code next}. Task M3: a
+     * v1 armor's {@code overflowHope} is no longer read.
+     */
+    private int overflowGain(JsonNode before, ObjectNode next, int requested, int cleared) {
+        if (!SourceAutomation.of(before.path("activeArmor").path("automation")).isV2()) return 0;
+        int gain = 0;
+        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(before, requested, cleared, campaign.getFear(),
+                CharacterSheetRules.disabledActors(campaign))) {
+            if ("hope".equals(step.path("resource").path("track").asText()) && "gain".equals(step.path("operation").asText()))
+                gain += step.path("amount").asInt();
+            else ArmorFeatureRules.applyLiteralTrackChange(next, step, "");
+        }
+        return gain;
+    }
+
+    /**
+     * Overflowing (task Z4): a v2 armor's armor.cleared rules (the converted overflowHope) apply their literal track changes on an
+     * Armor clear. Task M3: a v1 armor's {@code overflowHope} is no longer read.
+     */
+    private void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
+        if (!SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) return;
+        String label = ArmorFeatureRules.reportLabel(sheet);
+        for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, campaign.getFear(),
+                CharacterSheetRules.disabledActors(campaign)))
+            report.add(prefix + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
     }
 
     private static ObjectNode requireTrack(ObjectNode sheet, String resource) {
@@ -5297,14 +4871,14 @@ public final class OnlineSessionServer {
             if ("@level".equals(text)) return Math.max(1, sheet.path("level").asInt(1));
             if ("@fear".equals(text)) return campaign.getFear();
             if ("@proficiency".equals(text)) return Math.max(0, sheet.path("proficiency").path("on").asInt());
-            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign.getFear());
+            if ("@total_proficiency".equals(text)) return CharacterSheetRules.proficiencyTotal(sheet, campaign);
             if (text.startsWith("@total_")) {
                 String name = text.substring("@total_".length());
                 name = name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + name.substring(1);
-                return CharacterSheetRules.traitTotal(sheet, name, campaign.getFear());
+                return CharacterSheetRules.traitTotal(sheet, name, campaign);
             }
             if ("@spellcast".equals(text)) {
-                return CharacterSheetRules.spellcastTotal(sheet, campaign.getFear());
+                return CharacterSheetRules.spellcastTotal(sheet, campaign);
             }
             if ("@tier".equals(text)) {
                 int level = Math.max(1, sheet.path("level").asInt(1));
@@ -5327,11 +4901,6 @@ public final class OnlineSessionServer {
         return track.path("on").asInt() - before;
     }
 
-    private void markTrack(ObjectNode sheet, String resource, int amount) {
-        ObjectNode track = requireTrack(sheet, resource);
-        track.put("on", Math.min(track.path("slots").asInt(), track.path("on").asInt() + amount));
-    }
-
     private boolean removeEffects(ObjectNode sheet, String name, String sourceActorId, String sourceKey) {
         JsonNode effects = sheet.path("effects");
         if (!effects.isArray()) return false;
@@ -5349,22 +4918,6 @@ public final class OnlineSessionServer {
         return removed;
     }
 
-    private boolean removeSevereEffectsFromSource(ObjectNode sheet, String sourceActorId, String sourceKey) {
-        JsonNode effects = sheet.path("effects");
-        if (!effects.isArray()) return false;
-        ArrayNode kept = MAPPER.createArrayNode();
-        boolean removed = false;
-        for (JsonNode effect : effects) {
-            boolean match = (effect.path("endOnSourceSevere").asBoolean() || effect.path("exclusiveSource").asBoolean())
-                    && sourceActorId.equals(effect.path("sourceActorId").asText())
-                    && sourceKey.equals(effect.path("sourceKey").asText());
-            if (match) removed = true;
-            else kept.add(effect);
-        }
-        if (removed) sheet.set("effects", kept);
-        return removed;
-    }
-
     private ObjectNode normalizationOriginal(Map<String, ObjectNode> originals, String actorId) throws IOException {
         ObjectNode sheet = originals.get(actorId);
         if (sheet == null) {
@@ -5374,9 +4927,10 @@ public final class OnlineSessionServer {
         return sheet;
     }
 
-    private boolean removeLifeWards(Map<String, ObjectNode> changes, String casterId,
-                                    Map<String, ObjectNode> originals) throws IOException {
-        boolean anyRemoved = false;
+    /** Removes every Life Ward the caster gave; returns the removed ward effects (task TX3c: their texts word the report). */
+    private List<JsonNode> removeLifeWards(Map<String, ObjectNode> changes, String casterId,
+                                           Map<String, ObjectNode> originals) throws IOException {
+        List<JsonNode> anyRemoved = new ArrayList<>();
         for (Campaign.Actor actor : campaign.getActors()) {
             if (actor.isDisabled()) continue;
             ObjectNode sheet = changes.get(actor.getId());
@@ -5386,10 +4940,11 @@ public final class OnlineSessionServer {
             boolean removed = false;
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
-                if (effect.path("lifeWard").asBoolean() && casterId.equals(effect.path("sourceActorId").asText())) {
+                // Task RD4: a v1 ward or a v2 effect that declares deathMove lifeWard.
+                if (DeathMoves.isLifeWard(effect) && casterId.equals(effect.path("sourceActorId").asText())) {
                     effects.remove(i);
                     removed = true;
-                    anyRemoved = true;
+                    anyRemoved.add(effect);
                 }
             }
             if (removed || loaded) changes.put(actor.getId(), sheet);
@@ -5397,66 +4952,57 @@ public final class OnlineSessionServer {
         return anyRemoved;
     }
 
+    /**
+     * Task TX3c: a Life Ward line ({@code consumed}, {@code consumedNone}, {@code restEnded}), worded by the ward effect's declaration,
+     * or, for a ward given before its texts were data, by the declaration in its source card's catalog copy (found by the effect's
+     * {@code source}, as the death moves find their catalog copies). Null, logged, when neither words it.
+     */
+    private String lifeWardText(JsonNode effect, String field, Map<String, ?> vars) {
+        JsonNode declaration = DeathMoves.lifeWardDeclaration(effect.path("automation"));
+        if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
+            try {
+                HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : catalogs();
+                declaration = catalogs == null || !effect.path("source").isTextual() ? null
+                        : DeathMoves.lifeWardTexts(catalogs.automation(effect.path("source").asText()));
+            } catch (IOException | RuntimeException e) {
+                // A catalog that cannot be read never fails the save; the line is left out (no wording from code).
+                LOG.warning("Death moves: the Life Ward " + effect.path("id").asText() + " could not be worded from its catalog: " + e.getMessage());
+                declaration = null;
+            }
+        }
+        if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
+            LOG.warning("Death moves: the Life Ward " + effect.path("id").asText() + " has no texts." + field + ".");
+            return null;
+        }
+        return DeathMoves.deathMoveText(declaration, field, vars);
+    }
+
+    /**
+     * Task TX3c: the line that reports a Spectral Form ending, worded by the character's Spectral Form declaration; null (logged)
+     * when it cannot be read: no such source any more, or a catalog that cannot be read, which never fails the save.
+     */
+    String spectralEndedLine(ObjectNode previous, String name) {
+        return spectralEndedLine(() -> deathSources(previous), name);
+    }
+
+    /** The death-move sources of a sheet, read from the catalogs (which may fail to read). */
+    interface DeathSourceReader { List<DeathMoves.Source> read() throws IOException; }
+
+    /** {@link #spectralEndedLine(ObjectNode, String)} with the sources read by {@code sources}: never throws. */
+    static String spectralEndedLine(DeathSourceReader sources, String name) {
+        try {
+            DeathMoves.Source form = sources.read().stream().filter(s -> "spectral".equals(s.kind())).findFirst().orElse(null);
+            if (form != null) return form.text("ended", Map.of("actor", name));
+            LOG.warning("Death moves: " + name + "'s Spectral Form ended without a Spectral Form source to word it.");
+        } catch (IOException | RuntimeException e) {
+            LOG.warning("Death moves: " + name + "'s Spectral Form ended, but its texts could not be read: " + e.getMessage());
+        }
+        return null;
+    }
+
     private static boolean hasSpectral(JsonNode sheet) {
         for (JsonNode effect : sheet.path("effects")) if (effect.has("spectralHp")) return true;
         return false;
-    }
-
-    private void advanceProtectionZone(JsonNode protection, Map<String, ObjectNode> changed) throws IOException {
-        String sourceId = protection.path("sourceActorId").asText();
-        Campaign.Actor caster = campaign.actor(sourceId);
-        if (caster == null || caster.isDisabled()) throw new IllegalArgumentException("The protection zone's caster is unavailable.");
-        ObjectNode source = changed.containsKey(sourceId) ? changed.get(sourceId) : storedSheet(sourceId);
-        int value = source.path("resources").path("protection").asInt();
-        boolean active = false;
-        for (JsonNode marker : source.path("effects"))
-            if (marker.path("protectionZoneSource").asBoolean()
-                    && marker.path("id").equals(protection.path("activationId"))) active = true;
-        if (!active || value < 1 || value > 6 || value != protection.path("mitigation").path(0).path("reduce").asInt())
-            throw new IllegalArgumentException("Protection changed. Reopen incoming damage.");
-        source.withObject("/resources").put("protection", value == 6 ? 0 : value + 1);
-        if (value == 6 && source.path("effects") instanceof ArrayNode effects)
-            for (int i = effects.size() - 1; i >= 0; i--)
-                if (effects.path(i).path("id").equals(protection.path("activationId"))) effects.remove(i);
-        changed.put(sourceId, source);
-    }
-
-    private void reconcileProtectionZones(Map<String, ObjectNode> changes, Map<String, ObjectNode> originals) throws IOException {
-        boolean relevant = false;
-        for (var entry : changes.entrySet()) {
-            ObjectNode previous = normalizationOriginal(originals, entry.getKey());
-            for (JsonNode state : List.of(entry.getValue(), previous))
-                for (JsonNode effect : state.path("effects"))
-                    relevant |= effect.path("protectionZone").asBoolean() || effect.path("protectionZoneSource").asBoolean();
-        }
-        if (!relevant) return;
-        for (Campaign.Actor actor : campaign.getActors()) {
-            if (actor.isDisabled() || !hasPlayerSheet(actor)) continue;
-            ObjectNode sheet = changes.containsKey(actor.getId()) ? changes.get(actor.getId())
-                    : normalizationOriginal(originals, actor.getId()).deepCopy();
-            if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
-            boolean updated = false;
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.path(i);
-                if (!effect.path("protectionZone").asBoolean()) continue;
-                String caster = effect.path("sourceActorId").asText();
-                ObjectNode source = campaign.actor(caster) == null ? MAPPER.createObjectNode()
-                        : changes.containsKey(caster) ? changes.get(caster) : normalizationOriginal(originals, caster);
-                boolean active = false;
-                for (JsonNode marker : source.path("effects"))
-                    if (marker.path("protectionZoneSource").asBoolean()
-                            && marker.path("id").equals(effect.path("activationId"))) active = true;
-                int value = source.path("resources").path("protection").asInt();
-                if (!active || value < 1 || value > 6) {
-                    effects.remove(i);
-                    updated = true;
-                } else if (effect.path("mitigation").path(0).path("reduce").asInt() != value) {
-                    ((ObjectNode) effect.path("mitigation").path(0)).put("reduce", value);
-                    updated = true;
-                }
-            }
-            if (updated) changes.put(actor.getId(), sheet);
-        }
     }
 
     private List<String> normalizeDeathChanges(Map<String, ObjectNode> changes) throws IOException {
@@ -5475,15 +5021,12 @@ public final class OnlineSessionServer {
             ObjectNode sheet = changes.get(id);
             ObjectNode previous = normalizationOriginal(originals, id);
             if (sheet.path("longRestRevision").asLong() > previous.path("longRestRevision").asLong()) {
-                if (sheet.path("effects") instanceof ArrayNode effects)
-                    for (int i = effects.size() - 1; i >= 0; i--)
-                        if (effects.path(i).path("healingHands").asBoolean() || effects.path(i).path("protectionZoneSource").asBoolean())
-                            effects.remove(i);
-                if (removeLifeWards(changes, id, originals))
-                    reports.add(campaign.actor(id).getName() + ": long rest ended all Life Wards cast by this character.");
+                List<JsonNode> removed = removeLifeWards(changes, id, originals);
+                // Task TX3c: worded by the ward's declaration.
+                String line = removed.isEmpty() ? null : lifeWardText(removed.getFirst(), "restEnded", Map.of("actor", campaign.actor(id).getName()));
+                if (line != null) reports.add(line);
             }
         }
-        reconcileProtectionZones(changes, originals);
         for (var entry : changes.entrySet()) {
             ObjectNode sheet = entry.getValue();
             ObjectNode previous = normalizationOriginal(originals, entry.getKey());
@@ -5500,18 +5043,24 @@ public final class OnlineSessionServer {
             if (slots > 0 && on >= slots && sheet.path("effects") instanceof ArrayNode effects) {
                 for (int i = 0; i < effects.size(); i++) {
                     JsonNode effect = effects.get(i);
-                    if (!effect.path("lifeWard").asBoolean()) continue;
+                    if (!DeathMoves.isLifeWard(effect)) continue;
                     Campaign.Actor caster = campaign.actor(effect.path("sourceActorId").asText());
                     effects.remove(i);
                     int cleared = DeathMoves.clearHp(sheet, 1);
-                    reports.add(name + ": Life Ward from " + (caster == null ? effect.path("source").asText("an ally") : caster.getName())
-                            + " consumed; cleared " + cleared + " HP" + (cleared > 0 ? " instead of a death move." : "; all HP remain permanently marked."));
+                    // Task TX3c: worded by the ward's declaration.
+                    String line = lifeWardText(effect, cleared > 0 ? "consumed" : "consumedNone", Map.of("actor", name,
+                            "caster", caster != null ? caster.getName() : effect.path("source").isTextual() ? effect.path("source").asText()
+                                    : TextCatalog.sharedText("death.lifeWard.unknownCaster"), "amount", cleared));
+                    if (line != null) reports.add(line);
                     break;
                 }
             }
             DeathMoves.sync(sheet);
-            if (spectral && !hasSpectral(sheet))
-                reports.add(name + ": Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space.");
+            if (spectral && !hasSpectral(sheet)) {
+                // Task TX3c: worded by the character's Spectral Form declaration (none: a form whose source is gone ends silently).
+                String ended = spectralEndedLine(previous, name);
+                if (ended != null) reports.add(ended);
+            }
         }
         Map<String, ObjectNode> party = new java.util.LinkedHashMap<>();
         for (Campaign.Actor actor : campaign.getActors()) {
@@ -5523,23 +5072,30 @@ public final class OnlineSessionServer {
         party.forEach((id, sheet) -> before.put(id, sheet.deepCopy()));
         Map<String, ObjectNode> previousParty = new java.util.LinkedHashMap<>();
         for (String id : party.keySet()) previousParty.put(id, normalizationOriginal(originals, id));
-        WitchEffects.synchronize(party, previousParty);
-        for (ObjectNode sheet : party.values()) {
-            if (!(sheet.path("effects") instanceof ArrayNode effects)) continue;
-            for (int i = effects.size() - 1; i >= 0; i--) {
-                JsonNode effect = effects.get(i);
-                if (!effect.has("requiresSourceEffect")) continue;
-                Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
-                if (source != null && source.isDisabled()) continue;
-                ObjectNode caster = party.get(effect.path("sourceActorId").asText());
-                boolean active = false;
-                if (caster != null) for (JsonNode marker : caster.path("effects"))
-                    if (effect.path("requiresSourceEffect").equals(marker.path("name"))
-                            && effect.path("activationId").equals(marker.path("id"))) active = true;
-                if (!active) effects.remove(i);
-            }
-        }
-        DruidEffects.synchronizeEarth(party);
+        // Task Z1: a holder's spends of another character's pool (its mirror fell) reach that pool, and every mirror is refreshed
+        // before the lifecycle reads them (an effect that lasts while its applier's tokens remain).
+        LinkedGrants.settleSourcePools(party, previousParty, sourcePoolLocator());
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
+        // Task G3a: the v2 effect lifecycle's hp.marked event and while conditions of each party sheet (problems are logged).
+        List<String> effectReports = new ArrayList<>();
+        for (var entry : party.entrySet())
+            HostEffectLifecycle.afterChange(entry.getValue(), previousParty.get(entry.getKey()), entry.getKey(), campaign, effectReports);
+        // Task G3h: consequence lines of ended effects (Wild Surge's "exceeded 6") are posted with the change, as v1 posted them.
+        reports.addAll(effectReports);
+        if (effectReportLines.size() > 1000) effectReportLines.clear();
+        effectReportLines.addAll(effectReports);
+        // Task K2: v2 linked grants (Effect.linked), after the lifecycle settled which grants are still held.
+        LinkedGrants.synchronize(party, previousParty);
+        // Task Z1: mirrors of the copies and items the grants just gave, and of pools the lifecycle changed.
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
+        // Task K9: v2 effects that last while their applier holds a cast's effect (Effect.requiresSourceEffect). Task M5: nothing
+        // writes v1's requiresSourceEffect instances any more, so v1's pass is gone.
+        Set<String> disabledAppliers = new java.util.HashSet<>();
+        for (Campaign.Actor actor : campaign.getActors()) if (actor.isDisabled()) disabledAppliers.add(actor.getId());
+        LinkedGrants.reconcileSourceEffects(party, disabledAppliers);
+        party.values().forEach(DruidEffects::normalize);
+        // Task TX3c: party grants (the Elemental Aura: Earth bonus) are the held effects' partyGrant data.
+        PartyGrants.synchronize(party);
         Map<String, ObjectNode> warriors = new java.util.LinkedHashMap<>(party);
         for (Campaign.Actor actor : campaign.getActors())
             if (!actor.isDisabled() && !warriors.containsKey(actor.getId()) && store.loadSheet(campaign.getId(), actor.getId()) != null)
@@ -5556,8 +5112,9 @@ public final class OnlineSessionServer {
         CopycatCards.synchronize(copycatParty, previousCopycatParty);
         Map<String, ObjectNode> disabledSources = new java.util.LinkedHashMap<>(copycatParty);
         disabledSources.keySet().removeAll(warriors.keySet());
-        WarriorAutomation.synchronizeDowntime(warriors, disabledSources);
-        InvisibilityEffects.synchronize(warriors);
+        InvisibilityEffects.synchronize(warriors, sourcePoolLocator());
+        // Task Z1: the pass above zeroes a vaulted Invisibility card's pool (ending its effects); the holders' mirrors follow at once.
+        LinkedGrants.mirrorSourcePools(party, sourcePoolLocator());
         for (var entry : warriors.entrySet()) restoreDisabledSourceEffects(entry.getValue(), before.get(entry.getKey()));
         warriors.forEach((id, sheet) -> {
             if (!sheet.equals(before.get(id))) changes.put(id, sheet);
@@ -5566,6 +5123,17 @@ public final class OnlineSessionServer {
             if (!sheet.equals(before.get(id))) changes.put(id, sheet);
         });
         return reports;
+    }
+
+    /**
+     * Task Z1: where an applying character's pool is kept for the source that applied an effect, read from that character's sheet as
+     * it is now (each sheet folded once per call).
+     */
+    private LinkedGrants.SourcePools sourcePoolLocator() {
+        Map<ObjectNode, dmmt.online.automation.PassiveStatFold> folds = new java.util.IdentityHashMap<>();
+        Set<String> disabled = CharacterSheetRules.disabledActors(campaign);
+        return (sheet, sourceKey, pool) -> folds.computeIfAbsent(sheet,
+                key -> CharacterSheetRules.lifecycleFold(key, campaign.getFear(), disabled)).sourcePool(sourceKey, pool);
     }
 
     private void restoreDisabledSourceEffects(ObjectNode sheet, ObjectNode before) {
@@ -5580,15 +5148,23 @@ public final class OnlineSessionServer {
                 if (effect.path("id").equals(old.path("id")) && effect.path("sourceActorId").equals(old.path("sourceActorId"))) present = true;
             if (!present) effects.add(old.deepCopy());
         }
+        // Task Z1: a disabled character's linked item stays where it is.
         for (JsonNode old : before.path("inventory")) {
-            Campaign.Actor source = campaign.actor(old.path("witchTalisman").path("sourceActorId").asText());
+            Campaign.Actor source = campaign.actor(old.path(LinkedGrants.ITEM).path("sourceActorId").asText());
             if (source == null || !source.isDisabled()) continue;
             ArrayNode inventory = sheet.withArray("inventory");
             boolean present = false;
-            for (JsonNode item : inventory) if (item.path("witchTalisman").equals(old.path("witchTalisman"))) present = true;
+            for (JsonNode item : inventory) if (item.path(LinkedGrants.ITEM).equals(old.path(LinkedGrants.ITEM))) present = true;
             if (!present) inventory.add(old.deepCopy());
         }
         before.path("resources").fields().forEachRemaining(entry -> {
+            // Task Z1: so does the mirror of a disabled character's pool.
+            if (dmmt.online.automation.PassiveStatFold.isSourcePoolKey(entry.getKey())) {
+                String[] parts = entry.getKey().split(":", 3);
+                Campaign.Actor source = parts.length > 2 ? campaign.actor(parts[1]) : null;
+                if (source != null && source.isDisabled()) sheet.withObject("/resources").set(entry.getKey(), entry.getValue().deepCopy());
+                return;
+            }
             if (!entry.getKey().startsWith("talisman-tokens:")) return;
             String[] parts = entry.getKey().split(":", 3);
             Campaign.Actor source = parts.length > 1 ? campaign.actor(parts[1]) : null;
@@ -5615,9 +5191,18 @@ public final class OnlineSessionServer {
     }
 
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
-        return chatMessage(fromId, fromName, null, "ACTION USED\nDeath move - Life Ward / Spectral Form\n" + actorName
-                + reports.stream().map(line -> "\n• " + line).reduce("", String::concat));
+        // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
+        boolean effectsOnly = !reports.isEmpty() && effectReportLines.containsAll(reports);
+        // Task TX3c: the death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
+        String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle")
+                : TextCatalog.sharedText("death.reportTitle", Map.of("label", TextCatalog.sharedText("death.stateLabel")));
+        ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
+        if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
+        return message;
     }
+
+    /** Task G3h: the effect consequence lines normalizeDeathChanges added to its reports (bounded by clearing when large). */
+    private final java.util.Set<String> effectReportLines = new java.util.HashSet<>();
 
     private void persistFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage) throws IOException {
         persistFeatureSheets(changedSheets, message, newMessage, null);
@@ -5635,7 +5220,7 @@ public final class OnlineSessionServer {
             if (entry.getValue().path("inventoryRevision").asLong() != storedSheet(entry.getKey()).path("inventoryRevision").asLong())
                 stockChanges.add(entry.getKey());
         for (ObjectNode sheet : changedSheets.values()) {
-            DmCustomEffects.reconcileCapacity(sheet);
+            reconcileCapacity(sheet);
             DeathMoves.sync(sheet);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > MAX_SHEET_BYTES)
@@ -5652,12 +5237,12 @@ public final class OnlineSessionServer {
     }
 
     private void sendFeatureState(Campaign.Actor actor, ObjectNode sheet) {
-        sheetChanged(actor.getId());
+        sheetChanged(actor.getId(), sheet);
         List<Client> recipients = partialSheetClients(actor);
         if (recipients.isEmpty()) return;
         ObjectNode message = MAPPER.createObjectNode().put("type", "sheetFeature").put("actorId", actor.getId())
                 .put("featureRevision", sheet.path("featureRevision").asLong(0));
-        for (String field : List.of("hp", "stress", "hope", "scars", "armorTrack", "effects", "usage", "resources",
+        for (String field : List.of("hp", "stress", "hope", "scars", "armorTrack", "effects", "usage", "resources", "automationState",
                 "permanentHp", "spectralBlocked", "deathNarrative", "longRestRevision", "vitalityBenefits", "vitalityEffectRemoved", "resurrectionVaulted",
                 "inventoryRevision", "compendiumRevision", "inventory", "loadout", "vault")) {
             if (sheet.has(field)) message.set(field, sheet.get(field));
@@ -5681,13 +5266,6 @@ public final class OnlineSessionServer {
         return vars;
     }
 
-    /** Title from the action's optional texts.reportTitle, otherwise the generated title. */
-    private static String configuredReportTitle(JsonNode sheet, JsonNode source, JsonNode definition, String label, Campaign.Actor actor) {
-        String template = definition.path("texts").path("reportTitle").asText("");
-        String title = template.isBlank() ? "" : TextTemplates.format(template, textVars(actor, source, label)).strip();
-        return title.isEmpty() ? actionReportTitle(sheet, source, label) : title;
-    }
-
     /** Replaces the generated report lines with the optional texts.report lines; "{effects}" keeps the generated ones. */
     private static void applyConfiguredReport(JsonNode definition, List<String> reportLines, String label, String reportSource, Campaign.Actor actor) {
         Map<String, Object> vars = new java.util.HashMap<>();
@@ -5706,47 +5284,19 @@ public final class OnlineSessionServer {
         if (configured == null || !configured.isArray() || configured.isEmpty()) return generated;
         List<String> templates = new ArrayList<>();
         configured.forEach(line -> templates.add(line.asText("")));
-        return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, null);
+        return TextTemplates.applyReport(templates, new ArrayList<>(generated), vars, false);
     }
 
-    /** definition.texts.reportTitle formatted, or the fallback when absent or blank. */
-    static String configuredTitle(JsonNode definition, String fallback, Map<String, Object> vars) {
+    /** definition.texts.reportTitle formatted (task TX2b: required, never defaulted). */
+    static String configuredTitle(JsonNode definition, Map<String, Object> vars) {
         String template = definition == null ? "" : definition.path("texts").path("reportTitle").asText("");
         String title = template.isBlank() ? "" : TextTemplates.format(template, vars).strip();
-        return title.isEmpty() ? fallback : title;
-    }
-
-    private static String actionReportTitle(JsonNode sheet, JsonNode source, String action) {
-        String provenance = source.path("source").asText("");
-        String origin;
-        if ("Hope feature".equals(provenance)) {
-            origin = sheet.path("className").asText(provenance);
-        } else {
-            var multiclass = java.util.regex.Pattern.compile(
-                    "^Multiclass (.+?) - (?:class feature|(.+) (?:foundation|specialization|mastery))$").matcher(provenance);
-            origin = multiclass.matches() ? (multiclass.group(2) == null ? multiclass.group(1) : multiclass.group(2))
-                    : provenance.replaceFirst("^(?:Ancestry|Community|Transformation|Class feature|Creation|Subclass (?:foundation|specialization|mastery)) - ", "");
-            if (provenance.startsWith("Ancestry - ")) origin = origin.replaceFirst(" \\((?:first|second)\\)$", "");
-        }
-        List<String> parts = new ArrayList<>();
-        for (String part : List.of(origin, source.path("name").asText("Feature"), action)) {
-            String name = part.strip();
-            if (name.isEmpty() || (!parts.isEmpty() && parts.getLast().equals(name))) continue;
-            if (!parts.isEmpty() && List.of(" (", ":", " - ").stream().anyMatch(suffix -> name.startsWith(parts.getLast() + suffix)))
-                parts.set(parts.size() - 1, name);
-            else parts.add(name);
-        }
-        return String.join(" - ", parts);
-    }
-
-    private void publishActionReport(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
-        ObjectNode message = actionReportMessage(actor, source, title, lines, roll);
-        deliver(message, message.path("toId").asText(null));
+        if (title.isEmpty()) throw new IllegalArgumentException("This benefit has no report title.");
+        return title;
     }
 
     private ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
-        String text = "ACTION USED\n" + title + "\n" + actor.getName()
-                + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
+        String text = ChatReportMarkers.actionReport(title, actor.getName(), lines);
         String toId = roll == null ? null : roll.path("toId").asText(null);
         ObjectNode message = chatMessage(actor.getOwnerId(), campaign.player(actor.getOwnerId()).getName(), toId, clip(text));
         message.set("rollSource", featureSourceDescription(source));
@@ -5763,11 +5313,23 @@ public final class OnlineSessionServer {
         return description;
     }
 
-    private void publishFeatureCheck(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result,
-                                     String consequence) {
-        ObjectNode out = featureRollMessage(actor, source, label, result);
-        out.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total()).put("consequence", consequence);
-        deliver(out, null);
+    /**
+     * Task I5: the roll card of a host-posted chat roll of an automation batch, as v1's host posted a special card's feature roll
+     * ({@code featureRollMessage}, tagged {@code damage} for a damage roll, the consequence under the source's name).
+     */
+    private ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
+        ObjectNode row = AutomationBatch.findRow(sheet, roll.source().split("/", 2)[0]);
+        JsonNode source = row != null ? row : fallbackSource;
+        DiceRoller.Result result = DiceRoller.roll(roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : ""),
+                config.maxDice(), diceRandom);
+        ObjectNode message = featureRollMessage(actor, source, roll.label(), result);
+        List<String> tags = new ArrayList<>();
+        if (roll.damage() != null) tags.add("magic".equals(roll.damage()) ? "damage,magicdamage" : "damage");
+        if (!tags.isEmpty()) message.put("source", String.join(",", tags));
+        if (roll.consequence() != null)
+            message.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total())
+                    .put("consequence", TextTemplates.format(roll.consequence(), Map.of("result", result.total(), "fear", fear)));
+        return message;
     }
 
     private ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
@@ -5791,7 +5353,7 @@ public final class OnlineSessionServer {
         synchronized (this) { return ++chatId; }
     }
 
-    private void broadcastRollUpdate(ObjectNode roll) {
+    void broadcastRollUpdate(ObjectNode roll) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "rollUpdate").put("id", roll.path("id").asLong())
                 .put("ts", roll.path("ts").asLong());
         if (roll.has("outcome")) update.set("outcome", roll.get("outcome"));
@@ -5813,7 +5375,7 @@ public final class OnlineSessionServer {
             for (Client client : clients.values())
                 if (client.playerId.equals(toId) || client.playerId.equals(fromId)) sendTo(client.ctx, json);
         }
-        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) host.dmMessage(update);
+        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) toDm(update);
     }
 
     private static boolean containsText(ArrayNode list, String value) {
@@ -5872,6 +5434,21 @@ public final class OnlineSessionServer {
         return result;
     }
 
+    /**
+     * The remaining uses of the character's DM effect, or null when it has no use limit or is gone: the use state of a v2 DM
+     * effect (task K6, {@link DmCustomEffects#usesRemaining}).
+     */
+    public synchronized Integer dmEffectUsesRemaining(String actorId, String effectId) throws IOException {
+        if (!isRunning()) throw new IllegalStateException("Start an online session first.");
+        Campaign.Actor actor = campaign.actor(actorId);
+        if (actor == null || !hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+        ObjectNode sheet = storedSheet(actorId);
+        for (JsonNode effect : sheet.path("effects"))
+            if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText()))
+                return DmCustomEffects.usesRemaining(sheet, effect);
+        return null;
+    }
+
     public synchronized void removeDmEffect(String actorId, String effectId) throws IOException {
         if (!isRunning()) throw new IllegalStateException("Start an online session first.");
         Campaign.Actor actor = campaign.actor(actorId);
@@ -5895,7 +5472,6 @@ public final class OnlineSessionServer {
         Campaign c = campaign;
         if (c == null) return "No online session is running.";
         Set<String> periods = session ? Set.of("scene", "session") : Set.of("scene");
-        Set<String> resourceIds = session ? sessionResourceIds() : Set.of();
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         List<String> lines = new ArrayList<>();
         try {
@@ -5914,7 +5490,8 @@ public final class OnlineSessionServer {
                         }
                         if (!ended.isEmpty()) {
                             changed.put(actor.getId(), sheet);
-                            lines.add(actor.getName() + ": ended " + String.join(", ", new LinkedHashSet<>(ended)));
+                            lines.add(TextTemplates.otherActorLine(actor.getName(), TextCatalog.sharedText("period.ended",
+                                    Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended))))));
                         }
                     }
                     continue;
@@ -5928,6 +5505,8 @@ public final class OnlineSessionServer {
                     stale.forEach(usage::remove);
                     uses = stale.size();
                 }
+                // v2 sources keep their use counters in their saved automation state; each refreshes by the period it records.
+                uses += dmmt.online.automation.SavedAutomationState.resetCounters(sheet, periods);
                 List<String> ended = new ArrayList<>();
                 if (sheet.get("effects") instanceof ArrayNode effects) {
                     ArrayNode kept = MAPPER.createArrayNode();
@@ -5938,38 +5517,64 @@ public final class OnlineSessionServer {
                     if (!ended.isEmpty()) sheet.set("effects", kept);
                 }
                 List<String> cleared = new ArrayList<>();
-                if (session && !sheet.has("resources")) sheet.putObject("resources");
-                if (sheet.get("resources") instanceof ObjectNode resources) {
-                    for (String id : resourceIds) {
-                        if (resources.path(id).asInt(0) != 0) {
-                            JsonNode definition = findResourceDefinition(sheet, id);
-                            if (definition != null && definition.path("sessionHope").asBoolean()) {
-                                int dice = Math.max(0, resources.path(id).asInt());
-                                int gained = gainTrack(sheet, "hope", dice);
-                                cleared.add(dice + " Slayer Dice (gained " + gained + " Hope)");
-                            } else {
-                                cleared.add(id.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + id.substring(1));
-                            }
-                            resources.put(id, 0);
+                // Task RD3: v2 sources run their `session.started` / `scene.ended` rules (a new session also ends the scene) before
+                // their resources reset, since a rule reads the value the reset clears (Slayer Dice into Hope); then the v2
+                // resources reset by their period (a new session: scene and session, a scene end: scene).
+                List<String> v2Parts = new ArrayList<>();
+                {
+                    var disabledActors = CharacterSheetRules.disabledActors(c);
+                    // The resets are evaluated first: when one cannot be evaluated the event rules (a Hope gain from the pool the reset
+                    // clears) are skipped, so the next reset does not gain it again.
+                    var resets = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).periodResets(periods);
+                    v2Parts.addAll(resets.problems());
+                    if (resets.problems().isEmpty()) {
+                        for (String event : session ? List.of("scene.ended", "session.started") : List.of("scene.ended")) {
+                            var run = CharacterSheetRules.lifecycleFold(sheet, c.getFear(), disabledActors).runHostEvent(sheet, event);
+                            v2Parts.addAll(run.lines());
+                            v2Parts.addAll(run.problems());
                         }
-                        JsonNode definition = findResourceDefinition(sheet, id);
-                        if (definition != null && definition.has("sessionReset")) {
-                            int amount = Math.max(0, featureAmount(definition.path("sessionReset"), sheet));
-                            resources.put(id, amount);
-                            cleared.add("prepared " + amount + " " + definition.path("label").asText(id));
+                    } else v2Parts.add(TextCatalog.sharedText(session ? "period.eventsSkipped.session" : "period.eventsSkipped.scene"));
+                    ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
+                    for (var entry : resets.pools().entrySet()) {
+                        double value = entry.getValue();
+                        double before = pools.path(entry.getKey()).asDouble(0);
+                        if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
+                        else pools.put(entry.getKey(), value);
+                        if (before != value) v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", entry.getKey(),
+                                "amount", dmmt.online.automation.HostValues.numberText(value))));
+                    }
+                    for (var entry : resets.resources().entrySet()) {
+                        var info = resets.sources().get(entry.getKey());
+                        if (!(sheet.get("automationState") instanceof ObjectNode state) || !(state.get("sources") instanceof ObjectNode sources)) continue;
+                        ObjectNode record = sources.get(entry.getKey()) instanceof ObjectNode existing ? existing : sources.putObject(entry.getKey());
+                        if (record.path("legacy").asBoolean(false)) continue;
+                        if (!record.has("source")) record.putObject("source").put("kind", info.get(0)).put("name", info.get(1));
+                        ObjectNode values = record.withObject("/resources");
+                        for (var value : entry.getValue().entrySet()) {
+                            double next = value.getValue();
+                            if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
+                            else values.put(value.getKey(), next);
+                            v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", value.getKey(),
+                                    "amount", dmmt.online.automation.HostValues.numberText(next))));
                         }
                     }
                 }
-                if (uses == 0 && ended.isEmpty() && cleared.isEmpty()) continue;
+                // Task M3: v1 resources (ResourceDef session, sessionHope, sessionReset) are no longer reset here; v2 resources
+                // reset by their period above.
+                if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
                 changed.put(actor.getId(), sheet);
                 List<String> parts = new ArrayList<>();
-                if (uses > 0) parts.add(uses + (uses == 1 ? " use" : " uses") + " refreshed");
-                if (!ended.isEmpty()) parts.add("ended " + String.join(", ", new LinkedHashSet<>(ended)));
-                if (!cleared.isEmpty()) parts.add("cleared " + String.join(", ", cleared) + " tokens");
-                lines.add(actor.getName() + ": " + String.join("; ", parts));
+                // Task TX2c: texts.json period.*; the first line of the message is its protocol marker (never shown).
+                String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
+                if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
+                if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
+                if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
+                        Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
+                if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
+                lines.add(TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts)));
             }
-            if (lines.isEmpty()) lines.add(session ? "No session or scene limits to reset." : "No scene limits to reset.");
-            String text = (session ? "NEW SESSION\nSession and scene limits reset." : "SCENE ENDED\nScene limits reset.")
+            if (lines.isEmpty()) lines.add(TextCatalog.sharedText(session ? "period.none.session" : "period.none.scene"));
+            String text = (session ? "NEW SESSION\n" + TextCatalog.sharedText("period.subtitle.session") : "SCENE ENDED\n" + TextCatalog.sharedText("period.subtitle.scene"))
                     + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
             ObjectNode message = chatMessage("dm", "DM", null, clip(text));
             message.put("system", session ? "newSession" : "sceneEnd");
@@ -5980,28 +5585,6 @@ public final class OnlineSessionServer {
         } catch (IOException | RuntimeException e) {
             return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();
         }
-    }
-
-    private Set<String> sessionResourceIds() {
-        Set<String> ids = new LinkedHashSet<>();
-        java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory == null || !java.nio.file.Files.isDirectory(directory)) return ids;
-        try (var files = java.nio.file.Files.list(directory)) {
-            for (var file : files.filter(p -> p.getFileName().toString().endsWith(".json")).toList())
-                collectSessionResources(MAPPER.readTree(file.toFile()), ids);
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not load session-only compendium resources.", e);
-        }
-        return ids;
-    }
-
-    private static void collectSessionResources(JsonNode node, Set<String> ids) {
-        if (node.isObject()) {
-            for (JsonNode resource : node.path("resources"))
-                if (resource.path("session").asBoolean() && !resource.path("id").asText().isBlank())
-                    ids.add(resource.path("id").asText());
-            node.elements().forEachRemaining(child -> collectSessionResources(child, ids));
-        } else if (node.isArray()) node.forEach(child -> collectSessionResources(child, ids));
     }
 
     private synchronized void handleDamageTaken(Context ctx) {
@@ -6019,7 +5602,7 @@ public final class OnlineSessionServer {
                 actionResponse(ctx, playerId, actor);
                 return;
             }
-            Map<String, ObjectNode> changed = removeSourceSevereEffects(actor);
+            Map<String, ObjectNode> changed = removeSourceSevereEffects(actor, severity);
             if (!changed.isEmpty()) {
                 for (ObjectNode sheet : changed.values())
                     sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
@@ -6039,30 +5622,16 @@ public final class OnlineSessionServer {
         }
     }
 
-    private Map<String, ObjectNode> removeSourceSevereEffects(Campaign.Actor source) throws IOException {
+    private Map<String, ObjectNode> removeSourceSevereEffects(Campaign.Actor source, int severity) throws IOException {
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         for (Campaign.Actor target : campaign.getActors()) {
             if (target.isDisabled()) continue;
             ObjectNode sheet = storedSheet(target.getId());
-            JsonNode effects = sheet.path("effects");
-            if (!effects.isArray()) continue;
-            ArrayNode kept = MAPPER.createArrayNode();
-            boolean removed = false;
-            for (JsonNode effect : effects) {
-                boolean ownLocalEffect = target.getId().equals(source.getId())
-                        && !effect.hasNonNull("sourceActorId");
-                boolean sourcedEffect = source.getId().equals(effect.path("sourceActorId").asText(""));
-                if (effect.path("endOnSourceSevere").asBoolean() && (ownLocalEffect || sourcedEffect)
-                        || target.getId().equals(source.getId()) && effect.has("endOnDamage") && effect.path("endOnDamage").asInt() <= 3) {
-                    removed = true;
-                } else {
-                    kept.add(effect);
-                }
-            }
-            if (removed) {
-                sheet.set("effects", kept);
+            if (!sheet.path("effects").isArray()) continue;
+            // Task K2: v2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere); task M3:
+            // v1 instances' endOnSourceSevere/endOnDamage fields are no longer read.
+            if (HostEffectLifecycle.afterSourceDamage(sheet, target.getId(), source.getId(), severity, campaign))
                 changed.put(target.getId(), sheet);
-            }
         }
         return changed;
     }
@@ -6084,7 +5653,10 @@ public final class OnlineSessionServer {
         JsonNode sheet = MAPPER.readTree(stored);
         if (!(sheet instanceof ObjectNode object))
             throw new IOException("Invalid stored sheet");
-        refreshCatalogSheet(object);
+        // Task TX4 (legacy reads of sheets stored before it): feature rows get their origins, a named Vulnerable effect its marker.
+        FeatureOrigins.fillLegacy(object);
+        OnlineTokenConditions.markLegacyVulnerable(object);
+        reportRemovedFeatures(actorId, refreshCatalogSheet(object, null));
         SpecialCardActions.migrateVitality(object);
         if (operation != null) {
             operation.hydrations++;
@@ -6123,13 +5695,7 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("Compendium links cannot offer inventory for transfer.");
                 JsonNode reference = request.path("compendium");
                 String name = reference.path("category").asText();
-                java.nio.file.Path dir = host.compendiumDirectory();
-                if (dir == null || !COMPENDIUM_NAME.matcher(name).matches())
-                    throw new IllegalArgumentException("Unknown compendium category.");
-                java.nio.file.Path file = dir.resolve(name + ".json");
-                if (!java.nio.file.Files.isRegularFile(file))
-                    throw new IllegalArgumentException("Unknown compendium category.");
-                item = ChatCards.compendiumItem(MAPPER.readTree(file.toFile()), reference.path("entryId").asText());
+                item = ChatCards.compendiumItem(compendiumDocument(name), reference.path("entryId").asText());
                 actorId = "";
                 actorName = "Compendium - " + item.path("source").asText();
                 category = "feature";
@@ -6218,7 +5784,8 @@ public final class OnlineSessionServer {
     }
 
     private synchronized void handleCardStock(Context ctx) {
-        String playerId = requirePlayer(ctx);
+        // Task DC2: the DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
+        String playerId = isDmChat(ctx) ? "dm" : requirePlayer(ctx);
         if (playerId == null)
             return;
         try {
@@ -6262,6 +5829,9 @@ public final class OnlineSessionServer {
             ObjectNode target = storedSheet(targetActor.getId());
             if (target.isEmpty())
                 throw new IllegalArgumentException("Create and save the receiving character first.");
+            // Task Z1: a linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
+            if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !hasPlayerSheet(targetActor)))
+                throw new IllegalArgumentException("A linked item can only be given to an active player character.");
             int remaining = ChatCards.remaining(source, card);
             if (remaining <= 0)
                 throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");
@@ -6365,7 +5935,9 @@ public final class OnlineSessionServer {
 
     private void stockChanged(String actorId) {
         sheetChanged(actorId);
-        broadcast(MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString());
+        String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
+        broadcast(stock);
+        sendToDmChat(stock);
         host.cardStockChanged(actorId);
     }
 
@@ -6546,6 +6118,10 @@ public final class OnlineSessionServer {
     // ---- WebSocket ----
 
     private synchronized void onConnect(io.javalin.websocket.WsConnectContext ctx) {
+        if (ctx.queryParam("dm-chat") != null) {
+            onDmChatConnect(ctx);
+            return;
+        }
         String token = ctx.cookie(OnlineProtocol.COOKIE);
         DmSheetGrant grant = dmSheetGrant(ctx.session.getRemoteAddress() instanceof java.net.InetSocketAddress address
                 ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
@@ -6630,6 +6206,7 @@ public final class OnlineSessionServer {
             hello.put("sheetActionRebase", true);
             hello.put("handouts", true);
             sendTo(ctx, hello.toString());
+            sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
             sendHandouts(handouts(), client);
             if (audioJson != null) {
                 sendTo(ctx, audioJson);
@@ -6644,6 +6221,11 @@ public final class OnlineSessionServer {
     }
 
     private void onMessage(WsContext ctx, String text) throws IOException {
+        DmChatClient dmChat = dmChatClients.get(ctx.sessionId());
+        if (dmChat != null) {
+            onDmChatMessage(dmChat, text);
+            return;
+        }
         Client client = clients.get(ctx.sessionId());
         if (client == null) {
             return;
@@ -6715,7 +6297,7 @@ public final class OnlineSessionServer {
                 throw new IllegalArgumentException("This chat message is not visible to you.");
             if (!to.isEmpty() && !"dm".equals(to) && !"dm".equals(from)) return;
             chatActions.update(client.ctx.sessionId(), client.playerId, client.playerName,
-                    new ChatActionReports.Ref(id, ts), actions).forEach(host::dmMessage);
+                    new ChatActionReports.Ref(id, ts), actions).forEach(this::toDm);
         } catch (IllegalArgumentException e) {
             sendTo(client.ctx, error(e.getMessage()));
         }
@@ -6985,7 +6567,7 @@ public final class OnlineSessionServer {
             }
             if (msg.has("restDice")) {
                 Campaign.Actor actor = ownedActor(client.playerId, msg.path("actorId").asText());
-                if (to != null || !text.startsWith("SHORT REST\n") || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
+                if (to != null || !ChatReportMarkers.isShortRestReport(text) || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
                     throw new IllegalArgumentException("Invalid short-rest dice report.");
                 ArrayNode dice = out.putArray("restDice");
                 String[] lines = text.split("\n");
@@ -6995,8 +6577,12 @@ public final class OnlineSessionServer {
                     if (!expression.replaceAll("\\s", "").matches("(?i)\\d*d\\d+(?:[+-]\\d+)*") || !raw.path("value").isInt()
                             || raw.path("value").asInt() < 0 || line < 0)
                         throw new IllegalArgumentException("Invalid downtime die.");
-                    if (line + 2 >= lines.length || !lines[line + 2].contains(expression + " = " + raw.path("value").asInt())) continue;
+                    // Task TX4: a die is kept when its structured line fills to the report line it names (the line's end, after the
+                    // report's bullet); a die without one, or whose line is not shown (clipped), cannot be rerolled.
+                    ObjectNode dieText = restDieText(raw.path("text"));
+                    if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(restDieLine(dieText))) continue;
                     ObjectNode die = dice.addObject().put("line", line).put("expression", expression).put("value", raw.path("value").asInt());
+                    die.set("text", dieText);
                     if (raw.has("resource")) {
                         String resource = raw.path("resource").asText();
                         if (!List.of("hp", "stress", "armor").contains(resource) || !raw.path("recovery").isInt()
@@ -7049,9 +6635,14 @@ public final class OnlineSessionServer {
         ObjectNode rollSource;
         List<DiceRoller.Detail> breakdown = null;
         List<ArrayNode> breakdownNotes = new ArrayList<>();
+        int doublingEntry = -1;
+        int comboEntry = -1;
         String to;
+        ObjectNode helpPool = null;
         try {
             to = chatRecipient(msg);
+            // Task K1: a roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
+            if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
             rollSource = rollSource(msg);
             Campaign.Actor roller = campaign == null ? null : campaign.actor(msg.path("actorId").asText());
             if (roller != null && client.playerId.equals(roller.getOwnerId())) {
@@ -7071,18 +6662,24 @@ public final class OnlineSessionServer {
                         for (JsonNode effect : rollerSheet.path("effects")) {
                             String prefix = "option:effect:" + effect.path("id").asText() + ":";
                             Campaign.Actor source = campaign.actor(effect.path("sourceActorId").asText());
-                            if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean())
-                                throw new IllegalArgumentException("DM effect options require a transactional roll.");
+                            // A v2 DM effect's options commit after the send (task K6); task M3: a v1 one fails visibly.
+                            if (tag.startsWith(prefix) && effect.path("dmManaged").asBoolean() && !DmCustomEffects.isV2(effect))
+                                throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
                             if (tag.startsWith(prefix) && source != null && source.isDisabled())
                                 throw new IllegalArgumentException("The selected effect's source actor is disabled.");
                         }
                     }
                 }
             }
+            if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
+                    || msg.path("consequence").asText().length() > 1000))
+                throw new IllegalArgumentException("Invalid roll consequence.");
             ResolvedDice resolved = resolveDice(msg);
             result = resolved.result();
             breakdown = resolved.breakdown();
             breakdownNotes = resolved.notes();
+            doublingEntry = resolved.doublingEntry();
+            comboEntry = resolved.comboEntry();
         } catch (IllegalArgumentException e) {
             sendTo(client.ctx, error(e.getMessage()));
             return;
@@ -7107,43 +6704,115 @@ public final class OnlineSessionServer {
                     ((ObjectNode)details.get(i)).set("notes", breakdownNotes.get(i));
                 }
             }
+            tagOptionDetails(details, msg.path("contributions"));
+            if (doublingEntry >= 0 && details.get(doublingEntry) instanceof ObjectNode doubling)
+                doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
+            if (comboEntry >= 0 && details.get(comboEntry) instanceof ObjectNode combo)
+                combo.put(PostedRollEdits.COMBO_ENTRY, true);
+            // Task TX3b: this roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
+            out.put(PostedRollEdits.MARKED_ENTRIES, true);
             out.set("breakdown", details);
         }
+        if (helpPool != null) {
+            out.set("helpAlly", helpPool);
+            HelpAllyRules.refreshPool(out);
+        }
+        // A v2 chat roll's consequence (task G2c): the line v1's host-rolled feature roll showed under the source's name, with
+        // {result} replaced by the total only the host knows.
+        if (msg.has("consequence"))
+            out.putObject("featureRoll").put("name", rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText(""))
+                    .put("result", result.total())
+                    .put("consequence", TextTemplates.format(msg.path("consequence").asText(), Map.of("result", result.total())));
         completeRoll(client, msg, out, to, result);
     }
 
-    private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes) {}
-
-    private void putDiceBreakdown(ObjectNode out, ResolvedDice resolved) {
-        if (resolved.breakdown() == null) return;
-        ArrayNode details = MAPPER.valueToTree(resolved.breakdown());
-        for (int i = 0; i < resolved.notes().size(); i++)
-            if (!resolved.notes().get(i).isEmpty()) ((ObjectNode) details.get(i)).set("notes", resolved.notes().get(i));
-        out.set("breakdown", details);
+    /**
+     * {@code doublingEntry}: the index of the breakdown entry a doubling feature's doubled part became (-1: none). Task TX2a: the
+     * posted roll marks it {@code doubling: true}, which later dice edits read instead of the entry's label. {@code comboEntry}: the
+     * index of the Combo Dice entry (-1: none); task TX3b: the posted roll marks it {@code comboDice: true}, which dice edits and
+     * removals read instead of its label.
+     */
+    private record ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int doublingEntry,
+                                int comboEntry) {
+        ResolvedDice(DiceRoller.Result result, List<DiceRoller.Detail> breakdown, List<ArrayNode> notes, int comboEntry) {
+            this(result, breakdown, notes, -1, comboEntry);
+        }
     }
 
-    private static boolean isDoublingLabel(String label) {
-        return "Smite".equals(label) || label.startsWith("Smite:")
-                || "Invoke Torment".equals(label) || label.startsWith("Invoke Torment:")
-                || "First Strike".equals(label) || label.contains("First Strike (double damage)");
+    /**
+     * Task G2e: a roll option's contribution may name its {@code option:} roll tag ({@code option}); the breakdown entry of that
+     * contribution (the first untagged entry with its label) keeps it, so after-roll rules can tell which option rolled which die
+     * ({@code event.roll.dice[].option}). An invalid tag is ignored, as the field is informational.
+     */
+    static void tagOptionDetails(ArrayNode details, JsonNode contributions) {
+        if (!contributions.isArray()) return;
+        for (JsonNode part : contributions) {
+            String tag = part.path("option").asText("");
+            if (!tag.startsWith("option:") || tag.length() > 600 || tag.contains(",")) continue;
+            for (JsonNode detail : details)
+                if (detail instanceof ObjectNode node && !node.has("option")
+                        && node.path("label").asText().equals(part.path("label").asText("").strip())) {
+                    node.put("option", tag);
+                    // Task H1: the sides of dice a feature maximized in this tagged entry (each a constant of its expression),
+                    // which a repostRoll may remove as dice (RepostedRolls). Kept only when every value is a valid die.
+                    JsonNode maximized = part.path("maximized");
+                    if (maximized.isArray() && !maximized.isEmpty() && maximized.size() <= 100
+                            && java.util.stream.StreamSupport.stream(maximized.spliterator(), false)
+                                .allMatch(sides -> sides.isInt() && sides.asInt() >= 2 && sides.asInt() <= 1000))
+                        node.set("maximized", maximized.deepCopy());
+                    break;
+                }
+        }
+    }
+
+    /**
+     * Task TX3b: the doubling marker of a client roll contribution ({@code doublingOption: {label, options}}): the browser sets it on every
+     * contribution of a damage roll an option with the explicit doubling flag ({@code outgoingDamage multiplier: 2}) doubled, with
+     * the doubling entry's label (the rule's {@code texts.doubled}) and the applied labels of the doubling options. Null when the
+     * contribution has none; an invalid one is refused. (Before TX3b the host recognized three doubling features by their labels.)
+     */
+    private static JsonNode doublingMarker(JsonNode part) {
+        JsonNode marker = part.path("doublingOption");
+        if (marker.isMissingNode() || marker.isNull()) return null;
+        String label = marker.path("label").asText("").strip();
+        if (!marker.isObject() || !marker.path("label").isTextual() || label.isEmpty() || label.length() > 120
+                || !marker.path("options").isArray() || marker.path("options").size() > 64
+                || !java.util.stream.StreamSupport.stream(marker.path("options").spliterator(), false).allMatch(JsonNode::isTextual))
+            throw new IllegalArgumentException("Invalid roll contribution");
+        return marker;
+    }
+
+    /**
+     * Task TX3b: the breakdown index of the contribution a damage rule's extra dice go to: the first contribution carrying the
+     * marker {@code field} (a combo option's {@code combo} label, a matching-dice option's {@code matchingDice: true}), whatever its
+     * value (the option may add a modifier too). Before TX3b the host found it by its label (Combo Strike, Sacred Resonance).
+     */
+    private static int anchorIndex(JsonNode msg, List<DiceRoller.Detail> breakdown, String field) {
+        JsonNode parts = msg.path("contributions");
+        for (int i = 0; i < parts.size() && i < breakdown.size(); i++) {
+            JsonNode marker = parts.get(i).path(field);
+            if (marker.isMissingNode() || marker.isNull() || marker.isBoolean() && !marker.asBoolean()) continue;
+            return i;
+        }
+        throw new IllegalArgumentException("combo".equals(field) ? "Invalid Combo Die." : "Invalid roll contribution");
     }
 
     private ResolvedDice resolveDice(JsonNode msg) {
-        boolean doubled = msg.path("expression").asText().matches("^\\(.*\\)\\*2$")
-                && msg.path("contributions").isArray()
-                && java.util.stream.StreamSupport.stream(msg.path("contributions").spliterator(), false)
-                .anyMatch(part -> java.util.stream.StreamSupport.stream(part.path("notes").spliterator(), false)
-                        .anyMatch(note -> isDoublingLabel(note.path("label").asText())));
-        if (doubled) {
-            String label = java.util.stream.StreamSupport.stream(msg.path("contributions").spliterator(), false)
-                    .flatMap(part -> java.util.stream.StreamSupport.stream(part.path("notes").spliterator(), false))
-                    .map(note -> note.path("label").asText()).filter(OnlineSessionServer::isDoublingLabel)
-                    .findFirst().orElseThrow();
-            label = label.startsWith("Invoke Torment") ? "Invoke Torment"
-                    : label.contains("First Strike") ? "First Strike" : "Smite";
+        JsonNode marker = null;
+        if (msg.path("expression").asText().matches("^\\(.*\\)\\*2$") && msg.path("contributions").isArray())
+            for (JsonNode part : msg.path("contributions")) {
+                JsonNode found = doublingMarker(part);
+                if (found != null && marker == null) marker = found;
+            }
+        if (marker != null) {
+            String label = marker.path("label").asText().strip();
+            java.util.Set<String> options = new java.util.HashSet<>();
+            for (JsonNode part : msg.path("contributions"))
+                if (part.path("doublingOption").path("options") instanceof ArrayNode list) list.forEach(option -> options.add(option.asText()));
+            java.util.function.Predicate<JsonNode> isDoublingLabel = node -> options.contains(node.path("label").asText());
             JsonNode doublingSource = null;
             for (JsonNode part : msg.path("contributions"))
-                if (isDoublingLabel(part.path("label").asText()) && part.hasNonNull("rollSource"))
+                if (isDoublingLabel.test(part) && part.hasNonNull("rollSource"))
                     doublingSource = rollSource(part);
             ObjectNode base = msg.deepCopy();
             base.put("expression", msg.path("expression").asText().replaceFirst("^\\((.*)\\)\\*2$", "$1"));
@@ -7154,14 +6823,15 @@ public final class OnlineSessionServer {
                 if (!expression.matches("^\\(.*\\)\\*2$"))
                     throw new IllegalArgumentException(label + " must double every damage contribution.");
                 String single = expression.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-                if ("0".equals(single) && isDoublingLabel(part.path("label").asText())) {
+                if ("0".equals(single) && isDoublingLabel.test(part)) {
                     contributions.remove(i);
                     continue;
                 }
                 ((ObjectNode) part).put("expression", single);
+                ((ObjectNode) part).remove("doublingOption");
                 if (part.path("notes") instanceof ArrayNode notes)
                     for (int j = notes.size() - 1; j >= 0; j--)
-                        if (isDoublingLabel(notes.get(j).path("label").asText())) notes.remove(j);
+                        if (isDoublingLabel.test(notes.get(j))) notes.remove(j);
             }
             ResolvedDice resolved = resolveDice(base);
             List<DiceRoller.Detail> details = resolved.breakdown() == null
@@ -7170,12 +6840,13 @@ public final class OnlineSessionServer {
             details.add(new DiceRoller.Detail(label, String.valueOf(resolved.result().total()), List.of(), resolved.result().total(), doublingSource));
             List<ArrayNode> notes = new ArrayList<>(resolved.notes());
             while (notes.size() < details.size()) notes.add(MAPPER.createArrayNode());
-            notes.getLast().addObject().put("label", label).put("impact", "Doubled the entire damage total, including all bonuses.");
+            notes.getLast().addObject().put("label", label).put("impact", TextCatalog.sharedText("damage.note.doubledTotal"));
             return new ResolvedDice(new DiceRoller.Result("(" + resolved.result().expression() + ")*2", resolved.result().rolls(),
-                    Math.multiplyExact(resolved.result().total(), 2)), details, notes);
+                    Math.multiplyExact(resolved.result().total(), 2)), details, notes, details.size() - 1, resolved.comboEntry());
         }
         DiceRoller.Result result = DiceRoller.roll(msg.path("expression").asText(""), config.maxDice(), diceRandom);
         List<DiceRoller.Detail> breakdown = null;
+        DiceRoller.Detail comboMarker = null;
         List<ArrayNode> breakdownNotes = new ArrayList<>();
             if (msg.has("damageRules")) {
                 if (!msg.path("damageRules").isObject() || !List.of(msg.path("source").asText("").split(",")).contains("damage")
@@ -7234,15 +6905,19 @@ public final class OnlineSessionServer {
                     breakdown.set(i, new DiceRoller.Detail(detail.label(), detail.expression(), detail.rolls(),
                             detail.total(), rollSource(sources.get(i))));
                 }
-                if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", "Exacting").put("impact", "Damage dice showing 1 count as maximum; Combo Dice remain unmodified.");
-                if (msg.path("damageRules").has("rerollBelow") && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", "Deadly Raptor")
-                            .put("impact", "Rerolled damage dice below Proficiency (" + msg.path("damageRules").path("rerollBelow").asInt() + ") once.");
+                // Task TX3c: the notes are labelled by the sources the browser names (the damage rules step's label, the reroll
+                // option's name); a request without a label gets no note.
+                String maximumOnesLabel = noteLabel(msg.path("damageRules").path("maximumOnesLabel"));
+                if (msg.path("damageRules").path("maximumOnes").asBoolean() && !breakdownNotes.isEmpty() && maximumOnesLabel != null)
+                    breakdownNotes.getFirst().addObject().put("label", maximumOnesLabel).put("impact", TextCatalog.sharedText("damage.note.maximumOnes"));
+                String rerollBelowLabel = noteLabel(msg.path("damageRules").path("rerollBelowLabel"));
+                if (msg.path("damageRules").has("rerollBelow") && !breakdownNotes.isEmpty() && rerollBelowLabel != null)
+                    breakdownNotes.getFirst().addObject().put("label", rerollBelowLabel).put("impact", TextCatalog.sharedText("damage.note.rerollBelow",
+                            Map.of("amount", msg.path("damageRules").path("rerollBelow").asInt())));
                 JsonNode onesRule = msg.path("damageRules").path("weaponRules");
                 if (onesRule.has("onesAs") && !breakdownNotes.isEmpty())
-                    breakdownNotes.getFirst().addObject().put("label", onesRule.path("label").asText("Weapon feature").isBlank() ? "Weapon feature" : onesRule.path("label").asText())
-                            .put("impact", "Damage dice showing 1 deal " + onesRule.path("onesAs").asInt() + " instead.");
+                    breakdownNotes.getFirst().addObject().put("label", onesRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : onesRule.path("label").asText())
+                            .put("impact", TextCatalog.sharedText("damage.note.onesAs", Map.of("amount", onesRule.path("onesAs").asInt())));
             }
             String matchingExpression = result.expression();
             JsonNode onesBonusRule = msg.path("damageRules").path("weaponRules");
@@ -7253,7 +6928,8 @@ public final class OnlineSessionServer {
                 List<int[]> extraDice = DiceRoller.explode(result, repeat, config.maxDice(), diceRandom);
                 if (!extraDice.isEmpty()) {
                     int extra = extraDice.stream().mapToInt(die -> die[1]).sum();
-                    String label = explodeRule.path("label").asText("").isBlank() ? (repeat ? "Recursive" : "Brutal") : explodeRule.path("label").asText();
+                    // Task TX3c: the weapon rule's label the browser sends; an old request without one gets the generic name, not an entry's.
+                    String label = explodeRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : explodeRule.path("label").asText();
                     if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
                     StringBuilder expression = new StringBuilder();
                     for (int i = 0; i < extraDice.size(); ) {
@@ -7262,11 +6938,11 @@ public final class OnlineSessionServer {
                         expression.append(expression.isEmpty() ? "" : "+").append(run).append("d").append(sides);
                     }
                     List<Integer> faces = extraDice.stream().map(die -> die[1]).toList();
-                    breakdown.add(new DiceRoller.Detail(label + ": extra dice", expression.toString(), faces, extra,
+                    breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), expression.toString(), faces, extra,
                             explodeRule.hasNonNull("rollSource") ? rollSource(explodeRule) : breakdown.getFirst().rollSource()));
                     while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
                     breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)
-                            .put("impact", repeat ? "Each maximum damage die rolled another die, repeatedly." : "Each maximum damage die rolled one additional die.");
+                            .put("impact", TextCatalog.sharedText(repeat ? "damage.note.explodeRepeat" : "damage.note.explodeOnce"));
                     List<Integer> all = new ArrayList<>(result.rolls());
                     all.addAll(faces);
                     result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
@@ -7275,41 +6951,41 @@ public final class OnlineSessionServer {
             if (onesBonusDice > 0) {
                 int sides = onesBonusRule.path("onesBonus").asInt();
                 if (result.rolls().size() + onesBonusDice > config.maxDice())
-                    throw new IllegalArgumentException("Extra damage dice exceed the host's dice limit.");
+                    throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
                 List<Integer> faces = new ArrayList<>();
                 for (int i = 0; i < onesBonusDice; i++) faces.add(diceRandom.nextInt(sides) + 1);
                 int extra = faces.stream().mapToInt(Integer::intValue).sum();
-                String label = onesBonusRule.path("label").asText("").isBlank() ? "Weapon feature" : onesBonusRule.path("label").asText();
+                String label = onesBonusRule.path("label").asText("").isBlank() ? TextCatalog.sharedText("damage.note.weaponFeature") : onesBonusRule.path("label").asText();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                breakdown.add(new DiceRoller.Detail(label + ": extra dice", onesBonusDice + "d" + sides, faces, extra,
+                breakdown.add(new DiceRoller.Detail(TextCatalog.sharedText("roll.breakdown.extraDice", Map.of("label", label)), onesBonusDice + "d" + sides, faces, extra,
                         onesBonusRule.hasNonNull("rollSource") ? rollSource(onesBonusRule) : breakdown.getFirst().rollSource()));
                 while (breakdownNotes.size() < breakdown.size()) breakdownNotes.add(MAPPER.createArrayNode());
                 breakdownNotes.get(breakdown.size() - 1).addObject().put("label", label)
-                        .put("impact", "Each damage die showing 1 added a d" + sides + ".");
+                        .put("impact", TextCatalog.sharedText("damage.note.onesBonus", Map.of("sides", sides)));
                 List<Integer> all = new ArrayList<>(result.rolls());
                 all.addAll(faces);
                 result = new DiceRoller.Result(result.expression() + "+" + extra, all, result.total() + extra);
             }
+            // Task TX3b: the matching-dice option's own contribution, found before the Combo Dice move entries.
+            DiceRoller.Detail matchingAnchor = msg.path("damageRules").path("matchingDice").asBoolean() && breakdown != null
+                    ? breakdown.get(anchorIndex(msg, breakdown, "matchingDice")) : null;
             if (msg.path("damageRules").has("comboDie")) {
                 JsonNode die = msg.path("damageRules").path("comboDie");
                 if (!die.isInt()) throw new IllegalArgumentException("Invalid Combo Die.");
                 List<Integer> combo = DiceRoller.combo(die.asInt(), config.maxDice() - result.rolls().size(), diceRandom);
                 int extra = combo.stream().mapToInt(Integer::intValue).sum();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
-                int comboIndex = -1;
-                for (int i = 0; i < breakdown.size(); i++) {
-                    DiceRoller.Detail detail = breakdown.get(i);
-                    if (detail.total() == 0 && detail.rolls().isEmpty()
-                            && (detail.label().contains("Combo Strike"))) {
-                        comboIndex = i;
-                        break;
-                    }
-                }
-                DiceRoller.Detail comboDetail = new DiceRoller.Detail("Combo Strike rolls",
-                        combo.size() + "d" + die.asInt(), combo, extra,
-                        comboIndex < 0 ? null : breakdown.get(comboIndex).rollSource());
+                // Task TX3b: the combo option's own contribution (its `combo` label, the rule's texts.combo) is where the Combo Dice go.
+                int comboIndex = anchorIndex(msg, breakdown, "combo");
+                String comboLabel = msg.path("contributions").path(comboIndex).path("combo").asText("").strip();
+                if (comboLabel.isEmpty() || comboLabel.length() > 120) throw new IllegalArgumentException("Invalid Combo Die.");
+                DiceRoller.Detail comboDetail = new DiceRoller.Detail(comboLabel,
+                        combo.size() + "d" + die.asInt(), combo, extra, breakdown.get(comboIndex).rollSource());
+                comboMarker = comboDetail;
                 ArrayNode comboNotes = MAPPER.createArrayNode();
-                if (comboIndex >= 0) {
+                // A plain zero contribution becomes the Combo Dice entry; one with its own value stays beside it.
+                DiceRoller.Detail anchor = breakdown.get(comboIndex);
+                if (anchor.total() == 0 && anchor.rolls().isEmpty() && "0".equals(anchor.expression().strip())) {
                     breakdown.remove(comboIndex);
                     if (comboIndex < breakdownNotes.size()) comboNotes = breakdownNotes.remove(comboIndex);
                 }
@@ -7326,25 +7002,20 @@ public final class OnlineSessionServer {
                 int extra = bonuses.stream().mapToInt(Integer::intValue).sum();
                 if (breakdown == null) breakdown = new ArrayList<>(List.of(
                         new DiceRoller.Detail("Damage", result.expression(), result.rolls(), result.total())));
+                // Task TX3b: the matching-dice option's own contribution (`matchingDice: true`) shows the bonus, under its label.
+                if (matchingAnchor == null) throw new IllegalArgumentException("Invalid roll contribution");
                 int resonanceIndex = -1;
-                for (int i = 0; i < breakdown.size(); i++) {
-                    DiceRoller.Detail detail = breakdown.get(i);
-                    if (detail.rolls().isEmpty() && detail.total() == 0
-                            && ("Sacred Resonance".equals(detail.label()) || detail.label().endsWith(" - Sacred Resonance"))) {
-                        resonanceIndex = i;
-                        break;
-                    }
-                }
-                if (resonanceIndex >= 0) {
-                    DiceRoller.Detail detail = breakdown.get(resonanceIndex);
-                    breakdown.set(resonanceIndex, new DiceRoller.Detail(detail.label(), String.valueOf(extra), List.of(), extra, detail.rollSource()));
-                } else {
-                    resonanceIndex = breakdown.size();
-                    breakdown.add(new DiceRoller.Detail("Sacred Resonance", String.valueOf(extra), List.of(), extra));
-                }
+                for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == matchingAnchor) resonanceIndex = i;
+                if (resonanceIndex < 0) throw new IllegalArgumentException("Invalid roll contribution");
+                DiceRoller.Detail detail = breakdown.get(resonanceIndex);
+                // A plain zero contribution shows the bonus; one with its own value adds it.
+                boolean plain = detail.total() == 0 && detail.rolls().isEmpty() && "0".equals(detail.expression().strip());
+                breakdown.set(resonanceIndex, plain ? new DiceRoller.Detail(detail.label(), String.valueOf(extra), List.of(), extra, detail.rollSource())
+                        : new DiceRoller.Detail(detail.label(), detail.expression() + "+" + extra, detail.rolls(),
+                                Math.addExact(detail.total(), extra), detail.rollSource()));
                 while (breakdownNotes.size() <= resonanceIndex) breakdownNotes.add(MAPPER.createArrayNode());
-                breakdownNotes.get(resonanceIndex).addObject().put("label", "Matched")
-                        .put("impact", "Matching damage dice add " + extra + " additional damage.");
+                breakdownNotes.get(resonanceIndex).addObject().put("label", TextCatalog.sharedText("damage.note.matchedLabel"))
+                        .put("impact", TextCatalog.sharedText("damage.note.matched", Map.of("amount", extra)));
                 result = new DiceRoller.Result(result.expression(), result.rolls(), result.total() + extra);
             }
         if (breakdown != null) {
@@ -7364,7 +7035,18 @@ public final class OnlineSessionServer {
                 breakdownNotes.remove(i);
             }
         }
-        return new ResolvedDice(result, breakdown, breakdownNotes);
+        int comboEntry = -1;
+        if (breakdown != null && comboMarker != null)
+            for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == comboMarker) comboEntry = i;
+        return new ResolvedDice(result, breakdown, breakdownNotes, comboEntry);
+    }
+
+    /** Task TX3c: a breakdown note label a damage request names (as a roll source note's label: 1 to 120 characters), or null. */
+    private static String noteLabel(JsonNode value) {
+        if (value.isMissingNode() || value.isNull()) return null;
+        String label = value.isTextual() ? value.asText().strip() : "";
+        if (label.isEmpty() || label.length() > 120) throw new IllegalArgumentException("Invalid roll source note");
+        return label;
     }
 
     private void completeRoll(Client client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {
@@ -7389,6 +7071,17 @@ public final class OnlineSessionServer {
                 out.put("difficulty", msg.path("difficulty").asInt());
             }
         }
+        try {
+            // The roller's sheet-derived roll identity, which other characters' after-roll triggers read (automation v2, G2b).
+            Campaign.Actor roller = campaign == null ? null : campaign.actor(out.path("actorId").asText(""));
+            String stored = roller == null || !client.playerId.equals(roller.getOwnerId()) ? null
+                    : store.loadSheet(campaign.getId(), roller.getId());
+            if (stored != null) out.set("rollIdentity", RollIdentity.derive(hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign), campaign.getFear()));
+        } catch (IOException | IllegalArgumentException e) {
+            // An unreadable catalog file fails hydration with IllegalArgumentException (task R2); the roll is not posted.
+            sendTo(client.ctx, error("Could not read the character sheet for this roll: " + e.getMessage()));
+            return;
+        }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
         try {
             boolean persisted = applyAutomaticFeatureTriggers(client, out);
@@ -7400,245 +7093,76 @@ public final class OnlineSessionServer {
         }
     }
 
+    /**
+     * The host's part of a posted roll (task M3: v2 only): the v2 effect lifecycle's events of the roll (task G3a), a reloading
+     * weapon's check, and the spend of a v2 Invisibility token is left to the roll's batch. The v1 parts (DM effect uses, chat
+     * benefits and host-paid action rolls of card actions, automatic rest uses, automatic feature triggers, {@code expendOn},
+     * Spellcast success steps and v1 effect ends) are gone; a roll that names a source still in v1 form fails visibly
+     * ({@link #requireCurrentTags}).
+     */
     private synchronized boolean applyAutomaticFeatureTriggers(Client client, ObjectNode roll) throws IOException {
         Campaign.Actor actor = campaign.actor(roll.path("actorId").asText());
-        boolean linkedTokens = roll.path("source").asText().contains("option:effect:");
-        if (actor == null || !client.playerId.equals(actor.getOwnerId())) {
-            if (linkedTokens) throw new IllegalArgumentException("Only the recipient's owner can spend Invisibility tokens.");
-            return false;
-        }
+        if (actor == null || !client.playerId.equals(actor.getOwnerId())) return false;
         ObjectNode sheet = storedSheet(actor.getId());
-        boolean changed = false;
-        Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
-        changedSheets.put(actor.getId(), sheet);
         List<String> tags = List.of(roll.path("source").asText("").split(","));
-        boolean duality = "duality".equals(roll.path("kind").asText());
-        Set<String> rollExpirations = DmCustomEffects.matchingRolls(sheet, tags, duality);
-        if (!rollExpirations.isEmpty()) {
-            DmCustomEffects.consume(sheet, rollExpirations);
-            changed = true;
-        }
-        if (!duality) {
-            if (!changed) return false;
-            commitFeatureSheets(changedSheets, roll, true);
-            sendFeatureState(actor, sheet);
-            return true;
-        }
-        if (linkedTokens) {
-            Map<String, ObjectNode> party = new java.util.LinkedHashMap<>();
-            Map<String, ObjectNode> before = new java.util.LinkedHashMap<>();
-            for (Campaign.Actor candidate : campaign.getActors()) {
-                if (candidate.isDisabled()) continue;
-                if (!candidate.getId().equals(actor.getId()) && store.loadSheet(campaign.getId(), candidate.getId()) == null) continue;
-                ObjectNode other = candidate.getId().equals(actor.getId()) ? sheet : storedSheet(candidate.getId());
-                party.put(candidate.getId(), other);
-                before.put(candidate.getId(), other.deepCopy());
-            }
-            changed = InvisibilityEffects.spendSelected(party, actor.getId(), roll) || changed;
-            party.forEach((id, other) -> {
-                if (!other.equals(before.get(id))) changedSheets.put(id, other);
-            });
-        }
-        for (String tag : tags) {
-            if (!tag.startsWith("featureAction:card:")) continue;
-            String key = tag.substring("featureAction:".length(), tag.lastIndexOf(':'));
-            JsonNode source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-            for (JsonNode action : automation.path("actions")) {
-                if (!action.path("actionRoll").isObject() || !action.path("chatBenefits").isArray()
-                        || !tag.equals("featureAction:" + key + ":" + action.path("id").asText())) continue;
-                boolean active = key.startsWith("card:Copycat/");
-                for (JsonNode card : sheet.path("loadout"))
-                    if (key.equals("card:" + card.path("name").asText())) active = true;
-                if (!active) throw new IllegalArgumentException("This spell must be in your active loadout.");
-                if (action.path("hostRollAction").asBoolean()) {
-                    if (!tags.contains("spellcast") || tags.contains("reaction"))
-                        throw new IllegalArgumentException("This action requires a Spellcast action roll.");
-                    applyFeatureCost(sheet, action.path("cost"));
-                    useFeatureLimit(sheet, key, automation.path("uses"));
-                }
-                attachActionBenefits(roll, actor, sheet, action, actionBenefits(sheet, key, action));
-                changed = true;
-            }
-        }
-        if (tags.contains("spellcast")) {
-            for (String tag : tags) {
-                if (!tag.startsWith("card:Copycat/")) continue;
-                JsonNode copiedSource = featureSource(sheet, tag);
-                JsonNode automation = copiedSource.path("automation");
-                if (!automation.path("automaticRestUse").asBoolean()) continue;
-                JsonNode difficulty = automation.path("spellcastDifficulty");
-                if (!difficulty.isInt() || !automation.path("uses").isObject())
-                    throw new IllegalArgumentException("Invalid copied spell difficulty or rest limit.");
-                roll.put("difficulty", difficulty.asInt());
-                int hope = roll.path("rolls").path(0).asInt();
-                int fear = roll.path("rolls").path(1).asInt();
-                if (!automation.path("automaticRestUseOnAttempt").asBoolean()
-                        && hope != fear && roll.path("total").asDouble() < difficulty.asDouble()) continue;
-                useFeatureLimit(sheet, tag, automation.path("uses"));
-                roll.withArray("featureUses").add(actor.getId() + ":" + tag + ":automaticRestUse");
-                changed = true;
-            }
-            for (String tag : tags) {
-                if (!tag.startsWith("card:")) continue;
-                String bookName = tag.substring("card:".length());
-                boolean present = false;
-                for (String location : List.of("loadout", "vault"))
-                    for (JsonNode card : sheet.path(location))
-                        if (bookName.equals(card.path("name").asText())) present = true;
-                if (present) continue;
-                JsonNode catalogCard = catalogDomainCard(bookName);
-                if (catalogCard == null) continue;
-                if (catalogCard.path("automation").path("automaticRestUse").asBoolean())
-                    throw new IllegalArgumentException("This spell must be in your active loadout.");
-                for (JsonNode spell : catalogCard.path("spells"))
-                    if (tags.contains("card:" + spell.path("name").asText())
-                            && spell.path("automation").path("automaticRestUse").asBoolean())
-                        throw new IllegalArgumentException("This spell must be in your active loadout.");
-            }
-            for (String location : List.of("loadout", "vault")) for (JsonNode card : sheet.path(location)) {
-                String bookName = card.path("name").asText();
-                if (!tags.contains("card:" + bookName)) continue;
-                JsonNode catalogCard = catalogDomainCard(bookName);
-                JsonNode spells = catalogCard == null ? card.path("spells") : catalogCard.path("spells");
-                List<JsonNode> trackedSources = new ArrayList<>();
-                trackedSources.add(catalogCard == null ? card : catalogCard);
-                spells.forEach(trackedSources::add);
-                for (JsonNode spell : trackedSources) {
-                    String spellName = spell.path("name").asText();
-                    if (!tags.contains("card:" + spellName)) continue;
-                    JsonNode automation = spell.path("automation");
-                    if (!automation.path("automaticRestUse").asBoolean()) continue;
-                    if (!"loadout".equals(location))
-                        throw new IllegalArgumentException("This spell must be in your active loadout.");
-                    JsonNode difficulty = automation.path("spellcastDifficulty");
-                    if (!difficulty.isInt() || !automation.path("uses").isObject())
-                        throw new IllegalArgumentException("Invalid spell difficulty or rest limit.");
-                    roll.put("difficulty", difficulty.asInt());
-                    int hope = roll.path("rolls").path(0).asInt();
-                    int fear = roll.path("rolls").path(1).asInt();
-                    if (!automation.path("automaticRestUseOnAttempt").asBoolean()
-                            && hope != fear && roll.path("total").asDouble() < difficulty.asDouble()) continue;
-                    String key = "card:" + bookName + (spellName.equals(bookName) ? "" : "/" + spellName);
-                    useFeatureLimit(sheet, key, automation.path("uses"));
-                    roll.withArray("featureUses").add(actor.getId() + ":" + key + ":automaticRestUse");
-                    changed = true;
-                }
-            }
-        }
-        for (String key : roll.path("source").asText("").split(",")) {
-            if (!key.startsWith("feat:")) continue;
-            JsonNode source;
-            boolean available = false;
-            for (String field : List.of("features", "heritage"))
-                for (JsonNode feature : sheet.path(field))
-                    if (key.equals("feat:" + feature.path("name").asText())) available = true;
-            for (JsonNode effect : sheet.path("effects"))
-                for (JsonNode feature : effect.path("features"))
-                    if (key.equals("feat:" + feature.path("name").asText())) available = true;
-            if (!available) continue;
-            source = featureSource(sheet, key);
-            JsonNode automation = catalogAutomation(key, source.path("name").asText(), source.path("automation"));
-            for (JsonNode trigger : automation.path("rollTriggers")) {
-                if (!trigger.path("automatic").asBoolean() || !key.equals(trigger.path("on").asText())
-                        || !"success".equals(trigger.path("when").asText())
-                        || !"self".equals(trigger.path("audience").asText("self"))
-                        || trigger.has("cost") || trigger.has("uses") || !trigger.path("steps").isArray()) continue;
-                boolean effectOnly = !trigger.path("steps").isEmpty();
-                for (JsonNode step : trigger.path("steps"))
-                    if (!"effect".equals(step.path("op").asText()) || !step.path("effect").isObject()) effectOnly = false;
-                if (!effectOnly) continue;
-                JsonNode difficulty = trigger.has("difficulty") ? trigger.path("difficulty") : roll.path("difficulty");
-                if (!difficulty.isNumber()) throw new IllegalArgumentException("Automatic feature success requires a numeric difficulty.");
-                int hope = roll.path("rolls").path(0).asInt();
-                int fear = roll.path("rolls").path(1).asInt();
-                if (hope != fear && roll.path("total").asDouble() < difficulty.asDouble()) continue;
-                validateTrigger(actor, key, trigger, roll);
-                applyFeatureSteps(sheet, trigger.path("steps"), source.path("name").asText(), actor, key, new ArrayList<>());
-                roll.withArray("featureUses").add(actor.getId() + ":" + key + ":" + trigger.path("id").asText());
-                changed = true;
-            }
-        }
-        changed |= applyExpendingOptions(sheet, roll, tags);
-        changed |= applyReloading(sheet, roll);
-        changed |= applyDomainSuccess(sheet, actor, roll);
-        List<String> formReports = ArcanaSageRules.finishForms(sheet, roll);
-        if (!formReports.isEmpty()) {
+        requireCurrentTags(sheet, tags);
+        boolean changed = false;
+        if ("duality".equals(roll.path("kind").asText())) changed = applyReloading(sheet, roll);
+        // Task G3a: the v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll (on a damage or plain
+        // roll, damage.dealt ends an effect once the damage roll was sent). The roll is not in chat yet; nothing waits on a host
+        // round trip.
+        HostEffectLifecycle.Outcome lifecycle = HostEffectLifecycle.afterRoll(sheet, actor.getId(), roll, campaign);
+        changed |= lifecycle.changed();
+        if (!lifecycle.lines().isEmpty()) {
             roll.putObject("featureRoll").put("name", "Card automation").put("result", roll.path("total").asInt())
-                    .put("consequence", String.join(" ", formReports));
+                    .put("consequence", String.join(" ", lifecycle.lines()));
             changed = true;
         }
         if (!changed) return false;
+        Map<String, ObjectNode> changedSheets = new java.util.LinkedHashMap<>();
+        changedSheets.put(actor.getId(), sheet);
         commitFeatureSheets(changedSheets, roll, true);
-        for (var entry : changedSheets.entrySet()) sendFeatureState(campaign.actor(entry.getKey()), entry.getValue());
+        sendFeatureState(actor, sheet);
         return true;
     }
 
     /**
-     * The weapon as used by a roll: its {@code weaponProfile:} alternate statistics and an attack-linked
-     * {@code damageDie:} size, accepted only when the weapon's catalog automation declares them.
+     * Task M3: refuses a roll whose tags name a source of the roller that is still in v1 form (a feature, card or spell key, a
+     * card action's {@code featureAction:} tag, or a v1 effect's {@code option:effect:} tag), with that source's problem. The host
+     * no longer runs any of their v1 roll automation, so the roll is not posted as if it had none.
      */
-    private JsonNode profiledWeapon(JsonNode weapon, List<String> tags) {
-        String name = weapon.path("name").asText();
-        JsonNode automation = catalogAutomation("weapon:" + name, name, weapon.path("automation"));
-        ObjectNode result = null;
+    private void requireCurrentTags(ObjectNode sheet, List<String> tags) {
         for (String tag : tags) {
-            if (tag.startsWith("weaponProfile:")) {
-                for (JsonNode profile : automation.path("alternateProfiles"))
-                    if (tag.substring("weaponProfile:".length()).equals(profile.path("label").asText())) {
-                        if (result == null) result = weapon.deepCopy();
-                        result.put("damage", profile.path("damage").asText(result.path("damage").asText()));
-                        result.put("range", profile.path("range").asText(result.path("range").asText()));
-                    }
-            } else if (tag.matches("damageDie:\\d+")) {
-                String sides = tag.substring("damageDie:".length());
-                boolean declared = false;
-                for (JsonNode option : automation.path("rollOptions"))
-                    if (sides.equals(option.path("damageDie").asText())) declared = true;
-                if (!declared) continue;
-                if (result == null) result = weapon.deepCopy();
-                result.put("damage", result.path("damage").asText().replaceFirst("(?i)(\\d*)d\\d+", "$1d" + sides));
+            String key = tag.startsWith("featureAction:") && tag.lastIndexOf(':') > "featureAction:".length()
+                    ? tag.substring("featureAction:".length(), tag.lastIndexOf(':')) : tag;
+            if (key.startsWith("option:effect:")) {
+                String id = key.substring("option:effect:".length()).split(":", 2)[0];
+                for (JsonNode effect : sheet.path("effects"))
+                    if (id.equals(effect.path("id").asText()) && !effect.has("key") && !SourceAutomation.of(effect.path("automation")).isV2())
+                        throw new IllegalArgumentException(SourceAutomation.legacyProblem(effect.path("name").asText("")));
+                continue;
             }
+            if (!key.startsWith("feat:") && !key.startsWith("card:")) continue;
+            JsonNode source;
+            try {
+                source = featureSource(sheet, key);
+            } catch (IllegalArgumentException missing) {
+                continue; // a card or feature the roller does not hold (a catalog spell named by its book)
+            }
+            String name = source.path("name").asText("");
+            sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
         }
-        return result == null ? weapon : result;
     }
 
-    /** Reloading weapons: roll the check die after every new attack; on a failure the weapon becomes Unloaded. */
     /**
-     * Item roll options with {@code expendOn}: when the option's own die shows that face, the option's
-     * {@code requiresResource} pool is emptied and the roll card reports it (Superior Alconite Crystal).
+     * v1 expendOn's check: a die of the option's own breakdown entry (by its contribution label) shows the face. The v2 conversion
+     * (task G2e) is compared with this check on shared cases (expend-parity.json).
      */
-    private boolean applyExpendingOptions(ObjectNode sheet, ObjectNode roll, List<String> tags) {
-        boolean changed = false;
-        for (JsonNode item : sheet.path("inventory")) {
-            if (item.path("custom").asBoolean()) continue;
-            String name = item.path("name").asText();
-            String prefix = "option:item:" + name + ":";
-            if (name.isBlank() || tags.stream().noneMatch(tag -> tag.startsWith(prefix))) continue;
-            JsonNode automation = catalogAutomation("item:" + name, name, item.path("automation"));
-            for (JsonNode option : automation.path("rollOptions")) {
-                int face = option.path("expendOn").asInt(0);
-                String resource = option.path("requiresResource").asText("");
-                String id = option.path("id").asText();
-                if (face < 1 || resource.isBlank() || id.isBlank()
-                        || !tags.contains(prefix + id) && !tags.contains(prefix + "roll:" + id + ":" + id)) continue;
-                String label = optionContributionLabel(name, option.path("label").asText(""));
-                boolean expended = false;
-                for (JsonNode detail : roll.path("breakdown"))
-                    if (label.equals(detail.path("label").asText()))
-                        for (JsonNode value : detail.path("rolls")) if (value.asInt() == face) expended = true;
-                if (!expended) continue;
-                sheet.withObject("/resources").put(resource, 0);
-                sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-                String consequence = name + " rolled " + face + ": its energy is expended until it is recharged as a downtime move.";
-                JsonNode existing = roll.path("featureRoll");
-                if (existing.isObject())
-                    ((ObjectNode) existing).put("consequence", existing.path("consequence").asText() + " " + consequence);
-                else roll.putObject("featureRoll").put("name", name).put("result", face).put("consequence", consequence);
-                changed = true;
-            }
-        }
-        return changed;
+    static boolean optionDieShows(JsonNode roll, String label, int face) {
+        for (JsonNode detail : roll.path("breakdown"))
+            if (label.equals(detail.path("label").asText()))
+                for (JsonNode value : detail.path("rolls")) if (value.asInt() == face) return true;
+        return false;
     }
 
     /** Mirrors the browser's roll-option contribution label: source and option names without adjacent duplicates. */
@@ -7650,6 +7174,47 @@ public final class OnlineSessionServer {
         return label.length() > 120 ? label.substring(0, 120) : label;
     }
 
+    /**
+     * HP/Stress capacity from v1 {@code hpSlots}/{@code stressSlots} effect modifiers and, since task K6, the v2 slot grants of
+     * the sheet's sources ({@code grant} of {@code hp}/{@code stress}, as the browser folds them), read through the stat fold.
+     */
+    private void reconcileCapacity(ObjectNode sheet) {
+        dmmt.online.automation.PassiveStatFold fold = weaponFold(sheet);
+        DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
+    }
+
+    /** The sheet's passive fold (v2 passive operations of its runnable sources), for host reads of converted weapon fields. */
+    private dmmt.online.automation.PassiveStatFold weaponFold(JsonNode sheet) {
+        return CharacterSheetRules.lifecycleFold(sheet, campaign.getFear(), CharacterSheetRules.disabledActors(campaign));
+    }
+
+    /**
+     * The Unloaded effect a failed Reloading check puts on the sheet (task M2): a v2 effect instance whose action rule "Reload"
+     * marks a Stress and ends it. {@code unloadedWeapon} is host-written instance data (never authored) that both attack
+     * blockers read by weapon name, as they read {@code manualChanges} or {@code sourceKey}.
+     */
+    static ObjectNode unloadedEffect(String weaponName) {
+        // Task TX3c: the effect's name, text and Reload label are shared texts (every reloading weapon words them alike).
+        Map<String, String> weapon = Map.of("weapon", weaponName);
+        String effectName = TextCatalog.sharedText("effect.unloaded.name", weapon);
+        ObjectNode effect = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        effect.put("id", "reload-" + java.util.UUID.randomUUID()).put("key", effectName).put("name", effectName)
+                .put("kind", "debuff").put("stacking", "replaceKey")
+                .put("text", TextCatalog.sharedText("effect.unloaded.text", weapon));
+        ObjectNode rule = effect.putObject("automation").putArray("rules").addObject();
+        rule.put("id", "action-reload").put("label", TextCatalog.sharedText("effect.unloaded.reload"));
+        rule.putObject("trigger").put("type", "action");
+        ArrayNode steps = rule.putArray("steps");
+        ObjectNode spend = steps.addObject().put("type", "spend");
+        spend.putObject("resource").put("track", "stress");
+        spend.put("amount", 1);
+        steps.addObject().put("type", "removeEffect").put("self", true);
+        effect.put("until", "manual").put("unloadedWeapon", weaponName).put("source", weaponName);
+        // Task TX3a: the Reload button and its report title, as they were shown.
+        dmmt.online.automation.RuleTexts.fillEffect(effect);
+        return effect;
+    }
+
     private boolean applyReloading(ObjectNode sheet, ObjectNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String weaponName = roll.path("weapon").asText("");
@@ -7658,32 +7223,28 @@ public final class OnlineSessionServer {
         for (JsonNode candidate : sheet.path("activeWeapons"))
             if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
         if (weapon == null) return false;
-        JsonNode reloading = catalogAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")).path("reloading");
-        if (!reloading.isObject()) return false;
+        // Task R2: reloading through the P4 accessor (v1 reloading, or the weapon's v2 passive reloading step).
+        HostWeaponRules.Reloading reloading = HostWeaponRules.reloading(
+                sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
+        if (reloading == null) return false;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))
-                throw new IllegalArgumentException(weaponName + " is unloaded. Mark a Stress to reload it before attacking.");
-        DiceRoller.Result check = DiceRoller.roll(reloading.path("dice").asText("1d6"), config.maxDice(), diceRandom);
-        int fail = reloading.path("fail").asInt(1);
-        String die = reloading.path("dice").asText("1d6").replaceFirst("^1d", "d");
-        String effectName = weaponName + ": Unloaded";
+                throw new IllegalArgumentException(TextCatalog.sharedText("blocked.unloaded", Map.of("weapon", weaponName)));
+        DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
+        int fail = reloading.fail();
+        String die = reloading.dice().replaceFirst("^1d", "d");
+        // Task TX3c: the check's lines are shared texts.
+        Map<String, Object> vars = Map.of("dice", die, "result", check.total(), "weapon", weaponName);
         String consequence;
         if (check.total() == fail) {
-            ObjectNode effect = sheet.withArray("effects").addObject();
-            effect.put("id", "reload-" + java.util.UUID.randomUUID()).put("name", effectName).put("kind", "debuff")
-                    .put("until", "manual").put("unloadedWeapon", weaponName).put("sourceKey", "weapon:" + weaponName)
-                    .put("source", weaponName)
-                    .put("text", "You must mark a Stress to reload " + weaponName + " before you can fire it again.");
-            ObjectNode action = effect.putArray("actions").addObject();
-            action.put("id", "reload").put("label", "Reload").put("endEffect", effectName);
-            action.putObject("cost").put("stress", 1);
+            sheet.withArray("effects").add(unloadedEffect(weaponName));
             sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-            consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " is unloaded: mark a Stress to reload it before firing again.";
-        } else consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " stays loaded.";
+            consequence = TextCatalog.sharedText("roll.reloading.unloaded", vars);
+        } else consequence = TextCatalog.sharedText("roll.reloading.loaded", vars);
         JsonNode existing = roll.path("featureRoll");
         if (existing.isObject())
             ((ObjectNode) existing).put("consequence", existing.path("consequence").asText() + " " + consequence);
-        else roll.putObject("featureRoll").put("name", "Reloading").put("result", check.total()).put("consequence", consequence);
+        else roll.putObject("featureRoll").put("name", TextCatalog.sharedText("roll.reloading.name")).put("result", check.total()).put("consequence", consequence);
         return true;
     }
 
@@ -7695,15 +7256,13 @@ public final class OnlineSessionServer {
     }
 
     private JsonNode catalogDomainCard(String name) throws IOException {
-        java.nio.file.Path directory = host.compendiumDirectory();
-        if (directory == null) return null;
-        java.nio.file.Path file = directory.resolve("domain-cards.json");
-        if (!java.nio.file.Files.isRegularFile(file)) return null;
+        if (host.compendiumDirectory() == null) return null;
         return catalogs().card(name);
     }
 
     private ObjectNode rollSource(JsonNode msg) {
-        if (!msg.has("rollSource")) return null;
+        // The host's own roll breakdown writes an absent source as null, which a repeat of that roll sends back.
+        if (!msg.hasNonNull("rollSource")) return null;
         JsonNode source = msg.path("rollSource");
         if (!source.isObject()) throw new IllegalArgumentException("Invalid roll source description");
         ObjectNode out = MAPPER.createObjectNode();
@@ -7754,8 +7313,186 @@ public final class OnlineSessionServer {
             }
         }
         if (toId == null || toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) {
-            host.dmMessage(message);
+            toDm(message);
         }
+    }
+
+    // ---- DM chat page (task DC2, docs/dm-chat/protocol.md) ----
+
+    /**
+     * Everything the DM's chat receives: the native panel through {@link Host#dmMessage} and the DM chat pages, which get the
+     * same events unmasked ({@code secretReal} kept). A {@code chatUpdate} of a player-to-player whisper is not sent to the pages.
+     */
+    private void toDm(JsonNode message) {
+        host.dmMessage(message);
+        if (dmChatClients.isEmpty()) return;
+        if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
+        sendToDmChat(message.toString());
+    }
+
+    private static boolean dmMaySee(JsonNode entry) {
+        String to = entry.path("toId").asText("");
+        return to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText());
+    }
+
+    private void sendToDmChat(String json) {
+        for (DmChatClient chat : dmChatClients.values()) sendTo(chat.ctx(), json);
+    }
+
+    private void onDmChatConnect(io.javalin.websocket.WsConnectContext ctx) {
+        String address = ctx.session.getRemoteAddress() instanceof java.net.InetSocketAddress remote
+                ? remote.getAddress().getHostAddress() : "";
+        String token = ctx.queryParam("dm-chat");
+        Campaign c = campaign;
+        if (c == null || !dmChatAuthorized(address, token)) {
+            ctx.closeSession(1008, "DM chat access denied");
+            return;
+        }
+        ctx.session.setIdleTimeout(java.time.Duration.ofMinutes(10));
+        dmChatClients.put(ctx.sessionId(), new DmChatClient(ctx, token));
+        ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
+        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", sessionId).put("sessionName", config.sessionName());
+        hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
+        hello.put("historyLimit", DM_CHAT_HISTORY);
+        sendTo(ctx, hello.toString());
+        ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
+        roster.set("players", MAPPER.valueToTree(roster()));
+        sendTo(ctx, roster.toString());
+        sendTo(ctx, dmChatHistoryJson());
+    }
+
+    /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
+    private String dmChatHistoryJson() {
+        ObjectNode out = MAPPER.createObjectNode().put("type", "dmHistory");
+        ArrayNode messages = out.putArray("messages");
+        for (JsonNode entry : dmHistory(DM_CHAT_HISTORY)) {
+            registerChatArtwork(entry);
+            messages.add(entry);
+        }
+        return out.toString();
+    }
+
+    private void onDmChatMessage(DmChatClient chat, String text) throws IOException {
+        String current = dmChatToken;
+        if (current == null || !java.security.MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
+                chat.token().getBytes(StandardCharsets.UTF_8))) {
+            dmChatClients.remove(chat.ctx().sessionId());
+            closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
+            return;
+        }
+        if (text.length() > config.maxMessageBytes()) {
+            sendTo(chat.ctx(), error("Message too large"));
+            return;
+        }
+        JsonNode msg = MAPPER.readTree(text);
+        String type = msg.path("type").asText("");
+        switch (type) {
+            case "clockSync" -> {
+                ObjectNode out = MAPPER.createObjectNode();
+                out.put("type", "clockSync");
+                out.set("id", msg.path("id"));
+                out.set("clientSent", msg.path("clientSent"));
+                out.put("serverTime", System.currentTimeMillis());
+                sendTo(chat.ctx(), out.toString());
+            }
+            case "pong" -> { }
+            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
+                String failure;
+                try {
+                    failure = dmChatCommand(type, msg);
+                } catch (IllegalArgumentException e) {
+                    failure = e.getMessage();
+                }
+                ObjectNode result = MAPPER.createObjectNode().put("type", "dmResult");
+                JsonNode reqId = msg.get("reqId");
+                if (reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber()))
+                    result.set("reqId", reqId);
+                result.put("command", type).put("ok", failure == null);
+                if (failure != null) result.put("error", failure);
+                sendTo(chat.ctx(), result.toString());
+            }
+            default -> sendTo(chat.ctx(), error("The DM chat page cannot send this message."));
+        }
+    }
+
+    private static final List<String> REACTION_TRAITS = List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge");
+
+    /** Runs a DM chat page command through the same DM methods as the native chat; returns an error message or {@code null}. */
+    private String dmChatCommand(String type, JsonNode msg) {
+        if (campaign == null) return "No online session is running.";
+        return switch (type) {
+            case "dmChat" -> {
+                String text = dmChatText(msg, "text");
+                if (text.isBlank()) yield "Enter a message first.";
+                dmChat(text, dmChatRecipient(msg));
+                yield null;
+            }
+            case "dmEmote" -> dmEmote(dmChatText(msg, "text"), dmChatRecipient(msg));
+            case "dmRoll" -> {
+                String expression = dmChatText(msg, "expression").strip();
+                if (expression.isEmpty()) yield "Enter dice such as 2d6+3 first.";
+                if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
+                yield dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
+            }
+            case "dmReaction" -> {
+                String trait = dmChatText(msg, "trait").strip();
+                String canonical = REACTION_TRAITS.stream().filter(t -> t.equalsIgnoreCase(trait)).findFirst().orElse(null);
+                if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
+                dmReactionPrompt(canonical);
+                yield null;
+            }
+            case "dmGold" -> {
+                JsonNode amount = msg.get("amount");
+                if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToInt() || amount.asInt() <= 0
+                        || amount.asInt() > 999_999_999)
+                    yield "Enter a whole amount of gold, such as /gold 500.";
+                yield dmOfferGold(amount.asInt(), dmChatRecipient(msg));
+            }
+            case "dmDelete" -> {
+                if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
+                        || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
+                    yield "Invalid chat message reference.";
+                yield dmDeleteMessage(msg.path("id").asLong(), msg.path("ts").asLong());
+            }
+            default -> "Unknown DM chat command.";
+        };
+    }
+
+    private static String dmChatText(JsonNode msg, String field) {
+        JsonNode value = msg.get(field);
+        if (value == null || value.isNull()) return "";
+        if (!value.isTextual()) throw new IllegalArgumentException("Invalid " + field + ".");
+        return value.asText();
+    }
+
+    /** {@code null} for Everyone; otherwise a campaign player with an open player connection (DM sheet windows do not count). */
+    private String dmChatRecipient(JsonNode msg) {
+        JsonNode raw = msg.get("toId");
+        if (raw == null || raw.isNull() || raw.isTextual() && raw.asText().isEmpty()) return null;
+        Campaign c = campaign;
+        String to = raw.isTextual() ? raw.asText() : "";
+        if (to.isEmpty() || "dm".equals(to) || c == null || c.player(to) == null)
+            throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
+        if (clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
+            throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
+        return to;
+    }
+
+    /**
+     * Task DC2: an emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
+     * emote ({@code emote:true}; the text starts with "Gamemaster", the name the chat shows for the DM).
+     *
+     * @return an error message, or {@code null} when the emote was posted
+     */
+    public String dmEmote(String action, String toPlayerId) {
+        if (campaign == null) return "No online session is running.";
+        String clipped = action == null ? "" : clip(action);
+        if (clipped.isBlank()) return "Use /em followed by an action.";
+        String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
+        ObjectNode message = chatMessage("dm", "DM", to, clip("Gamemaster " + clipped));
+        message.put("emote", true);
+        deliver(message, to);
+        return null;
     }
 
     private static String clip(String text) {

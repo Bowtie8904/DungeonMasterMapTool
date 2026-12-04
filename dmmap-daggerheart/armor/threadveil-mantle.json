@@ -1,0 +1,15 @@
+{
+ "id": "threadveil-mantle",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Threadveil Mantle",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 16
+ },
+ "feature": {
+  "name": "Silken Guard",
+  "text": "When you mark an Armor Slot due to a ranged attack, you may immediately move up to Close range."
+ }
+}

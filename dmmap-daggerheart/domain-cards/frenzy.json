@@ -1,0 +1,111 @@
+{
+ "id": "frenzy",
+ "name": "Frenzy",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 8,
+ "recall": 3,
+ "text": "Once per long rest, you can go into a *Frenzy* until there are no more adversaries within sight.\n\nWhile *Frenzied*, you can’t use Armor Slots, and you gain a +10 bonus to your damage rolls and a +8 bonus to your Severe damage threshold.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Frenzy",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Frenzied",
+       "name": "Frenzied",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "End this effect when no adversaries remain in sight.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "automatic",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 10
+           }
+          ],
+          "texts": {
+           "applied": "Frenzied"
+          }
+         },
+         {
+          "id": "modifiers-1",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "severeThreshold",
+            "value": 8
+           }
+          ]
+         },
+         {
+          "id": "mitigation-frenzied",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Frenzied: can't use Armor Slots",
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "blockArmor"
+           }
+          ],
+          "description": "Ends when no adversaries remain in sight.",
+          "texts": {
+           "option": "Can't mark Armor Slots",
+           "name": "Frenzied"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Frenzy",
+     "reportTitle": "Frenzy"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,145 @@
+{
+ "id": "superior-alconite-crystal",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Superior Alconite Crystal",
+ "rarity": "Uncommon",
+ "text": "You can use the energy in this crystal to gain a 1d4 bonus to a Spellcast Roll. If you roll a 4, the energy is expended and it can’t be reused until you recharge it as a downtime move by immersing it in salt water.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "superior_alconite",
+      "label": "Charged",
+      "initial": 1,
+      "pool": "superior_alconite",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-recharge",
+    "label": "Downtime in salt water: recharge",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "superior_alconite"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Downtime in salt water: recharge",
+     "chatButton": "Downtime in salt water: recharge",
+     "roll": "Downtime in salt water: recharge",
+     "reportTitle": "{source} - Downtime in salt water: recharge"
+    }
+   },
+   {
+    "id": "option-crystal",
+    "label": "Superior Alconite Crystal",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      }
+     }
+    ],
+    "description": "On a 4 the energy is expended until you recharge it in salt water.",
+    "texts": {
+     "option": "+1d4 to a Spellcast Roll",
+     "name": "Superior Alconite Crystal",
+     "applied": "Superior Alconite Crystal"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "crystal"
+    },
+    "condition": {
+     "expr": "(resources[\"superior_alconite\"] > 0)"
+    }
+   },
+   {
+    "id": "option-crystal-expend",
+    "label": "Superior Alconite Crystal",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "any",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "condition": {
+     "expr": "contains(event.roll.tags, optionTag(\"crystal\"))"
+    },
+    "steps": [
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "event.roll.dice"
+      },
+      "item": "die",
+      "maxIterations": 1000,
+      "steps": [],
+      "collect": {
+       "expr": "locals.die.option == optionTag(\"crystal\") && locals.die.face == 4"
+      },
+      "as": "expended"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "anyOf(results.expended)"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "superior_alconite"
+        },
+        "operation": "set",
+        "amount": 0
+       },
+       {
+        "type": "report",
+        "text": "{name} rolled 4: its energy is expended until it is recharged as a downtime move.",
+        "values": {
+         "name": {
+          "expr": "source.name"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Superior Alconite Crystal",
+     "reportTitle": "Superior Alconite Crystal"
+    }
+   }
+  ]
+ }
+}

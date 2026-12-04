@@ -1,0 +1,309 @@
+{
+ "id": "tempest",
+ "name": "Tempest",
+ "spells": [
+  {
+   "name": "Blizzard",
+   "text": "Deal **2d20+8** magic damage and targets are temporarily *Vulnerable*.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-blizzard",
+      "label": "Blizzard damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Blizzard",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Blizzard damage",
+        "count": 2,
+        "sides": 20,
+        "bonus": 8,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "blizzard"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Blizzard damage",
+       "roll": "Blizzard damage"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hurricane",
+   "text": "Deal **3d10+10** magic damage and choose a direction the wind is blowing. Targets can’t move against the wind.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-hurricane",
+      "label": "Hurricane damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Hurricane",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Hurricane damage",
+        "count": 3,
+        "sides": 10,
+        "bonus": 10,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "hurricane"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Hurricane damage",
+       "roll": "Hurricane damage"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Sandstorm",
+   "text": "Deal **5d6+9** magic damage. Attacks made from beyond Melee range have disadvantage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-sandstorm",
+      "label": "Sandstorm damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Sandstorm",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Sandstorm damage",
+        "count": 5,
+        "sides": 6,
+        "bonus": 9,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "sandstorm"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Sandstorm damage",
+       "roll": "Sandstorm damage"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "automation": {
+  "rules": [
+   {
+    "id": "action-blizzard",
+    "label": "Blizzard: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "blizzard",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Blizzard: Spellcast roll",
+     "chatButton": "Blizzard: Spellcast roll",
+     "roll": "Blizzard: Spellcast roll",
+     "reportTitle": "{source} - Blizzard: Spellcast roll"
+    }
+   },
+   {
+    "id": "action-hurricane",
+    "label": "Hurricane: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "hurricane",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Hurricane: Spellcast roll",
+     "chatButton": "Hurricane: Spellcast roll",
+     "roll": "Hurricane: Spellcast roll",
+     "reportTitle": "{source} - Hurricane: Spellcast roll"
+    }
+   },
+   {
+    "id": "action-sandstorm",
+    "label": "Sandstorm: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "sandstorm",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Sandstorm: Spellcast roll",
+     "chatButton": "Sandstorm: Spellcast roll",
+     "roll": "Sandstorm: Spellcast roll",
+     "reportTitle": "{source} - Sandstorm: Spellcast roll"
+    }
+   },
+   {
+    "id": "trigger-blizzard",
+    "label": "Blizzard damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Tempest:blizzard",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Blizzard damage",
+      "count": 2,
+      "sides": 20,
+      "bonus": 8,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "blizzard"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blizzard damage",
+     "roll": "Blizzard damage"
+    }
+   },
+   {
+    "id": "trigger-hurricane",
+    "label": "Hurricane damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Tempest:hurricane",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Hurricane damage",
+      "count": 3,
+      "sides": 10,
+      "bonus": 10,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "hurricane"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Hurricane damage",
+     "roll": "Hurricane damage"
+    }
+   },
+   {
+    "id": "trigger-sandstorm",
+    "label": "Sandstorm damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Tempest:sandstorm",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Sandstorm damage",
+      "count": 5,
+      "sides": 6,
+      "bonus": 9,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "sandstorm"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Sandstorm damage",
+     "roll": "Sandstorm damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 10,
+ "recall": 2,
+ "text": "Choose one of the following tempests and make a **Spellcast Roll** against all targets within Far range. Targets you succeed against experience its effects until the GM spends a Fear on their turn to end this spell."
+}

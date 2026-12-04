@@ -1,0 +1,62 @@
+{
+ "id": "assassin-executioners-guild-foundation",
+ "name": "Assassin: Executioners Guild",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Midnight"
+ ],
+ "text": "Play the Executioners Guild if you want to strike down your targets with lethal precision.",
+ "parent": "Assassin",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "First Strike",
+   "text": "The first time in a scene you succeed on an attack, you deal double damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-first-strike",
+      "label": "First Strike (double damage)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "multiplier": 2
+       }
+      ],
+      "description": "Only your first successful attack in the scene.",
+      "texts": {
+       "option": "Deal double damage",
+       "name": "First Strike",
+       "applied": "Executioners Guild - First Strike (double damage)",
+       "doubled": "First Strike"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "first-strike"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ambush",
+   "text": "Your “Marked for Death” feature uses **d6s** instead of d4s.",
+   "type": "subclass"
+  }
+ ]
+}

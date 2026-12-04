@@ -1,0 +1,44 @@
+{
+ "id": "finehair-bow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Finehair Bow",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Reliable",
+  "text": "+1 to attack rolls"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Finehair Bow - Reliable"
+    }
+   }
+  ]
+ }
+}

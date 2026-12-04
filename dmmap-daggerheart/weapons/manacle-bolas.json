@@ -1,0 +1,51 @@
+{
+ "id": "manacle-bolas",
+ "image": "/item-icons/lorc/bolas.svg",
+ "name": "Manacle Bolas",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 1,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Restraining",
+  "text": "When you hit a target you can spend a Hope to temporarily Restrain it."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-restraining",
+    "label": "Restraining: temporarily Restrain the target",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after hitting a target with this weapon.",
+    "texts": {
+     "chatButton": "Restraining: temporarily Restrain the target",
+     "reportTitle": "Manacle Bolas - Restraining: temporarily Restrain the target"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "id": "wrangle",
+ "name": "Wrangle",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 8,
+ "recall": 1,
+ "text": "Make an Agility Roll against all targets within Close range.** Spend a Hope** to move targets you succeed against, and any willing allies within Close range, to another point within Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Wrangle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Agility",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Wrangle",
+     "chatButton": "Wrangle",
+     "roll": "Wrangle",
+     "reportTitle": "Wrangle"
+    }
+   },
+   {
+    "id": "trigger-move",
+    "label": "Wrangle: move successful targets and willing allies",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Wrangle:use",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Wrangle: move successful targets and willing allies",
+     "reportTitle": "Wrangle: move successful targets and willing allies"
+    }
+   }
+  ]
+ }
+}

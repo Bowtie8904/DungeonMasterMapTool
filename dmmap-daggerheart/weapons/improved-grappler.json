@@ -1,0 +1,21 @@
+{
+ "id": "improved-grappler",
+ "image": "/item-icons/lorc/grapple.svg",
+ "name": "Improved Grappler",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 2,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Hooked",
+  "text": "On a successful attack, you can pull the target into Melee range."
+ }
+}

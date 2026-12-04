@@ -1,0 +1,275 @@
+{
+ "id": "vital-ward",
+ "name": "Vital Ward",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 6,
+ "recall": 1,
+ "text": "**Mark a Hit Point** to trace a circle of blood around yourself at Very Close range. While in the circle, you have resistance to your choice of physical or magic damage (choose when you cast the spell). Allies also gain this benefit while in the circle. The circle disappears if you move out of it, mark 2 or more Hit Points, or cast this spell again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-physical",
+    "label": "Vital Ward: physical resistance",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Vital Ward",
+       "name": "Vital Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Physical resistance within the circle. End when you leave the circle or mark 2 or more HP.",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage && event.marked.count >= 2"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Vital Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Ends when you leave the circle or mark 2 or more HP.",
+          "texts": {
+           "option": "Resist physical damage within the circle",
+           "name": "Vital Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Physical resistance",
+     "reportTitle": "Vital Ward: physical resistance"
+    },
+    "invite": {
+     "rules": [
+      "action-physical-claim-enter"
+     ]
+    }
+   },
+   {
+    "id": "action-magic",
+    "label": "Vital Ward: magic resistance",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Vital Ward",
+       "name": "Vital Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Magic resistance within the circle. End when you leave the circle or mark 2 or more HP.",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage && event.marked.count >= 2"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Vital Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Magic damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Ends when you leave the circle or mark 2 or more HP.",
+          "texts": {
+           "option": "Resist magic damage within the circle",
+           "name": "Vital Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Magic resistance",
+     "reportTitle": "Vital Ward: magic resistance"
+    },
+    "invite": {
+     "rules": [
+      "action-magic-claim-enter"
+     ]
+    }
+   },
+   {
+    "id": "action-physical-claim-enter",
+    "label": "Enter Vital Ward (physical)",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Vital Ward benefits",
+       "name": "Vital Ward benefits",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Vital Ward",
+       "text": "Physical resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Vital Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Remove when you leave; ends when the caster's circle ends.",
+          "texts": {
+           "name": "Vital Ward",
+           "option": "Resist physical damage within the caster's circle"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Enter Vital Ward (physical)",
+     "reportTitle": "Enter Vital Ward (physical)"
+    }
+   },
+   {
+    "id": "action-magic-claim-enter",
+    "label": "Enter Vital Ward (magic)",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Vital Ward benefits",
+       "name": "Vital Ward benefits",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Vital Ward",
+       "text": "Magic resistance while within the caster's circle. Remove when you leave; ends automatically when the caster's circle ends.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Vital Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Magic damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Remove when you leave; ends when the caster's circle ends.",
+          "texts": {
+           "name": "Vital Ward",
+           "option": "Resist magic damage within the caster's circle"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Enter Vital Ward (magic)",
+     "reportTitle": "Enter Vital Ward (magic)"
+    }
+   }
+  ]
+ }
+}

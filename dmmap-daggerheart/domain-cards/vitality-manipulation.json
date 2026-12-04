@@ -1,0 +1,216 @@
+{
+ "id": "vitality-manipulation",
+ "name": "Vitality Manipulation",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 2,
+ "recall": 0,
+ "text": "Make a **Spellcast Roll** against a target within Very Close range. If you cast this on an ally, make the roll with advantage. On a success, **mark a Stress**, and choose one of the following effects:\n\n- The target grows calmer and clears a Stress. On a success with Hope, they clear 2 Stress.\n- The target grows more anxious and marks a Stress. On a success with Hope, they mark 2 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-ally",
+    "label": "Vitality Manipulation: ally target",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "source:card:Vitality Manipulation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "ally"
+    },
+    "texts": {
+     "name": "Vitality Manipulation",
+     "option": "Vitality Manipulation: ally target",
+     "applied": "Vitality Manipulation: ally target"
+    }
+   },
+   {
+    "id": "trigger-calm",
+    "label": "Calm target: clear 1 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vitality Manipulation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "vitality"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target grows calmer and clears 1 Stress.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Calm target: clear 1 Stress",
+     "reportTitle": "Vitality Manipulation - Calm target: clear 1 Stress"
+    }
+   },
+   {
+    "id": "trigger-anxious",
+    "label": "Anxious target: mark 1 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vitality Manipulation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "vitality"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target grows more anxious and marks 1 Stress.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Anxious target: mark 1 Stress",
+     "reportTitle": "Vitality Manipulation - Anxious target: mark 1 Stress"
+    }
+   },
+   {
+    "id": "trigger-calm-hope",
+    "label": "Calm target: clear 2 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vitality Manipulation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "vitality"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target grows calmer and clears 2 Stress.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Calm target: clear 2 Stress",
+     "reportTitle": "Vitality Manipulation - Calm target: clear 2 Stress"
+    }
+   },
+   {
+    "id": "trigger-anxious-hope",
+    "label": "Anxious target: mark 2 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vitality Manipulation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "vitality"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target grows more anxious and marks 2 Stress.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Anxious target: mark 2 Stress",
+     "reportTitle": "Vitality Manipulation - Anxious target: mark 2 Stress"
+    }
+   }
+  ]
+ }
+}

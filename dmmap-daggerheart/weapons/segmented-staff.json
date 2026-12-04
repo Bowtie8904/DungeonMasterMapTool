@@ -1,0 +1,66 @@
+{
+ "id": "segmented-staff",
+ "image": "/item-icons/delapouite/crescent-staff.svg",
+ "name": "Segmented Staff",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Double Duty",
+  "text": "+1 to Armor Score; +1 to primary weapon damage within Melee range"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "option-primary-damage",
+    "label": "Double Duty",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "description": "Primary weapon only; the damage bonus applies within Melee range.",
+    "texts": {
+     "name": "Double Duty",
+     "option": "+1 to Armor Score and primary weapon damage",
+     "applied": "{source} - Double Duty"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "primary-damage"
+    }
+   }
+  ]
+ }
+}

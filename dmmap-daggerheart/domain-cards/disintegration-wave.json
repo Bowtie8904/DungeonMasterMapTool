@@ -1,0 +1,101 @@
+{
+ "id": "disintegration-wave",
+ "name": "Disintegration Wave",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 9,
+ "recall": 4,
+ "text": "Make a **Spellcast Roll (18)**. Once per long rest on a success, the GM tells you which adversaries within Far range have a Difficulty of 18 or lower. **Mark a Stress** for each one you wish to hit with this spell. They are killed and can’t come back to life by any means.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "rest-use",
+    "label": "Disintegration Wave",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Disintegration Wave",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 18)"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "texts": {
+     "chatButton": "Disintegration Wave"
+    }
+   },
+   {
+    "id": "trigger-targets",
+    "label": "Disintegration Wave: mark Stress and kill one eligible target",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Disintegration Wave",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Choose one GM-identified adversary within Far range with Difficulty 18 or lower to kill. Mark 1 Stress; repeat this option once per target you choose.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Disintegration Wave: mark Stress and kill one eligible target",
+     "reportTitle": "Disintegration Wave: mark Stress and kill one eligible target"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 18,
+   "spellcastCounter": "source"
+  }
+ }
+}

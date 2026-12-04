@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -13,8 +14,8 @@ class PairedEquipmentTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private List<ObjectNode> files() throws Exception {
-        return List.of((ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "items.json").toFile()),
-                (ObjectNode) MAPPER.readTree(Path.of("dmmap-daggerheart", "weapons.json").toFile()));
+        // The v1 catalogs (R3 rewrote the maintained Torch weapon as v2; the v2 cases below set it from the G3g fixture).
+        return List.of(V1Catalogs.catalog("items.json"), V1Catalogs.catalog("weapons.json"));
     }
 
     private ObjectNode hero(int count) throws Exception {
@@ -39,6 +40,99 @@ class PairedEquipmentTest {
         assertEquals("Secondary", weapon.path("slot").asText());
         assertEquals("phys", weapon.path("damageType").asText());
         assertEquals("torch", weapon.path("automation").path("tokenLight").asText());
+    }
+
+    @Test
+    void theV1LightBackfillNeverWritesIntoAV2WeaponRow() throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":1}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":{"rules":[{"id":"x","trigger":{"type":"passive"},
+                   "steps":[{"type":"tokenLight","preset":"torch"}]}]}}]}
+                """);
+        CatalogSheets.refresh(sheet, files());
+        var automation = sheet.path("carriedWeapons").get(0).path("automation");
+        if (automation.has("rules")) {
+            assertFalse(automation.has("tokenLight"));
+            assertFalse(automation.has("tokenLightSettings"));
+        }
+    }
+
+    /** The files with the Torch weapon entry replaced by its converter output (shared with paired-equipment.test.ts). */
+    private List<ObjectNode> v2Files() throws Exception {
+        List<ObjectNode> files = files();
+        JsonNode automation = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "paired-torch-v2.json").toFile())
+                .path("automation");
+        for (JsonNode entry : files.get(1).path("entries"))
+            if ("torch".equals(entry.path("id").asText())) ((ObjectNode) entry).set("automation", automation.deepCopy());
+        return files;
+    }
+
+    @Test
+    void aV2CatalogWeaponCarriesItsV2AutomationAndNeverTheV1LightKeys() throws Exception {
+        List<ObjectNode> files = v2Files();
+        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":3}],"activeWeapons":[],"carriedWeapons":[]}
+                """);
+        CatalogSheets.refresh(sheet, files);
+        CatalogSheets.refresh(sheet, files);
+        assertEquals(3, sheet.path("carriedWeapons").size());
+        for (JsonNode weapon : sheet.path("carriedWeapons")) {
+            assertEquals(expected, weapon.path("automation"));
+            assertFalse(weapon.path("automation").has("tokenLight"));
+        }
+    }
+
+    @Test
+    void v1RowsHoldingOnlyTheCatalogLightAreRepairedAndExplicitOverridesStay() throws Exception {
+        List<ObjectNode> files = v2Files();
+        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":4}],
+                 "activeWeapons":[{"name":"Torch"},{"name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":
+                    {"rangeTiles":6,"color":"#FFB35C","brightness":1,"flicker":0.22,"flickerSpeed":1.4,"castsShadows":true,"revealMode":"WHILE_LIT"}}}],
+                 "carriedWeapons":[{"name":"Torch","automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":12}}},
+                                   {"name":"Torch","automation":{"tokenLight":"torch","notes":"kept"}}]}
+                """);
+        CatalogSheets.refresh(sheet, files);
+        assertEquals(expected, sheet.path("activeWeapons").get(0).path("automation"));
+        assertEquals(expected, sheet.path("activeWeapons").get(1).path("automation"));
+        assertEquals(12, sheet.path("carriedWeapons").get(0).path("automation").path("tokenLightSettings").path("rangeTiles").asInt());
+        assertFalse(sheet.path("carriedWeapons").get(0).path("automation").has("rules"));
+        assertEquals("kept", sheet.path("carriedWeapons").get(1).path("automation").path("notes").asText());
+        assertEquals(4, sheet.path("inventory").get(0).path("qty").asInt());
+    }
+
+    @Test
+    void aV2RowIsLeftUntouchedAndNonObjectAutomationIsReplaced() throws Exception {
+        List<ObjectNode> files = v2Files();
+        JsonNode expected = files.get(1).path("entries").get(0).path("automation");
+        String own = "{\"rules\":[{\"id\":\"mine\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}";
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":3}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":%s},{"name":"Torch","automation":"x"},{"name":"Torch","automation":[1]}]}
+                """.formatted(own));
+        CatalogSheets.refresh(sheet, files);
+        assertEquals(MAPPER.readTree(own), sheet.path("carriedWeapons").get(0).path("automation"));
+        assertEquals(expected, sheet.path("carriedWeapons").get(1).path("automation"));
+        assertEquals(expected, sheet.path("carriedWeapons").get(2).path("automation"));
+    }
+
+    @Test
+    void aV2CatalogWeaponWithoutATokenLightStepKeepsV1LightRows() throws Exception {
+        List<ObjectNode> files = v2Files();
+        for (JsonNode entry : files.get(1).path("entries"))
+            if ("torch".equals(entry.path("id").asText()))
+                ((ObjectNode) entry).set("automation", MAPPER.readTree("{\"rules\":[{\"id\":\"other\",\"trigger\":{\"type\":\"passive\"},\"steps\":[]}]}"));
+        JsonNode other = files.get(1).path("entries").get(0).path("automation");
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"inventory":[{"name":"Torch","type":"gear","qty":2}],"activeWeapons":[],
+                 "carriedWeapons":[{"name":"Torch","automation":{"tokenLight":"torch"}},{"name":"Torch"}]}
+                """);
+        CatalogSheets.refresh(sheet, files);
+        assertEquals("torch", sheet.path("carriedWeapons").get(0).path("automation").path("tokenLight").asText());
+        assertFalse(sheet.path("carriedWeapons").get(0).path("automation").has("rules"));
+        assertEquals(other, sheet.path("carriedWeapons").get(1).path("automation"));
     }
 
     @Test

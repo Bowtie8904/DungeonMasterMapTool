@@ -1,0 +1,25 @@
+{
+ "id": "blood-hunter-order-of-the-mutant-specialization",
+ "name": "Blood Hunter: Order of the Mutant",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Improved Mutagens",
+   "text": "When you choose a mutagen benefit, your options also include the following:\n\n- **Nerves of Steel.** Whenever you must **mark a Stress**, you can **spend 2 Hope **instead.\n\n- **Rapidity. **Your Evasion increases by 1.\n\n- **Ironskin.** Your Severe damage threshold increases by a number equal to your Proficiency.",
+   "type": "subclass"
+  },
+  {
+   "name": "Volatile Toxins",
+   "text": "You can choose two mutagen benefits instead of one. If you do, **mark a Hit Point** that can’t be cleared until you finish your next rest.",
+   "type": "subclass"
+  }
+ ]
+}

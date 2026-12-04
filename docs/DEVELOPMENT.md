@@ -12,7 +12,9 @@
 ## Build and run
 
 Windows builds made with `packaging\build-exe.bat` (including its console wrapper) and CI include
-the nine editable Daggerheart catalogs in `app\dmmap-daggerheart`. Browser HTML, JavaScript/CSS,
+the nine Daggerheart catalogs as `app\dmmap-daggerheart-shipped`; the app copies them into its editable `app\dmmap-daggerheart`
+on first start and updates that folder after an update without replacing entries the DM changed (see
+`docs/DAGGERHEART_DATA.md`, "Shipped catalogs and app updates"). Browser HTML, JavaScript/CSS,
 desktop and browser condition icons, the application icon and desktop styles are bundled inside
 `app\DungeonMasterMapTool.jar`. Keep the complete application folder, not just its EXE.
 Each Windows build checks these resources against the source files before reporting success.

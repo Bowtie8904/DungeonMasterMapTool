@@ -1,0 +1,41 @@
+{
+ "id": "stonebound-mail",
+ "image": "/item-icons/willdabeast/chain-mail.svg",
+ "name": "Stonebound Mail",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Anchored",
+  "text": "If an effect would forcibly move you, you may mark an Armor Slot to ignore it."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Anchored",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Anchored",
+     "chatButton": "Anchored",
+     "roll": "Anchored",
+     "reportTitle": "{source} - Anchored"
+    }
+   }
+  ]
+ }
+}

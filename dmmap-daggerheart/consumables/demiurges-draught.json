@@ -1,0 +1,82 @@
+{
+ "id": "demiurges-draught",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Demiurge’s Draught",
+ "rarity": "Rare",
+ "text": "You can drink this draught to gain a +1 bonus to your Proficiency for your next successful attack roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Demiurge’s Draught",
+       "name": "Demiurge’s Draught",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Proficiency for your next successful attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-proficiency",
+          "label": "Demiurge’s Draught",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "proficiency": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Demiurge’s Draught"
+           }
+          ],
+          "description": "Only after a successful attack roll.",
+          "texts": {
+           "option": "+1 Proficiency for your next successful attack",
+           "name": "Demiurge’s Draught",
+           "applied": "Demiurge’s Draught"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "proficiency"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "impact-gauntlet",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Impact Gauntlet",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 11,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Concussive",
+  "text": "On a successful attack, you can spend a Hope to knock the target back to Far range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-concussive",
+    "label": "Concussive: knock the target back to Far range",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful attack with this weapon.",
+    "texts": {
+     "chatButton": "Concussive: knock the target back to Far range",
+     "reportTitle": "Impact Gauntlet - Concussive: knock the target back to Far range"
+    }
+   }
+  ]
+ }
+}

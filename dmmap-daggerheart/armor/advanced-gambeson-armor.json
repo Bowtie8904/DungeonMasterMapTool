@@ -1,0 +1,32 @@
+{
+ "id": "advanced-gambeson-armor",
+ "image": "/item-icons/lorc/armor-vest.svg",
+ "name": "Advanced Gambeson Armor",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 9,
+  "severe": 23
+ },
+ "feature": {
+  "name": "Flexible",
+  "text": "+1 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

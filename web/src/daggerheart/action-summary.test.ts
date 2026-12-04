@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { actionReportTitle, formatActionReport, parseActionReport } from './action-summary';
+import { formatActionReport, parseActionReport } from './action-summary';
+import { featureRollOrigin } from './engine';
+import { sourceActionLabel } from '../automation-v2/required-texts';
 import { emptyCharacter } from './data';
+import { legacyFeatureOrigin } from './feature-origin';
 
 describe('action report', () => {
   it.each([
@@ -14,21 +17,23 @@ describe('action report', () => {
     ['Hope feature', 'No Mercy', 'Activate', 'Warrior - No Mercy - Activate'],
     ['Multiclass Bard - Wordsmith foundation', 'Rousing Speech', 'Use', 'Wordsmith - Rousing Speech - Use'],
     ['', 'Custom', 'Custom', 'Custom'],
-  ])('uses feature provenance for %s / %s', (source, name, action, expected) => {
+  ])('titles reports with the feature provenance (the filled default of task TX3a) for %s / %s', (source, name, action, expected) => {
     const c = emptyCharacter('Hero');
     c.className = 'Warrior';
-    for (const field of ['features', 'heritage'] as const) {
+    // Task TX4: the provenance is the row's origin (a stored row's is read from its source text when it loads); a reworded source
+    // text with the same origin titles the report the same.
+    const origin = legacyFeatureOrigin(source);
+    for (const field of ['features', 'heritage'] as const) for (const shown of [source, `${source} (reworded)`]) {
       c.features = [];
       c.heritage = [];
-      c[field] = [{ source, name, text: '' }];
-      expect(actionReportTitle(c, `feat:${name}`, name, action)).toBe(expected);
+      c[field] = [{ source: shown, ...origin && { origin }, name, text: '' }];
+      if (shown === source || origin) expect(sourceActionLabel(source ? featureRollOrigin(c, c[field][0]) : undefined, name, action)).toBe(expected);
     }
   });
 
   it('preserves equipment sources and deduplicates identical action names', () => {
-    const c = emptyCharacter('Hero');
-    expect(actionReportTitle(c, 'item:Potion', 'Potion', 'Drink')).toBe('Potion - Drink');
-    expect(actionReportTitle(c, 'card:Boost', 'Boost', 'Boost')).toBe('Boost');
+    expect(sourceActionLabel(undefined, 'Potion', 'Drink')).toBe('Potion - Drink');
+    expect(sourceActionLabel(undefined, 'Boost', 'Boost')).toBe('Boost');
   });
 
   it('round-trips the chat action report', () => {

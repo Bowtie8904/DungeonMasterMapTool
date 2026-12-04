@@ -1,0 +1,44 @@
+{
+ "id": "replication-parchment",
+ "image": "/item-icons/lorc/scroll-unfurled.svg",
+ "name": "Replication Parchment",
+ "rarity": "Uncommon",
+ "text": "By touching this piece of parchment to another, you can perfectly copy the second parchment’s contents. Once used, this parchment becomes mundane paper.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Copy a parchment",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Copied the contents of another parchment; this one is now mundane paper.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Copy a parchment",
+     "chatButton": "Copy a parchment",
+     "roll": "Copy a parchment",
+     "reportTitle": "{source} - Copy a parchment"
+    }
+   }
+  ]
+ }
+}

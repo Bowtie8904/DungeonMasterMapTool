@@ -1,0 +1,40 @@
+{
+ "id": "starmetal-blade",
+ "image": "/item-icons/lorc/relic-blade.svg",
+ "name": "Starmetal Blade",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Serrated",
+  "text": "When you roll a 1 on a damage die, it deals 8 damage instead."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 0,
+      "dropLowest": 0,
+      "onesAs": 8,
+      "label": "Serrated"
+     }
+    ]
+   }
+  ]
+ }
+}

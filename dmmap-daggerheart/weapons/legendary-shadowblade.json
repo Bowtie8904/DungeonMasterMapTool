@@ -1,0 +1,37 @@
+{
+ "id": "legendary-shadowblade",
+ "image": "/item-icons/lorc/energy-sword.svg",
+ "name": "Legendary Shadowblade",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Otherworldly",
+  "text": "On a successful attack, you can deal physical or magic damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "typeChoice": true
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,60 @@
+{
+ "id": "hold-the-line",
+ "name": "Hold the Line",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Hold the Line",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Hold the Line",
+       "name": "Hold the Line",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Ends on movement, failed Fear roll or the GM spending 2 Fear."
+      }
+     },
+     {
+      "type": "report",
+      "text": "Track your stance and affected enemies. Ends on movement, failed Fear roll or the GM spending 2 Fear.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Hold the Line",
+     "chatButton": "Hold the Line",
+     "roll": "Hold the Line",
+     "reportTitle": "Hold the Line"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 9,
+ "recall": 1,
+ "text": "Describe the defensive stance you take and **spend a Hope**. If an adversary moves within Very Close range, they’re pulled into Melee range and *Restrained**.*\n\nThis condition lasts until you move or fail a roll with Fear, or the GM spends 2 Fear on their turn to clear it."
+}

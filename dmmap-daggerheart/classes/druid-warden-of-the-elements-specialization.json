@@ -1,0 +1,365 @@
+{
+ "id": "druid-warden-of-the-elements-specialization",
+ "name": "Druid: Warden of the Elements",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of the Elements if you want to embody the natural elements of the wild.",
+ "parent": "Druid",
+ "stage": "specialization",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Elemental Aura",
+   "text": "Once per rest while *Channeling*, you can assume an aura matching your element. The aura affects targets within Close range until your *Channeling* ends.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Elemental Aura",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffectTag(\"channel\")"
+        },
+        "unavailable": "Channel an element first"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Aura",
+         "name": "Elemental Aura",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "tags": [
+          "aura"
+         ],
+         "while": {
+          "expr": "hasEffectTag(\"channel\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Elemental Aura",
+       "chatButton": "Elemental Aura",
+       "roll": "Elemental Aura",
+       "reportTitle": "Warden of the Elements - Elemental Aura"
+      }
+     }
+    ],
+    "presentation": {
+     "grantsFeatures": [
+      "Elemental Aura: Fire",
+      "Elemental Aura: Earth",
+      "Elemental Aura: Water",
+      "Elemental Aura: Air"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Elemental Aura: Fire",
+   "text": "While your Fire aura is active, adversaries within Close range that mark HP must also mark a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "aura-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Fire\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Aura: Fire",
+         "name": "Elemental Aura: Fire",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "text": "Adversaries within Close range that mark HP must also mark a Stress.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Fire\")"
+         }
+        }
+       }
+      ],
+      "label": "Elemental Aura: Fire",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Fire"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Aura: Earth",
+   "text": "While your Earth aura is active, allies within Close range gain +1 Strength. Each player explicitly selects the bonus when in range.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "aura-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Earth\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Aura: Earth",
+         "name": "Elemental Aura: Earth",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "text": "Every player character may explicitly select +1 on a Strength roll while within Close range.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Earth\")"
+         },
+         "partyGrant": {
+          "effect": {
+           "key": "Elemental Aura: Earth - Strength",
+           "name": "Elemental Aura: Earth - Strength",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Select +1 Strength only while within Close range of the druid. Multiple Earth auras do not stack.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-strength",
+              "label": "Earth aura: +1 Strength (within Close range)",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "trait:Strength",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ],
+              "description": "Select only while within Close range of the granting druid.",
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "strength",
+               "selectionGroup": "earth-aura"
+              },
+              "texts": {
+               "name": "Elemental Aura: Earth - Strength",
+               "option": "Earth aura: +1 Strength (within Close range)",
+               "applied": "Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)"
+              }
+             }
+            ]
+           }
+          },
+          "dismiss": "Ends automatically with the granting druid's Earth aura; select the roll option only when in range."
+         }
+        }
+       }
+      ],
+      "label": "Elemental Aura: Earth",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Earth"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Aura: Water",
+   "text": "While your Water aura is active, when an adversary within Close range damages you, mark a Stress to move them anywhere within Very Close range of their position.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "aura-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Water\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Aura: Water",
+         "name": "Elemental Aura: Water",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "text": "Mark a Stress after being damaged to move the adversary within Very Close range of their position.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Water\")"
+         }
+        }
+       }
+      ],
+      "label": "Elemental Aura: Water",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Water"
+      }
+     },
+     {
+      "id": "action-move",
+      "label": "Move attacker",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Elemental Aura: Water\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "Move the damaging adversary anywhere within Very Close range of their current position.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Move attacker",
+       "chatButton": "Move attacker",
+       "roll": "Move attacker",
+       "reportTitle": "Warden of the Elements - Elemental Aura: Water - Move attacker"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Aura: Air",
+   "text": "While your Air aura is active, when you or an ally within Close range takes damage from beyond Melee range, reduce it by 1d8.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "aura-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Air\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Elemental Aura: Air",
+         "name": "Elemental Aura: Air",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "text": "Reduce damage from beyond Melee range to you or an ally within Close range by 1d8.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Air\")"
+         }
+        }
+       }
+      ],
+      "label": "Elemental Aura: Air",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Air"
+      }
+     },
+     {
+      "id": "action-reduce",
+      "label": "Roll damage reduction",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Elemental Aura: Air\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "requestChatRoll",
+        "label": "Elemental Aura: Air - damage reduction",
+        "count": 1,
+        "sides": 8
+       }
+      ],
+      "texts": {
+       "button": "Roll damage reduction",
+       "chatButton": "Roll damage reduction",
+       "roll": "Roll damage reduction",
+       "reportTitle": "Warden of the Elements - Elemental Aura: Air - Roll damage reduction"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

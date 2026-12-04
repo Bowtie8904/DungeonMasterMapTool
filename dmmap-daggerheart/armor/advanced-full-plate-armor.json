@@ -1,0 +1,45 @@
+{
+ "id": "advanced-full-plate-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Advanced Full Plate Armor",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 15,
+  "severe": 35
+ },
+ "feature": {
+  "name": "Very Heavy",
+  "text": "−2 to Evasion; −1 to Agility"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -2
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

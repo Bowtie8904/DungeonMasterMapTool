@@ -1,0 +1,141 @@
+{
+ "id": "octarine-wall",
+ "name": "Octarine Wall",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 5,
+ "recall": 2,
+ "text": "Contaminated Manifest Wall\n\nMake a Spellcast Roll (14). Once per rest on a success, give the GM a Fear to create a temporary wall of octarine magic between two points within Far range. It can be up to 50 feet high and form at any angle. Creatures or objects in its path gain a level of contamination and are shunted to a side of your choice.\n\n A creature that touches the wall must make a Reaction Roll (14) or take d12 magic damage using your Proficiency. The wall stays up until your next rest or you cast Octarine Wall again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-damage",
+    "label": "Creature touches Octarine Wall: damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 12
+      },
+      "damageType": "magic"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The creature makes Reaction (14); on failure, it takes this magic damage.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Creature touches wall: damage",
+     "chatButton": "Creature touches Octarine Wall: damage",
+     "roll": "Creature touches Octarine Wall: damage",
+     "reportTitle": "{source} - Creature touches Octarine Wall: damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "trigger-create",
+    "label": "Successful Octarine Wall: give the GM Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Octarine Wall",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "Give the GM 1 Fear to create the wall. Creatures or objects in its path gain a level of contamination and are shunted to a side of your choice.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "followUp": "trigger-create-chat-damage",
+    "texts": {
+     "chatButton": "Successful Octarine Wall: give the GM Fear",
+     "reportTitle": "Octarine Wall - Successful Octarine Wall: give the GM Fear"
+    }
+   },
+   {
+    "id": "trigger-create-chat-damage",
+    "label": "Damage",
+    "trigger": {
+     "type": "action",
+     "visibility": "chat"
+    },
+    "texts": {
+     "chatButton": "Damage",
+     "roll": "{source}"
+    },
+    "presentation": {
+     "noReport": true
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 12
+      },
+      "damageType": "magic",
+      "spell": true
+     }
+    ]
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 14
+  }
+ }
+}

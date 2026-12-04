@@ -1,0 +1,47 @@
+{
+ "id": "body-basher",
+ "name": "Body Basher",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 2,
+ "recall": 1,
+ "text": "You use the full force of your body in a fight. On a successful attack using a weapon with a Melee range, gain a bonus to your damage roll equal to your Strength.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-basher",
+    "label": "Body Basher",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.stats.traits.Strength"
+      }
+     }
+    ],
+    "description": "Successful attack with a Melee weapon.",
+    "texts": {
+     "option": "Add your Strength to damage",
+     "name": "Body Basher",
+     "applied": "Body Basher"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "basher",
+     "optionValue": 0
+    },
+    "condition": {
+     "expr": "(!contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+    }
+   }
+  ]
+ }
+}

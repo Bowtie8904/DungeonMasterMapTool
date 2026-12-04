@@ -1,0 +1,53 @@
+{
+ "id": "staff-of-the-dance-master",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Staff of the Dance Master",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Make Them Dance",
+  "text": "Mark a Stress and make a Presence Roll. Every creature that can hear you and that you succeed against marks a Stress, moves in a random direction within Close range, and is Dancing until you stop holding the beat with the staff or you move. While Dancing, creatures make an Instinct Reaction Roll when moving, going in a random direction on a failure."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Make Them Dance",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Presence",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Make Them Dance",
+     "chatButton": "Make Them Dance",
+     "roll": "Make Them Dance",
+     "reportTitle": "{source} - Make Them Dance"
+    }
+   }
+  ]
+ }
+}

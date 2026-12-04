@@ -1,0 +1,42 @@
+{
+ "id": "dripfang-poison",
+ "image": "/item-icons/lorc/poison-bottle.svg",
+ "name": "Dripfang Poison",
+ "rarity": "Rare",
+ "text": "A creature who consumes this poison takes 8d10 direct magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Poison: 8d10 direct magic damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 8,
+       "sides": 10
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Poison: 8d10 direct magic damage",
+     "chatButton": "Poison: 8d10 direct magic damage",
+     "roll": "Poison: 8d10 direct magic damage",
+     "reportTitle": "{source} - Poison: 8d10 direct magic damage"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

@@ -1,13 +1,39 @@
 import type { CharacterSheet } from './data';
+import type { RollMessage } from '../protocol';
+import { sharedText } from './text-catalog';
 
 export type DeathMove = 'blaze' | 'avoid' | 'risk' | 'spectral' | 'egg' | 'battleHardened' | 'unbreakable';
 
 export interface DeathMoveExtras { blessedHope?: number; mask?: boolean; wearingMask?: boolean }
 export interface DeathOptions {
-  options: Array<{ move: string; label: string; key?: string; disabled?: string }>;
-  bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string }>;
+  /** A source move's `description` is its declaration's (task TX3c); the core moves' are shared texts. */
+  options: Array<{ move: string; label: string; key?: string; disabled?: string; description?: string }>;
+  /**
+   * Task TX3c: a Hope-spend or Mask bonus's dialog `field` label, and the Mask's `confirm` box and `confirmMissing` refusal, from
+   * its declaration.
+   */
+  bonuses: Array<{ key: string; label: string; kind: 'hopeBonus' | 'hopeSpend' | 'mask'; moves: string[]; bonus?: number; disabled?: string;
+    field?: string; confirm?: string; confirmMissing?: string }>;
   undying: boolean;
+  /** Task RD4: sources the host left out of the death moves (it cannot use their automation), shown as notes. */
+  problems?: string[];
 }
+
+/**
+ * Task TX3c: the Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with the roll
+ * (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll posted before TX3c
+ * (stored chat history) has none and keeps the wording it was posted with.
+ */
+export function undyingTexts(roll: RollMessage): { title: string; confirm: string; description: string } {
+  return roll.deathResult?.undyingTexts ?? LEGACY_UNDYING_TEXTS;
+}
+
+/** The pre-TX3c Won't Stay Dead texts, read only for rolls in stored chat history that carry none (`undyingTexts`). */
+const LEGACY_UNDYING_TEXTS = {
+  title: "Won't Stay Dead",
+  confirm: "Confirm Won't Stay Dead",
+  description: 'Permanently mark one HP ({before} → {after}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.',
+};
 
 export function recoverableHp(c: CharacterSheet): number {
   return Math.max(0, c.hp.on - hpHealingFloor(c));
@@ -19,11 +45,21 @@ export function hpHealingFloor(c: CharacterSheet): number {
 }
 
 export function basicDeathOptions(): DeathOptions {
-  return { options: [{ move: 'blaze', label: 'Blaze of Glory' }, { move: 'avoid', label: 'Avoid Death' }, { move: 'risk', label: 'Risk It All' }], bonuses: [], undying: false };
+  return { options: (['blaze', 'avoid', 'risk'] as const).map(move => ({ move, label: sharedText(`death.title.${move}`) })), bonuses: [], undying: false };
 }
 
 export function canMakeDeathMove(c: CharacterSheet): boolean {
   return c.hp.slots > 0 && (c.permanentHp ?? 0) < c.hp.slots && c.hp.on === c.hp.slots && !c.pendingDeathRoll && !c.effects.some(e => e.unconsciousHp !== undefined);
+}
+
+/**
+ * Why a death-move action's button cannot open the death-move dialog now (v1 `actionBlocker`'s death-move checks; task RD4 reads it for
+ * a v2 `deathMove {move}` action).
+ */
+export function deathActionBlocker(c: CharacterSheet): string | undefined {
+  if (c.hp.slots > 0 && (c.permanentHp ?? 0) >= c.hp.slots) return sharedText('death.blocked.crossed');
+  if (c.hp.on < c.hp.slots || c.pendingDeathRoll) return sharedText('death.blocked.pending');
+  return undefined;
 }
 
 export function syncDeathState(c: CharacterSheet): void {

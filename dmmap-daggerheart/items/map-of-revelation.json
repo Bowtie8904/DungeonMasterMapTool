@@ -1,0 +1,7 @@
+{
+ "id": "map-of-revelation",
+ "image": "/item-icons/lorc/treasure-map.svg",
+ "name": "Map of Revelation",
+ "rarity": "Rare",
+ "text": "You can attune this map to one creature at a time. The map always shows the attuned creature’s location."
+}

@@ -1,0 +1,78 @@
+{
+ "id": "arcana-touched",
+ "name": "Arcana-Touched",
+ "cardType": "Ability",
+ "domain": "Arcana",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Arcana domain, gain the following benefits:\n\n- +1 bonus to your Spellcast Rolls\n- Once per rest, you can switch the results of your Hope and Fear Dice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Arcana\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Arcana-Touched"
+    }
+   },
+   {
+    "id": "trigger-swap",
+    "label": "Arcana-Touched: swap Hope and Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "dualityDice",
+      "operation": "swap"
+     }
+    ],
+    "condition": {
+     "expr": "(loadoutCount(\"Arcana\") >= 4) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+    },
+    "texts": {
+     "chatButton": "Arcana-Touched: swap Hope and Fear",
+     "reportTitle": "Arcana-Touched: swap Hope and Fear"
+    }
+   }
+  ]
+ }
+}

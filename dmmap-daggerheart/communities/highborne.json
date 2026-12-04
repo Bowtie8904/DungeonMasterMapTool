@@ -1,0 +1,50 @@
+{
+ "id": "highborne",
+ "name": "Highborne",
+ "text": "Being part of a highborne community means you’re accustomed to a life of elegance, opulence, and prestige within the upper echelons of society.",
+ "features": [
+  {
+   "name": "Privilege",
+   "text": "You have advantage on rolls to consort with nobles, negotiate prices, or leverage your reputation to get what you want.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-advantage",
+      "label": "Privilege",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Only when consorting with nobles, negotiating prices, or leveraging your reputation.",
+      "texts": {
+       "option": "Advantage with nobles, prices and reputation",
+       "name": "Privilege",
+       "applied": "Highborne - Privilege"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "advantage"
+      },
+      "condition": {
+       "expr": "(!contains(event.roll.tags, \"attack\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

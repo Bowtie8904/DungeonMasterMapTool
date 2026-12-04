@@ -1,0 +1,39 @@
+{
+ "id": "gilded-falchion",
+ "image": "/item-icons/lorc/croc-sword.svg",
+ "name": "Gilded Falchion",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Powerful",
+  "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 1,
+      "dropLowest": 1,
+      "label": "Gilded Falchion"
+     }
+    ]
+   }
+  ]
+ }
+}

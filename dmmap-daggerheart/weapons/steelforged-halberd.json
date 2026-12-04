@@ -1,0 +1,21 @@
+{
+ "id": "steelforged-halberd",
+ "image": "/item-icons/delapouite/sharp-halberd.svg",
+ "name": "Steelforged Halberd",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Scary",
+  "text": "On a successful attack, the target must mark a Stress."
+ }
+}

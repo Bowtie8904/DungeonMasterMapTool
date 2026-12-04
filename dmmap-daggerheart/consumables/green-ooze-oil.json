@@ -1,0 +1,46 @@
+{
+ "id": "green-ooze-oil",
+ "image": "/item-icons/lorc/bubbling-flask.svg",
+ "name": "Green Ooze Oil",
+ "rarity": "Uncommon",
+ "text": "You can coat your weapon in this oil. The next successful attack you make with this weapon deals an extra 1d8 magic damage and temporarily Corrodes the target. While Corroded, the target gains a −2 penalty to their damage thresholds.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-coating",
+    "label": "Green Ooze Oil",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "Next successful attack with the coated weapon.",
+    "texts": {
+     "option": "+1d8 magic damage and Corrode the target",
+     "name": "Green Ooze Oil",
+     "applied": "Green Ooze Oil"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "coating"
+    }
+   }
+  ]
+ }
+}

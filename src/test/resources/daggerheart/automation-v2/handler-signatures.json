@@ -1,0 +1,9 @@
+{
+  "bounded-pool": {
+    "parameters": {
+      "dice": { "object": { "count": "number", "sides": "number" } },
+      "targets": { "array": "actor", "maxItems": 2 }
+    },
+    "output": "roll"
+  }
+}

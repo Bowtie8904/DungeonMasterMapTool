@@ -1,0 +1,253 @@
+{
+ "id": "warlock-pact-of-the-wrathful-mastery",
+ "name": "Warlock: Pact Of The Wrathful",
+ "kind": "subclass",
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "Play the Pact of the Wrathful if you want to destroy those who act against you.",
+ "parent": "Warlock",
+ "stage": "mastery",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Fearsome Attack",
+   "text": "**Spend a Favor** to reroll any number of your damage dice. You can continue spending Favor to use this feature on the same damage roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Reroll damage dice",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Reroll damage dice",
+       "chatButton": "Reroll damage dice",
+       "roll": "Reroll damage dice",
+       "reportTitle": "Pact Of The Wrathful - Fearsome Attack - Reroll damage dice"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Fearsome Attack",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "repeatable": true
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+        },
+        "unavailable": "Select dice from a damage roll."
+       },
+       {
+        "type": "selectDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "prompt": "Select any number of damage dice to reroll. New results replace the selected dice, even if lower.",
+        "where": {
+         "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+        },
+        "min": 1,
+        "max": 1000,
+        "as": "dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "editDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "operation": "reroll",
+        "where": {
+         "expr": "contains(results.dice, die.index)"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Fearsome Attack",
+       "reportTitle": "Pact Of The Wrathful - Fearsome Attack"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Otherworldly Ire",
+   "text": "Once per rest when you take damage, you can **spend any number of Favor** to roll that many Patron Dice and target a number of creatures within Close range equal to the highest result. Each target must mark a Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Otherworldly Ire",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Favor to spend / Patron Dice to roll",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"favor\"]"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Not enough Favor",
+        "submit": "Otherworldly Ire"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": {
+         "expr": "results.amount"
+        }
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "patronSides",
+        "value": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        }
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         }
+        },
+        "label": "Patron Dice",
+        "as": "patronRoll"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.patronRoll.dice"
+        },
+        "item": "patronDie",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.patronDie.face"
+        },
+        "as": "patronFaces"
+       },
+       {
+        "type": "report",
+        "text": "Rolled {amount}d{sides}: [{faces}].",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         },
+         "faces": {
+          "expr": "results.patronFaces"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Highest result: {highest}. Target that many creatures within Close range; each target marks 1 HP.",
+        "values": {
+         "highest": {
+          "expr": "maxOf(results.patronFaces, 0)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Otherworldly Ire",
+       "chatButton": "Otherworldly Ire",
+       "roll": "Otherworldly Ire",
+       "reportTitle": "Pact Of The Wrathful - Otherworldly Ire"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

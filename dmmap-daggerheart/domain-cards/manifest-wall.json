@@ -1,0 +1,76 @@
+{
+ "id": "manifest-wall",
+ "name": "Manifest Wall",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 5,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (15)**. Once per rest on a success, **spend a Hope** to create a temporary magical wall between two points within Far range. It can be up to 50 feet high and form at any angle. Creatures or objects in its path are shunted to a side of your choice. The wall stays up until your next rest or you cast Manifest Wall again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-create",
+    "label": "Successful Manifest Wall: spend Hope and create wall",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Manifest Wall",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Spend 1 Hope to create the wall; choose its geometry and resolve shunting creatures or objects manually.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Manifest Wall: spend Hope and create wall",
+     "reportTitle": "Manifest Wall - Successful Manifest Wall: spend Hope and create wall"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 15
+  }
+ }
+}

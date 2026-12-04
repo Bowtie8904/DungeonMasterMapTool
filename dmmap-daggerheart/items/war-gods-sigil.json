@@ -1,0 +1,84 @@
+{
+ "id": "war-gods-sigil",
+ "image": "/item-icons/lorc/holy-symbol.svg",
+ "name": "War God’s Sigil",
+ "rarity": "Common",
+ "text": "You can transfer this design onto armor that doesn’t have a feature. It gains the following feature: Herald of War: On your first attack in a scene, you can add your Presence to the attack roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "armor",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Herald of War",
+       "text": "On your first attack in a scene, you can add your Presence to the attack roll."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "limits",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "counter",
+           "id": "option-herald",
+           "max": 1,
+           "per": "scene"
+          }
+         ]
+        },
+        {
+         "id": "option-herald",
+         "label": "Herald of War",
+         "trigger": {
+          "type": "roll",
+          "phase": "before",
+          "on": "attack",
+          "activation": "optional",
+          "audience": "self",
+          "scope": "any"
+         },
+         "steps": [
+          {
+           "type": "rollModifier",
+           "value": {
+            "expr": "actor.stats.traits.Presence"
+           }
+          },
+          {
+           "type": "use",
+           "counter": "option-herald"
+          }
+         ],
+         "description": "Only on your first attack in a scene.",
+         "texts": {
+          "name": "War God's Sigil",
+          "option": "Add your Presence to the attack roll",
+          "applied": "{source} - Herald of War"
+         },
+         "presentation": {
+          "mergeRollModifier": true,
+          "optionId": "herald",
+          "optionOwnUses": true,
+          "optionValue": 0
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

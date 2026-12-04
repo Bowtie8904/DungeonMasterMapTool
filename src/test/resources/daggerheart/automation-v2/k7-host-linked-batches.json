@@ -1,0 +1,5882 @@
+[
+  {
+    "name": "Lifespring heals an ally",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Lifespring",
+            "text": "Once per rest when you have access to a small amount of water, you can **mark a Stress** to clear a Hit Point on yourself or an ally within Very Close range.",
+            "source": "Tidekin",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "rest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Lifespring",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "amount": 1,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Lifespring",
+                    "chatButton": "Lifespring",
+                    "roll": "Lifespring",
+                    "reportTitle": "Tidekin - Lifespring"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Lifespring"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Lifespring"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "amount": 1,
+          "before": 0,
+          "after": 1
+        },
+        {
+          "type": "use",
+          "source": "feat-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "rest"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 1,
+          "amount": 1,
+          "before": 3,
+          "after": 2
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 1,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 2,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Close-Knit gives two Hope",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Close-Knit",
+            "text": "Once per long rest, you can **spend any number of Hope** to grant an ally within Far range an equal number of Hope.",
+            "source": "Hearthborne",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "longRest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Close-Knit",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "locals.target.tracks.hope.current < locals.target.tracks.hope.max"
+                          },
+                          "unavailable": "The ally cannot receive that much Hope."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "Hope to give",
+                          "min": 1,
+                          "maxLimit": 1000,
+                          "as": "amount",
+                          "unavailable": "The ally cannot receive that much Hope.",
+                          "max": {
+                            "expr": "min(actor.tracks.hope.current, locals.target.tracks.hope.max - locals.target.tracks.hope.current)"
+                          }
+                        },
+                        {
+                          "type": "spend",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "amount": {
+                            "expr": "results.amount"
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "operation": "gain",
+                          "amount": {
+                            "expr": "results.amount"
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Close-Knit",
+                    "chatButton": "Close-Knit",
+                    "roll": "Close-Knit",
+                    "reportTitle": "Hearthborne - Close-Knit"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Close-Knit"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Close-Knit"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "feat-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "longRest"
+        },
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 2,
+          "before": 4,
+          "after": 2
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 2,
+          "amount": 2,
+          "before": 2,
+          "after": 4
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 2,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 4,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Aid of the Spirits gives one Hope to each of two allies",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 2
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Aid of the Spirits",
+            "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Aid of the Spirits",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 2,
+                      "as": "recipients"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.recipients"
+                      },
+                      "item": "recipient",
+                      "maxIterations": 2,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                          },
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "Hope to give",
+                          "min": 1,
+                          "max": {
+                            "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                          },
+                          "maxLimit": 2,
+                          "as": "share",
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "operation": "gain",
+                          "amount": {
+                            "expr": "results.share"
+                          },
+                          "target": {
+                            "expr": "locals.recipient"
+                          }
+                        }
+                      ],
+                      "collect": {
+                        "expr": "results.share"
+                      },
+                      "as": "shares"
+                    },
+                    {
+                      "type": "require",
+                      "when": {
+                        "expr": "sum(results.shares) <= 2"
+                      },
+                      "unavailable": "Distribute 1 to 2 Hope."
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "report",
+                      "text": "Distributed 2 Hope among other PCs within Far range.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Aid of the Spirits",
+                    "reportTitle": "Summoner - Aid of the Spirits"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      },
+      "OTHER": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Aid of the Spirits"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Aid of the Spirits"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 3,
+          "before": 4,
+          "after": 1
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 1,
+          "before": 2,
+          "after": 3
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "OTHER",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 1,
+          "before": 2,
+          "after": 3
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 1,
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        },
+        {
+          "type": "report",
+          "source": "feat-1",
+          "text": "Distributed 2 Hope among other PCs within Far range."
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 1,
+        "hope": 1,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 3,
+        "effects": []
+      },
+      "OTHER": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 3,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Healing Hands heals and marks the patient",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Healing Hands",
+            "domain": "Splendor",
+            "level": 2,
+            "type": "Spell",
+            "recall": 1,
+            "text": "Make a **Spellcast Roll (13)** and target a creature other than yourself within Melee range. On a success, **mark a Stress** to clear 2 Hit Points or 2 Stress on the target. On a failure, **mark a Stress** to clear a Hit Point or a Stress on the target. You can’t heal the same target again until that target’s next long rest.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "trigger-hp",
+                  "label": "Healing Hands: clear 2 HP",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Healing Hands",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "healing"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Target within Melee range",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+                          },
+                          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+                        },
+                        {
+                          "type": "applyEffect",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "effect": {
+                            "key": "Healing Hands recovery",
+                            "name": "Healing Hands recovery",
+                            "kind": "debuff",
+                            "duration": "longRest",
+                            "stacking": "replaceKey",
+                            "text": "Cannot receive Healing Hands again until this character's long rest."
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "operation": "clear",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "amount": {
+                            "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Healing Hands: clear 2 HP",
+                    "reportTitle": "Healing Hands: clear 2 HP"
+                  }
+                },
+                {
+                  "id": "trigger-stress",
+                  "label": "Healing Hands: clear 2 Stress",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Healing Hands",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "healing"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Target within Melee range",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+                          },
+                          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+                        },
+                        {
+                          "type": "applyEffect",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "effect": {
+                            "key": "Healing Hands recovery",
+                            "name": "Healing Hands recovery",
+                            "kind": "debuff",
+                            "duration": "longRest",
+                            "stacking": "replaceKey",
+                            "text": "Cannot receive Healing Hands again until this character's long rest."
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "operation": "clear",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "amount": {
+                            "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Healing Hands: clear 2 Stress",
+                    "reportTitle": "Healing Hands: clear 2 Stress"
+                  }
+                },
+                {
+                  "id": "trigger-failed-hp",
+                  "label": "Healing Hands: clear 1 HP",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Healing Hands",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "healing"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Target within Melee range",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+                          },
+                          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+                        },
+                        {
+                          "type": "applyEffect",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "effect": {
+                            "key": "Healing Hands recovery",
+                            "name": "Healing Hands recovery",
+                            "kind": "debuff",
+                            "duration": "longRest",
+                            "stacking": "replaceKey",
+                            "text": "Cannot receive Healing Hands again until this character's long rest."
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "operation": "clear",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "amount": {
+                            "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Healing Hands: clear 1 HP",
+                    "reportTitle": "Healing Hands: clear 1 HP"
+                  }
+                },
+                {
+                  "id": "trigger-failed-stress",
+                  "label": "Healing Hands: clear 1 Stress",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Healing Hands",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "healing"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Target within Melee range",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+                          },
+                          "unavailable": "Healing Hands cannot heal this target again until their long rest."
+                        },
+                        {
+                          "type": "applyEffect",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "effect": {
+                            "key": "Healing Hands recovery",
+                            "name": "Healing Hands recovery",
+                            "kind": "debuff",
+                            "duration": "longRest",
+                            "stacking": "replaceKey",
+                            "text": "Cannot receive Healing Hands again until this character's long rest."
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "operation": "clear",
+                          "target": {
+                            "expr": "locals.target"
+                          },
+                          "amount": {
+                            "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Healing Hands: clear 1 Stress",
+                    "reportTitle": "Healing Hands: clear 1 Stress"
+                  }
+                }
+              ],
+              "presentation": {
+                "spellcastDifficulty": 13
+              }
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Healing Hands"
+      },
+      "rule": "trigger-hp",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Healing Hands"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "amount": 1,
+          "before": 0,
+          "after": 1
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ALLY",
+          "id": "k7-effect-0",
+          "source": "card-1",
+          "effect": {
+            "key": "Healing Hands recovery",
+            "name": "Healing Hands recovery",
+            "kind": "debuff",
+            "duration": "longRest",
+            "stacking": "replaceKey",
+            "text": "Cannot receive Healing Hands again until this character's long rest."
+          },
+          "params": {}
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 2,
+          "amount": 2,
+          "before": 3,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 1,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 1,
+        "stress": 3,
+        "hope": 2,
+        "effects": [
+          "Healing Hands recovery"
+        ]
+      }
+    }
+  },
+  {
+    "name": "Sparing Touch clears two of the caster's own HP",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 4
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Sparing Touch",
+            "text": "Once per long rest, touch a creature and clear 2 Hit Points or 2 Stress from them.",
+            "source": "Seraph: Divine Wielder",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "longRest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-hp",
+                  "label": "Clear 2 HP",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "amount": 2,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 2 HP",
+                    "chatButton": "Clear 2 HP",
+                    "roll": "Clear 2 HP",
+                    "reportTitle": "Seraph: Divine Wielder - Sparing Touch - Clear 2 HP"
+                  }
+                },
+                {
+                  "id": "action-stress",
+                  "label": "Clear 2 Stress",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "amount": 2,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 2 Stress",
+                    "chatButton": "Clear 2 Stress",
+                    "roll": "Clear 2 Stress",
+                    "reportTitle": "Seraph: Divine Wielder - Sparing Touch - Clear 2 Stress"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Sparing Touch"
+      },
+      "rule": "action-hp",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Sparing Touch"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "feat-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "longRest"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 2,
+          "amount": 2,
+          "before": 3,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 1,
+        "stress": 4,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Mending Touch clears one Stress of an ally",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Mending Touch",
+            "domain": "Splendor",
+            "level": 1,
+            "type": "Spell",
+            "recall": 1,
+            "text": "You lay your hands upon a creature and channel healing magic to close their wounds. When you can take a few minutes to focus on the target you’re helping, you can **spend 2 Hope** to clear a Hit Point or a Stress on them.\n\nOnce per long rest, when you spend this healing time learning something new about them or revealing something about yourself, you can clear 2 Hit Points or 2 Stress on them instead.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "longRest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-hp",
+                  "label": "Clear 1 HP",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 2
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "amount": 1,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 1 HP",
+                    "chatButton": "Clear 1 HP",
+                    "roll": "Clear 1 HP",
+                    "reportTitle": "{source} - Clear 1 HP"
+                  }
+                },
+                {
+                  "id": "action-stress",
+                  "label": "Clear 1 Stress",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 2
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "amount": 1,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 1 Stress",
+                    "chatButton": "Clear 1 Stress",
+                    "roll": "Clear 1 Stress",
+                    "reportTitle": "{source} - Clear 1 Stress"
+                  }
+                },
+                {
+                  "id": "action-greater-hp",
+                  "label": "Clear 2 HP (once per long rest)",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 2
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "amount": 2,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 2 HP (once per long rest)",
+                    "chatButton": "Clear 2 HP (once per long rest)",
+                    "roll": "Clear 2 HP (once per long rest)",
+                    "reportTitle": "{source} - Clear 2 HP (once per long rest)"
+                  }
+                },
+                {
+                  "id": "action-greater-stress",
+                  "label": "Clear 2 Stress (once per long rest)",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 2
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "amount": 2,
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Clear 2 Stress (once per long rest)",
+                    "chatButton": "Clear 2 Stress (once per long rest)",
+                    "roll": "Clear 2 Stress (once per long rest)",
+                    "reportTitle": "{source} - Clear 2 Stress (once per long rest)"
+                  }
+                }
+              ]
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Mending Touch"
+      },
+      "rule": "action-stress",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Mending Touch"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 2,
+          "before": 4,
+          "after": 2
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 1,
+          "amount": 1,
+          "before": 3,
+          "after": 2
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 2,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 2,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Regeneration clears 1d4 HP of an ally",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Regeneration",
+            "text": "Touch a creature and **spend 3 Hope**. That creature clears **1d4** Hit Points.",
+            "source": "Druid: Warden of Renewal",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Regeneration",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose a character",
+                      "from": "connectedParty",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": 1,
+                            "sides": 4
+                          },
+                          "as": "stepRoll0"
+                        },
+                        {
+                          "type": "change",
+                          "operation": "clear",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "amount": {
+                            "expr": "max(0, results.stepRoll0.total)"
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Regeneration",
+                    "chatButton": "Regeneration",
+                    "roll": "Regeneration",
+                    "reportTitle": "Druid: Warden of Renewal - Regeneration"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-1",
+        "name": "Regeneration"
+      },
+      "rule": "action-use",
+      "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Regeneration"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 3,
+          "before": 4,
+          "after": 1
+        },
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 2,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 2,
+                  "sides": 4,
+                  "kept": true,
+                  "source": "Regeneration",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 2,
+          "amount": 2,
+          "before": 3,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 1,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 1,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Second Wind clears the caster's Stress",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 4
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Second Wind",
+            "domain": "Splendor",
+            "level": 3,
+            "type": "Ability",
+            "recall": 2,
+            "text": "Once per rest, when you succeed on an attack against an adversary, you can clear 3 Stress or a Hit Point. On a success with Hope, you also clear 3 Stress or a Hit Point on an ally within Close range of you.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "rest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Second Wind",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "choose",
+                      "prompt": "Benefit",
+                      "min": 1,
+                      "max": 1,
+                      "as": "benefit",
+                      "options": [
+                        {
+                          "id": "hp",
+                          "label": "Clear 1 HP"
+                        },
+                        {
+                          "id": "stress",
+                          "label": "Clear 3 Stress"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "contains(results.benefit, \"hp\")"
+                      },
+                      "then": [
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "operation": "clear",
+                          "amount": 1
+                        }
+                      ],
+                      "else": [
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "operation": "clear",
+                          "amount": 3
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Second Wind",
+                    "chatButton": "Second Wind",
+                    "roll": "Second Wind",
+                    "reportTitle": "Second Wind"
+                  }
+                },
+                {
+                  "id": "trigger-use",
+                  "label": "Second Wind",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "choose",
+                      "prompt": "Benefit",
+                      "min": 1,
+                      "max": 1,
+                      "as": "benefit",
+                      "options": [
+                        {
+                          "id": "hp",
+                          "label": "Clear 1 HP"
+                        },
+                        {
+                          "id": "stress",
+                          "label": "Clear 3 Stress"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "event.roll.critical || event.roll.hope > event.roll.fear"
+                      },
+                      "then": [
+                        {
+                          "type": "selectTargets",
+                          "prompt": "Yourself or an ally within Close range",
+                          "from": "allActors",
+                          "includeSelf": true,
+                          "min": 1,
+                          "max": 1,
+                          "as": "targets"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.targets"
+                          },
+                          "item": "target",
+                          "maxIterations": 1,
+                          "steps": [
+                            {
+                              "type": "branch",
+                              "condition": {
+                                "expr": "contains(results.benefit, \"hp\")"
+                              },
+                              "then": [
+                                {
+                                  "type": "change",
+                                  "resource": {
+                                    "track": "hp"
+                                  },
+                                  "operation": "clear",
+                                  "amount": 1,
+                                  "target": {
+                                    "expr": "locals.target"
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "type": "change",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "operation": "clear",
+                                  "amount": 3,
+                                  "target": {
+                                    "expr": "locals.target"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "else": [
+                        {
+                          "type": "branch",
+                          "condition": {
+                            "expr": "contains(results.benefit, \"hp\")"
+                          },
+                          "then": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "hp"
+                              },
+                              "operation": "clear",
+                              "amount": 1
+                            }
+                          ],
+                          "else": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "stress"
+                              },
+                              "operation": "clear",
+                              "amount": 3
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "chatButton": "Second Wind",
+                    "reportTitle": "Second Wind"
+                  },
+                  "condition": {
+                    "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  }
+                }
+              ]
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Second Wind"
+      },
+      "rule": "action-use",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Second Wind"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "card-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "rest"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 3,
+          "amount": 3,
+          "before": 4,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 3,
+        "stress": 1,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Second Wind after an attack with Hope clears an ally's Stress",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Second Wind",
+            "domain": "Splendor",
+            "level": 3,
+            "type": "Ability",
+            "recall": 2,
+            "text": "Once per rest, when you succeed on an attack against an adversary, you can clear 3 Stress or a Hit Point. On a success with Hope, you also clear 3 Stress or a Hit Point on an ally within Close range of you.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "limits",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "counter",
+                      "id": "source",
+                      "max": 1,
+                      "per": "rest"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-use",
+                  "label": "Second Wind",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "choose",
+                      "prompt": "Benefit",
+                      "min": 1,
+                      "max": 1,
+                      "as": "benefit",
+                      "options": [
+                        {
+                          "id": "hp",
+                          "label": "Clear 1 HP"
+                        },
+                        {
+                          "id": "stress",
+                          "label": "Clear 3 Stress"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "contains(results.benefit, \"hp\")"
+                      },
+                      "then": [
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "operation": "clear",
+                          "amount": 1
+                        }
+                      ],
+                      "else": [
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "operation": "clear",
+                          "amount": 3
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Second Wind",
+                    "chatButton": "Second Wind",
+                    "roll": "Second Wind",
+                    "reportTitle": "Second Wind"
+                  }
+                },
+                {
+                  "id": "trigger-use",
+                  "label": "Second Wind",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "choose",
+                      "prompt": "Benefit",
+                      "min": 1,
+                      "max": 1,
+                      "as": "benefit",
+                      "options": [
+                        {
+                          "id": "hp",
+                          "label": "Clear 1 HP"
+                        },
+                        {
+                          "id": "stress",
+                          "label": "Clear 3 Stress"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "use",
+                      "counter": "source"
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "event.roll.critical || event.roll.hope > event.roll.fear"
+                      },
+                      "then": [
+                        {
+                          "type": "selectTargets",
+                          "prompt": "Yourself or an ally within Close range",
+                          "from": "allActors",
+                          "includeSelf": true,
+                          "min": 1,
+                          "max": 1,
+                          "as": "targets"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.targets"
+                          },
+                          "item": "target",
+                          "maxIterations": 1,
+                          "steps": [
+                            {
+                              "type": "branch",
+                              "condition": {
+                                "expr": "contains(results.benefit, \"hp\")"
+                              },
+                              "then": [
+                                {
+                                  "type": "change",
+                                  "resource": {
+                                    "track": "hp"
+                                  },
+                                  "operation": "clear",
+                                  "amount": 1,
+                                  "target": {
+                                    "expr": "locals.target"
+                                  }
+                                }
+                              ],
+                              "else": [
+                                {
+                                  "type": "change",
+                                  "resource": {
+                                    "track": "stress"
+                                  },
+                                  "operation": "clear",
+                                  "amount": 3,
+                                  "target": {
+                                    "expr": "locals.target"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "else": [
+                        {
+                          "type": "branch",
+                          "condition": {
+                            "expr": "contains(results.benefit, \"hp\")"
+                          },
+                          "then": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "hp"
+                              },
+                              "operation": "clear",
+                              "amount": 1
+                            }
+                          ],
+                          "else": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "stress"
+                              },
+                              "operation": "clear",
+                              "amount": 3
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "chatButton": "Second Wind",
+                    "reportTitle": "Second Wind"
+                  },
+                  "condition": {
+                    "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  }
+                }
+              ]
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Second Wind"
+      },
+      "rule": "trigger-use",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Second Wind"
+        }
+      },
+      "operations": [
+        {
+          "type": "use",
+          "source": "card-1",
+          "counter": "source",
+          "used": 1,
+          "max": 1,
+          "per": "rest"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 3,
+          "amount": 3,
+          "before": 3,
+          "after": 0
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 0,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Salvation Beam heals two allies for a Stress each",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [],
+        "loadout": [
+          {
+            "name": "Salvation Beam",
+            "domain": "Splendor",
+            "level": 9,
+            "type": "Spell",
+            "recall": 2,
+            "text": "Make a **Spellcast Roll (16)**. On a success, **mark any number of Stress** to target a line of allies within Far range. You can clear Hit Points on the targets equal to the number of Stress marked, divided among them however you’d like.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "trigger-heal",
+                  "label": "Salvation Beam: allocate healing",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:card:Salvation Beam",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Wounded allies to heal",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 100,
+                      "as": "allies",
+                      "filter": {
+                        "expr": "candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked"
+                      }
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.allies"
+                      },
+                      "item": "ally",
+                      "maxIterations": 100,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "actor.tracks.stress.available >= 1"
+                          },
+                          "unavailable": "Not enough unmarked Stress for this healing."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "HP to clear",
+                          "min": 1,
+                          "maxLimit": 1000,
+                          "as": "healing",
+                          "unavailable": "Not enough unmarked Stress for this healing.",
+                          "max": {
+                            "expr": "min(locals.ally.tracks.hp.marked - locals.ally.tracks.permanentHp.marked, actor.tracks.stress.available)"
+                          }
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hp"
+                          },
+                          "operation": "clear",
+                          "amount": {
+                            "expr": "results.healing"
+                          },
+                          "target": {
+                            "expr": "locals.ally"
+                          },
+                          "as": "healed"
+                        },
+                        {
+                          "type": "spend",
+                          "resource": {
+                            "track": "stress"
+                          },
+                          "amount": {
+                            "expr": "results.healed"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                  },
+                  "texts": {
+                    "chatButton": "Salvation Beam: allocate healing",
+                    "reportTitle": "Salvation Beam: allocate healing"
+                  }
+                }
+              ],
+              "presentation": {
+                "spellcastDifficulty": 16
+              }
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": [],
+        "heritage": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      },
+      "OTHER": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Salvation Beam"
+      },
+      "rule": "trigger-heal",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Salvation Beam"
+        }
+      },
+      "operations": [
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ALLY",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 1,
+          "amount": 1,
+          "before": 3,
+          "after": 2
+        },
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "amount": 1,
+          "before": 0,
+          "after": 1
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "OTHER",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 1,
+          "amount": 1,
+          "before": 3,
+          "after": 2
+        },
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "amount": 1,
+          "before": 1,
+          "after": 2
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 2,
+        "hope": 4,
+        "effects": []
+      },
+      "ALLY": {
+        "hp": 2,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      },
+      "OTHER": {
+        "hp": 2,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Hunger of the Grave spends one Shambling Corpse on a hit",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 8,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Aid of the Spirits",
+            "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Aid of the Spirits",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 2,
+                      "as": "recipients"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.recipients"
+                      },
+                      "item": "recipient",
+                      "maxIterations": 2,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                          },
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "Hope to give",
+                          "min": 1,
+                          "max": {
+                            "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                          },
+                          "maxLimit": 2,
+                          "as": "share",
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "operation": "gain",
+                          "amount": {
+                            "expr": "results.share"
+                          },
+                          "target": {
+                            "expr": "locals.recipient"
+                          }
+                        }
+                      ],
+                      "collect": {
+                        "expr": "results.share"
+                      },
+                      "as": "shares"
+                    },
+                    {
+                      "type": "require",
+                      "when": {
+                        "expr": "sum(results.shares) <= 2"
+                      },
+                      "unavailable": "Distribute 1 to 2 Hope."
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "report",
+                      "text": "Distributed 2 Hope among other PCs within Far range.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Aid of the Spirits",
+                    "reportTitle": "Summoner - Aid of the Spirits"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "name": "Summon Entity",
+            "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "resources",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-1",
+                      "label": "First Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-1",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-2",
+                      "label": "Second Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-2",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-3",
+                      "label": "Third Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-3",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-4",
+                      "label": "Fourth Circle",
+                      "initial": 0,
+                      "pool": "summoner-circle-4",
+                      "max": 1,
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "action-summon",
+                  "label": "Summon Entities",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "summonEntities",
+                      "count": {
+                        "expr": "actor.tier"
+                      },
+                      "unavailable": "Your Entity limit is reached"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Summon Entities",
+                    "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                  }
+                },
+                {
+                  "id": "action-command",
+                  "label": "Command entity",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "requestRoll",
+                      "action": "command",
+                      "trait": "spellcast",
+                      "as": "actionRoll"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Command entity",
+                    "reportTitle": "Summoner - Summon Entity - Command entity",
+                    "roll": "Command entity"
+                  }
+                }
+              ],
+              "presentation": {
+                "resourceLayout": "card",
+                "hideProseControls": true
+              }
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "name": "First Circle - Fate Spirit",
+            "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-1",
+                      "pool": "summoner-circle-1",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-1",
+                      "name": "Fate Spirit"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-reroll",
+                  "label": "Expend Fate Spirit",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-1"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "report",
+                      "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Expend Fate Spirit",
+                    "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          },
+          {
+            "name": "Second Circle - Shambling Corpse",
+            "text": "You can summon Shambling Corpses using your Second Circle.",
+            "source": "Summoner: Necromancy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-2",
+                      "name": "Shambling Corpse"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-4"
+          },
+          {
+            "name": "Hunger of the Grave",
+            "text": "Make a Spellcast Roll against a target within Far range. On a success, your Shambling Corpses move to attack the target, dealing 5 physical damage for each Shambling Corpse before returning to you. One Shambling Corpse then disappears.",
+            "source": "Summoner: Necromancy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-roll",
+                  "label": "Spellcast roll",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "requestRoll",
+                      "action": "roll",
+                      "trait": "spellcast",
+                      "attack": true,
+                      "as": "actionRoll"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Spellcast roll",
+                    "reportTitle": "Summoner: Necromancy - Hunger of the Grave - Spellcast roll",
+                    "roll": "Spellcast roll"
+                  }
+                },
+                {
+                  "id": "trigger-hit",
+                  "label": "Hunger of the Grave: hit",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "source:feat:Hunger of the Grave",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": {
+                        "expr": "max(0, resources[\"summoner-circle-2\"]) * 5"
+                      }
+                    },
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "report",
+                      "text": "Dealt {amount} physical damage. One Shambling Corpse removed.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
+                  "condition": {
+                    "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  },
+                  "texts": {
+                    "chatButton": "Hunger of the Grave: hit",
+                    "reportTitle": "Summoner: Necromancy - Hunger of the Grave: hit"
+                  }
+                }
+              ],
+              "presentation": {
+                "hideProseControls": true
+              }
+            },
+            "instanceId": "feat-5"
+          },
+          {
+            "name": "Grim Harvest",
+            "text": "When an adversary within Far range marks its last Hit Point, you can summon one Shambling Corpse without marking a Stress.",
+            "source": "Summoner: Necromancy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-harvest",
+                  "label": "Grim Harvest",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "change",
+                      "operation": "gain",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    }
+                  ],
+                  "texts": {
+                    "button": "Grim Harvest",
+                    "reportTitle": "Summoner: Necromancy - Grim Harvest"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-6"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": [],
+        "resources": {
+          "summoner-circle-2": 2
+        }
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-5",
+        "name": "Hunger of the Grave"
+      },
+      "rule": "trigger-hit",
+      "sources": {
+        "feat-5": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Hunger of the Grave"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "pool": "summoner-circle-2"
+            }
+          },
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        },
+        {
+          "type": "report",
+          "source": "feat-5",
+          "text": "Dealt 10 physical damage. One Shambling Corpse removed."
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 4,
+        "effects": [],
+        "resources": {
+          "summoner-circle-2": 1
+        }
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Hopeful Strike spends one Angel for its 1d10",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 8,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Aid of the Spirits",
+            "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Aid of the Spirits",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 2,
+                      "as": "recipients"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.recipients"
+                      },
+                      "item": "recipient",
+                      "maxIterations": 2,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                          },
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "Hope to give",
+                          "min": 1,
+                          "max": {
+                            "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                          },
+                          "maxLimit": 2,
+                          "as": "share",
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "operation": "gain",
+                          "amount": {
+                            "expr": "results.share"
+                          },
+                          "target": {
+                            "expr": "locals.recipient"
+                          }
+                        }
+                      ],
+                      "collect": {
+                        "expr": "results.share"
+                      },
+                      "as": "shares"
+                    },
+                    {
+                      "type": "require",
+                      "when": {
+                        "expr": "sum(results.shares) <= 2"
+                      },
+                      "unavailable": "Distribute 1 to 2 Hope."
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "report",
+                      "text": "Distributed 2 Hope among other PCs within Far range.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Aid of the Spirits",
+                    "reportTitle": "Summoner - Aid of the Spirits"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "name": "Summon Entity",
+            "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "resources",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-1",
+                      "label": "First Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-1",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-2",
+                      "label": "Second Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-2",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-3",
+                      "label": "Third Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-3",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-4",
+                      "label": "Fourth Circle",
+                      "initial": 0,
+                      "pool": "summoner-circle-4",
+                      "max": 1,
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "action-summon",
+                  "label": "Summon Entities",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "summonEntities",
+                      "count": {
+                        "expr": "actor.tier"
+                      },
+                      "unavailable": "Your Entity limit is reached"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Summon Entities",
+                    "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                  }
+                },
+                {
+                  "id": "action-command",
+                  "label": "Command entity",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "requestRoll",
+                      "action": "command",
+                      "trait": "spellcast",
+                      "as": "actionRoll"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Command entity",
+                    "reportTitle": "Summoner - Summon Entity - Command entity",
+                    "roll": "Command entity"
+                  }
+                }
+              ],
+              "presentation": {
+                "resourceLayout": "card",
+                "hideProseControls": true
+              }
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "name": "First Circle - Fate Spirit",
+            "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-1",
+                      "pool": "summoner-circle-1",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-1",
+                      "name": "Fate Spirit"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-reroll",
+                  "label": "Expend Fate Spirit",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-1"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "report",
+                      "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Expend Fate Spirit",
+                    "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          },
+          {
+            "name": "Second Circle - Angel",
+            "text": "You can summon Angels using your Second Circle.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-2",
+                      "name": "Angel"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-4"
+          },
+          {
+            "name": "Angelic Presence",
+            "text": "While you have any Angels summoned, you have advantage on Presence rolls to influence others, as the angelic power around you inspires awe and fear.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "read"
+                    }
+                  ]
+                },
+                {
+                  "id": "option-influence",
+                  "label": "Angelic Presence: influence others",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "trait:Presence",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "value": 0
+                    },
+                    {
+                      "type": "dualityDice",
+                      "operation": "advantage"
+                    }
+                  ],
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "influence"
+                  },
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-2\"] > 0)"
+                  },
+                  "texts": {
+                    "name": "Angelic Presence",
+                    "option": "Angelic Presence: influence others",
+                    "applied": "Summoner: Theurgy - Angelic Presence: influence others"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-5"
+          },
+          {
+            "name": "Hopeful Strike",
+            "text": "When you succeed with Hope on an attack roll, you can command one Angel to deal an extra 1d10 magic damage to the target. The Angel then disappears.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "read"
+                    },
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "trigger-strike",
+                  "label": "Hopeful Strike: 1d10 magic",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "summoner-hopeful-strike"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "applyEffect",
+                      "effect": {
+                        "key": "Hopeful Strike damage",
+                        "name": "Hopeful Strike damage",
+                        "kind": "buff",
+                        "duration": "manual",
+                        "stacking": "replaceKey",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "option-damage",
+                              "label": "Extra magic damage",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "before",
+                                "on": "damage",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any",
+                                "defaultOn": true
+                              },
+                              "steps": [
+                                {
+                                  "type": "rollModifier",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 10
+                                  }
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Hopeful Strike damage"
+                                }
+                              ],
+                              "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+                              "presentation": {
+                                "mergeRollModifier": true,
+                                "optionId": "damage"
+                              },
+                              "texts": {
+                                "name": "Hopeful Strike damage",
+                                "option": "Extra magic damage",
+                                "applied": "Hopeful Strike damage - Extra magic damage"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  },
+                  "texts": {
+                    "chatButton": "Hopeful Strike: 1d10 magic",
+                    "reportTitle": "Summoner: Theurgy - Hopeful Strike: 1d10 magic"
+                  }
+                },
+                {
+                  "id": "trigger-divine-strike",
+                  "label": "Hopeful Strike: 1d12 magic",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "summoner-hopeful-strike"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "applyEffect",
+                      "effect": {
+                        "key": "Hopeful Strike damage",
+                        "name": "Hopeful Strike damage",
+                        "kind": "buff",
+                        "duration": "manual",
+                        "stacking": "replaceKey",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "option-damage",
+                              "label": "Extra magic damage",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "before",
+                                "on": "damage",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any",
+                                "defaultOn": true
+                              },
+                              "steps": [
+                                {
+                                  "type": "rollModifier",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 12
+                                  }
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Hopeful Strike damage"
+                                }
+                              ],
+                              "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+                              "presentation": {
+                                "mergeRollModifier": true,
+                                "optionId": "damage"
+                              },
+                              "texts": {
+                                "name": "Hopeful Strike damage",
+                                "option": "Extra magic damage",
+                                "applied": "Hopeful Strike damage - Extra magic damage"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  },
+                  "texts": {
+                    "chatButton": "Hopeful Strike: 1d12 magic",
+                    "reportTitle": "Summoner: Theurgy - Hopeful Strike: 1d12 magic"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-6"
+          },
+          {
+            "name": "Third Circle - Archangel",
+            "text": "You can summon Archangels using your Third Circle.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-3",
+                      "name": "Archangel"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-7"
+          },
+          {
+            "name": "Divine Commander",
+            "text": "While you have any Archangels summoned, the extra damage of your Hopeful Strike is 1d12 instead of 1d10.",
+            "source": "Summoner: Theurgy",
+            "instanceId": "feat-8"
+          },
+          {
+            "name": "Heavenly Aid",
+            "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-fly",
+                  "label": "Fly with Archangel",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-3"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "report",
+                      "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Fly with Archangel",
+                    "reportTitle": "Summoner: Theurgy - Heavenly Aid - Fly with Archangel"
+                  }
+                },
+                {
+                  "id": "action-help",
+                  "label": "Help an Ally",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-3"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "helpAlly",
+                      "die": 6
+                    }
+                  ],
+                  "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
+                  "texts": {
+                    "button": "Help an Ally",
+                    "reportTitle": "Summoner: Theurgy - Heavenly Aid - Help an Ally"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-9"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": [],
+        "resources": {
+          "summoner-circle-2": 1
+        }
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-6",
+        "name": "Hopeful Strike"
+      },
+      "rule": "trigger-strike",
+      "sources": {
+        "feat-6": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Hopeful Strike"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "pool": "summoner-circle-2"
+            }
+          },
+          "amount": 1,
+          "before": 1,
+          "after": 0
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "k7-effect-0",
+          "source": "feat-6",
+          "effect": {
+            "key": "Hopeful Strike damage",
+            "name": "Hopeful Strike damage",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceKey",
+            "automation": {
+              "rules": [
+                {
+                  "id": "option-damage",
+                  "label": "Extra magic damage",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "damage",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "defaultOn": true
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "dice": {
+                        "count": 1,
+                        "sides": 10
+                      }
+                    },
+                    {
+                      "type": "removeEffect",
+                      "key": "Hopeful Strike damage"
+                    }
+                  ],
+                  "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "damage"
+                  },
+                  "texts": {
+                    "name": "Hopeful Strike damage",
+                    "option": "Extra magic damage",
+                    "applied": "Hopeful Strike damage - Extra magic damage"
+                  }
+                }
+              ]
+            }
+          },
+          "params": {}
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 4,
+        "effects": [
+          "Hopeful Strike damage"
+        ],
+        "resources": {
+          "summoner-circle-2": 0
+        }
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  },
+  {
+    "name": "Heavenly Aid flies with an Archangel",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 8,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 4
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": [],
+        "proficiency": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "traits": [
+          {
+            "name": "Agility",
+            "mod": 2,
+            "marked": false
+          },
+          {
+            "name": "Strength",
+            "mod": -1,
+            "marked": false
+          },
+          {
+            "name": "Finesse",
+            "mod": 1,
+            "marked": true
+          },
+          {
+            "name": "Instinct",
+            "mod": 1,
+            "marked": true,
+            "spellcast": true
+          },
+          {
+            "name": "Presence",
+            "mod": 0,
+            "marked": false
+          },
+          {
+            "name": "Knowledge",
+            "mod": 0,
+            "marked": false
+          }
+        ],
+        "features": [
+          {
+            "name": "Aid of the Spirits",
+            "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Aid of the Spirits",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 2,
+                      "as": "recipients"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.recipients"
+                      },
+                      "item": "recipient",
+                      "maxIterations": 2,
+                      "steps": [
+                        {
+                          "type": "require",
+                          "when": {
+                            "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+                          },
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "requestAmount",
+                          "prompt": "Hope to give",
+                          "min": 1,
+                          "max": {
+                            "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+                          },
+                          "maxLimit": 2,
+                          "as": "share",
+                          "unavailable": "That character cannot receive that much Hope."
+                        },
+                        {
+                          "type": "change",
+                          "resource": {
+                            "track": "hope"
+                          },
+                          "operation": "gain",
+                          "amount": {
+                            "expr": "results.share"
+                          },
+                          "target": {
+                            "expr": "locals.recipient"
+                          }
+                        }
+                      ],
+                      "collect": {
+                        "expr": "results.share"
+                      },
+                      "as": "shares"
+                    },
+                    {
+                      "type": "require",
+                      "when": {
+                        "expr": "sum(results.shares) <= 2"
+                      },
+                      "unavailable": "Distribute 1 to 2 Hope."
+                    },
+                    {
+                      "type": "change",
+                      "operation": "clear",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "report",
+                      "text": "Distributed 2 Hope among other PCs within Far range.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Aid of the Spirits",
+                    "reportTitle": "Summoner - Aid of the Spirits"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-1"
+          },
+          {
+            "name": "Summon Entity",
+            "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "resources",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-1",
+                      "label": "First Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-1",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-2",
+                      "label": "Second Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-2",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-3",
+                      "label": "Third Circle",
+                      "initial": {
+                        "expr": "min(0, max(0, actor.level))"
+                      },
+                      "pool": "summoner-circle-3",
+                      "max": {
+                        "expr": "max(0, actor.level)"
+                      },
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    },
+                    {
+                      "type": "resource",
+                      "id": "summoner-circle-4",
+                      "label": "Fourth Circle",
+                      "initial": 0,
+                      "pool": "summoner-circle-4",
+                      "max": 1,
+                      "group": "Summoning circles",
+                      "groupMax": {
+                        "expr": "max(0, actor.level)"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "action-summon",
+                  "label": "Summon Entities",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "summonEntities",
+                      "count": {
+                        "expr": "actor.tier"
+                      },
+                      "unavailable": "Your Entity limit is reached"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Summon Entities",
+                    "reportTitle": "Summoner - Summon Entity - Summon Entities"
+                  }
+                },
+                {
+                  "id": "action-command",
+                  "label": "Command entity",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "requestRoll",
+                      "action": "command",
+                      "trait": "spellcast",
+                      "as": "actionRoll"
+                    }
+                  ],
+                  "texts": {
+                    "button": "Command entity",
+                    "reportTitle": "Summoner - Summon Entity - Command entity",
+                    "roll": "Command entity"
+                  }
+                }
+              ],
+              "presentation": {
+                "resourceLayout": "card",
+                "hideProseControls": true
+              }
+            },
+            "instanceId": "feat-2"
+          },
+          {
+            "name": "First Circle - Fate Spirit",
+            "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+            "source": "Summoner",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-1",
+                      "pool": "summoner-circle-1",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-1",
+                      "name": "Fate Spirit"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-reroll",
+                  "label": "Expend Fate Spirit",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-1"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "report",
+                      "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Expend Fate Spirit",
+                    "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-3"
+          },
+          {
+            "name": "Second Circle - Angel",
+            "text": "You can summon Angels using your Second Circle.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-2",
+                      "name": "Angel"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-4"
+          },
+          {
+            "name": "Angelic Presence",
+            "text": "While you have any Angels summoned, you have advantage on Presence rolls to influence others, as the angelic power around you inspires awe and fear.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "read"
+                    }
+                  ]
+                },
+                {
+                  "id": "option-influence",
+                  "label": "Angelic Presence: influence others",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "before",
+                    "on": "trait:Presence",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any"
+                  },
+                  "steps": [
+                    {
+                      "type": "rollModifier",
+                      "value": 0
+                    },
+                    {
+                      "type": "dualityDice",
+                      "operation": "advantage"
+                    }
+                  ],
+                  "presentation": {
+                    "mergeRollModifier": true,
+                    "optionId": "influence"
+                  },
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-2\"] > 0)"
+                  },
+                  "texts": {
+                    "name": "Angelic Presence",
+                    "option": "Angelic Presence: influence others",
+                    "applied": "Summoner: Theurgy - Angelic Presence: influence others"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-5"
+          },
+          {
+            "name": "Hopeful Strike",
+            "text": "When you succeed with Hope on an attack roll, you can command one Angel to deal an extra 1d10 magic damage to the target. The Angel then disappears.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "read"
+                    },
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-2",
+                      "pool": "summoner-circle-2",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "trigger-strike",
+                  "label": "Hopeful Strike: 1d10 magic",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "summoner-hopeful-strike"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "applyEffect",
+                      "effect": {
+                        "key": "Hopeful Strike damage",
+                        "name": "Hopeful Strike damage",
+                        "kind": "buff",
+                        "duration": "manual",
+                        "stacking": "replaceKey",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "option-damage",
+                              "label": "Extra magic damage",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "before",
+                                "on": "damage",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any",
+                                "defaultOn": true
+                              },
+                              "steps": [
+                                {
+                                  "type": "rollModifier",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 10
+                                  }
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Hopeful Strike damage"
+                                }
+                              ],
+                              "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+                              "presentation": {
+                                "mergeRollModifier": true,
+                                "optionId": "damage"
+                              },
+                              "texts": {
+                                "name": "Hopeful Strike damage",
+                                "option": "Extra magic damage",
+                                "applied": "Hopeful Strike damage - Extra magic damage"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  },
+                  "texts": {
+                    "chatButton": "Hopeful Strike: 1d10 magic",
+                    "reportTitle": "Summoner: Theurgy - Hopeful Strike: 1d10 magic"
+                  }
+                },
+                {
+                  "id": "trigger-divine-strike",
+                  "label": "Hopeful Strike: 1d12 magic",
+                  "trigger": {
+                    "type": "roll",
+                    "phase": "after",
+                    "on": "attack",
+                    "activation": "optional",
+                    "audience": "self",
+                    "scope": "any",
+                    "group": "summoner-hopeful-strike"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-2"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "applyEffect",
+                      "effect": {
+                        "key": "Hopeful Strike damage",
+                        "name": "Hopeful Strike damage",
+                        "kind": "buff",
+                        "duration": "manual",
+                        "stacking": "replaceKey",
+                        "automation": {
+                          "rules": [
+                            {
+                              "id": "option-damage",
+                              "label": "Extra magic damage",
+                              "trigger": {
+                                "type": "roll",
+                                "phase": "before",
+                                "on": "damage",
+                                "activation": "optional",
+                                "audience": "self",
+                                "scope": "any",
+                                "defaultOn": true
+                              },
+                              "steps": [
+                                {
+                                  "type": "rollModifier",
+                                  "dice": {
+                                    "count": 1,
+                                    "sides": 12
+                                  }
+                                },
+                                {
+                                  "type": "removeEffect",
+                                  "key": "Hopeful Strike damage"
+                                }
+                              ],
+                              "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
+                              "presentation": {
+                                "mergeRollModifier": true,
+                                "optionId": "damage"
+                              },
+                              "texts": {
+                                "name": "Hopeful Strike damage",
+                                "option": "Extra magic damage",
+                                "applied": "Hopeful Strike damage - Extra magic damage"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "condition": {
+                    "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                  },
+                  "texts": {
+                    "chatButton": "Hopeful Strike: 1d12 magic",
+                    "reportTitle": "Summoner: Theurgy - Hopeful Strike: 1d12 magic"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-6"
+          },
+          {
+            "name": "Third Circle - Archangel",
+            "text": "You can summon Archangels using your Third Circle.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "entity",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "entityPool",
+                      "resource": "summoner-circle-3",
+                      "name": "Archangel"
+                    }
+                  ]
+                }
+              ]
+            },
+            "instanceId": "feat-7"
+          },
+          {
+            "name": "Divine Commander",
+            "text": "While you have any Archangels summoned, the extra damage of your Hopeful Strike is 1d12 instead of 1d10.",
+            "source": "Summoner: Theurgy",
+            "instanceId": "feat-8"
+          },
+          {
+            "name": "Heavenly Aid",
+            "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
+            "source": "Summoner: Theurgy",
+            "automation": {
+              "rules": [
+                {
+                  "id": "pool-bindings",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "bindPool",
+                      "id": "summoner-circle-3",
+                      "pool": "summoner-circle-3",
+                      "access": "write"
+                    }
+                  ]
+                },
+                {
+                  "id": "action-fly",
+                  "label": "Fly with Archangel",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-3"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "let",
+                      "as": "reportAmount",
+                      "value": 0
+                    },
+                    {
+                      "type": "report",
+                      "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
+                      "values": {
+                        "amount": {
+                          "expr": "max(0, results.reportAmount)"
+                        }
+                      }
+                    }
+                  ],
+                  "texts": {
+                    "button": "Fly with Archangel",
+                    "reportTitle": "Summoner: Theurgy - Heavenly Aid - Fly with Archangel"
+                  }
+                },
+                {
+                  "id": "action-help",
+                  "label": "Help an Ally",
+                  "trigger": {
+                    "type": "action",
+                    "timing": "action",
+                    "visibility": "sheet"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "resource": "summoner-circle-3"
+                      },
+                      "amount": 1
+                    },
+                    {
+                      "type": "helpAlly",
+                      "die": 6
+                    }
+                  ],
+                  "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
+                  "texts": {
+                    "button": "Help an Ally",
+                    "reportTitle": "Summoner: Theurgy - Heavenly Aid - Help an Ally"
+                  }
+                }
+              ]
+            },
+            "instanceId": "feat-9"
+          }
+        ],
+        "loadout": [],
+        "inventory": [],
+        "heritage": [],
+        "resources": {
+          "summoner-circle-3": 1
+        }
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "effects": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-9",
+        "name": "Heavenly Aid"
+      },
+      "rule": "action-fly",
+      "sources": {
+        "feat-9": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Heavenly Aid"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "pool": "summoner-circle-3"
+            }
+          },
+          "amount": 1,
+          "before": 1,
+          "after": 0
+        },
+        {
+          "type": "report",
+          "source": "feat-9",
+          "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually."
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "hope": 4,
+        "effects": [],
+        "resources": {
+          "summoner-circle-3": 0
+        }
+      },
+      "ALLY": {
+        "hp": 3,
+        "stress": 3,
+        "hope": 2,
+        "effects": []
+      }
+    }
+  }
+]

@@ -1,0 +1,44 @@
+{
+ "id": "staff-of-reversal",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Staff of Reversal",
+ "rarity": "Rare",
+ "text": "You can break this staff against the ground to reverse one magical transformation or effect within Far range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Break",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Reversed one magical transformation or effect within Far range.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Break",
+     "chatButton": "Break",
+     "roll": "Break",
+     "reportTitle": "{source} - Break"
+    }
+   }
+  ]
+ }
+}

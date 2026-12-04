@@ -1,0 +1,66 @@
+{
+ "id": "brace",
+ "name": "Brace",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 3,
+ "recall": 1,
+ "text": "When you mark an Armor Slot to reduce incoming damage, you can **mark a Stress** to mark an additional Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Brace",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Brace",
+     "chatButton": "Brace",
+     "roll": "Brace",
+     "reportTitle": "Brace"
+    }
+   },
+   {
+    "id": "mitigation-brace",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Brace",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "armorSlots",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Mark an additional Armor Slot",
+     "name": "Brace"
+    }
+   }
+  ]
+ }
+}

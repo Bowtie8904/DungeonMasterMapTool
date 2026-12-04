@@ -1,0 +1,60 @@
+{
+ "id": "phantom-retreat",
+ "name": "Phantom Retreat",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 5,
+ "recall": 2,
+ "text": "**Spend a Hope** to activate Phantom Retreat where you’re currently standing. **Spend another Hope** at any time before your next rest to disappear from where you are and reappear where you were standing when you activated Phantom Retreat. This spell ends after you reappear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Phantom Retreat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "hasEffect(\"Phantom Retreat\", false)"
+      },
+      "then": [
+       {
+        "type": "removeEffect",
+        "key": "Phantom Retreat"
+       }
+      ],
+      "else": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Phantom Retreat",
+         "name": "Phantom Retreat",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Activate Phantom Retreat again, spending another Hope, to return to the original location and end this effect."
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Phantom Retreat",
+     "chatButton": "Phantom Retreat",
+     "roll": "Phantom Retreat",
+     "reportTitle": "Phantom Retreat"
+    }
+   }
+  ]
+ }
+}

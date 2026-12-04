@@ -1,0 +1,57 @@
+{
+ "id": "gnome",
+ "name": "Gnome",
+ "text": "Gnomes are typically small humanoids with conical heads and the ability to teleport short distances.",
+ "features": [
+  {
+   "name": "Nimble Fingers",
+   "text": "When you make a Finesse Roll, you can **spend 2 Hope** to reroll your Hope Die.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Nimble Fingers: reroll Hope Die",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Finesse",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "hope"
+       }
+      ],
+      "texts": {
+       "chatButton": "Nimble Fingers: reroll Hope Die",
+       "reportTitle": "Gnome - Nimble Fingers: reroll Hope Die",
+       "roll": "Nimble Fingers: reroll Hope Die"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Flicker Step",
+   "text": "Once per scene, you can teleport to another point you can see within Far range."
+  }
+ ]
+}

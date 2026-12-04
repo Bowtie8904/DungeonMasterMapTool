@@ -1,0 +1,80 @@
+{
+ "id": "mask-of-the-dance-master",
+ "image": "/item-icons/lorc/drama-masks.svg",
+ "name": "Mask of the Dance Master",
+ "rarity": "Rare",
+ "text": "The mask gains a token when a living creature dies within Melee range of the mask (maximum four tokens). Spend a token while wearing the mask to gain a +1 to your Hope die on a Death Move, or on a roll to prevent or remove an affliction, contagion, or condition related to you health.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "death-mask",
+      "label": "Mask tokens",
+      "initial": 0,
+      "pool": "death-mask",
+      "max": 4
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "mask",
+      "moves": [
+       "risk",
+       "avoid"
+      ],
+      "bonus": 1,
+      "texts": {
+       "field": "Spend one Mask token (+1 Hope)",
+       "confirm": "I confirm I am wearing the mask",
+       "confirmMissing": "Confirm you are wearing the mask before spending a token.",
+       "blocked": "No Mask tokens."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-gain-token",
+    "label": "Gain Mask token (confirm nearby death)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "death-mask"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gain Mask token (confirm nearby death)",
+     "chatButton": "Gain Mask token (confirm nearby death)",
+     "roll": "Gain Mask token (confirm nearby death)",
+     "reportTitle": "{source} - Gain Mask token (confirm nearby death)"
+    },
+    "presentation": {
+     "confirm": "Confirm at the table that you have earned this Mask token."
+    }
+   }
+  ],
+  "notes": [
+   "Confirm that a living creature died within Melee range before gaining a token; adjust Mask tokens manually with GM approval to correct the counter (0–4).",
+   "Confirm the mask is worn before spending one token for the optional death-move Hope bonus. Other health-related rolls and their token spending remain manual; ordinary action rolls do not spend Mask tokens automatically."
+  ]
+ }
+}

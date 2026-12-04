@@ -1,0 +1,113 @@
+{
+ "id": "towering-stalk",
+ "name": "Towering Stalk",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 3,
+ "recall": 1,
+ "text": "Once per rest, you can conjure a thick, twisting stalk within Close range that can be easily climbed. Its height can grow up to Far range.\n\n**Mark a Stress** to use this spell as an attack. Make a **Spellcast Roll** against an adversary or group of adversaries within Close range. The erupting stalk lifts targets you succeed against into the air and drops them, dealing **d8** physical damage using your Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-climb",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-climb",
+    "label": "Conjure climbing stalk",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "action-climb"
+     }
+    ],
+    "texts": {
+     "button": "Conjure climbing stalk",
+     "chatButton": "Conjure climbing stalk",
+     "roll": "Conjure climbing stalk",
+     "reportTitle": "{source} - Conjure climbing stalk"
+    }
+   },
+   {
+    "id": "action-attack",
+    "label": "Towering Stalk: attack Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "requestRoll",
+      "action": "attack",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Attack: Spellcast roll",
+     "chatButton": "Towering Stalk: attack Spellcast roll",
+     "roll": "Towering Stalk: attack Spellcast roll",
+     "reportTitle": "Towering Stalk: attack Spellcast roll"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Towering Stalk: roll d8 physical damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Towering Stalk",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      },
+      "damageType": "physical",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Towering Stalk: roll d8 physical damage",
+     "roll": "Towering Stalk: roll d8 physical damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

@@ -1,0 +1,132 @@
+{
+ "id": "aetheris",
+ "name": "Aetheris",
+ "text": "Aetheris are humanoids most easily recognized by their wings and sacred markings.",
+ "features": [
+  {
+   "name": "Hallowed Aura",
+   "text": "Once per long rest when an ally within Close range rolls with **Fear**, you can change it into a **roll with Hope** instead.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Hallowed Aura",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Hallowed Aura",
+       "chatButton": "Hallowed Aura",
+       "roll": "Hallowed Aura",
+       "reportTitle": "Aetheris - Hallowed Aura"
+      }
+     },
+     {
+      "id": "trigger-hope",
+      "label": "Hallowed Aura: change Fear into Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "ally",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "rollOutcome",
+        "outcome": "hope"
+       }
+      ],
+      "description": "An ally within Close range rolled with Fear.",
+      "texts": {
+       "chatButton": "Hallowed Aura: change Fear into Hope",
+       "reportTitle": "Aetheris - Hallowed Aura: change Fear into Hope"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Celestial Wings",
+   "text": "You have wings that allow you to fly. Once per scene while flying, you can **spend a Hope** instead of marking an Armor Slot.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "mitigation-wings",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-wings",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Spend Hope instead of an Armor Slot",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "mitigation-wings"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "severity",
+        "amount": 1
+       }
+      ],
+      "description": "Once per scene while flying, instead of marking an Armor Slot.",
+      "texts": {
+       "option": "Spend Hope instead of an Armor Slot",
+       "name": "Celestial Wings"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

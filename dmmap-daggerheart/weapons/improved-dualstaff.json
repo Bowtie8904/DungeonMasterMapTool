@@ -1,0 +1,17 @@
+{
+ "id": "improved-dualstaff",
+ "image": "/item-icons/delapouite/crescent-staff.svg",
+ "name": "Improved Dualstaff",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

@@ -6,10 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "automation:inventory": "vite-node src/automation-v2/inventory-doc.ts",
+    "automation:migrate-data": "vite-node src/automation-v2/data-migration-cli.ts --",
+    "catalogs:split": "vite-node src/automation-v2/catalog-folders-cli.ts --"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",
+    "ajv": "^8.17.1",
     "typescript": "^5.5.4",
     "vite": "^5.4.8",
     "vitest": "^2.1.2"

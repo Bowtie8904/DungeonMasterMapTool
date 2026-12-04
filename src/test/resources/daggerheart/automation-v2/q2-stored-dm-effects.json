@@ -1,0 +1,78 @@
+{
+  "note": "Task Q2: saved v1 DM effect instances. The host converts them on hydration (DmCustomEffects.migrateStored) and the browser loads the host's copy. 'v2' is the instance both DmCustomEffects.toV2 and convertV1DmEffect build; null means the instance stays v1 on both sides. Asserted by DmCustomEffectsQ2Test and q2-stored-copies.test.ts.",
+  "cases": [
+    {
+      "name": "a spent use stays spent",
+      "v1": {"id": "dm-q2-rally", "name": "Rally Die", "kind": "buff", "until": "scene", "dmManaged": true, "text": "", "dmUsesRemaining": 1, "dmUsesMax": 3,
+        "rollOptions": [{"id": "part-0", "label": "Rally Die", "roll": "action", "value": 0, "hostOwned": true, "dice": "1d6", "exclusive": "dm-effect:dm-q2-rally"}]},
+      "v2": {"key":"Rally Die","name":"Rally Die","kind":"buff","stacking":"stack","text":"","automation":{"rules":[{"id":"dm-uses","trigger":{"type":"passive"},"steps":[{"type":"state","id":"dmUses","valueType":"number","initial":1,"max":3}]},{"id":"option-part-0","label":"Rally Die","trigger":{"type":"roll","phase":"before","on":"action","activation":"optional","audience":"self","scope":"any"},"steps":[{"type":"require","when":{"expr":"state.dmUses > 0"},"unavailable":"This effect has no uses remaining."},{"type":"rollModifier","value":0,"dice":{"count":1,"sides":6}},{"type":"setState","state":"dmUses","value":{"expr":"state.dmUses - 1"}}],"presentation":{"mergeRollModifier":true,"optionId":"part-0","selectionGroup":"dm-effect:dm-q2-rally"},"texts":{"name":"Rally Die","option":"Rally Die","applied":"Rally Die"}}]},"while":{"expr":"state.dmUses > 0"},"id":"dm-q2-rally","until":"scene","dmManaged":true}
+    },
+    {
+      "name": "roll expiry, stat, slot and roll modifiers and an action",
+      "v1": {"id": "dm-q2-ward", "name": "Fading Ward", "kind": "buff", "until": "session", "dmManaged": true, "text": "Glows.", "dmUsesRemaining": 2, "dmUsesMax": 4,
+        "dmConsumeOnRoll": "damage",
+        "modifiers": [{"stat": "evasion", "value": 1}, {"stat": "hpSlots", "value": 1}, {"roll": "attack", "value": 1, "dice": "1d4"}],
+        "actions": [{"id": "part-3", "label": "Mend", "hostOwned": true, "cost": {"hope": 1}, "steps": [{"op": "clear", "resource": "hp", "amount": 1}]}]},
+      "v2": {"key":"Fading Ward","name":"Fading Ward","kind":"buff","stacking":"stack","text":"Glows.","automation":{"rules":[{"id":"dm-uses","trigger":{"type":"passive"},"steps":[{"type":"state","id":"dmUses","valueType":"number","initial":2,"max":4}]},{"id":"modifiers-0","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]},{"id":"modifiers-1","trigger":{"type":"passive"},"steps":[{"type":"grant","stat":"hp","amount":1,"lifetime":"source"}]},{"id":"modifiers-2","trigger":{"type":"roll","phase":"before","on":"attack","activation":"automatic","scope":"any"},"steps":[{"type":"rollModifier","value":1,"dice":{"count":1,"sides":4}}],"texts":{"applied":"Fading Ward"}},{"id":"action-part-3","label":"Mend","trigger":{"type":"action","timing":"action","visibility":"sheet"},"steps":[{"type":"spend","resource":{"track":"hope"},"amount":1},{"type":"change","operation":"clear","resource":{"track":"hp"},"amount":1}],"texts":{"button":"Mend","reportTitle":"Fading Ward - Mend"}},{"id":"dm-use-on-roll","description":"Expires after damage rolls","trigger":{"type":"roll","phase":"after","on":"any","activation":"automatic"},"condition":{"expr":"state.dmUses > 0 && !event.roll.hasDuality && contains(event.roll.tags, \"damage\")"},"presentation":{"noReport":true},"steps":[{"type":"setState","state":"dmUses","value":{"expr":"state.dmUses - 1"}}],"label":"Fading Ward","texts":{"chatButton":"Fading Ward"}}]},"while":{"expr":"state.dmUses > 0"},"id":"dm-q2-ward","until":"session","dmManaged":true}
+    },
+    {
+      "name": "no use limit",
+      "v1": {"id": "dm-q2-boon", "name": "Plain Boon", "kind": "debuff", "until": "manual", "dmManaged": true, "text": "", "modifiers": [{"stat": "proficiency", "value": -1}]},
+      "v2": {"key":"Plain Boon","name":"Plain Boon","kind":"debuff","stacking":"stack","text":"","automation":{"rules":[{"id":"modifiers-0","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"proficiency","value":-1}]}]},"id":"dm-q2-boon","until":"manual","dmManaged":true}
+    },
+    {
+      "name": "a field v2 does not map stays v1",
+      "v1": {"id": "dm-q2-extra", "name": "Odd Boon", "kind": "buff", "until": "manual", "dmManaged": true, "text": "", "source": "DM", "modifiers": [{"stat": "evasion", "value": 1}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "no remaining uses stays v1",
+      "v1": {"id": "dm-q2-empty", "name": "Empty Die", "kind": "buff", "until": "scene", "dmManaged": true, "text": "", "dmUsesRemaining": 0, "dmUsesMax": 1,
+        "rollOptions": [{"id": "part-0", "label": "Empty Die", "roll": "action", "value": 1, "hostOwned": true, "exclusive": "dm-effect:dm-q2-empty"}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "use-limited options in different groups stay v1",
+      "v1": {"id": "dm-q2-groups", "name": "Split Boon", "kind": "buff", "until": "scene", "dmManaged": true, "text": "", "dmUsesRemaining": 2, "dmUsesMax": 2,
+        "rollOptions": [{"id": "part-0", "label": "Split Boon", "roll": "action", "value": 1, "hostOwned": true},
+          {"id": "part-1", "label": "Split Boon", "roll": "attack", "value": 1, "hostOwned": true}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "a mitigation preset converts (task L3)",
+      "v1": {"id": "dm-q2-shield", "name": "Shielded", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Shielded", "passive": true, "reduce": 1}]},
+      "v2": {"key":"Shielded","name":"Shielded","kind":"buff","stacking":"stack","text":"","automation":{"rules":[{"id":"mitigation-part-0","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Shielded","steps":[{"type":"adjustDamage","operation":"reduce","amount":1}],"texts":{"name":"Shielded","option":"Shielded"}}]},"id":"dm-q2-shield","until":"scene","dmManaged":true}
+    },
+    {
+      "name": "a mitigation preset's integral amount written as 2.0 converts like 2",
+      "v1": {"id": "dm-q2-float", "name": "Float Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Float Shield", "passive": true, "reduce": 2.0}]},
+      "v2": {"key":"Float Shield","name":"Float Shield","kind":"buff","stacking":"stack","text":"","automation":{"rules":[{"id":"mitigation-part-0","trigger":{"type":"event","event":"damage.before","activation":"automatic"},"label":"Float Shield","steps":[{"type":"adjustDamage","operation":"reduce","amount":2}],"texts":{"name":"Float Shield","option":"Float Shield"}}]},"id":"dm-q2-float","until":"scene","dmManaged":true}
+    },
+    {
+      "name": "a mitigation preset with a fractional amount stays v1",
+      "v1": {"id": "dm-q2-half", "name": "Half Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Half Shield", "passive": true, "reduce": 2.5}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "a mitigation preset not in the shape the DM dialog writes stays v1",
+      "v1": {"id": "dm-q2-odd", "name": "Odd Shield", "kind": "buff", "until": "scene", "dmManaged": true, "text": "",
+        "mitigation": [{"id": "part-0", "label": "Odd Shield", "passive": true, "reduce": 1, "halve": true}]},
+      "v2": null,
+      "staysV1": true
+    },
+    {
+      "name": "roll expiry without uses stays v1",
+      "v1": {"id": "dm-q2-stray", "name": "Stray", "kind": "buff", "until": "scene", "dmManaged": true, "text": "", "dmConsumeOnRoll": "action",
+        "modifiers": [{"roll": "action", "value": 1}]},
+      "v2": null,
+      "staysV1": true
+    }
+  ]
+}

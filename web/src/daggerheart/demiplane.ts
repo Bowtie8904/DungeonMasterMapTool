@@ -1,6 +1,9 @@
 import { Advancement, CharacterSheet, COMMON_BACKGROUND_FIELDS, handsUsed, ignoresWeaponBurden, LevelUpRecord, TRAIT_ORDER, TraitName } from './data';
 import { addToSheet, armorFrom, CompendiumEntry, weaponFrom } from './compendium';
 import { derivedStats, syncDerived } from './engine';
+import { sharedPlural } from './text-catalog';
+import { syncAutomationState } from './automation-state';
+import { stanceCatalog } from './creation-declarations';
 import { CLASS_GUIDES } from './guide';
 import { backgroundFields, characterBackgroundFields, syncBackgroundDetails } from './background';
 import {
@@ -38,9 +41,15 @@ export class DemiplaneAncestryChoiceRequired extends Error {
 
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const normalize = (value: string): string => value.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
+/**
+ * Equipment matches its exact name first, then the `aliases` its catalog entry lists (task RD5: the other spellings Demiplane uses).
+ * Until the catalog lists its aliases, the one spelling v1 hard-coded ("50ft of rope") still reads "50 feet of rope".
+ */
 const itemMatches = (entries: CompendiumEntry[], name: string): CompendiumEntry[] => {
   const exact = entries.filter(e => normalize(e.name) === normalize(name));
-  if (exact.length || normalize(name) !== '50ft of rope') return exact;
+  if (exact.length) return exact;
+  const aliased = entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
+  if (aliased.length || normalize(name) !== '50ft of rope') return aliased;
   return entries.filter(e => normalize(e.name) === '50 feet of rope');
 };
 const title = (e: DemiplaneSelection): string => text(e.args.name) || text(e.args.customName)
@@ -204,7 +213,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     }
   }
   if (!traitsValid(ch.traits)) throw new Error('The starting trait allocation could not be reconstructed. Nothing was imported.');
-  const stances = foundations.find(e => e.name === ch.subclass)?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+  const stances = foundations.find(e => e.name === ch.subclass)?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length && sub) {
     ch.stances = selected(/^tabula\/unique-element\//)
       .filter(e => e.args.parentEngine === sub.key && e.args.sharedSelectionPoolID === 'martial-artist-form')
@@ -433,6 +442,8 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     if (!Number.isSafeInteger(total)) throw new Error('The saved gold amount is too large to import safely. Nothing was imported.');
     return total;
   }, 0);
+  // v2 catalog sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
+  syncAutomationState(c);
   syncDerived(c);
   for (const [field, track, maximum] of [
     ['character_health_current', c.hp, c.hp.slots],
@@ -448,7 +459,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
   }
   const scars = scalar('character_scars_current');
   if (scars !== undefined && scars !== 0)
-    issues.push(`Demiplane records ${String(scars)} scars. Death/scar benefits were not imported; review them manually.`);
+    issues.push(sharedPlural('demiplane.issue.scars', Number(scars), { count: String(scars) }));
   issues.push('Features, equipment mechanics and derived stats use the local catalogs, not Demiplane overrides. Active effects, limited-use counters and manual stat overrides are not transferred.');
   if (all.some(e => e.name === 'character_avatar') && !source.portrait)
     reportIssues.push(source.portraitIssue ?? 'The Demiplane portrait could not be downloaded. The actor keeps its current token artwork.');

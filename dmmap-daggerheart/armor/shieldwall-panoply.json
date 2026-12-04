@@ -1,0 +1,32 @@
+{
+ "id": "shieldwall-panoply",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Shieldwall Panoply",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 24
+ },
+ "feature": {
+  "name": "Bulwark Frame",
+  "text": "-1 Evasion; Allies directly behind you gain +1 Evasion against ranged attacks."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

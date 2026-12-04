@@ -1,0 +1,99 @@
+{
+ "id": "liars-bane",
+ "image": "/item-icons/lorc/three-leaves.svg",
+ "name": "Liar’s Bane",
+ "rarity": "Uncommon",
+ "text": "After you chew these leaves, for the scene you have advantage on rolls to notice traps and see through lies and deceptions, but you must mark a Stress to deceive someone else. Craft into: True Vision Serum",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Chew",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Liar’s Bane",
+       "name": "Liar’s Bane",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, you have advantage on rolls to notice traps and see through lies and deceptions, but you must mark a Stress to deceive someone else.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-deceive",
+          "label": "Deceive someone",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "Deceive someone",
+           "chatButton": "Deceive someone",
+           "roll": "Deceive someone",
+           "reportTitle": "{source} - Deceive someone"
+          }
+         },
+         {
+          "id": "option-notice",
+          "label": "Liar’s Bane",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "You must mark a Stress to deceive someone else.",
+          "texts": {
+           "option": "Advantage to notice traps and see through lies",
+           "name": "Liar’s Bane",
+           "applied": "Liar’s Bane"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "notice"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Chew",
+     "chatButton": "Chew",
+     "roll": "Chew",
+     "reportTitle": "{source} - Chew"
+    }
+   }
+  ]
+ }
+}

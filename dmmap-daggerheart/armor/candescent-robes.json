@@ -1,0 +1,46 @@
+{
+ "id": "candescent-robes",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Candescent Robes",
+ "tier": 2,
+ "armor": {
+  "score": 3,
+  "major": 6,
+  "severe": 16
+ },
+ "feature": {
+  "name": "Last Light Engine",
+  "text": "When you spend your final Hope, immediately clear 1 Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "zero-hope-clear-armor",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "actor.tracks.hope.current == 0"
+     },
+     "edge": "enter",
+     "given": {
+      "expr": "equipped(\"armor\", source.id)"
+     }
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "armor"
+      },
+      "operation": "clear",
+      "amount": 1
+     }
+    ],
+    "label": "Candescent Robes",
+    "texts": {
+     "reportTitle": "Candescent Robes"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "id": "hypnotic-shimmer",
+ "name": "Hypnotic Shimmer",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 3,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against all adversaries in front of you within Close range. Once per rest on a success, create an illusion of flashing colors and lights that temporarily *Stuns* targets you succeed against and forces them to mark a Stress. While *Stunned*, they can’t use reactions and can’t take any other actions until they clear this condition.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Successful Hypnotic Shimmer",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Hypnotic Shimmer",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Targets you succeeded against become temporarily Stunned and mark a Stress. Resolve targets and clearing Stunned at the table.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Hypnotic Shimmer",
+     "reportTitle": "Hypnotic Shimmer - Successful Hypnotic Shimmer"
+    }
+   }
+  ]
+ }
+}

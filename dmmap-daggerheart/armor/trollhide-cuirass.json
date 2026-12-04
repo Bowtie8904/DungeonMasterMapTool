@@ -1,0 +1,42 @@
+{
+ "id": "trollhide-cuirass",
+ "image": "/item-icons/delapouite/leather-armor.svg",
+ "name": "Trollhide Cuirass",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 23
+ },
+ "feature": {
+  "name": "Self-Healing",
+  "text": "When you take a rest, clear an Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-recovery",
+    "label": "clear 1 Armor Slot",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "clear 1 Armor Slot"
+    }
+   }
+  ]
+ }
+}

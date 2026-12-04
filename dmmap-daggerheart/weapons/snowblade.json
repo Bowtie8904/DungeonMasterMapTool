@@ -1,0 +1,21 @@
+{
+ "id": "snowblade",
+ "image": "/item-icons/lorc/ice-spear.svg",
+ "name": "Snowblade",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Freezing",
+  "text": "On a successful attack, the target is temporarily Restrained. If you take damage from fire, the Snowblade loses this feature until your next rest."
+ }
+}

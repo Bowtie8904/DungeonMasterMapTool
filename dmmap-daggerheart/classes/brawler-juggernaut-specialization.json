@@ -1,0 +1,165 @@
+{
+ "id": "brawler-juggernaut-specialization",
+ "name": "Brawler: Juggernaut",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "Play the Juggernaut if you want to pulverize your opponents with crushing blows.",
+ "parent": "Brawler",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Surrounded",
+   "text": "When you make an attack with a Melee weapon, you can **spend any number of Hope **to target an equal number of additional creatures within Melee range.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-targets",
+      "label": "Target additional creatures",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Additional targets / Hope (default 1)",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hope.current"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "description": "One additional target per Hope spent.",
+      "texts": {
+       "option": "Target additional creatures in Melee range",
+       "name": "Surrounded",
+       "applied": "Juggernaut - Surrounded - Target additional creatures"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "targets"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Eye for an Eye",
+   "text": "Once per rest when an adversary within Melee range forces you to mark any number of Hit Points, you can **mark a Stress** to force them to mark the same number of Hit Points.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Eye for an Eye",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Eye for an Eye",
+       "chatButton": "Eye for an Eye",
+       "roll": "Eye for an Eye",
+       "reportTitle": "Juggernaut - Eye for an Eye"
+      }
+     },
+     {
+      "id": "mitigation-retaliate",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Eye for an Eye",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "report",
+        "text": "Eye for an Eye: the adversary within Melee range marks {hp} HP.",
+        "values": {
+         "hp": {
+          "expr": "event.damage.markedHp"
+         }
+        }
+       }
+      ],
+      "description": "Once per rest; adversary must be within Melee range.",
+      "texts": {
+       "option": "Adversary marks the same Hit Points you mark",
+       "name": "Eye for an Eye"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

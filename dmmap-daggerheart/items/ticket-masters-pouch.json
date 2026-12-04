@@ -1,0 +1,43 @@
+{
+ "id": "ticket-masters-pouch",
+ "image": "/item-icons/lorc/swap-bag.svg",
+ "name": "Ticket Master’s Pouch",
+ "rarity": "Uncommon",
+ "text": "The pouch can hold a handful of gold. When you use the gold from inside it to pay for something up to a bag of gold in value, you have advantage on Presence Rolls to haggle for the price.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-advantage",
+    "label": "Ticket Master’s Pouch",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Presence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Presence Rolls when paying from the pouch, up to a bag of gold in value.",
+    "texts": {
+     "option": "Advantage to haggle for a price",
+     "name": "Ticket Master’s Pouch",
+     "applied": "Ticket Master’s Pouch"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage"
+    }
+   }
+  ]
+ }
+}

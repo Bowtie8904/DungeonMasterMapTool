@@ -1,0 +1,37 @@
+{
+ "id": "planar-wood",
+ "image": "/item-icons/delapouite/wood-pile.svg",
+ "name": "Planar Wood",
+ "rarity": "Rare",
+ "text": "When crafting a magic weapon from this infused wood, make a Finesse Roll (15). On a success, the weapon has a bonus to damage rolls of +1 (success with Fear), +2 (success with Hope), or +3 (critical success).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-craft",
+    "label": "Craft a magic weapon (Finesse 15)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "craft",
+      "trait": "Finesse",
+      "difficulty": 15,
+      "as": "actionRoll"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Craft a magic weapon (Finesse 15)",
+     "chatButton": "Craft a magic weapon (Finesse 15)",
+     "roll": "Craft a magic weapon (Finesse 15)",
+     "reportTitle": "{source} - Craft a magic weapon (Finesse 15)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,291 @@
+{
+ "id": "sorcerer",
+ "name": "Sorcerer",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Arcana",
+  "Midnight"
+ ],
+ "text": "As a sorcerer, you were born with innate magical power, and you’ve learned how to wield that power to get what you want.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Volatile Magic",
+   "text": "**Spend 3 Hope** to reroll any number of your damage dice on an attack that deals magic damage.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Volatile Magic",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Volatile Magic",
+       "chatButton": "Volatile Magic",
+       "roll": "Volatile Magic",
+       "reportTitle": "Sorcerer - Volatile Magic"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Volatile Magic",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+        },
+        "unavailable": "Select dice from a damage roll."
+       },
+       {
+        "type": "selectDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "prompt": "Select any number of damage dice to reroll. New results replace the selected dice, even if lower.",
+        "where": {
+         "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\""
+        },
+        "min": 1,
+        "max": 1000,
+        "as": "dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "editDice",
+        "roll": {
+         "expr": "event.roll"
+        },
+        "operation": "reroll",
+        "where": {
+         "expr": "contains(results.dice, die.index)"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Volatile Magic",
+       "reportTitle": "Sorcerer - Volatile Magic"
+      },
+      "condition": {
+       "expr": "(event.roll.magic)"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Arcane Sense",
+   "text": "You can sense the presence of magical people and objects within Close range.",
+   "type": "class"
+  },
+  {
+   "name": "Minor Illusion",
+   "text": "Make a **Spellcast Roll (10)**. On a success, you create a minor visual illusion no larger than yourself within Close range. This illusion is convincing to anyone at Close range or farther.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-spellcast",
+      "label": "Spellcast (10)",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "spellcast",
+        "trait": "spellcast",
+        "difficulty": 10,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Spellcast (10)",
+       "chatButton": "Spellcast (10)",
+       "roll": "Spellcast (10)",
+       "reportTitle": "Sorcerer - Minor Illusion - Spellcast (10)"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  },
+  {
+   "name": "Channel Raw Power",
+   "text": "Once per long rest, you can place a domain card from your loadout into your vault and choose to either:\n\n- Gain Hope equal to the level of the card.\n\n- Enhance a spell that deals damage, gaining a bonus to your damage roll equal to twice the level of the card.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Channel Raw Power",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "moveCard",
+        "operation": "vault",
+        "prompt": "Choose a card from your loadout to move into the vault.",
+        "as": "card"
+       },
+       {
+        "type": "choose",
+        "prompt": "Choose the benefit of the vaulted card.",
+        "min": 1,
+        "max": 1,
+        "as": "benefit",
+        "options": [
+         {
+          "id": "hope",
+          "label": "Gain Hope equal to the card level"
+         },
+         {
+          "id": "damage",
+          "label": "Prepare a bonus of twice the card level to a damaging spell"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefit, \"hope\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "results.card.level"
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Channel Raw Power",
+           "name": "Channel Raw Power",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "{card} (level {level}): +{bonus} damage on one spell.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-damage",
+              "label": "Channel Raw Power",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.bonus"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Channel Raw Power"
+               }
+              ],
+              "description": "One damaging spell.",
+              "texts": {
+               "option": "Add the bonus to a damaging spell",
+               "name": "{source}",
+               "applied": "{source}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "damage"
+              },
+              "condition": {
+               "expr": "(event.roll.magic)"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "card": {
+             "expr": "results.card.name"
+            },
+            "level": {
+             "expr": "results.card.level"
+            },
+            "bonus": {
+             "expr": "results.card.level * 2"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Channel Raw Power",
+       "chatButton": "Channel Raw Power",
+       "roll": "Channel Raw Power",
+       "reportTitle": "Sorcerer - Channel Raw Power"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

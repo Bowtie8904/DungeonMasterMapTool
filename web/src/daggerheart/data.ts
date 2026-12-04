@@ -1,9 +1,14 @@
 // Daggerheart character sheet model, mock character and pure rule helpers.
 // Rules content follows the Daggerheart SRD 1.0 (Darrington Press Community Gaming License).
 
-import type { ActiveEffect, Automation } from './engine';
+import type { ActiveEffect } from './engine';
+import type { Reset } from '../automation-v2/schema';
 import { syncDeathState } from './death';
 import { migrateVitality } from './vitality';
+import { fillLegacyOrigins, type FeatureOrigin } from './feature-origin';
+import { syncAutomationState, type AutomationState } from './automation-state';
+import { ignoresBurden } from './creation-declarations';
+import type { Automation } from '../automation-v2/v1-types';
 
 export type TraitName = 'Agility' | 'Strength' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
 
@@ -24,6 +29,8 @@ export interface Track {
 }
 
 export interface Weapon {
+  /** Per-sheet source instance identity of an owned row (automation-state.ts). */
+  instanceId?: string;
   pairedItem?: string;
   image?: string;
   catalog?: CatalogLink;
@@ -47,9 +54,12 @@ export interface Weapon {
   profile?: string;
   /** Transient: attack-linked replacement damage die size (Devastating); never saved. */
   dieOverride?: number;
+  /** Transient: extra damage dice of a feature weapon the sheet builds for a v2 `requestDamage` (`generated: "feature"`); never saved. */
+  featureExtraDice?: number;
 }
 
 export interface Armor {
+  instanceId?: string;
   image?: string;
   catalog?: CatalogLink;
   name: string;
@@ -71,9 +81,12 @@ export interface GearAttachment {
 }
 
 export interface InventoryItem {
+  instanceId?: string;
   pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
+  /** Task Z1: the host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
+  linkedItem?: { sourceActorId: string; grantId: string };
   catalog?: CatalogLink;
   name: string;
   note?: string;
@@ -96,6 +109,7 @@ export interface Spell {
 }
 
 export interface DomainCard {
+  instanceId?: string;
   catalog?: CatalogLink;
   level: number;
   domain: string;
@@ -113,8 +127,11 @@ export interface DomainCard {
 }
 
 export interface Feature {
+  instanceId?: string;
   catalog?: CatalogLink;
   source: string;
+  /** Task TX4: where the row comes from, as data; the shown `source` text is never read to decide anything. */
+  origin?: FeatureOrigin;
   name: string;
   text: string;
   hope?: boolean;
@@ -238,9 +255,14 @@ export interface CharacterSheet {
   /** Active buffs and debuffs (Effects tab) */
   effects: ActiveEffect[];
   /** Limited-use counters keyed by source (features, cards, items) */
-  usage: Record<string, { used: number; per: NonNullable<Automation['uses']>['per'] }>;
+  /** Saved use counters by source key; a v2 source's declared counters are seeded from them (automation-state.ts). */
+  usage: Record<string, { used: number; per: Reset }>;
   /** Current custom spendable pools. Definitions live on active automation sources. */
   resources?: Record<string, number>;
+  /** Generic source-namespaced automation state; unreadable values are preserved (see automation-state.ts). */
+  automationState?: AutomationState;
+  /** Next free row `instanceId` number; IDs are never reused within a sheet (see automation-state.ts). */
+  nextInstanceId?: number;
   armorTrack: Track;
   hp: Track;
   stress: Track;
@@ -309,6 +331,23 @@ export const TRAIT_ACTIONS: Record<TraitName, string> = {
 
 export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'];
 
+/**
+ * `Weapon.generated` of the active weapon a source grants while no other weapon is active (v1 `unarmedWeapon`, v2
+ * `generatedWeapon`, task F4). The saved value predates F4, when only one feature granted such a weapon; it marks any
+ * source-granted weapon and is kept so saved sheets and older clients read it unchanged.
+ */
+export const SOURCE_WEAPON = 'brawler';
+
+/** Whether a weapon row is a source-granted weapon. */
+export function isSourceWeapon(w: Pick<Weapon, 'generated'>): boolean {
+  return w.generated === SOURCE_WEAPON;
+}
+
+/** The name of the character's active source-granted weapon while it is the only active weapon (its own modifiers apply then). */
+export function activeGeneratedWeapon(c: Pick<CharacterSheet, 'activeWeapons'>): string | undefined {
+  return c.activeWeapons.length === 1 && isSourceWeapon(c.activeWeapons[0]) ? c.activeWeapons[0].name : undefined;
+}
+
 /** The class, domain and subclass of every multiclass advancement taken so far. */
 export function multiclassesOf(c: CharacterSheet): Array<{ className: string; domain: string; subclass: string }> {
   if (c.testingCharacter) return c.testingBuild?.multiclasses ?? [];
@@ -343,7 +382,7 @@ export function handsUsed(c: CharacterSheet): number {
 }
 
 export function ignoresWeaponBurden(c: CharacterSheet): boolean {
-  return [...c.features, ...c.heritage].some(f => f.automation?.ignoreWeaponBurden);
+  return [...c.features, ...c.heritage].some(f => ignoresBurden(f.automation));
 }
 
 export function signed(n: number): string {
@@ -391,7 +430,6 @@ export function dualitySucceeds(r: DualityResult, difficulty: number): boolean {
   return r.outcome === 'crit' || r.total >= difficulty;
 }
 
-export const OUTCOME_LABEL = { crit: 'Critical success', hope: 'With Hope', fear: 'With Fear' } as const;
 
 /** A blank level 1 sheet: nothing chosen yet, so the sheet offers the Character Mancer. */
 export const COMMON_BACKGROUND_FIELDS = ['Name', 'Pronouns', 'Age', 'Height', 'Physique', 'Eyes', 'Hair', 'Skin / Fur', 'Attire', 'Attitude'];
@@ -442,7 +480,11 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
   const sheet = { ...base, ...stored } as CharacterSheet;
   if (!stored.mancer) sheet.mancer = { done: true };
   migrateVitality(sheet);
+  // Task TX4 (legacy read, rows stored before it): a class or heritage row without an origin gets the one its source text named.
+  fillLegacyOrigins(sheet.features);
+  fillLegacyOrigins(sheet.heritage);
   syncDeathState(sheet);
+  syncAutomationState(sheet, { copyRows: true });
   return sheet;
 }
 
@@ -481,14 +523,14 @@ export function mockCharacter(): CharacterSheet {
       { name: 'Fast Learner, always the first to pick up a new trick on the trail', mod: 2 },
     ],
     features: [
-      { source: 'Class feature - Ranger', name: 'Class feature name', text: 'Feature text comes from the class data.' },
+      { source: 'Class feature - Ranger', origin: { kind: 'class', name: 'Ranger' }, name: 'Class feature name', text: 'Feature text comes from the class data.' },
       { source: 'Hope feature - spend 3 Hope', name: 'Class Hope feature', text: 'Class Hope feature text comes from the class data.', hope: true, cost: 3 },
-      { source: 'Subclass foundation - Wayfinder', name: 'Foundation feature (Spellcast: Instinct)', text: 'Foundation feature text and Spellcast trait come from the subclass card.' },
+      { source: 'Subclass foundation - Wayfinder', origin: { kind: 'subclass', name: 'Wayfinder', stage: 'foundation' }, name: 'Foundation feature (Spellcast: Instinct)', text: 'Foundation feature text and Spellcast trait come from the subclass card.' },
     ],
     heritage: [
-      { source: 'Ancestry - Human (first)', name: 'Ancestry feature one', text: 'Text from the ancestry card.' },
-      { source: 'Ancestry - Human (second)', name: 'Ancestry feature two', text: 'Ancestry feature text.' },
-      { source: 'Community - Wildborne', name: 'Community feature', text: 'Community feature text from the community card.' },
+      { source: 'Ancestry - Human (first)', origin: { kind: 'ancestry', name: 'Human', slot: 'first' }, name: 'Ancestry feature one', text: 'Text from the ancestry card.' },
+      { source: 'Ancestry - Human (second)', origin: { kind: 'ancestry', name: 'Human', slot: 'second' }, name: 'Ancestry feature two', text: 'Ancestry feature text.' },
+      { source: 'Community - Wildborne', origin: { kind: 'community', name: 'Wildborne' }, name: 'Community feature', text: 'Community feature text from the community card.' },
     ],
     activeWeapons: [{ name: 'Shortbow', slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Far', damage: '2d6+3', hands: 2, tier: 1 }],
     activeArmor: { name: 'Gambeson Armor', score: 3, major: 5, severe: 11, tier: 1, feature: flexible, automation: flexibleAuto },

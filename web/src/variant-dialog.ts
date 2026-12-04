@@ -1,7 +1,7 @@
 import { el } from './login';
 import { createVariant, isCatalogObject, variantNameProblem, cloneValue, type CatalogObject } from './catalog-fields';
 import {
-  isDiceFormula, replaceFormula, variantFields, writeField, readPath, type VariantField,
+  isDiceFormula, replaceFormula, variantAutomationProblem, variantFields, writeField, readPath, type VariantField,
 } from './variant-fields';
 
 type Request = (url: string, data?: CatalogObject, method?: string) => Promise<Response>;
@@ -111,7 +111,10 @@ export async function openVariantDialog(request: Request, category: string, entr
     create.disabled = true;
     try {
       const variant = createVariant(working, nameInput.value, entries());
-      await request(`/api/dm/catalog/${category}`, { revision: doc.revision, existingId: '', entry: variant }, 'PUT');
+      const invalidAutomation = variantAutomationProblem(category, variant);
+      if (invalidAutomation) { status.textContent = invalidAutomation; refresh(); return; }
+      // Task CE3: a copy is saved as a new entry; the host requires the name to be unique and derives the id from it.
+      await request(`/api/dm/catalog/${category}/entries`, { name: String(variant.name), entry: variant }, 'POST');
       const name = String(variant.name);
       dialog.close();
       await saved(name);

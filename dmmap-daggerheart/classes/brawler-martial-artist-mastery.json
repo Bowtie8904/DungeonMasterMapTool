@@ -1,0 +1,77 @@
+{
+ "id": "brawler-martial-artist-mastery",
+ "name": "Brawler: Martial Artist",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "Play the Martial Artist if you want to use a variety of fighting styles to eliminate your foes.",
+ "parent": "Brawler",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Limit Breaker",
+   "text": "Once per rest, you can perform an unbelievable feat of athletic prowess, such as running across water, leaping between distant rooftops, or scaling a building without needing to roll. When you do, gain a Hope and clear a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Perform athletic feat",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Perform athletic feat",
+       "chatButton": "Perform athletic feat",
+       "roll": "Perform athletic feat",
+       "reportTitle": "Martial Artist - Limit Breaker - Perform athletic feat"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Flow State",
+   "text": "You can **mark a Stress** instead of spending a Focus to shift into a different stance. Additionally, you can **spend a Focus **instead of marking a Stress to start a combo strike.",
+   "type": "subclass"
+  }
+ ]
+}

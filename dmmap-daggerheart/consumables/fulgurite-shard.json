@@ -1,0 +1,42 @@
+{
+ "id": "fulgurite-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Fulgurite Shard",
+ "rarity": "Rare",
+ "text": "Choose a point within Far range. All targets within Close range of that point must succeed on a Reaction Roll (16) or take 3d6 magic damage and mark 1d4 Stress as lightning crackles through the area.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Throw: 3d6 magic damage (1d4 Stress)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 3,
+       "sides": 6
+      },
+      "fixed": true,
+      "damageType": "magic"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw: 3d6 magic damage (1d4 Stress)",
+     "chatButton": "Throw: 3d6 magic damage (1d4 Stress)",
+     "roll": "Throw: 3d6 magic damage (1d4 Stress)",
+     "reportTitle": "{source} - Throw: 3d6 magic damage (1d4 Stress)"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

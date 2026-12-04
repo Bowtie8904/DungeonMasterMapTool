@@ -1,0 +1,66 @@
+{
+ "id": "blood-hunter-order-of-the-ghost-slayer-foundation",
+ "name": "Blood Hunter: Order of the Ghost Slayer",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Chasing Death",
+   "text": "While you have 1–3 unmarked Hit Points, you can use your Crimson Rite feature without paying the Hit Point cost. If you have only 1 unmarked Hit Point, you roll d8s instead of d6s for the extra damage of your Crimson Rite.",
+   "type": "subclass"
+  },
+  {
+   "name": "Shadowed Grit",
+   "text": "When the GM gains a Fear from a Duality Dice roll, you can **mark a Stress** to gain a Hope.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-hope",
+      "label": "Shadowed Grit: gain a Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "The GM gained a Fear from this roll.",
+      "texts": {
+       "chatButton": "Shadowed Grit: gain a Hope",
+       "reportTitle": "Order of the Ghost Slayer - Shadowed Grit: gain a Hope"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!contains(event.roll.tags, \"reaction\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

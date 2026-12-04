@@ -1,0 +1,107 @@
+{
+ "id": "blood-of-the-kaiju",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Blood of the Kaiju",
+ "rarity": "Rare",
+ "text": "When you drink this ichor, your Hope Die becomes a d20 until the end of the scene. When it ends, mark all your remaining Stress slots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Blood of the Kaiju",
+       "name": "Blood of the Kaiju",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Your Hope Die is a d20 until the end of the scene. When the scene ends, use Scene ends to mark all your remaining Stress slots.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-end",
+          "label": "Scene ends: mark all Stress",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "change",
+            "operation": "mark",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": "all"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Blood of the Kaiju"
+           }
+          ],
+          "texts": {
+           "button": "Scene ends: mark all Stress",
+           "chatButton": "Scene ends: mark all Stress",
+           "roll": "Scene ends: mark all Stress",
+           "reportTitle": "{source} - Scene ends: mark all Stress"
+          }
+         },
+         {
+          "id": "option-kaiju",
+          "label": "Blood of the Kaiju (Hope d20)",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "replaceDie",
+            "die": "hope",
+            "size": 20
+           }
+          ],
+          "description": "Until the end of the scene; then mark all your remaining Stress.",
+          "texts": {
+           "option": "Hope die becomes a d20",
+           "name": "Blood of the Kaiju",
+           "applied": "Blood of the Kaiju (Hope d20)"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "kaiju"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

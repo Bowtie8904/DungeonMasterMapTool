@@ -1,0 +1,78 @@
+{
+ "id": "bladebarrier-mantle",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Bladebarrier Mantle",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Steelwoven",
+  "text": "Requires a Spellcasting trait; When you are hit with a physical attack, you may mark as many Armor Slots as you need to mitigate all damage of the attack. You may then mark an additional Armor Slot to reflect the attack back towards the attacker by making a Spellcast roll against their difficulty."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reflect",
+    "label": "Steelwoven: Spellcast roll to reflect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "requestRoll",
+      "action": "reflect",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "description": "After mitigating all damage of the attack, mark an additional Armor Slot to reflect it against the attacker’s Difficulty.",
+    "texts": {
+     "button": "Steelwoven: Spellcast roll to reflect",
+     "chatButton": "Steelwoven: Spellcast roll to reflect",
+     "roll": "Steelwoven: Spellcast roll to reflect",
+     "reportTitle": "{source} - Steelwoven: Spellcast roll to reflect"
+    }
+   },
+   {
+    "id": "mitigation-steel",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Steelwoven",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"physical\""
+      },
+      "unavailable": "Physical damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "description": "Requires a Spellcasting trait; when hit with a physical attack.",
+    "texts": {
+     "name": "Steelwoven",
+     "option": "Mitigate all physical damage and reflect it"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

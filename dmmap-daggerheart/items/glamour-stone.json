@@ -1,0 +1,33 @@
+{
+ "id": "glamour-stone",
+ "image": "/item-icons/lorc/crystal-eye.svg",
+ "name": "Glamour Stone",
+ "rarity": "Common",
+ "text": "Activate this pebble-sized stone to memorize the appearance of someone you can see. Spend a Hope to magically recreate this guise on yourself as an illusion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Recreate a guise",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Recreate a guise",
+     "chatButton": "Recreate a guise",
+     "roll": "Recreate a guise",
+     "reportTitle": "{source} - Recreate a guise"
+    }
+   }
+  ]
+ }
+}

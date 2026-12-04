@@ -1,0 +1,64 @@
+{
+ "id": "bec-de-corbin",
+ "image": "/item-icons/delapouite/war-pick.svg",
+ "name": "Bec de Corbin",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Devastating",
+  "text": "Before you make an attack roll, you can mark a Stress to use a d20 as your damage die."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-devastating",
+    "label": "Devastating: d20 damage die",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "damageDie": 20
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Before you make the attack roll.",
+    "texts": {
+     "name": "Devastating",
+     "option": "Use a d20 as your damage die",
+     "applied": "{source} - Devastating: d20 damage die"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "devastating"
+    }
+   }
+  ]
+ }
+}

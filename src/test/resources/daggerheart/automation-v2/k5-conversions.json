@@ -1,0 +1,187 @@
+{
+  "Beacon of Despair": {
+    "rules": [
+      {
+        "id": "armor-half-enter",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+          },
+          "edge": "enter"
+        },
+        "condition": {
+          "expr": "!hasEffect(\"Beacon of Despair\")"
+        },
+        "steps": [
+          {
+            "type": "applyEffect",
+            "effect": {
+              "key": "Beacon of Despair",
+              "name": "Beacon of Despair",
+              "kind": "debuff",
+              "duration": "manual",
+              "stacking": "stack",
+              "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
+            }
+          }
+        ],
+        "label": "Beacon of Despair",
+        "texts": {
+          "reportTitle": "Beacon of Despair"
+        }
+      },
+      {
+        "id": "armor-half-exit",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked * 2 >= actor.tracks.armor.max"
+          },
+          "edge": "exit"
+        },
+        "steps": [
+          {
+            "type": "removeEffect",
+            "key": "Beacon of Despair",
+            "fromSource": true
+          }
+        ],
+        "label": "Beacon of Despair",
+        "texts": {
+          "reportTitle": "Beacon of Despair"
+        }
+      }
+    ]
+  },
+  "Reinforced": {
+    "rules": [
+      {
+        "id": "armor-full-held-enter",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+          },
+          "edge": "enter"
+        },
+        "condition": {
+          "expr": "!hasEffect(\"Reinforced\")"
+        },
+        "steps": [
+          {
+            "type": "applyEffect",
+            "effect": {
+              "key": "Reinforced",
+              "name": "Reinforced",
+              "kind": "buff",
+              "duration": "manual",
+              "stacking": "stack",
+              "text": "+2 damage thresholds until you clear at least 1 Armor Slot.",
+              "automation": {
+                "rules": [
+                  {
+                    "id": "modifiers-0",
+                    "trigger": {
+                      "type": "passive"
+                    },
+                    "condition": {
+                      "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+                    },
+                    "steps": [
+                      {
+                        "type": "modify",
+                        "stat": "thresholds",
+                        "value": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "label": "Reinforced",
+        "texts": {
+          "reportTitle": "Reinforced"
+        }
+      },
+      {
+        "id": "armor-full-held-exit",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+          },
+          "edge": "exit"
+        },
+        "steps": [
+          {
+            "type": "removeEffect",
+            "key": "Reinforced",
+            "fromSource": true
+          }
+        ],
+        "label": "Reinforced",
+        "texts": {
+          "reportTitle": "Reinforced"
+        }
+      }
+    ]
+  },
+  "Last Bastion": {
+    "rules": [
+      {
+        "id": "armor-full-enter",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+          },
+          "edge": "enter"
+        },
+        "condition": {
+          "expr": "!hasEffect(\"Last Bastion\")"
+        },
+        "steps": [
+          {
+            "type": "applyEffect",
+            "effect": {
+              "key": "Last Bastion",
+              "name": "Last Bastion",
+              "kind": "buff",
+              "duration": "scene",
+              "stacking": "stack",
+              "text": "Resistance to all damage until the end of the scene."
+            }
+          }
+        ],
+        "label": "Last Bastion",
+        "texts": {
+          "reportTitle": "Last Bastion"
+        }
+      },
+      {
+        "id": "armor-full-exit",
+        "trigger": {
+          "type": "watch",
+          "condition": {
+            "expr": "equipped(\"armor\", source.id)"
+          },
+          "edge": "exit"
+        },
+        "steps": [
+          {
+            "type": "removeEffect",
+            "key": "Last Bastion",
+            "fromSource": true
+          }
+        ],
+        "label": "Last Bastion",
+        "texts": {
+          "reportTitle": "Last Bastion"
+        }
+      }
+    ]
+  }
+}

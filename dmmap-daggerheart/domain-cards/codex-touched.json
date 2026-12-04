@@ -1,0 +1,96 @@
+{
+ "id": "codex-touched",
+ "name": "Codex-Touched",
+ "cardType": "Ability",
+ "domain": "Codex",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Codex domain, gain the following benefits:\n\n- You can **mark a Stress** to add your Proficiency to a Spellcast Roll.\n- Once per rest, replace this card with any card from your vault without paying its Recall Cost.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-swap",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-swap",
+    "label": "Codex-Touched: swap with vault",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Codex\") >= 4"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "use",
+      "counter": "action-swap"
+     },
+     {
+      "type": "moveCard",
+      "operation": "swap",
+      "prompt": "Choose a card from your vault."
+     }
+    ],
+    "texts": {
+     "button": "Swap with vault",
+     "reportTitle": "Codex-Touched: swap with vault"
+    }
+   },
+   {
+    "id": "option-proficiency",
+    "label": "Codex-Touched",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.stats.proficiency"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "proficiency",
+     "optionValue": 0
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Codex\") >= 4)"
+    },
+    "texts": {
+     "name": "Codex-Touched",
+     "option": "Codex-Touched",
+     "applied": "Codex-Touched"
+    }
+   }
+  ]
+ }
+}

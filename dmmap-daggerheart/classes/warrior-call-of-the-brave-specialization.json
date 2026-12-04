@@ -1,0 +1,61 @@
+{
+ "id": "warrior-call-of-the-brave-specialization",
+ "name": "Warrior: Call of the Brave",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Bone"
+ ],
+ "text": "Play the Call of the Brave if you want to use the might of your enemies to fuel your own power.",
+ "parent": "Warrior",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Rise to the Challenge",
+   "text": "You are vigilant in the face of mounting danger. While you have 2 or fewer Hit Points unmarked, you can roll a **d20** as your Hope Die.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-challenge",
+      "label": "Rise to the Challenge (Hope d20)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       }
+      ],
+      "description": "Only while you have 2 or fewer Hit Points unmarked.",
+      "texts": {
+       "option": "Hope die becomes a d20",
+       "name": "Rise to the Challenge",
+       "applied": "Call of the Brave - Rise to the Challenge (Hope d20)"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "challenge"
+      },
+      "condition": {
+       "expr": "((actor.tracks.hp.max - actor.tracks.hp.marked) >= 0) && ((actor.tracks.hp.max - actor.tracks.hp.marked) <= 2)"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

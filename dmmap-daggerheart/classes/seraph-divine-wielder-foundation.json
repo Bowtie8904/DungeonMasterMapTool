@@ -1,0 +1,173 @@
+{
+ "id": "seraph-divine-wielder-foundation",
+ "name": "Seraph: Divine Wielder",
+ "kind": "subclass",
+ "domains": [
+  "Splendor",
+  "Valor"
+ ],
+ "text": "Play the Divine Wielder if you want to dominate the battlefield with a legendary weapon.",
+ "parent": "Seraph",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Spirit Weapon",
+   "text": "When you have an equipped weapon with a range of Melee or Very Close, it can fly from your hand to attack an adversary within Close range and then return to you. You can **mark a Stress** to target an additional adversary within range with the same attack roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-use",
+      "label": "Spirit Weapon: target an additional adversary",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Spirit Weapon: target an additional adversary",
+       "reportTitle": "Divine Wielder - Spirit Weapon: target an additional adversary"
+      },
+      "condition": {
+       "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.ownWeapon && (lower(event.roll.weaponRange) == \"melee\" || lower(event.roll.weaponRange) == \"very close\" || lower(event.roll.weaponRange) == \"close\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Sparing Touch",
+   "text": "Once per long rest, touch a creature and clear 2 Hit Points or 2 Stress from them.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-hp",
+      "label": "Clear 2 HP",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Clear 2 HP",
+       "chatButton": "Clear 2 HP",
+       "roll": "Clear 2 HP",
+       "reportTitle": "Divine Wielder - Sparing Touch - Clear 2 HP"
+      }
+     },
+     {
+      "id": "action-stress",
+      "label": "Clear 2 Stress",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "clear",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Clear 2 Stress",
+       "chatButton": "Clear 2 Stress",
+       "roll": "Clear 2 Stress",
+       "reportTitle": "Divine Wielder - Sparing Touch - Clear 2 Stress"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

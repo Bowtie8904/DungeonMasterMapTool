@@ -1,0 +1,66 @@
+{
+ "id": "potion-of-vigilance",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Potion of Vigilance",
+ "rarity": "Rare",
+ "text": "You can drink this potion to gain a +1 bonus to your Evasion until you mark a Hit Point.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Potion of Vigilance",
+       "name": "Potion of Vigilance",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Evasion until you mark a Hit Point.",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage || event.marked.stress == 0"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

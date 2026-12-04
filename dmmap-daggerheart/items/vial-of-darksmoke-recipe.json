@@ -1,0 +1,38 @@
+{
+ "id": "vial-of-darksmoke-recipe",
+ "image": "/item-icons/lorc/tied-scroll.svg",
+ "name": "Vial of Darksmoke Recipe",
+ "rarity": "Uncommon",
+ "text": "As a downtime move, you can mark a Stress to craft a Vial of Darksmoke.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Craft a Vial of Darksmoke",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "craft": "vial-of-darksmoke"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Craft a Vial of Darksmoke",
+     "chatButton": "Craft a Vial of Darksmoke",
+     "roll": "Craft a Vial of Darksmoke",
+     "reportTitle": "{source} - Craft a Vial of Darksmoke"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "legendary-scimitar",
+ "image": "/item-icons/lorc/croc-sword.svg",
+ "name": "Legendary Scimitar",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

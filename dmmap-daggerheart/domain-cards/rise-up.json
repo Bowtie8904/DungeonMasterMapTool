@@ -1,0 +1,70 @@
+{
+ "id": "rise-up",
+ "name": "Rise Up",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 6,
+ "recall": 2,
+ "text": "Gain a bonus to your Severe threshold equal to your Proficiency.\n\nWhen you mark 1 or more Hit Points from an attack, clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "severeThreshold",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     }
+    ]
+   },
+   {
+    "id": "mitigation-rise",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Rise Up",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "damageGate",
+      "gate": "marksHp"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "stressCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: cleared {cleared} Stress.",
+      "values": {
+       "cleared": {
+        "expr": "results.stressCleared"
+       }
+      }
+     }
+    ],
+    "description": "Clear a Stress when you mark 1 or more Hit Points from an attack.",
+    "texts": {
+     "option": "Add your Proficiency to your Severe threshold",
+     "name": "Rise Up"
+    }
+   }
+  ]
+ }
+}

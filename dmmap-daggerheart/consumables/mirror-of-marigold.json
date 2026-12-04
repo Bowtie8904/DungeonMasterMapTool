@@ -1,0 +1,41 @@
+{
+ "id": "mirror-of-marigold",
+ "image": "/item-icons/lorc/mirror-mirror.svg",
+ "name": "Mirror of Marigold",
+ "rarity": "Legendary",
+ "text": "When you take damage, you can spend a Hope to negate that damage, after which the mirror shatters.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-mirror",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Mirror of Marigold",
+    "steps": [
+     {
+      "type": "consumeItem",
+      "amount": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "texts": {
+     "option": "Negate the damage; the mirror shatters",
+     "name": "Mirror of Marigold"
+    }
+   }
+  ]
+ }
+}

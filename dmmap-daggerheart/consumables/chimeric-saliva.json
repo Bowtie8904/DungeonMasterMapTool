@@ -1,0 +1,41 @@
+{
+ "id": "chimeric-saliva",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Chimeric Saliva",
+ "rarity": "Common",
+ "text": "You can apply this saliva to a weapon that deals physical damage to change its damage type to magic until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Apply to a weapon",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Chimeric Saliva",
+       "name": "Chimeric Saliva",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "The coated physical weapon deals magic damage until your next rest; choose magic damage when rolling its damage."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Apply to a weapon",
+     "chatButton": "Apply to a weapon",
+     "roll": "Apply to a weapon",
+     "reportTitle": "{source} - Apply to a weapon"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "big-bug-begone",
+ "image": "/item-icons/lorc/long-antennae-bug.svg",
+ "name": "Big Bug Begone",
+ "rarity": "Uncommon",
+ "text": "Once per rest, point this giant beetle antenna at any giant invertebrate within Close range and force it to make a Reaction Roll (15). On a failure, it is permanently transformed into a normal-sized creature of the same kind.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

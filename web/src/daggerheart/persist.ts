@@ -1,79 +1,39 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { featureOrigin } from './feature-origin';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
 import { CharacterSheet, emptyCharacter, multiclassesOf, normalizeSheet } from './data';
 import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPairedEquipment } from './compendium';
 import { syncResources } from './engine';
 import { applyTestingBuild, defaultTestingBuild } from './testing';
 import { loadRulesData } from './rules';
-import { activeCardSources, prepareBorrowedCard } from './copycat';
+import { prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
+import { syncAutomationState } from './automation-state';
+import { convertStoredCopies } from './stored-copies';
+import { companionDeclaration } from './companion';
+import { stanceCatalog } from './creation-declarations';
+import { grantedFeatures } from './feature-groups';
 
 /** Refresh copied rule metadata without rebuilding a character or resetting spent resources/advancements. */
 export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFile[]): void {
   syncPairedEquipment(c, undefined, files);
   const entries = (category: string) => files.find((f) => f.category === category)?.entries ?? [];
   if (files.some(file => file.category === 'classes')) syncBackgroundDetails(entries('classes'), c);
-  const equipment = (category: string, items: Array<{ name: string; automation?: import('./engine').Automation }>) => {
+  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
     for (const item of items) {
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry && !('catalog' in item)) item.automation = entry.automation;
     }
   };
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
-  // Only missing rest and damage-mitigation metadata is added to equipment; existing GM-authored mechanics are preserved.
-  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('./engine').Automation }>) => {
+  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
+  // damage-mitigation metadata is no longer merged into v1 rows.
+  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry?.image && !item.image) item.image = entry.image;
-      const rules = entry?.automation;
-      if (!rules) continue;
-      for (const definition of (rules.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])) {
-        if (!definition.disadvantageDie) continue;
-        for (const effect of [...c.effects, ...(item.automation?.actions ?? []).flatMap(action => action.steps ?? []).flatMap(step => step.effect ? [step.effect] : [])])
-          if (effect.name === definition.name) effect.disadvantageDie = definition.disadvantageDie;
-      }
-      if (rules.helpAllyEvasion !== undefined) {
-        item.automation ??= {};
-        item.automation.helpAllyEvasion = rules.helpAllyEvasion;
-        item.automation.actions = structuredClone(rules.actions);
-      }
-      if (rules.helpAllyDie) {
-        item.automation ??= {};
-        item.automation.helpAllyDie = structuredClone(rules.helpAllyDie);
-      }
-      if (rules.deathMove) {
-        item.automation ??= {};
-        item.automation.deathMove = structuredClone(rules.deathMove);
-        if (rules.resources) item.automation.resources = structuredClone(rules.resources);
-      }
-      if (rules.rest && !item.automation?.rest) {
-        item.automation ??= {};
-        item.automation.rest = structuredClone(rules.rest);
-      }
-      if (rules.mitigation && !item.automation?.mitigation) {
-        item.automation ??= {};
-        item.automation.mitigation = structuredClone(rules.mitigation);
-      }
-      for (const option of rules.rollOptions ?? []) {
-        if (option.roll !== 'reaction') continue;
-        item.automation ??= {};
-        const options = item.automation.rollOptions ??= [];
-        if (!options.some((current) => current.id === option.id)) options.push(structuredClone(option));
-      }
-      for (const action of rules.actions ?? []) {
-        if (!action.timing && !action.deathMove && !rules.deathMove) continue;
-        item.automation ??= {};
-        const actions = item.automation.actions ??= [];
-        const current = actions.find((a) => a.id === action.id);
-        if (!current) actions.push(structuredClone(action));
-        else {
-          current.timing ??= action.timing;
-          current.deathMove ??= action.deathMove;
-          if (action.downtime && !current.downtime) current.downtime = structuredClone(action.downtime);
-        }
-      }
     }
   };
   restMetadata('weapons', [...c.activeWeapons, ...c.carriedWeapons]);
@@ -94,16 +54,19 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   const classes = new Set([c.className, ...multiclassesOf(c).map((m) => m.className)]);
   const subclasses = new Set([c.subclass, ...multiclassesOf(c).map((m) => m.subclass.replace(/^[^:]+:\s*/, ''))]);
   // Old elemental cards had one "Fire" feature containing all four elements.
-  c.features = c.features.filter(f => !(f.name === 'Fire' && /Warden of the Elements/.test(f.source)));
+  // Task TX4: rows are matched to their entries by their origins, never by their shown source text.
+  c.features = c.features.filter(f => { const origin = featureOrigin(f);
+    return !(f.name === 'Fire' && (origin?.kind === 'subclass' ? origin.name : origin?.subclass) === 'Warden of the Elements'); });
   for (const f of [...c.features, ...c.heritage]) {
     if (f.catalog) continue;
-    const stage = /Subclass (foundation|specialization|mastery)/i.exec(f.source)?.[1]?.toLowerCase()
-      ?? (/^Multiclass .* foundation$/i.test(f.source) ? 'foundation' : undefined);
+    const origin = featureOrigin(f);
+    const stage = origin?.kind === 'subclass' || origin?.kind === 'multiclass' ? origin.stage : undefined;
+    const heritage = origin?.kind === 'ancestry' || origin?.kind === 'community' || origin?.kind === 'transformation' ? origin.name : undefined;
     const candidates = [
       ...entries('classes').filter((e) => stage
         ? e.kind === 'subclass' && e.stage === stage && classes.has(e.parent ?? '') && subclasses.has(e.name.replace(/^[^:]+:\s*/, ''))
         : e.kind === 'class' && classes.has(e.name)),
-      ...['ancestries', 'communities', 'transformations'].flatMap(entries).filter((e) => f.source.includes(e.name)),
+      ...['ancestries', 'communities', 'transformations'].flatMap(entries).filter((e) => heritage !== undefined && heritage === e.name),
     ];
     const feature = candidates.flatMap((e) => e.features ?? []).find((a) => a.name === f.name);
     if (feature) {
@@ -113,80 +76,21 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
       }
       const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
         && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (feature.automation?.stances || feature.automation?.grantsFeatures || feature.automation?.companion || witchChart) f.text = feature.text;
-      for (const name of feature.automation?.grantsFeatures ?? []) {
+      if (stanceCatalog(feature.automation).length || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      for (const name of grantedFeatures(feature.automation).names) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
         if (!granted) continue;
         const existing = c.features.find(item => item.name === name);
         if (existing) existing.text = granted.text;
-        else c.features.push({ ...structuredClone(granted), source: f.source });
+        else { const origin = featureOrigin(f); c.features.push({ ...structuredClone(granted), source: f.source, ...origin && { origin: structuredClone(origin) } }); }
       }
     } else {
       const entry = candidates.find((e) => e.name === f.name);
       if (entry) f.automation = entry.automation;
     }
   }
-  if (c.features.some(f => f.name === 'Focus' && f.automation?.actions?.some(a => a.refocus))) {
-    const previous = c.usage['feat:Stance Fighter:action:refocus'];
-    if (previous) {
-      const current = c.usage['feat:Focus:action:refocus'];
-      c.usage['feat:Focus:action:refocus'] = { ...previous, used: Math.max(previous.used, current?.used ?? 0) };
-      delete c.usage['feat:Stance Fighter:action:refocus'];
-    }
-  }
-  const stances = c.features.flatMap(f => f.automation?.stances ?? []);
-  for (const feature of [...c.features, ...c.heritage]) {
-    const pool = feature.automation?.dicePool;
-    if (!pool) continue;
-    const dice = c.effects.filter(e => e.dicePool === pool.id);
-    if (dice.length && feature.automation?.uses?.per === 'session') {
-      c.usage[`feat:${feature.name}`] ??= { used: 1, per: 'session' };
-    }
-    for (const die of dice) {
-      const value = die.counter?.value;
-      if (value === undefined) continue;
-      for (const trigger of die.rollTriggers ?? []) trigger.label = `Prayer die: +${value}`;
-      for (const mitigation of die.mitigation ?? []) mitigation.label = `Prayer die: reduce by ${value}`;
-    }
-  }
-  for (const effect of c.effects.filter(e => e.stance)) {
-    const stance = stances.find(s => s.name === effect.name);
-    if (stance) effect.text = stance.effect.text;
-  }
-  const effectDefinitions = [...c.features, ...c.heritage].flatMap(f => f.automation?.actions ?? [])
-    .flatMap(a => a.steps ?? []).flatMap(step => step.effect ? [step.effect] : []);
-  for (const effect of c.effects) {
-    const definition = effectDefinitions.find(e => e.name === effect.name);
-    for (const mitigation of effect.mitigation ?? []) {
-      const current = definition?.mitigation?.find(m => m.id === mitigation.id);
-      if (current?.description) mitigation.description = current.description;
-    }
-  }
   syncResources(c);
-}
-
-function automationSources(c: CharacterSheet): Array<{ key: string; automation?: import('./engine').Automation }> {
-  return [
-    ...c.features.map((item) => ({ key: `feat:${item.name}`, automation: item.automation })),
-    ...c.heritage.map((item) => ({ key: `feat:${item.name}`, automation: item.automation })),
-    ...activeCardSources(c).map(source => ({ key: source.key, automation: source.auto })),
-    ...c.activeWeapons.map((item) => ({ key: `weapon:${item.name}`, automation: item.automation })),
-    ...c.carriedWeapons.map((item) => ({ key: `weapon:${item.name}`, automation: item.automation })),
-    ...(c.activeArmor ? [{ key: `armor:${c.activeArmor.name}`, automation: c.activeArmor.automation }] : []),
-    ...c.carriedArmor.map((item) => ({ key: `armor:${item.name}`, automation: item.automation })),
-    ...c.vault.map((item) => ({ key: `card:${item.name}`, automation: item.automation })),
-    ...c.inventory.map((item) => ({ key: `item:${item.name}`, automation: item.automation })),
-  ];
-}
-
-export function featureTarget(c: CharacterSheet, key: string, actionId: string): import('./engine').ActionDef['target'] {
-  const source = automationSources(c).find(source => source.key === key);
-  const action = [...(source?.automation?.actions ?? []), ...(source?.automation?.conditionalActions ?? [])].find(item => item.id === actionId);
-  return action?.target;
-}
-
-export function isLifeWard(c: CharacterSheet, key: string): boolean {
-  return automationSources(c).some(source => source.key === key && source.automation?.deathMove?.kind === 'lifeWard');
 }
 
 export interface FeatureSheetState {
@@ -212,6 +116,8 @@ export interface FeatureSheetState {
   effects?: CharacterSheet['effects'];
   usage?: CharacterSheet['usage'];
   resources?: CharacterSheet['resources'];
+  /** v2 sources' saved state (their use counters among it), host-authoritative like `usage`. */
+  automationState?: CharacterSheet['automationState'];
 }
 
 export function applyFeatureState(c: CharacterSheet, update: FeatureSheetState): boolean {
@@ -233,6 +139,7 @@ export function applyFeatureState(c: CharacterSheet, update: FeatureSheetState):
   if (update.effects) c.effects = structuredClone(update.effects);
   if (update.usage) c.usage = structuredClone(update.usage);
   if (update.resources) c.resources = structuredClone(update.resources);
+  if (update.automationState) c.automationState = structuredClone(update.automationState);
   return true;
 }
 
@@ -240,6 +147,9 @@ export async function refreshCharacterAutomation(c: CharacterSheet): Promise<voi
   const index = await fetchCompendiumIndex();
   const files = await Promise.all(index.map((entry) => fetchCompendiumCategory(entry.category)));
   updateCharacterAutomation(c, files);
+  // Task Q1: stored copies no catalog names (so the host reads them as stored) convert on load; the load's own save persists
+  // them before any host action or batch reads them (both flush first). Needs every category, so it runs only here.
+  convertStoredCopies(c, files);
 }
 
 export async function loadCharacter(actorId: string, actorName: string, onWarning?: (message: string) => void): Promise<CharacterSheet> {
@@ -262,8 +172,26 @@ export async function loadCharacter(actorId: string, actorName: string, onWarnin
       onWarning(`Could not refresh compendium rules; using saved rules: ${(e as Error).message}`);
     }
   }
+  syncLoadedAutomationState(c, onWarning);
   rememberLoadedCharacter(c, res.sheet);
   return c;
+}
+
+const reportedStateProblems = new WeakMap<CharacterSheet, string>();
+
+/**
+ * Refreshes a freshly loaded sheet's generic automation state and reports invalid, newer or over-limit saved state
+ * through the load warning path; autosave then repeats a problem only after it changes.
+ */
+export function syncLoadedAutomationState(c: CharacterSheet, onWarning?: (message: string) => void): string | undefined {
+  const problem = syncAutomationState(c);
+  if (problem) {
+    reportedStateProblems.set(c, problem);
+    const message = `${c.name}: ${problem}`;
+    if (onWarning) onWarning(message);
+    else console.warn(message);
+  } else reportedStateProblems.delete(c);
+  return problem;
 }
 
 const loadedBaselines = new WeakMap<CharacterSheet, string>();
@@ -277,7 +205,7 @@ const hostAuthoritativeFields = new Set([
   'name', 'testingCharacter', 'gold', 'hp', 'stress', 'hope', 'armorTrack', 'effects', 'usage', 'resources',
   'companion', 'featureRevision', 'inventoryRevision', 'compendiumRevision', 'longRestRevision',
   'shortRestsInRow', 'permanentHp', 'pendingDeathRoll', 'deathNarrative', 'spectralBlocked', 'scars',
-  'vitalityBenefits', 'vitalityEffectRemoved', 'transferClaims',
+  'vitalityBenefits', 'vitalityEffectRemoved', 'transferClaims', 'automationState',
 ]);
 
 function sameValue(a: unknown, b: unknown): boolean { return canonical(a) === canonical(b); }
@@ -356,6 +284,11 @@ export type SheetSave = (() => void) & {
   refresh: (version?: string) => Promise<void>;
   accept: (state: CommittedSheetState) => boolean;
   action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => Promise<void>;
+  /**
+   * Task G3h: sets the one listener called after each successful save of a local change with the sheet as it was last saved or
+   * accepted from the host (the browser's watch rule producer compares it with the current sheet). Undefined clears it.
+   */
+  onSaved?: (listener: ((previous: CharacterSheet) => void) | undefined) => void;
 };
 
 /** Replaces only an uncreated sheet and never rolls a conflict's newer representation back. */
@@ -372,6 +305,7 @@ export async function saveImportedCharacter(c: CharacterSheet, imported: Charact
   }
   Object.keys(c).forEach(key => Reflect.deleteProperty(c, key));
   Object.assign(c, replacement);
+  syncAutomationState(c);
   const pending = JSON.stringify(c);
   try {
     await save.flush({ mergeConflicts: false });
@@ -407,6 +341,13 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
   let actionTail: Promise<void> = Promise.resolve();
   let currentVersion = sheetVersion(actorId);
   let requestedVersion: string | undefined;
+  let savedListener: ((previous: CharacterSheet) => void) | undefined;
+  const syncState = () => {
+    const problem = syncAutomationState(c);
+    if (problem === reportedStateProblems.get(c)) return;
+    if (problem) { reportedStateProblems.set(c, problem); onError(problem); }
+    else reportedStateProblems.delete(c);
+  };
   const replace = (sheet: Partial<CharacterSheet>, version?: string, acceptedSheet: Partial<CharacterSheet> = sheet) => {
     const normalized = normalizeSheet(sheet, c.name);
     normalized.testingCharacter = c.testingCharacter;
@@ -465,6 +406,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
           if (data.sheet && applyFeatureState(c, { ...data.sheet, actorId,
             featureRevision: (data.sheet as { featureRevision?: number }).featureRevision ?? 0 }))
             document.dispatchEvent(new CustomEvent('dmmt-feature-refreshed', { detail: actorId }));
+          syncState();
           last = JSON.stringify(c);
         }
         if (requestedVersion === currentVersion) refreshPending = false;
@@ -478,8 +420,13 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     if (readOnly()) return;
     while (saving) await saving;
     if (readOnly()) return;
+    // Keep saved mirrors current without a later save that would differ only in derived state.
+    syncState();
     const initial = JSON.stringify(c);
     if (initial === last) return;
+    // Task G3h: the state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
+    // sheet the change was merged onto, so an edge the host already saw is not crossed twice.
+    let previous = last || baseline;
     const operation = async () => {
       let json = initial;
       let retries = 0;
@@ -497,6 +444,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
         } catch (e) {
           if (e instanceof InventoryConflict && e.version && options.mergeConflicts !== false && retries < 3) {
             mergeConflict(e);
+            previous = last;
             json = JSON.stringify(c);
             retries++;
             if (json === last) break;
@@ -508,7 +456,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
               applyInventory(c, e.sheet);
               applyFeatureState(c, { actorId, featureRevision: (e.sheet as { featureRevision?: number }).featureRevision ?? 0,
                 hp: e.sheet.hp, stress: e.sheet.stress, hope: e.sheet.hope, scars: e.sheet.scars, armorTrack: e.sheet.armorTrack,
-                effects: e.sheet.effects, usage: e.sheet.usage, resources: e.sheet.resources,
+                effects: e.sheet.effects, usage: e.sheet.usage, resources: e.sheet.resources, automationState: e.sheet.automationState,
                 permanentHp: e.sheet.permanentHp, longRestRevision: e.sheet.longRestRevision, spectralBlocked: e.sheet.spectralBlocked, deathNarrative: e.sheet.deathNarrative, pendingDeathRoll: e.sheet.pendingDeathRoll ?? null });
               document.dispatchEvent(new CustomEvent('dmmt-inventory-refreshed', { detail: actorId }));
             }
@@ -520,6 +468,16 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     };
     saving = operation();
     try { await saving; } finally { saving = undefined; }
+    // Task G3h: the browser's watch rules see the saved change (the listener runs them and commits through the host). They run
+    // in a later task, after this flush resolved, so nothing awaiting the flush (a roll) waits for them.
+    const listener = savedListener;
+    const saved = last;
+    if (listener && previous !== saved) {
+      const from = previous;
+      window.setTimeout(() => {
+        try { listener(JSON.parse(from) as CharacterSheet); } catch (error) { console.warn('Watch rules:', error); }
+      }, 0);
+    }
     if (refreshPending) {
       if (requestedVersion && requestedVersion === currentVersion) refreshPending = false;
       else await refreshFull(requestedVersion);
@@ -537,6 +495,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     flush,
     refresh: refreshFull,
     accept,
+    onSaved: (listener: ((previous: CharacterSheet) => void) | undefined) => { savedListener = listener; },
     action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => {
       const operation = actionTail.then(async () => {
         await flush();

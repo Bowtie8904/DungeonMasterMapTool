@@ -1,0 +1,176 @@
+{
+ "id": "brawler-juggernaut-mastery",
+ "name": "Brawler: Juggernaut",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Bone"
+ ],
+ "text": "Play the Juggernaut if you want to pulverize your opponents with crushing blows.",
+ "parent": "Brawler",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Pummeljoy",
+   "text": "When you critically succeed on a Melee weapon attack, you gain an additional Hope, clear an additional Stress, and gain a +1 bonus to your Proficiency for that attack.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "critical-melee-reward",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "event.roll.critical && lower(event.roll.weaponRange) == \"melee\""
+      },
+      "steps": [
+       {
+        "type": "rollReward",
+        "hope": 1,
+        "stress": 1
+       }
+      ]
+     },
+     {
+      "id": "critical-melee-damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "lower(event.roll.weaponRange) == \"melee\""
+      },
+      "presentation": {
+       "hidden": true
+      },
+      "steps": [
+       {
+        "type": "outgoingDamage",
+        "proficiency": 1,
+        "critical": true
+       }
+      ],
+      "label": "Pummeljoy",
+      "texts": {
+       "name": "Pummeljoy",
+       "option": "Pummeljoy",
+       "applied": "Juggernaut - Pummeljoy"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Not Done Yet",
+   "text": "When you take Severe damage, you can gain a Hope or clear a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-recover",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Not Done Yet",
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Not Done Yet (automatic on Severe damage)",
+        "min": 1,
+        "max": 1,
+        "as": "recovery",
+        "options": [
+         {
+          "id": "hope",
+          "label": "Gain 1 Hope"
+         },
+         {
+          "id": "stress",
+          "label": "Clear 1 Stress"
+         }
+        ],
+        "inline": {
+         "default": {
+          "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+         },
+         "ariaLabel": "Not Done Yet recovery"
+        }
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.recovery, \"stress\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "amount": 1,
+          "as": "cleared"
+         },
+         {
+          "type": "report",
+          "text": "Not Done Yet: cleared {amount} Stress.",
+          "values": {
+           "amount": {
+            "expr": "results.cleared"
+           }
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": 1,
+          "as": "gained"
+         },
+         {
+          "type": "report",
+          "text": "Not Done Yet: gained {amount} Hope.",
+          "values": {
+           "amount": {
+            "expr": "results.gained"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "When you take Severe damage.",
+      "texts": {
+       "option": "Gain a Hope or clear a Stress",
+       "name": "Not Done Yet"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

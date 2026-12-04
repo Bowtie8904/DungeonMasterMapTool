@@ -1,0 +1,149 @@
+{
+ "id": "book-of-sitil",
+ "name": "Book of Sitil",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 2,
+ "recall": 2,
+ "text": "***Adjust Appearance:*** You magically shift your appearance and clothing to avoid recognition.\n\n***Parallela:*** **Spend 2 Hope** to cast this spell on yourself or an ally within Close range. The next time the target makes an attack, they can hit an additional target within range that their attack roll would succeed against. You can only hold this spell on one creature at a time.\n\n***Illusion:*** Make a **Spellcast Roll (14)**. On a success, create a temporary visual illusion no larger than you within Close range that lasts for as long as you look at it. It holds up to scrutiny until an observer is within Melee range.",
+ "spells": [
+  {
+   "name": "Adjust Appearance",
+   "text": "You magically shift your appearance and clothing to avoid recognition."
+  },
+  {
+   "name": "Parallela",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Parallela",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "anyActor",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "removeEffect",
+          "key": "Parallela",
+          "target": {
+           "expr": "locals.target"
+          }
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Parallela",
+           "name": "Parallela",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceSourceEverywhere",
+           "text": "On the target's next attack, they may hit one additional target within range whose Difficulty the attack roll meets.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-attack",
+              "label": "Parallela: next attack may hit another target",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 0
+               },
+               {
+                "type": "removeEffect",
+                "key": "Parallela"
+               }
+              ],
+              "description": "Within range, whose Difficulty the attack meets; no numerical bonus.",
+              "texts": {
+               "option": "Next attack may hit one additional target",
+               "applied": "{source} - Parallela: next attack may hit another target",
+               "name": "Parallela"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "attack"
+              },
+              "condition": {
+               "expr": "contains(event.roll.tags, \"attack\")"
+              }
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       },
+       {
+        "type": "report",
+        "text": "The chosen actor's next attack may hit one additional target within range whose Difficulty the attack roll meets.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Parallela",
+       "chatButton": "Parallela",
+       "roll": "Parallela",
+       "reportTitle": "{source} - Parallela"
+      }
+     }
+    ]
+   },
+   "text": "**Spend 2 Hope** to cast this spell on yourself or an ally within Close range. The next time the target makes an attack, they can hit an additional target within range that their attack roll would succeed against. You can only hold this spell on one creature at a time."
+  },
+  {
+   "name": "Illusion",
+   "text": "Make a **Spellcast Roll (14)**. On a success, create a temporary visual illusion no larger than you within Close range that lasts for as long as you look at it. It holds up to scrutiny until an observer is within Melee range.",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "spellcastDifficulty": 14
+    }
+   }
+  }
+ ]
+}

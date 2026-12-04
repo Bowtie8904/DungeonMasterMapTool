@@ -2,10 +2,12 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.CatalogSources;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /** Refreshes catalog-owned fields, keeping overrides and all mutable character state. */
 final class CatalogSheets {
@@ -16,6 +18,16 @@ final class CatalogSheets {
     }
 
     static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous) {
+        refresh(sheet, files, previous, new java.util.ArrayList<>());
+    }
+
+    /**
+     * {@link #refresh(ObjectNode, List, JsonNode)}; a learned feature whose catalog entry no longer has it leaves the character
+     * ({@link RemovedFeatures}) and is added to {@code removed}.
+     */
+    static void refresh(ObjectNode sheet, List<ObjectNode> files, JsonNode previous, List<RemovedFeatures.Removed> removed) {
+        // Task TX4: rows are matched and renamed by their origins; rows stored before have theirs read from their source text.
+        FeatureOrigins.fillLegacy(sheet);
         for (ObjectNode file : files) {
             String category = file.path("category").asText();
             switch (category) {
@@ -32,9 +44,15 @@ final class CatalogSheets {
                 }
                 case "domain-cards" -> equipment(sheet, file, "loadout", "vault");
                 case "classes", "ancestries", "communities", "transformations" -> {
-                    for (String list : List.of("features", "heritage"))
+                    for (String list : List.of("features", "heritage")) {
+                        java.util.Map<ObjectNode, JsonNode> gone = new java.util.LinkedHashMap<>();
                         for (JsonNode feature : sheet.path(list))
-                            if (feature instanceof ObjectNode row) refreshFeature(sheet, row, file);
+                            if (feature instanceof ObjectNode row) {
+                                JsonNode entry = refreshFeature(sheet, row, file);
+                                if (entry != null) gone.put(row, entry);
+                            }
+                        for (var drop : gone.entrySet()) removed.add(RemovedFeatures.drop(sheet, list, drop.getKey(), drop.getValue()));
+                    }
                     if (!"ancestries".equals(category)) syncLearnedBlocks(sheet, file);
                 }
                 default -> { }
@@ -57,7 +75,7 @@ final class CatalogSheets {
             if (learned == null) continue;
             int index = 0;
             for (JsonNode feature : entry.path("features")) {
-                String id = CatalogEditor.featureId(entry, feature, "features", index++);
+                String id = CatalogFiles.featureId(entry, feature, "features", index++);
                 boolean existedBefore = false;
                 for (JsonNode old : entry.path("_editorOriginal").path("features"))
                     existedBefore |= old.path("_catalogFeatureId").asText().equals(id) || old.path("name").equals(feature.path("name"));
@@ -69,12 +87,19 @@ final class CatalogSheets {
                             || row.path("name").equals(feature.path("name")));
                 if (exists) continue;
                 String source = learned.path("source").asText();
+                JsonNode learnedOrigin = FeatureOrigins.of(learned);
+                ObjectNode origin = learnedOrigin == null ? null : learnedOrigin.deepCopy();
                 boolean hope = "hope".equals(feature.path("type").asText());
                 if ("class".equals(entry.path("kind").asText())) {
-                    if (source.startsWith("Multiclass") && hope) continue;
-                    if (!source.startsWith("Multiclass")) source = hope ? "Hope feature" : "Class feature - " + entry.path("name").asText();
+                    boolean multiclass = "multiclass".equals(FeatureOrigins.kind(learned));
+                    if (multiclass && hope) continue;
+                    if (!multiclass) {
+                        source = hope ? "Hope feature" : "Class feature - " + entry.path("name").asText();
+                        origin = FeatureOrigins.origin(hope ? "hope" : "class").put("name", entry.path("name").asText());
+                    }
                 }
                 ObjectNode row = sheet.objectNode().put("source", source);
+                if (origin != null) row.set("origin", origin);
                 ObjectNode values = sheet.objectNode(); copy(feature, values, "name", "text", "automation");
                 copy(feature, row, "name", "text", "automation");
                 if (hope) row.put("hope", true).put("cost", 3);
@@ -121,17 +146,22 @@ final class CatalogSheets {
         for (String list : List.of("features", "heritage"))
             for (JsonNode feature : sheet.path(list))
                 if (feature instanceof ObjectNode row && category.equals(row.path("catalog").path("category").asText())
-                        && row.path("catalog").path("id").equals(entry.path("id"))) {
-                    String source = row.path("source").asText();
-                    if (source.startsWith("Multiclass ")) {
-                        int split = source.indexOf(" - ");
-                        if (split >= 0) row.put("source", "subclass".equals(entry.path("kind").asText())
-                                ? source.substring(0, split) + " - " + name + " " + entry.path("stage").asText()
-                                : "Multiclass " + name + " - class feature");
-                    } else if (source.contains(" - ")) {
-                        String suffix = source.endsWith(" (first)") ? " (first)" : source.endsWith(" (second)") ? " (second)" : "";
-                        row.put("source", source.substring(0, source.indexOf(" - ") + 3) + name + suffix);
+                        && row.path("catalog").path("id").equals(entry.path("id"))
+                        && FeatureOrigins.of(row) instanceof ObjectNode origin) {
+                    // Task TX4: the renamed entry's name goes into the row's origin, and the shown source is worded again from it.
+                    boolean subclass = "subclass".equals(entry.path("kind").asText());
+                    switch (origin.path("kind").asText()) {
+                        case "multiclass" -> {
+                            if (subclass) origin.put("subclass", name).put("stage", entry.path("stage").asText());
+                            else {
+                                origin.put("name", name);
+                                origin.remove(List.of("subclass", "stage"));
+                            }
+                        }
+                        default -> origin.put("name", name);
                     }
+                    String source = FeatureOrigins.sourceText(origin);
+                    if (source != null) row.put("source", source);
                 }
     }
 
@@ -205,27 +235,38 @@ final class CatalogSheets {
         return values;
     }
 
-    private static void refreshFeature(ObjectNode sheet, ObjectNode row, ObjectNode file) {
+    /** Refreshes a feature or heritage row; returns its catalog entry when that entry no longer has the row's feature. */
+    private static JsonNode refreshFeature(ObjectNode sheet, ObjectNode row, ObjectNode file) {
         String category = file.path("category").asText();
         for (JsonNode entry : file.path("entries")) {
             JsonNode original = entry.has("_editorOriginal") ? entry.get("_editorOriginal") : entry;
             JsonNode link = row.path("catalog");
             boolean linked = category.equals(link.path("category").asText()) && link.path("id").equals(entry.path("id"));
-            String source = row.path("source").asText();
+            // Task TX4: an unlinked row is a candidate of the entry its origin names (never read from its shown source).
+            JsonNode origin = FeatureOrigins.of(row);
+            String kind = origin == null ? "" : origin.path("kind").asText();
             String oldName = original.path("name").asText();
-            boolean candidate = source.contains(oldName) || source.contains(entry.path("name").asText());
+            Set<String> names = new java.util.HashSet<>(List.of(oldName, entry.path("name").asText()));
+            boolean candidate = switch (category) {
+                case "ancestries" -> kind.equals("ancestry") && names.contains(origin.path("name").asText());
+                case "communities" -> kind.equals("community") && names.contains(origin.path("name").asText());
+                case "transformations" -> kind.equals("transformation") && names.contains(origin.path("name").asText());
+                default -> false;
+            };
             if ("classes".equals(category)) {
                 if ("subclass".equals(entry.path("kind").asText())) {
                     String shortName = oldName.replaceFirst("^[^:]+:\\s*", "");
-                    candidate = source.contains(shortName) && source.toLowerCase(Locale.ROOT).contains(entry.path("stage").asText());
-                } else candidate |= source.equals("Hope feature") && sheet.path("className").asText().equals(oldName);
+                    String rowSubclass = kind.equals("multiclass") ? origin.path("subclass").asText() : kind.equals("subclass") ? origin.path("name").asText() : "";
+                    candidate = !rowSubclass.isEmpty() && rowSubclass.equals(shortName) && origin.path("stage").asText().equals(entry.path("stage").asText());
+                } else candidate = (kind.equals("class") || kind.equals("multiclass") && !origin.has("subclass")) && names.contains(origin.path("name").asText())
+                        || kind.equals("hope") && (origin.has("name") ? names.contains(origin.path("name").asText()) : sheet.path("className").asText().equals(oldName));
             }
             if (!linked && (link.has("id") || !candidate)) continue;
             if (row.path("name").equals(entry.path("name")) || row.path("name").equals(original.path("name"))) {
                 ObjectNode values = row.objectNode(); copy(entry, values, "name", "text", "automation");
                 ObjectNode baseline = row.objectNode(); copy(original, baseline, "name", "text", "automation");
                 merge(sheet, row, values, baseline, category, entry.path("id").asText());
-                return;
+                return null;
             }
             int index = 0;
             for (JsonNode feature : entry.path("features")) {
@@ -235,7 +276,7 @@ final class CatalogSheets {
                         old = candidateFeature;
                 JsonNode linkedOriginal = original.path("features").path(link.path("feature").asInt(-1));
                 boolean selected = linked && link.has("featureId")
-                        ? link.path("featureId").asText().equals(CatalogEditor.featureId(entry, feature, "features", index - 1))
+                        ? link.path("featureId").asText().equals(CatalogFiles.featureId(entry, feature, "features", index - 1))
                         : linked && link.has("feature") ? linkedOriginal.has("_catalogFeatureId")
                             ? linkedOriginal.path("_catalogFeatureId").equals(feature.path("_catalogFeatureId"))
                             : link.path("feature").asInt(-1) == index - 1
@@ -244,25 +285,45 @@ final class CatalogSheets {
                 ObjectNode values = row.objectNode(); copy(feature, values, "name", "text", "automation");
                 ObjectNode baseline = row.objectNode(); copy(old.isObject() ? old : feature, baseline, "name", "text", "automation");
                 merge(sheet, row, values, baseline, category, entry.path("id").asText());
-                ((ObjectNode) row.get("catalog")).put("featureId", CatalogEditor.featureId(entry, feature, "features", index - 1));
-                return;
+                ((ObjectNode) row.get("catalog")).put("featureId", CatalogFiles.featureId(entry, feature, "features", index - 1));
+                return null;
             }
-            if (linked && (link.has("featureId") || link.has("feature"))) {
-                // A removed learned block must not continue executing its old catalog mechanics.
-                row.remove("automation");
-            }
+            // The GM removed this learned feature from its entry: the character loses it with its saved state.
+            if (linked && (link.has("featureId") || link.has("feature"))) return entry;
         }
+        return null;
     }
+
+    /** Catalog categories whose rules are shared content that saved rows follow on every load (persist.ts refresh). */
+    private static final java.util.Set<String> SHARED_CONTENT = java.util.Set.of("classes", "ancestries", "communities",
+            "transformations", "domain-cards");
 
     private static void merge(ObjectNode sheet, ObjectNode row, ObjectNode values, ObjectNode legacy, String category, String id) {
         String oldName = row.path("name").asText();
         JsonNode previous = row.path("catalog").path("values");
+        // Task R3: a feature, heritage or card row never linked before has no recorded catalog values; its baseline is the
+        // current entry. If the entry's automation has since switched version (a maintained source rewritten as v2), the
+        // stored copy is the earlier catalog copy, not an override: these rows follow the compendium (as the browser's
+        // refresh does), so they take the catalog copy instead of staying v1 for good. Equipment rows keep the R2/G3g rule
+        // (an unlinked differing copy is a GM override and is kept whole).
+        boolean firstLink = !previous.isObject() && SHARED_CONTENT.contains(category);
         if (!previous.isObject()) previous = legacy;
         var keys = new java.util.LinkedHashSet<String>();
         previous.fieldNames().forEachRemaining(keys::add);
         values.fieldNames().forEachRemaining(keys::add);
         for (String key : keys) {
-            // Names are identities used by rules/actions; the stable link keeps renames attached.
+            // Names are identities used by rules/actions; the stable link keeps renames attached. Task R2 (mixed loading): when
+            // the automation's version (v1 or v2) differs between the row, the previous catalog values and the new ones, an
+            // unchanged row takes the catalog's as usual, but an overridden row is kept whole: merging v1 overrides field by
+            // field into a v2 block (or the reverse) would make a hybrid that is neither version (task G3g keeps such rows).
+            boolean versionSwitch = "automation".equals(key) && row.has(key) && (CatalogSources.isV2(row.get(key)) != CatalogSources.isV2(values.get(key))
+                    || CatalogSources.isV2(previous.get(key)) != CatalogSources.isV2(values.get(key)));
+            if (versionSwitch && firstLink) {
+                if (values.has(key)) row.set(key, values.get(key).deepCopy());
+                else row.remove(key);
+                continue;
+            }
+            if (versionSwitch && !Objects.equals(row.get(key), previous.get(key))) continue;
             if ("name".equals(key) || "image".equals(key) && !row.has(key) || Objects.equals(row.get(key), previous.get(key))) {
                 if (values.has(key)) row.set(key, values.get(key).deepCopy());
                 else row.remove(key);

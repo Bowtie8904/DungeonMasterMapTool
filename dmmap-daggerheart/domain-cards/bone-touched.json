@@ -1,0 +1,74 @@
+{
+ "id": "bone-touched",
+ "name": "Bone-Touched",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Bone domain, gain the following benefits:\n\n- +1 bonus to Agility\n- Once per rest, you can **spend 3 Hope** to cause an attack that succeeded against you to fail instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Bone\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Bone-Touched",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Bone\") >= 4"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Bone-Touched",
+     "reportTitle": "Bone-Touched"
+    }
+   }
+  ]
+ }
+}

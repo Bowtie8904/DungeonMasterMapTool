@@ -1,0 +1,218 @@
+{
+ "id": "second-wind",
+ "name": "Second Wind",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 3,
+ "recall": 2,
+ "text": "Once per rest, when you succeed on an attack against an adversary, you can clear 3 Stress or a Hit Point. On a success with Hope, you also clear 3 Stress or a Hit Point on an ally within Close range of you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Second Wind",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Benefit",
+      "min": 1,
+      "max": 1,
+      "as": "benefit",
+      "options": [
+       {
+        "id": "hp",
+        "label": "Clear 1 HP"
+       },
+       {
+        "id": "stress",
+        "label": "Clear 3 Stress"
+       }
+      ]
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.benefit, \"hp\")"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hp"
+        },
+        "operation": "clear",
+        "amount": 1
+       }
+      ],
+      "else": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "amount": 3
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Second Wind",
+     "chatButton": "Second Wind",
+     "roll": "Second Wind",
+     "reportTitle": "Second Wind"
+    }
+   },
+   {
+    "id": "trigger-use",
+    "label": "Second Wind",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Benefit",
+      "min": 1,
+      "max": 1,
+      "as": "benefit",
+      "options": [
+       {
+        "id": "hp",
+        "label": "Clear 1 HP"
+       },
+       {
+        "id": "stress",
+        "label": "Clear 3 Stress"
+       }
+      ]
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.roll.critical || event.roll.hope > event.roll.fear"
+      },
+      "then": [
+       {
+        "type": "selectTargets",
+        "prompt": "Yourself or an ally within Close range",
+        "from": "allActors",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "contains(results.benefit, \"hp\")"
+          },
+          "then": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "hp"
+            },
+            "operation": "clear",
+            "amount": 1,
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "clear",
+            "amount": 3,
+            "target": {
+             "expr": "locals.target"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "else": [
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefit, \"hp\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hp"
+          },
+          "operation": "clear",
+          "amount": 1
+         }
+        ],
+        "else": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "amount": 3
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Second Wind",
+     "reportTitle": "Second Wind"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    }
+   }
+  ]
+ }
+}

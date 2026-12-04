@@ -1,0 +1,41 @@
+{
+ "id": "death-tea",
+ "image": "/item-icons/delapouite/teapot-leaves.svg",
+ "name": "Death Tea",
+ "rarity": "Legendary",
+ "text": "After you drink this tea, you instantly kill your target when you critically succeed on an attack. If you don’t critically succeed on an attack before your next long rest, you die.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Death Tea",
+       "name": "Death Tea",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "When you critically succeed on an attack, you instantly kill your target. If you don’t critically succeed on an attack before your next long rest, you die."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "id": "deep-forged-coral-armor",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Deep-Forged Coral Armor",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 35
+ },
+ "feature": {
+  "name": "Aquatic",
+  "text": "You can breathe underwater and gain advantage on Agility Rolls while submerged."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-advantage",
+    "label": "Aquatic",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "You can also breathe underwater.",
+    "texts": {
+     "name": "Aquatic",
+     "option": "Advantage on Agility rolls while submerged",
+     "applied": "{source} - Aquatic"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage"
+    }
+   }
+  ]
+ }
+}

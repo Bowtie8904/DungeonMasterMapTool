@@ -1,0 +1,102 @@
+{
+ "id": "assassin-executioners-guild-mastery",
+ "name": "Assassin: Executioners Guild",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Midnight"
+ ],
+ "text": "Play the Executioners Guild if you want to strike down your targets with lethal precision.",
+ "parent": "Assassin",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "True Strike",
+   "text": "Once per long rest when you fail an attack, you can **spend a Hope** to make it a success instead.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "True Strike",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "True Strike",
+       "chatButton": "True Strike",
+       "roll": "True Strike",
+       "reportTitle": "Executioners Guild - True Strike"
+      }
+     },
+     {
+      "id": "trigger-use",
+      "label": "True Strike",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "description": "Turn this failed attack into a success. Confirm the result with the GM.",
+      "texts": {
+       "chatButton": "True Strike",
+       "reportTitle": "Executioners Guild - True Strike"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Backstab",
+   "text": "Your “Marked for Death” feature uses **d8s** instead of d6s.",
+   "type": "subclass"
+  }
+ ]
+}

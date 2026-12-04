@@ -1,0 +1,93 @@
+{
+ "id": "red-nose-of-hope",
+ "image": "/item-icons/delapouite/nose-front.svg",
+ "name": "Red Nose of Hope",
+ "rarity": "Uncommon",
+ "text": "While wearing this nose you have advantage on Presence Rolls to entertain an audience. Once per long rest, you can also mark a Stress to turn a roll with Fear into a roll with Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "trigger-hope",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "option-entertain",
+    "label": "Red Nose of Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Presence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Presence Rolls only, while wearing the nose.",
+    "texts": {
+     "option": "Advantage to entertain an audience",
+     "name": "Red Nose of Hope",
+     "applied": "Red Nose of Hope"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "entertain"
+    }
+   },
+   {
+    "id": "trigger-hope",
+    "label": "Red Nose of Hope: change Fear into Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "trigger-hope"
+     },
+     {
+      "type": "rollOutcome",
+      "outcome": "hope"
+     }
+    ],
+    "texts": {
+     "chatButton": "Red Nose of Hope: change Fear into Hope",
+     "reportTitle": "Red Nose of Hope: change Fear into Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+    }
+   }
+  ]
+ }
+}

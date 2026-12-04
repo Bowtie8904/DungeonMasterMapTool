@@ -1,0 +1,46 @@
+{
+ "id": "rogue-nightwalker-foundation",
+ "name": "Rogue: Nightwalker",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Nightwalker if you want to manipulate shadows to maneuver through the environment.",
+ "parent": "Rogue",
+ "stage": "foundation",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Shadow Stepper",
+   "text": "You can move from shadow to shadow. When you move into an area of darkness or a shadow cast by another creature or object, you can **mark a Stress** to disappear from where you are and reappear inside another shadow within Far range. When you reappear, you are *Cloaked*.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Shadow Stepper",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Shadow Stepper",
+       "chatButton": "Shadow Stepper",
+       "roll": "Shadow Stepper",
+       "reportTitle": "Nightwalker - Shadow Stepper"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

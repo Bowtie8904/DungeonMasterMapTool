@@ -1,0 +1,60 @@
+{
+ "id": "eldritch-vambrace",
+ "image": "/item-icons/delapouite/gauntlet.svg",
+ "name": "Eldritch Vambrace",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Deflecting",
+  "text": "When you are attacked, you can mark an Armor Slot to gain a bonus to your Evasion equal to your Armor Score against the attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Deflecting",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Deflecting: Evasion against this attack",
+      "count": {
+       "expr": "max(0, actor.stats.armorScore)"
+      },
+      "base": {
+       "label": "Evasion",
+       "value": {
+        "expr": "actor.stats.evasion"
+       }
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Deflecting",
+     "chatButton": "Deflecting",
+     "roll": "Deflecting",
+     "reportTitle": "{source} - Deflecting"
+    }
+   }
+  ]
+ }
+}

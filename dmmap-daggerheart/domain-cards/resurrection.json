@@ -1,0 +1,74 @@
+{
+ "id": "resurrection",
+ "name": "Resurrection",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 10,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (20)**. On a success, restore one creature who has been dead no longer than 100 years to full strength. Then roll a **d6**. On a result of 5 or lower, place this card in your vault permanently.\n\nOn a failure, you can’t cast Resurrection again for a week.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-resurrect",
+    "label": "Resurrection: roll consequence",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Resurrection",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "resurrectionDie"
+     },
+     {
+      "type": "report",
+      "text": "Resurrection d6: {die}.",
+      "values": {
+       "die": {
+        "expr": "results.resurrectionDie.total"
+       }
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.resurrectionDie.total <= 5"
+      },
+      "then": [
+       {
+        "type": "moveCard",
+        "operation": "vault",
+        "permanent": true,
+        "locked": true
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Resurrection remains available."
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Resurrection: roll consequence",
+     "reportTitle": "Resurrection: roll consequence"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 20
+  }
+ }
+}

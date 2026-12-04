@@ -1,0 +1,44 @@
+{
+ "id": "namers-oracle",
+ "image": "/item-icons/delapouite/rolling-dices.svg",
+ "name": "Namer’s Oracle",
+ "rarity": "Rare",
+ "text": "Once per session, you can roll this set of runic dice to reveal the full name of the last person you touched.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

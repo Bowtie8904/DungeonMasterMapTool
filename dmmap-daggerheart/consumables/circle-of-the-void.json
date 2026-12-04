@@ -1,0 +1,80 @@
+{
+ "id": "circle-of-the-void",
+ "image": "/item-icons/lorc/vortex.svg",
+ "name": "Circle of the Void",
+ "rarity": "Rare",
+ "text": "Mark a Stress to create a void that extends up to Far range. No magic can be cast inside the void, and creatures within the void are immune to magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Create the void",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Circle of the Void",
+       "name": "Circle of the Void",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "No magic can be cast inside the void (up to Far range), and creatures within it are immune to magic damage. Remove this effect when the void ends.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-void",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "label": "Inside the Circle of the Void",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Magic damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "Remove this effect when the void ends.",
+          "texts": {
+           "option": "Immune to magic damage inside the void",
+           "name": "Circle of the Void"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Create the void",
+     "chatButton": "Create the void",
+     "roll": "Create the void",
+     "reportTitle": "{source} - Create the void"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "id": "hush",
+ "name": "Hush",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Successful Hush: spend Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Hush",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Targets are Silenced. End on recast, Major damage or GM Fear; target tracking is manual.",
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Hush: spend Hope",
+     "reportTitle": "Hush - Successful Hush: spend Hope"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 5,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Close range. On a success, **spend a Hope** to conjure suppressive magic around the target that encompasses everything within Very Close range of them and follows them as they move.\n\nThe target and anything within the area is *Silenced *until the GM spends a Fear on their turn to clear this condition, you cast Hush again, or you take Major damage. While *Silenced*, they can’t make noise and can’t cast spells."
+}

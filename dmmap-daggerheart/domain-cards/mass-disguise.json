@@ -1,0 +1,49 @@
+{
+ "id": "mass-disguise",
+ "name": "Mass Disguise",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 6,
+ "recall": 0,
+ "text": "When you have a few minutes of silence to focus, you can **mark a Stress** to change the appearance of all willing creatures within Close range. Their new forms must share a general body structure and size, and can be somebody or something you’ve seen before or entirely fabricated. A disguised creature has advantage on Presence Rolls to avoid scrutiny.\n\nActivate a Countdown (8). It ticks down as a consequence the GM chooses. When it triggers, the disguise drops.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Mass Disguise",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "startCountdown",
+      "name": "Mass Disguise — {actor}",
+      "values": {
+       "actor": {
+        "expr": "actor.name"
+       }
+      },
+      "start": 8
+     },
+     {
+      "type": "report",
+      "text": "The GM ticks it down as a consequence; the disguises drop when it triggers."
+     }
+    ],
+    "texts": {
+     "button": "Mass Disguise",
+     "chatButton": "Mass Disguise",
+     "roll": "Mass Disguise",
+     "reportTitle": "Mass Disguise"
+    }
+   }
+  ]
+ }
+}

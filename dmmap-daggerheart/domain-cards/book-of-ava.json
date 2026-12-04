@@ -1,0 +1,201 @@
+{
+ "id": "book-of-ava",
+ "name": "Book of Ava",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 2,
+ "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+ "spells": [
+  {
+   "name": "Power Push",
+   "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-damage",
+      "label": "Successful Power Push",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Power Push",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 10,
+         "bonus": 2
+        },
+        "damageType": "magic",
+        "spell": true,
+        "critical": {
+         "expr": "event.roll.critical"
+        }
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Power Push",
+       "roll": "Successful Power Push"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Tava’s Armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-armor",
+      "label": "Tava's Armor",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "anyActor",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "removeEffect",
+          "key": "Tava's Armor",
+          "target": {
+           "expr": "locals.target"
+          }
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Tava's Armor",
+           "name": "Tava's Armor",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceSourceEverywhere",
+           "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "armorScore",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       },
+       {
+        "type": "report",
+        "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Tava's Armor",
+       "chatButton": "Tava's Armor",
+       "roll": "Tava's Armor",
+       "reportTitle": "{source} - Tava's Armor"
+      }
+     }
+    ]
+   },
+   "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again."
+  },
+  {
+   "name": "Ice Spike",
+   "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-damage",
+      "label": "Successful Ice Spike",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Ice Spike",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "damageType": "physical",
+        "spell": true,
+        "critical": {
+         "expr": "event.roll.critical"
+        }
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Ice Spike",
+       "roll": "Successful Ice Spike"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

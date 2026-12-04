@@ -1,0 +1,83 @@
+{
+ "id": "katari",
+ "name": "Katari",
+ "text": "Katari are feline humanoids with retractable claws, vertically slit pupils, and high, triangular ears.",
+ "features": [
+  {
+   "name": "Feline Instincts",
+   "text": "When you make an Agility Roll, you can **spend 2 Hope** to reroll your Hope Die.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Feline Instincts: reroll Hope Die",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "hope"
+       }
+      ],
+      "texts": {
+       "chatButton": "Feline Instincts: reroll Hope Die",
+       "reportTitle": "Katari - Feline Instincts: reroll Hope Die",
+       "roll": "Feline Instincts: reroll Hope Die"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Retracting Claws",
+   "text": "Make an **Agility Roll** to scratch a target within Melee range. On a success, they become temporarily *Vulnerable*.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Retracting Claws",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Agility",
+        "attack": true,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Retracting Claws",
+       "chatButton": "Retracting Claws",
+       "roll": "Retracting Claws",
+       "reportTitle": "Katari - Retracting Claws"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

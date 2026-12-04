@@ -1,0 +1,42 @@
+{
+ "id": "glyph-of-nightfall",
+ "name": "Glyph of Nightfall",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Successful Glyph of Nightfall",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Glyph of Nightfall",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Temporarily reduce the target's Difficulty by your Knowledge (minimum 1), applied by the GM.",
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Glyph of Nightfall",
+     "reportTitle": "Glyph of Nightfall - Successful Glyph of Nightfall"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 4,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Very Close range. On a success, **spend a Hope** to conjure a dark glyph upon their body that exposes their weak points, temporarily reducing the target’s Difficulty by a value equal to your Knowledge (minimum 1)."
+}

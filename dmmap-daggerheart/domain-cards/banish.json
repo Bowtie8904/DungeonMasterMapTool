@@ -1,0 +1,99 @@
+{
+ "id": "banish",
+ "name": "Banish",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 6,
+ "recall": 0,
+ "text": "Make a **Spellcast Roll** against a target within Close range. On a success, roll a number of **d20**s equal to your Spellcast trait. The target must make a reaction roll with a Difficulty equal to your highest result. On a success, the target must mark a Stress but isn’t banished. Once per rest on a failure, they are banished from this realm.\n\nWhen the PCs roll with Fear, the Difficulty gains a −1 penalty and the target makes another reaction roll. On a success, they return from banishment.",
+ "automation": {
+  "rules": [
+   {
+    "id": "banish-difficulty",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "state",
+      "id": "banishDifficulty",
+      "valueType": "number",
+      "optional": true
+     }
+    ]
+   },
+   {
+    "id": "trigger-difficulty",
+    "label": "Banish: roll difficulty",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Banish",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.stats.spellcast >= 1"
+      },
+      "unavailable": "Banish requires a positive Spellcast trait to roll d20s."
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": {
+        "expr": "actor.stats.spellcast"
+       },
+       "sides": 20
+      },
+      "as": "banishRoll"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.banishRoll.dice"
+      },
+      "item": "banishDie",
+      "maxIterations": 1000,
+      "steps": [],
+      "collect": {
+       "expr": "locals.banishDie.face"
+      },
+      "as": "banishFaces"
+     },
+     {
+      "type": "setState",
+      "state": "banishDifficulty",
+      "value": {
+       "expr": "maxOf(results.banishFaces, 0)"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Banish difficulty: {amount}.",
+      "values": {
+       "amount": {
+        "expr": "maxOf(results.banishFaces, 0)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Banish: roll difficulty",
+     "reportTitle": "Banish: roll difficulty"
+    }
+   }
+  ],
+  "presentation": {
+   "stateFields": [
+    {
+     "state": "banishDifficulty",
+     "label": "Banish difficulty"
+    }
+   ]
+  }
+ }
+}

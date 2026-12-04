@@ -1,0 +1,51 @@
+{
+ "id": "legendary-tower-shield",
+ "image": "/item-icons/delapouite/roman-shield.svg",
+ "name": "Legendary Tower Shield",
+ "tier": 4,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Barrier",
+  "text": "+5 to Armor Score; −1 to Evasion."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 5
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

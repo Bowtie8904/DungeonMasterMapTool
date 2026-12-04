@@ -1,15 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyCharacter, multiclassesOf } from './data';
 import { addToSheet } from './compendium';
-import { resourceDefinitions, runAction } from './engine';
 import { loadCharacter } from './persist';
 import { classEntries, RulesData, subclassCard, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { removeVitality } from './vitality';
+import { liveCatalog } from '../catalog-fixtures';
 
-const load = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', `${name}.json`), 'utf8'));
+const load = (name: string) => liveCatalog(name);
 const data: RulesData = {
   classes: load('classes').entries, ancestries: load('ancestries').entries, communities: load('communities').entries,
   weapons: load('weapons').entries, armor: load('armor').entries, consumables: load('consumables').entries,
@@ -124,7 +122,8 @@ describe('DM-marked testing characters', () => {
     }));
     applyTestingBuild(data, c, b);
     expect(multiclassesOf(c)).toHaveLength(classEntries(data).length - 1);
-    expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(512 * 1024);
+    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB since the final v2 conversions; real level-10 sheets are 60-120 KB).
+    expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(1024 * 1024);
     expect(c.loadout.length).toBeGreaterThan(5);
   });
 
@@ -154,26 +153,20 @@ describe('DM-marked testing characters', () => {
     expect(c.vault).toEqual([]);
   });
 
-  it('initializes new resource pools and removes obsolete pools, usage and source effects', () => {
+  // v1 resource pools were retired (task M2): a rebuild now starts the v2 shared pools afresh.
+  it('removes obsolete pools, usage and source effects', () => {
     const d = structuredClone(data);
     const cls = classEntries(d)[0];
-    cls.features = [{ name: 'Test pool', text: '', automation: {
-      resources: [{ id: 'testingPool', label: 'Test pool', initial: 7, max: 10 }],
-      actions: [{ id: 'spend', label: 'Spend', cost: { testingPool: 1 } }],
-    } }];
+    cls.features = [{ name: 'Test pool', text: '' }];
     const c = tester();
     const b = defaultTestingBuild(d);
     applyTestingBuild(d, c, b);
-    expect(c.resources?.testingPool).toBe(7);
-    runAction(c, 'feat:Test pool', c.features.find((f) => f.name === 'Test pool')!.automation!, { id: 'spend', label: 'Spend', cost: { testingPool: 1 } }, 'Test pool');
-    applyTestingBuild(d, c, b);
-    expect(c.resources?.testingPool).toBe(6);
+    c.resources = { ...c.resources, testingPool: 6 };
     c.effects.push({ id: 'old', name: 'Old pool effect', kind: 'buff', source: 'Test pool - Spend' });
     c.effects.push({ id: 'locked', name: 'Volatile Toxins', kind: 'debuff', source: 'Test pool', lockedHp: 1, until: 'rest' });
     c.usage['feat:Test pool:action:spend'] = { used: 1, per: 'session' };
     const next = classEntries(d)[1];
     applyTestingBuild(d, c, { ...b, className: next.name, subclass: subclassesOf(d, next.name)[0] });
-    expect(resourceDefinitions(c).some((r) => r.id === 'testingPool')).toBe(false);
     expect(c.resources?.testingPool).toBeUndefined();
     expect(c.usage['feat:Test pool:action:spend']).toBeUndefined();
     expect(c.effects.some((e) => e.id === 'old')).toBe(false);
@@ -194,7 +187,7 @@ describe('DM-marked testing characters', () => {
       const loaded = await loadCharacter('a', 'Test hero');
       expect(loaded.testingCharacter).toBe(true);
       expect(loaded.testingBuild).toEqual(c.testingBuild);
-      expect(loaded.loadout).toEqual(c.loadout);
+      expect(loaded.loadout).toEqual(c.loadout.map((card) => ({ ...card, instanceId: expect.stringMatching(/^card-/) })));
       fetch.mockImplementation(async (url: string) => {
         if (url.startsWith('/api/sheet/')) return { ok: true, json: async () => ({ sheet: c, testingCharacter: false }) };
         if (url === '/api/compendium') return { ok: true, json: async () => ({ categories: [] }) };

@@ -1,0 +1,80 @@
+{
+ "id": "voice-of-reason",
+ "name": "Voice of Reason",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 3,
+ "recall": 1,
+ "text": "You speak with an unmatched power and authority. You have advantage on action rolls to de-escalate violent situations or convince someone to follow your lead.\n\nAdditionally, you’re emboldened in moments of duress. When all of your Stress slots are marked, you gain a +1 bonus to your Proficiency for damage rolls.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-social",
+    "label": "Voice of Reason: de-escalate or lead",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Use when de-escalating violence or convincing someone to follow your lead.",
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "social"
+    },
+    "texts": {
+     "name": "Voice of Reason",
+     "option": "Voice of Reason: de-escalate or lead",
+     "applied": "Voice of Reason: de-escalate or lead"
+    }
+   },
+   {
+    "id": "option-damage",
+    "label": "Voice of Reason: full Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "proficiency": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "damage"
+    },
+    "condition": {
+     "expr": "(actor.tracks.stress.max > 0 && actor.tracks.stress.marked >= actor.tracks.stress.max)"
+    },
+    "texts": {
+     "name": "Voice of Reason",
+     "option": "Voice of Reason: full Stress",
+     "applied": "Voice of Reason: full Stress"
+    }
+   }
+  ]
+ }
+}

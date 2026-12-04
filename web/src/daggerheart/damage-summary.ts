@@ -11,8 +11,14 @@ export interface DamageReport {
   lines: string[];
 }
 
-const HEAD = 'DAMAGE TAKEN';
-const STATS = /^(\d+) (\w+) damage(?: → (\d+))? · (.+) · (\d+) HP marked$/;
+/** Task TX2a: machine marker (protocol) on the first line of a damage report message; never shown, not a configurable text. */
+export const DAMAGE_REPORT_MARKER = 'DAMAGE TAKEN';
+const HEAD = DAMAGE_REPORT_MARKER;
+/**
+ * Task TX2c: the third line is the report's machine-readable stats (protocol, parsed back here; the chat card shows its fields with
+ * texts.json `chat.damage.*` labels), so its format is not a configurable text. Its severity part is the shown `damage.*` text.
+ */
+const STATS =/^(\d+) (\w+) damage(?: → (\d+))? · (.+) · (\d+) HP marked$/;
 
 export function formatDamageReport(r: DamageReport): string {
   const out = [HEAD, r.name,

@@ -1,0 +1,17 @@
+{
+ "id": "improved-wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Improved Wand",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

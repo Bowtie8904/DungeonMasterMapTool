@@ -55,7 +55,7 @@ class TokenControlTest {
         var first = app.project.getTokens().getFirst();
         first.setLight(manual);
         String sheet = """
-                {"activeWeapons":[{"automation":{"tokenLight":"torch","tokenLightSettings":{"rangeTiles":6}}}]}
+                {"activeWeapons":[{"automation":{"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch","rangeTiles":6}]}]}}]}
                 """;
         controller.store().saveSheet(campaign.getId(), "actor", sheet);
         var settings = new Campaign.ActorLightSettings(12.5, "#A8C8FF", 0.4, false, false,

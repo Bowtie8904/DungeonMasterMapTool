@@ -1,0 +1,50 @@
+{
+ "id": "grudgeplate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Grudgeplate",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 10,
+  "severe": 22
+ },
+ "feature": {
+  "name": "Punishing Weight",
+  "text": "When you succeed on a Melee attack after marking an Armor Slot this scene, add +2 to the damage roll."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-grudge",
+    "label": "Punishing Weight",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "description": "After marking an Armor Slot this scene.",
+    "texts": {
+     "name": "Punishing Weight",
+     "option": "+2 to Melee damage",
+     "applied": "{source} - Punishing Weight"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "grudge"
+    },
+    "condition": {
+     "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+    }
+   }
+  ]
+ }
+}

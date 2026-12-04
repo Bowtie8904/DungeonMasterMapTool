@@ -1,0 +1,98 @@
+package dmmt.online;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.SourceAutomation;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Task Q3 on the host: the one-time data migration (web/src/automation-v2/data-migration.ts) rewrites saved characters with
+ * the browser's converter and verifies them with the browser engine. This checks the same characters on the host
+ * (q3-data-migration.json, written by data-migration.test.ts): hydrated as the host hydrates a saved sheet, against the
+ * maintained catalogs plus the DM's converted Customize copy, each migrated character has the same host totals as it had
+ * stored, and the same as the browser computed; the host keeps every converted effect instance as the migration wrote it.
+ */
+class Q3DataMigrationTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static JsonNode fixture() throws IOException {
+        try (InputStream in = Q3DataMigrationTest.class.getResourceAsStream("/daggerheart/automation-v2/q3-data-migration.json")) {
+            assertNotNull(in, "q3-data-migration.json is missing");
+            return JSON.readTree(in);
+        }
+    }
+
+    /** The maintained catalogs with the DM's converted Customize copy appended to weapons.json, as the migrated data folder holds them. */
+    private static HostCatalog.Snapshot catalogs(Path folder, JsonNode copy) throws IOException {
+        for (String category : LiveCatalogs.categories(LiveCatalogs.LIVE)) {
+            ObjectNode catalog = LiveCatalogs.read(category);
+            if ("weapons".equals(category)) catalog.withArray("entries").add(copy.deepCopy());
+            LiveCatalogs.write(folder, category, catalog);
+        }
+        return new HostCatalog().snapshot(folder);
+    }
+
+    /** A saved sheet as the host hydrates it (OnlineSessionServer.refreshCatalogSheet). */
+    private static ObjectNode hydrate(JsonNode saved, HostCatalog.Snapshot snapshot) throws IOException {
+        ObjectNode sheet = (ObjectNode) saved.deepCopy();
+        DmCustomEffects.migrateStored(sheet);
+        snapshot.refresh(sheet);
+        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> {
+            try {
+                return snapshot.automation(key, name, null);
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+        });
+        OnlineSessionServer.assignMissingInstanceIds(sheet);
+        return sheet;
+    }
+
+    private static JsonNode hostOutcome(JsonNode sheet) {
+        ObjectNode item = JSON.createObjectNode();
+        item.set("sheet", sheet);
+        item.put("fear", 0);
+        return CharacterSheetRulesParityTest.outcome(item);
+    }
+
+    @Test
+    void theHostKeepsEveryConvertedEffectInstance(@TempDir Path folder) throws Exception {
+        JsonNode fixture = fixture();
+        HostCatalog.Snapshot snapshot = catalogs(folder, fixture.get("weaponCopy"));
+        int converted = 0;
+        for (JsonNode character : fixture.get("characters")) {
+            JsonNode migrated = character.get("migrated");
+            ObjectNode sheet = hydrate(migrated, snapshot);
+            assertEquals(migrated.get("effects"), sheet.get("effects"), character.get("name").asText() + ": effects as migrated");
+            for (JsonNode effect : sheet.get("effects")) {
+                if (!effect.has("key")) continue;
+                converted++;
+                if (effect.has("automation"))
+                    assertTrue(SourceAutomation.of(effect.get("automation")).isV2(), effect.toString());
+            }
+        }
+        // Aria: Manual override, Vitality, DM effect; Bram: the buff Aria's card gave him; Cora: an applied effect and a token condition.
+        assertEquals(6, converted);
+        JsonNode aria = fixture.get("characters").get(0).get("migrated");
+        assertEquals("Aria", fixture.get("characters").get(0).get("name").asText());
+        JsonNode manual = null;
+        for (JsonNode effect : aria.get("effects")) if ("manual:armor-slots".equals(effect.path("source").asText())) manual = effect;
+        assertNotNull(manual);
+        assertFalse(manual.has("modifiers"), "a converted Manual override has no v1 modifiers");
+        assertEquals(1, manual.path("manualChanges").path("evasion").intValue());
+    }
+}

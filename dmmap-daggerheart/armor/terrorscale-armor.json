@@ -1,0 +1,61 @@
+{
+ "id": "terrorscale-armor",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Terrorscale Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 7,
+  "severe": 18
+ },
+ "feature": {
+  "name": "Terrifying",
+  "text": "When you successfully make an attack in Melee Range, mark a stress to force the target to move up to Close distance directly away from you. If they cannot flee in this way at all, they must instead mark a stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-terrifying",
+    "label": "Terrifying: drive the target back",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target must move up to Close range directly away; if it cannot flee at all, it marks a Stress instead.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Terrifying: drive the target back",
+     "reportTitle": "Terrorscale Armor - Terrifying: drive the target back"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
+    }
+   }
+  ]
+ }
+}

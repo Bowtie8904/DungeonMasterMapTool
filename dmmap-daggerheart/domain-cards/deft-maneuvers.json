@@ -1,0 +1,53 @@
+{
+ "id": "deft-maneuvers",
+ "name": "Deft Maneuvers",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 1,
+ "recall": 0,
+ "text": "Once per rest,**mark a Stress** to sprint anywhere within Far range without making an Agility Roll to get there.\n\nIf you end this movement within Melee range of an adversary and immediately make an attack against them, gain a +1 bonus to the attack roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Deft Maneuvers",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Deft Maneuvers",
+     "chatButton": "Deft Maneuvers",
+     "roll": "Deft Maneuvers",
+     "reportTitle": "Deft Maneuvers"
+    }
+   }
+  ]
+ }
+}

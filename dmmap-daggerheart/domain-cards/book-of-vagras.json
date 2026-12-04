@@ -1,0 +1,108 @@
+{
+ "id": "book-of-vagras",
+ "name": "Book of Vagras",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 2,
+ "recall": 2,
+ "text": "***Runic Lock:*** Make a **Spellcast Roll (15)** on an object you’re touching that can close (such as a lock, chest, or box). Once per rest on a success, you can lock the object so it can only be opened by creatures of your choice. Someone with access to magic and an hour of time to study the spell can break it.\n\n***Arcane Door:*** When you have no adversaries within Melee range, make a **Spellcast Roll (13)**. On a success, **spend a Hope** to create a portal from where you are to a point within Far range you can see. It closes once a creature has passed through it.\n\n***Reveal:*** Make a **Spellcast Roll**. If there is anything magically hidden within Close range the roll would succeed against, it is revealed.",
+ "spells": [
+  {
+   "name": "Runic Lock",
+   "text": "Make a **Spellcast Roll (15)** on an object you’re touching that can close (such as a lock, chest, or box). Once per rest on a success, you can lock the object so it can only be opened by creatures of your choice. Someone with access to magic and an hour of time to study the spell can break it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-use",
+      "label": "Runic Lock",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Runic Lock",
+       "activation": "automatic",
+       "audience": "self",
+       "scope": "any"
+      },
+      "condition": {
+       "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\") && (event.roll.critical || event.roll.total >= 15)"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "texts": {
+       "chatButton": "Runic Lock"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 15,
+     "spellcastCounter": "source"
+    }
+   }
+  },
+  {
+   "name": "Arcane Door",
+   "text": "When you have no adversaries within Melee range, make a **Spellcast Roll (13)**. On a success, **spend a Hope** to create a portal from where you are to a point within Far range you can see. It closes once a creature has passed through it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-portal",
+      "label": "Successful Arcane Door: spend Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Arcane Door",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Portal travel and closure are table-managed.",
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+      },
+      "texts": {
+       "chatButton": "Successful Arcane Door: spend Hope",
+       "reportTitle": "Arcane Door - Successful Arcane Door: spend Hope"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 13
+    }
+   }
+  },
+  {
+   "name": "Reveal",
+   "text": "Make a **Spellcast Roll**. If there is anything magically hidden within Close range the roll would succeed against, it is revealed."
+  }
+ ]
+}

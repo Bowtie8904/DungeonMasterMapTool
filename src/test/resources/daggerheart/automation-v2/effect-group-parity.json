@@ -1,0 +1,32 @@
+{
+  "description": "Task I3: v1 EffectDef.group (the browser's addEffect: other effects of the group go, DM-managed ones stay, then the effect of the same name) versus v2 Effect.group. The browser test (i3-effect-group.test.ts) runs the v1 action through the v1 engine and the converted rule through the v2 runtime and checks both keep exactly `kept` and that the runtime removes exactly `removed`; it also checks that the converter turns `action` into `v2Effect`. The host test (EffectGroupParityTest) commits the runtime's operations (the removals, then the effect) through the G1 batch, refuses the effect while a removed group member is still held, and checks EffectLifecycle.removeGroup (the host watch path).",
+  "source": { "key": "f1", "name": "Elemental Incarnation: Fire" },
+  "action": {
+    "id": "channel",
+    "label": "Channel Fire",
+    "steps": [{ "op": "effect", "effect": { "name": "Channeling: Fire", "kind": "buff", "group": "channel", "until": "rest" } }]
+  },
+  "v2Effect": { "key": "Channeling: Fire", "name": "Channeling: Fire", "kind": "buff", "duration": "rest", "stacking": "replaceKey", "group": "channel" },
+  "cases": [
+    {
+      "name": "replaces every other effect of the group, v1 and v2, and leaves other groups alone",
+      "effects": [
+        { "id": "earth", "name": "Channeling: Earth", "kind": "buff", "until": "rest", "group": "channel" },
+        { "id": "water", "key": "Channeling: Water", "name": "Channeling: Water", "kind": "buff", "until": "rest", "stacking": "replaceKey", "group": "channel", "source": "Elemental Incarnation: Water", "sourceKey": "f2", "sourceActorId": "hero", "params": {} },
+        { "id": "bless", "name": "Bless", "kind": "buff", "until": "scene" },
+        { "id": "aura", "name": "Elemental Aura: Fire", "kind": "buff", "until": "rest", "group": "aura" }
+      ],
+      "removed": ["earth", "water"],
+      "kept": ["bless", "aura"]
+    },
+    {
+      "name": "keeps a DM-managed member of the group and replaces the same name outside it",
+      "effects": [
+        { "id": "dm", "name": "Channeling: Air", "kind": "buff", "until": "manual", "group": "channel", "dmManaged": true },
+        { "id": "old", "name": "Channeling: Fire", "kind": "buff", "until": "rest" }
+      ],
+      "removed": ["old"],
+      "kept": ["dm"]
+    }
+  ]
+}

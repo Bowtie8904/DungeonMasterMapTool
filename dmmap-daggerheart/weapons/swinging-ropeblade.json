@@ -1,0 +1,51 @@
+{
+ "id": "swinging-ropeblade",
+ "image": "/item-icons/lorc/whiplash.svg",
+ "name": "Swinging Ropeblade",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Grappling",
+  "text": "On a successful attack, you can spend a Hope to Restrain the target or pull them into Melee range with you."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-grappling",
+    "label": "Grappling: Restrain the target or pull it into Melee range",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful attack with this weapon.",
+    "texts": {
+     "chatButton": "Grappling: Restrain the target or pull it into Melee range",
+     "reportTitle": "Swinging Ropeblade - Grappling: Restrain the target or pull it into Melee range"
+    }
+   }
+  ]
+ }
+}

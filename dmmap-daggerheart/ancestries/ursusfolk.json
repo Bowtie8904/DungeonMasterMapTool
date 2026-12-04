@@ -1,0 +1,111 @@
+{
+ "id": "ursusfolk",
+ "name": "Ursusfolk",
+ "text": "Ursir resemble anthropomorphic bears and most of them are deeply connected to nature.",
+ "features": [
+  {
+   "name": "Iron Skin",
+   "text": "Your whole Body act as natural protection. When you would take Major damage, you can **mark a Stress** to mark 1 fewer Hit Points.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Iron Skin",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Iron Skin",
+       "chatButton": "Iron Skin",
+       "roll": "Iron Skin",
+       "reportTitle": "Ursusfolk - Iron Skin"
+      }
+     },
+     {
+      "id": "mitigation-iron-skin",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Iron Skin",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "major"
+        ]
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "hp",
+        "amount": -1
+       }
+      ],
+      "texts": {
+       "option": "Mark 1 fewer Hit Point from Major damage",
+       "name": "Iron Skin"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hunter's Nose",
+   "text": "Your nose is highly specialized. You have **advantage on Instinct Rolls** that involve smelling.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-nose",
+      "label": "Hunter's Nose",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Instinct",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Instinct rolls only.",
+      "texts": {
+       "option": "Advantage on rolls involving smelling",
+       "name": "Hunter's Nose",
+       "applied": "Ursusfolk - Hunter's Nose"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "nose"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

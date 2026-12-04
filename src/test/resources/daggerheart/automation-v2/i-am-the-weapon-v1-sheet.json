@@ -1,0 +1,640 @@
+{
+  "mancer" : {
+    "done" : true,
+    "choices" : {
+      "className" : "Brawler",
+      "subclass" : "Brawler: Juggernaut",
+      "ancestry" : "Faun",
+      "community" : "Frostborne",
+      "traits" : {
+        "Agility" : 1,
+        "Strength" : 2,
+        "Finesse" : 0,
+        "Instinct" : 1,
+        "Presence" : 0,
+        "Knowledge" : -1
+      },
+      "primary" : "",
+      "armor" : "",
+      "potion" : "health",
+      "classItem" : "",
+      "experiences" : [ "Brawler", "Alcoholic" ],
+      "cards" : [ "Bare Bones", "I See It Coming" ],
+      "background" : [ {
+        "question" : "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+        "answer" : ""
+      }, {
+        "question" : "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+        "answer" : ""
+      }, {
+        "question" : "Who did you recently lose a fight to that you're desperate for a rematch against?",
+        "answer" : ""
+      } ],
+      "connections" : [ {
+        "question" : "What is one thing we're both afraid of?",
+        "answer" : ""
+      }, {
+        "question" : "What do I rely on you for during our travels? How do you feel about it?",
+        "answer" : ""
+      }, {
+        "question" : "I still haven't forgiven you for something you said to me. What was it, and why did you say it?",
+        "answer" : ""
+      } ],
+      "name" : "Bram",
+      "pronouns" : "",
+      "description" : "",
+      "backgroundDetails" : {
+        "Name" : "Bram",
+        "Pronouns" : "",
+        "Age" : "",
+        "Height" : "",
+        "Physique" : "",
+        "Eyes" : "",
+        "Hair" : "",
+        "Skin / Fur" : "",
+        "Attire" : "",
+        "Attitude" : ""
+      }
+    }
+  },
+  "levelUps" : [ {
+    "level" : 2,
+    "advancements" : [ ],
+    "experience" : "Unstoppable",
+    "card" : "Body Basher"
+  }, {
+    "level" : 3,
+    "advancements" : [ {
+      "type" : "traits",
+      "traits" : [ "Strength", "Agility" ]
+    } ],
+    "card" : "Critical Inspiration"
+  } ],
+  "name" : "Bram",
+  "pronouns" : "",
+  "className" : "Brawler",
+  "subclass" : "Juggernaut",
+  "domains" : [ "Valor", "Bone" ],
+  "ancestry" : "Faun",
+  "community" : "Frostborne",
+  "player" : "",
+  "level" : 3,
+  "evasion" : 10,
+  "effects" : [ {
+    "name" : "I Am The Weapon",
+    "kind" : "buff",
+    "text" : "+1 Evasion while Brawler's Strike is your only active weapon.",
+    "modifiers" : [ {
+      "stat" : "evasion",
+      "value" : 1
+    } ],
+    "until" : "manual",
+    "id" : "emwz363cr0",
+    "source" : "Brawler unarmed weapon"
+  }, {
+    "id" : "online-condition:649be51b-b462-4cb6-8fc9-a1e541746ff4:custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+    "name" : "Drunk",
+    "kind" : "debuff",
+    "text" : "",
+    "onlineCondition" : {
+      "tokenId" : "649be51b-b462-4cb6-8fc9-a1e541746ff4",
+      "id" : "custom-117bd930-0580-4c8e-8b45-ad9934fd4d3c",
+      "iconId" : "cond_grappled"
+    }
+  } ],
+  "usage" : { },
+  "armorTrack" : {
+    "slots" : 6,
+    "total" : 12,
+    "on" : 0
+  },
+  "hp" : {
+    "slots" : 6,
+    "total" : 12,
+    "on" : 0
+  },
+  "stress" : {
+    "slots" : 6,
+    "total" : 12,
+    "on" : 0
+  },
+  "hope" : {
+    "slots" : 6,
+    "total" : 6,
+    "on" : 2
+  },
+  "proficiency" : {
+    "slots" : 6,
+    "total" : 6,
+    "on" : 2
+  },
+  "traits" : [ {
+    "name" : "Agility",
+    "mod" : 2,
+    "marked" : true
+  }, {
+    "name" : "Strength",
+    "mod" : 3,
+    "marked" : true
+  }, {
+    "name" : "Finesse",
+    "mod" : 0,
+    "marked" : false
+  }, {
+    "name" : "Instinct",
+    "mod" : 1,
+    "marked" : false
+  }, {
+    "name" : "Presence",
+    "mod" : 0,
+    "marked" : false
+  }, {
+    "name" : "Knowledge",
+    "mod" : -1,
+    "marked" : false
+  } ],
+  "experiences" : [ {
+    "name" : "Brawler",
+    "mod" : 2
+  }, {
+    "name" : "Alcoholic",
+    "mod" : 2
+  }, {
+    "name" : "Unstoppable",
+    "mod" : 2
+  } ],
+  "features" : [ {
+    "source" : "Hope feature",
+    "name" : "Square Up",
+    "hope" : true,
+    "cost" : 3,
+    "catalog" : {
+      "category" : "classes",
+      "id" : "brawler",
+      "values" : {
+        "name" : "Square Up"
+      },
+      "featureId" : "20f8a36e-7b84-3b81-b990-d1a61dbb5768",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "source" : "Class feature - Brawler",
+    "name" : "I Am The Weapon",
+    "catalog" : {
+      "category" : "classes",
+      "id" : "brawler",
+      "values" : {
+        "name" : "I Am The Weapon"
+      },
+      "featureId" : "4fa3849a-b80f-3e5c-a2d6-d87d0a72a691",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "source" : "Class feature - Brawler",
+    "name" : "Combo Strike",
+    "catalog" : {
+      "category" : "classes",
+      "id" : "brawler",
+      "values" : {
+        "name" : "Combo Strike"
+      },
+      "featureId" : "02bd9617-d5a6-36e2-b4f7-efe60e79c731",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "source" : "Subclass foundation - Juggernaut",
+    "name" : "Rugged",
+    "catalog" : {
+      "category" : "classes",
+      "id" : "brawler-juggernaut-foundation",
+      "values" : {
+        "name" : "Rugged"
+      },
+      "featureId" : "b480738c-27f8-3b99-873c-03d9d8076ace",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "source" : "Subclass foundation - Juggernaut",
+    "name" : "Overwhelm",
+    "catalog" : {
+      "category" : "classes",
+      "id" : "brawler-juggernaut-foundation",
+      "values" : {
+        "name" : "Overwhelm"
+      },
+      "featureId" : "4765da0d-0d75-3356-8030-4541b335bbf0",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  } ],
+  "heritage" : [ {
+    "source" : "Ancestry - Faun (first)",
+    "name" : "Caprine Leap",
+    "catalog" : {
+      "category" : "ancestries",
+      "id" : "faun",
+      "values" : {
+        "name" : "Caprine Leap"
+      },
+      "featureId" : "38c04764-e2be-3bc9-8024-56b87cfb7b2d",
+      "_storedFields" : [ "text" ]
+    }
+  }, {
+    "source" : "Ancestry - Faun (second)",
+    "name" : "Kick",
+    "catalog" : {
+      "category" : "ancestries",
+      "id" : "faun",
+      "values" : {
+        "name" : "Kick"
+      },
+      "featureId" : "d2bbb109-0aa3-3d7e-b02f-d1d1a3765c94",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "source" : "Community - Frostborne",
+    "name" : "Hardy",
+    "catalog" : {
+      "category" : "communities",
+      "id" : "frostborne",
+      "values" : {
+        "name" : "Hardy"
+      },
+      "featureId" : "bb7534dd-d0ba-3c36-a0a4-ded69f77070a",
+      "_storedFields" : [ "text", "automation" ]
+    }
+  } ],
+  "activeWeapons" : [ {
+    "name" : "Brawler's Strike",
+    "slot" : "Primary",
+    "damageType" : "phys",
+    "range" : "Melee",
+    "damage" : "d8+d6",
+    "hands" : 2,
+    "tier" : 1,
+    "trait" : "Strength",
+    "generated" : "brawler"
+  } ],
+  "carriedWeapons" : [ {
+    "name" : "Brass Knuckles",
+    "image" : "/item-icons/delapouite/brass-knuckles.svg",
+    "slot" : "Primary",
+    "damageType" : "phys",
+    "trait" : "Strength",
+    "range" : "Melee",
+    "damage" : "1d8+1",
+    "hands" : 1,
+    "tier" : 1,
+    "catalog" : {
+      "category" : "weapons",
+      "id" : "brass-knuckles",
+      "values" : {
+        "name" : "Brass Knuckles",
+        "image" : "/item-icons/delapouite/brass-knuckles.svg",
+        "slot" : "Primary",
+        "damageType" : "phys",
+        "trait" : "Strength",
+        "range" : "Melee",
+        "damage" : "1d8+1",
+        "hands" : 1,
+        "tier" : 1
+      }
+    }
+  }, {
+    "name" : "Grappler",
+    "image" : "/item-icons/lorc/grapple.svg",
+    "slot" : "Secondary",
+    "damageType" : "phys",
+    "trait" : "Finesse",
+    "range" : "Close",
+    "damage" : "1d6",
+    "hands" : 1,
+    "tier" : 1,
+    "feature" : {
+      "name" : "Hooked",
+      "text" : "On a successful attack, you can pull the target into Melee range."
+    },
+    "catalog" : {
+      "category" : "weapons",
+      "id" : "grappler",
+      "values" : {
+        "name" : "Grappler",
+        "image" : "/item-icons/lorc/grapple.svg",
+        "slot" : "Secondary",
+        "damageType" : "phys",
+        "trait" : "Finesse",
+        "range" : "Close",
+        "damage" : "1d6",
+        "hands" : 1,
+        "tier" : 1,
+        "feature" : {
+          "name" : "Hooked",
+          "text" : "On a successful attack, you can pull the target into Melee range."
+        }
+      }
+    }
+  }, {
+    "name" : "Torch",
+    "automation" : {
+      "tokenLight" : "torch",
+      "tokenLightSettings" : {
+        "rangeTiles" : 6,
+        "color" : "#FFB35C",
+        "brightness" : 1,
+        "flicker" : 0.22,
+        "flickerSpeed" : 1.4,
+        "castsShadows" : true,
+        "revealMode" : "WHILE_LIT"
+      }
+    },
+    "image" : "/item-icons/delapouite/torch.svg",
+    "pairedItem" : "torch",
+    "slot" : "Secondary",
+    "damageType" : "phys",
+    "trait" : "Presence",
+    "range" : "Melee",
+    "damage" : "1d4",
+    "hands" : 1,
+    "tier" : 1,
+    "feature" : {
+      "name" : "Light",
+      "text" : "Grants torch light while equipped."
+    }
+  } ],
+  "carriedArmor" : [ {
+    "name" : "Brigandine Armor",
+    "image" : "/item-icons/lorc/layered-armor.svg",
+    "score" : 3,
+    "major" : 6,
+    "severe" : 12,
+    "tier" : 1,
+    "feature" : {
+      "name" : "Lined",
+      "text" : "Mark a Stress to negate Minor damage."
+    },
+    "automation" : {
+      "mitigation" : [ {
+        "id" : "lined",
+        "label" : "Lined",
+        "when" : {
+          "severity" : [ "minor" ]
+        },
+        "negate" : true,
+        "cost" : {
+          "stress" : 1
+        },
+        "texts" : {
+          "name" : "Lined",
+          "option" : "Negate Minor damage"
+        }
+      } ]
+    },
+    "catalog" : {
+      "category" : "armor",
+      "id" : "brigandine-armor",
+      "values" : {
+        "name" : "Brigandine Armor",
+        "automation" : {
+          "mitigation" : [ {
+            "id" : "lined",
+            "label" : "Lined",
+            "when" : {
+              "severity" : [ "minor" ]
+            },
+            "negate" : true,
+            "cost" : {
+              "stress" : 1
+            },
+            "texts" : {
+              "name" : "Lined",
+              "option" : "Negate Minor damage"
+            }
+          } ]
+        },
+        "image" : "/item-icons/lorc/layered-armor.svg",
+        "score" : 3,
+        "major" : 6,
+        "severe" : 12,
+        "tier" : 1,
+        "feature" : {
+          "name" : "Lined",
+          "text" : "Mark a Stress to negate Minor damage."
+        }
+      }
+    }
+  } ],
+  "gold" : 10,
+  "inventory" : [ {
+    "name" : "Minor Health Potion",
+    "image" : "/item-icons/delapouite/health-potion.svg",
+    "note" : "Clear 1d4 HP.",
+    "type" : "consumable",
+    "qty" : 1,
+    "capped" : true,
+    "automation" : {
+      "actions" : [ {
+        "id" : "use",
+        "label" : "Drink",
+        "texts" : {
+          "button" : "Drink",
+          "chatButton" : "Drink",
+          "roll" : "Drink",
+          "reportTitle" : "{source} - Drink"
+        },
+        "steps" : [ {
+          "op" : "clear",
+          "resource" : "hp",
+          "amount" : "1d4"
+        } ]
+      } ]
+    },
+    "catalog" : {
+      "category" : "consumables",
+      "id" : "minor-health-potion",
+      "values" : {
+        "name" : "Minor Health Potion",
+        "automation" : {
+          "actions" : [ {
+            "id" : "use",
+            "label" : "Drink",
+            "texts" : {
+              "button" : "Drink",
+              "chatButton" : "Drink",
+              "roll" : "Drink",
+              "reportTitle" : "{source} - Drink"
+            },
+            "steps" : [ {
+              "op" : "clear",
+              "resource" : "hp",
+              "amount" : "1d4"
+            } ]
+          } ]
+        },
+        "image" : "/item-icons/delapouite/health-potion.svg",
+        "note" : "Clear 1d4 HP."
+      }
+    }
+  }, {
+    "name" : "50 feet of rope",
+    "image" : "/item-icons/delapouite/rope-coil.svg",
+    "note" : "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks.",
+    "type" : "gear",
+    "qty" : 1,
+    "capped" : false,
+    "catalog" : {
+      "category" : "items",
+      "id" : "50-feet-of-rope",
+      "values" : {
+        "name" : "50 feet of rope",
+        "image" : "/item-icons/delapouite/rope-coil.svg",
+        "note" : "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
+      }
+    }
+  }, {
+    "name" : "Basic supplies",
+    "image" : "/item-icons/delapouite/backpack.svg",
+    "note" : "Everyday provisions and small necessities for adventuring.",
+    "type" : "gear",
+    "qty" : 1,
+    "capped" : false,
+    "catalog" : {
+      "category" : "items",
+      "id" : "basic-supplies",
+      "values" : {
+        "name" : "Basic supplies",
+        "image" : "/item-icons/delapouite/backpack.svg",
+        "note" : "Everyday provisions and small necessities for adventuring."
+      }
+    }
+  }, {
+    "name" : "a book about your secret hobby",
+    "image" : "/item-icons/delapouite/secret-book.svg",
+    "note" : "A book devoted to a pastime you prefer to keep to yourself.",
+    "type" : "gear",
+    "qty" : 1,
+    "capped" : false,
+    "catalog" : {
+      "category" : "items",
+      "id" : "secret-hobby-book",
+      "values" : {
+        "name" : "a book about your secret hobby",
+        "image" : "/item-icons/delapouite/secret-book.svg",
+        "note" : "A book devoted to a pastime you prefer to keep to yourself."
+      }
+    }
+  }, {
+    "name" : "Torch",
+    "image" : "/item-icons/delapouite/torch.svg",
+    "pairedWeapon" : "torch",
+    "note" : "An ordinary torch for lighting your way.",
+    "type" : "gear",
+    "qty" : 1,
+    "capped" : false,
+    "catalog" : {
+      "category" : "items",
+      "id" : "torch",
+      "values" : {
+        "name" : "Torch",
+        "image" : "/item-icons/delapouite/torch.svg",
+        "pairedWeapon" : "torch",
+        "note" : "An ordinary torch for lighting your way."
+      }
+    }
+  } ],
+  "loadout" : [ {
+    "level" : 1,
+    "domain" : "Valor",
+    "type" : "Ability",
+    "name" : "Bare Bones",
+    "recall" : 0,
+    "catalog" : {
+      "category" : "domain-cards",
+      "id" : "bare-bones",
+      "values" : {
+        "name" : "Bare Bones",
+        "level" : 1,
+        "domain" : "Valor",
+        "recall" : 0,
+        "type" : "Ability"
+      },
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "level" : 1,
+    "domain" : "Bone",
+    "type" : "Ability",
+    "name" : "I See It Coming",
+    "recall" : 1,
+    "catalog" : {
+      "category" : "domain-cards",
+      "id" : "i-see-it-coming",
+      "values" : {
+        "name" : "I See It Coming",
+        "level" : 1,
+        "domain" : "Bone",
+        "recall" : 1,
+        "type" : "Ability"
+      },
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "level" : 2,
+    "domain" : "Valor",
+    "type" : "Ability",
+    "name" : "Body Basher",
+    "recall" : 1,
+    "catalog" : {
+      "category" : "domain-cards",
+      "id" : "body-basher",
+      "values" : {
+        "name" : "Body Basher",
+        "level" : 2,
+        "domain" : "Valor",
+        "recall" : 1,
+        "type" : "Ability"
+      },
+      "_storedFields" : [ "text", "automation" ]
+    }
+  }, {
+    "level" : 3,
+    "domain" : "Valor",
+    "type" : "Ability",
+    "name" : "Critical Inspiration",
+    "recall" : 1,
+    "catalog" : {
+      "category" : "domain-cards",
+      "id" : "critical-inspiration",
+      "values" : {
+        "name" : "Critical Inspiration",
+        "level" : 3,
+        "domain" : "Valor",
+        "recall" : 1,
+        "type" : "Ability"
+      },
+      "_storedFields" : [ "text", "automation" ]
+    }
+  } ],
+  "vault" : [ ],
+  "description" : {
+    "Name" : "Bram",
+    "Pronouns" : "",
+    "Age" : "",
+    "Height" : "",
+    "Physique" : "",
+    "Eyes" : "",
+    "Hair" : "",
+    "Skin / Fur" : "",
+    "Attire" : "",
+    "Attitude" : ""
+  },
+  "otherDetails" : "",
+  "notes" : "",
+  "backgroundQuestions" : [ "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?", "What organization has vowed to kill you on sight, and what did you do to invoke their ire?", "Who did you recently lose a fight to that you're desperate for a rematch against?" ],
+  "connections" : [ "What is one thing we're both afraid of?", "What do I rely on you for during our travels? How do you feel about it?", "I still haven't forgiven you for something you said to me. What was it, and why did you say it?" ],
+  "testingCharacter" : false,
+  "permanentHp" : 0,
+  "scars" : 0,
+  "resources" : { },
+  "spectralBlocked" : false,
+  "brawlerTrait" : "Strength",
+  "inventoryRevision" : 1
+}

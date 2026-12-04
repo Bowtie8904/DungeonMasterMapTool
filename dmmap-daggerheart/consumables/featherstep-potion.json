@@ -1,0 +1,60 @@
+{
+ "id": "featherstep-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Featherstep Potion",
+ "rarity": "Legendary",
+ "text": "You can drink this potion to sprout small wings from your ankles that give you a bonus to your Evasion equal to your tier until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Featherstep Potion",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Evasion +Tier",
+       "name": "Evasion +Tier",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Your Evasion increases by your tier.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": {
+             "expr": "actor.tier"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Featherstep Potion",
+     "chatButton": "Featherstep Potion",
+     "roll": "Featherstep Potion",
+     "reportTitle": "Featherstep Potion"
+    }
+   }
+  ]
+ }
+}

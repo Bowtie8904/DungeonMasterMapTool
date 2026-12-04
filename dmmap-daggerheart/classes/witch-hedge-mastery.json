@@ -1,0 +1,227 @@
+{
+ "id": "witch-hedge-mastery",
+ "name": "Witch: Hedge",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Dread"
+ ],
+ "text": "Play the Hedge if you want to use your craft to empower yourself and your party.",
+ "parent": "Witch",
+ "stage": "mastery",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Circle of Power",
+   "text": "Once per rest, mark a circle on the ground outlining a Very Close area around you, and place a number of tokens equal to your Spellcast trait on this card. While within this circle, you and your allies gain a +2 bonus to damage thresholds, attack rolls, and Evasion. Remove a token each time you or an ally within the circle makes an action roll or evades an attack. This spell lasts until the last token is removed or you exit the circle.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "circle-of-power",
+        "label": "Tokens",
+        "initial": 0,
+        "pool": "circle-of-power",
+        "reset": {
+         "per": "rest"
+        },
+        "cardOnly": true,
+        "while": {
+         "expr": "hasEffect(\"Circle of Power\")"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Circle of Power",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "resource": "circle-of-power"
+        },
+        "amount": "all"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "circle-of-power"
+        },
+        "amount": {
+         "expr": "max(0, actor.base.spellcast)"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Circle of Power",
+         "name": "Circle of Power",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "linked": {
+          "to": "party",
+          "effect": {
+           "key": "Circle of Power benefits",
+           "name": "Circle of Power benefits",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "+2 damage thresholds, +2 Evasion, and +2 attack rolls while within the Circle of Power. Remove these benefits manually when you leave the circle; a new activation grants them again.",
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "thresholds",
+                "value": 2
+               }
+              ]
+             },
+             {
+              "id": "modifiers-1",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 2
+               }
+              ]
+             },
+             {
+              "id": "option-circle",
+              "label": "Circle of Power",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "attack",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 2
+               }
+              ],
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "circle"
+              },
+              "texts": {
+               "name": "Circle of Power benefits",
+               "option": "Circle of Power",
+               "applied": "Circle of Power benefits - Circle of Power"
+              }
+             }
+            ]
+           }
+          }
+         },
+         "text": "You and allies within the circle gain +2 thresholds, Evasion and attack rolls. Spend a token whenever someone in the circle makes an action roll or evades an attack. Remove this effect when you leave the circle.",
+         "while": {
+          "expr": "resources[\"circle-of-power\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "circle-of-power",
+              "pool": "circle-of-power",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Circle of Power",
+       "chatButton": "Circle of Power",
+       "roll": "Circle of Power",
+       "reportTitle": "Hedge - Circle of Power"
+      }
+     },
+     {
+      "id": "action-spend",
+      "label": "Spend a circle token",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Circle of Power\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "circle-of-power"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Spend a circle token",
+       "chatButton": "Spend a circle token",
+       "roll": "Spend a circle token",
+       "reportTitle": "Hedge - Circle of Power - Spend a circle token"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

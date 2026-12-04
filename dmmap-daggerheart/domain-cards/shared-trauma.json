@@ -1,0 +1,46 @@
+{
+ "id": "shared-trauma",
+ "name": "Shared Trauma",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 3,
+ "recall": 1,
+ "text": "You can transfer suffering from one creature to another. Once per rest, mark any number of Hit Points on a willing creature within Melee range to clear an equal number of Hit Points on another willing creature within Melee range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Shared Trauma",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Shared Trauma",
+     "chatButton": "Shared Trauma",
+     "roll": "Shared Trauma",
+     "reportTitle": "Shared Trauma"
+    }
+   }
+  ]
+ }
+}

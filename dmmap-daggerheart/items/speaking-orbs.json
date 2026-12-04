@@ -1,0 +1,7 @@
+{
+ "id": "speaking-orbs",
+ "image": "/item-icons/lorc/crystal-ball.svg",
+ "name": "Speaking Orbs",
+ "rarity": "Common",
+ "text": "This pair of orbs allows any creatures holding them to communicate with each other across any distance."
+}

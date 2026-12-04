@@ -1,0 +1,44 @@
+{
+ "id": "ring-of-silence",
+ "image": "/item-icons/delapouite/ring.svg",
+ "name": "Ring of Silence",
+ "rarity": "Uncommon",
+ "text": "Spend a Hope to activate this ring. Your footsteps are silent until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Silence footsteps",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Silent Footsteps",
+       "name": "Silent Footsteps",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Your footsteps are silent until your next rest."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Silence footsteps",
+     "chatButton": "Silence footsteps",
+     "roll": "Silence footsteps",
+     "reportTitle": "{source} - Silence footsteps"
+    }
+   }
+  ]
+ }
+}

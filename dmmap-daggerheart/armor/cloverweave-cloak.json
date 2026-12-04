@@ -1,0 +1,76 @@
+{
+ "id": "cloverweave-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Cloverweave Cloak",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Fortune-Favored",
+  "text": "Once per scene, you can change a failure with Hope into a success with Fear."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "trigger-fortune",
+    "label": "Fortune-Favored: failure with Hope becomes success with Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "rollOutcome",
+      "outcome": "fear"
+     },
+     {
+      "type": "report",
+      "text": "The roll counts as a success with Fear.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Fortune-Favored: failure with Hope becomes success with Fear",
+     "reportTitle": "Cloverweave Cloak - Fortune-Favored: failure with Hope becomes success with Fear"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.hasDuality && !event.roll.critical)"
+    }
+   }
+  ]
+ }
+}

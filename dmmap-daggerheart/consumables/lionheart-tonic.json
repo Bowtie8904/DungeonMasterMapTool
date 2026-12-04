@@ -1,0 +1,58 @@
+{
+ "id": "lionheart-tonic",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Lionheart Tonic",
+ "rarity": "Legendary",
+ "text": "You can drink this tonic to gain a +1 bonus to your Proficiency until you roll with Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lionheart Tonic",
+       "name": "Lionheart Tonic",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "+1 Proficiency until you roll with Fear. Remove this effect when you do.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "proficiency",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

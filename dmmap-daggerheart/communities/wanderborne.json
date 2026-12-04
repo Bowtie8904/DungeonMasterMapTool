@@ -1,0 +1,55 @@
+{
+ "id": "wanderborne",
+ "name": "Wanderborne",
+ "text": "Being part of a wanderborne community means you’ve lived as a nomad, forgoing a permanent home and experiencing a wide variety of cultures.",
+ "features": [
+  {
+   "name": "Nomadic Pack",
+   "text": "Add a Nomadic Pack to your inventory. Once per session, you can **spend a Hope** to reach into this pack and pull out a mundane item that’s useful to your situation. Work with the GM to figure out what item you take out.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Nomadic Pack",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Nomadic Pack",
+       "chatButton": "Nomadic Pack",
+       "roll": "Nomadic Pack",
+       "reportTitle": "Wanderborne - Nomadic Pack"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

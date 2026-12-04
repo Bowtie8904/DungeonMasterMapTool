@@ -1,0 +1,94 @@
+{
+ "id": "signature-move",
+ "name": "Signature Move",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 5,
+ "recall": 1,
+ "text": "Name and describe your signature combat move. Once per rest, when you perform this signature move as part of an action you’re taking, you can roll a** d20** as your Hope Die. On a success, clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "option-signature",
+    "label": "Signature Move",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "replaceDie",
+      "die": "hope",
+      "size": 20
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "description": "Only when performing your named signature combat move; once per rest.",
+    "texts": {
+     "option": "Roll a d20 as your Hope Die",
+     "name": "Signature Move",
+     "applied": "Signature Move"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "signature"
+    }
+   },
+   {
+    "id": "trigger-success",
+    "label": "Successful Signature Move: clear Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:option:card:Signature Move:signature",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Signature Move: clear Stress",
+     "reportTitle": "Signature Move - Successful Signature Move: clear Stress"
+    }
+   }
+  ]
+ }
+}

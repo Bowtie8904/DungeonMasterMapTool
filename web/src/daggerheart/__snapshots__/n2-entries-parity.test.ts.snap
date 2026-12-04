@@ -1,0 +1,327 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`N2 gold core track > blocks Greedy identically without 10 gold 1`] = `
+{
+  "blocked": [
+    false,
+    undefined,
+  ],
+  "box": [
+    true,
+    "",
+  ],
+  "ends": {
+    "gold": 9,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Midas Scythe damage (Proficiency 2)",
+        "2d10",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Midas Scythe damage bonus",
+        "+9",
+        undefined,
+      ],
+    ],
+    "expression": "2d10+9",
+    "label": "Midas Scythe damage",
+    "source": "damage,magicdamage",
+  },
+  "rowText": "Greedy - +1 Proficiency to a damage roll (10 gold coins)Not enough gold (10 coins needed)",
+}
+`;
+
+exports[`N2 gold core track > plays Gambler's Fallacy identically: handfuls of gold fund the roll 1`] = `
+{
+  "dialog": {
+    "input": [
+      "number",
+      "Handfuls of gold to spend",
+      "1",
+      "4",
+      "1",
+    ],
+    "text": "Throw the jarHandfuls of gold to spendCancelSpend handfuls of gold and roll",
+  },
+  "ends": {
+    "gold": 17,
+    "hope": 3,
+    "hp": 1,
+    "permanentHp": 0,
+    "qty": 1,
+    "scars": 0,
+    "stress": 2,
+  },
+  "logs": [],
+  "rolls": [
+    {
+      "contributions": [
+        [
+          "3 handfuls of gold",
+          "3d20",
+          undefined,
+        ],
+      ],
+      "expression": "3d20",
+      "label": "Throw the jar damage",
+      "source": "damage,magicdamage",
+    },
+  ],
+  "state": [
+    "Throw the jar",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`N2 gold core track > plays Midas Scythe's Greedy option identically: 10 gold for +1 Proficiency 1`] = `
+{
+  "blocked": [
+    false,
+    undefined,
+  ],
+  "box": [
+    false,
+    "",
+  ],
+  "ends": {
+    "gold": 15,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Midas Scythe damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+          {
+            "impact": "+1 die",
+            "label": "Attack-linked Proficiency",
+          },
+        ],
+      ],
+      [
+        "Midas Scythe damage bonus",
+        "+9",
+        undefined,
+      ],
+      [
+        "Midas Scythe - Greedy: spend a handful of gold, +1 Proficiency",
+        "0",
+        undefined,
+      ],
+    ],
+    "expression": "3d10+9",
+    "label": "Midas Scythe damage",
+    "source": "damage,magicdamage",
+  },
+  "rowText": "Greedy - +1 Proficiency to a damage roll (10 gold coins)",
+}
+`;
+
+exports[`N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions declares > plays Fear Leaf identically with 0 poison tokens 1`] = `
+{
+  "blocked": [
+    false,
+    undefined,
+  ],
+  "box": [
+    true,
+    "",
+  ],
+  "ends": {
+    "poison": 0,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Dagger damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d8",
+    "label": "Dagger damage",
+    "source": "damage",
+  },
+  "rowText": "Venomancer - Afflict with Fear Leaf poison (1 Poison tokens)Successful weapon attack; don't spend another token for the same poison.Not enough Poison tokensFear Die result on the attack",
+}
+`;
+
+exports[`N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions declares > plays Fear Leaf identically with 2 poison tokens 1`] = `
+{
+  "blocked": [
+    false,
+    undefined,
+  ],
+  "box": [
+    false,
+    "",
+  ],
+  "ends": {
+    "poison": 1,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Dagger damage (Proficiency 2)",
+        "2d8",
+        [
+          {
+            "impact": "2 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Subclass - Venomancer - Fear Leaf",
+        "1",
+        undefined,
+      ],
+    ],
+    "expression": "2d8+1",
+    "label": "Dagger damage",
+    "source": "damage",
+  },
+  "rowText": "Venomancer - Afflict with Fear Leaf poison (1 Poison tokens)Successful weapon attack; don't spend another token for the same poison.Fear Die result on the attack",
+}
+`;
+
+exports[`N2 roll-option selector identity: Signature Move > sends the same roll, tags the applied option and offers the success trigger on it (applied: false, borrowed: false) 1`] = `
+[
+  "Signature Move - Roll a d20 as your Hope DieOnly when performing your named signature combat move; once per rest. (1/1 left)",
+  {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+    ],
+    "expression": "2d12",
+    "label": "Agility",
+    "source": "action,trait:Agility",
+  },
+]
+`;
+
+exports[`N2 roll-option selector identity: Signature Move > sends the same roll, tags the applied option and offers the success trigger on it (applied: false, borrowed: true) 1`] = `
+[
+  "Signature Move - Roll a d20 as your Hope DieOnly when performing your named signature combat move; once per rest. (1/1 left)",
+  {
+    "contributions": [
+      [
+        "Hope die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+    ],
+    "expression": "2d12",
+    "label": "Agility",
+    "source": "action,trait:Agility",
+  },
+]
+`;
+
+exports[`N2 roll-option selector identity: Signature Move > sends the same roll, tags the applied option and offers the success trigger on it (applied: true, borrowed: false) 1`] = `
+[
+  "Signature Move - Roll a d20 as your Hope DieOnly when performing your named signature combat move; once per rest. (1/1 left)",
+  {
+    "contributions": [
+      [
+        "Hope die",
+        "1d20",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Signature Move",
+        "0",
+        undefined,
+      ],
+    ],
+    "expression": "1d20+1d12",
+    "label": "Agility",
+    "source": "action,trait:Agility,option:card:Signature Move:signature",
+  },
+]
+`;
+
+exports[`N2 roll-option selector identity: Signature Move > sends the same roll, tags the applied option and offers the success trigger on it (applied: true, borrowed: true) 1`] = `
+[
+  "Signature Move - Roll a d20 as your Hope DieOnly when performing your named signature combat move; once per rest. (1/1 left)",
+  {
+    "contributions": [
+      [
+        "Hope die",
+        "1d20",
+        undefined,
+      ],
+      [
+        "Fear die",
+        "1d12",
+        undefined,
+      ],
+      [
+        "Agility trait",
+        "0",
+        undefined,
+      ],
+      [
+        "Signature Move",
+        "0",
+        undefined,
+      ],
+    ],
+    "expression": "1d20+1d12",
+    "label": "Agility",
+    "source": "action,trait:Agility,option:card:Copycat/Signature Move:signature",
+  },
+]
+`;

@@ -1,0 +1,15 @@
+{
+ "id": "barbed-embrace",
+ "image": "/item-icons/lorc/spiked-armor.svg",
+ "name": "Barbed Embrace",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 10,
+  "severe": 19
+ },
+ "feature": {
+  "name": "Spiked Interior",
+  "text": "When someone grapples or restrains you in Melee Range, they must immediately mark a Stress."
+ }
+}

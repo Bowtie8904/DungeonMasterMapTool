@@ -1,0 +1,69 @@
+{
+ "id": "rage-up",
+ "name": "Rage Up",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 6,
+ "recall": 1,
+ "text": "Before you make an attack, you can **mark a Stress** to gain a bonus to your damage roll equal to twice your Strength.\n\nYou can Rage Up twice per attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-rage1",
+    "label": "Rage Up",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Rage Up uses",
+      "min": 1,
+      "max": {
+       "expr": "min(actor.tracks.stress.max - actor.tracks.stress.marked, 2)"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per use",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "linkedDamage": {
+       "expr": "2 * results.quantity * actor.stats.traits.Strength"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "(1) * results.quantity"
+      }
+     }
+    ],
+    "description": "Up to twice per attack.",
+    "texts": {
+     "option": "Add twice your Strength to damage",
+     "name": "Rage Up",
+     "applied": "Rage Up"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "rage1"
+    }
+   }
+  ]
+ }
+}

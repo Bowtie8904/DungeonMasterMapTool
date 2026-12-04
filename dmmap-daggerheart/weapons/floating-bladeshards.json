@@ -1,0 +1,39 @@
+{
+ "id": "floating-bladeshards",
+ "image": "/item-icons/lorc/shard-sword.svg",
+ "name": "Floating Bladeshards",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Powerful",
+  "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 1,
+      "dropLowest": 1,
+      "label": "Floating Bladeshards"
+     }
+    ]
+   }
+  ]
+ }
+}

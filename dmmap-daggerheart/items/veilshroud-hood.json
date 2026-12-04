@@ -1,0 +1,75 @@
+{
+ "id": "veilshroud-hood",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Veilshroud Hood",
+ "rarity": "Uncommon",
+ "text": "While wearing this cloak you have advantage on Reaction Rolls against illusions and being magically spied on, but disadvantage on rolls to perceive normal sights and sounds. Once you don the cloak, you must wear it until your next rest or it loses its powers.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-illusion",
+    "label": "Veilshroud Hood",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Reaction Rolls only.",
+    "texts": {
+     "option": "Advantage against illusions and being magically spied on",
+     "name": "Veilshroud Hood",
+     "applied": "Veilshroud Hood"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "illusion"
+    }
+   },
+   {
+    "id": "option-perceive",
+    "label": "Veilshroud Hood: dulled senses",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "disadvantage"
+     }
+    ],
+    "description": "While wearing the hood.",
+    "texts": {
+     "option": "Disadvantage to perceive normal sights and sounds",
+     "name": "Veilshroud Hood",
+     "applied": "Veilshroud Hood: dulled senses"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "perceive"
+    }
+   }
+  ]
+ }
+}

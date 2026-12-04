@@ -1,0 +1,51 @@
+{
+ "id": "razor-wire",
+ "image": "/item-icons/lorc/barbed-wire.svg",
+ "name": "Razor Wire",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Entangling",
+  "text": "On a successful attack with your primary weapon against a target within Very Close range, you can spend a Hope to make the target temporarily Vulnerable."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-entangling",
+    "label": "Entangling: target becomes temporarily Vulnerable",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Use after a successful primary weapon attack against a target within Very Close range.",
+    "texts": {
+     "chatButton": "Entangling: target becomes temporarily Vulnerable",
+     "reportTitle": "Razor Wire - Entangling: target becomes temporarily Vulnerable"
+    }
+   }
+  ]
+ }
+}

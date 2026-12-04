@@ -1,0 +1,7 @@
+{
+ "id": "homing-compasses",
+ "image": "/item-icons/lorc/compass.svg",
+ "name": "Homing Compasses",
+ "rarity": "Common",
+ "text": "These two compasses point toward each other no matter how far apart they are."
+}

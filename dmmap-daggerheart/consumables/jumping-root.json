@@ -1,0 +1,44 @@
+{
+ "id": "jumping-root",
+ "image": "/item-icons/lorc/root-tip.svg",
+ "name": "Jumping Root",
+ "rarity": "Common",
+ "text": "Eat this root to leap up to Far range once without needing to roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Leap up to Far range once without needing to roll.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

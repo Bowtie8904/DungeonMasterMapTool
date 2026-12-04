@@ -1,0 +1,48 @@
+{
+ "id": "morphing-clay",
+ "image": "/item-icons/delapouite/clay-brick.svg",
+ "name": "Morphing Clay",
+ "rarity": "Common",
+ "text": "You can spend a Hope to use this clay, altering your face enough to make you unrecognizable until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Alter your face",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Unrecognizable",
+       "name": "Unrecognizable",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Your face is altered enough to make you unrecognizable until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Alter your face",
+     "chatButton": "Alter your face",
+     "roll": "Alter your face",
+     "reportTitle": "{source} - Alter your face"
+    }
+   }
+  ]
+ }
+}

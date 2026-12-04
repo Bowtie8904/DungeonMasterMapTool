@@ -1,0 +1,67 @@
+{
+ "id": "simiah",
+ "name": "Simiah",
+ "text": "Simiah resemble anthropomorphic monkeys and apes with long limbs and prehensile feet.",
+ "features": [
+  {
+   "name": "Natural Climber",
+   "text": "You have advantage on Agility Rolls that involve balancing and climbing.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-climber",
+      "label": "Natural Climber",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       }
+      ],
+      "description": "Agility rolls only.",
+      "texts": {
+       "option": "Advantage on balancing and climbing",
+       "name": "Natural Climber",
+       "applied": "Simiah - Natural Climber"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "climber"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Nimble",
+   "text": "Gain a permanent +1 bonus to your Evasion at character creation.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "evasion": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

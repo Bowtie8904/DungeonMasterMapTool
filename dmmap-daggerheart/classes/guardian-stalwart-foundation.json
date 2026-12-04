@@ -1,0 +1,77 @@
+{
+ "id": "guardian-stalwart-foundation",
+ "name": "Guardian: Stalwart",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "Play the Stalwart if you want to take heavy blows and keep fighting.",
+ "parent": "Guardian",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Unwavering",
+   "text": "Gain a permanent +1 bonus to your damage thresholds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Iron Will",
+   "text": "When you take physical damage, you can **mark an additional Armor Slot** to reduce the severity.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-iron-will",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Iron Will",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "armorSlots",
+        "amount": 1
+       }
+      ],
+      "description": "Physical damage only.",
+      "texts": {
+       "option": "Mark an additional Armor Slot to reduce severity",
+       "name": "Iron Will"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

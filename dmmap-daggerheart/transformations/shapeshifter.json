@@ -1,0 +1,299 @@
+{
+ "id": "shapeshifter",
+ "name": "Shapeshifter",
+ "text": "Shapeshifters are creatures who can change their physical form.",
+ "features": [
+  {
+   "name": "Change Shape",
+   "text": "During a rest, you can use a downtime move to swap your current ancestry with another. When you do, describe how your appearance changes.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-ancestry",
+      "label": "Change ancestry and choose a feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Ancestry",
+        "as": "ancestry",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestries()"
+         },
+         "item": "ancestry",
+         "id": {
+          "expr": "locals.ancestry"
+         },
+         "label": {
+          "expr": "locals.ancestry"
+         }
+        }
+       },
+       {
+        "type": "choose",
+        "prompt": "Retained ancestry feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(coalesce(first(results.ancestry), \"\"))"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "coalesce(first(results.ancestry), \"\")"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Used a downtime move: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "coalesce(first(results.ancestry), \"\")"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Change ancestry and choose a feature",
+       "chatButton": "Change ancestry and choose a feature",
+       "roll": "Change ancestry and choose a feature",
+       "reportTitle": "Shapeshifter - Change Shape - Change ancestry and choose a feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "action-change-ancestry-downtime",
+      "label": "Change ancestry and choose a feature",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Ancestry",
+        "as": "ancestry",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestries()"
+         },
+         "item": "ancestry",
+         "id": {
+          "expr": "locals.ancestry"
+         },
+         "label": {
+          "expr": "locals.ancestry"
+         }
+        }
+       },
+       {
+        "type": "choose",
+        "prompt": "Retained ancestry feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(coalesce(first(results.ancestry), \"\"))"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "coalesce(first(results.ancestry), \"\")"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Used a downtime move: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "coalesce(first(results.ancestry), \"\")"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Change ancestry and choose a feature",
+       "chatButton": "Change ancestry and choose a feature",
+       "roll": "Change ancestry and choose a feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Only Skin Deep",
+   "text": "You gain the benefit of only one of your chosen ancestry’s features, which you select when you choose the ancestry. You can use a downtime move to choose a different feature from that ancestry.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-feature",
+      "label": "Choose a different ancestry feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Retained ancestry feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(character.ancestry)"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         },
+         "condition": {
+          "expr": "locals.feature != coalesce(character.ancestryFeature, \"\")"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "character.ancestry"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Used a downtime move: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "character.ancestry"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Choose a different ancestry feature",
+       "chatButton": "Choose a different ancestry feature",
+       "roll": "Choose a different ancestry feature",
+       "reportTitle": "Shapeshifter - Only Skin Deep - Choose a different ancestry feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "action-change-feature-downtime",
+      "label": "Choose a different ancestry feature",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Retained ancestry feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(character.ancestry)"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         },
+         "condition": {
+          "expr": "locals.feature != coalesce(character.ancestryFeature, \"\")"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "character.ancestry"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Used a downtime move: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "character.ancestry"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Choose a different ancestry feature",
+       "chatButton": "Choose a different ancestry feature",
+       "roll": "Choose a different ancestry feature"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

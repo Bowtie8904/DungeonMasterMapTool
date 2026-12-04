@@ -35,7 +35,21 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
   });
 }
 
-/** Keep the borrowed card's pools, effects and roll tags separate from owned cards. */
+/**
+ * A v2 effect's `group` is an ID, so its borrowed-card namespace cannot contain the "/" a v1 group gets (task J3): it becomes
+ * `Copycat_<card>_<group>` (characters other than letters, digits, "_" and "-" replaced by "_", at most 128), as the host's
+ * `CopycatCards.borrowedGroup`. Only the effect's own field is rewritten.
+ */
+export const borrowedGroup = (prefix: string, group: string): string => `${prefix}_${group}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
+
+/** Whether `key` is the v2 source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
+export const borrowedV2Key = (copycat: DomainCard, key: string): boolean =>
+  !!copycat.instanceId && (key === `${copycat.instanceId}/borrowed` || key.startsWith(`${copycat.instanceId}/borrowed/`));
+
+/**
+ * Keep the borrowed card's effects, roll tags and v2 effect groups separate from owned cards. Its resources and pools need no
+ * renaming: a v2 borrowed source runs scoped by its `poolScope` (dispatch.ts).
+ */
 export function prepareBorrowedCard(card: DomainCard): DomainCard {
   const borrowed = structuredClone(card);
   delete borrowed.borrowedCard;
@@ -51,15 +65,9 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
     if (Array.isArray(value)) { value.forEach(discover); return; }
     if (!value || typeof value !== 'object') return;
     const obj = value as Record<string, unknown>;
-    for (const resource of (obj.resources as Array<{ id: string }> | undefined) ?? []) replacements.set(resource.id, `${prefix}/${resource.id}`);
     if (obj.effect && typeof obj.effect === 'object') {
-      const effect = obj.effect as { name?: string; group?: string };
+      const effect = obj.effect as { name?: string };
       if (effect.name) replacements.set(effect.name, `${prefix}: ${effect.name}`);
-      if (effect.group) replacements.set(effect.group, `${prefix}/${effect.group}`);
-    }
-    if (obj.dicePool && typeof obj.dicePool === 'object') {
-      const pool = obj.dicePool as { id?: string };
-      if (pool.id) replacements.set(pool.id, `${prefix}/${pool.id}`);
     }
     Object.values(obj).forEach(discover);
   };
@@ -67,6 +75,8 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
   borrowed.spells?.forEach(spell => discover(spell.automation));
   const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
+      // A v2 roll selector (`source:<selector>`, task N2) names the source tag.
+      if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length)) as string}`;
       for (const [from, to] of replacements) if (from.startsWith('card:')) {
         for (const kind of ['featureAction', 'option']) if (value.startsWith(`${kind}:${from}:`))
           return value.replace(`${kind}:${from}:`, `${kind}:${to}:`);
@@ -74,7 +84,14 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
       return replacements.get(value) ?? value;
     }
     if (Array.isArray(value)) return value.map(rewrite);
-    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, entry]) => [replacements.get(key) ?? key, rewrite(entry)]));
+    if (value && typeof value === 'object') {
+      const out = Object.fromEntries(Object.entries(value).map(([key, entry]) => [replacements.get(key) ?? key, rewrite(entry)])) as Record<string, unknown>;
+      const effect = (value as { effect?: unknown }).effect;
+      if (typeof effect === 'object' && effect !== null && typeof (effect as { group?: unknown }).group === 'string'
+          && typeof out.effect === 'object' && out.effect !== null)
+        (out.effect as { group: string }).group = borrowedGroup(prefix, (effect as { group: string }).group);
+      return out;
+    }
     return value;
   };
   borrowed.automation = rewrite(borrowed.automation) as DomainCard['automation'];
@@ -88,9 +105,11 @@ export function clearBorrowedCard(c: CharacterSheet, card: DomainCard): void {
   const prefix = `Copycat/${borrowed.card.name}`;
   const key = `card:${prefix}`;
   c.effects = c.effects.filter(effect => !effect.name.startsWith(`${prefix}: `)
-    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key));
+    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && borrowedV2Key(card, effect.sourceKey)));
   for (const resource of Object.keys(c.resources ?? {})) if (resource.startsWith(`${prefix}/`)) delete c.resources![resource];
   for (const usage of Object.keys(c.usage)) if (usage === key || usage.startsWith(`${key}/`) || usage.startsWith(`${key}:`)) delete c.usage[usage];
+  // Task J3: a v2 borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
+  if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (borrowedV2Key(card, sourceKey)) delete c.automationState.sources[sourceKey];
   delete card.borrowedCard;
 }
 

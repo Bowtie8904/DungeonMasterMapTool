@@ -1,0 +1,41 @@
+{
+ "id": "phial-of-deep-ink",
+ "image": "/item-icons/lorc/square-bottle.svg",
+ "name": "Phial of Deep Ink",
+ "rarity": "Rare",
+ "text": "You can drink this bottle of ink to transform into a cephalopod of roughly your size for the next hour. You gain rubbery skin, soft bones, the ability to breathe underwater, and new limbs until you have eight total.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Cephalopod Form",
+       "name": "Cephalopod Form",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "For the next hour you are a cephalopod of roughly your size with rubbery skin, soft bones, water breathing and eight limbs."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

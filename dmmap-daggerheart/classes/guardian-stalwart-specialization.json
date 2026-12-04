@@ -1,0 +1,67 @@
+{
+ "id": "guardian-stalwart-specialization",
+ "name": "Guardian: Stalwart",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "Play the Stalwart if you want to take heavy blows and keep fighting.",
+ "parent": "Guardian",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Unrelenting",
+   "text": "Gain a permanent +2 bonus to your damage thresholds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 2
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Partners-in-Arms",
+   "text": "When an ally within Very Close range takes damage, you can **mark an Armor Slot** to reduce the severity by one threshold.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Partners-in-Arms",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Partners-in-Arms",
+       "chatButton": "Partners-in-Arms",
+       "roll": "Partners-in-Arms",
+       "reportTitle": "Stalwart - Partners-in-Arms"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

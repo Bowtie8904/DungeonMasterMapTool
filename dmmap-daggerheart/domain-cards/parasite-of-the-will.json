@@ -1,0 +1,63 @@
+{
+ "id": "parasite-of-the-will",
+ "name": "Parasite of the Will",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 5,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a creature within Very Far range. On a success, **mark a Hit Point** to conjure a tiny magical bloodworm that burrows into the target. On a success with Hope, the target isn’t aware of the worm within.\n\nYou have advantage on any Presence roll against the target, and whenever they make a roll, you can **spend a Hope** to give the roll disadvantage. You can destroy the bloodworm to cause the target to mark a Hit Point.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Bloodworm target rolls: give disadvantage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Bloodworm target rolls: give disadvantage",
+     "chatButton": "Bloodworm target rolls: give disadvantage",
+     "roll": "Bloodworm target rolls: give disadvantage",
+     "reportTitle": "{source} - Bloodworm target rolls: give disadvantage"
+    }
+   },
+   {
+    "id": "trigger-cast",
+    "label": "Conjure bloodworm",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Parasite of the Will",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Conjure bloodworm",
+     "reportTitle": "Parasite of the Will - Conjure bloodworm"
+    }
+   }
+  ]
+ }
+}

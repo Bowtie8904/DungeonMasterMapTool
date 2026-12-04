@@ -1,0 +1,38 @@
+{
+ "id": "legendary-longbow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Legendary Longbow",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Far",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 12,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Cumbersome",
+  "text": "−1 to Finesse"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Finesse",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

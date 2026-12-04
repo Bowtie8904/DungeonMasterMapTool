@@ -1,0 +1,881 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`O1 v2 passive modifiers in derived values > matches the rendered traits, Evasion, thresholds and breakdown tooltips 1`] = `
+[
+  "Agility+4Sprint, Leap, Maneuver",
+  "Strength+4Lift, Smash, Grapple",
+  "Finesse+2Control, Hide, Tinker",
+  "Instinct+1Perceive, Sense, Navigate",
+  "Presence+1Charm, Perform, Deceive",
+  "Knowledge✦+0Recall, Analyze, Comprehend",
+  "Evasion15ArmorThresholds< 18Minor|18Major|28SevereHPStress",
+  "Guardian base (with level-ups)+10Chain Mail-1Rapier - Quick+2Steady Footing+1Reckoning+2Ward+1Total15",
+  "Chain Mail+4Chain Mail+1Reckoning+2Armor slots7",
+  "Chain Mail (major)+7Level 4 (major)+4Steady Footing (major)+2Reckoning (major)+3Thick Hide (major)+2Chain Mail (severe)+15Level 4 (severe)+4Steady Footing (severe)+2Reckoning (severe)+2Thick Hide (severe)+2Charm (severe)+3Total (major / severe)18 / 28",
+]
+`;
+
+exports[`O1 v2 passive modifiers in derived values > matches the v1-only sheet (scenario +0) 1`] = `
+{
+  "actorStats": {
+    "armorScore": 4,
+    "evasion": 13,
+    "majorThreshold": 17,
+    "proficiency": 2,
+    "severeThreshold": 23,
+    "spellcast": -1,
+    "traits": {
+      "Agility": 3,
+      "Finesse": 0,
+      "Instinct": 0,
+      "Knowledge": -1,
+      "Presence": -1,
+      "Strength": 1,
+    },
+  },
+  "breakdown": {
+    "armor": [
+      {
+        "label": "Chain Mail",
+        "value": 4,
+      },
+    ],
+    "evasion": [
+      {
+        "label": "Guardian base (with level-ups)",
+        "value": 10,
+      },
+      {
+        "label": "Chain Mail",
+        "value": -1,
+      },
+      {
+        "label": "Rapier - Quick",
+        "value": 1,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 1,
+      },
+      {
+        "label": "Ward",
+        "value": 1,
+      },
+    ],
+    "major": [
+      {
+        "label": "Chain Mail",
+        "value": 7,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+    ],
+    "severe": [
+      {
+        "label": "Chain Mail",
+        "value": 15,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+    ],
+  },
+  "derived": {
+    "armorSlots": 4,
+    "evasion": 13,
+    "loadoutMax": 5,
+    "major": 17,
+    "proficiency": 2,
+    "severe": 23,
+  },
+  "loadoutMax": [],
+  "problems": [],
+  "proficiency": [],
+  "traitContributions": {
+    "Agility": [
+      {
+        "expression": "2",
+        "label": "Agility trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Finesse": [
+      {
+        "expression": "0",
+        "label": "Finesse trait",
+      },
+    ],
+    "Instinct": [
+      {
+        "expression": "0",
+        "label": "Instinct trait",
+      },
+    ],
+    "Knowledge": [
+      {
+        "expression": "-1",
+        "label": "Knowledge trait",
+      },
+    ],
+    "Presence": [
+      {
+        "expression": "0",
+        "label": "Presence trait",
+      },
+      {
+        "expression": "-1",
+        "label": "Reckoning",
+      },
+    ],
+    "Strength": [
+      {
+        "expression": "1",
+        "label": "Strength trait",
+      },
+    ],
+  },
+  "traitSources": {
+    "Agility": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Finesse": [],
+    "Instinct": [],
+    "Knowledge": [],
+    "Presence": [
+      {
+        "label": "Reckoning",
+        "value": -1,
+      },
+    ],
+    "Strength": [],
+  },
+  "traits": {
+    "Agility": 3,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": -1,
+    "Presence": -1,
+    "Strength": 1,
+  },
+}
+`;
+
+exports[`O1 v2 passive modifiers in derived values > matches the v1-only sheet (scenario 1) 1`] = `
+{
+  "actorStats": {
+    "armorScore": 8,
+    "evasion": 15,
+    "majorThreshold": 18,
+    "proficiency": 3,
+    "severeThreshold": 28,
+    "spellcast": 0,
+    "traits": {
+      "Agility": 4,
+      "Finesse": 2,
+      "Instinct": 1,
+      "Knowledge": 0,
+      "Presence": 1,
+      "Strength": 4,
+    },
+  },
+  "breakdown": {
+    "armor": [
+      {
+        "label": "Chain Mail",
+        "value": 4,
+      },
+      {
+        "label": "Chain Mail",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Rage",
+        "value": 1,
+      },
+    ],
+    "evasion": [
+      {
+        "label": "Guardian base (with level-ups)",
+        "value": 10,
+      },
+      {
+        "label": "Chain Mail",
+        "value": -1,
+      },
+      {
+        "label": "Rapier - Quick",
+        "value": 2,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Ward",
+        "value": 1,
+      },
+    ],
+    "major": [
+      {
+        "label": "Chain Mail",
+        "value": 7,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Reckoning",
+        "value": 3,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+    ],
+    "severe": [
+      {
+        "label": "Chain Mail",
+        "value": 15,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+      {
+        "label": "Charm",
+        "value": 3,
+      },
+    ],
+  },
+  "derived": {
+    "armorSlots": 8,
+    "evasion": 15,
+    "loadoutMax": 6,
+    "major": 18,
+    "proficiency": 3,
+    "severe": 28,
+  },
+  "loadoutMax": [
+    {
+      "label": "Battle Focus",
+      "value": 1,
+    },
+  ],
+  "problems": [],
+  "proficiency": [
+    {
+      "label": "Battle Focus",
+      "value": 1,
+    },
+  ],
+  "traitContributions": {
+    "Agility": [
+      {
+        "expression": "2",
+        "label": "Agility trait",
+      },
+      {
+        "expression": "2",
+        "label": "Steady Footing",
+      },
+    ],
+    "Finesse": [
+      {
+        "expression": "0",
+        "label": "Finesse trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+      {
+        "expression": "1",
+        "label": "Charm",
+      },
+    ],
+    "Instinct": [
+      {
+        "expression": "0",
+        "label": "Instinct trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Knowledge": [
+      {
+        "expression": "-1",
+        "label": "Knowledge trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Presence": [
+      {
+        "expression": "0",
+        "label": "Presence trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Strength": [
+      {
+        "expression": "1",
+        "label": "Strength trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+      {
+        "expression": "2",
+        "label": "Rage",
+      },
+    ],
+  },
+  "traitSources": {
+    "Agility": [
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+    ],
+    "Finesse": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Charm",
+        "value": 1,
+      },
+    ],
+    "Instinct": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Knowledge": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Presence": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Strength": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Rage",
+        "value": 2,
+      },
+    ],
+  },
+  "traits": {
+    "Agility": 4,
+    "Finesse": 2,
+    "Instinct": 1,
+    "Knowledge": 0,
+    "Presence": 1,
+    "Strength": 4,
+  },
+}
+`;
+
+exports[`O1 v2 passive modifiers in derived values > matches the v1-only sheet (scenario 2) 1`] = `
+{
+  "actorStats": {
+    "armorScore": 4,
+    "evasion": 16,
+    "majorThreshold": 9,
+    "proficiency": 3,
+    "severeThreshold": 21,
+    "spellcast": 0,
+    "traits": {
+      "Agility": 4,
+      "Finesse": 3,
+      "Instinct": 1,
+      "Knowledge": 0,
+      "Presence": 1,
+      "Strength": 4,
+    },
+  },
+  "breakdown": {
+    "armor": [
+      {
+        "label": "Reckoning",
+        "value": 4,
+      },
+    ],
+    "evasion": [
+      {
+        "label": "Guardian base (with level-ups)",
+        "value": 10,
+      },
+      {
+        "label": "Rapier - Quick",
+        "value": 2,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Ward",
+        "value": 1,
+      },
+    ],
+    "major": [
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Reckoning",
+        "value": 3,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+    ],
+    "severe": [
+      {
+        "label": "Level 4 x2",
+        "value": 8,
+      },
+      {
+        "label": "Reckoning",
+        "value": 6,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+      {
+        "label": "Charm",
+        "value": 5,
+      },
+    ],
+  },
+  "derived": {
+    "armorSlots": 4,
+    "evasion": 16,
+    "loadoutMax": 6,
+    "major": 9,
+    "proficiency": 3,
+    "severe": 21,
+  },
+  "loadoutMax": [
+    {
+      "label": "Battle Focus",
+      "value": 1,
+    },
+  ],
+  "problems": [],
+  "proficiency": [
+    {
+      "label": "Battle Focus",
+      "value": 1,
+    },
+  ],
+  "traitContributions": {
+    "Agility": [
+      {
+        "expression": "2",
+        "label": "Agility trait",
+      },
+      {
+        "expression": "2",
+        "label": "Steady Footing",
+      },
+    ],
+    "Finesse": [
+      {
+        "expression": "0",
+        "label": "Finesse trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+      {
+        "expression": "2",
+        "label": "Charm",
+      },
+    ],
+    "Instinct": [
+      {
+        "expression": "0",
+        "label": "Instinct trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Knowledge": [
+      {
+        "expression": "-1",
+        "label": "Knowledge trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Presence": [
+      {
+        "expression": "0",
+        "label": "Presence trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Strength": [
+      {
+        "expression": "1",
+        "label": "Strength trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+      {
+        "expression": "2",
+        "label": "Rage",
+      },
+    ],
+  },
+  "traitSources": {
+    "Agility": [
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+    ],
+    "Finesse": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Charm",
+        "value": 2,
+      },
+    ],
+    "Instinct": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Knowledge": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Presence": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Strength": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Rage",
+        "value": 2,
+      },
+    ],
+  },
+  "traits": {
+    "Agility": 4,
+    "Finesse": 3,
+    "Instinct": 1,
+    "Knowledge": 0,
+    "Presence": 1,
+    "Strength": 4,
+  },
+}
+`;
+
+exports[`O1 v2 passive modifiers in derived values > matches the v1-only sheet (scenario 3) 1`] = `
+{
+  "actorStats": {
+    "armorScore": 6,
+    "evasion": 14,
+    "majorThreshold": 17,
+    "proficiency": 2,
+    "severeThreshold": 25,
+    "spellcast": -1,
+    "traits": {
+      "Agility": 3,
+      "Finesse": 0,
+      "Instinct": 0,
+      "Knowledge": -1,
+      "Presence": -1,
+      "Strength": 1,
+    },
+  },
+  "breakdown": {
+    "armor": [
+      {
+        "label": "Chain Mail",
+        "value": 4,
+      },
+      {
+        "label": "Chain Mail",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 1,
+      },
+    ],
+    "evasion": [
+      {
+        "label": "Guardian base (with level-ups)",
+        "value": 10,
+      },
+      {
+        "label": "Chain Mail",
+        "value": -1,
+      },
+      {
+        "label": "Rapier - Quick",
+        "value": 1,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Ward",
+        "value": 1,
+      },
+    ],
+    "major": [
+      {
+        "label": "Chain Mail",
+        "value": 7,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Reckoning",
+        "value": 2,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+    ],
+    "severe": [
+      {
+        "label": "Chain Mail",
+        "value": 15,
+      },
+      {
+        "label": "Level 4",
+        "value": 4,
+      },
+      {
+        "label": "Steady Footing",
+        "value": 2,
+      },
+      {
+        "label": "Reckoning",
+        "value": 1,
+      },
+      {
+        "label": "Thick Hide",
+        "value": 2,
+      },
+      {
+        "label": "Charm",
+        "value": 1,
+      },
+    ],
+  },
+  "derived": {
+    "armorSlots": 6,
+    "evasion": 14,
+    "loadoutMax": 6,
+    "major": 17,
+    "proficiency": 2,
+    "severe": 25,
+  },
+  "loadoutMax": [
+    {
+      "label": "Battle Focus",
+      "value": 1,
+    },
+  ],
+  "problems": [],
+  "proficiency": [],
+  "traitContributions": {
+    "Agility": [
+      {
+        "expression": "2",
+        "label": "Agility trait",
+      },
+      {
+        "expression": "1",
+        "label": "Steady Footing",
+      },
+    ],
+    "Finesse": [
+      {
+        "expression": "0",
+        "label": "Finesse trait",
+      },
+    ],
+    "Instinct": [
+      {
+        "expression": "0",
+        "label": "Instinct trait",
+      },
+    ],
+    "Knowledge": [
+      {
+        "expression": "-1",
+        "label": "Knowledge trait",
+      },
+    ],
+    "Presence": [
+      {
+        "expression": "0",
+        "label": "Presence trait",
+      },
+      {
+        "expression": "-1",
+        "label": "Reckoning",
+      },
+    ],
+    "Strength": [
+      {
+        "expression": "1",
+        "label": "Strength trait",
+      },
+    ],
+  },
+  "traitSources": {
+    "Agility": [
+      {
+        "label": "Steady Footing",
+        "value": 1,
+      },
+    ],
+    "Finesse": [],
+    "Instinct": [],
+    "Knowledge": [],
+    "Presence": [
+      {
+        "label": "Reckoning",
+        "value": -1,
+      },
+    ],
+    "Strength": [],
+  },
+  "traits": {
+    "Agility": 3,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": -1,
+    "Presence": -1,
+    "Strength": 1,
+  },
+}
+`;

@@ -1,0 +1,39 @@
+{
+ "id": "honing-relic",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Honing Relic",
+ "rarity": "Rare",
+ "text": "You gain a +1 bonus to an Experience of your choice. You can only carry one relic.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-experience",
+    "label": "Honing Relic",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "description": "Only when you utilize the Experience you chose for the relic.",
+    "texts": {
+     "option": "+1 to a chosen Experience",
+     "name": "Honing Relic",
+     "applied": "Honing Relic"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "experience"
+    }
+   }
+  ]
+ }
+}

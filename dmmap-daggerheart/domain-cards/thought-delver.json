@@ -1,0 +1,75 @@
+{
+ "id": "thought-delver",
+ "name": "Thought Delver",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 5,
+ "recall": 2,
+ "text": "You can peek into the minds of others. **Spend a Hope** to read the vague surface thoughts of a target within Far range. Make a**Spellcast Roll **against the target to delve for deeper, more hidden thoughts.\n\nOn a roll with Fear, the target might, at the GM’s discretion, become aware that you’re reading their thoughts.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Thought Delver: read surface thoughts",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Read the target's vague surface thoughts. You may make a Spellcast Roll from this message to delve deeper.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Read surface thoughts",
+     "chatButton": "Thought Delver: read surface thoughts",
+     "roll": "Thought Delver: read surface thoughts",
+     "reportTitle": "Thought Delver: read surface thoughts"
+    },
+    "followUp": "action-delve"
+   },
+   {
+    "id": "action-delve",
+    "label": "Thought Delver: deeper thoughts Spellcast",
+    "trigger": {
+     "type": "action",
+     "visibility": "chat"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "delve",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Deeper thoughts: Spellcast",
+     "chatButton": "Thought Delver: deeper thoughts Spellcast",
+     "roll": "Thought Delver: deeper thoughts Spellcast",
+     "reportTitle": "Thought Delver: deeper thoughts Spellcast"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

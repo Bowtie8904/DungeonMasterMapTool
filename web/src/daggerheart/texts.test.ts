@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
 import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
-import { applyReportLines, damageRollLabel, formatText, templatePlaceholders, validateCatalogTexts, validateTexts } from './texts';
-import { actionButtonText, blockedTitle, optionRowParts, rollOptionAppliedLabel, rollOptionText } from './engine';
-import type { ActionDef } from './engine';
+import { applyReportLines, countText, damageRollLabel, formatText, noUsesLeftText, notEnoughTrackText, plural, pluralName, templatePlaceholders,
+  trackCountText, trackNoun, validateCatalogTexts, validateTexts } from './texts';
+import { actionButtonText, blockedTitle, optionRowParts } from './engine';
+import type { ActionDef } from '../automation-v2/v1-types';
+import { catalogFiles, liveCatalog } from '../catalog-fixtures';
 
 describe('formatText', () => {
   it('matches the shared conformance cases', () => {
@@ -32,17 +33,19 @@ describe('damageRollLabel', () => {
 
 describe('catalog button labels', () => {
   it('does not repeat the enclosing feature name on an action button', () => {
-    const directory = new URL('../../../dmmap-daggerheart/', import.meta.url);
     const checked: string[] = [];
     function check(value: unknown, path: string, owner = ''): void {
       if (Array.isArray(value)) { value.forEach((item, i) => check(item, `${path}[${i}]`, owner)); return; }
       if (!value || typeof value !== 'object') return;
       const record = value as Record<string, unknown>;
       const name = typeof record.name === 'string' ? record.name : owner;
-      if (name && /\.(?:actions|conditionalActions)\[\d+\]$/.test(path) && typeof record.label === 'string') {
+      // v2 action rules (converted maintained entries, task R3 onwards) are checked as their v1 actions were.
+      const v2Action = /\.rules\[\d+\]$/.test(path) && typeof record.trigger === 'object' && record.trigger !== null
+        && (record.trigger as { type?: unknown }).type === 'action';
+      if (name && (/\.(?:actions|conditionalActions)\[\d+\]$/.test(path) || v2Action) && typeof record.label === 'string') {
         const template = record.texts && typeof record.texts === 'object'
           && 'button' in record.texts && typeof record.texts.button === 'string' ? record.texts.button : undefined;
-        const button = actionButtonText(template, record.label, { source: name }, '');
+        const button = actionButtonText(template ?? record.label, { source: name }, '');
         const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         if (button.toLowerCase() !== name.toLowerCase()) {
           expect(button, path).not.toMatch(new RegExp(`\\b${escaped}\\b`, 'i'));
@@ -51,10 +54,11 @@ describe('catalog button labels', () => {
       }
       for (const [key, child] of Object.entries(record)) check(child, `${path}.${key}`, name);
     }
-    for (const file of readdirSync(directory).filter(name => name.endsWith('.json'))) {
-      check(JSON.parse(readFileSync(new URL(file, directory), 'utf8')), file);
+    for (const file of catalogFiles()) {
+      check(liveCatalog(file), file);
     }
-    expect(checked.length).toBeGreaterThan(100);
+    // The walk reads v1 actions; every v2 rewrite of the maintained catalogs (task K8: 92 left) leaves fewer of them.
+    expect(checked.length).toBeGreaterThan(50);
   });
 });
 
@@ -77,27 +81,57 @@ describe('validateTexts', () => {
 
 describe('applied texts', () => {
   it('keeps the cost suffix automatic', () => {
-    expect(actionButtonText('Drink it', 'Use', {}, '1 Hope')).toBe('Drink it (1 Hope)');
-    expect(actionButtonText(undefined, 'Use', {}, '1 Hope')).toBe('Use (1 Hope)');
-    expect(actionButtonText(undefined, 'Use', {}, '')).toBe('Use');
+    expect(actionButtonText('Drink it', {}, '1 Hope')).toBe('Drink it (1 Hope)');
+    expect(actionButtonText('Use', {}, '')).toBe('Use');
   });
   it('keeps "spent" first in reports', () => {
-    expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, 'spent 1 Hope'))
+    expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, true))
       .toEqual(['spent 1 Hope', 'Ayla feels better', 'Cleared 2 HP']);
     expect(applyReportLines(undefined, ['a'], {})).toEqual(['a']);
+  });
+  it('keeps the cost line by structure, not by its text (task TX2a)', () => {
+    // A cost line with any wording stays first when the caller says it leads; a line that only reads like one does not.
+    expect(applyReportLines({ report: ['{effects}', 'done'] }, ['paid: 1 Hope', 'Cleared 2 HP'], {}, true)).toEqual(['paid: 1 Hope', 'Cleared 2 HP', 'done']);
+    expect(applyReportLines({ report: ['first', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], {}, false)).toEqual(['first', 'spent 1 Hope', 'Cleared 2 HP']);
   });
 });
 
 describe('per-field overrides', () => {
-  it('formats option, applied and blocked texts', () => {
-    const option = { label: 'Boost', texts: { option: 'Big {label}', applied: 'Used {source}' } };
-    const s = { source: 'Card', origin: undefined, option } as unknown as Parameters<typeof rollOptionText>[0];
-    expect(rollOptionText(s)).toBe('Big Boost');
-    expect(rollOptionAppliedLabel(s)).toBe('Used Card');
-    expect(rollOptionText({ ...s, option: { label: 'Boost' } } as typeof s)).toBe('Card - Boost');
+  // The v1 roll option texts (rollOptionText, rollOptionAppliedLabel) were retired (task M2).
+  it('formats option and blocked texts', () => {
+    const option = { label: 'Boost', texts: { name: '{source}', option: 'Big {label}', applied: 'Used {source}' } };
+    const s = { source: 'Card', origin: undefined, option } as Parameters<typeof optionRowParts>[0];
     expect(optionRowParts(s)).toEqual({ name: 'Card', text: 'Big Boost' });
+    // Task TX2b: both texts are required, never defaulted.
+    expect(() => optionRowParts({ ...s, option: { id: 'boost', label: 'Boost', texts: { option: 'Big' } } })).toThrow('Mitigation option "boost" has no texts.name');
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
     expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');
     expect(blockedTitle({ label: 'X' } as ActionDef, 'No Hope', {})).toBe('No Hope');
+  });
+});
+
+// Task TX0: count-dependent wording; TextTemplatesTest.countWording pins the same outputs on the host.
+describe('count wording', () => {
+  it('uses the singular for exactly 1 and the plural otherwise', () => {
+    expect([plural(1, 'die', 'dice'), plural(0, 'die', 'dice'), plural(2, 'die', 'dice')]).toEqual(['die', 'dice', 'dice']);
+    expect([countText(1, 'result', 'results'), countText(3, 'result', 'results')]).toEqual(['1 result', '3 results']);
+    expect(['Fate Spirit', 'Entity', 'Lynx', 'Day'].map(pluralName)).toEqual(['Fate Spirits', 'Entities', 'Lynxes', 'Days']);
+  });
+
+  it('names the core tracks by count', () => {
+    expect([trackCountText('armor', 1), trackCountText('armor', 2), trackCountText('armor', 0)]).toEqual(['1 Armor Slot', '2 Armor Slots', '0 Armor Slots']);
+    expect([trackCountText('gold', 1), trackCountText('gold', 5), trackCountText('scars', 1), trackCountText('scars', 2)])
+      .toEqual(['1 gold coin', '5 gold coins', '1 Scar', '2 Scars']);
+    expect([trackCountText('hope', 1), trackCountText('stress', 2), trackCountText('hp', 3)]).toEqual(['1 Hope', '2 Stress', '3 HP']);
+    expect(trackNoun('favor', 2)).toBe('favor');
+  });
+
+  it('blocks unpayable tracks and spent uses in one wording, without upper-case resource names', () => {
+    expect(['hope', 'stress', 'hp', 'armor', 'companionStress'].map(track => notEnoughTrackText(track))).toEqual(['Not enough Hope',
+      'Not enough free Stress', 'Not enough free HP', 'Not enough free Armor Slots', 'Not enough free companion Stress']);
+    expect([notEnoughTrackText('gold'), notEnoughTrackText('gold', 1), notEnoughTrackText('gold', 5)])
+      .toEqual(['Not enough gold', 'Not enough gold (1 coin needed)', 'Not enough gold (5 coins needed)']);
+    expect(['session', 'scene', 'rest', 'shortRest', 'longRest', undefined].map(noUsesLeftText)).toEqual(['No uses left this session',
+      'No uses left this scene', 'No uses left until a rest', 'No uses left until a rest', 'No uses left until a long rest', 'No uses left until a rest']);
   });
 });

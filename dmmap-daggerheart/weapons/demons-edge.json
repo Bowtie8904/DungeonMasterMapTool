@@ -1,0 +1,21 @@
+{
+ "id": "demons-edge",
+ "image": "/item-icons/lorc/relic-blade.svg",
+ "name": "Demon’s Edge",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Disturbing",
+  "text": "When you defeat a creature with this weapon, all adversaries within Close range must mark a Stress."
+ }
+}

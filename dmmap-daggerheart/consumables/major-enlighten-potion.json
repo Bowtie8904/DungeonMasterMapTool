@@ -1,0 +1,58 @@
+{
+ "id": "major-enlighten-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Major Enlighten Potion",
+ "rarity": "Uncommon",
+ "text": "You gain a +1 bonus to your Knowledge until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "+1 Knowledge Until Rest",
+       "name": "+1 Knowledge Until Rest",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "+1 Knowledge until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "trait.Knowledge",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

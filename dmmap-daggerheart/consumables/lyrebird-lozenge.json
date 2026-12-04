@@ -1,0 +1,41 @@
+{
+ "id": "lyrebird-lozenge",
+ "image": "/item-icons/lorc/wrapped-sweet.svg",
+ "name": "Lyrebird Lozenge",
+ "rarity": "Common",
+ "text": "You can dissolve this lozenge in your mouth to perfectly mimic any voice you’ve heard until the end of the scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Dissolve",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lyrebird Voice",
+       "name": "Lyrebird Voice",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "You can perfectly mimic any voice you’ve heard until the end of the scene."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Dissolve",
+     "chatButton": "Dissolve",
+     "roll": "Dissolve",
+     "reportTitle": "{source} - Dissolve"
+    }
+   }
+  ]
+ }
+}

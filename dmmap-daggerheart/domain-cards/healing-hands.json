@@ -1,0 +1,344 @@
+{
+ "id": "healing-hands",
+ "name": "Healing Hands",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-hp",
+    "label": "Healing Hands: clear 2 HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Healing Hands",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "healing"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Target within Melee range",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+        },
+        "unavailable": "Healing Hands cannot heal this target again until their long rest."
+       },
+       {
+        "type": "applyEffect",
+        "target": {
+         "expr": "locals.target"
+        },
+        "effect": {
+         "key": "Healing Hands recovery",
+         "name": "Healing Hands recovery",
+         "kind": "debuff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Cannot receive Healing Hands again until this character's long rest."
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hp"
+        },
+        "operation": "clear",
+        "target": {
+         "expr": "locals.target"
+        },
+        "amount": {
+         "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 2 HP",
+     "reportTitle": "Healing Hands: clear 2 HP"
+    }
+   },
+   {
+    "id": "trigger-stress",
+    "label": "Healing Hands: clear 2 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Healing Hands",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "healing"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Target within Melee range",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+        },
+        "unavailable": "Healing Hands cannot heal this target again until their long rest."
+       },
+       {
+        "type": "applyEffect",
+        "target": {
+         "expr": "locals.target"
+        },
+        "effect": {
+         "key": "Healing Hands recovery",
+         "name": "Healing Hands recovery",
+         "kind": "debuff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Cannot receive Healing Hands again until this character's long rest."
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "target": {
+         "expr": "locals.target"
+        },
+        "amount": {
+         "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 2 Stress",
+     "reportTitle": "Healing Hands: clear 2 Stress"
+    }
+   },
+   {
+    "id": "trigger-failed-hp",
+    "label": "Healing Hands: clear 1 HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Healing Hands",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "healing"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Target within Melee range",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+        },
+        "unavailable": "Healing Hands cannot heal this target again until their long rest."
+       },
+       {
+        "type": "applyEffect",
+        "target": {
+         "expr": "locals.target"
+        },
+        "effect": {
+         "key": "Healing Hands recovery",
+         "name": "Healing Hands recovery",
+         "kind": "debuff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Cannot receive Healing Hands again until this character's long rest."
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hp"
+        },
+        "operation": "clear",
+        "target": {
+         "expr": "locals.target"
+        },
+        "amount": {
+         "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 1 HP",
+     "reportTitle": "Healing Hands: clear 1 HP"
+    }
+   },
+   {
+    "id": "trigger-failed-stress",
+    "label": "Healing Hands: clear 1 Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Healing Hands",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "healing"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Target within Melee range",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!contains(locals.target.effectKeys, \"Healing Hands recovery\")"
+        },
+        "unavailable": "Healing Hands cannot heal this target again until their long rest."
+       },
+       {
+        "type": "applyEffect",
+        "target": {
+         "expr": "locals.target"
+        },
+        "effect": {
+         "key": "Healing Hands recovery",
+         "name": "Healing Hands recovery",
+         "kind": "debuff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Cannot receive Healing Hands again until this character's long rest."
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "target": {
+         "expr": "locals.target"
+        },
+        "amount": {
+         "expr": "event.roll.critical || event.roll.total >= 13 ? 2 : 1"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 1 Stress",
+     "reportTitle": "Healing Hands: clear 1 Stress"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 2,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (13)** and target a creature other than yourself within Melee range. On a success, **mark a Stress** to clear 2 Hit Points or 2 Stress on the target. On a failure, **mark a Stress** to clear a Hit Point or a Stress on the target. You can’t heal the same target again until that target’s next long rest."
+}

@@ -1,0 +1,158 @@
+{
+ "id": "siphon-essence",
+ "name": "Siphon Essence",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 2,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Very Close range. Once per long rest on a success, the target takes **d12+4** magic damage using your Proficiency. On a success with Fear, you gain a **+1** bonus to your Proficiency for this attack.\n\nYou clear a number of Hit Points equal to the number of Hit Points the target marked from this attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-hope-damage",
+    "label": "Siphon Essence: roll d12+4 damage (once per long rest)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Siphon Essence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 12,
+       "bonus": 4
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: roll d12+4 damage (once per long rest)",
+     "roll": "Siphon Essence: roll d12+4 damage (once per long rest)"
+    }
+   },
+   {
+    "id": "trigger-fear-damage",
+    "label": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Siphon Essence",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 12,
+       "bonus": 4
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      },
+      "extraDice": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)",
+     "roll": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)"
+    }
+   },
+   {
+    "id": "trigger-heal",
+    "label": "Siphon Essence: heal target's marked HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "HP marked by the adversary",
+      "min": 0,
+      "max": 1000,
+      "as": "amount",
+      "unavailable": "HP marked by the adversary: not enough available"
+     },
+     {
+      "type": "report",
+      "text": "Selected {amount} HP.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hp"
+      },
+      "operation": "clear",
+      "amount": {
+       "expr": "results.amount"
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind == \"damage\" && event.roll.damageSource == \"Siphon Essence\")"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: heal target's marked HP",
+     "reportTitle": "Siphon Essence: heal target's marked HP"
+    }
+   }
+  ]
+ }
+}

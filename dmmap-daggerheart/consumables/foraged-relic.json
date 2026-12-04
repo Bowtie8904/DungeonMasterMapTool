@@ -1,0 +1,39 @@
+{
+ "id": "foraged-relic",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Foraged Beautiful Relic",
+ "rarity": "Foraged",
+ "text": "Gain 2 Hope.",
+ "foraged": true,
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use relic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use relic",
+     "chatButton": "Use relic",
+     "roll": "Use relic",
+     "reportTitle": "{source} - Use relic"
+    }
+   }
+  ]
+ }
+}

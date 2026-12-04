@@ -1,0 +1,111 @@
+{
+ "id": "rousing-strike",
+ "name": "Rousing Strike",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 5,
+ "recall": 1,
+ "text": "Once per rest, when you critically succeed on an attack, you and all allies who can see or hear you can clear a Hit Point or **1d4** Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Rousing Strike: after critical attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "chatButton": "Rousing Strike: after critical attack",
+     "reportTitle": "Rousing Strike: after critical attack"
+    },
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-use-claim-hp",
+      "trigger-use-claim-stress"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "trigger-use-claim-hp",
+    "label": "Clear 1 HP",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Clear 1 HP",
+     "reportTitle": "Clear 1 HP"
+    }
+   },
+   {
+    "id": "trigger-use-claim-stress",
+    "label": "Clear d4 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Clear d4 Stress",
+     "reportTitle": "Clear d4 Stress"
+    }
+   }
+  ]
+ }
+}

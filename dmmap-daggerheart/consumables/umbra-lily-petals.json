@@ -1,0 +1,67 @@
+{
+ "id": "umbra-lily-petals",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Umbra Lily Petals",
+ "rarity": "Common",
+ "text": "After eating a petal, for this scene you can spend a Hope to snuff out a non-magical or magical light within Close range. Craft into: Umbral Potion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat a petal",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Umbra Lily",
+       "name": "Umbra Lily",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For this scene, you can spend a Hope to snuff out a non-magical or magical light within Close range.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-snuff",
+          "label": "Snuff out a light",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "Snuff out a light",
+           "chatButton": "Snuff out a light",
+           "roll": "Snuff out a light",
+           "reportTitle": "{source} - Snuff out a light"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat a petal",
+     "chatButton": "Eat a petal",
+     "roll": "Eat a petal",
+     "reportTitle": "{source} - Eat a petal"
+    }
+   }
+  ]
+ }
+}

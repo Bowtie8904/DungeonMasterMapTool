@@ -1,0 +1,61 @@
+{
+ "id": "enchanted-chakram",
+ "image": "/item-icons/delapouite/chakram.svg",
+ "name": "Enchanted Chakram",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 1,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Ricochet",
+  "text": "When you throw this weapon, it returns to your hand. When you make an attack, you can mark a Stress to target another creature within Very Close range of the first target with that attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-ricochet",
+    "label": "Ricochet: target another creature",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Within Very Close range of the first target.",
+    "texts": {
+     "name": "Ricochet",
+     "option": "Target another creature near the first target",
+     "applied": "{source} - Ricochet: target another creature"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "ricochet"
+    }
+   }
+  ]
+ },
+ "starter": true
+}

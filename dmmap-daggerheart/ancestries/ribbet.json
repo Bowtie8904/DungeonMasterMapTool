@@ -1,0 +1,74 @@
+{
+ "id": "ribbet",
+ "name": "Ribbet",
+ "text": "Ribbets resemble anthropomorphic frogs with protruding eyes and webbed hands and feet.",
+ "features": [
+  {
+   "name": "Amphibious",
+   "text": "You can breathe and move naturally underwater."
+  },
+  {
+   "name": "Long Tongue",
+   "text": "You can use your long tongue to grab onto things within Close range. **Mark a Stress** to use your tongue as a Finesse Close weapon that deals **d12** physical damage using your Proficiency.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Attack",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "requestRoll",
+        "action": "use",
+        "trait": "Finesse",
+        "attack": true,
+        "weapon": "action-damage",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Attack",
+       "chatButton": "Attack",
+       "roll": "Attack",
+       "reportTitle": "Ribbet - Long Tongue - Attack"
+      }
+     },
+     {
+      "id": "action-damage",
+      "label": "Damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 12
+        },
+        "damageType": "physical"
+       }
+      ],
+      "texts": {
+       "button": "Damage",
+       "chatButton": "Damage",
+       "roll": "Damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

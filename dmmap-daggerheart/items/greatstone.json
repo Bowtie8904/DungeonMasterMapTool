@@ -1,0 +1,48 @@
+{
+ "id": "greatstone",
+ "image": "/item-icons/lorc/gems.svg",
+ "name": "Greatstone",
+ "rarity": "Uncommon",
+ "text": "You can attach this stone to a weapon that doesn’t already have a feature. The weapon gains the following feature. Powerful: On a successful attack, roll an additional damage die and discard the lowest result.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "weapon",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Powerful",
+       "text": "On a successful attack, roll an additional damage die and discard the lowest result."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "damage-rules",
+         "trigger": {
+          "type": "passive"
+         },
+         "steps": [
+          {
+           "type": "damageRules",
+           "extraDice": 1,
+           "dropLowest": 1,
+           "label": "Greatstone"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

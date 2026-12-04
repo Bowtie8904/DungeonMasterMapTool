@@ -1,0 +1,68 @@
+{
+ "id": "wall-walk",
+ "name": "Wall Walk",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "**Spend a Hope** to allow a creature you can touch to climb on walls and ceilings as easily as walking on the ground. This lasts until the end of the scene or you cast Wall Walk again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Wall Walk",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Choose a character",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Wall Walk",
+         "name": "Wall Walk",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Wall Walk",
+     "chatButton": "Wall Walk",
+     "roll": "Wall Walk",
+     "reportTitle": "Wall Walk"
+    }
+   }
+  ]
+ }
+}

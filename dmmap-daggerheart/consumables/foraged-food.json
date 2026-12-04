@@ -1,0 +1,39 @@
+{
+ "id": "foraged-food",
+ "image": "/item-icons/delapouite/meal.svg",
+ "name": "Foraged Unique Food",
+ "rarity": "Foraged",
+ "text": "Clear 2 Stress.",
+ "foraged": true,
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Consume food",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Consume food",
+     "chatButton": "Consume food",
+     "roll": "Consume food",
+     "reportTitle": "{source} - Consume food"
+    }
+   }
+  ]
+ }
+}

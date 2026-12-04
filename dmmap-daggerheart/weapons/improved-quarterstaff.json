@@ -1,0 +1,34 @@
+{
+ "id": "improved-quarterstaff",
+ "image": "/item-icons/delapouite/bo.svg",
+ "name": "Improved Quarterstaff",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "_editorOriginal": {
+  "id": "improved-quarterstaff",
+  "image": "/item-icons/delapouite/wood-stick.svg",
+  "name": "Improved Quarterstaff",
+  "tier": 2,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Instinct",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 6,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  }
+ }
+}

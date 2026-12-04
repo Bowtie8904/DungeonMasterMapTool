@@ -1,0 +1,43 @@
+{
+ "id": "flickerbloom",
+ "image": "/item-icons/delapouite/butterfly-flower.svg",
+ "name": "Flickerbloom",
+ "rarity": "Rare",
+ "text": "While carrying this flower, you have advantage on Reaction Rolls to resist any temporal anomalies, but if you fail such a roll, you must mark a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-temporal",
+    "label": "Flickerbloom",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "If you fail the roll, mark a Stress.",
+    "texts": {
+     "option": "Advantage on reaction rolls against temporal anomalies",
+     "name": "Flickerbloom",
+     "applied": "Flickerbloom"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "temporal"
+    }
+   }
+  ]
+ }
+}

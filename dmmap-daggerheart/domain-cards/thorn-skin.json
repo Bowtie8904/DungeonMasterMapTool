@@ -1,0 +1,154 @@
+{
+ "id": "thorn-skin",
+ "name": "Thorn Skin",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 5,
+ "recall": 1,
+ "text": "Once per rest, **spend a Hope** to sprout thorns all over your body. When you do, place a number of tokens equal to your Spellcast trait on this card. When you take damage, you can spend any number of tokens to roll that number of **d6s**. Add the results together and reduce the incoming damage by that amount. If you’re within Melee range of the attacker, deal that amount of damage back to them.\n\nWhen you take a rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-cast",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "thorns",
+      "label": "Thorn Skin tokens",
+      "initial": 0,
+      "pool": "thorns",
+      "reset": {
+       "per": "rest"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Once per rest: sprout thorns",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "action-cast"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "thorns"
+      },
+      "amount": {
+       "expr": "max(0, actor.base.spellcast)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Thorn Skin",
+       "name": "Thorn Skin",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Spend tokens in incoming damage to reduce it by d6 per token; retaliate when in Melee range.",
+       "while": {
+        "expr": "resources[\"thorns\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "thorns",
+            "pool": "thorns",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Once per rest: sprout thorns",
+     "chatButton": "Once per rest: sprout thorns",
+     "roll": "Once per rest: sprout thorns",
+     "reportTitle": "{source} - Once per rest: sprout thorns"
+    }
+   },
+   {
+    "id": "mitigation-thorns",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Thorn Skin",
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "How many to spend",
+      "min": 1,
+      "max": 20,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " each"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "thorns"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "results.quantity"
+       },
+       "sides": 6
+      }
+     }
+    ],
+    "description": "Once per rest; deal that damage back to an attacker in Melee range.",
+    "texts": {
+     "option": "Spend tokens to reduce damage by a d6 each",
+     "name": "Thorn Skin"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "advanced-cutlass",
+ "image": "/item-icons/lorc/crossed-sabres.svg",
+ "name": "Advanced Cutlass",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

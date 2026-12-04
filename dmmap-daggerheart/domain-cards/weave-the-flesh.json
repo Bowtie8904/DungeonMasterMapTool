@@ -1,0 +1,168 @@
+{
+ "id": "weave-the-flesh",
+ "name": "Weave the Flesh",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 4,
+ "recall": 1,
+ "text": "Once per rest, **mark a Hit Point** to allow each ally within Close range to clear a Hit Point or a Stress. You can **mark a Stress** to allow those allies to clear one of each.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-base",
+    "label": "Weave the Flesh: allies clear HP or Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Allies clear HP or Stress",
+     "chatButton": "Weave the Flesh: allies clear HP or Stress",
+     "roll": "Weave the Flesh: allies clear HP or Stress",
+     "reportTitle": "Weave the Flesh: allies clear HP or Stress"
+    },
+    "invite": {
+     "rules": [
+      "action-base-claim-hp",
+      "action-base-claim-stress"
+     ]
+    }
+   },
+   {
+    "id": "action-upgrade",
+    "label": "Weave the Flesh: allies clear HP and Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Allies clear HP and Stress",
+     "chatButton": "Weave the Flesh: allies clear HP and Stress",
+     "roll": "Weave the Flesh: allies clear HP and Stress",
+     "reportTitle": "Weave the Flesh: allies clear HP and Stress"
+    },
+    "invite": {
+     "rules": [
+      "action-upgrade-claim-both"
+     ]
+    }
+   },
+   {
+    "id": "action-base-claim-hp",
+    "label": "Within Close range: clear 1 HP",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Within Close range: clear 1 HP",
+     "reportTitle": "Within Close range: clear 1 HP"
+    }
+   },
+   {
+    "id": "action-base-claim-stress",
+    "label": "Within Close range: clear 1 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Within Close range: clear 1 Stress",
+     "reportTitle": "Within Close range: clear 1 Stress"
+    }
+   },
+   {
+    "id": "action-upgrade-claim-both",
+    "label": "Within Close range: clear 1 HP and 1 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Within Close range: clear 1 HP and 1 Stress",
+     "reportTitle": "Within Close range: clear 1 HP and 1 Stress"
+    }
+   }
+  ]
+ }
+}

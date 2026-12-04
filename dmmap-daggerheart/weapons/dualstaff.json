@@ -1,0 +1,18 @@
+{
+ "id": "dualstaff",
+ "image": "/item-icons/delapouite/crescent-staff.svg",
+ "name": "Dualstaff",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

@@ -1,0 +1,324 @@
+{
+ "id": "summoner",
+ "name": "Summoner",
+ "kind": "class",
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "As a summoner, you harness your occult training to call forth and command otherworldly entities that act on your behalf.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Aid of the Spirits",
+   "type": "hope",
+   "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Aid of the Spirits",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose other characters to gain Hope (2 Hope in all)",
+        "from": "allActors",
+        "includeSelf": false,
+        "min": 1,
+        "max": 2,
+        "as": "recipients"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.recipients"
+        },
+        "item": "recipient",
+        "maxIterations": 2,
+        "steps": [
+         {
+          "type": "require",
+          "when": {
+           "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
+          },
+          "unavailable": "That character cannot receive that much Hope."
+         },
+         {
+          "type": "requestAmount",
+          "prompt": "Hope to give",
+          "min": 1,
+          "max": {
+           "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
+          },
+          "maxLimit": 2,
+          "as": "share",
+          "unavailable": "That character cannot receive that much Hope."
+         },
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "results.share"
+          },
+          "target": {
+           "expr": "locals.recipient"
+          }
+         }
+        ],
+        "collect": {
+         "expr": "results.share"
+        },
+        "as": "shares"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "sum(results.shares) <= 2"
+        },
+        "unavailable": "Distribute 1 to 2 Hope."
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "Distributed 2 Hope among other PCs within Far range.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Aid of the Spirits",
+       "reportTitle": "Summoner - Aid of the Spirits"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Summon Entity",
+   "type": "class",
+   "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "summoner-circle-1",
+        "label": "First Circle",
+        "initial": {
+         "expr": "min(0, max(0, actor.level))"
+        },
+        "pool": "summoner-circle-1",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Summoning circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "summoner-circle-2",
+        "label": "Second Circle",
+        "initial": {
+         "expr": "min(0, max(0, actor.level))"
+        },
+        "pool": "summoner-circle-2",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Summoning circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "summoner-circle-3",
+        "label": "Third Circle",
+        "initial": {
+         "expr": "min(0, max(0, actor.level))"
+        },
+        "pool": "summoner-circle-3",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Summoning circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "summoner-circle-4",
+        "label": "Fourth Circle",
+        "initial": 0,
+        "pool": "summoner-circle-4",
+        "max": 1,
+        "group": "Summoning circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-summon",
+      "label": "Summon Entities",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "summonEntities",
+        "count": {
+         "expr": "actor.tier"
+        },
+        "unavailable": "Your Entity limit is reached"
+       }
+      ],
+      "texts": {
+       "button": "Summon Entities",
+       "reportTitle": "Summoner - Summon Entity - Summon Entities"
+      }
+     },
+     {
+      "id": "action-command",
+      "label": "Command entity",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "command",
+        "trait": "spellcast",
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Command entity",
+       "reportTitle": "Summoner - Summon Entity - Command entity",
+       "roll": "Command entity"
+      }
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card",
+     "hideProseControls": true
+    }
+   }
+  },
+  {
+   "name": "First Circle - Fate Spirit",
+   "type": "class",
+   "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-1",
+        "pool": "summoner-circle-1",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "summoner-circle-1",
+        "name": "Fate Spirit"
+       }
+      ]
+     },
+     {
+      "id": "action-reroll",
+      "label": "Expend Fate Spirit",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-circle-1"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": 0
+       },
+       {
+        "type": "report",
+        "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Expend Fate Spirit",
+       "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

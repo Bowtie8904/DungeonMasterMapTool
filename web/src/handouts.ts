@@ -1,6 +1,7 @@
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
 import { el } from './login';
 import type { HandoutFile } from './protocol';
+import { isKey } from './keys';
 
 export interface HandoutRow { kind: 'folder' | 'file'; name: string; path: string; file?: HandoutFile }
 
@@ -159,7 +160,7 @@ export class HandoutsPanel {
     else {
       const activate = () => this.open(item.file!.id, item.file!.name);
       button.addEventListener('dblclick', activate);
-      button.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); activate(); } });
+      button.addEventListener('keydown', event => { if (isKey(event, 'Enter')) { event.preventDefault(); activate(); } });
       button.addEventListener('click', () => {
         this.list.querySelectorAll('.selected').forEach(e => e.classList.remove('selected'));
         button.classList.add('selected');

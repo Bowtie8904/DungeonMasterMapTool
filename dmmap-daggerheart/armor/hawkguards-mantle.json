@@ -1,0 +1,15 @@
+{
+ "id": "hawkguards-mantle",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Hawkguard’s Mantle",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Gliding",
+  "text": "You can glide up to Far range and are immune to damage from falling."
+ }
+}

@@ -1,18 +1,17 @@
-import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization } from './api';
-import { Connection } from './net';
+import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
+import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
+import { backoffDelay, Connection } from './net';
 import { el, showLogin } from './login';
 import { Store } from './store';
 import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/data';
-import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, rememberLoadedCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { applyFeatureState, applyInventory, autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { basicDeathOptions } from './daggerheart/death';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
 import { setGmFear } from './daggerheart/engine';
 import { postCard, transferable } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
-import { pickActor } from './actor-picker';
-import { openCopycat } from './daggerheart/copycat-view';
-import { openSplendorAction } from './daggerheart/splendor-view';
 import { setDisabledCopycatSources } from './daggerheart/copycat';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { applyImportedPortrait } from './token-artwork';
@@ -32,7 +31,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let transferOffers = false;
   let goldTransfers = false;
   const connectedPlayers = new Set<string>();
-  let rulesWarning = '';
+  // Task K7: host-linked copies of the party members' sheets, which v2 workflows act on.
+  const linkedActors: LinkedActors = new Map();
+  const loadWarnings: string[] = [];
   let actorName = 'Character';
   let disabled = false;
   let artwork: string | undefined;
@@ -97,14 +98,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
     });
     const view = renderSheetView({
+      ...v2HostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
       cardPreferences,
       character: sheet,
-      supportsSpecialCardActions: () => conn.specialCardActions,
       gmFear: () => store.state?.fear ?? 0,
-      onSpecialCard: async (key, actionId, choice) => {
-        await changed!.flush();
-        await useSheetAction(changed!, { actorId, key, actionId, ...choice });
-      },
       readOnly,
       supportsPartyFeatures: () => conn.partyFeatures,
       artwork: actor?.artwork ?? artwork,
@@ -120,35 +117,12 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         bus.notify(false);
         return result.warning;
       },
-      onFeature: async (key, actionId, amount, allocations) => {
-        await changed!.flush();
-        let targetActorId: string | undefined;
-        const target = featureTarget(sheet, key, actionId);
-        if (target === 'actor' || target === 'anyActor') {
-          const ward = isLifeWard(sheet, key);
-          if (ward && !conn.deathMoveOptions) throw new Error('This host does not support Life Ward. Update the host.');
-          const candidates = (store.state?.actors ?? []).filter(a => !a.disabled && (ward ? a.id !== actorId : (target === 'anyActor' || connectedPlayers.has(a.ownerId)) && (amount === undefined || a.id !== actorId)));
-          const selected = await pickActor(candidates, ward ? 'Life Ward - choose an ally within Close range' : 'Choose a character', 'Select target', ward || target === 'anyActor');
-          if (!selected) return;
-          targetActorId = selected.id;
-        }
-        await useSheetAction(changed!, { actorId, key, actionId, amount, ...(allocations ? { allocations } : {}), ...(targetActorId ? { targetActorId } : {}), ...(isLifeWard(sheet, key) ? { confirmRange: true } : {}) });
-      },
       supportsHelpAlly: () => conn.helpAlly,
-      onHelpAlly: async (targetActorId, helpAlly, choice) => {
+      onHelpAlly: async (targetActorId, helpAlly) => {
         if (!conn.isOpen) throw new Error('Not connected. The ally was not helped.');
         if (!conn.helpAlly) throw new Error('Update the host to use Help an Ally.');
         await changed!.flush();
-        await useSheetAction(changed!, { actorId, key: choice?.key ?? '', actionId: choice?.action.id ?? 'help',
-          targetActorId, helpAlly });
-      },
-      onCopycat: (key, actionId) => openCopycat(sheet, actorId, key, actionId, changed!),
-      onSplendor: async (key, action) => {
-        await changed!.flush();
-        await openSplendorAction(sheet, actorId, action, store.state?.actors ?? [], async choice => {
-          await changed!.flush();
-          await useSheetAction(changed!, { actorId, key, actionId: action.id, ...choice });
-        });
+        await useSheetAction(changed!, { actorId, key: '', actionId: 'help', targetActorId, helpAlly });
       },
       restActors: () => (store.state?.actors ?? []).filter(a => !a.disabled && a.id !== actorId && !!a.ownerId),
       onRest: async (rest, rebase) => {
@@ -215,18 +189,13 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       supportsBrawlerRolls: () => conn.brawlerRolls,
       supportsDruidAutomation: () => conn.druidAutomation,
       supportsSeraphAutomation: () => conn.seraphAutomation,
-      supportsSorcererAutomation: () => conn.sorcererAutomation,
-      supportsWarlockAutomation: () => conn.warlockAutomation,
-      supportsWitchAutomation: () => conn.witchAutomation,
       supportsDomainCardAutomation: () => conn.domainCardAutomation,
-      supportsSplendorAutomation: () => conn.splendorAutomation,
       supportsWeaponAutomation: () => conn.weaponAutomation,
-      supportsBloodAutomation: () => conn.bloodAutomation,
       supportsRollMultipliers: () => conn.rollMultipliers,
     });
     view.classList.add('dh-popout');
     root.replaceChildren(view);
-    if (rulesWarning) report(rulesWarning);
+    if (loadWarnings.length) report(loadWarnings.join(' '));
     changed();
   };
   root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'muted' }, 'Loading sheet...')));
@@ -235,6 +204,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     {
       onOpen: () => {},
       onStatus: (s) => {
+        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') bus.deliverRoll(null);
         if (s === 'unauthorized' && !unauthorized) {
           unauthorized = true;
           if (dmSheetAuthorization()) report('The DM sheet session is unavailable. Close and reopen it while hosting.');
@@ -250,9 +220,17 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           if (changed) void changed.refresh().catch((e: Error) => report(e.message));
           return;
         }
+        if (m.type === 'linkedActors') {
+          applyLinkedActors(linkedActors, m);
+          return;
+        }
         if (m.type === 'roster') {
           connectedPlayers.clear();
           for (const player of m.players) if (player.connections > 0) connectedPlayers.add(player.playerId);
+          return;
+        }
+        if (m.type === 'roll') {
+          bus.deliverRoll(m);
           return;
         }
         if (m.type === 'catalogChanged') {
@@ -283,6 +261,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         }
         if (m.type === 'rollUpdate') {
           store.applyRollUpdate(m);
+          bus.deliverRollUpdate(m);
           return;
         }
         if (m.type === 'snapshot') store.applySnapshot(m.seq, m.state);
@@ -309,6 +288,15 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     },
     () => store.lastSeq,
   );
+  // Task TX2c: the shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
+  try {
+    await retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })),
+      error => root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'muted' }, `${error.message} Retrying...`))), backoffDelay);
+  } catch (e) {
+    if (e instanceof TextsLoadError && e.status === 401 && !dmSheetAuthorization()) void showLogin(root, () => location.reload());
+    else root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'error' }, `Cannot load sheet: ${(e as Error).message}`)));
+    return;
+  }
   conn.start();
   try {
     const res = await getSheet(actorId);
@@ -321,8 +309,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     character.testingCharacter = res.testingCharacter === true;
     if (res.sheet) {
       try { await refreshCharacterAutomation(character); }
-      catch (e) { rulesWarning = `Could not refresh compendium rules; using saved rules: ${(e as Error).message}`; }
+      catch (e) { loadWarnings.push(`Could not refresh compendium rules; using saved rules: ${(e as Error).message}`); }
     }
+    syncLoadedAutomationState(character, message => loadWarnings.push(message));
     rememberLoadedCharacter(character, res.sheet);
     allowed = true;
     if (!unauthorized) refresh();

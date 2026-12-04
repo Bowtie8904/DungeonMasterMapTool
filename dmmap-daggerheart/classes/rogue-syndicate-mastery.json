@@ -1,0 +1,117 @@
+{
+ "id": "rogue-syndicate-mastery",
+ "name": "Rogue: Syndicate",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Syndicate if you want to have a web of contacts everywhere you go.",
+ "parent": "Rogue",
+ "stage": "mastery",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Reliable Backup",
+   "text": "You can use your “Contacts Everywhere” feature three times per session. The following options are added to the list of benefits you can choose from when you use that feature:\n\n- When you mark 1 or more Hit Points, they can rush out to shield you, reducing the Hit Points marked by 1.\n\n- When you make a Presence Roll in conversation, they back you up. You can roll a **d20** as your Hope Die.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "uses-overrides",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counterMax",
+        "source": "feat:Contacts Everywhere",
+        "counter": "source",
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "option-presence",
+      "label": "Reliable Backup: Hope d20",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Presence",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       },
+       {
+        "type": "removeEffect",
+        "key": "Contacts Everywhere"
+       }
+      ],
+      "description": "Only for a Presence roll in conversation.",
+      "texts": {
+       "option": "Hope die becomes a d20",
+       "name": "Reliable Backup",
+       "applied": "Syndicate - Reliable Backup: Hope d20"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "presence"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Contacts Everywhere\"))"
+      }
+     },
+     {
+      "id": "mitigation-shield",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Reliable Backup: reduce HP marked by 1",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Contacts Everywhere\")"
+        },
+        "unavailable": "Required effect is no longer active"
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markedHp",
+        "amount": -1
+       },
+       {
+        "type": "removeEffect",
+        "key": "Contacts Everywhere"
+       }
+      ],
+      "texts": {
+       "option": "Reduce Hit Points marked by 1",
+       "name": "Reliable Backup"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Contacts Everywhere\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

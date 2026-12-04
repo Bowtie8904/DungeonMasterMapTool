@@ -1,0 +1,266 @@
+{
+ "id": "guardian",
+ "name": "Guardian",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "As a guardian, you run into danger to protect your party, keeping watch over those who might not survive without you there.",
+ "startingHp": 7,
+ "startingEvasion": 9,
+ "features": [
+  {
+   "name": "Frontline Tank",
+   "text": "**Spend 3 Hope** to clear 2 Armor Slots.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Clear 2 Armor Slots",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 2
+       }
+      ],
+      "texts": {
+       "button": "Clear 2 Armor Slots",
+       "chatButton": "Clear 2 Armor Slots",
+       "roll": "Clear 2 Armor Slots",
+       "reportTitle": "Guardian - Frontline Tank - Clear 2 Armor Slots"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Unstoppable",
+   "text": "Once per long rest, you can become *Unstoppable*. You gain an Unstoppable Die. At level 1, your Unstoppable Die is a **d4**. Place it on your character sheet in the space provided, starting with the 1 value facing up. After you make a damage roll that deals 1 or more Hit Points to a target, increase the Unstoppable Die value by one. When the die’s value would exceed its maximum value or when the scene ends, remove the die and drop out of *Unstoppable*. At level 5, your Unstoppable Die increases to a **d6**.\nWhile *Unstoppable*, you gain the following benefits:\n\n- You reduce the severity of physical damage by one threshold (Severe to Major, Major to Minor, Minor to None).\n\n- You add the current value of the Unstoppable Die to your damage roll.\n\n- You can’t be *Restrained* or *Vulnerable*.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Unstoppable",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Unstoppable",
+         "name": "Unstoppable",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Add the current Unstoppable Die value to damage and reduce physical damage severity by one threshold. You cannot be Restrained or Vulnerable. Advance the die after a damage roll deals at least 1 HP; the buff ends on overflow or at scene end.",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 1,
+              "max": {
+               "expr": "actor.level >= 5 ? 6 : (4)"
+              }
+             }
+            ]
+           },
+           {
+            "id": "option-damage",
+            "label": "Unstoppable Die",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": {
+               "expr": "state.counter"
+              }
+             }
+            ],
+            "texts": {
+             "option": "Add the Unstoppable Die to damage",
+             "name": "Unstoppable",
+             "applied": "Unstoppable - Unstoppable Die"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           },
+           {
+            "id": "trigger-advance",
+            "label": "Unstoppable: dealt HP - increase die",
+            "trigger": {
+             "type": "roll",
+             "phase": "after",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "let",
+              "as": "advanced",
+              "value": {
+               "expr": "state.counter + 1"
+              }
+             },
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "results.advanced > (actor.level >= 5 ? 6 : (4))"
+              },
+              "then": [
+               {
+                "type": "removeEffect",
+                "key": "Unstoppable"
+               },
+               {
+                "type": "report",
+                "text": "Ended Unstoppable (die exceeded d{max}).",
+                "values": {
+                 "max": {
+                  "expr": "actor.level >= 5 ? 6 : (4)"
+                 }
+                }
+               }
+              ],
+              "else": [
+               {
+                "type": "setState",
+                "state": "counter",
+                "value": {
+                 "expr": "results.advanced"
+                }
+               },
+               {
+                "type": "report",
+                "text": "Unstoppable die increased to {value} (d{max}).",
+                "values": {
+                 "value": {
+                  "expr": "results.advanced"
+                 },
+                 "max": {
+                  "expr": "actor.level >= 5 ? 6 : (4)"
+                 }
+                }
+               }
+              ]
+             }
+            ],
+            "description": "Use only after this damage roll dealt at least 1 HP to a target.",
+            "texts": {
+             "chatButton": "Unstoppable: dealt HP - increase die",
+             "reportTitle": "Unstoppable: dealt HP - increase die"
+            },
+            "condition": {
+             "expr": "(hasEffect(\"Unstoppable\"))"
+            }
+           },
+           {
+            "id": "mitigation-physical",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional",
+             "defaultOn": true
+            },
+            "label": "Unstoppable",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Physical damage only"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "severity",
+              "amount": 1
+             }
+            ],
+            "description": "Magic damage is unaffected.",
+            "texts": {
+             "option": "Reduce physical damage by one threshold",
+             "name": "Unstoppable"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Unstoppable",
+       "chatButton": "Unstoppable",
+       "roll": "Unstoppable",
+       "reportTitle": "Guardian - Unstoppable"
+      }
+     }
+    ],
+    "presentation": {
+     "effectCounters": [
+      {
+       "label": "Unstoppable Die",
+       "effect": "Unstoppable"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

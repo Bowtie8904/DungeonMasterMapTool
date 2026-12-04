@@ -1,0 +1,76 @@
+{
+ "id": "demon-toad-bile",
+ "image": "/item-icons/lorc/round-bottom-flask.svg",
+ "name": "Demon Toad Bile",
+ "rarity": "Uncommon",
+ "text": "When this liquid is exposed to air, start a Countdown (4). When it triggers, the liquid explodes, dealing 2d6 physical damage to any creature within Very Close range.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Expose to air (Countdown 4)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Demon Toad Bile Countdown",
+       "name": "Demon Toad Bile Countdown",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Countdown (4). When it triggers, the liquid explodes for 2d6 physical damage to every creature within Very Close range.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Countdown triggers: 2d6 physical damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 2,
+             "sides": 6
+            },
+            "fixed": true,
+            "damageType": "physical"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Demon Toad Bile Countdown"
+           }
+          ],
+          "texts": {
+           "button": "Countdown triggers: 2d6 physical damage",
+           "chatButton": "Countdown triggers: 2d6 physical damage",
+           "roll": "Countdown triggers: 2d6 physical damage",
+           "reportTitle": "{source} - Countdown triggers: 2d6 physical damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Expose to air (Countdown 4)",
+     "chatButton": "Expose to air (Countdown 4)",
+     "roll": "Expose to air (Countdown 4)",
+     "reportTitle": "{source} - Expose to air (Countdown 4)"
+    }
+   }
+  ]
+ }
+}

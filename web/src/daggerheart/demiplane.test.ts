@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { recreateDemiplane, DemiplaneAncestryChoiceRequired, DemiplaneCharacter, DemiplaneSelection } from './demiplane';
 import { derivedStats } from './engine';
+import { stanceCatalog } from './creation-declarations';
 import { RulesData, subclassStageOf } from './rules';
 import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet } from './data';
+import { liveCatalog } from '../catalog-fixtures';
 
-const load = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', `${name}.json`), 'utf8')).entries;
+const load = (name: string) => liveCatalog(name).entries;
 const data: RulesData = {
   classes: load('classes'), ancestries: load('ancestries'), communities: load('communities'), weapons: load('weapons'),
   armor: load('armor'), consumables: load('consumables'), cards: load('domain-cards'), transformations: load('transformations'),
@@ -438,6 +438,8 @@ describe('Demiplane reconstruction', () => {
     expect(c.className).toBe('Brawler');
     expect(c.traits.map(t => t.mod)).toEqual([1, 1, 0, 2, 0, -1]);
     expect(c.knownStances).toEqual(['Quick', 'Favored']);
+    // Task RD5: the Martial Artist stances are a v2 declaration in the live catalog (v1's import of the originals: rd5-v1-oracle.json).
+    expect(c.features.some(f => f.automation && Object.hasOwn(f.automation, 'rules') && stanceCatalog(f.automation).length)).toBe(true);
     expect(c.mancer?.done).toBe(true);
     source.engines.find(e => e.key === 'Quick')!.args.name = 'Unknown form';
     expect(() => recreateDemiplane(source, data, items)).toThrow('Unknown form');
@@ -608,6 +610,21 @@ describe('Demiplane reconstruction', () => {
     expect(recreateDemiplane(source, data, duplicate).issues.join('\n')).toContain('ambiguous catalog name');
     const exact = [...items, { id: 'alternate-rope', name: '50ft of Rope', text: 'Host rope entry' }];
     expect(recreateDemiplane(source, data, exact).character.inventory.find(e => e.name === '50ft of Rope')?.note).toBe('Host rope entry');
+  });
+
+  it('reads the other spellings of an item from its catalog aliases (task RD5), keeping the old rope spelling without them', () => {
+    const source = fixture(1);
+    source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: 'fifty FEET of rope' } });
+    const rope = items.find((e: { name: string }) => e.name === '50 feet of rope')!;
+    const bare = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: undefined } : e);
+    // No alias lists the spelling: it is a custom item.
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).toContain('Custom item "fifty FEET of rope"');
+    const aliased = items.map((e: { name: string }) => e === rope ? { ...rope, aliases: ['Fifty feet of rope'] } : e);
+    expect(recreateDemiplane(source, data, aliased).issues.join('\n')).not.toContain('Custom item');
+    // Until the catalog lists its aliases the previous hard-coded spelling still matches.
+    source.engines.find(e => e.key === 'rope')!.args.customName = '50ft of Rope';
+    expect(recreateDemiplane(source, data, bare).issues.join('\n')).not.toContain('Custom item');
+    expect(recreateDemiplane(source, data, bare).character.inventory.some(e => e.name === '50 feet of rope')).toBe(true);
   });
 
   it('matches SRD 2 keepsakes regardless of typographic apostrophes', () => {

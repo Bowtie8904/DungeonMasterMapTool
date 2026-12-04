@@ -1,0 +1,66 @@
+{
+ "id": "reapers-strike",
+ "name": "Reaper’s Strike",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 9,
+ "recall": 3,
+ "text": "Once per long rest, **spend a Hope** to make an attack roll. The GM tells you which targets within range it would succeed against. Choose one of these targets and force them to mark 5 Hit Points.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "option-use",
+    "label": "Reaper’s Strike",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "description": "The GM identifies the targets this roll succeeds against; choose one.",
+    "texts": {
+     "option": "Force a target to mark 5 Hit Points",
+     "name": "Reaper’s Strike",
+     "applied": "Reaper’s Strike"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "use"
+    }
+   }
+  ]
+ }
+}

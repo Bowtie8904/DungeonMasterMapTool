@@ -1,0 +1,40 @@
+{
+ "id": "talon-blades",
+ "image": "/item-icons/lorc/steel-claws.svg",
+ "name": "Talon Blades",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Brutal",
+  "text": "When you roll the maximum value on a damage die, roll an additional damage die."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-rules",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "damageRules",
+      "extraDice": 0,
+      "dropLowest": 0,
+      "explode": "once",
+      "label": "Brutal"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,168 @@
+{
+ "id": "wraith-trap",
+ "image": "/item-icons/delapouite/locked-box.svg",
+ "name": "Wraith Trap",
+ "rarity": "Rare",
+ "text": "This box can hold up to three undead spirits. You can make a Finesse Roll to trap an undead creature, with a +1 bonus for every HP the target has marked. For each trapped spirit, you have a +1 bonus to reaction rolls against psychic attacks. You can open the box and release all trapped spirits.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "wraith_spirits",
+      "label": "Trapped spirits",
+      "initial": 0,
+      "pool": "wraith_spirits",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "action-trap",
+    "label": "Trap an undead (Finesse)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "trap",
+      "trait": "Finesse",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Trap an undead (Finesse)",
+     "chatButton": "Trap an undead (Finesse)",
+     "roll": "Trap an undead (Finesse)",
+     "reportTitle": "{source} - Trap an undead (Finesse)"
+    }
+   },
+   {
+    "id": "action-store",
+    "label": "Spirit trapped",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "wraith_spirits"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Spirit trapped",
+     "chatButton": "Spirit trapped",
+     "roll": "Spirit trapped",
+     "reportTitle": "{source} - Spirit trapped"
+    }
+   },
+   {
+    "id": "action-release",
+    "label": "Release all spirits",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "wraith_spirits"
+      },
+      "amount": "all"
+     }
+    ],
+    "texts": {
+     "button": "Release all spirits",
+     "chatButton": "Release all spirits",
+     "roll": "Release all spirits",
+     "reportTitle": "{source} - Release all spirits"
+    }
+   },
+   {
+    "id": "option-marked",
+    "label": "Wraith Trap: target’s marked HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Finesse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Target’s marked HP",
+      "min": 0,
+      "max": 20,
+      "default": 0,
+      "as": "quantity",
+      "inline": true
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "results.quantity"
+      }
+     }
+    ],
+    "description": "Only when trapping an undead creature.",
+    "texts": {
+     "option": "+1 per marked HP to trap an undead creature",
+     "name": "Wraith Trap",
+     "applied": "Wraith Trap: target’s marked HP"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "marked",
+     "optionValue": 0
+    }
+   },
+   {
+    "id": "option-psychic",
+    "label": "Wraith Trap: trapped spirits",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "resources[\"wraith_spirits\"] * 1"
+      }
+     }
+    ],
+    "description": "Only against psychic attacks.",
+    "texts": {
+     "option": "+1 per trapped spirit against psychic attacks",
+     "name": "Wraith Trap",
+     "applied": "Wraith Trap: trapped spirits"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "psychic",
+     "optionValue": 0
+    },
+    "condition": {
+     "expr": "(resources[\"wraith_spirits\"] > 0)"
+    }
+   }
+  ]
+ }
+}

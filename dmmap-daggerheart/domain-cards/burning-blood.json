@@ -1,0 +1,45 @@
+{
+ "id": "burning-blood",
+ "name": "Burning Blood",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-burn",
+    "label": "Successful Burning Blood: mark HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Burning Blood",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Each target marks 1 HP, or 2 HP on success with Hope. Targets are table-managed.",
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"
+    },
+    "texts": {
+     "chatButton": "Successful Burning Blood: mark HP",
+     "reportTitle": "Burning Blood - Successful Burning Blood: mark HP"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 12
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 3,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll(12)**. On a success, **mark a Hit Point** as you conjure a bead of blood, which you lob at a point within Far range. A wave of heat fills the area within Very Close range of that point, igniting the internal vitals of those caught within. Each target within the area marks 1 Hit Point. On a success with Hope, each target within the area instead marks 2 Hit Points."
+}

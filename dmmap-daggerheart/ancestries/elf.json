@@ -1,0 +1,74 @@
+{
+ "id": "elf",
+ "name": "Elf",
+ "text": "Elves are typically tall humanoids with pointed ears and acutely attuned senses.",
+ "features": [
+  {
+   "name": "Quick Reactions",
+   "text": "**Mark a Stress** to gain advantage on a reaction roll.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-reaction",
+      "label": "Quick Reactions (reaction roll)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "reaction",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "advantage"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Reaction rolls only.",
+      "texts": {
+       "option": "Advantage on a reaction roll",
+       "name": "Quick Reactions",
+       "applied": "Elf - Quick Reactions (reaction roll)"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "reaction"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Celestial Trance",
+   "text": "During a rest, you can drop into a trance to choose an additional downtime move.",
+   "automation": {
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "extraMoves": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

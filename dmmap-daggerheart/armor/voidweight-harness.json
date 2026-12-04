@@ -1,0 +1,41 @@
+{
+ "id": "voidweight-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Voidweight Harness",
+ "tier": 3,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Gravitic",
+  "text": "When an adversary within Close range fails an attack against you, you may mark a Stress to pull them into Melee range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Gravitic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gravitic",
+     "chatButton": "Gravitic",
+     "roll": "Gravitic",
+     "reportTitle": "{source} - Gravitic"
+    }
+   }
+  ]
+ }
+}

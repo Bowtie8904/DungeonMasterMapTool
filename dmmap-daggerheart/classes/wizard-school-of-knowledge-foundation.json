@@ -1,0 +1,78 @@
+{
+ "id": "wizard-school-of-knowledge-foundation",
+ "name": "Wizard: School of Knowledge",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "Play the School of Knowledge if you want a keen understanding of the world around you.",
+ "parent": "Wizard",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Prepared",
+   "text": "Take an additional domain card of your level or lower from a domain you have access to.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "domainCards": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Adept",
+   "text": "When you Utilize an Experience, you can **mark a Stress** instead of spending a Hope. If you do, double your Experience modifier for that roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-adept",
+      "label": "Adept",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "experienceCost",
+        "resource": "stress",
+        "multiplier": 2
+       }
+      ],
+      "description": "Requires an Experience.",
+      "texts": {
+       "option": "Mark a Stress instead of spending Hope; double the Experience modifier",
+       "name": "Adept",
+       "applied": "School of Knowledge - Adept"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "adept"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

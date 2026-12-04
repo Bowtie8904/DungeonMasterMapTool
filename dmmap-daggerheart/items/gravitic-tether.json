@@ -1,0 +1,49 @@
+{
+ "id": "gravitic-tether",
+ "image": "/item-icons/lucasms/belt.svg",
+ "name": "Gravitic Tether",
+ "rarity": "Rare",
+ "text": "While wearing this belt, you take half damage from falls, and no damage from the effects of gravitational anomalies, but you can’t travel further than Very Close range on your move without an agility roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-fall",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Gravitic Tether: falling",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "texts": {
+     "option": "Take half damage from falls",
+     "name": "Gravitic Tether"
+    }
+   },
+   {
+    "id": "mitigation-gravity",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Gravitic Tether: gravitational anomaly",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "texts": {
+     "option": "No damage from gravitational anomalies",
+     "name": "Gravitic Tether"
+    }
+   }
+  ]
+ }
+}

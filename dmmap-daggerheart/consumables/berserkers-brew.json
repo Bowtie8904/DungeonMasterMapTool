@@ -1,0 +1,90 @@
+{
+ "id": "berserkers-brew",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Berserker’s Brew",
+ "rarity": "Rare",
+ "text": "When you drink this dram of liquid, you gain a bonus to your Strength and a penalty to your Finesse and Knowledge equal to your Instinct (minimum 1). This effect lasts until you make a death move or until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Berserker’s Brew",
+       "name": "Berserker’s Brew",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Your Strength gains a bonus, and your Finesse and Knowledge a penalty, equal to your Instinct (minimum 1) until you make a death move or your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "trait.Strength",
+            "value": {
+             "expr": "max(1, actor.stats.traits.Instinct)"
+            }
+           }
+          ]
+         },
+         {
+          "id": "modifiers-1",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "trait.Finesse",
+            "value": {
+             "expr": "min(-1, -(actor.stats.traits.Instinct))"
+            }
+           }
+          ]
+         },
+         {
+          "id": "modifiers-2",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "trait.Knowledge",
+            "value": {
+             "expr": "min(-1, -(actor.stats.traits.Instinct))"
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

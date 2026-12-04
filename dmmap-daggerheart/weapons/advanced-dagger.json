@@ -1,0 +1,17 @@
+{
+ "id": "advanced-dagger",
+ "image": "/item-icons/lorc/plain-dagger.svg",
+ "name": "Advanced Dagger",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 7,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

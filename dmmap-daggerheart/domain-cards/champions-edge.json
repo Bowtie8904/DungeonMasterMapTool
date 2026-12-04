@@ -1,0 +1,127 @@
+{
+ "id": "champions-edge",
+ "name": "Champion’s Edge",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-hp",
+    "label": "Champion's Edge: clear HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: clear HP",
+     "reportTitle": "Champion’s Edge - Champion's Edge: clear HP"
+    }
+   },
+   {
+    "id": "trigger-armor",
+    "label": "Champion's Edge: clear Armor Slot",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: clear Armor Slot",
+     "reportTitle": "Champion’s Edge - Champion's Edge: clear Armor Slot"
+    }
+   },
+   {
+    "id": "trigger-target",
+    "label": "Champion's Edge: target marks extra HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The target marks an additional HP; the GM applies it.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: target marks extra HP",
+     "reportTitle": "Champion’s Edge - Champion's Edge: target marks extra HP"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 5,
+ "recall": 1,
+ "text": "When you critically succeed on an attack, you can **spend up to 3 Hope** and choose one of the following options for each Hope spent:\n\n- You clear a Hit Point.\n- You clear an Armor Slot.\n- The target must mark an additional Hit Point.\nYou can’t choose the same option more than once."
+}

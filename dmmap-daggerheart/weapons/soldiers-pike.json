@@ -1,0 +1,48 @@
+{
+ "id": "soldiers-pike",
+ "image": "/item-icons/lorc/spears.svg",
+ "name": "Soldier’s Pike",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Braced",
+  "text": "When an adversary within this weapon’s range deals damage to you, you can mark 2 Stress to force them to mark a Hit Point."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-braced",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Braced: attacker marks a Hit Point",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "description": "An adversary within this weapon's range dealt the damage.",
+    "texts": {
+     "name": "Braced",
+     "option": "The attacker marks a Hit Point"
+    }
+   }
+  ]
+ }
+}

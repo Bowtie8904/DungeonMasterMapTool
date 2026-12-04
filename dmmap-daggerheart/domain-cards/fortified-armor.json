@@ -1,0 +1,29 @@
+{
+ "id": "fortified-armor",
+ "name": "Fortified Armor",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 4,
+ "recall": 0,
+ "text": "While you are wearing armor, gain a +2 bonus to your damage thresholds.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(equipped(\"armor\"))"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": 2
+     }
+    ]
+   }
+  ]
+ }
+}

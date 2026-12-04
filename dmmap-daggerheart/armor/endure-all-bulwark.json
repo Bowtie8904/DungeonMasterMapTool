@@ -1,0 +1,94 @@
+{
+ "id": "endure-all-bulwark",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Endure-All Bulwark",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 15,
+  "severe": 39
+ },
+ "feature": {
+  "name": "Last Bastion",
+  "text": "When you mark your final Armor Slot, gain resistance to all damage until the end of the scene."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "armor-full-enter",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Last Bastion\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Last Bastion",
+       "name": "Last Bastion",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "stack",
+       "text": "Resistance to all damage until the end of the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-bastion",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Last Bastion",
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "When you mark your final Armor Slot.",
+          "texts": {
+           "name": "Last Bastion",
+           "option": "Resistance to all damage until end of scene"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "label": "Endure-All Bulwark",
+    "texts": {
+     "reportTitle": "Endure-All Bulwark"
+    }
+   },
+   {
+    "id": "armor-full-exit",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id)"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Last Bastion",
+      "fromSource": true
+     }
+    ],
+    "label": "Endure-All Bulwark",
+    "texts": {
+     "reportTitle": "Endure-All Bulwark"
+    }
+   }
+  ]
+ }
+}

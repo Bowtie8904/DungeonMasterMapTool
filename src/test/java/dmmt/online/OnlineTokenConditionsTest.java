@@ -39,10 +39,12 @@ class OnlineTokenConditionsTest {
             var sheet = MAPPER.createObjectNode();
             sheet.putObject("stress").put("slots", 6).put("on", 6);
             var effects = sheet.putArray("effects");
-            var original = MAPPER.createObjectNode().put("id", "outside-source").put("name", "Vulnerable")
+            // Task TX4: an unlinked Vulnerable says so with its marker; its shown name is not read.
+            var original = MAPPER.createObjectNode().put("id", "outside-source").put("name", linked ? "Vulnerable" : "Verwundbar")
                     .put("kind", "debuff");
             if (linked) OnlineTokenConditions.effect(original, "token",
                     new DmProject.TokenCondition("vulnerable", "vulnerable", "Vulnerable"));
+            else original.put(OnlineTokenConditions.VULNERABLE_FIELD, true);
             effects.add(original);
             var before = sheet.deepCopy();
             OnlineTokenConditions.normalizeFullStress(sheet);
@@ -53,6 +55,31 @@ class OnlineTokenConditionsTest {
             assertEquals(original, effects.get(0));
             assertFalse(original.path("appliedByFullStress").asBoolean());
         }
+    }
+
+    /**
+     * Task TX4: a Vulnerable effect stored before the marker (a hand-added one named Vulnerable) is marked when its sheet loads, so full
+     * Stress still keeps it as the character's Vulnerable; an effect of another name without the marker is not Vulnerable.
+     */
+    @Test
+    void aStoredVulnerableEffectIsMarkedOnLoadAndOnlyTheMarkerCounts() {
+        var sheet = MAPPER.createObjectNode();
+        sheet.putObject("stress").put("slots", 6).put("on", 6);
+        var effects = sheet.putArray("effects");
+        var stored = effects.addObject().put("id", "stored").put("name", " vulnerable ").put("kind", "debuff");
+        OnlineTokenConditions.markLegacyVulnerable(sheet);
+        assertTrue(stored.path(OnlineTokenConditions.VULNERABLE_FIELD).asBoolean());
+        var before = sheet.deepCopy();
+        OnlineTokenConditions.normalizeFullStress(sheet);
+        assertEquals(before, sheet);
+
+        var unmarked = MAPPER.createObjectNode();
+        unmarked.putObject("stress").put("slots", 6).put("on", 6);
+        unmarked.putArray("effects").addObject().put("id", "other").put("name", "Exposed").put("kind", "debuff");
+        OnlineTokenConditions.markLegacyVulnerable(unmarked);
+        OnlineTokenConditions.normalizeFullStress(unmarked);
+        assertEquals(2, unmarked.path("effects").size());
+        assertTrue(unmarked.path("effects").get(1).path("appliedByFullStress").asBoolean());
     }
 
     @Test

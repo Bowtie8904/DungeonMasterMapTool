@@ -168,7 +168,8 @@ export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, q
       buttons.push(grab);
     }
     paint();
-    root.append(count, el('div', { class: 'shared-stock' }, ...buttons));
+    // Without a grab handler (the DM chat page) only the stock is shown.
+    root.append(count, ...(onGrab ? [el('div', { class: 'shared-stock' }, ...buttons)] : []));
     let request = 0;
     const refresh = async () => {
       const current = ++request;

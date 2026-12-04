@@ -1,0 +1,78 @@
+{
+ "id": "archivists-rot",
+ "image": "/item-icons/lorc/mushroom.svg",
+ "name": "Archivist’s Rot",
+ "rarity": "Uncommon",
+ "text": "For the scene, you have advantage on all Instinct rolls, but if you fail such a roll, you must mark a Stress. Craft into: Sporemind Tonic.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Archivist’s Rot",
+       "name": "Archivist’s Rot",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, you have advantage on all Instinct rolls, but if you fail such a roll, you must mark a Stress.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-instinct",
+          "label": "Archivist’s Rot",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Instinct",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "If you fail such a roll, mark a Stress; lasts for the scene.",
+          "texts": {
+           "option": "Advantage on Instinct rolls",
+           "name": "Archivist’s Rot",
+           "applied": "Archivist’s Rot"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "instinct"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

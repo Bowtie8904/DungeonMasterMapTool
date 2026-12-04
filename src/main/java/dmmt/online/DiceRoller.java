@@ -144,7 +144,7 @@ public final class DiceRoller {
         int rolled = result.rolls().size();
         while (!pending.isEmpty()) {
             int sides = pending.removeFirst();
-            if (++rolled > maxDice) throw new IllegalArgumentException("Extra damage dice exceed the host's dice limit.");
+            if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
             int face = random.nextInt(sides) + 1;
             extra.add(new int[]{sides, face});
             if (repeat && face == sides) pending.add(sides);
@@ -182,7 +182,7 @@ public final class DiceRoller {
         for (int i = 0; i < rolls.size(); i++) {
             int sides = parsed.dice().get(i);
             if (sides > 0 && rolls.get(i) < threshold) {
-                if (++rolled > maxDice) throw new IllegalArgumentException("Rerolls exceed the host's dice limit.");
+                if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("roll.error.rerollLimit"));
                 rolls.set(i, random.nextInt(sides) + 1);
             }
         }
@@ -194,6 +194,11 @@ public final class DiceRoller {
         if (parsed.dice().size() != rolls.size())
             throw new IllegalArgumentException("The damage dice no longer match their formula.");
         return total(parsed, rolls);
+    }
+
+    /** Signed sides of each die of the expression, in order (negative for subtracted dice). */
+    public static List<Integer> sides(String expression, int maxDice) {
+        return List.copyOf(terms(expression, maxDice).dice());
     }
 
     /** Edits selected damage dice without losing keep-highest or whole-roll multipliers. */
@@ -223,7 +228,7 @@ public final class DiceRoller {
         List<Integer> faces = new ArrayList<>();
         int previous = 0;
         while (true) {
-            if (faces.size() >= maxDice) throw new IllegalArgumentException("Combo Strike exceeded the host's dice limit. No partial result was applied.");
+            if (faces.size() >= maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("roll.blocked.comboDiceLimit"));
             int face = random.nextInt(sides) + 1;
             faces.add(face);
             if (face < previous) return faces;

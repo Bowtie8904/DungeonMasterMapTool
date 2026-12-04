@@ -1,0 +1,310 @@
+{
+ "id": "ranger-beastbound-foundation",
+ "name": "Ranger: Beastbound",
+ "kind": "subclass",
+ "domains": [
+  "Bone",
+  "Sage"
+ ],
+ "text": "Play the Beastbound if you want to form a deep bond with an animal ally.",
+ "parent": "Ranger",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Companion",
+   "text": "You have an animal companion of your choice (at the GM’s discretion). They stay by your side unless you tell them otherwise.\nTake the Ranger Companion sheet. When you level up your character, choose a level-up option for your companion from this sheet as well.\n\n**Commanding your companion:** Make a Spellcast Roll to connect with your companion and command them to take action. You can spend a Hope to add an applicable Companion Experience to the roll.\n\n**Building on their success:** If the command succeeds with Hope and your next action builds on what your companion accomplished, you gain advantage on that next action's roll. This is not automatic advantage after every companion roll: the command must succeed with Hope, and your very next action must build on that success.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "companion",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "companion",
+        "evasion": 10,
+        "stress": 3,
+        "maxStress": 6,
+        "damage": "d6",
+        "range": "Melee",
+        "dice": [
+         "d6",
+         "d8",
+         "d10",
+         "d12"
+        ],
+        "ranges": [
+         "Melee",
+         "Very Close",
+         "Close",
+         "Far",
+         "Very Far"
+        ],
+        "options": [
+         {
+          "id": "intelligent",
+          "name": "Intelligent",
+          "text": "Permanently increase one companion Experience by +1.",
+          "max": 3,
+          "choose": "experience"
+         },
+         {
+          "id": "light-in-the-dark",
+          "name": "Light in the Dark",
+          "text": "Your character has one additional Hope slot.",
+          "max": 1,
+          "stat": "hope",
+          "value": 1
+         },
+         {
+          "id": "creature-comfort",
+          "name": "Creature Comfort",
+          "text": "Once per rest, in a quiet moment with your companion, gain one Hope or both clear one Stress.",
+          "max": 1,
+          "automation": {
+           "rules": [
+            {
+             "id": "limits",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "counter",
+               "id": "source",
+               "max": 1,
+               "per": "rest"
+              }
+             ]
+            },
+            {
+             "id": "action-hope",
+             "label": "Gain Hope",
+             "trigger": {
+              "type": "action"
+             },
+             "steps": [
+              {
+               "type": "require",
+               "when": {
+                "expr": "companionAvailable()"
+               },
+               "unavailable": "Your companion is unavailable"
+              },
+              {
+               "type": "use",
+               "counter": "source"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "hope"
+               },
+               "operation": "gain",
+               "amount": 1
+              }
+             ],
+             "texts": {
+              "button": "Gain Hope",
+              "chatButton": "Gain Hope",
+              "roll": "Gain Hope",
+              "reportTitle": "Creature Comfort - Gain Hope"
+             },
+             "presentation": {
+              "confirm": "Confirm you have a quiet moment to give your companion love and attention."
+             }
+            },
+            {
+             "id": "action-stress",
+             "label": "Both clear Stress",
+             "trigger": {
+              "type": "action"
+             },
+             "steps": [
+              {
+               "type": "require",
+               "when": {
+                "expr": "companionAvailable()"
+               },
+               "unavailable": "Your companion is unavailable"
+              },
+              {
+               "type": "use",
+               "counter": "source"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "stress"
+               },
+               "operation": "clear",
+               "amount": 1,
+               "as": "ownerCleared"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "companionStress"
+               },
+               "operation": "clear",
+               "amount": 1,
+               "as": "companionCleared"
+              },
+              {
+               "type": "report",
+               "text": "cleared {owner} owner Stress and {companion} companion Stress",
+               "values": {
+                "owner": {
+                 "expr": "results.ownerCleared"
+                },
+                "companion": {
+                 "expr": "results.companionCleared"
+                }
+               }
+              }
+             ],
+             "texts": {
+              "button": "Both clear Stress",
+              "chatButton": "Both clear Stress",
+              "roll": "Both clear Stress",
+              "reportTitle": "Creature Comfort - Both clear Stress"
+             },
+             "presentation": {
+              "confirm": "Confirm you have a quiet moment to give your companion love and attention.",
+              "explicitReport": true
+             }
+            }
+           ]
+          }
+         },
+         {
+          "id": "armored",
+          "name": "Armored",
+          "text": "When your companion takes damage, you may mark one owner Armor Slot instead of companion Stress.",
+          "max": 1,
+          "armored": true
+         },
+         {
+          "id": "vicious",
+          "name": "Vicious",
+          "text": "Increase the companion damage die or attack range by one step.",
+          "max": 3,
+          "choose": "attack"
+         },
+         {
+          "id": "resilient",
+          "name": "Resilient",
+          "text": "Gain one additional companion Stress slot.",
+          "max": 3,
+          "stat": "stress",
+          "value": 1
+         },
+         {
+          "id": "bonded",
+          "name": "Bonded",
+          "text": "When you mark your last HP, roll one d6 per unmarked companion Stress slot and mark those slots. Any 6 clears your last HP and returns you to the scene.",
+          "max": 1,
+          "rescue": true
+         },
+         {
+          "id": "aware",
+          "name": "Aware",
+          "text": "Permanently increase companion Evasion by +2.",
+          "max": 3,
+          "stat": "evasion",
+          "value": 2
+         }
+        ],
+        "texts": {
+         "weaponFeature": "Companion",
+         "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
+         "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+        }
+       }
+      ]
+     },
+     {
+      "id": "trigger-build-on-companion",
+      "label": "Build on companion success",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:companion",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "feature"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Build on companion success",
+         "name": "Build on companion success",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Advantage only on your next action if it builds on the companion's successful Hope command. Remove if the next action does not build on it.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-companion-advantage",
+            "label": "Build on companion success",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             },
+             {
+              "type": "removeEffect",
+              "key": "Build on companion success"
+             }
+            ],
+            "description": "Only your next action, if it builds on the companion's successful Hope command.",
+            "texts": {
+             "name": "Companion",
+             "option": "Advantage on an action that builds on its success",
+             "applied": "Build on companion success"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "companion-advantage"
+            },
+            "condition": {
+             "expr": "contains(event.roll.tags, \"action\")"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
+      "texts": {
+       "chatButton": "Build on companion success",
+       "reportTitle": "Beastbound - Companion - Build on companion success"
+      },
+      "condition": {
+       "expr": "(companionAvailable()) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "grace-touched",
+ "name": "Grace-Touched",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-stress",
+    "label": "Grace-Touched: target marks Stress, not HP",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "description": "Replace the HP this damage would force the target to mark with the same number of Stress; apply it at the table.",
+    "condition": {
+     "expr": "(loadoutCount(\"Grace\") >= 4)"
+    },
+    "texts": {
+     "chatButton": "Grace-Touched: target marks Stress, not HP",
+     "reportTitle": "Grace-Touched: target marks Stress, not HP"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Grace domain, gain the following benefits:\n\n- You can **mark an Armor Slot** instead of marking a Stress.\n- When you would force a target to mark a number of Hit Points, you can choose instead to force them to mark that number of Stress."
+}

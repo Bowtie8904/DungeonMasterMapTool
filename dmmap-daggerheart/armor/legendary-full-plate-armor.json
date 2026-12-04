@@ -1,0 +1,45 @@
+{
+ "id": "legendary-full-plate-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Legendary Full Plate Armor",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 17,
+  "severe": 44
+ },
+ "feature": {
+  "name": "Very Heavy",
+  "text": "−2 to Evasion; −1 to Agility"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -2
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -3,6 +3,7 @@ import { CharacterSheet, TestingBuild } from './data';
 import { classEntries, findClass, loadRulesData, MAX_LEVEL, STAGES, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { ancestryPicker } from './ancestry-choice';
+import { isKey } from '../keys';
 
 export async function openTestingEditor(host: HTMLElement, c: CharacterSheet, onDone: () => void): Promise<void> {
   if (!c.testingCharacter) throw new Error('This is not a testing character.');
@@ -11,7 +12,7 @@ export async function openTestingEditor(host: HTMLElement, c: CharacterSheet, on
   const body = el('div', { class: 'dh-wiz-body' }, 'Loading compendium...');
   const error = el('p', { class: 'dh-wiz-warn', role: 'alert' });
   const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close(); };
+  const onKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) close(); };
   const cancel = el('button', { type: 'button' }, 'Cancel');
   cancel.addEventListener('click', close);
   const apply = el('button', { type: 'button', class: 'primary', disabled: true }, 'Apply testing build');

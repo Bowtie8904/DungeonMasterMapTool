@@ -1,0 +1,136 @@
+{
+ "id": "blood-puppet",
+ "name": "Blood Puppet",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-control",
+    "label": "Blood Puppet: control Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "control",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Control puppet: Spellcast roll",
+     "chatButton": "Blood Puppet: control Spellcast roll",
+     "roll": "Blood Puppet: control Spellcast roll",
+     "reportTitle": "Blood Puppet: control Spellcast roll"
+    }
+   },
+   {
+    "id": "action-attack",
+    "label": "Blood Puppet: puppet attack Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "attack",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Puppet attack: Spellcast roll",
+     "chatButton": "Blood Puppet: puppet attack Spellcast roll",
+     "roll": "Blood Puppet: puppet attack Spellcast roll",
+     "reportTitle": "Blood Puppet: puppet attack Spellcast roll"
+    }
+   },
+   {
+    "id": "trigger-control",
+    "label": "Blood Puppet: spend Hope to control",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Blood Puppet:control",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Move or attack with the controlled creature; resolve its movement manually.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blood Puppet: spend Hope to control",
+     "reportTitle": "Blood Puppet: spend Hope to control"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Blood Puppet: puppet damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Blood Puppet:attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 10
+      },
+      "damageType": "physical",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blood Puppet: puppet damage",
+     "roll": "Blood Puppet: puppet damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 3,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll** against a creature (living or dead) within Far range. On a success, **spend a Hope** to control the target by causing them to move, attack, or both. If you do both, you choose the order. If you cause the creature to move, they move to a location you choose that’s within Close range of them. If you cause the creature to attack, make a **Spellcast Roll** against a target within Melee range of them. On a success, deal **d10** physical damage using your Proficiency."
+}

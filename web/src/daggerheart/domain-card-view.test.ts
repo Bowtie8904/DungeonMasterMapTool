@@ -1,12 +1,23 @@
 import { readFileSync } from 'node:fs';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cardFrom, invalidateCompendium, refreshInventoryRarities, type CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { openRollDialog, renderSheetView, SheetBus, type RollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
 import * as artworkEditor from '../token-artwork';
 import type { CardPreferences, CardPreferenceState } from './card-preferences';
-import { addEffect, applyRest, derivedStats, isManualOverride, removeManualOverride, rollBonus, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
+import { applyRest, derivedStats, isManualOverride, removeManualOverride, setManualStat, setTrackSlots, statBreakdown, syncDerived, traitTotal } from './engine';
 import { emptyChoices } from './rules';
+import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
+import { syncAutomationState } from './automation-state';
+
+let effectCounter = 0;
+const automationOf = (effect: unknown) => (effect as { automation?: unknown } | undefined)?.automation;
+/** Adds an effect as the v2 instance its v1 definition converts to (v1 effects are no longer read, task M2). */
+function addEffect(c: CharacterSheet, effect: Record<string, unknown>, source?: string): void {
+  c.effects.push(convertV1EffectInstance({ id: `effect-${++effectCounter}`, ...effect, ...(source && { source }) }) as never);
+  expect(syncAutomationState(c)).toBeUndefined();
+}
 
 class Element {
   className = '';
@@ -70,7 +81,7 @@ it.each(['card', 'list'] as const)('shows the shared Tempest instructions and th
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
+  const catalog: CompendiumFile = JSON.parse(v1CatalogText('domain-cards'));
   const entry = catalog.entries.find(item => item.id === 'tempest')!;
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
@@ -123,85 +134,6 @@ it('offers Create Character or Import from Demiplane only on an uncreated sheet 
   expect(root.querySelectorAll('button').find(button => button.text() === 'Import from Demiplane')?.disabled).toBe(false);
   const readOnly = renderSheetView({ character: c, actorId: 'new', onRoll: () => false, onImport: vi.fn(), readOnly: () => true }) as unknown as Element;
   expect(readOnly.querySelectorAll('button').find(button => button.text() === 'Import from Demiplane')?.disabled).toBe(true);
-});
-
-it('separates loot tools from limited actions while preserving sharing, usage and deletion', async () => {
-  const createElement = (tag: string) => {
-    const node = new Element(tag);
-    node.classList.add = (...names: string[]) => { node.className += ` ${names.join(' ')}`; };
-    return node;
-  };
-  vi.stubGlobal('document', { body: new Element('body'), createElement,
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  vi.stubGlobal('HTMLElement', Element);
-  const find = (node: Element, className: string): Element | null => {
-    for (const child of node.children) {
-      if (typeof child === 'string') continue;
-      if (child.className.split(' ').includes(className)) return child;
-      const nested = find(child, className);
-      if (nested) return nested;
-    }
-    return null;
-  };
-  vi.spyOn(Element.prototype, 'querySelector').mockImplementation(function (this: Element, selector: string) {
-    return selector.startsWith('.') ? find(this, selector.slice(1)) : null;
-  });
-  const c = emptyCharacter('Collector');
-  c.mancer = { done: true };
-  const label = 'Activate a particularly long special ability';
-  c.inventory = [{ name: 'Wondrous item', type: 'loot', qty: 1, note: 'An item description.',
-    automation: { uses: { max: 3, per: 'shortRest' }, actions: [{ id: 'activate', label }] } }];
-  const share = vi.fn();
-  const bus = new SheetBus();
-  const root = renderSheetView({ character: c, bus, onRoll: () => true, onShare: share }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Loot')!.click();
-  const table = find(root, 'loot-table')!;
-  expect(table.querySelectorAll('th').map(cell => cell.text())).toEqual(['Item', 'Qty', 'Usage & actions', 'Tools']);
-  const row = table.querySelectorAll('tbody')[0].querySelectorAll('tr')[0];
-  const cells = row.querySelectorAll('td');
-  expect(cells).toHaveLength(4);
-  expect(cells[0].text()).toContain('Wondrous item');
-  expect(cells[0].text()).not.toContain('loot');
-  const actions = find(row, 'loot-actions')!;
-  expect(actions.querySelectorAll('button').map(button => button.text())).toEqual([label]);
-  expect(actions.text()).toContain('3/3 per short rest');
-  const description = find(row, 'loot-description')!;
-  const disclosure = find(row, 'loot-description-toggle')!;
-  expect(description.hidden).toBe(true);
-  expect(disclosure.attributes['aria-expanded']).toBe('false');
-  await disclosure.click();
-  expect(description.hidden).toBe(false);
-  expect(description.text()).toBe('An item description.');
-  expect(disclosure.attributes['aria-expanded']).toBe('true');
-  Reflect.apply(row.listeners.get('click')!, row, [{ target: { closest: () => disclosure } }]);
-  expect(description.hidden).toBe(false);
-  Reflect.apply(row.listeners.get('click')!, row, [{ target: { closest: () => null } }]);
-  expect(description.hidden).toBe(true);
-  await disclosure.click();
-  const tools = find(row, 'inventory-row-tools')!;
-  expect(tools.querySelectorAll('button').map(button => button.ariaLabel)).toEqual([
-    'Favorite Wondrous item', 'Post Wondrous item to chat', 'Offer Wondrous item for transfer', 'Delete Wondrous item',
-  ]);
-  await tools.querySelectorAll('button')[1].click();
-  expect(share).toHaveBeenLastCalledWith({ category: 'item', item: c.inventory[0] });
-  await tools.querySelectorAll('button')[2].click();
-  expect(share).toHaveBeenLastCalledWith({ category: 'item', item: c.inventory[0] }, 1);
-  c.usage['item:Wondrous item'] = { used: 2, per: 'shortRest' };
-  bus.notify(false);
-  await Promise.resolve();
-  expect(find(root, 'loot-actions')!.text()).toContain('1/3 per short rest');
-  expect(find(root, 'loot-description')!.hidden).toBe(false);
-  await find(root, 'loot-description-toggle')!.click();
-  expect(find(root, 'loot-description')!.hidden).toBe(true);
-  const deletion = tools.querySelectorAll('button')[3].click();
-  const dialog = (document.body as unknown as Element).querySelectorAll('dialog').at(-1)!;
-  expect(dialog.text()).toContain('Delete Wondrous item');
-  expect(c.inventory).toHaveLength(1);
-  await dialog.querySelectorAll('button').find(button => button.text() === 'Delete')!.click();
-  await deletion;
-  expect(c.inventory).toHaveLength(0);
 });
 
 it('marks loot rarity and carried tiers but keeps active equipment names plain', async () => {
@@ -359,7 +291,8 @@ it.each([
   Reflect.apply(form.listeners.get('submit')!, form, [{ preventDefault() {} }]);
   const item = c.inventory.at(-1)!;
   expect(item).toEqual({ name: 'New custom item', note: 'A description.', type, qty: 1, custom: true, image });
-  expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Collector').inventory.at(-1)).toEqual(item);
+  expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Collector').inventory.at(-1))
+    .toEqual({ ...item, instanceId: expect.stringMatching(/^item-/) });
   expect(onChange).toHaveBeenCalled();
   const newRow = row('New custom item');
   expect(newRow.querySelectorAll('img')[0].src).toBe(image);
@@ -399,126 +332,41 @@ it('offers matching inventory stacks together when only their artwork differs', 
   }
 });
 
-it.each([['umbral-veil', 'Umbral Veil', 'rest'], ['dark-army', 'Dark Army', 'long rest']])(
-  'shows and refreshes the host-owned use counter for %s', async (id, name, per) => {
-    const body = new Element('body');
-    vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-      createElementNS: (_namespace: string, tag: string) => new Element(tag),
-      addEventListener: () => {}, removeEventListener: () => {} });
-    vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-    vi.stubGlobal('requestAnimationFrame', () => {});
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-    const c = emptyCharacter('Caster');
-    c.mancer = { done: true };
-    c.loadout = [{ name, level: 8, domain: 'Dread', type: 'Spell', recall: 1, text: '',
-      automation: catalog.entries.find(card => card.id === id)!.automation }];
-    const bus = new SheetBus();
-    const root = renderSheetView({ character: c, bus, onRoll: () => true }) as unknown as Element;
-    await root.querySelectorAll('button').find(b => b.text() === 'Domain Cards')!.click();
-    expect(root.text()).toContain(`1/1 per ${per}`);
-    c.usage[`card:${name}`] = { used: 1, per: id === 'dark-army' ? 'longRest' : 'rest' };
-    bus.notify(false);
-    await Promise.resolve();
-    expect(root.text()).toContain(`0/1 per ${per}`);
-    expect(root.text()).not.toContain(`1/1 per ${per}`);
-  });
-
-it('opens the same Spellcast-trait Hideous Retribution reaction from its card and chat bus', async () => {
+it('task Z4: offers the live v2 Hideous Retribution reaction on an ally\'s damage and rolls it like v1\'s card reaction', async () => {
   const body = new Element('body');
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.traits.find(t => t.name === 'Instinct')!.spellcast = true;
-  c.traits.find(t => t.name === 'Instinct')!.mod = 3;
-  c.loadout = [{ name: 'Hideous Retribution', level: 2, domain: 'Dread', type: 'Spell', recall: 2, text: '',
-    automation: catalog.entries.find(card => card.id === 'hideous-retribution')!.automation }];
-  const bus = new SheetBus();
-  const roll = vi.fn((_request: RollRequest) => true);
-  const root = renderSheetView({ character: c, bus, onRoll: roll }) as unknown as Element;
-  await root.querySelectorAll('button').find(b => b.text() === 'Domain Cards')!.click();
-  expect(root.querySelectorAll('button').some(b => b.text().includes('Successful reaction'))).toBe(false);
-  await root.querySelectorAll('button').find(b => b.text() === 'Reaction')!.click();
-  const submit = async () => {
+  const catalog: CompendiumFile = JSON.parse(liveCatalogText('domain-cards'));
+  const automation = catalog.entries.find(card => card.id === 'hideous-retribution')!.automation;
+  expect(JSON.stringify(automation)).toContain('"offer":"allyDamage"');
+  for (const spellcast of [true, false]) {
+    const c = emptyCharacter('Caster');
+    c.mancer = { done: true };
+    c.traits.find(t => t.name === 'Instinct')!.spellcast = spellcast;
+    c.traits.find(t => t.name === 'Instinct')!.mod = 3;
+    c.loadout = [{ name: 'Hideous Retribution', level: 2, domain: 'Dread', type: 'Spell', recall: 2, text: '', automation: structuredClone(automation) }];
+    const bus = new SheetBus();
+    const roll = vi.fn((_request: RollRequest) => true);
+    renderSheetView({ character: c, bus, onRoll: roll });
+    const [reaction, ...others] = await bus.v2AllyDamageReactions!();
+    expect(others).toEqual([]);
+    // v1 titles the button like the trigger ("Hideous Retribution reaction") and disables it without a Spellcast trait.
+    expect(reaction.text).toBe('Hideous Retribution reaction');
+    expect(reaction.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
+    if (!spellcast) continue;
+    void reaction.run();
+    for (let i = 0; i < 20 && !body.querySelectorAll('button').some(b => b.text() === 'Roll to chat'); i++)
+      await new Promise(resolve => setTimeout(resolve, 0));
     await body.querySelectorAll('button').filter(b => b.text() === 'Roll to chat').at(-1)!.click();
+    for (let i = 0; i < 20 && !roll.mock.calls.length; i++) await new Promise(resolve => setTimeout(resolve, 0));
     const request = roll.mock.calls.at(-1)![0] as unknown as RollRequest;
     expect(request.source?.split(',')).toEqual(expect.arrayContaining(['reaction', 'spellcast', 'trait:Instinct', 'featureAction:card:Hideous Retribution:reaction']));
     expect(request.source?.split(',')).not.toContain('action');
     expect(request.contributions).toContainEqual({ label: 'Instinct trait', expression: '3' });
-  };
-  await submit();
-  expect(bus.featureAction?.('Hideous Retribution', 'reaction')).toBe(true);
-  await submit();
-});
-
-it('sends the selected Invigoration Hope amount to the host without paying or rolling locally', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.hope.on = 4;
-  c.loadout = [{ name: 'Invigoration', level: 10, domain: 'Splendor', type: 'Spell', recall: 3, text: '',
-    automation: { actions: [{ id: 'restore', label: 'Invigoration: roll Hope dice', hostOwned: true, resourceRoll: { resource: 'hope', sides: 6 } }] } }];
-  const use = vi.fn(async () => {});
-  const roll = vi.fn(() => true);
-  const root = renderSheetView({ character: c, onRoll: roll, onFeature: use, supportsDomainCardAutomation: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const clicking = root.querySelectorAll('button').find(button => button.text() === 'Invigoration: roll Hope dice')!.click();
-  const dialog = body.querySelectorAll('dialog')[0];
-  dialog.querySelectorAll('input')[0].value = '3';
-  await dialog.querySelectorAll('button').find(button => button.text() === 'Continue')!.click();
-  await clicking;
-  expect(use).toHaveBeenCalledWith('card:Invigoration', 'restore', 3);
-  expect(roll).not.toHaveBeenCalled();
-  expect(c.hope.on).toBe(4);
-});
-
-it('uses Life Ward target selection without an extra confirmation dialog', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.hope.on = 6;
-  c.loadout = [{ name: 'Life Ward', level: 4, domain: 'Splendor', type: 'Spell', recall: 1, text: '',
-    automation: { deathMove: { kind: 'lifeWard' }, actions: [{ id: 'use', label: 'Life Ward', target: 'actor', cost: { hope: 3 } }] } }];
-  const use = vi.fn(async () => {});
-  const root = renderSheetView({ character: c, onRoll: () => true, onFeature: use }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  await root.querySelectorAll('button').find(button => button.text().startsWith('Life Ward ('))!.click();
-  expect(use).toHaveBeenCalledWith('card:Life Ward', 'use');
-  expect(body.querySelectorAll('dialog')).toHaveLength(0);
-});
-
-it('routes the single Second Wind card action to its shared picker and disables it on older hosts', async () => {
-  vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  const action = { id: 'use', label: 'Second Wind', splendorAction: 'secondWind' as const };
-  c.loadout = [{ name: 'Second Wind', level: 3, domain: 'Splendor', type: 'Ability', recall: 2, text: '',
-    automation: { uses: { max: 1, per: 'rest' }, actions: [action] } }];
-  const picker = vi.fn(async () => {});
-  const root = renderSheetView({ character: c, onRoll: () => true, onSplendor: picker, supportsSplendorAutomation: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const buttons = root.querySelectorAll('button').filter(button => button.text() === 'Second Wind');
-  expect(buttons).toHaveLength(1);
-  await buttons[0].click();
-  expect(picker).toHaveBeenCalledWith('card:Second Wind', action);
-  const old = renderSheetView({ character: c, onRoll: () => true, onSplendor: picker }) as unknown as Element;
-  await old.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  expect(old.querySelectorAll('button').find(button => button.text() === 'Second Wind')!.disabled).toBe(true);
+  }
 });
 
 it.each(['card', 'list'] as const)('does not offer recall for permanently vaulted Resurrection (%s view)', async view => {
@@ -584,131 +432,8 @@ it('keeps hidden nested roll controls hidden despite label layout styles', () =>
   expect(css).toMatch(/\.dh-option-rolldlg\s+\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
 });
 
-it.each(['ordinary', 'initial', 'continuing'] as const)('shows Deathrun die removal only for a selected continuation (%s)', state => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  if (state !== 'ordinary') {
-    const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-    const automation = catalog.entries.find(entry => entry.id === 'deathrun')!.automation!;
-    addEffect(c, automation.actions![0].steps![0].effect!);
-    if (state === 'continuing') {
-      c.effects[0].deathrunRoll = { expression: '3d8', total: 12, rolls: [5, 4, 3] };
-      c.effects[0].deathrunRemaining = [0, 2];
-    }
-  }
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Sword damage', [], rollBonus(c, ['damage'], weapon),
-    () => true, () => {}, ['damage'], weapon);
-  const control = body.querySelectorAll('label').find(label => label.text().includes('Remove one die from the first damage roll'));
-  if (state !== 'continuing') {
-    expect(control).toBeUndefined();
-    return;
-  }
-  expect(control!.hidden).toBe(false);
-  const select = control!.querySelectorAll('select')[0];
-  expect(select.querySelectorAll('option').map(option => option.value)).toEqual(['0', '2']);
-  expect(select.value).toBe('2');
-  const row = body.querySelectorAll('div').find(div => div.className.includes('dh-deathrun-option-row'))!;
-  expect(row.children[1]).toBe(control);
-  expect(row.querySelectorAll('input')).toHaveLength(1);
-  if (state === 'continuing') {
-    const option = body.querySelectorAll('label').find(label => label.text().includes('Deathrun') && label.querySelectorAll('input').length)!;
-    const checkbox = option.querySelectorAll('input')[0];
-    checkbox.checked = false;
-    checkbox.listeners.get('change')?.();
-    expect(control!.hidden).toBe(true);
-    checkbox.checked = true;
-    checkbox.listeners.get('change')?.();
-    expect(control!.hidden).toBe(false);
-  }
-});
-
-it('previews mixed-pool Deathrun removal with doubled bonus damage', () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  addEffect(c, catalog.entries.find(entry => entry.id === 'deathrun')!.automation!.actions![0].steps![0].effect!);
-  c.effects[0].deathrunRoll = {
-    expression: '(2d8+2d6+2)*2', total: 38, rolls: [3, 8, 2, 4],
-    breakdown: [
-      { label: 'Weapon', expression: '2d8+2d6', total: 17, rolls: [3, 8, 2, 4] },
-      { label: 'Bonus', expression: '2', total: 2, rolls: [] },
-      { label: 'Smite', expression: '19', total: 19, rolls: [] },
-    ],
-  };
-  c.effects[0].deathrunRemaining = [0, 1, 2, 3];
-  const weapon = { name: "Brawler's Strike", slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8+d6', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Damage', [], rollBonus(c, ['damage'], weapon),
-    () => true, () => {}, ['damage'], weapon);
-  const preview = body.querySelectorAll('div').find(div => div.textContent.includes('Remaining damage:'))!;
-  expect(preview.textContent).toContain('Remaining damage: 34.');
-  const select = body.querySelectorAll('select').find(node => node.ariaLabel === 'Deathrun die to remove')!;
-  select.value = '1';
-  select.listeners.get('change')?.();
-  expect(preview.textContent).toContain('Remaining damage: 22.');
-});
-
-it('preselects one Cruel Precision option and the highest current printed trait in weapon damage', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  c.loadout = [{ name: 'Cruel Precision', level: 3, domain: 'Bone', type: 'Ability', recall: 1, text: '',
-    automation: catalog.entries.find(entry => entry.id === 'cruel-precision')!.automation }];
-  c.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
-  c.traits.find(trait => trait.name === 'Agility')!.mod = 1;
-  addEffect(c, { name: 'Nimble', kind: 'buff', modifiers: [{ stat: 'trait.Agility', value: 3 }] });
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  const rolls: RollRequest[] = [];
-  openRollDialog(body as unknown as HTMLElement, c, 'Sword damage', [], rollBonus(c, ['damage'], weapon),
-    request => { rolls.push(request); return true; }, () => {}, ['damage'], weapon);
-  const option = body.querySelectorAll('label').find(label => label.text().includes('Cruel Precision') && label.querySelectorAll('input').length)!;
-  expect(option.querySelectorAll('input')[0].checked).toBe(true);
-  const traits = body.querySelectorAll('select').find(select => select.ariaLabel === 'Damage bonus trait')!;
-  expect(traits.querySelectorAll('option').map(choice => choice.value)).toEqual(['Finesse', 'Agility']);
-  expect(traits.value).toBe('Agility');
-  traits.value = 'Finesse';
-  traits.listeners.get('change')?.();
-  await body.querySelectorAll('button').find(button => button.text() === 'Roll to chat')!.click();
-  expect(rolls).toHaveLength(1);
-  expect(rolls[0].contributions?.some(part => part.label.includes('Cruel Precision') && part.expression === '2')).toBe(true);
-});
-
-it('preserves ordinary option payments alongside a host-owned Deathrun activation', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  const c = emptyCharacter('Hero');
-  c.hope.on = 6;
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  c.loadout = [{ name: 'Deathrun', level: 10, domain: 'Bone', type: 'Ability', recall: 1, text: '',
-    automation: catalog.entries.find(entry => entry.id === 'deathrun')!.automation }];
-  c.features = [{ name: 'Ordinary option', source: 'Custom', text: '', automation: { rollOptions: [
-    { id: 'bonus', label: 'Ordinary bonus', roll: 'attack', cost: { hope: 1 }, value: 1, defaultOn: true },
-  ] } }];
-  const weapon = { name: 'Sword', slot: 'Primary' as const, trait: 'Strength' as const, range: 'Melee', damage: 'd8', damageType: 'phys' as const, hands: 1 as const, tier: 1 };
-  openRollDialog(body as unknown as HTMLElement, c, 'Attack', [], rollBonus(c, ['action', 'attack'], weapon),
-    async request => {
-      expect(request.hostOptions).toEqual([{ key: 'card:Deathrun', id: 'run', trait: undefined }]);
-      c.hope.on -= 3;
-      return true;
-    }, () => {}, ['action', 'attack'], undefined, undefined, weapon);
-  const run = body.querySelectorAll('label').find(label => label.text().includes('Deathrun') && label.querySelectorAll('input').length)!;
-  run.querySelectorAll('input')[0].checked = true;
-  run.querySelectorAll('input')[0].listeners.get('change')?.();
-  await body.querySelectorAll('button').find(button => button.text() === 'Roll to chat')!.click();
-  expect(c.hope.on).toBe(2);
-});
-
+// The v1 Deathrun dialog controls, the v1 Cruel Precision option of the plain roll dialog and the v1 Teleport/Book of Homet
+// spell limits and host gates were retired with the v1 engine (task M2).
 it('keeps Vitality visible under Effects but removable only in edit mode, reversing its benefits', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -1043,7 +768,7 @@ it('edits contiguous capacities and keeps Armor overrides additive and persisten
   setTrackSlots(restored, 'armor', 4);
   expect(statBreakdown(restored).armor).toContainEqual({ label: 'Manual override', value: -2 });
   setTrackSlots(restored, 'armor', 6);
-  expect(restored.effects.find(isManualOverride)?.modifiers).toEqual([]);
+  expect(automationOf(restored.effects.find(isManualOverride))).toEqual({ rules: [] });
   expect(restored.effects.find(isManualOverride)?.manualChanges).toEqual({ hp: -3, stress: -4 });
 });
 
@@ -1094,14 +819,14 @@ it('clears reverted adjustments and migrates existing Armor-only overrides into 
   addEffect(c, { name: 'Manual override', kind: 'debuff', modifiers: [{ stat: 'armorScore', value: -1 }] }, 'manual:armor-slots');
   setManualStat(c, 'evasion', 2);
   expect(c.effects.filter(isManualOverride)).toHaveLength(1);
-  expect(c.effects.find(isManualOverride)?.modifiers).toEqual([{ stat: 'armorScore', value: -1 }]);
+  expect(automationOf(c.effects.find(isManualOverride))).toMatchObject({ rules: [{ steps: [{ type: 'modify', stat: 'armorScore', value: -1 }] }] });
   setManualStat(c, 'evasion', 0);
   expect(c.effects.filter(isManualOverride)).toHaveLength(1);
   setTrackSlots(c, 'armor', 0);
   expect(c.effects.filter(isManualOverride)).toHaveLength(0);
 });
 
-it('presents a friendly manual source and hides only the override Armor badge', async () => {
+it('presents a friendly manual source and hides the override Armor badge', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
@@ -1119,7 +844,6 @@ it('presents a friendly manual source and hides only the override Armor badge', 
   expect(manual.text()).not.toContain('manual:armor-slots');
   expect(manual.querySelectorAll('div').filter(node => node.className === 'badges')).toEqual([]);
   expect(other.text()).toContain('from Armor feature');
-  expect(other.querySelectorAll('div').find(node => node.className === 'badges')!.text()).toContain('armorScore +2');
   expect(derivedStats(c).armorSlots).toBe(3);
   expect(statBreakdown(c).armor).toContainEqual({ label: 'Manual override', value: 1 });
 });
@@ -1268,8 +992,9 @@ it('switches both zones globally without saving character data and preserves exp
   const c = emptyCharacter('Caster');
   c.mancer = { done: true };
   c.loadout = [{ name: 'Active', level: 2, domain: 'Codex', type: 'Spell', recall: 1, text: 'Full active text',
-    automation: { resources: [{ id: 'tokens', label: 'Tokens', max: 3, initial: 2 }] } }];
+    automation: convertV1Automation({ resources: [{ id: 'tokens', label: 'Tokens', max: 3, initial: 2 }] }, 'domain-cards', '/automation') }];
   c.resources = { tokens: 2 };
+  expect(syncAutomationState(c)).toBeUndefined();
   c.vault = [{ name: 'Vaulted', level: 1, domain: 'Arcana', type: 'Ability', recall: 2, text: 'Full vaulted text' }];
   const changed = vi.fn();
   const share = vi.fn();
@@ -1292,7 +1017,7 @@ it('switches both zones globally without saving character data and preserves exp
     expect(summaries.map(row => row.children.slice(0, 4).map(child => (child as Element).text())))
       .toEqual([['2', 'Active', 'Codex', '\u26A1 1'], ['1', 'Vaulted', 'Arcana', '\u26A1 2']]);
     expect(rows[0].text()).toContain('Full active text');
-    expect(rows[0].querySelectorAll('input').length).toBeGreaterThan(0);
+    // (The v1 resource counter input this row showed was retired with v1 resources, task M2.)
     expect(rows[1].text()).toContain('Full vaulted text');
   }
   const row = root.querySelectorAll('details')[0];
@@ -1349,71 +1074,6 @@ it('retains feature row expansion by name and source after authoritative sheet r
   expect(changed).not.toHaveBeenCalled();
 });
 
-it('preserves expanded loadout and vault rows after Rune Ward and chat-triggered sheet replacements', async () => {
-  vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const ward = catalog.entries.find(entry => entry.id === 'rune-ward')!;
-  const stealth = catalog.entries.find(entry => entry.id === 'stealth-expertise')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [
-    { name: ward.name, level: 1, domain: 'Arcana', type: 'Spell', recall: 0, text: ward.text!, automation: ward.automation },
-    { name: stealth.name, level: 4, domain: 'Midnight', type: 'Ability', recall: 0, text: stealth.text!, automation: stealth.automation },
-  ];
-  c.vault = [{ name: 'Vaulted', level: 1, domain: 'Codex', type: 'Spell', recall: 1, text: 'Vault description' }];
-  const bus = new SheetBus();
-  const changed = vi.fn();
-  const onFeature = vi.fn(async () => {
-    Object.assign(c, structuredClone(c));
-    c.resources!['rune-ward'] = 1;
-    c.usage['card:Rune Ward'] = { used: 1, per: 'rest' };
-  });
-  const root = renderSheetView({ character: c, bus, onChange: changed, onRoll: () => true, onFeature,
-    supportsDomainCardAutomation: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  await root.querySelectorAll('button').find(button => button.ariaLabel === 'List view')!.click();
-  const rows = () => root.querySelectorAll('details');
-  for (const row of rows()) {
-    row.open = true;
-    row.listeners.get('toggle')?.();
-  }
-  changed.mockClear();
-  await root.querySelectorAll('button').find(button => button.text() === 'Infuse trinket')!.click();
-  expect(onFeature).toHaveBeenCalledWith('card:Rune Ward', 'infuse', undefined);
-  expect(rows().map(row => row.open)).toEqual([true, true, true]);
-  expect(root.querySelectorAll('button').find(button => button.text() === 'Infuse trinket')!.disabled).toBe(true);
-
-  rows()[0].open = false;
-  rows()[0].listeners.get('toggle')?.();
-  Object.assign(c, structuredClone(c), { stress: { ...c.stress, on: c.stress.on + 1 } });
-  bus.notify(false);
-  await Promise.resolve();
-  expect(rows().map(row => row.open)).toEqual([false, true, true]);
-  expect(changed).not.toHaveBeenCalled();
-});
-
-it('disables Teleport casts on unsupported hosts and after its long-rest use is spent', async () => {
-  vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'teleport')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 5, type: 'Spell', recall: 2,
-    text: entry.text ?? '', spellcast: 'Knowledge', automation: entry.automation }];
-  for (const [supported, spent, disabled] of [[false, false, true], [true, false, false], [true, true, true]]) {
-    c.usage = spent ? { 'card:Teleport': { used: 1, per: 'longRest' } } : {};
-    const root = renderSheetView({ character: c, onRoll: () => true, supportsDomainCardAutomation: () => supported }) as unknown as Element;
-    await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-    expect(root.querySelectorAll('button').find(button => button.text() === 'Spellcast roll')!.disabled).toBe(disabled);
-  }
-});
-
 it('displays loadout and vault cards by ascending level without reordering the sheet data', async () => {
   vi.stubGlobal('document', { body: new Element('body'), createElement: (tag: string) => new Element(tag),
     createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
@@ -1436,180 +1096,3 @@ it('displays loadout and vault cards by ascending level without reordering the s
   expect(c.vault.map(item => item.name)).toEqual(['Vault 4', 'Vault 2']);
 });
 
-it('rolls Arcane Barrage only after a successful send and charges the chosen Hope once', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'book-of-illiat')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.hope.on = 4;
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 1, type: 'Grimoire', recall: 2, text: entry.text ?? '', spells: structuredClone(entry.spells) }];
-  const requests: RollRequest[] = [];
-  let connected = false;
-  const root = renderSheetView({ character: c, onRoll: request => { requests.push(request); return connected; } }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const barrage = root.querySelectorAll('button').find(button => button.text() === 'Arcane Barrage');
-  expect(root.querySelectorAll('button').map(button => button.text()).filter(text => /Arcane|Telepathy|Recall/.test(text))).toContain('Arcane Barrage');
-  await barrage!.click();
-  const dialog = body.querySelectorAll('dialog')[0];
-  const input = dialog.querySelectorAll('input')[0];
-  const go = dialog.querySelectorAll('button').find(button => button.text() === 'Spend Hope and roll')!;
-  input.value = '5';
-  await go.click();
-  expect(requests).toHaveLength(0);
-  expect(c.hope.on).toBe(4);
-  input.value = '3';
-  await go.click();
-  expect(c.hope.on).toBe(4);
-  expect(c.usage['card:Book of Illiat/Arcane Barrage']).toBeUndefined();
-  connected = true;
-  await go.click();
-  expect(requests.at(-1)?.expression).toBe('3d6');
-  expect(c.hope.on).toBe(1);
-  expect(c.usage['card:Book of Illiat/Arcane Barrage'].used).toBe(1);
-});
-
-it('gives Bloodbath one cast control and sends without duplicate browser-side payment', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag),
-    addEventListener: () => {}, removeEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'bloodbath')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.hope.on = 4;
-  c.traits.find(trait => trait.name === 'Knowledge')!.spellcast = true;
-  c.loadout = [{ name: entry.name, domain: 'Blood', level: 9, type: 'Spell', recall: 2,
-    text: entry.text ?? '', spellcast: 'Knowledge', automation: entry.automation }];
-  const requests: RollRequest[] = [];
-  let connected = false;
-  const root = renderSheetView({ character: c, onRoll: request => { requests.push(request); return connected; },
-    supportsBloodAutomation: () => true, supportsPartyFeatures: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  expect(root.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll')).toHaveLength(0);
-  const cast = root.querySelectorAll('button').filter(button => button.text().startsWith('Bloodbath ('));
-  expect(cast).toHaveLength(1);
-  await cast[0].click();
-  let send = body.querySelectorAll('button').find(button => button.text() === 'Roll to chat')!;
-  await send.click();
-  expect(c.hope.on).toBe(4);
-  expect(c.usage['card:Bloodbath']).toBeUndefined();
-  connected = true;
-  await send.click();
-  expect(requests.at(-1)?.source).toContain('featureAction:card:Bloodbath:use');
-  expect(requests.at(-1)?.source).toContain('spellcast');
-  expect(c.hope.on).toBe(4);
-  expect(c.usage['card:Bloodbath']).toBeUndefined();
-});
-
-it('does not spend Hope or a rest use when Arcane Barrage is canceled', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'book-of-illiat')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.hope.on = 4;
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 1, type: 'Grimoire', recall: 2, text: entry.text ?? '', spells: structuredClone(entry.spells) }];
-  const onRoll = vi.fn(() => true);
-  const root = renderSheetView({ character: c, onRoll }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  await root.querySelectorAll('button').find(button => button.text() === 'Arcane Barrage')!.click();
-  const dialog = body.querySelectorAll('dialog')[0];
-  await dialog.querySelectorAll('button').find(button => button.text() === 'Cancel')!.click();
-  expect(dialog.open).toBe(false);
-  expect(c.hope.on).toBe(4);
-  expect(c.usage['card:Book of Illiat/Arcane Barrage']).toBeUndefined();
-  expect(onRoll).not.toHaveBeenCalled();
-});
-
-it('disables Homet spells on old hosts and independently when their uses are exhausted', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'book-of-homet')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 7, type: 'Grimoire', recall: 0, text: entry.text ?? '',
-    spellcast: 'Knowledge', spells: structuredClone(entry.spells) }];
-  const old = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await old.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  expect(old.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll').every(button => button.disabled)).toBe(true);
-  c.usage['card:Book of Homet/Pass Through'] = { used: 1, per: 'rest' };
-  const supported = renderSheetView({ character: c, onRoll: () => true, supportsDomainCardAutomation: () => true }) as unknown as Element;
-  await supported.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  const spells = supported.querySelectorAll('button').filter(button => button.text() === 'Spellcast roll');
-  expect(spells).toHaveLength(2);
-  expect(spells.map(button => button.disabled)).toEqual([true, false]);
-});
-
-it('allows Banish difficulty to be adjusted and cleared on the card', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'banish')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.loadout = [{ name: entry.name, domain: 'Codex', level: 6, type: 'Spell', recall: 0,
-    text: entry.text ?? '', automation: entry.automation, banishDifficulty: 18 }];
-  const onChange = vi.fn();
-  const root = renderSheetView({ character: c, onRoll: () => true, onChange }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  onChange.mockClear();
-  const input = root.querySelectorAll('input').find(element => element.ariaLabel === 'Banish difficulty')!;
-  expect(input.value).toBe('18');
-  input.value = '17';
-  input.listeners.get('change')?.();
-  expect(c.loadout[0].banishDifficulty).toBe(17);
-  input.value = '';
-  input.listeners.get('change')?.();
-  expect(c.loadout[0].banishDifficulty).toBeUndefined();
-  expect(onChange).toHaveBeenCalledTimes(2);
-});
-
-it('swaps Codex-Touched with the selected vault card without paying Recall', async () => {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/domain-cards.json', import.meta.url), 'utf8'));
-  const entry = catalog.entries.find(item => item.id === 'codex-touched')!;
-  const c = emptyCharacter('Caster');
-  c.mancer = { done: true };
-  c.stress.on = 0;
-  const card = (name: string, domain = 'Codex') => ({ name, domain, level: 1, type: 'Ability' as const, recall: 2, text: '' });
-  c.loadout = [{ ...card(entry.name), automation: entry.automation }, card('two'), card('three'), card('four')];
-  c.vault = [card('Replacement', 'Arcana')];
-  const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as Element;
-  await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
-  await root.querySelectorAll('button').find(button => button.text() === 'Swap with vault')!.click();
-  const dialog = body.querySelectorAll('dialog')[0];
-  const replacement = dialog.querySelectorAll('button').find(button => button.text() === 'Replacement')!;
-  const fourth = c.loadout.pop()!;
-  await replacement.click();
-  expect(c.loadout[0].name).toBe('Codex-Touched');
-  expect(c.usage['card:Codex-Touched:action:swap']).toBeUndefined();
-  c.loadout.push(fourth);
-  await replacement.click();
-  expect(c.loadout.map(item => item.name)).toContain('Replacement');
-  expect(c.vault.map(item => item.name)).toContain('Codex-Touched');
-  expect(c.stress.on).toBe(0);
-  expect(c.usage['card:Codex-Touched:action:swap']).toMatchObject({ used: 1, per: 'rest' });
-});

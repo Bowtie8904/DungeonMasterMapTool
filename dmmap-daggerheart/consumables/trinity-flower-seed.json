@@ -1,0 +1,77 @@
+{
+ "id": "trinity-flower-seed",
+ "image": "/item-icons/delapouite/plant-seed.svg",
+ "name": "Trinity Flower Seed",
+ "rarity": "Uncommon",
+ "text": "Eating this seed grants the wisdom of the Triple Goddess, giving advantage on Insight Rolls until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Wisdom of the Triple Goddess",
+       "name": "Wisdom of the Triple Goddess",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Advantage on Insight rolls until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-insight",
+          "label": "Trinity Flower Seed",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Instinct",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Until your next rest.",
+          "texts": {
+           "name": "Trinity Flower Seed",
+           "option": "Advantage on Insight rolls",
+           "applied": "Wisdom of the Triple Goddess - Trinity Flower Seed"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "insight"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "id": "minor-stamina-potion",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Minor Stamina Potion",
+ "rarity": "Common",
+ "text": "Clear 1d4 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

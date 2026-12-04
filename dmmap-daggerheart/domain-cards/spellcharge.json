@@ -1,0 +1,143 @@
+{
+ "id": "spellcharge",
+ "name": "Spellcharge",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 8,
+ "recall": 1,
+ "text": "When you take magic damage, place tokens equal to the number of Hit Points you marked on this card. You can store a number of tokens equal to your Spellcast trait.\n\nWhen you make a successful attack against a target, you can spend any number of tokens to add a **d6** for each token spent to your damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "spellcharge",
+      "label": "Spellcharge",
+      "initial": {
+       "expr": "min(0, max(0, actor.stats.spellcast))"
+      },
+      "pool": "spellcharge",
+      "max": {
+       "expr": "max(0, actor.stats.spellcast)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "option-charge",
+    "label": "Spellcharge token",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Spellcharge tokens to spend",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"spellcharge\"]"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per token",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": {
+        "expr": "(1) * results.quantity"
+       },
+       "sides": 6
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "spellcharge"
+      },
+      "amount": {
+       "expr": "(1) * results.quantity"
+      }
+     }
+    ],
+    "description": "Successful attack against a target.",
+    "texts": {
+     "option": "Spend tokens to add a d6 each to damage",
+     "applied": "{source} - Spellcharge token",
+     "name": "Spellcharge"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charge"
+    }
+   },
+   {
+    "id": "mitigation-charge",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Spellcharge",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.damage.markedHp > 0"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "spellcharge"
+        },
+        "operation": "gain",
+        "amount": {
+         "expr": "event.damage.markedHp"
+        },
+        "as": "tokens"
+       },
+       {
+        "type": "report",
+        "text": "{source}: gained {tokens} Spellcharge.",
+        "values": {
+         "tokens": {
+          "expr": "results.tokens"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "description": "Up to your Spellcast trait.",
+    "texts": {
+     "option": "Store a token per Hit Point marked from magic damage",
+     "name": "Spellcharge"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "id": "book-of-tyfar",
+ "name": "Book of Tyfar",
+ "cardType": "Grimoire",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 2,
+ "text": "***Wild Flame:*** Make a **Spellcast Roll** against up to three adversaries within Melee range. Targets you succeed against take **2d6** magic damage and must mark a Stress as flames erupt from your hand.\n\n***Magic Hand:*** You conjure a magical hand with the same size and strength as your own within Far range.\n\n***Mysterious Mist:*** Make a **Spellcast Roll (13)** to cast a temporary thick fog that gathers in a stationary area within Very Close range. The fog heavily obscures this area and everything in it.",
+ "spells": [
+  {
+   "name": "Wild Flame",
+   "text": "Make a **Spellcast Roll** against up to three adversaries within Melee range. Targets you succeed against take **2d6** magic damage and must mark a Stress as flames erupt from your hand.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-damage",
+      "label": "Successful Wild Flame: damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Wild Flame",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Successful Wild Flame: damage",
+        "count": 2,
+        "sides": 6,
+        "damage": "magic",
+        "consequence": "magic damage. Each successful target also marks a Stress.",
+        "action": "damage"
+       }
+      ],
+      "description": "Each successful target also marks a Stress.",
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Wild Flame: damage",
+       "roll": "Successful Wild Flame: damage"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Magic Hand",
+   "text": "You conjure a magical hand with the same size and strength as your own within Far range."
+  },
+  {
+   "name": "Mysterious Mist",
+   "text": "Make a **Spellcast Roll (13)** to cast a temporary thick fog that gathers in a stationary area within Very Close range. The fog heavily obscures this area and everything in it.",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "spellcastDifficulty": 13
+    }
+   }
+  }
+ ]
+}

@@ -17,6 +17,11 @@ public final class OnlineTokenConditions {
             .filter(iconId -> !BUILT_IN_ICON_IDS.contains(iconId))
             .collect(java.util.stream.Collectors.toUnmodifiableSet());
     public static final String FULL_STRESS_EFFECT_ID = "full-stress:vulnerable";
+    /**
+     * Task TX4: an effect that makes its holder Vulnerable without a token condition (a hand-added one) says so with this field; the
+     * effect's shown name is never read to decide it ({@link #markLegacyVulnerable} reads it for effects stored before only).
+     */
+    public static final String VULNERABLE_FIELD = "vulnerable";
     public static final String HIDDEN_TEXT = "Any rolls against a Hidden creature have disadvantage. After an adversary moves to where they would see you, you move into their line of sight, or you make an attack, you are no longer Hidden.";
     public static final String RESTRAINED_TEXT = "Restrained characters can’t move, but you can still take actions from their current position.";
     public static final String VULNERABLE_TEXT = "When a creature is Vulnerable, all rolls targeting them have advantage.";
@@ -117,8 +122,7 @@ public final class OnlineTokenConditions {
             }
             if (!full) return;
             for (var entry : list) {
-                if (isFullStressEffect(entry) || matchesActorEffect(entry, "vulnerable")
-                        || "Vulnerable".equalsIgnoreCase(entry.path("name").asText().trim())) return;
+                if (isFullStressEffect(entry) || matchesActorEffect(entry, "vulnerable") || entry.path(VULNERABLE_FIELD).asBoolean()) return;
             }
         } else if (!full) return;
         var list = effects instanceof com.fasterxml.jackson.databind.node.ArrayNode array
@@ -126,6 +130,17 @@ public final class OnlineTokenConditions {
         var entry = effect(sheet.objectNode(), "", new DmProject.TokenCondition("vulnerable", "vulnerable", "Vulnerable"));
         entry.put("id", FULL_STRESS_EFFECT_ID).put("appliedByFullStress", true);
         list.add(entry);
+    }
+
+    /**
+     * Task TX4, legacy read (sheets stored before it): an effect named Vulnerable that is neither a token condition nor the full-Stress
+     * one is marked {@link #VULNERABLE_FIELD}, so full Stress keeps it as the character's Vulnerable as before.
+     */
+    public static void markLegacyVulnerable(ObjectNode sheet) {
+        for (var entry : sheet.path("effects"))
+            if (entry instanceof ObjectNode effect && !effect.has(VULNERABLE_FIELD) && !effect.path("onlineCondition").isObject()
+                    && !isFullStressEffect(effect) && "Vulnerable".equalsIgnoreCase(effect.path("name").asText().trim()))
+                effect.put(VULNERABLE_FIELD, true);
     }
 
     private static boolean isFullStressEffect(com.fasterxml.jackson.databind.JsonNode effect) {

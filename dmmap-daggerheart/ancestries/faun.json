@@ -1,0 +1,57 @@
+{
+ "id": "faun",
+ "name": "Faun",
+ "text": "Fauns resemble humanoid goats with curving horns, square pupils, and cloven hooves.",
+ "features": [
+  {
+   "name": "Caprine Leap",
+   "text": "You can leap anywhere within Close range as though you were using normal movement, allowing you to vault obstacles, jump across gaps, or scale barriers with ease."
+  },
+  {
+   "name": "Kick",
+   "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick yourself off them, dealing an extra **2d6** damage and knocking back either yourself or the target to Very Close range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-kick",
+      "label": "Kick",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 2,
+         "sides": 6
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful Melee attack; resolve knockback manually.",
+      "texts": {
+       "option": "Kick for +2d6 damage and knock back",
+       "name": "Kick",
+       "applied": "Faun - Kick"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "kick"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

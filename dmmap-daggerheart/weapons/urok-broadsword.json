@@ -1,0 +1,21 @@
+{
+ "id": "urok-broadsword",
+ "image": "/item-icons/lorc/broadsword.svg",
+ "name": "Urok Broadsword",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Deadly",
+  "text": "When you deal Severe damage, the target must mark an additional HP."
+ }
+}

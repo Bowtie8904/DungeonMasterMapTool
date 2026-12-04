@@ -1,0 +1,73 @@
+{
+ "id": "phobophages-circlet",
+ "image": "/item-icons/lorc/laurel-crown.svg",
+ "name": "Phobophage’s Circlet",
+ "rarity": "Legendary",
+ "text": "When the GM spends a Fear, roll a d4. Once per scene on a result of 4, you clear a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-clear",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "action-roll",
+    "label": "GM spent Fear: roll d4",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Phobophage’s Circlet: on a 4, clear a Stress (once per scene)",
+      "count": 1,
+      "sides": 4
+     }
+    ],
+    "texts": {
+     "button": "GM spent Fear: roll d4",
+     "chatButton": "GM spent Fear: roll d4",
+     "roll": "GM spent Fear: roll d4",
+     "reportTitle": "{source} - GM spent Fear: roll d4"
+    }
+   },
+   {
+    "id": "action-clear",
+    "label": "Rolled a 4: clear a Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "action-clear"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Rolled a 4: clear a Stress",
+     "chatButton": "Rolled a 4: clear a Stress",
+     "roll": "Rolled a 4: clear a Stress",
+     "reportTitle": "{source} - Rolled a 4: clear a Stress"
+    }
+   }
+  ]
+ }
+}

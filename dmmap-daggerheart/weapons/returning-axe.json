@@ -1,0 +1,21 @@
+{
+ "id": "returning-axe",
+ "image": "/item-icons/delapouite/sharp-axe.svg",
+ "name": "Returning Axe",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Agility",
+  "range": "Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Returning",
+  "text": "When this weapon is thrown within its range, it appears in your hand immediately after the attack."
+ }
+}

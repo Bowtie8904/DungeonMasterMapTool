@@ -1,0 +1,27 @@
+{
+ "id": "reliquary-of-the-sightless-saint",
+ "image": "/item-icons/lorc/holy-grail.svg",
+ "name": "Reliquary of the Sightless Saint",
+ "rarity": "Uncommon",
+ "text": "You gain a +1 bonus to your Hope Die when you make the Risk It All death move.",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeBonus",
+      "moves": [
+       "risk"
+      ],
+      "bonus": 1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "id": "gifted-tracker",
+ "name": "Gifted Tracker",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-question",
+    "label": "Ask one question",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Ask one listed tracking question. Evasion is +1 only against creatures tracked this way.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Ask one question",
+     "chatButton": "Ask one question",
+     "roll": "Ask one question",
+     "reportTitle": "Gifted Tracker - Ask one question"
+    }
+   }
+  ]
+ },
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 0,
+ "text": "When you’re tracking a specific creature or group of creatures based on signs of their passage, you **can spend any number of Hope** and ask the GM that many questions from the following list.\n\n- What direction did they go?\n- How long ago did they pass through?\n- What were they doing in this location?\n- How many of them were here?\nWhen you encounter creatures you’ve tracked in this way, gain a +1 bonus to your Evasion against them."
+}

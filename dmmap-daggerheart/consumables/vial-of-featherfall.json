@@ -1,0 +1,65 @@
+{
+ "id": "vial-of-featherfall",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Vial of Featherfall",
+ "rarity": "Common",
+ "text": "You can drink this potion to ignore damage from falling for the next 10 minutes.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Featherfall",
+       "name": "Featherfall",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Ignore damage from falling for the next 10 minutes.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-fall",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "label": "Featherfall: falling damage",
+          "steps": [
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "For the next 10 minutes.",
+          "texts": {
+           "option": "Ignore damage from falling",
+           "name": "Featherfall"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

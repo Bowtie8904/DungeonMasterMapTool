@@ -1,0 +1,402 @@
+{
+ "id": "warlock-pact-of-the-wrathful-foundation",
+ "name": "Warlock: Pact Of The Wrathful",
+ "kind": "subclass",
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "Play the Pact of the Wrathful if you want to destroy those who act against you.",
+ "parent": "Warlock",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Patron’s Fury",
+   "text": "** Spend a Favor **to imbue your attacks with your Patron’s power until you deal Severe damage or the scene ends. When you roll damage while this effect is active, you also roll a number of Patron Dice equal to your tier and add their total to the damage dealt.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-activate",
+      "label": "Patron’s Fury",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Patron’s Fury",
+         "name": "Patron’s Fury",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Patron Dice are added to your damage rolls."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Patron’s Fury",
+       "chatButton": "Patron’s Fury",
+       "roll": "Patron’s Fury",
+       "reportTitle": "Pact Of The Wrathful - Patron’s Fury"
+      }
+     },
+     {
+      "id": "option-patrons-fury",
+      "label": "Patron’s Fury",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+         },
+         "sides": {
+          "expr": "actor.level >= 8 ? (8) : (actor.level >= 5 ? (8) : (6))"
+         }
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Patron’s Fury",
+         "name": "Patron’s Fury",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Patron Dice are added to your damage rolls."
+        }
+       }
+      ],
+      "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
+      "texts": {
+       "option": "Add Patron Dice to damage",
+       "optionNote": "then stays active for the scene",
+       "name": "Patron’s Fury",
+       "applied": "Pact Of The Wrathful - Patron’s Fury"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "patrons-fury"
+      },
+      "condition": {
+       "expr": "(!hasEffect(\"Patron’s Fury\"))"
+      }
+     },
+     {
+      "id": "option-patrons-fury-active",
+      "label": "Patron’s Fury",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+         },
+         "sides": {
+          "expr": "actor.level >= 8 ? (8) : (actor.level >= 5 ? (8) : (6))"
+         }
+        }
+       }
+      ],
+      "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
+      "texts": {
+       "option": "Add Patron Dice to damage",
+       "optionNote": "active - no cost",
+       "name": "Patron’s Fury",
+       "applied": "Pact Of The Wrathful - Patron’s Fury"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "patrons-fury"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Patron’s Fury\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Deadly Vengeance",
+   "text": "When you mark any number of Hit Points from an attack, you can **spend a Favor** to roll an equal number of Patron Dice. For each result of 4 or higher, the attacker marks a Hit Point.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Deadly Vengeance",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "resources[\"favor\"] >= 1"
+        },
+        "unavailable": "Not enough Favor"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "HP marked from the attack",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hp.max"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "No Hit Points can be marked",
+        "submit": "Deadly Vengeance"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "patronSides",
+        "value": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        }
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         }
+        },
+        "label": "Patron Dice",
+        "as": "patronRoll"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.patronRoll.dice"
+        },
+        "item": "patronDie",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.patronDie.face"
+        },
+        "as": "patronFaces"
+       },
+       {
+        "type": "report",
+        "text": "Rolled {amount}d{sides}: [{faces}].",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         },
+         "faces": {
+          "expr": "results.patronFaces"
+         }
+        }
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.patronRoll.dice"
+        },
+        "item": "patronDie",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.patronDie.face >= 4 ? 1 : 0"
+        },
+        "as": "patronHits"
+       },
+       {
+        "type": "let",
+        "as": "hits",
+        "value": {
+         "expr": "sum(results.patronHits)"
+        }
+       },
+       {
+        "type": "report",
+        "text": "For {amount} HP marked from the attack, the attacker marks {hits} HP (one per 4+).",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         },
+         "hits": {
+          "expr": "results.hits"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Deadly Vengeance",
+       "chatButton": "Deadly Vengeance",
+       "roll": "Deadly Vengeance",
+       "reportTitle": "Pact Of The Wrathful - Deadly Vengeance"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "mitigation-vengeance",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Deadly Vengeance",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "damageGate",
+        "gate": "marksHp"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "event.damage.markedHp"
+         },
+         "sides": {
+          "expr": "actor.level >= 5 ? 8 : 6"
+         }
+        },
+        "as": "vengeanceRoll"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.vengeanceRoll.dice"
+        },
+        "item": "die",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.face"
+        },
+        "as": "vengeanceFaces"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.vengeanceRoll.dice"
+        },
+        "item": "die",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.face >= 4 ? 1 : 0"
+        },
+        "as": "vengeanceHits"
+       },
+       {
+        "type": "report",
+        "text": "Deadly Vengeance: rolled {hp}d{sides} [{faces}] for {hp} HP marked; the attacker marks {hits} HP (one per 4+).",
+        "values": {
+         "hp": {
+          "expr": "event.damage.markedHp"
+         },
+         "sides": {
+          "expr": "actor.level >= 5 ? 8 : 6"
+         },
+         "faces": {
+          "expr": "results.vengeanceFaces"
+         },
+         "hits": {
+          "expr": "sum(results.vengeanceHits)"
+         }
+        }
+       }
+      ],
+      "description": "When you mark Hit Points from an attack; one die per Hit Point marked.",
+      "texts": {
+       "option": "Roll Patron Dice; each 4+ makes the attacker mark a Hit Point",
+       "name": "Deadly Vengeance"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

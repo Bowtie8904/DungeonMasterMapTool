@@ -1,0 +1,2054 @@
+[
+  {
+    "name": "Doomsday Potion: the third slot rolls a 12 after a marked slot",
+    "start": {
+      "ACTOR": {
+        "name": "Aria",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 3
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 2
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 1
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "scars": 0,
+        "effects": [],
+        "loadout": [],
+        "inventory": [
+          {
+            "name": "Doomsday Potion",
+            "note": "",
+            "type": "consumable",
+            "qty": 2,
+            "capped": true,
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-drink",
+                  "label": "Drink",
+                  "trigger": {
+                    "type": "action"
+                  },
+                  "steps": [
+                    {
+                      "type": "let",
+                      "as": "doomSlots",
+                      "value": {
+                        "expr": "actor.tracks.hope.max"
+                      }
+                    },
+                    {
+                      "type": "let",
+                      "as": "doomMarked",
+                      "value": {
+                        "expr": "actor.tracks.hope.current"
+                      }
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "results.doomSlots > 0"
+                      },
+                      "else": [
+                        {
+                          "type": "report",
+                          "text": "no Hope slots to roll"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomFirst"
+                        },
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomSecond"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "locals.doomDie.index < results.doomMarked ? max(locals.doomDie.face, coalesce(at(results.doomSecond.faces, locals.doomDie.index), 0)) : locals.doomDie.face"
+                          },
+                          "as": "doomResults"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0) >= 12 ? locals.doomDie.index : results.doomSlots"
+                          },
+                          "as": "doomStops"
+                        },
+                        {
+                          "type": "let",
+                          "as": "doomStop",
+                          "value": {
+                            "expr": "minOf(results.doomStops, results.doomSlots)"
+                          }
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [
+                            {
+                              "type": "branch",
+                              "condition": {
+                                "expr": "locals.doomDie.index <= results.doomStop"
+                              },
+                              "then": [
+                                {
+                                  "type": "report",
+                                  "text": "Hope slot {slot}{marked}: {result}: {outcome}",
+                                  "values": {
+                                    "slot": {
+                                      "expr": "locals.doomDie.index + 1"
+                                    },
+                                    "marked": {
+                                      "expr": "locals.doomDie.index < results.doomMarked ? \" (marked, 2d12 keep highest)\" : \"\""
+                                    },
+                                    "result": {
+                                      "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0)"
+                                    },
+                                    "outcome": {
+                                      "expr": "locals.doomDie.index == results.doomStop ? \"stopped rolling\" : \"crossed out (scar)\""
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "branch",
+                                  "condition": {
+                                    "expr": "locals.doomDie.index == results.doomStop"
+                                  },
+                                  "then": [
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "hp"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomHp"
+                                    },
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "stress"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomStress"
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "cleared {hp} HP and {stress} Stress",
+                                      "values": {
+                                        "hp": {
+                                          "expr": "results.doomHp"
+                                        },
+                                        "stress": {
+                                          "expr": "results.doomStress"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "applyEffect",
+                                      "effect": {
+                                        "key": "Invincible",
+                                        "name": "Invincible",
+                                        "kind": "buff",
+                                        "duration": "scene",
+                                        "stacking": "replaceKey",
+                                        "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "modifiers-0",
+                                              "trigger": {
+                                                "type": "passive"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "modify",
+                                                  "stat": "proficiency",
+                                                  "value": {
+                                                    "expr": "actor.base.proficiency"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "id": "mitigation-invincible",
+                                              "trigger": {
+                                                "type": "event",
+                                                "event": "damage.before",
+                                                "activation": "automatic"
+                                              },
+                                              "label": "Invincible",
+                                              "steps": [
+                                                {
+                                                  "type": "adjustDamage",
+                                                  "operation": "negate"
+                                                }
+                                              ],
+                                              "description": "Until the end of the scene; then make a death move.",
+                                              "texts": {
+                                                "option": "Immune to all damage",
+                                                "name": "Invincible"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "gained Invincible"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "branch",
+                          "condition": {
+                            "expr": "results.doomStop > 0"
+                          },
+                          "then": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "scars"
+                              },
+                              "operation": "mark",
+                              "amount": {
+                                "expr": "results.doomStop"
+                              }
+                            },
+                            {
+                              "type": "report",
+                              "text": "gained {count} scar{plural}",
+                              "values": {
+                                "count": {
+                                  "expr": "results.doomStop"
+                                },
+                                "plural": {
+                                  "expr": "results.doomStop == 1 ? \"\" : \"s\""
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "consumeItem",
+                      "amount": 1
+                    }
+                  ],
+                  "texts": {
+                    "button": "Drink",
+                    "chatButton": "Drink",
+                    "roll": "Drink",
+                    "reportTitle": "{source} - Drink"
+                  },
+                  "presentation": {
+                    "explicitReport": true
+                  }
+                }
+              ]
+            },
+            "instanceId": "item-5"
+          }
+        ]
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "item-5",
+        "name": "Doomsday Potion"
+      },
+      "rule": "action-drink",
+      "sources": {
+        "item-5": {
+          "expected": null,
+          "kind": "item",
+          "name": "Doomsday Potion"
+        }
+      },
+      "operations": [
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 49,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 3,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 7,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 12,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 9,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 9,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 9,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 10,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 5,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 1 (marked, 2d12 keep highest): 5: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 2: 7: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 3: 12: stopped rolling"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 3,
+          "amount": 3,
+          "before": 3,
+          "after": 0
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 2,
+          "amount": 2,
+          "before": 2,
+          "after": 0
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "cleared 3 HP and 2 Stress"
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "doomsday-effect",
+          "source": "item-5",
+          "effect": {
+            "key": "Invincible",
+            "name": "Invincible",
+            "kind": "buff",
+            "duration": "scene",
+            "stacking": "replaceKey",
+            "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "modifiers-0",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "actor.base.proficiency"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "mitigation-invincible",
+                  "trigger": {
+                    "type": "event",
+                    "event": "damage.before",
+                    "activation": "automatic"
+                  },
+                  "label": "Invincible",
+                  "steps": [
+                    {
+                      "type": "adjustDamage",
+                      "operation": "negate"
+                    }
+                  ],
+                  "description": "Until the end of the scene; then make a death move.",
+                  "texts": {
+                    "option": "Immune to all damage",
+                    "name": "Invincible"
+                  }
+                }
+              ]
+            }
+          },
+          "params": {}
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "gained Invincible"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "scars"
+            }
+          },
+          "operation": "mark",
+          "requested": 2,
+          "amount": 2,
+          "before": 0,
+          "after": 2
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "gained 2 scars"
+        },
+        {
+          "type": "consumeItem",
+          "source": "item-5",
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 0,
+        "stress": 0,
+        "scars": 2,
+        "hope": 1,
+        "hopeSlots": 4,
+        "effects": [
+          "Invincible"
+        ],
+        "qty": 1
+      }
+    }
+  },
+  {
+    "name": "Doomsday Potion: no slot rolls a 12",
+    "start": {
+      "ACTOR": {
+        "name": "Aria",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 2
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 0
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "scars": 0,
+        "effects": [],
+        "loadout": [],
+        "inventory": [
+          {
+            "name": "Doomsday Potion",
+            "note": "",
+            "type": "consumable",
+            "qty": 2,
+            "capped": true,
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-drink",
+                  "label": "Drink",
+                  "trigger": {
+                    "type": "action"
+                  },
+                  "steps": [
+                    {
+                      "type": "let",
+                      "as": "doomSlots",
+                      "value": {
+                        "expr": "actor.tracks.hope.max"
+                      }
+                    },
+                    {
+                      "type": "let",
+                      "as": "doomMarked",
+                      "value": {
+                        "expr": "actor.tracks.hope.current"
+                      }
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "results.doomSlots > 0"
+                      },
+                      "else": [
+                        {
+                          "type": "report",
+                          "text": "no Hope slots to roll"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomFirst"
+                        },
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomSecond"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "locals.doomDie.index < results.doomMarked ? max(locals.doomDie.face, coalesce(at(results.doomSecond.faces, locals.doomDie.index), 0)) : locals.doomDie.face"
+                          },
+                          "as": "doomResults"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0) >= 12 ? locals.doomDie.index : results.doomSlots"
+                          },
+                          "as": "doomStops"
+                        },
+                        {
+                          "type": "let",
+                          "as": "doomStop",
+                          "value": {
+                            "expr": "minOf(results.doomStops, results.doomSlots)"
+                          }
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [
+                            {
+                              "type": "branch",
+                              "condition": {
+                                "expr": "locals.doomDie.index <= results.doomStop"
+                              },
+                              "then": [
+                                {
+                                  "type": "report",
+                                  "text": "Hope slot {slot}{marked}: {result}: {outcome}",
+                                  "values": {
+                                    "slot": {
+                                      "expr": "locals.doomDie.index + 1"
+                                    },
+                                    "marked": {
+                                      "expr": "locals.doomDie.index < results.doomMarked ? \" (marked, 2d12 keep highest)\" : \"\""
+                                    },
+                                    "result": {
+                                      "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0)"
+                                    },
+                                    "outcome": {
+                                      "expr": "locals.doomDie.index == results.doomStop ? \"stopped rolling\" : \"crossed out (scar)\""
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "branch",
+                                  "condition": {
+                                    "expr": "locals.doomDie.index == results.doomStop"
+                                  },
+                                  "then": [
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "hp"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomHp"
+                                    },
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "stress"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomStress"
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "cleared {hp} HP and {stress} Stress",
+                                      "values": {
+                                        "hp": {
+                                          "expr": "results.doomHp"
+                                        },
+                                        "stress": {
+                                          "expr": "results.doomStress"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "applyEffect",
+                                      "effect": {
+                                        "key": "Invincible",
+                                        "name": "Invincible",
+                                        "kind": "buff",
+                                        "duration": "scene",
+                                        "stacking": "replaceKey",
+                                        "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "modifiers-0",
+                                              "trigger": {
+                                                "type": "passive"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "modify",
+                                                  "stat": "proficiency",
+                                                  "value": {
+                                                    "expr": "actor.base.proficiency"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "id": "mitigation-invincible",
+                                              "trigger": {
+                                                "type": "event",
+                                                "event": "damage.before",
+                                                "activation": "automatic"
+                                              },
+                                              "label": "Invincible",
+                                              "steps": [
+                                                {
+                                                  "type": "adjustDamage",
+                                                  "operation": "negate"
+                                                }
+                                              ],
+                                              "description": "Until the end of the scene; then make a death move.",
+                                              "texts": {
+                                                "option": "Immune to all damage",
+                                                "name": "Invincible"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "gained Invincible"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "branch",
+                          "condition": {
+                            "expr": "results.doomStop > 0"
+                          },
+                          "then": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "scars"
+                              },
+                              "operation": "mark",
+                              "amount": {
+                                "expr": "results.doomStop"
+                              }
+                            },
+                            {
+                              "type": "report",
+                              "text": "gained {count} scar{plural}",
+                              "values": {
+                                "count": {
+                                  "expr": "results.doomStop"
+                                },
+                                "plural": {
+                                  "expr": "results.doomStop == 1 ? \"\" : \"s\""
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "consumeItem",
+                      "amount": 1
+                    }
+                  ],
+                  "texts": {
+                    "button": "Drink",
+                    "chatButton": "Drink",
+                    "roll": "Drink",
+                    "reportTitle": "{source} - Drink"
+                  },
+                  "presentation": {
+                    "explicitReport": true
+                  }
+                }
+              ]
+            },
+            "instanceId": "item-5"
+          }
+        ]
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "item-5",
+        "name": "Doomsday Potion"
+      },
+      "rule": "action-drink",
+      "sources": {
+        "item-5": {
+          "expected": null,
+          "kind": "item",
+          "name": "Doomsday Potion"
+        }
+      },
+      "operations": [
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 21,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 2,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 3,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 4,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 5,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 6,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 6,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 1: 1: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 2: 2: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 3: 3: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 4: 4: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 5: 5: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 6: 6: crossed out (scar)"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "scars"
+            }
+          },
+          "operation": "mark",
+          "requested": 6,
+          "amount": 6,
+          "before": 0,
+          "after": 6
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "gained 6 scars"
+        },
+        {
+          "type": "consumeItem",
+          "source": "item-5",
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 2,
+        "stress": 0,
+        "scars": 6,
+        "hope": 0,
+        "hopeSlots": 0,
+        "effects": [],
+        "qty": 1
+      }
+    }
+  },
+  {
+    "name": "Doomsday Potion: the healing floor keeps permanently marked HP",
+    "start": {
+      "ACTOR": {
+        "name": "Aria",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 5
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 0
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 2,
+        "scars": 0,
+        "effects": [],
+        "loadout": [],
+        "inventory": [
+          {
+            "name": "Doomsday Potion",
+            "note": "",
+            "type": "consumable",
+            "qty": 2,
+            "capped": true,
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-drink",
+                  "label": "Drink",
+                  "trigger": {
+                    "type": "action"
+                  },
+                  "steps": [
+                    {
+                      "type": "let",
+                      "as": "doomSlots",
+                      "value": {
+                        "expr": "actor.tracks.hope.max"
+                      }
+                    },
+                    {
+                      "type": "let",
+                      "as": "doomMarked",
+                      "value": {
+                        "expr": "actor.tracks.hope.current"
+                      }
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "results.doomSlots > 0"
+                      },
+                      "else": [
+                        {
+                          "type": "report",
+                          "text": "no Hope slots to roll"
+                        }
+                      ],
+                      "then": [
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomFirst"
+                        },
+                        {
+                          "type": "roll",
+                          "dice": {
+                            "count": {
+                              "expr": "results.doomSlots"
+                            },
+                            "sides": 12
+                          },
+                          "as": "doomSecond"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "locals.doomDie.index < results.doomMarked ? max(locals.doomDie.face, coalesce(at(results.doomSecond.faces, locals.doomDie.index), 0)) : locals.doomDie.face"
+                          },
+                          "as": "doomResults"
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [],
+                          "collect": {
+                            "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0) >= 12 ? locals.doomDie.index : results.doomSlots"
+                          },
+                          "as": "doomStops"
+                        },
+                        {
+                          "type": "let",
+                          "as": "doomStop",
+                          "value": {
+                            "expr": "minOf(results.doomStops, results.doomSlots)"
+                          }
+                        },
+                        {
+                          "type": "forEach",
+                          "collection": {
+                            "expr": "results.doomFirst.dice"
+                          },
+                          "item": "doomDie",
+                          "maxIterations": 100,
+                          "steps": [
+                            {
+                              "type": "branch",
+                              "condition": {
+                                "expr": "locals.doomDie.index <= results.doomStop"
+                              },
+                              "then": [
+                                {
+                                  "type": "report",
+                                  "text": "Hope slot {slot}{marked}: {result}: {outcome}",
+                                  "values": {
+                                    "slot": {
+                                      "expr": "locals.doomDie.index + 1"
+                                    },
+                                    "marked": {
+                                      "expr": "locals.doomDie.index < results.doomMarked ? \" (marked, 2d12 keep highest)\" : \"\""
+                                    },
+                                    "result": {
+                                      "expr": "coalesce(at(results.doomResults, locals.doomDie.index), 0)"
+                                    },
+                                    "outcome": {
+                                      "expr": "locals.doomDie.index == results.doomStop ? \"stopped rolling\" : \"crossed out (scar)\""
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "branch",
+                                  "condition": {
+                                    "expr": "locals.doomDie.index == results.doomStop"
+                                  },
+                                  "then": [
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "hp"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomHp"
+                                    },
+                                    {
+                                      "type": "change",
+                                      "resource": {
+                                        "track": "stress"
+                                      },
+                                      "operation": "clear",
+                                      "amount": "all",
+                                      "as": "doomStress"
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "cleared {hp} HP and {stress} Stress",
+                                      "values": {
+                                        "hp": {
+                                          "expr": "results.doomHp"
+                                        },
+                                        "stress": {
+                                          "expr": "results.doomStress"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "applyEffect",
+                                      "effect": {
+                                        "key": "Invincible",
+                                        "name": "Invincible",
+                                        "kind": "buff",
+                                        "duration": "scene",
+                                        "stacking": "replaceKey",
+                                        "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+                                        "automation": {
+                                          "rules": [
+                                            {
+                                              "id": "modifiers-0",
+                                              "trigger": {
+                                                "type": "passive"
+                                              },
+                                              "steps": [
+                                                {
+                                                  "type": "modify",
+                                                  "stat": "proficiency",
+                                                  "value": {
+                                                    "expr": "actor.base.proficiency"
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "id": "mitigation-invincible",
+                                              "trigger": {
+                                                "type": "event",
+                                                "event": "damage.before",
+                                                "activation": "automatic"
+                                              },
+                                              "label": "Invincible",
+                                              "steps": [
+                                                {
+                                                  "type": "adjustDamage",
+                                                  "operation": "negate"
+                                                }
+                                              ],
+                                              "description": "Until the end of the scene; then make a death move.",
+                                              "texts": {
+                                                "option": "Immune to all damage",
+                                                "name": "Invincible"
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "type": "report",
+                                      "text": "gained Invincible"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "branch",
+                          "condition": {
+                            "expr": "results.doomStop > 0"
+                          },
+                          "then": [
+                            {
+                              "type": "change",
+                              "resource": {
+                                "track": "scars"
+                              },
+                              "operation": "mark",
+                              "amount": {
+                                "expr": "results.doomStop"
+                              }
+                            },
+                            {
+                              "type": "report",
+                              "text": "gained {count} scar{plural}",
+                              "values": {
+                                "count": {
+                                  "expr": "results.doomStop"
+                                },
+                                "plural": {
+                                  "expr": "results.doomStop == 1 ? \"\" : \"s\""
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "consumeItem",
+                      "amount": 1
+                    }
+                  ],
+                  "texts": {
+                    "button": "Drink",
+                    "chatButton": "Drink",
+                    "roll": "Drink",
+                    "reportTitle": "{source} - Drink"
+                  },
+                  "presentation": {
+                    "explicitReport": true
+                  }
+                }
+              ]
+            },
+            "instanceId": "item-5"
+          }
+        ]
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "item-5",
+        "name": "Doomsday Potion"
+      },
+      "rule": "action-drink",
+      "sources": {
+        "item-5": {
+          "expected": null,
+          "kind": "item",
+          "name": "Doomsday Potion"
+        }
+      },
+      "operations": [
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 27,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 11,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 12,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "roll",
+          "roll": {
+            "roll": {
+              "kind": "plain",
+              "tags": [],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 6,
+              "hasDuality": false,
+              "hope": 0,
+              "fear": 0,
+              "critical": false,
+              "outcome": "",
+              "successKnown": false,
+              "success": false,
+              "difficulty": 0,
+              "dice": [
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                },
+                {
+                  "face": 1,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Doomsday Potion",
+                  "pool": "dice"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 1: 11: crossed out (scar)"
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "Hope slot 2: 12: stopped rolling"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 5,
+          "amount": 3,
+          "before": 5,
+          "after": 2
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "operation": "clear",
+          "requested": 0,
+          "amount": 0,
+          "before": 0,
+          "after": 0
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "cleared 3 HP and 0 Stress"
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ACTOR",
+          "id": "doomsday-effect",
+          "source": "item-5",
+          "effect": {
+            "key": "Invincible",
+            "name": "Invincible",
+            "kind": "buff",
+            "duration": "scene",
+            "stacking": "replaceKey",
+            "text": "Immune to all damage and your Proficiency is doubled until the end of the scene. At the end of the scene, make a death move.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "modifiers-0",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "modify",
+                      "stat": "proficiency",
+                      "value": {
+                        "expr": "actor.base.proficiency"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "mitigation-invincible",
+                  "trigger": {
+                    "type": "event",
+                    "event": "damage.before",
+                    "activation": "automatic"
+                  },
+                  "label": "Invincible",
+                  "steps": [
+                    {
+                      "type": "adjustDamage",
+                      "operation": "negate"
+                    }
+                  ],
+                  "description": "Until the end of the scene; then make a death move.",
+                  "texts": {
+                    "option": "Immune to all damage",
+                    "name": "Invincible"
+                  }
+                }
+              ]
+            }
+          },
+          "params": {}
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "gained Invincible"
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "scars"
+            }
+          },
+          "operation": "mark",
+          "requested": 1,
+          "amount": 1,
+          "before": 0,
+          "after": 1
+        },
+        {
+          "type": "report",
+          "source": "item-5",
+          "text": "gained 1 scar"
+        },
+        {
+          "type": "consumeItem",
+          "source": "item-5",
+          "amount": 1,
+          "before": 2,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hp": 2,
+        "stress": 0,
+        "scars": 1,
+        "hope": 0,
+        "hopeSlots": 5,
+        "effects": [
+          "Invincible"
+        ],
+        "qty": 1
+      }
+    }
+  },
+  {
+    "name": "Life Ward on an offline ally moves the caster's ward",
+    "start": {
+      "ACTOR": {
+        "name": "Caster",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 6
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "scars": 0,
+        "effects": [],
+        "loadout": [
+          {
+            "level": 4,
+            "domain": "Splendor",
+            "type": "Spell",
+            "name": "Life Ward",
+            "text": "**Spend 3 Hope** and choose an ally within Close range. They are marked with a glowing sigil of protection. When this ally would make a death move, they clear a Hit Point instead.\n\nThis effect ends when it saves the target from a death move, you cast Life Ward on another target, or you take a long rest.",
+            "recall": 1,
+            "spellcast": "Instinct",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Life Ward",
+                  "trigger": {
+                    "type": "action"
+                  },
+                  "steps": [
+                    {
+                      "type": "spend",
+                      "resource": {
+                        "track": "hope"
+                      },
+                      "amount": 3
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Choose an ally",
+                      "from": "allActors",
+                      "includeSelf": false,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
+                      "steps": [
+                        {
+                          "type": "applyEffect",
+                          "effect": {
+                            "key": "Life Ward",
+                            "name": "Life Ward",
+                            "kind": "buff",
+                            "duration": "manual",
+                            "stacking": "replaceSourceEverywhere",
+                            "text": "Clear 1 HP instead of making a death move. Ends when used, when the caster recasts Life Ward, or on the caster's long rest (not the target's).",
+                            "automation": {
+                              "rules": [
+                                {
+                                  "id": "life-ward",
+                                  "trigger": {
+                                    "type": "passive"
+                                  },
+                                  "steps": [
+                                    {
+                                      "type": "deathMove",
+                                      "kind": "lifeWard",
+                                      "texts": {
+                                        "consumed": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP instead of a death move.",
+                                        "consumedNone": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP; all HP remain permanently marked.",
+                                        "restEnded": "{actor}: long rest ended all Life Wards cast by this character."
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "target": {
+                            "expr": "locals.target"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "texts": {
+                    "button": "Life Ward",
+                    "chatButton": "Life Ward",
+                    "roll": "Life Ward",
+                    "reportTitle": "Life Ward"
+                  }
+                }
+              ],
+              "notes": [
+                "Choose an ally within Close range; map coordinates do not establish range automatically."
+              ]
+            },
+            "instanceId": "card-1"
+          }
+        ],
+        "inventory": []
+      },
+      "ALLY": {
+        "name": "Ally",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "scars": 0,
+        "effects": [],
+        "loadout": [],
+        "inventory": []
+      },
+      "FRIEND": {
+        "name": "Friend",
+        "level": 3,
+        "hp": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "stress": {
+          "slots": 6,
+          "total": 12,
+          "on": 0
+        },
+        "hope": {
+          "slots": 6,
+          "total": 6,
+          "on": 2
+        },
+        "armorTrack": {
+          "slots": 3,
+          "total": 12,
+          "on": 0
+        },
+        "permanentHp": 0,
+        "scars": 0,
+        "effects": [
+          {
+            "id": "old-ward",
+            "name": "Life Ward",
+            "key": "Life Ward",
+            "kind": "buff",
+            "until": "manual",
+            "stacking": "replaceSourceEverywhere",
+            "source": "Life Ward",
+            "sourceKey": "card-1",
+            "sourceActorId": "ACTOR",
+            "params": {},
+            "automation": {
+              "rules": [
+                {
+                  "id": "life-ward",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "deathMove",
+                      "kind": "lifeWard"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "loadout": [],
+        "inventory": []
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Life Ward"
+      },
+      "rule": "action-use",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Life Ward"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "amount": 3,
+          "before": 6,
+          "after": 3
+        },
+        {
+          "type": "applyEffect",
+          "holder": "ALLY",
+          "id": "ward-1",
+          "source": "card-1",
+          "effect": {
+            "key": "Life Ward",
+            "name": "Life Ward",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceSourceEverywhere",
+            "text": "Clear 1 HP instead of making a death move. Ends when used, when the caster recasts Life Ward, or on the caster's long rest (not the target's).",
+            "automation": {
+              "rules": [
+                {
+                  "id": "life-ward",
+                  "trigger": {
+                    "type": "passive"
+                  },
+                  "steps": [
+                    {
+                      "type": "deathMove",
+                      "kind": "lifeWard",
+                      "texts": {
+                        "consumed": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP instead of a death move.",
+                        "consumedNone": "{actor}: Life Ward from {caster} consumed; cleared {amount} HP; all HP remain permanently marked.",
+                        "restEnded": "{actor}: long rest ended all Life Wards cast by this character."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "params": {}
+        }
+      ]
+    },
+    "expected": {
+      "ACTOR": {
+        "hope": 3
+      },
+      "ALLY": {
+        "effects": [
+          "Life Ward"
+        ]
+      },
+      "FRIEND": {
+        "effects": []
+      }
+    }
+  }
+]

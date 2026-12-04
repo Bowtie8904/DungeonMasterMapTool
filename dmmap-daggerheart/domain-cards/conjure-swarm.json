@@ -1,0 +1,176 @@
+{
+ "id": "conjure-swarm",
+ "name": "Conjure Swarm",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 2,
+ "recall": 1,
+ "text": "***Tekaira Armored Beetles: *Mark a Stress** to conjure armored beetles that encircle you. When you next take damage, reduce the severity by one threshold. You can **spend a Hope** to keep the beetles conjured after taking damage.\n\n***Fire Flies:*** Make a **Spellcast Roll** against all adversaries within Close range. **Spend a Hope** to deal **2d8+3** magic damage to targets you succeeded against.",
+ "automation": {
+  "rules": []
+ },
+ "spells": [
+  {
+   "name": "Tekaira Armored Beetles",
+   "text": "**Mark a Stress** to conjure armored beetles that encircle you. When you next take damage, reduce the severity by one threshold. You can **spend a Hope** to keep the beetles conjured after taking damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-beetles",
+      "label": "Conjure Tekaira Armored Beetles",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Tekaira Armored Beetles",
+         "name": "Tekaira Armored Beetles",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Reduce the next damage severity by one; spend a Hope to retain the beetles.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0"
+           },
+           "unlessOption": "keep"
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-reduce",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "automatic"
+            },
+            "label": "Tekaira Armored Beetles",
+            "steps": [
+             {
+              "type": "adjustDamage",
+              "operation": "severity",
+              "amount": 1
+             }
+            ],
+            "texts": {
+             "option": "Reduce the next damage severity by one",
+             "name": "Tekaira Armored Beetles"
+            }
+           },
+           {
+            "id": "mitigation-keep",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Keep the beetles",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "hasEffect(\"Tekaira Armored Beetles\")"
+              },
+              "unavailable": "Required effect is no longer active"
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "preserveOnDamage"
+             }
+            ],
+            "texts": {
+             "name": "Tekaira Armored Beetles",
+             "option": "Keep the beetles for later"
+            },
+            "condition": {
+             "expr": "hasEffect(\"Tekaira Armored Beetles\")"
+            },
+            "presentation": {
+             "optionId": "keep"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Conjure beetles",
+       "chatButton": "Conjure Tekaira Armored Beetles",
+       "roll": "Conjure Tekaira Armored Beetles",
+       "reportTitle": "{source} - Conjure Tekaira Armored Beetles"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Fire Flies",
+   "text": "Make a **Spellcast Roll** against all adversaries within Close range. **Spend a Hope** to deal **2d8+3** magic damage to targets you succeeded against.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-damage",
+      "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Fire Flies",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+        "count": 2,
+        "sides": 8,
+        "bonus": 3,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "damage"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+       "roll": "Fire Flies: spend a Hope, roll 2d8+3 damage"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

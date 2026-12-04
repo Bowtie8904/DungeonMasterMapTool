@@ -1,0 +1,15 @@
+{
+ "id": "rosewild-armor",
+ "image": "/item-icons/lorc/rosa-shield.svg",
+ "name": "Rosewild Armor",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 23
+ },
+ "feature": {
+  "name": "Hopeful",
+  "text": "When you would spend a Hope, you can mark an Armor Slot instead."
+ }
+}

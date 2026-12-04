@@ -1,0 +1,110 @@
+{
+ "id": "wardstone-charm",
+ "image": "/item-icons/delapouite/tribal-pendant.svg",
+ "name": "Wardstone Charm",
+ "rarity": "Uncommon",
+ "text": "While wearing this pendant, you can automatically succeed on one Reaction Roll against a fear-based effect, or crush it pre-emptively to create a region of calm, giving creatures within Close range advantage on such Reaction Rolls for the scene. In either case the charm disintegrates to dust after use.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-succeed",
+    "label": "Automatically succeed vs a fear effect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Automatically succeeded on a Reaction Roll against a fear-based effect; the charm disintegrates.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Automatically succeed vs a fear effect",
+     "chatButton": "Automatically succeed vs a fear effect",
+     "roll": "Automatically succeed vs a fear effect",
+     "reportTitle": "{source} - Automatically succeed vs a fear effect"
+    }
+   },
+   {
+    "id": "action-crush",
+    "label": "Crush: region of calm",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Region of Calm",
+       "name": "Region of Calm",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Creatures within Close range have advantage on Reaction Rolls against fear-based effects for the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-calm",
+          "label": "Region of Calm",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Only against fear-based effects within the region.",
+          "texts": {
+           "option": "Advantage on Reaction Rolls against fear-based effects",
+           "applied": "{source} - Region of Calm",
+           "name": "Region of Calm"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "calm"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Crush: region of calm",
+     "chatButton": "Crush: region of calm",
+     "roll": "Crush: region of calm",
+     "reportTitle": "{source} - Crush: region of calm"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "id": "life-wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Life Wand",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 4,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Life-Linked",
+  "text": "+2 to Spellcast Rolls against undead creatures; succeed on a Spellcast Roll to temporarily Stun an undead. While Stunned, they can’t use reactions and can’t take any other actions."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-undead",
+    "label": "Life-Linked: against undead",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "description": "Spellcast Roll against an undead creature.",
+    "texts": {
+     "name": "Life-Linked",
+     "option": "+2 to Spellcast Rolls against undead",
+     "applied": "{source} - Life-Linked: against undead"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "undead"
+    }
+   }
+  ]
+ }
+}

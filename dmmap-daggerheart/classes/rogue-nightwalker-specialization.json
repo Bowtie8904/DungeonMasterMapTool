@@ -1,0 +1,88 @@
+{
+ "id": "rogue-nightwalker-specialization",
+ "name": "Rogue: Nightwalker",
+ "kind": "subclass",
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "Play the Nightwalker if you want to manipulate shadows to maneuver through the environment.",
+ "parent": "Rogue",
+ "stage": "specialization",
+ "spellcastTrait": "Finesse",
+ "features": [
+  {
+   "name": "Dark Cloud",
+   "text": "Make a **Spellcast Roll(15)**. On a success, create a temporary dark cloud that covers any area within Close range. Anyone in this cloud can’t see outside of it, and anyone outside of it can’t see in. You’re considered *Cloaked* from any adversary for whom the cloud blocks line of sight.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-cast",
+      "label": "Dark Cloud",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "cast",
+        "trait": "spellcast",
+        "difficulty": 15,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Dark Cloud",
+       "chatButton": "Dark Cloud",
+       "roll": "Dark Cloud",
+       "reportTitle": "Nightwalker - Dark Cloud"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  },
+  {
+   "name": "Adrenaline",
+   "text": "While you’re *Vulnerable*, add your level to your damage rolls.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-adrenaline",
+      "label": "Adrenaline",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "actor.level"
+        }
+       }
+      ],
+      "description": "Only while Vulnerable.",
+      "texts": {
+       "option": "Add your level to damage rolls",
+       "name": "Adrenaline",
+       "applied": "Nightwalker - Adrenaline"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "adrenaline"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

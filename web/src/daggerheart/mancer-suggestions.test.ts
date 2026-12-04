@@ -1,9 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { COMMON_BACKGROUND_FIELDS, emptyCharacter } from './data';
 import { openLevelUp, openMancer } from './mancer';
 import { buildCharacter, emptyChoices, guideFor, loadRulesData, shortSubclass, startingCards, subclassesOf, suggestedTraits, type RulesData } from './rules';
+import { liveCatalog } from '../catalog-fixtures';
 
 vi.mock('./rules', async importOriginal => ({
   ...await importOriginal<typeof import('./rules')>(),
@@ -37,7 +36,7 @@ class Element {
   click() { this.listeners.click?.({ preventDefault() {} }); }
 }
 
-const load = (name: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', `${name}.json`), 'utf8')).entries;
+const load = (name: string) => liveCatalog(name).entries;
 const data: RulesData = {
   classes: load('classes'), ancestries: load('ancestries'), communities: load('communities'), weapons: load('weapons'),
   armor: load('armor'), consumables: load('consumables'), cards: load('domain-cards'), transformations: load('transformations'),

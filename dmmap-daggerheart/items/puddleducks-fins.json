@@ -1,0 +1,48 @@
+{
+ "id": "puddleducks-fins",
+ "image": "/item-icons/delapouite/swimfins.svg",
+ "name": "Puddleduck’s Fins",
+ "rarity": "Common",
+ "text": "While wearing these fins on your feet, you must mark a Stress to move further than Very Close range on land, but you can move at normal speed when swimming. A druid wearing these fins can Beastform into an Aquatic Scout without marking a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "beastform-free",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "formWaiver",
+      "group": "beastform",
+      "forms": [
+       "Aquatic Scout"
+      ]
+     }
+    ]
+   },
+   {
+    "id": "action-land",
+    "label": "Move beyond Very Close on land",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Move beyond Very Close on land",
+     "chatButton": "Move beyond Very Close on land",
+     "roll": "Move beyond Very Close on land",
+     "reportTitle": "{source} - Move beyond Very Close on land"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,90 @@
+{
+ "id": "irontree-breastplate-armor",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Irontree Breastplate Armor",
+ "tier": 2,
+ "armor": {
+  "score": 4,
+  "major": 9,
+  "severe": 20
+ },
+ "feature": {
+  "name": "Reinforced",
+  "text": "When you mark your last Armor Slot, increase your damage thresholds by +2 until you clear at least 1 Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "armor-full-held-enter",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Reinforced\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Reinforced",
+       "name": "Reinforced",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "stack",
+       "text": "+2 damage thresholds until you clear at least 1 Armor Slot.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "condition": {
+           "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": 2
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "label": "Irontree Breastplate Armor",
+    "texts": {
+     "reportTitle": "Irontree Breastplate Armor"
+    }
+   },
+   {
+    "id": "armor-full-held-exit",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "equipped(\"armor\", source.id) && actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Reinforced",
+      "fromSource": true
+     }
+    ],
+    "label": "Irontree Breastplate Armor",
+    "texts": {
+     "reportTitle": "Irontree Breastplate Armor"
+    }
+   }
+  ]
+ }
+}

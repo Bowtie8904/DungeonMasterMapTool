@@ -1,0 +1,334 @@
+{
+ "id": "druid-warden-of-the-elements-foundation",
+ "name": "Druid: Warden of the Elements",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Arcana"
+ ],
+ "text": "Play the Warden of the Elements if you want to embody the natural elements of the wild.",
+ "parent": "Druid",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Elemental Incarnation",
+   "text": "**Mark a Stress** to *Channel* one of the following elements until you take Severe damage or until your next rest:",
+   "type": "subclass",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Elemental Incarnation: Fire",
+      "Elemental Incarnation: Earth",
+      "Elemental Incarnation: Water",
+      "Elemental Incarnation: Air"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Elemental Incarnation: Fire",
+   "text": "Mark a Stress to Channel Fire until Severe damage or your next rest. When an adversary within Melee range damages you, they take 1d10 magic damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel Fire",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Channeling: Fire",
+         "name": "Channeling: Fire",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "text": "An adversary within Melee range that damages you takes 1d10 magic damage.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "tags": [
+          "channel",
+          "channel:Fire"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel Fire",
+       "chatButton": "Channel Fire",
+       "roll": "Channel Fire",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Fire - Channel Fire"
+      }
+     },
+     {
+      "id": "action-retaliate",
+      "label": "Fire retaliation",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Channeling: Fire\")"
+        },
+        "unavailable": "Required effect is not active"
+       },
+       {
+        "type": "requestChatRoll",
+        "label": "Elemental Incarnation: Fire - magic damage",
+        "count": 1,
+        "sides": 10
+       }
+      ],
+      "texts": {
+       "button": "Fire retaliation",
+       "chatButton": "Fire retaliation",
+       "roll": "Fire retaliation",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Fire - Fire retaliation"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Incarnation: Earth",
+   "text": "Mark a Stress to Channel Earth until Severe damage or your next rest. Add your Proficiency to damage thresholds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel Earth",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Channeling: Earth",
+         "name": "Channeling: Earth",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": {
+               "expr": "actor.base.proficiency"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "tags": [
+          "channel",
+          "channel:Earth"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel Earth",
+       "chatButton": "Channel Earth",
+       "roll": "Channel Earth",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Earth - Channel Earth"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Incarnation: Water",
+   "text": "Mark a Stress to Channel Water until Severe damage or your next rest. When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel Water",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Channeling: Water",
+         "name": "Channeling: Water",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "tags": [
+          "channel",
+          "channel:Water"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel Water",
+       "chatButton": "Channel Water",
+       "roll": "Channel Water",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Water - Channel Water"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Elemental Incarnation: Air",
+   "text": "Mark a Stress to Channel Air until Severe damage or your next rest. You can hover and gain advantage on Agility rolls.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel Air",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Channeling: Air",
+         "name": "Channeling: Air",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "text": "You can hover.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "option-hover",
+            "label": "Hover: Agility advantage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "trait:Agility",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             }
+            ],
+            "texts": {
+             "name": "Channeling: Air",
+             "option": "Advantage on Agility while hovering",
+             "applied": "Channeling: Air - Hover: Agility advantage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "hover"
+            }
+           }
+          ]
+         },
+         "tags": [
+          "channel",
+          "channel:Air"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel Air",
+       "chatButton": "Channel Air",
+       "roll": "Channel Air",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Air - Channel Air"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,132 @@
+{
+ "id": "centaur",
+ "name": "Centaur",
+ "text": "Centaurs have the upper body of a humanoid, and the lower body of a large horse.",
+ "features": [
+  {
+   "name": "Charge",
+   "text": "When you succeed on an Agility Roll to move from Far or Very Far range into Melee range with one or more targets, you can **mark a Stress** to deal 1d12 physical damage to all targets within Melee range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Charge damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestDamage",
+        "dice": {
+         "count": 1,
+         "sides": 12
+        },
+        "fixed": true,
+        "damageType": "physical"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Damage",
+       "chatButton": "Charge damage",
+       "roll": "Charge damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     },
+     {
+      "id": "trigger-charge",
+      "label": "Charge: roll damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "trait:Agility",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Charge: roll damage",
+        "count": 1,
+        "sides": 12,
+        "damage": "physical",
+        "consequence": "physical damage. Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+        "action": "charge"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
+      "texts": {
+       "chatButton": "Charge: roll damage",
+       "roll": "Charge: roll damage"
+      },
+      "presentation": {
+       "noReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Kick",
+   "text": "When you succeed on an attack against a target within Melee range, you can **mark a Stress** to kick using your hooves, dealing an extra 2d6 damage and knocking back either yourself or the target to Very Close range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-kick",
+      "label": "Kick",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 2,
+         "sides": 6
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Successful Melee attack; resolve knockback manually.",
+      "texts": {
+       "option": "Kick for +2d6 damage and knock back",
+       "name": "Kick",
+       "applied": "Centaur - Kick"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "kick"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

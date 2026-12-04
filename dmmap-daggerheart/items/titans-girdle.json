@@ -1,0 +1,62 @@
+{
+ "id": "titans-girdle",
+ "image": "/item-icons/lucasms/belt.svg",
+ "name": "Titan’s Girdle",
+ "rarity": "Uncommon",
+ "text": "Once per scene, you can activate this girdle to gain a +1 bonus to your Proficiency for your next attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "option-girdle",
+      "max": 1,
+      "per": "scene"
+     }
+    ]
+   },
+   {
+    "id": "option-girdle",
+    "label": "Titan’s Girdle",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "outgoingDamage",
+      "proficiency": 1
+     },
+     {
+      "type": "use",
+      "counter": "option-girdle"
+     }
+    ],
+    "description": "Applies to this attack's damage.",
+    "texts": {
+     "option": "+1 Proficiency for your next attack",
+     "name": "Titan’s Girdle",
+     "applied": "Titan’s Girdle"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "girdle",
+     "optionOwnUses": true
+    }
+   }
+  ]
+ }
+}

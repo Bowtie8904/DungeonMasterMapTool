@@ -1,0 +1,17 @@
+{
+ "id": "legendary-wand",
+ "image": "/item-icons/lorc/crystal-wand.svg",
+ "name": "Legendary Wand",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 10,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

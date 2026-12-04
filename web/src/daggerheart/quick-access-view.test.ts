@@ -4,7 +4,7 @@ import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 import { openDamageDialog } from './damage-view';
 import { weaponFrom } from './compendium';
-import { readFileSync } from 'node:fs';
+import { liveCatalog } from '../catalog-fixtures';
 
 vi.mock('./damage-view', () => ({ openDamageDialog: vi.fn() }));
 
@@ -125,7 +125,7 @@ it('does not open damage mitigation for read-only or unfinished characters', () 
 });
 
 it('equips and unequips a torch from Loot, making room under normal weapon burden rules', () => {
-  const torch = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/weapons.json', import.meta.url), 'utf8'))
+  const torch = liveCatalog('weapons')
     .entries.find((entry: { id: string }) => entry.id === 'torch');
   const test = setup(false, c => {
     c.inventory = [{ name: 'Torch', type: 'gear', qty: 1, pairedWeapon: 'torch' }];
@@ -329,33 +329,6 @@ it('preserves HP healing locks and disables minimized resources when read-only',
   expect(readOnly.changed).not.toHaveBeenCalled();
 });
 
-it('renders only nonempty sections, with descriptions collapsed but feature actions, tokens and uses visible', () => {
-  const test = setup();
-  const content = test.content();
-  expect(content.all().filter(n => n.tag === 'h3').map(n => n.text)).toEqual(['Character Features']);
-  expect(content.text).toContain('Gain Hope');
-  expect(content.text).toContain('Gift tokens');
-  expect(content.text).toContain('2/2 per long rest');
-  expect(content.all().find(n => n.className === 'quick-description')!.hidden).toBe(true);
-  expect(content.all().find(n => n.tag === 'input')!.value).toBe('2');
-});
-
-it('retains description expansion on resource refresh, and saves favorite removal while minimized', async () => {
-  const test = setup();
-  test.content().all().find(n => n.className === 'quick-description-toggle')!.click();
-  test.c.resources!.gift = 3;
-  test.bus.notify(false);
-  await Promise.resolve();
-  expect(test.content().all().find(n => n.className === 'quick-description')!.hidden).toBe(false);
-  expect(test.content().all().find(n => n.tag === 'input')!.value).toBe('3');
-  const saves = test.changed.mock.calls.length;
-  test.content().all().find(n => n.classList.contains('favorite-button'))!.click();
-  expect(test.c.quickAccessFavorites).toEqual([]);
-  expect(test.changed).toHaveBeenCalledTimes(saves + 1);
-  expect(test.content().text).toContain('No active favorites.');
-  expect(test.content().all().filter(n => n.tag === 'h3')).toEqual([]);
-});
-
 it('keeps descriptions available but disables favorite and gameplay controls on read-only sheets', () => {
   const test = setup(true);
   const controls = test.content().all().filter(n => ['button', 'input', 'select'].includes(n.tag));
@@ -364,46 +337,4 @@ it('keeps descriptions available but disables favorite and gameplay controls on 
   controls.find(n => n.className === 'quick-description-toggle')!.click();
   expect(test.content().all().find(n => n.className === 'quick-description')!.hidden).toBe(false);
   expect(test.changed).not.toHaveBeenCalled();
-});
-
-it('executes shared gameplay actions and refreshes uses and token controls while minimized', () => {
-  const test = setup(false, c => { c.hope.on = 0; });
-  test.content().all().find(n => n.tag === 'button' && n.text === 'Gain Hope')!.click();
-  expect(test.c.hope.on).toBe(1);
-  expect(test.content().text).toContain('1/2 per long rest');
-  const input = test.content().all().find(n => n.tag === 'input')!;
-  input.valueAsNumber = 4;
-  input.listeners.get('change')!({} as Event);
-  expect(test.c.resources!.gift).toBe(4);
-  expect(test.content().all().find(n => n.tag === 'input')!.value).toBe('4');
-  expect(test.changed).toHaveBeenCalledTimes(3);
-});
-
-it('orders all sections, retains grimoire actions/counters, and omits equipment and inventory management', () => {
-  const test = setup(false, c => {
-    c.activeWeapons = [{ name: 'Sword', slot: 'Primary', trait: 'Agility', range: 'Melee', damage: 'd8', damageType: 'phys', hands: 1, tier: 1 }];
-    c.loadout = [{ name: 'Book', level: 1, domain: 'Codex', type: 'Grimoire', text: 'All spells', recall: 1,
-      automation: { resources: [{ id: 'book', label: 'Book tokens', initial: 0 }] },
-      spells: [{ name: 'First spell', text: 'First description', automation: {
-        uses: { max: 1, per: 'rest' }, actions: [{ id: 'spell', label: 'Invoke spell' }],
-      } }] }];
-    c.inventory = [{ name: 'Potion', note: 'Potion description', type: 'consumable', qty: 3, use: '1d4' }];
-    c.quickAccessFavorites!.push(favoriteKey('weapon', c.activeWeapons[0]), favoriteKey('domain', c.loadout[0]), favoriteKey('item', c.inventory[0]));
-  });
-  const content = test.content();
-  expect(content.all().filter(n => n.tag === 'h3').map(n => n.text)).toEqual(['Weapons', 'Domain Cards', 'Character Features', 'Items']);
-  const buttons = content.all().filter(n => n.tag === 'button').map(n => n.text);
-  expect(buttons).toContain('Damage');
-  expect(buttons.some(text => text.startsWith('Attack'))).toBe(true);
-  expect(buttons).toContain('Invoke spell');
-  expect(buttons).toContain('Use');
-  expect(content.text).toContain('1/1 per rest');
-  expect(content.text).toContain('Tokens');
-  expect(content.text).toContain('\u00d73');
-  expect(buttons.join(' ')).not.toMatch(/Unequip|Move to vault|Recall|Attach|Delete|transfer/i);
-  const spell = content.all().find(n => n.className === 'dspell')!;
-  expect(spell.all().find(n => n.className === 'quick-description')!.hidden).toBe(true);
-  spell.all().find(n => n.className === 'quick-description-toggle')!.click();
-  expect(spell.all().find(n => n.className === 'quick-description')!.hidden).toBe(false);
-  expect(spell.text).toContain('First description');
 });

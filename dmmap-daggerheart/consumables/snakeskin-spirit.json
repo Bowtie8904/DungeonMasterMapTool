@@ -1,0 +1,38 @@
+{
+ "id": "snakeskin-spirit",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Snakeskin Spirit",
+ "rarity": "Legendary",
+ "text": "You can drink this potion to slough off your outer layer of skin and heal a scar.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-drink",
+    "label": "Drink: heal a scar",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "scars"
+      },
+      "amount": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink: heal a scar",
+     "chatButton": "Drink: heal a scar",
+     "roll": "Drink: heal a scar",
+     "reportTitle": "{source} - Drink: heal a scar"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "id": "ranger-beastbound-specialization",
+ "name": "Ranger: Beastbound",
+ "kind": "subclass",
+ "domains": [
+  "Bone",
+  "Sage"
+ ],
+ "text": "Play the Beastbound if you want to form a deep bond with an animal ally.",
+ "parent": "Ranger",
+ "stage": "specialization",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Expert Training",
+   "text": "Choose an additional level-up option for your companion.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "companion-training",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "companionTraining",
+        "count": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Battle-Bonded",
+   "text": "When an adversary attacks you while they’re within your companion’s Melee range, you gain a +2 bonus to your Evasion against the attack.",
+   "type": "subclass"
+  }
+ ]
+}

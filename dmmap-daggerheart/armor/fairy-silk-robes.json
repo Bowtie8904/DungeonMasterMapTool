@@ -1,0 +1,62 @@
+{
+ "id": "fairy-silk-robes",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Fairy-Silk Robes",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 8,
+  "severe": 18
+ },
+ "feature": {
+  "name": "Trickster's Step",
+  "text": "When you fail an Agility Reaction Roll you can mark an Armor Slot to reroll it with advantage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-reroll",
+    "label": "Trickster's Step: reroll with advantage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality",
+      "withAdvantage": true
+     }
+    ],
+    "description": "Use after failing an Agility Reaction Roll.",
+    "texts": {
+     "chatButton": "Trickster's Step: reroll with advantage",
+     "reportTitle": "Fairy-Silk Robes - Trickster's Step: reroll with advantage",
+     "roll": "Trickster's Step: reroll with advantage"
+    },
+    "condition": {
+     "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+    }
+   }
+  ]
+ }
+}

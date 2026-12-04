@@ -1,0 +1,107 @@
+{
+ "id": "lifeblood-talisman",
+ "name": "Lifeblood Talisman",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 1,
+ "recall": 0,
+ "text": "**Mark a Hit Point** to conjure a talisman infused with your life essence. The talisman appears in your hand, and whoever carries the talisman gains its benefit: Whenever the talisman’s bearer marks 2 or more Hit Points, they can **spend a Hope** to reduce the number of Hit Points marked by 1. The talisman disappears if you have no Hit Points marked or you use this spell again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Lifeblood Talisman",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lifeblood Talisman source",
+       "name": "Lifeblood Talisman source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Lifeblood Talisman",
+         "image": "/item-icons/lorc/gem-pendant.svg",
+         "note": "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again."
+        },
+        "effect": {
+         "key": "Lifeblood Talisman benefits",
+         "name": "Lifeblood Talisman benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-protect",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Lifeblood Talisman",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "minMarkedHp",
+              "amount": 2
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "texts": {
+             "name": "Lifeblood Talisman benefits",
+             "option": "Lifeblood Talisman"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "actor.tracks.hp.marked > 0"
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Created a Lifeblood Talisman. Give it from Loot to transfer its protection."
+     }
+    ],
+    "texts": {
+     "button": "Lifeblood Talisman",
+     "chatButton": "Lifeblood Talisman",
+     "roll": "Lifeblood Talisman",
+     "reportTitle": "Lifeblood Talisman"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

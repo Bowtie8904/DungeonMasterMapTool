@@ -1,0 +1,49 @@
+{
+ "id": "ring-of-resistance",
+ "image": "/item-icons/delapouite/ring.svg",
+ "name": "Ring of Resistance",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can activate this ring after a successful attack against you to halve the damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-ring",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Ring of Resistance",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "description": "Once per long rest, after a successful attack against you.",
+    "texts": {
+     "option": "Halve the incoming damage",
+     "name": "Ring of Resistance"
+    }
+   }
+  ]
+ }
+}

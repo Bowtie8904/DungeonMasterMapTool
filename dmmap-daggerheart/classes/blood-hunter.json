@@ -1,0 +1,301 @@
+{
+ "id": "blood-hunter",
+ "name": "Blood Hunter",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "As a blood hunter, you harness the power of hemocraft—that is, blood magic—in your relentless pursuit of evil creatures.",
+ "startingHp": 7,
+ "startingEvasion": 9,
+ "features": [
+  {
+   "name": "Blood Maledict",
+   "text": "Spend 3 Hope to target a creature within Far range or in a vision from your Grim Psychometry. Until you finish a rest, take Severe damage, or use this feature again, you have advantage on all action rolls against the target.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Blood Maledict",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Blood Maledict",
+         "name": "Blood Maledict",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Advantage on action rolls against your chosen target. Ends on Severe damage, a rest, or reuse.",
+         "ends": [
+          {
+           "event": "damage.after",
+           "actor": "source",
+           "when": {
+            "expr": "event.damage.severity >= 3"
+           }
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "option-target",
+            "label": "Blood Maledict advantage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             }
+            ],
+            "description": "Only against the chosen target.",
+            "texts": {
+             "option": "Advantage on action rolls",
+             "name": "Blood Maledict",
+             "applied": "Blood Maledict - Blood Maledict advantage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "target"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Blood Maledict",
+       "chatButton": "Blood Maledict",
+       "roll": "Blood Maledict",
+       "reportTitle": "Blood Hunter - Blood Maledict"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Crimson Rite",
+   "text": "You can enchant your strikes with bloodthirsty power at the cost of your vitality. Mark a Hit Point to enchant one of your active weapons. Until you finish your next rest, that weapon deals physical or magic damage (choose when you use this feature) and an extra 1d6 damage when you hit with it. This extra damage increases to 2d6 at level 5 and 3d6 at level 8.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Crimson Rite",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "let",
+        "as": "cost0",
+        "value": {
+         "expr": "(hasFeature(\"Chasing Death\")) && ((actor.tracks.hp.max - actor.tracks.hp.marked) >= 1) && ((actor.tracks.hp.max - actor.tracks.hp.marked) <= 3) ? (0) : (1)"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": {
+         "expr": "results.cost0"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Crimson Rite",
+         "name": "Crimson Rite",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Optional extra damage for your enchanted strikes; weapon and damage type are table-managed.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-damage",
+            "label": "Crimson Rite",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "dice": {
+               "count": {
+                "expr": "actor.level >= 8 ? (3) : (actor.level >= 5 ? (2) : (1))"
+               },
+               "sides": {
+                "expr": "(hasFeature(\"Chasing Death\")) && ((actor.tracks.hp.max - actor.tracks.hp.marked) >= 1) && ((actor.tracks.hp.max - actor.tracks.hp.marked) <= 1) ? (8) : (6)"
+               }
+              }
+             }
+            ],
+            "description": "Weapon and damage type are table-managed.",
+            "texts": {
+             "option": "Extra damage on enchanted strikes",
+             "name": "Crimson Rite",
+             "applied": "Crimson Rite"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Crimson Rite",
+       "chatButton": "Crimson Rite",
+       "roll": "Crimson Rite",
+       "reportTitle": "Blood Hunter - Crimson Rite"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Grim Psychometry",
+   "text": "While inspecting a creature, a location, or an object within Very Close range, make a Spellcast Roll (12) . On a success, mark a Stress to have a vision of the most recent violence involving the target, and until you finish a rest, you have advantage on any action roll to recall lore about things in the vision.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-spellcast",
+      "label": "Spellcast (12)",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "spellcast",
+        "trait": "spellcast",
+        "difficulty": 12,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Spellcast (12)",
+       "chatButton": "Spellcast (12)",
+       "roll": "Spellcast (12)",
+       "reportTitle": "Blood Hunter - Grim Psychometry - Spellcast (12)"
+      }
+     },
+     {
+      "id": "trigger-vision",
+      "label": "Grim Psychometry: mark Stress for a vision",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:feat:Grim Psychometry",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Grim Psychometry",
+         "name": "Grim Psychometry",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Advantage when recalling lore about things in the vision.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-lore",
+            "label": "Vision lore advantage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "dualityDice",
+              "operation": "advantage"
+             }
+            ],
+            "description": "Only about things in the vision.",
+            "texts": {
+             "option": "Advantage to recall lore",
+             "name": "Grim Psychometry",
+             "applied": "Grim Psychometry - Vision lore advantage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "lore"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Grim Psychometry: mark Stress for a vision",
+       "reportTitle": "Blood Hunter - Grim Psychometry: mark Stress for a vision"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  }
+ ]
+}

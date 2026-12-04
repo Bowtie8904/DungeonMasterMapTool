@@ -1,0 +1,84 @@
+{
+ "id": "dragonbloom-tea",
+ "image": "/item-icons/delapouite/teapot-leaves.svg",
+ "name": "Dragonbloom Tea",
+ "rarity": "Rare",
+ "text": "You can drink this tea to unleash a fiery breath attack. Make an Instinct Roll against all adversaries in front of you within Close range. Targets you succeed against take d20 physical damage using your Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Breathe fire (Instinct)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "throw",
+      "trait": "Instinct",
+      "attack": true,
+      "weapon": "action-damage",
+      "weaponEffect": "Dragonbloom Breath: damage",
+      "as": "actionRoll"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Dragonbloom Breath: damage",
+       "name": "Dragonbloom Breath: damage",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Targets you succeeded against take d20 physical damage using your Proficiency. Roll it from the attack result or here; remove this effect if every target was missed.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Roll d20 physical damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 1,
+             "sides": 20
+            },
+            "damageType": "physical"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Dragonbloom Breath: damage"
+           }
+          ],
+          "texts": {
+           "button": "Roll d20 physical damage",
+           "chatButton": "Roll d20 physical damage",
+           "roll": "Roll d20 physical damage",
+           "reportTitle": "{source} - Roll d20 physical damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Breathe fire (Instinct)",
+     "chatButton": "Breathe fire (Instinct)",
+     "roll": "Breathe fire (Instinct)",
+     "reportTitle": "{source} - Breathe fire (Instinct)"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,187 @@
+{
+ "id": "summoner-necromancy-foundation",
+ "name": "Summoner: Necromancy",
+ "kind": "subclass",
+ "parent": "Summoner",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "Command undead entities.",
+ "features": [
+  {
+   "name": "Second Circle - Shambling Corpse",
+   "type": "subclass",
+   "text": "You can summon Shambling Corpses using your Second Circle.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "summoner-circle-2",
+        "name": "Shambling Corpse"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Hunger of the Grave",
+   "type": "subclass",
+   "text": "Make a Spellcast Roll against a target within Far range. On a success, your Shambling Corpses move to attack the target, dealing 5 physical damage for each Shambling Corpse before returning to you. One Shambling Corpse then disappears.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-roll",
+      "label": "Spellcast roll",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestRoll",
+        "action": "roll",
+        "trait": "spellcast",
+        "attack": true,
+        "as": "actionRoll"
+       }
+      ],
+      "texts": {
+       "button": "Spellcast roll",
+       "reportTitle": "Necromancy - Hunger of the Grave - Spellcast roll",
+       "roll": "Spellcast roll"
+      }
+     },
+     {
+      "id": "trigger-hit",
+      "label": "Hunger of the Grave: hit",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:feat:Hunger of the Grave",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "let",
+        "as": "reportAmount",
+        "value": {
+         "expr": "max(0, resources[\"summoner-circle-2\"]) * 5"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "summoner-circle-2"
+        },
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "Dealt {amount} physical damage. One Shambling Corpse removed.",
+        "values": {
+         "amount": {
+          "expr": "max(0, results.reportAmount)"
+         }
+        }
+       }
+      ],
+      "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Hunger of the Grave: hit",
+       "reportTitle": "Necromancy - Hunger of the Grave: hit"
+      }
+     }
+    ],
+    "presentation": {
+     "hideProseControls": true
+    }
+   }
+  },
+  {
+   "name": "Grim Harvest",
+   "type": "subclass",
+   "text": "When an adversary within Far range marks its last Hit Point, you can summon one Shambling Corpse without marking a Stress.",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "summoner-circle-2",
+        "pool": "summoner-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-harvest",
+      "label": "Grim Harvest",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "summoner-circle-2"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Grim Harvest",
+       "reportTitle": "Necromancy - Grim Harvest"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

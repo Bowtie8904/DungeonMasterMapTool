@@ -1,9 +1,10 @@
 // Compendium data (dmmap-daggerheart files served by the host) and helpers that move entries onto a sheet.
 
 import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
-import type { Automation } from './engine';
-import { formatText } from './texts';
+import type { Automation } from '../automation-v2/v1-types';
 import { dmSheetAuthorization, hostFetch } from '../api';
+import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
+import { convertStoredRow } from './stored-copies';
 
 export interface CompendiumFeature {
   name: string;
@@ -49,6 +50,8 @@ export interface CompendiumEntry {
   spellcastTrait?: string;
   /** Basic gear offered at character creation (weapons and armor). */
   starter?: boolean;
+  /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
+  aliases?: string[];
 }
 
 export interface CompendiumFile {
@@ -75,6 +78,30 @@ interface CatalogCache {
 }
 const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 
+const CATEGORY_URL = '/api/compendium/';
+
+/**
+ * Every category file goes through the mixed loader once per download (tasks R1 and M2): v2 sources are validated and run
+ * in the v2 runtime. Task M5: these are the DM's catalog files the host serves, and the host runs only their own copy, so a v1
+ * source in them is not converted on load (it would run here and be refused by the host): it runs nowhere, on both sides, with
+ * the `v1-source` diagnostic `V1_CATALOG_SOURCE` telling the DM to convert the catalog once (npm run automation:migrate-data).
+ * A source that is invalid or v1 never fails the rest of the category: the sheet reports it on that source (v2 dispatch), and
+ * its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in `compendiumProblems`.
+ */
+const problems = new Map<string, CatalogProblem[]>();
+function loadedCategory(category: string, body: unknown): CompendiumFile {
+  const loaded = loadCompendiumFile(body, category, { convert: false });
+  if (loaded.problems.length) {
+    problems.set(category, loaded.problems);
+    console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`
+      + loaded.problems.map(item => item.message).join('\n'));
+  } else problems.delete(category);
+  return loaded.file;
+}
+
+/** Invalid automation of the last download of each category (see `loadedCategory`). */
+export function compendiumProblems(category: string): readonly CatalogProblem[] { return problems.get(category) ?? []; }
+
 /** Reconnects and catalog edits invalidate parsed data, including requests still in flight. */
 export function invalidateCompendium(): void { catalogGeneration++; }
 
@@ -99,6 +126,7 @@ async function catalog<T>(url: string, request: CompendiumFetch): Promise<T> {
       const res = await request(url);
       if (!res.ok) throw new Error(`Compendium unavailable (${res.status})`);
       const body = await res.json();
+      if (url.startsWith(CATEGORY_URL)) return loadedCategory(decodeURIComponent(url.slice(CATEGORY_URL.length)), body);
       if (url === '/api/compendium' && generation === catalogGeneration) {
         const index: CompendiumIndexItem[] = Array.isArray(body) ? body : body.categories ?? [];
         cache!.revisions.clear();
@@ -267,6 +295,24 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
   return null;
 }
 
+/**
+ * Task G3g: whether a sheet weapon's v1 automation holds nothing the v2 catalog automation does not already say, so replacing it
+ * loses no data: it is absent or empty, or holds only the v1 light keys that the catalog's tokenLight step repeats (an explicit
+ * override that differs from the step stays, as v1 kept it).
+ */
+export function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
+  // Not an object (absent, a string, a list): nothing a v1 row could mean, as on the host.
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return true;
+  const keys = Object.keys(row);
+  if (!keys.length) return true;
+  if (keys.some(key => key !== 'tokenLight' && key !== 'tokenLightSettings')) return false;
+  const rules = (catalog as unknown as { rules: Array<{ trigger?: { type?: string }; steps?: Array<Record<string, unknown>> }> }).rules;
+  const light = rules.filter(rule => rule.trigger?.type === 'passive').flatMap(rule => rule.steps ?? []).find(step => step.type === 'tokenLight');
+  if (!light) return false;
+  if (row.tokenLight !== undefined && row.tokenLight !== light.preset) return false;
+  return Object.entries(row.tokenLightSettings ?? {}).every(([key, value]) => JSON.stringify(light[key]) === JSON.stringify(value));
+}
+
 /** Each inventory unit has one weapon; compare both surfaces before repairing a legacy sheet. */
 export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<CharacterSheet, 'inventory' | 'activeWeapons' | 'carriedWeapons'>, files?: CompendiumFile[]): void {
   const cache = currentInventoryCache();
@@ -300,13 +346,14 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (const weapon of weapons(c)) {
       weapon.pairedItem = itemEntry.id;
-      if (weaponEntry.automation?.tokenLight && !weapon.automation?.tokenLight) {
-        weapon.automation ??= {};
-        weapon.automation.tokenLight = weaponEntry.automation.tokenLight;
-      }
-      if (weaponEntry.automation?.tokenLightSettings && !weapon.automation?.tokenLightSettings) {
-        weapon.automation ??= {};
-        weapon.automation.tokenLightSettings = structuredClone(weaponEntry.automation.tokenLightSettings);
+      // A v2 row keeps its own rules.
+      if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
+      // Task G3g: a v2 catalog weapon carries its own rules (including the tokenLight rule), never the v1 keys. Task M2: a v1 row
+      // that only repeats the catalog's light takes the catalog copy; any other v1 row converts as a whole (a stored copy), so
+      // paired gear always comes out v2. A row that cannot convert keeps its data and runs nowhere (reported by the sheet).
+      if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules")) {
+        if (carriesOnlyCatalogLight(weapon.automation, weaponEntry.automation)) weapon.automation = structuredClone(weaponEntry.automation);
+        else convertStoredRow(weapon as unknown as Parameters<typeof convertStoredRow>[0], 'weapons');
       }
     }
     left = held - target;
@@ -317,37 +364,6 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (let index = held; index < target; index++) c.carriedWeapons.push(weaponFrom(structuredClone(weaponEntry)));
   }
-}
-
-/** One line per automated behaviour, for the compendium detail view. */
-export function describeAutomation(a?: Automation): string[] {
-  if (!a) return [];
-  const out: string[] = [];
-  if (a.tokenLight) out.push(`Equipped token light: ${a.tokenLight}`);
-  for (const m of a.modifiers ?? []) {
-    const v = typeof m.value === 'number' ? (m.value >= 0 ? `+${m.value}` : `${m.value}`) : m.dice ? `+${m.dice}` : String(m.value);
-    if (m.stat) out.push(`${m.stat} ${v}${m.hopeMin === undefined ? '' : ` (while at ${m.hopeMin}+ Hope)`}`);
-    else if (m.roll) out.push(`${m.roll} rolls ${v}${m.consume ? ' (next roll only)' : ''}`);
-  }
-  if (a.uses) out.push(`${a.uses.max} use(s) per ${a.uses.per}`);
-  if (a.restReroll) out.push('Chat: reroll a short-rest downtime die and keep the higher result');
-  if (a.experienceRefund) out.push(`Experience: roll ${a.experienceRefund.dice}; on ${a.experienceRefund.min}+ refund its Hope or Stress cost`);
-  for (const ac of a.actions ?? []) out.push(`Button: ${ac.label}`);
-  for (const resource of a.resources ?? []) out.push(`${resource.label}: starts at ${resource.initial}${resource.max !== undefined ? `, maximum ${resource.max}` : ''}${resource.session ? ', resets when the GM starts a new session' : ''}`);
-  if (a.creation) {
-    for (const stat of ['hp', 'stress', 'evasion', 'domainCards'] as const) {
-      const value = a.creation[stat];
-      if (value) out.push(`At creation: ${stat === 'domainCards' ? 'domain cards' : stat.toUpperCase()} ${value > 0 ? '+' : ''}${value}`);
-    }
-    if (a.creation.domains?.length) out.push(`At creation: additional domains ${a.creation.domains.join(', ')}`);
-  }
-  for (const option of a.rollOptions ?? []) {
-    if (option.experience) out.push(`Experience required: ${option.label} costs 1 Stress instead of Hope and multiplies its modifier by ${option.experience.multiplier}`);
-    const cost = Object.entries(option.cost ?? {}).map(([resource, amount]) => `${amount} ${resource}`).join(', ');
-    out.push(`Optional ${option.roll} bonus: ${option.texts?.option ? formatText(option.texts.option, { label: option.label }) : option.label}${cost ? ` (cost: ${cost}${option.quantity ? ' per token' : ''})` : ''}${option.hopeDie ? `; Hope d${option.hopeDie}` : ''}${option.input ? `; ${option.input.label} (default +${option.input.default})` : ''}${option.quantity ? '; choose how many tokens to spend' : ''}`);
-  }
-  if (a.damage) out.push(`Weapon damage: ${a.damage.extraDice} extra dice, discard ${a.damage.dropLowest} lowest`);
-  return out;
 }
 
 /** Features of a class/ancestry/community entry as sheet features. */

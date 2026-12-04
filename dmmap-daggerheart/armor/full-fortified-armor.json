@@ -1,0 +1,39 @@
+{
+ "id": "full-fortified-armor",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Full Fortified Armor",
+ "tier": 4,
+ "armor": {
+  "score": 4,
+  "major": 15,
+  "severe": 40
+ },
+ "feature": {
+  "name": "Fortified",
+  "text": "When you mark an Armor Slot, you reduce the severity of an attack by two thresholds instead of one."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-fortified",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Fortified",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "armorSeverity",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Fortified",
+     "option": "Armor Slots reduce severity by two thresholds"
+    }
+   }
+  ]
+ }
+}

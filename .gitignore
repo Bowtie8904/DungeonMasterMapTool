@@ -51,4 +51,7 @@ dmmt-settings.ini
 logs/
 /campaigns/
 /dmmap-campaigns/
+/automation-v2-migration-backups/
+# Backups of catalog entries saved in the app (task CE3) when it runs from the repository.
+/dmmap-daggerheart/.entry-backups/
 /DH_SRD_2_2026_08_25.pdf

@@ -1,0 +1,53 @@
+{
+ "id": "grisly-harpoon",
+ "name": "Grisly Harpoon",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 4,
+ "recall": 1,
+ "text": "You launch a harpoon of blood at a location or creature within Far range. If the target is a location, make a **Spellcast Roll(13)**. On a success, **mark a Stress** to pull yourself to a position within Melee range of it.\n\nIf the target is a creature, make a **Spellcast Roll** against it. On a success, **mark a Stress** to deal **3d8** magic damage to the target. You then pull the target straight toward yourself or pull yourself straight toward the target, ending within Melee range of each other.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Grisly Harpoon",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+      "count": 3,
+      "sides": 8,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+     "roll": "Grisly Harpoon: mark a Stress, roll 3d8 damage"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,157 @@
+{
+ "id": "two-faced-aegis-brooch",
+ "image": "/item-icons/delapouite/heart-shield.svg",
+ "name": "Two-Faced Aegis Brooch",
+ "rarity": "Rare",
+ "text": "Once per rest, flip a coin. On heads, you become immune to the next physical damage you take. On tails, you become immune to the next magic damage you take.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Flip the coin",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 2
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 1,
+        "text": "Heads: immune to the next physical damage you take.",
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Aegis: Physical Immunity",
+           "name": "Aegis: Physical Immunity",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Immune to the next physical damage you take.",
+           "automation": {
+            "rules": [
+             {
+              "id": "mitigation-aegis",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "automatic"
+              },
+              "label": "Two-Faced Aegis Brooch",
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.damage.type == \"physical\""
+                },
+                "unavailable": "Physical damage only"
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "negate"
+               },
+               {
+                "type": "removeEffect",
+                "key": "Aegis: Physical Immunity"
+               }
+              ],
+              "texts": {
+               "name": "Two-Faced Aegis Brooch",
+               "option": "Immune to the next physical damage"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ]
+       },
+       {
+        "min": 2,
+        "max": 2,
+        "text": "Tails: immune to the next magic damage you take.",
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Aegis: Magic Immunity",
+           "name": "Aegis: Magic Immunity",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Immune to the next magic damage you take.",
+           "automation": {
+            "rules": [
+             {
+              "id": "mitigation-aegis",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "automatic"
+              },
+              "label": "Two-Faced Aegis Brooch",
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "event.damage.type == \"magic\""
+                },
+                "unavailable": "Magic damage only"
+               },
+               {
+                "type": "adjustDamage",
+                "operation": "negate"
+               },
+               {
+                "type": "removeEffect",
+                "key": "Aegis: Magic Immunity"
+               }
+              ],
+              "texts": {
+               "name": "Two-Faced Aegis Brooch",
+               "option": "Immune to the next magic damage"
+              }
+             }
+            ]
+           }
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Flip the coin",
+     "chatButton": "Flip the coin",
+     "roll": "Flip the coin",
+     "reportTitle": "{source} - Flip the coin"
+    }
+   }
+  ]
+ }
+}

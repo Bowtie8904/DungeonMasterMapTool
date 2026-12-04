@@ -1,0 +1,52 @@
+{
+ "id": "sorcerer-elemental-origin-specialization",
+ "name": "Sorcerer: Elemental Origin",
+ "kind": "subclass",
+ "domains": [
+  "Arcana",
+  "Midnight"
+ ],
+ "text": "Play the Elemental Origin if you want to channel raw magic to take the shape of a particular element.",
+ "parent": "Sorcerer",
+ "stage": "specialization",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Natural Evasion",
+   "text": "You can call forth your element to protect you from harm. When an attack roll against you succeeds, you can **mark a Stress** and describe how you use your element to defend you. When you do, roll a **d6** and add its result to your Evasion against the attack.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Natural Evasion",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Natural Evasion: add to Evasion against this attack",
+        "count": 1,
+        "sides": 6
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Natural Evasion",
+       "chatButton": "Natural Evasion",
+       "roll": "Natural Evasion",
+       "reportTitle": "Elemental Origin - Natural Evasion"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

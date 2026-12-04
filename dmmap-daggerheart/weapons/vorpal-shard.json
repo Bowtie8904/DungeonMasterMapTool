@@ -1,0 +1,105 @@
+{
+ "id": "vorpal-shard",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Vorpal Shard",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Knowledge",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Targeted",
+  "text": "When you fail a weapon attack, you can spend a Hope to succeed on your next weapon attack."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-targeted",
+    "label": "Targeted: next weapon attack succeeds",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "anyWeapon"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Targeted",
+       "name": "Targeted",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Your next weapon attack automatically succeeds.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-success",
+          "label": "Targeted: this attack automatically succeeds",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "removeEffect",
+            "key": "Targeted"
+           }
+          ],
+          "description": "Only after you failed a weapon attack.",
+          "texts": {
+           "name": "Targeted",
+           "option": "This weapon attack automatically succeeds",
+           "applied": "{source} - Targeted: this attack automatically succeeds"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "success"
+          },
+          "condition": {
+           "expr": "(event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "description": "Use only after a failed weapon attack.",
+    "texts": {
+     "chatButton": "Targeted: next weapon attack succeeds",
+     "reportTitle": "Vorpal Shard - Targeted: next weapon attack succeeds"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+    }
+   }
+  ]
+ }
+}

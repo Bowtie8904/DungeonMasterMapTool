@@ -1,0 +1,33 @@
+{
+ "id": "scale-mail-armor",
+ "image": "/item-icons/lorc/scale-mail.svg",
+ "name": "Scale Mail Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 7,
+  "severe": 14
+ },
+ "feature": {
+  "name": "Cumbersome",
+  "text": "−1 to Finesse"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Finesse",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ },
+ "starter": true
+}

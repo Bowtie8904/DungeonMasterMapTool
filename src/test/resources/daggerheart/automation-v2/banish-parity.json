@@ -1,0 +1,16 @@
+{
+  "description": "Task N2: Banish (domain-cards.json) v1 host roll (OnlineSessionServer handleFeature, BanishParityTest) against the converted v2 after-roll trigger (n2-banish-parity.test.ts, runRule then buildBatch). faces are the d20 results in order; the host's dice limit is the default online.maxDice 100, v2's roll-count limit is MAX_DICE 1000.",
+  "maxDice": 100,
+  "cases": [
+    { "name": "three d20s keep the highest", "spellcast": 3, "faces": [5, 17, 9],
+      "v1": { "stored": 17, "report": "Banish difficulty: 17.", "expression": "3d20" }, "v2": { "stored": 17, "report": "Banish difficulty: 17." } },
+    { "name": "one d20", "spellcast": 1, "faces": [8],
+      "v1": { "stored": 8, "report": "Banish difficulty: 8.", "expression": "1d20" }, "v2": { "stored": 8, "report": "Banish difficulty: 8." } },
+    { "name": "a tie keeps that face", "spellcast": 2, "faces": [20, 20],
+      "v1": { "stored": 20, "report": "Banish difficulty: 20.", "expression": "2d20" }, "v2": { "stored": 20, "report": "Banish difficulty: 20." } },
+    { "name": "Spellcast 0 refuses to roll", "spellcast": 0, "faces": [],
+      "v1": { "error": "Banish requires a positive Spellcast trait to roll d20s." }, "v2": { "error": "Banish requires a positive Spellcast trait to roll d20s." } },
+    { "name": "above the host dice limit (documented difference)", "spellcast": 101, "faces": [8,15,2,9,16,3,10,17,4,11,18,5,12,19,6,13,20,7,14,1,8,15,2,9,16,3,10,17,4,11,18,5,12,19,6,13,20,7,14,1,8,15,2,9,16,3,10,17,4,11,18,5,12,19,6,13,20,7,14,1,8,15,2,9,16,3,10,17,4,11,18,5,12,19,6,13,20,7,14,1,8,15,2,9,16,3,10,17,4,11,18,5,12,19,6,13,20,7,14,1,8],
+      "v1": { "error": "At most 100 dice per roll" }, "v2": { "stored": 20, "report": "Banish difficulty: 20." } }
+  ]
+}

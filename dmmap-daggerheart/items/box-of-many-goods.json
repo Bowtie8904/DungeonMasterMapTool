@@ -1,0 +1,71 @@
+{
+ "id": "box-of-many-goods",
+ "image": "/item-icons/delapouite/locked-box.svg",
+ "name": "Box of Many Goods",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can open this small box and roll a d12.\n\n1–6: it’s empty.\n7–10: it contains one random common consumable.\n11–12: it contains two random common consumables.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Open the box",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 12
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 6,
+        "text": "It’s empty.",
+        "steps": []
+       },
+       {
+        "min": 7,
+        "max": 10,
+        "text": "It contains one random common consumable (the GM rolls or picks it).",
+        "steps": []
+       },
+       {
+        "min": 11,
+        "max": 12,
+        "text": "It contains two random common consumables (the GM rolls or picks them).",
+        "steps": []
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Open the box",
+     "chatButton": "Open the box",
+     "roll": "Open the box",
+     "reportTitle": "{source} - Open the box"
+    }
+   }
+  ]
+ }
+}

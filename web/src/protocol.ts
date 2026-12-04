@@ -200,6 +200,23 @@ export interface Actor {
   disabled?: boolean;
 }
 
+/**
+ * A benefit a chat report offers: v1's `ChatBenefit`, or (task G3b2) a v2 claim rule, which names its source instance key and
+ * rule (its `steps` are empty) and which the claimant's sheet runs with `ActionBenefitSource` of the report.
+ */
+export type ActionBenefitOption = import('./automation-v2/v1-types').ChatBenefit & { source?: string; rule?: string };
+
+/** The source of v2 claim rules a chat report offers (task G3b2): its name, kind, category and the offered claim rules. */
+export interface ActionBenefitSource { name: string; kind: string; category: string; automation: { rules: unknown[] } }
+
+/**
+ * The inviting character of a v2 report (task G3c): its Online Play character ID, name and core tracks when the report was posted.
+ * A claim rule reads them as `event.claim.source`; the host applies a claim's change of the character to its live sheet.
+ */
+export interface ActionBenefitSourceActor { id: string; name: string;
+  tracks: { hp: { marked: number; max: number }; stress: { marked: number; max: number }; armor: { marked: number; max: number };
+    hope: { current: number; max: number } } }
+
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
@@ -216,12 +233,33 @@ export interface ChatMessage {
   sharedCard?: import('./shared-cards').SharedCard;
   actorId?: string;
   restDice?: import('./daggerheart/rest').RestDie[];
-  actionBenefits?: { options: import('./daggerheart/engine').ChatBenefit[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean };
-  actionDamage?: { label: string; damage: NonNullable<import('./daggerheart/engine').ActionDef['damage']> };
-  actionFollowUp?: { name: string; id: string; label: string };
+  actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
+    /** Task G3b2: the v2 claim rules the v2 options name, by source instance key (the inviting character's source). */
+    sources?: Record<string, ActionBenefitSource>;
+    /** Task G3c: the inviting character of a v2 report, which a claim rule reads as `event.claim.source`. */
+    sourceActor?: ActionBenefitSourceActor };
+  actionDamage?: { label: string; damage: NonNullable<import('./automation-v2/v1-types').ActionDef['damage']> };
+  /** `source` and `rule` (task G2e): a v2 follow-up, the source instance key and chat action rule its button runs. */
+  actionFollowUp?: { name: string; id: string; label: string; source?: string; rule?: string };
+  /** Client-trusted v2 roll operations committed in the same automation batch as this action. */
+  automationRolls?: Array<Record<string, unknown>>;
   rollSource?: RollSource;
   /** Host announcement from the DM's End scene / New session buttons. */
   system?: 'sceneEnd' | 'newSession';
+  /**
+   * Task TX2a: the action report records a death move (the chat shows the "Death move" banner). Hosts before TX2a did not set it;
+   * their death-move titles start with "Death move - ".
+   */
+  deathMoveReport?: true;
+  /** DM chat page only (task DC2): the read-only "Player actions (n)" summary of the players' chat buttons. */
+  dmActions?: DmPlayerActions[];
+}
+
+/** One player's chat action buttons on one message, as reported by `chatActions` (DM chat page only). */
+export interface DmPlayerActions {
+  playerId: string;
+  name: string;
+  actions: Array<{ label: string; disabled: boolean; detail?: string }>;
 }
 
 /** Description at roll time, independent of mechanics and the current sheet. */
@@ -236,14 +274,40 @@ export interface RollContribution {
   expression: string;
   rollSource?: RollSource;
   notes?: Array<{ label: string; impact: string }>;
+  /**
+   * The `option:` roll tag of the roll option this contribution comes from (automation v2, task G2e); the host keeps it on the
+   * breakdown entry, so after-roll rules can tell which option rolled which die (`event.roll.dice[].option`).
+   */
+  option?: string;
+  /**
+   * Task H1: the sides of dice of an option-tagged contribution that a feature maximized instead of rolling (each a constant
+   * `+<sides>` of the expression). The host keeps it on the breakdown entry, and `event.roll.dice` lists each as a kept die at
+   * its maximum (pool `maximized`), which a `repostRoll` can remove.
+   */
+  maximized?: number[];
+  /**
+   * Task TX3b: on every contribution of a damage roll a doubling option doubled (`outgoingDamage multiplier: 2`, the option rule's
+   * explicit doubling flag): the doubling entry's breakdown label (the rule's `texts.doubled`) and the applied labels of the
+   * doubling options (their own contributions and notes). The host resolves such a roll as one doubled roll; it no longer
+   * recognizes doubling features by their labels. (A posted breakdown entry's `doubling: true` is the host's own flag.)
+   */
+  doublingOption?: { label: string; options: string[] };
+  /** Task TX3b: the contribution of a combo option: the Combo Dice's breakdown label (`texts.combo`), rolled in its place. */
+  combo?: string;
+  /** Task TX3b: the contribution of a matching-dice option, which the host's matching dice bonus replaces. */
+  matchingDice?: true;
 }
 
 export interface RollDetail extends RollContribution {
+  /** Task TX3b: the host's Combo Dice entry of a posted damage roll (its dice cannot be removed or edited by other rules). */
+  comboDice?: true;
   rolls: number[];
   total: number;
 }
 
 export interface RollMessage {
+  /** Task TX3b: the host marked this roll's breakdown entries (`comboDice`); unmarked entries are never read by label. */
+  markedEntries?: true;
   helpAlly?: { highest: number; helpers: number; sourceKeys: string[]; labels: string[] };
   deathrun?: { effectId: string; count: number };
   actionBenefits?: ChatMessage['actionBenefits'];
@@ -263,6 +327,9 @@ export interface RollMessage {
   breakdown?: RollDetail[];
   rollSource?: RollSource;
   secret?: boolean;
+  /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */
+  secretReal?: { expression: string; rolls: number[]; total: number };
+  dmActions?: DmPlayerActions[];
   /** Hints echoed from the roller's sheet; only the roller's client acts on them. */
   ref?: string;
   actorId?: string;
@@ -274,9 +341,27 @@ export interface RollMessage {
   /** Additional result rendered on a feature-check roll card. */
   featureRoll?: { name: string; result: number; consequence: string };
   deathMove?: 'avoid' | 'risk';
-  deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean };
-  /** Feature actions already applied to this roll, keyed by actor and action id. */
+  deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean;
+    /**
+     * Task TX3c: the texts of the character's alternative recovery (Won't Stay Dead), from its death-move declaration: the chat
+     * button and badge `title`, the recovery dialog's `confirm` button and `description` (a template of `{before}` and `{after}`,
+     * the permanent HP). Rolls posted before TX3c lack it (stored chat history keeps the old wording).
+     */
+    undyingTexts?: { title: string; confirm: string; description: string } };
+  /**
+   * Feature actions already applied to this roll, keyed by actor and action id. Automation v2 after-roll rules add their
+   * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>` (G2b).
+   */
   featureUses?: string[];
+  /**
+   * The roller's sheet-derived identity of the roll, derived by the host when the roll is posted (automation v2, G2b): the
+   * weapon (`slot` and `source` only for an own weapon on a roll without spell damage) and the active domain card. Other
+   * characters' sheets read it to evaluate ally and any after-roll triggers.
+   */
+  rollIdentity?: {
+    weapon?: { name: string; range: string; damageType: string; own: boolean; slot?: 'primary' | 'secondary'; source?: string };
+    spellCard?: { id: string; domain: string };
+  };
   /** Present only on host-supported rolls; persisted and updated after the roller claims the reward. */
   rewardClaimed?: boolean;
 }
@@ -305,6 +390,7 @@ export interface FeatureSheetMessage {
   effects?: import('./daggerheart/engine').ActiveEffect[];
   usage?: import('./daggerheart/data').CharacterSheet['usage'];
   resources?: Record<string, number>;
+  automationState?: import('./daggerheart/data').CharacterSheet['automationState'];
 }
 
 export interface Countdown {
@@ -427,6 +513,22 @@ export interface Hello {
 
 export interface HandoutFile { id: string; name: string; folder: string; ext: string; size: number }
 
+/**
+ * Task K7: the host-linked copy of an active party member's sheet (identity, level, core tracks, effects), which v2 workflows
+ * stage another character's changes from. `lockedHp` is the HP the character's effects lock.
+ */
+export interface LinkedActor {
+  id: string; name: string; level: number;
+  hp: { on: number; slots: number }; stress: { on: number; slots: number }; hope: { on: number; slots: number };
+  armorTrack: { on: number; slots: number }; permanentHp: number; lockedHp: number;
+  effects: Array<{ id: string; key: string; source?: string; sourceActorId?: string; group?: string; protected?: boolean }>;
+  /** Task Z5: the character's spent limited uses (v1 usage entries and v2 counters of a rest, scene or session period). */
+  spentUses?: import('./automation-v2/schema').SpentUse[];
+}
+
+/** Task K7: copies of linked actors; `full` replaces every copy (on joining), `removed` names actors no longer linked. */
+export interface LinkedActorsMessage { type: 'linkedActors'; full: boolean; actors: LinkedActor[]; removed: string[] }
+
 import type { AudioMessage } from './audio';
 
 export type ServerMessage =
@@ -436,6 +538,7 @@ export type ServerMessage =
   | { type: 'cardStock'; actorId: string }
   | { type: 'sheetInventory'; actorId: string; inventory: Partial<import('./daggerheart/data').CharacterSheet> }
   | FeatureSheetMessage
+  | LinkedActorsMessage
   | { type: 'roster'; dmColor?: string; players: Array<{ playerId: string; playerName: string; color?: string; chatIdentity?: string; pronouns?: string; connections: number; pingMs: number }> }
   | { type: 'measurements'; mapKey: string; items: Measurement[] }
   | { type: 'snapshot'; seq: number; state: GameState }

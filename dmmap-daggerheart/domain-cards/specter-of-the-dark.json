@@ -1,0 +1,77 @@
+{
+ "id": "specter-of-the-dark",
+ "name": "Specter of the Dark",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 10,
+ "recall": 1,
+ "text": "**Mark a Stress** to become *Spectral *until you make an action roll targeting another creature. While *Spectral*, you’re immune to physical damage and can float and pass through solid objects. Other creatures can still see you while you’re in this form.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Specter of the Dark",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Specter of the Dark",
+       "name": "Specter of the Dark",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "End this effect when you make an action roll targeting another creature.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-immune",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Specter of the Dark",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "negate"
+           }
+          ],
+          "description": "Ends when you make an action roll targeting another creature.",
+          "texts": {
+           "option": "Immune to physical damage while spectral",
+           "name": "Specter of the Dark"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Specter of the Dark",
+     "chatButton": "Specter of the Dark",
+     "roll": "Specter of the Dark",
+     "reportTitle": "Specter of the Dark"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "id": "umbral-veil",
+ "name": "Umbral Veil",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 1,
+ "recall": 1,
+ "text": "Once per rest, you can **mark a Stress** to encase yourself in shadowy energy. When you do, place a number of tokens on this card equal to the number of Fear in the GM’s pool. After an attack roll is made against you, you can spend any number of tokens to give the result a −1 penalty per token spent.\n\nAt the end of the scene, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "veil",
+      "label": "Umbral Veil tokens",
+      "initial": 0,
+      "pool": "veil",
+      "while": {
+       "expr": "hasEffect(\"Umbral Veil\")"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Encase in shadow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "veil"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "veil"
+      },
+      "amount": {
+       "expr": "max(0, gm.fear)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Umbral Veil",
+       "name": "Umbral Veil",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "while": {
+        "expr": "resources[\"veil\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "veil",
+            "pool": "veil",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Encase in shadow",
+     "chatButton": "Encase in shadow",
+     "roll": "Encase in shadow",
+     "reportTitle": "{source} - Encase in shadow"
+    }
+   },
+   {
+    "id": "action-spend",
+    "label": "-1 to an attack roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "veil"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "-1 to an attack roll",
+     "chatButton": "-1 to an attack roll",
+     "roll": "-1 to an attack roll",
+     "reportTitle": "{source} - -1 to an attack roll"
+    }
+   }
+  ]
+ }
+}

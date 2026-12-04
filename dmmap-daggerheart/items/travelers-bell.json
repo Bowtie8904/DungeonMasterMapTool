@@ -1,0 +1,44 @@
+{
+ "id": "travelers-bell",
+ "image": "/item-icons/lorc/ringing-bell.svg",
+ "name": "Traveler’s Bell",
+ "rarity": "Uncommon",
+ "text": "Once per long rest, you can ring this bell to magically open the shortest safe path through rough terrain for 1 hour.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

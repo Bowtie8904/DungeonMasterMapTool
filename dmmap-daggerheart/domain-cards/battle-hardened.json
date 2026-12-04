@@ -1,0 +1,67 @@
+{
+ "id": "battle-hardened",
+ "name": "Battle-Hardened",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 6,
+ "recall": 2,
+ "text": "Once per long rest when you would make a Death Move, you can **spend a Hope** to clear a Hit Point instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "battleHardened",
+      "counter": "source",
+      "texts": {
+       "title": "Battle-Hardened",
+       "description": "Spend 1 Hope to prevent death and clear 1 HP. Requires the active card and an unused long-rest use.",
+       "result": "Spent 1 Hope and cleared {amount} HP instead of a death move (once per long rest)."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Instead of death move: clear HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "deathMove",
+      "move": "battleHardened"
+     }
+    ],
+    "texts": {
+     "button": "Instead of death move: clear HP",
+     "reportTitle": "Battle-Hardened - Instead of death move: clear HP"
+    }
+   }
+  ]
+ }
+}

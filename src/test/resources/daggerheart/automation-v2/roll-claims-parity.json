@@ -1,0 +1,177 @@
+{
+ "description": "G2b: maintained entries converted by convert-v1.ts (asserted by g2b-parity.test.ts) that OnlineSessionServerTest runs through the automation batch: per-roll claims, claim groups and the ally audience.",
+ "endlessCharisma": {
+  "entry": "endless-charisma",
+  "automation": {
+   "rules": [
+    {
+     "id": "trigger-hope",
+     "label": "Endless Charisma: reroll Hope Die",
+     "trigger": {
+      "type": "roll",
+      "phase": "after",
+      "on": "trait",
+      "activation": "optional",
+      "audience": "self",
+      "scope": "any",
+      "group": "charisma-reroll"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.roll.hasDuality"
+       },
+       "unavailable": "Choose a Hope or Fear die from a Duality roll."
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "dualityDice",
+       "operation": "reroll",
+       "die": "hope"
+      }
+     ],
+     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+     "condition": {
+      "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+     },
+     "texts": {
+      "chatButton": "Endless Charisma: reroll Hope Die",
+      "reportTitle": "Endless Charisma: reroll Hope Die"
+     }
+    },
+    {
+     "id": "trigger-fear",
+     "label": "Endless Charisma: reroll Fear Die",
+     "trigger": {
+      "type": "roll",
+      "phase": "after",
+      "on": "trait",
+      "activation": "optional",
+      "audience": "self",
+      "scope": "any",
+      "group": "charisma-reroll"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.roll.hasDuality"
+       },
+       "unavailable": "Choose a Hope or Fear die from a Duality roll."
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "dualityDice",
+       "operation": "reroll",
+       "die": "fear"
+      }
+     ],
+     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+     "condition": {
+      "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+     },
+     "texts": {
+      "chatButton": "Endless Charisma: reroll Fear Die",
+      "reportTitle": "Endless Charisma: reroll Fear Die"
+     }
+    }
+   ]
+  }
+ },
+ "supportTank": {
+  "entry": "support-tank",
+  "automation": {
+   "rules": [
+    {
+     "id": "trigger-use",
+     "label": "Support Tank: reroll Hope",
+     "trigger": {
+      "type": "roll",
+      "phase": "after",
+      "on": "duality",
+      "activation": "optional",
+      "audience": "ally",
+      "scope": "any",
+      "group": "support"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.roll.hasDuality"
+       },
+       "unavailable": "Choose a Hope or Fear die from a Duality roll."
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 2
+      },
+      {
+       "type": "dualityDice",
+       "operation": "reroll",
+       "die": "hope"
+      }
+     ],
+     "texts": {
+      "chatButton": "Support Tank: reroll Hope",
+      "reportTitle": "Support Tank: reroll Hope"
+     }
+    },
+    {
+     "id": "trigger-fear",
+     "label": "Support Tank: reroll Fear",
+     "trigger": {
+      "type": "roll",
+      "phase": "after",
+      "on": "duality",
+      "activation": "optional",
+      "audience": "ally",
+      "scope": "any",
+      "group": "support"
+     },
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.roll.hasDuality"
+       },
+       "unavailable": "Choose a Hope or Fear die from a Duality roll."
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 2
+      },
+      {
+       "type": "dualityDice",
+       "operation": "reroll",
+       "die": "fear"
+      }
+     ],
+     "texts": {
+      "chatButton": "Support Tank: reroll Fear",
+      "reportTitle": "Support Tank: reroll Fear"
+     }
+    }
+   ]
+  }
+ }
+}

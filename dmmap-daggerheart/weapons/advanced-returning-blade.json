@@ -1,0 +1,21 @@
+{
+ "id": "advanced-returning-blade",
+ "image": "/item-icons/lorc/spinning-sword.svg",
+ "name": "Advanced Returning Blade",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Returning",
+  "text": "When this weapon is thrown within its range, it appears in your hand immediately after the attack."
+ }
+}

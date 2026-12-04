@@ -1,0 +1,75 @@
+{
+ "id": "damnation",
+ "name": "Damnation",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Successful Damnation: Stress damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Damnation",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.stress.max - actor.tracks.stress.marked) >= 1"
+      },
+      "unavailable": "Not enough free Stress"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Stress to mark",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.stress.max - actor.tracks.stress.marked"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough free Stress"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Successful Damnation: Stress damage",
+      "count": {
+       "expr": "results.amount"
+      },
+      "sides": 20,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Damnation: Stress damage",
+     "roll": "Successful Damnation: Stress damage"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 9,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success, **mark any number of Stress** to roll an equal number of **d20s**, dealing magic damage equal to the total result. If this attack defeats the target, all adversaries within Far range of the target must mark a Stress."
+}

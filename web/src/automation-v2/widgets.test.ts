@@ -1,0 +1,318 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AUTOMATION_STATE_VERSION, syncAutomationState } from '../daggerheart/automation-state';
+import { emptyCharacter, type Feature } from '../daggerheart/data';
+import type { Automation as V1Automation } from './v1-types';
+import { sheetContext, sheetSources } from './dispatch';
+import { rollEventContext, rollEventData } from './roll-event';
+import type { Automation, Reset } from './schema';
+import { withTexts } from './test-texts';
+import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './surfaces';
+import { runRule } from './runtime';
+import { FakeElement, installFakeDom, openDialog } from './test-dom';
+import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
+  selectionDialog, sourceRow } from './widgets';
+
+const spark: Automation = { rules: [
+  { id: 'setup', trigger: { type: 'passive' }, steps: [
+    { type: 'resource', id: 'charge', label: 'Charge', initial: 2, max: 3 },
+    { type: 'counter', id: 'burst', max: 1, per: 'longRest' },
+    { type: 'counter', id: 'boost', max: 2, per: 'session' },
+  ] },
+  { id: 'focus', label: 'Focus', trigger: { type: 'action' }, steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }] },
+  { id: 'burst', label: 'Burst', texts: { button: 'Unleash {label}', blocked: 'Spent:' }, trigger: { type: 'action', visibility: 'both' },
+    steps: [{ type: 'spend', resource: { resource: 'charge' }, amount: 2 }, { type: 'use', counter: 'burst' }] },
+  { id: 'secret', label: 'Secret', presentation: { hidden: true }, trigger: { type: 'action' }, steps: [] },
+  { id: 'chat', label: 'Chat only', trigger: { type: 'action', visibility: 'chat' }, steps: [] },
+  { id: 'camp', label: 'Camp', trigger: { type: 'action', timing: 'rest' }, steps: [] },
+  { id: 'gated', label: 'Gated', condition: { expr: 'resources.charge > 5' }, trigger: { type: 'action' }, steps: [] },
+  { id: 'boost', label: 'Boost', description: 'When it matters.', trigger: { type: 'roll', phase: 'before', on: 'action',
+    activation: 'optional', defaultOn: true }, steps: [{ type: 'rollModifier', value: 2, dice: { count: 1, sides: 4 } },
+    { type: 'spend', resource: { resource: 'charge' }, amount: 1 }, { type: 'use', counter: 'boost' }] },
+  { id: 'steady', label: 'Steady', texts: { name: '{label}', option: 'Hold firm' }, trigger: { type: 'roll', phase: 'before', on: 'action',
+    activation: 'required' }, steps: [{ type: 'rollModifier', value: -1 }] },
+  { id: 'damage-only', label: 'Damage only', trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' },
+    steps: [{ type: 'rollModifier', value: 1 }] },
+  { id: 'recover', label: 'Recover', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', section: 'result' },
+    steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }] },
+  { id: 'after-feature', label: 'Echo', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [] },
+] };
+
+// Task TX2b: the rules carry their required texts, as the feature row shows them with the labels these tests pass (no origin).
+const feature = (name: string, automation: Automation): Feature =>
+  ({ source: 'Class', name, text: '', automation: withTexts(automation, name) as unknown as V1Automation });
+
+function setup(automation: Automation = spark, configure?: (c: ReturnType<typeof emptyCharacter>) => void) {
+  const c = emptyCharacter('Hero');
+  c.mancer = { done: true };
+  c.hope.on = 2;
+  c.features = [feature('Spark', automation)];
+  expect(syncAutomationState(c)).toBeUndefined();
+  configure?.(c);
+  const { sources, problems } = sheetSources(c);
+  expect(problems).toEqual([]);
+  return { c, sources, source: sources[0], ctx: sheetContext(c, { sources }) };
+}
+
+function setUsed(c: ReturnType<typeof emptyCharacter>, counter: string, used: number, per: Reset): void {
+  const state = c.automationState ??= { version: AUTOMATION_STATE_VERSION, sources: {} };
+  const key = c.features[0].instanceId!;
+  const source = state.sources[key] ??= { source: { kind: 'feature', name: c.features[0].name } };
+  source.counters = { ...source.counters, [counter]: { used, per } };
+}
+
+const texts = (node: FakeElement) => node.children.map(child => typeof child === 'string' ? child : child.text());
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('v2 source rows', () => {
+  it('lays out resources, free actions and counter groups from rule data and hides non-sheet rules', async () => {
+    installFakeDom();
+    const { c, ctx, source } = setup();
+    const view = await sourceView(ctx, source, { actor: c.name });
+    const row = sourceRow(view, 'Spark', async () => {}) as unknown as FakeElement;
+    expect(row.className).toBe('row actions');
+    expect(row.children).toHaveLength(3);
+    const [resource, focus, group] = row.children as FakeElement[];
+    const input = resource.querySelector('input')!;
+    expect([resource.text(), input.value, input.max, input.readOnly, input.title, input.ariaLabel])
+      .toEqual(['Charge', '2', '3', true, resourceReadOnly(), 'Charge']);
+    expect([focus.tag, focus.className, focus.text(), focus.disabled]).toEqual(['button', 'small primary', 'Focus (1 Hope)', false]);
+    expect(group.ariaLabel).toBe('Spark limited actions');
+    expect(texts(group)).toEqual(['Unleash Burst (2 Charge)', '1/1 per long rest']);
+    expect((group.children[1] as FakeElement).className).toBe('muted usage-counter');
+  });
+
+  it('puts a counter shared by every sheet action at the row end, like a v1 source limit', async () => {
+    installFakeDom();
+    const { c, ctx, source } = setup({ rules: [
+      { id: 'limit', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'source', max: 2, per: 'shortRest' }] },
+      { id: 'a', label: 'Strike', trigger: { type: 'action' }, steps: [{ type: 'use', counter: 'source' }] },
+      { id: 'b', label: 'Parry', trigger: { type: 'action' }, steps: [{ type: 'use', counter: 'source' }] },
+    ] });
+    const row = sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', async () => {}) as unknown as FakeElement;
+    expect(texts(row)).toEqual(['Strike', 'Parry', '2/2 per short rest']);
+  });
+
+  it('returns null without touching the row when a source has nothing for the sheet', async () => {
+    installFakeDom();
+    const { c, ctx, source } = setup({ rules: [{ id: 'calm', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] }] });
+    const existing = new FakeElement('div');
+    existing.append('kept');
+    expect(sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', async () => {}, existing as unknown as HTMLElement)).toBeNull();
+    expect(existing.text()).toBe('kept');
+  });
+
+  it('disables blocked actions with the v1 blocker wording and the configured tooltip prefix', async () => {
+    installFakeDom();
+    const { c, ctx, source } = setup(spark, sheet => {
+      sheet.hope.on = 0;
+      setUsed(sheet, 'burst', 1, 'longRest');
+    });
+    const view = await sourceView(ctx, source, { actor: c.name });
+    expect(view.actions.map(action => [action.text, action.blocker, action.title])).toEqual([
+      ['Focus (1 Hope)', 'Not enough Hope', 'Not enough Hope'],
+      ['Unleash Burst (2 Charge)', 'No uses left until a long rest', 'Spent: No uses left until a long rest'],
+    ]);
+    const run = vi.fn(async () => {});
+    const row = sourceRow(view, 'Spark', run) as unknown as FakeElement;
+    const buttons = row.buttons();
+    expect(buttons.map(button => [button.disabled, button.title])).toEqual([
+      [true, 'Not enough Hope'], [true, 'Spent: No uses left until a long rest']]);
+    expect(texts(row.querySelector('span')!)).toContain('0/1 per long rest');
+    buttons[0].disabled = false;
+    await buttons[0].click();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('runs an action once at a time and re-enables it afterwards', async () => {
+    installFakeDom();
+    const { c, ctx, source } = setup();
+    let release!: () => void;
+    const run = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
+    const row = sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', run) as unknown as FakeElement;
+    const focus = row.buttons('Focus (1 Hope)')[0];
+    const first = focus.click();
+    expect(focus.disabled).toBe(true);
+    focus.disabled = false;
+    void focus.click();
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0]).toEqual([expect.objectContaining({ text: 'Focus (1 Hope)' })]);
+    release();
+    await first;
+    expect(focus.disabled).toBe(false);
+  });
+});
+
+describe('v2 roll rows', () => {
+  const event = () => rollEventContext({ kind: 'action', tags: ['trait:Agility', 'action'] });
+
+  it('renders matching before-roll options with v1 row text, cost, uses and activation', async () => {
+    installFakeDom();
+    const { c, ctx, sources } = setup();
+    const views = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
+    expect(views.map(view => [view.name, optionRowText(view), view.detail, view.checked, view.disabled])).toEqual([
+      ['Spark', ' - Boost (+2) +1d4 (1 Charge)', 'When it matters. (2/2 left)', true, false],
+      ['Steady', ' - Hold firm (-1)', 'Required', true, true],
+    ]);
+    const changes: boolean[] = [];
+    const { row, input } = rollOptionRow(views[0], checked => changes.push(checked));
+    const fake = row as unknown as FakeElement;
+    expect(fake.className).toBe('dh-roll-option-row');
+    expect(fake.querySelector('b')!.text()).toBe('Spark');
+    expect(fake.querySelector('small')!.text()).toBe('When it matters. (2/2 left)');
+    await (input as unknown as FakeElement).toggle(false);
+    expect(changes).toEqual([false]);
+    expect((rollOptionRow(views[1]).input as unknown as FakeElement).disabled).toBe(true);
+  });
+
+  it('shows an exhausted option unchecked and disabled with its blocker', async () => {
+    installFakeDom();
+    const { c, ctx, sources } = setup(spark, sheet => setUsed(sheet, 'boost', 2, 'session'));
+    const [boost] = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
+    expect([boost.checked, boost.disabled, boost.blocker, boost.detail]).toEqual([false, true, 'No uses left this session', 'When it matters. (0/2 left)']);
+    const row = rollOptionRow(boost).row as unknown as FakeElement;
+    expect(row.querySelectorAll('small').map(node => [node.className, node.text()])).toEqual([
+      ['muted', 'When it matters. (0/2 left)'], ['error', 'No uses left this session']]);
+  });
+
+  it('renders after-roll triggers as section-styled buttons with costs', async () => {
+    installFakeDom();
+    const { c, ctx, sources } = setup();
+    const roll = rollEventData(event(), { total: 9, duality: { hope: 3, fear: 6 } });
+    const views = await rollTriggerViews(ctx, sources, roll, { actor: ctx.actor }, () => ({ actor: c.name }));
+    const run = vi.fn(async () => {});
+    const buttons = views.map(view => rollTriggerButton(view, run) as unknown as FakeElement);
+    expect(buttons.map(button => [button.className, button.text()])).toEqual([['small primary', 'Recover (1 Hope)'], ['small related', 'Echo']]);
+    await buttons[0].click();
+    expect(run).toHaveBeenCalledWith(views[0]);
+  });
+});
+
+describe('v2 dialogs and messages', () => {
+  it('reports results and messages as accessible in-app elements', () => {
+    installFakeDom();
+    const report = reportView({ title: 'Spark - Burst', lines: ['spent 2 Charge', 'Done.'] }) as unknown as FakeElement;
+    expect(report.querySelector('b')!.text()).toBe('Spark - Burst');
+    expect(report.querySelectorAll('li').map(item => item.text())).toEqual(['spent 2 Charge', 'Done.']);
+    const message = inlineMessage('Could not use Burst') as unknown as FakeElement;
+    expect([message.className, message.role, message.text()]).toEqual(['error', 'alert', 'Could not use Burst']);
+  });
+
+  it('selects one option with radio buttons and several with validated checkboxes', async () => {
+    const { body } = installFakeDom();
+    const items = [{ id: 'a', label: 'Ash' }, { id: 'b', label: 'Birch', detail: 'tree' }, { id: 'c', label: 'Cedar' }];
+    const single = selectionDialog({ title: 'Pick', prompt: 'Choose one', items, min: 1, max: 1 });
+    let dialog = openDialog(body, 'Pick')!;
+    expect(dialog.querySelector('legend')!.text()).toBe('Choose one');
+    expect(dialog.querySelectorAll('input').map(input => [input.type, input.checked])).toEqual([['radio', true], ['radio', false], ['radio', false]]);
+    dialog.querySelectorAll('input')[0].checked = false;
+    dialog.querySelectorAll('input')[1].checked = true;
+    await dialog.buttons('Continue')[0].click();
+    expect(await single).toEqual(['b']);
+    expect(openDialog(body)).toBeUndefined();
+
+    const several = selectionDialog({ title: 'Pick', prompt: 'Choose two', items, min: 2, max: 2 });
+    dialog = openDialog(body, 'Pick')!;
+    const inputs = dialog.querySelectorAll('input');
+    expect(inputs.map(input => input.type)).toEqual(['checkbox', 'checkbox', 'checkbox']);
+    inputs[0].checked = true;
+    await dialog.buttons('Continue')[0].click();
+    expect(dialog.querySelector('[role="alert"]')!.text()).toBe('Select exactly 2.');
+    expect(dialog.open).toBe(true);
+    inputs[2].checked = true;
+    await dialog.buttons('Continue')[0].click();
+    expect(await several).toEqual(['a', 'c']);
+  });
+
+  it('resolves undefined when a selection is cancelled and blocks impossible selections', async () => {
+    const { body } = installFakeDom();
+    const cancelled = selectionDialog({ title: 'Pick', prompt: 'Choose', items: [{ id: 'a', label: 'Ash' }], min: 1, max: 1 });
+    await openDialog(body)!.buttons('Cancel')[0].click();
+    expect(await cancelled).toBeUndefined();
+    const empty = selectionDialog({ title: 'Pick', prompt: 'Choose', items: [], min: 1, max: 1 });
+    const dialog = openDialog(body)!;
+    expect(dialog.text()).toContain('Nothing is available to choose.');
+    expect(dialog.buttons('Continue')[0].disabled).toBe(true);
+    dialog.close();
+    expect(await empty).toBeUndefined();
+  });
+
+  it('accepts only whole amounts within the requested bounds', async () => {
+    const { body } = installFakeDom();
+    const amount = amountDialog({ title: 'Spend', prompt: 'How many tokens?', min: 1, max: 3 });
+    const dialog = openDialog(body, 'Spend')!;
+    const input = dialog.querySelector('input')!;
+    expect([input.value, input.min, input.max, input.ariaLabel]).toEqual(['1', '1', '3', 'How many tokens?']);
+    for (const value of ['4', '1.5', '']) {
+      input.value = value;
+      await dialog.buttons('Continue')[0].click();
+      expect(dialog.querySelector('[role="alert"]')!.text()).toBe('Enter a whole number from 1 to 3.');
+    }
+    input.value = '3';
+    await dialog.buttons('Continue')[0].click();
+    expect(await amount).toBe(3);
+    const cancelled = amountDialog({ title: 'Spend', prompt: 'How many?', min: 0, max: 0 });
+    await openDialog(body)!.buttons('Cancel')[0].click();
+    expect(await cancelled).toBeUndefined();
+  });
+});
+
+describe('v2 mode display and mode reports (task F2)', () => {
+  /** A native mode feature with other names, a different mode group and costs: no feature-specific code reads any of it. */
+  const attunement: Automation = { rules: [
+    { id: 'attune', label: 'Attune', trigger: { type: 'action' }, steps: [
+      { type: 'spend', resource: { track: 'hope' }, amount: 1 },
+      { type: 'choose', prompt: 'Element', options: [{ id: 'Fire', label: 'Fire' }, { id: 'Frost', label: 'Frost' }], min: 1, max: 1, as: 'element' },
+      { type: 'branch', condition: { expr: 'contains(results.element, "Fire")' }, then: [{ type: 'setMode', group: 'elemental_form', mode: 'Fire',
+        effect: { key: 'blaze', name: 'Blazing Form', kind: 'buff', duration: 'scene', stacking: 'replaceKey' } }] },
+      { type: 'branch', condition: { expr: 'contains(results.element, "Frost")' }, then: [{ type: 'setMode', group: 'elemental_form', mode: 'Frost',
+        effect: { key: 'rime', name: 'Rime Form', kind: 'buff', duration: 'scene', stacking: 'replaceKey' } }] },
+    ] },
+    { id: 'release', label: 'Release', trigger: { type: 'action' }, steps: [{ type: 'clearMode', group: 'elemental_form' }] },
+  ] };
+
+  it('shows no mode until one is entered, then the mode effect name under the group name', async () => {
+    installFakeDom();
+    const { c, source, ctx } = setup(attunement);
+    expect((await sourceView(ctx, source, { actor: c.name })).modes).toEqual([]);
+    const result = await runRule({ ...ctx, createId: () => 'fx-1', interactions: { choose: () => ['Fire'] } }, source, 'attune');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(result.state.sources[source.key].modes).toEqual({ elemental_form: { mode: 'Fire', effect: 'fx-1' } });
+    const after = { ...ctx, state: result.state };
+    const view = await sourceView(after, source, { actor: c.name });
+    expect(view.modes).toEqual([{ group: 'elemental_form', mode: 'Fire', label: 'Blazing Form' }]);
+    const row = sourceRow(view, 'Attunement', async () => {}) as unknown as FakeElement;
+    const field = row.querySelectorAll('.mode-field')[0];
+    expect(field.text()).toBe('Elemental formBlazing Form');
+    expect(field.querySelectorAll('output')[0].ariaLabel).toBe('Elemental form');
+    expect(actionReport(ctx, source, attunement.rules[0], result, { actor: c.name }).lines)
+      .toEqual(['spent 1 Hope', 'entered Blazing Form']);
+  });
+
+  it('reports leaving the previous mode when switching and when cleared', async () => {
+    const { c, source, ctx } = setup(attunement);
+    let n = 0;
+    const run = async (state: typeof ctx.state, rule: string, element?: string) => {
+      const result = await runRule({ ...ctx, state, createId: () => `fx-${++n}`, interactions: { choose: () => [element!] } }, source, rule);
+      if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+      return result;
+    };
+    const fire = await run(ctx.state, 'attune', 'Fire');
+    const frost = await run(fire.state, 'attune', 'Frost');
+    expect(actionReport({ ...ctx, state: fire.state }, source, attunement.rules[0], frost, { actor: c.name }).lines)
+      .toEqual(['spent 1 Hope', 'left Blazing Form', 'entered Rime Form']);
+    const released = await run(frost.state, 'release');
+    expect(actionReport({ ...ctx, state: frost.state }, source, attunement.rules[1], released, { actor: c.name }).lines).toEqual(['left Rime Form']);
+    expect(released.state.sources[source.key].modes).toEqual({});
+    expect(await sourceView({ ...ctx, state: released.state }, source, { actor: c.name })).toMatchObject({ modes: [] });
+  });
+
+  it('reports only the cost and the explicit report steps of an explicitReport action', async () => {
+    const explicit: Automation = { rules: [{ ...attunement.rules[0], presentation: { explicitReport: true },
+      steps: [...attunement.rules[0].steps, { type: 'report', text: 'Attuned to {element}', values: { element: { expr: 'results.element' } } }] }] };
+    const { c, source, ctx } = setup(explicit);
+    const result = await runRule({ ...ctx, createId: () => 'fx', interactions: { choose: () => ['Frost'] } }, source, 'attune');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(actionReport(ctx, source, explicit.rules[0], result, { actor: c.name }).lines).toEqual(['spent 1 Hope', 'Attuned to Frost']);
+  });
+});

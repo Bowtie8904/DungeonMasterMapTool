@@ -1,0 +1,45 @@
+{
+ "id": "monetts-cloak",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Monett’s Cloak",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 16,
+  "severe": 39
+ },
+ "feature": {
+  "name": "Magic",
+  "text": "You can’t mark an Armor Slot to reduce physical damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-magic",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Magic: no Armor Slots against physical damage",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"physical\""
+      },
+      "unavailable": "Physical damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "blockArmor"
+     }
+    ],
+    "texts": {
+     "name": "Magic",
+     "option": "Can't mark Armor Slots against physical damage"
+    }
+   }
+  ]
+ }
+}

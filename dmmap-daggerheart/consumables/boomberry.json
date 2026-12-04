@@ -1,0 +1,68 @@
+{
+ "id": "boomberry",
+ "image": "/item-icons/lorc/elderberry.svg",
+ "name": "Boomberry",
+ "rarity": "Uncommon",
+ "text": "Two of these berries will suffice for a full meal, but when you eat them, on a roll of 1 on a d12 they explode, causing you to mark 2 HP and 2 Stress. Craft into: Boomberry Jam.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-eat",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "table",
+      "dice": {
+       "count": 1,
+       "sides": 12
+      },
+      "outcomes": [
+       {
+        "min": 1,
+        "max": 1,
+        "text": "The berries explode: mark 2 HP and 2 Stress.",
+        "steps": [
+         {
+          "type": "change",
+          "operation": "mark",
+          "resource": {
+           "track": "hp"
+          },
+          "amount": 2
+         },
+         {
+          "type": "change",
+          "operation": "mark",
+          "resource": {
+           "track": "stress"
+          },
+          "amount": 2
+         }
+        ]
+       },
+       {
+        "min": 2,
+        "max": 12,
+        "text": "A safe, filling meal.",
+        "steps": []
+       }
+      ]
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "id": "tincture-of-fortified-thoughts",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Tincture of Fortified Thoughts",
+ "rarity": "Rare",
+ "text": "You clear 1d4 Stress and have advantage on Reaction Rolls against effects to change your state of mind until your next rest. If you fail such a Reaction Roll, you can mark 2 Stress to succeed instead, ending the tincture’s effect.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-drink",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Fortified Thoughts",
+       "name": "Fortified Thoughts",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Advantage on Reaction Rolls against effects that change your state of mind until your next rest. If you fail such a roll, you can mark 2 Stress to succeed instead, ending this effect.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-succeed",
+          "label": "Failed: mark 2 Stress to succeed",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 2
+           },
+           {
+            "type": "removeEffect",
+            "key": "Fortified Thoughts"
+           }
+          ],
+          "texts": {
+           "button": "Failed: mark 2 Stress to succeed",
+           "chatButton": "Failed: mark 2 Stress to succeed",
+           "roll": "Failed: mark 2 Stress to succeed",
+           "reportTitle": "{source} - Failed: mark 2 Stress to succeed"
+          }
+         },
+         {
+          "id": "option-mind",
+          "label": "Fortified Thoughts",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Reaction Rolls only; on a failure you can mark 2 Stress to succeed instead.",
+          "texts": {
+           "option": "Advantage against effects that change your state of mind",
+           "applied": "{source} - Fortified Thoughts",
+           "name": "Fortified Thoughts"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "mind"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

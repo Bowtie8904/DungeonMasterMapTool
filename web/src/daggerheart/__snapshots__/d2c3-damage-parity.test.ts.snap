@@ -1,0 +1,1755 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`D2-c3 damage action: sheet and dialog parity > disables the action like v1 when its cost cannot be paid 1`] = `
+{
+  "logs": [],
+  "opened": false,
+  "state": [
+    "Strike (9 Hope)",
+    true,
+    "Not enough Hope",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > disables the action like v1 when its cost cannot be paid 2`] = `
+{
+  "logs": [],
+  "opened": false,
+  "state": [
+    "Strike (9 Stress)",
+    true,
+    "Not enough free Stress",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > disables the roll while Hope is missing, and re-checks the action when the sheet changes under the open dialog 1`] = `
+{
+  "blocked": {
+    "error": "Not enough Hope",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": true,
+  },
+  "open": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "rolls": 0,
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the dice count from a source resource like v1 1`] = `
+{
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d8+4",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d8",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward damage bonus",
+        "+4",
+        undefined,
+      ],
+    ],
+    "expression": "3d8+4",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a confirmation 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": "StrikeReally?CancelContinue",
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d10",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a cost 1`] = `
+{
+  "after": [
+    "Strike (1 Hope, 1 Stress)",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    -1,
+    1,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d10",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike (1 Hope, 1 Stress)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a flat bonus 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d8+6",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d8",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward damage bonus",
+        "+6",
+        undefined,
+      ],
+    ],
+    "expression": "3d8+6",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a limited use 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d10",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a negative bonus 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6-1",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward damage bonus",
+        "-1",
+        undefined,
+      ],
+    ],
+    "expression": "3d6-1",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for a report 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6+2",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward damage bonus",
+        "+2",
+        undefined,
+      ],
+    ],
+    "expression": "3d6+2",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for extra dice 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6+2d6",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward",
+        "2d6",
+        undefined,
+      ],
+    ],
+    "expression": "3d6+2d6",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for fixed physical dice 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "1d12",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "1d12",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "1d12",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for no damage type 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d6",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > opens the same damage dialog and sends the same roll for one magic die 1`] = `
+{
+  "after": [
+    "Strike",
+    false,
+    "",
+  ],
+  "closed": true,
+  "confirmText": undefined,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d8",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "3d8",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d8",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > pays nothing and sends nothing when the dialog is cancelled, and keeps the action available 1`] = `
+{
+  "button": [
+    "Strike (1 Hope)",
+    false,
+    "",
+  ],
+  "commits": 0,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "rolls": 0,
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > scales dice by the Spellcast trait like v1, and blocks like v1 without it 1`] = `
+{
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "2d8+1",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "2d8",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Ward damage bonus",
+        "+1",
+        undefined,
+      ],
+    ],
+    "expression": "2d8+1",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike (1 Hope)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 damage action: sheet and dialog parity > scales dice by the Spellcast trait like v1, and blocks like v1 without it 2`] = `
+{
+  "opened": {
+    "error": "",
+    "heading": "Ward damage (+0)",
+    "preview": [
+      "Applied: .",
+      "1",
+    ],
+    "send": false,
+  },
+  "request": {
+    "contributions": [
+      [
+        "Ward damage (Proficiency 3)",
+        "0+1",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "1",
+    "label": "Ward damage",
+    "rollSource": {
+      "name": "Ward",
+      "source": "Class",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Ward",
+  },
+  "state": [
+    "Strike (1 Hope)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays arcticite-shard identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Arcticite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Arcticite Shard damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d6",
+    "label": "Arcticite Shard damage",
+    "rollSource": {
+      "name": "Arcticite Shard",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Arcticite Shard",
+  },
+  "state": [
+    "Throw: 3d6 magic damage (Restrained)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays arcticite-shard identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Arcticite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Throw: 3d6 magic damage (Restrained)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays blood-bind identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Blood Bind damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": {
+    "contributions": [
+      [
+        "Blood Bind damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d10",
+    "label": "Blood Bind damage",
+    "rollSource": {
+      "name": "Blood Bind",
+      "source": "Grace - Level 1 Spell",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Blood Bind",
+  },
+  "state": [
+    "Bound target spotlighted: damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays blood-bind identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Blood Bind damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": undefined,
+  "state": [
+    "Bound target spotlighted: damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays book-of-korvax identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Book of Korvax damage (+0)",
+    "preview": [
+      "Applied: .",
+      "2d12+4",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": {
+    "contributions": [
+      [
+        "Book of Korvax damage (Proficiency 3)",
+        "2d12",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Book of Korvax damage bonus",
+        "+4",
+        undefined,
+      ],
+    ],
+    "expression": "2d12+4",
+    "label": "Book of Korvax damage",
+    "rollSource": {
+      "name": "Book of Korvax",
+      "source": "Grace - Level 1 Spell",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Book of Korvax",
+  },
+  "state": [
+    "Adversary in or enters circle: damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays book-of-korvax identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Book of Korvax damage (+0)",
+    "preview": [
+      "Applied: .",
+      "2d12+4",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": undefined,
+  "state": [
+    "Adversary in or enters circle: damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays darkstone identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Darkstone damage (+0)",
+    "preview": [
+      "Applied: .",
+      "2d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Darkstone damage (Proficiency 3)",
+        "2d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "2d6",
+    "label": "Darkstone damage",
+    "rollSource": {
+      "name": "Darkstone",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Darkstone",
+  },
+  "state": [
+    "Exposed to magical light: 2d6 magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays darkstone identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Darkstone damage (+0)",
+    "preview": [
+      "Applied: .",
+      "2d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Exposed to magical light: 2d6 magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays death-grip identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Death Grip damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6+2",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": {
+    "contributions": [
+      [
+        "Death Grip damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Death Grip damage bonus",
+        "+2",
+        undefined,
+      ],
+    ],
+    "expression": "3d6+2",
+    "label": "Death Grip damage",
+    "rollSource": {
+      "name": "Death Grip",
+      "source": "Grace - Level 1 Spell",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Death Grip",
+  },
+  "state": [
+    "Successful cast: vines damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays death-grip identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Death Grip damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6+2",
+    ],
+    "send": false,
+  },
+  "qty": [],
+  "request": undefined,
+  "state": [
+    "Successful cast: vines damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays dripfang-poison identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Dripfang Poison damage (+0)",
+    "preview": [
+      "Applied: .",
+      "8d10",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Dripfang Poison damage (Proficiency 3)",
+        "8d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "8d10",
+    "label": "Dripfang Poison damage",
+    "rollSource": {
+      "name": "Dripfang Poison",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Dripfang Poison",
+  },
+  "state": [
+    "Poison: 8d10 direct magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays dripfang-poison identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Dripfang Poison damage (+0)",
+    "preview": [
+      "Applied: .",
+      "8d10",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Poison: 8d10 direct magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays emberite-shard identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Emberite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Emberite Shard damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d6",
+    "label": "Emberite Shard damage",
+    "rollSource": {
+      "name": "Emberite Shard",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Emberite Shard",
+  },
+  "state": [
+    "Throw: 3d6 magic damage (Ablaze)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays emberite-shard identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Emberite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Throw: 3d6 magic damage (Ablaze)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays fulgurite-shard identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Fulgurite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Fulgurite Shard damage (Proficiency 3)",
+        "3d6",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d6",
+    "label": "Fulgurite Shard damage",
+    "rollSource": {
+      "name": "Fulgurite Shard",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Fulgurite Shard",
+  },
+  "state": [
+    "Throw: 3d6 magic damage (1d4 Stress)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays fulgurite-shard identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Fulgurite Shard damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d6",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Throw: 3d6 magic damage (1d4 Stress)",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays jar-of-lost-voices identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Jar of Lost Voices damage (+0)",
+    "preview": [
+      "Applied: .",
+      "6d8",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Jar of Lost Voices damage (Proficiency 3)",
+        "6d8",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "6d8",
+    "label": "Jar of Lost Voices damage",
+    "rollSource": {
+      "name": "Jar of Lost Voices",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Jar of Lost Voices",
+  },
+  "state": [
+    "Open the jar: 6d8 magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays jar-of-lost-voices identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Jar of Lost Voices damage (+0)",
+    "preview": [
+      "Applied: .",
+      "6d8",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Open the jar: 6d8 magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays stardrop identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Stardrop damage (+0)",
+    "preview": [
+      "Applied: .",
+      "8d20",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Stardrop damage (Proficiency 3)",
+        "8d20",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "8d20",
+    "label": "Stardrop damage",
+    "rollSource": {
+      "name": "Stardrop",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Stardrop",
+  },
+  "state": [
+    "Summon comets: 8d20 physical damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays stardrop identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Stardrop damage (+0)",
+    "preview": [
+      "Applied: .",
+      "8d20",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Summon comets: 8d20 physical damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays storm-in-a-bottle identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Storm in a Bottle damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10+3",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Storm in a Bottle damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+      [
+        "Storm in a Bottle damage bonus",
+        "+3",
+        undefined,
+      ],
+    ],
+    "expression": "3d10+3",
+    "label": "Storm in a Bottle damage",
+    "rollSource": {
+      "name": "Storm in a Bottle",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage",
+    "weapon": "Storm in a Bottle",
+  },
+  "state": [
+    "Open or break: 3d10+3 physical damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays storm-in-a-bottle identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Storm in a Bottle damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10+3",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Open or break: 3d10+3 physical damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays yifang-sands identically in v1 and v2, completing and cancelling the dialog 1`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Yifang Sands damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "qty": [
+    1,
+  ],
+  "request": {
+    "contributions": [
+      [
+        "Yifang Sands damage (Proficiency 3)",
+        "3d10",
+        [
+          {
+            "impact": "3 dice",
+            "label": "Base Proficiency",
+          },
+        ],
+      ],
+    ],
+    "expression": "3d10",
+    "label": "Yifang Sands damage",
+    "rollSource": {
+      "name": "Yifang Sands",
+      "source": "consumable",
+      "text": "",
+    },
+    "source": "damage,magicdamage",
+    "weapon": "Yifang Sands",
+  },
+  "state": [
+    "Ignite: 3d10 magic damage",
+    false,
+    "",
+  ],
+}
+`;
+
+exports[`D2-c3 maintained entries completed by the damage action > plays yifang-sands identically in v1 and v2, completing and cancelling the dialog 2`] = `
+{
+  "closed": true,
+  "logs": [],
+  "net": [
+    0,
+    0,
+    0,
+  ],
+  "opened": {
+    "error": "",
+    "heading": "Yifang Sands damage (+0)",
+    "preview": [
+      "Applied: .",
+      "3d10",
+    ],
+    "send": false,
+  },
+  "qty": [
+    2,
+  ],
+  "request": undefined,
+  "state": [
+    "Ignite: 3d10 magic damage",
+    false,
+    "",
+  ],
+}
+`;

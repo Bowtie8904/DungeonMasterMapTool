@@ -1,0 +1,18 @@
+{
+ "id": "crossbow",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Crossbow",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 1,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "starter": true
+}

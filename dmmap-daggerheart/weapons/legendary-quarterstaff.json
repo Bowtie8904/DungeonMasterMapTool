@@ -1,0 +1,34 @@
+{
+ "id": "legendary-quarterstaff",
+ "image": "/item-icons/delapouite/bo.svg",
+ "name": "Legendary Quarterstaff",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 12,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "_editorOriginal": {
+  "id": "legendary-quarterstaff",
+  "image": "/item-icons/delapouite/wood-stick.svg",
+  "name": "Legendary Quarterstaff",
+  "tier": 4,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Instinct",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 12,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  }
+ }
+}

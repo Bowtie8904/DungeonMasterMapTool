@@ -1,0 +1,18 @@
+{
+ "id": "arcane-gauntlets",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Arcane Gauntlets",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 3,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

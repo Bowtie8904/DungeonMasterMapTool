@@ -1,0 +1,15 @@
+{
+ "id": "emberwoven-armor",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Emberwoven Armor",
+ "tier": 4,
+ "armor": {
+  "score": 6,
+  "major": 13,
+  "severe": 36
+ },
+ "feature": {
+  "name": "Burning",
+  "text": "When an adversary attacks you within Melee range, they mark a Stress."
+ }
+}

@@ -1,0 +1,121 @@
+{
+ "id": "rogue",
+ "name": "Rogue",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Midnight",
+  "Grace"
+ ],
+ "text": "As a rogue, you have experience fighting with your blade as well as your wit, preferring to move quickly and fight quietly.",
+ "startingHp": 6,
+ "startingEvasion": 12,
+ "features": [
+  {
+   "name": "Rogue’s Dodge",
+   "text": "**Spend 3 Hope** to gain a +2 bonus to your Evasion until the next time an attack succeeds against you. Otherwise, this bonus lasts until your next rest.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Rogue’s Dodge",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Rogue’s Dodge",
+         "name": "Rogue’s Dodge",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Rogue’s Dodge",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "evasion",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Rogue’s Dodge",
+       "chatButton": "Rogue’s Dodge",
+       "roll": "Rogue’s Dodge",
+       "reportTitle": "Rogue - Rogue’s Dodge"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Cloaked",
+   "text": "Any time you would be *Hidden*, you are instead *Cloaked*. In addition to the benefits of the *Hidden* condition, while *Cloaked* you remain unseen if you are stationary when an adversary moves to where they would normally see you. After you make an attack or end a move within line of sight of an adversary, you are no longer *Cloaked*.",
+   "type": "class"
+  },
+  {
+   "name": "Sneak Attack",
+   "text": "When you succeed on an attack while *Cloaked* or while an ally is within Melee range of your target, add a number of **d6s** equal to your tier to your damage roll.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-sneak",
+      "label": "Sneak Attack",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "actor.level >= 8 ? (4) : (actor.level >= 5 ? (3) : (actor.level >= 2 ? (2) : (1)))"
+         },
+         "sides": 6
+        }
+       }
+      ],
+      "description": "Successful attack while Cloaked or while an ally is within Melee range of the target.",
+      "texts": {
+       "option": "Add d6s equal to your tier to damage",
+       "name": "Sneak Attack",
+       "applied": "Rogue - Sneak Attack"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "sneak"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

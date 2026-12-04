@@ -1,0 +1,550 @@
+{
+ "id": "deathrun",
+ "name": "Deathrun",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 10,
+ "recall": 1,
+ "text": "**Spend 3 Hope** to run a straight path through the battlefield to a point within Far range, making an attack against all adversaries within your weapon’s range along that path. Choose the order in which you deal damage to the targets you succeeded against. For the first, roll your weapon damage with a +1 bonus to your Proficiency. Then remove a die from your damage roll and deal the remaining damage to the next target. Continue to remove a die for each subsequent target until you have no more damage dice or adversaries.\n\nYou can’t target the same adversary more than once per attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Deathrun",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Deathrun\")"
+      },
+      "unavailable": "Effect is already active"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Deathrun",
+       "name": "Deathrun",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "automation": {
+        "rules": [
+         {
+          "id": "effect-counter",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "state",
+            "id": "counter",
+            "valueType": "number",
+            "initial": 0,
+            "max": 100
+           }
+          ]
+         },
+         {
+          "id": "action-end",
+          "label": "End Deathrun",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Deathrun"
+           }
+          ],
+          "texts": {
+           "button": "End",
+           "chatButton": "End Deathrun",
+           "roll": "End Deathrun",
+           "reportTitle": "{source} - End Deathrun"
+          }
+         },
+         {
+          "id": "option-damage",
+          "label": "Deathrun damage",
+          "description": "You can't target the same adversary twice.",
+          "texts": {
+           "option": "Deal damage to each target in turn, removing a die each time",
+           "applied": "{source} - Deathrun damage",
+           "name": "Deathrun"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "condition": {
+           "expr": "state.counter == 0 && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "proficiency": 1,
+            "minimumProficiency": 0
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           }
+          ]
+         },
+         {
+          "id": "option-damage-exhausted",
+          "label": "End Deathrun",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "automatic",
+           "audience": "self",
+           "repeatable": true
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "forEach",
+            "collection": {
+             "expr": "event.roll.dice"
+            },
+            "item": "die",
+            "maxIterations": 1000,
+            "steps": [],
+            "collect": {
+             "expr": "locals.die.kept && locals.die.option == optionTag(\"damage\") ? 1 : 0"
+            },
+            "as": "weaponDice"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "sum(results.weaponDice) <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Deathrun"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "End Deathrun"
+          }
+         },
+         {
+          "id": "option-damage-continue",
+          "label": "Continue Deathrun",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "repostRoll",
+            "where": {
+             "expr": "die.kept && die.option == optionTag(\"damage\")"
+            },
+            "count": 1,
+            "prompt": "Remove one die from the first damage roll",
+            "consequence": "Removed one chosen weapon die; reused the remaining first-roll damage.",
+            "unavailable": "That die was already removed or {source} has no more targets.",
+            "as": "left"
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "results.left <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Deathrun"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "Continue Deathrun",
+           "roll": "Continue Deathrun"
+          }
+         },
+         {
+          "id": "trigger-end",
+          "label": "End Deathrun",
+          "texts": {
+           "chatButton": "End Deathrun",
+           "reportTitle": "Deathrun - End Deathrun"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Deathrun"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Deathrun",
+     "chatButton": "Deathrun",
+     "roll": "Deathrun",
+     "reportTitle": "Deathrun"
+    }
+   },
+   {
+    "id": "option-run",
+    "label": "Deathrun",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Deathrun",
+       "name": "Deathrun",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "effect-counter",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "state",
+            "id": "counter",
+            "valueType": "number",
+            "initial": 0,
+            "max": 100
+           }
+          ]
+         },
+         {
+          "id": "action-end",
+          "label": "End Deathrun",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Deathrun"
+           }
+          ],
+          "texts": {
+           "button": "End",
+           "chatButton": "End Deathrun",
+           "roll": "End Deathrun",
+           "reportTitle": "{source} - End Deathrun"
+          }
+         },
+         {
+          "id": "option-damage",
+          "label": "Deathrun damage",
+          "description": "You can't target the same adversary twice.",
+          "texts": {
+           "option": "Deal damage to each target in turn, removing a die each time",
+           "applied": "{source} - Deathrun damage",
+           "name": "Deathrun"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "condition": {
+           "expr": "state.counter == 0 && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "proficiency": 1,
+            "minimumProficiency": 0
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           }
+          ]
+         },
+         {
+          "id": "option-damage-exhausted",
+          "label": "End Deathrun",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "automatic",
+           "audience": "self",
+           "repeatable": true
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "forEach",
+            "collection": {
+             "expr": "event.roll.dice"
+            },
+            "item": "die",
+            "maxIterations": 1000,
+            "steps": [],
+            "collect": {
+             "expr": "locals.die.kept && locals.die.option == optionTag(\"damage\") ? 1 : 0"
+            },
+            "as": "weaponDice"
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "sum(results.weaponDice) <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Deathrun"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "End Deathrun"
+          }
+         },
+         {
+          "id": "option-damage-continue",
+          "label": "Continue Deathrun",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "noReport": true
+          },
+          "steps": [
+           {
+            "type": "repostRoll",
+            "where": {
+             "expr": "die.kept && die.option == optionTag(\"damage\")"
+            },
+            "count": 1,
+            "prompt": "Remove one die from the first damage roll",
+            "consequence": "Removed one chosen weapon die; reused the remaining first-roll damage.",
+            "unavailable": "That die was already removed or {source} has no more targets.",
+            "as": "left"
+           },
+           {
+            "type": "setState",
+            "state": "counter",
+            "value": {
+             "expr": "state.counter + 1"
+            }
+           },
+           {
+            "type": "branch",
+            "condition": {
+             "expr": "results.left <= 1"
+            },
+            "then": [
+             {
+              "type": "removeEffect",
+              "key": "Deathrun"
+             }
+            ]
+           }
+          ],
+          "texts": {
+           "chatButton": "Continue Deathrun",
+           "roll": "Continue Deathrun"
+          }
+         },
+         {
+          "id": "trigger-end",
+          "label": "End Deathrun",
+          "texts": {
+           "chatButton": "End Deathrun",
+           "reportTitle": "Deathrun - End Deathrun"
+          },
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "section": "feature"
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "key": "Deathrun"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "option": "Run through the battlefield and attack every adversary in your path",
+     "optionNote": "then stays active as an effect",
+     "name": "Deathrun",
+     "applied": "Deathrun"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "run"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+    }
+   },
+   {
+    "id": "option-run-active",
+    "label": "Deathrun",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     }
+    ],
+    "texts": {
+     "option": "Run through the battlefield and attack every adversary in your path",
+     "optionNote": "active - no cost",
+     "name": "Deathrun",
+     "applied": "Deathrun"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "run"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Deathrun\")) && (event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+    }
+   }
+  ]
+ }
+}

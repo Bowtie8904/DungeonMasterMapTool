@@ -1,0 +1,35 @@
+{
+ "id": "rapid-riposte",
+ "name": "Rapid Riposte",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 6,
+ "recall": 0,
+ "text": "When an attack made against you from within Melee range fails, you can **mark a Stress** and seize the opportunity to deal the weapon damage of one of your active weapons to the attacker.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Rapid Riposte",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Rapid Riposte",
+     "chatButton": "Rapid Riposte",
+     "roll": "Rapid Riposte",
+     "reportTitle": "Rapid Riposte"
+    }
+   }
+  ]
+ }
+}

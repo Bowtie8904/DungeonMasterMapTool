@@ -1,0 +1,244 @@
+{
+ "id": "warlock",
+ "name": "Warlock",
+ "kind": "class",
+ "backgroundFields": [
+  "Patron",
+  "Sphere of influence"
+ ],
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "As a warlock, you’ve pledged your life to an otherworldly patron in exchange for extraordinary power.",
+ "startingHp": 5,
+ "startingEvasion": 11,
+ "features": [
+  {
+   "name": "Patron’s Boon",
+   "text": "When you fail a roll, you can **spend 3 Hope** to reroll with advantage.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Patron’s Boon",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Patron’s Boon",
+       "chatButton": "Patron’s Boon",
+       "roll": "Patron’s Boon",
+       "reportTitle": "Warlock - Patron’s Boon"
+      }
+     },
+     {
+      "id": "trigger-reroll",
+      "label": "Patron’s Boon: reroll with advantage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "This feature requires a Duality roll."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality",
+        "withAdvantage": true
+       }
+      ],
+      "texts": {
+       "chatButton": "Patron’s Boon: reroll with advantage",
+       "reportTitle": "Warlock - Patron’s Boon: reroll with advantage",
+       "roll": "Patron’s Boon: reroll with advantage"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Patron’s Pact",
+   "text": "You have committed yourself to a supernatural entity—such as a god, fae, or demon—in exchange for power. Write their name on your character sheet, then work with your GM to determine their sphere of influence (such as Nature, Chaos, Wisdom, Mischief, Love, War, Justice, or Death). Before making an action roll that relates to your patron’s sphere of influence, you can **spend a Favor **to call upon their aid, rolling your Patron Die and adding its result to the total. Your Patron Die starts at a **d6** and increases to a **d8** at level 5.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "option-patron-die",
+      "label": "Patron Die",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": 1,
+         "sides": {
+          "expr": "actor.level >= 5 ? (8) : (6)"
+         }
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Only an action related to your patron's sphere of influence.",
+      "texts": {
+       "option": "Roll a Patron Die",
+       "name": "Patron’s Pact",
+       "applied": "Warlock - Patron’s Pact - Patron Die"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "patron-die"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Favor",
+   "text": "You start with 3 Favor. You can use a downtime move to show tribute to your patron. Describe how and gain Favor equal to your Spellcast trait. Additionally, when you succeed on an action roll with Hope, you can choose to gain a Favor instead of a Hope.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "favor",
+        "label": "Favor",
+        "initial": 3,
+        "pool": "favor"
+       }
+      ]
+     },
+     {
+      "id": "hope-reward-favor",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "result"
+      },
+      "condition": {
+       "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
+      },
+      "label": "Gain 1 Favor instead of Hope",
+      "texts": {
+       "chatButton": "Gain 1 Favor instead of Hope",
+       "reportTitle": "Favor"
+      },
+      "steps": [
+       {
+        "type": "rollReward",
+        "instead": true
+       },
+       {
+        "type": "change",
+        "resource": {
+         "resource": "favor"
+        },
+        "operation": "gain",
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "Instead of gaining Hope from the successful action roll."
+       }
+      ]
+     },
+     {
+      "id": "action-tribute",
+      "label": "Downtime tribute",
+      "trigger": {
+       "type": "action",
+       "timing": "downtime"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": {
+         "expr": "max(0, actor.base.spellcast)"
+        }
+       }
+      ],
+      "texts": {
+       "button": "Downtime tribute",
+       "chatButton": "Downtime tribute",
+       "roll": "Downtime tribute"
+      }
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  }
+ ]
+}

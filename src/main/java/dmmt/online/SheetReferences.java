@@ -48,7 +48,15 @@ final class SheetReferences {
         }
     }
 
-    static void resolve(ObjectNode sheet, List<ObjectNode> files) throws IOException {
+    /**
+     * Fills the stored fields of every compact catalog reference from {@code files}. A learned feature whose catalog entry is
+     * still there but no longer has the feature (the GM removed it in the editor) leaves the character with everything saved for
+     * it ({@link RemovedFeatures}); the removals are returned so the caller can tell the player. A reference whose whole catalog
+     * entry is gone still refuses the sheet ({@link MissingReference}): it may come back, and the stored content is only there.
+     */
+    static List<RemovedFeatures.Removed> resolve(ObjectNode sheet, List<ObjectNode> files) throws IOException {
+        List<RemovedFeatures.Removed> removed = new java.util.ArrayList<>();
+        java.util.Map<ObjectNode, String> dropped = new java.util.LinkedHashMap<>();
         for (String list : LISTS) for (JsonNode node : sheet.path(list)) {
             if (!(node instanceof ObjectNode row) || !(row.get("catalog") instanceof ObjectNode link)
                     || !link.has(FIELDS) && !link.has(BASELINES)) continue;
@@ -70,18 +78,34 @@ final class SheetReferences {
                 int index = 0;
                 for (JsonNode feature : entry.path("features")) {
                     boolean match = link.has("featureId")
-                            ? link.path("featureId").asText().equals(CatalogEditor.featureId(entry, feature, "features", index))
+                            ? link.path("featureId").asText().equals(CatalogFiles.featureId(entry, feature, "features", index))
                             : link.path("feature").asInt(-1) == index;
                     if (match) { definition = feature; break; }
                     index++;
                 }
-                if (definition == null) throw missing(category, id, row);
+                if (definition == null) {
+                    if (!card) {
+                        dropped.put(row, list);
+                        continue;
+                    }
+                    throw missing(category, id, row);
+                }
             }
             ObjectNode values = link.get("values") instanceof ObjectNode existing ? existing : link.putObject("values");
             resolveFields(row, values, definition, link.path(FIELDS), true);
             resolveFields(row, values, definition, link.path(BASELINES), false);
             link.remove(List.of(FIELDS, BASELINES));
         }
+        for (var drop : dropped.entrySet()) {
+            ObjectNode row = drop.getKey();
+            JsonNode link = row.path("catalog");
+            JsonNode entry = null;
+            for (ObjectNode file : files) if (link.path("category").asText().equals(file.path("category").asText()))
+                for (JsonNode candidate : file.path("entries"))
+                    if (link.path("id").asText().equals(candidate.path("id").asText())) entry = candidate;
+            removed.add(RemovedFeatures.drop(sheet, drop.getValue(), row, entry));
+        }
+        return removed;
     }
 
     private static void resolveFields(ObjectNode row, ObjectNode values, JsonNode definition,

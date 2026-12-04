@@ -1,0 +1,40 @@
+{
+ "id": "reanimated",
+ "name": "Reanimated",
+ "text": "Reanimated are corpses who have been brought back to life.",
+ "features": [
+  {
+   "name": "Corpse",
+   "text": "During a rest, you can clear Hit Points only if you have access to remains from a recently deceased creature. Describe how you use these materials to maintain your corpse."
+  },
+  {
+   "name": "Won’t Stay Dead",
+   "text": "When you choose the Risk It All death move and fail, you can **permanently mark a Hit Point** to succeed instead. When you do, you still use the Hope Die’s value to clear Hit Points and Stress. When you permanently mark your last Hit Point, you pass through the veil of death.",
+   "automation": {
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "undying",
+        "texts": {
+         "title": "Won't Stay Dead",
+         "confirm": "Confirm Won't Stay Dead",
+         "description": "Permanently mark one HP ({before} → {after}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.",
+         "result": "Won't Stay Dead: permanently marked 1 HP to succeed. Clear {amount} HP and/or Stress using Apply recovery.",
+         "resultLast": "Permanently marked the last HP: cross through the veil of death.",
+         "applied": "Won't Stay Dead; {recovery}",
+         "unavailable": "Won't Stay Dead is not available for this roll."
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -7,7 +7,7 @@ common synonyms to make searching easier.
 
 ## DM chat preference
 
-**`ui.chat.secretRoll`** (default `false`) remembers the desktop DM chat's eye-off toggle across restarts.
+**`ui.chat.secretRoll`** (default `false`) remembers the DM chat's eye-off toggle (the browser chat shown in a WebView in the DM window) across restarts.
 Changing the toggle saves it automatically. When enabled, chat `/roll`/`/r` commands and adversary rolls
 are secret; `/secret`/`/sr` always roll secretly without changing this preference.
 This is local to the application, not the campaign, and is excluded from DM Link settings snapshots and edits.
@@ -316,15 +316,20 @@ Folder holding campaigns: players (password hashes), actors, actor folders, artw
 
 ### `online.daggerheartDirectory`
 
-**Default:** empty (a `dmmap-daggerheart` folder beside the settings file). **Applies:** Live (read on every compendium request).
+**Default:** empty (a `dmmap-daggerheart` folder beside the settings file; in the Windows package the app creates it from
+the shipped `dmmap-daggerheart-shipped` folder and updates it after app updates without replacing entries you changed, see
+`docs/DAGGERHEART_DATA.md`, "Shipped catalogs and app updates"). **Applies:** Live (read on every compendium request).
 
-Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Every `*.json` file in the folder becomes a compendium category, so homebrew files can be added next to the shipped ones; the format is described in `docs/DAGGERHEART_DATA.md`. Relative paths resolve against the folder of the settings file.
+Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Every `*.json` file in the folder becomes a compendium category, so homebrew files can be added next to the shipped ones; the format (automation v2, `"version": 2`) is described in `docs/DAGGERHEART_DATA.md`; files in the older version-1 format are converted when loaded. Relative paths resolve against the folder of the settings file.
 
-The hosting DM's **Compendium > Edit JSON catalogs** writes entries and automation directly to the nine standard
-JSON files in this directory. The directory must be writable for saves; stale external edits are rejected without
-discarding the draft. Saved rules refresh compendiums and linked sheets automatically without resetting player
-state or reapplying character-creation starting stats. The editor shares the `online.compendium` hidden-control
-setting and local API access; it introduces no separate setting.
+Edit the entry files in this directory directly, or let the hosting DM save entries from the Compendium. Malformed files are
+reported with the file name and JSON line/column, and other validation problems are logged with the file, entry and
+field (see `docs/DAGGERHEART_DATA.md`). The hosting DM's saves (an entry overwritten in place with a backup, or saved as a
+new entry; Compendium **Customize copy** saves new armor, weapon, consumable and item copies this way) write these files, so
+the directory must be writable for them; stale external edits are rejected.
+Catalog changes refresh compendiums and linked sheets without resetting player state or reapplying character-creation
+starting stats. Customize copy shares the `online.compendium` hidden-control setting and local API access; it
+introduces no separate setting.
 
 **Keywords:** online, daggerheart, compendium, armor, weapons, domain cards, homebrew, dmmap-daggerheart.
 

@@ -1,0 +1,17 @@
+{
+ "id": "legendary-shortstaff",
+ "image": "/item-icons/lorc/wizard-staff.svg",
+ "name": "Legendary Shortstaff",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ }
+}

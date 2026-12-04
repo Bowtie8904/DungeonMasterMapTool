@@ -5,12 +5,17 @@ import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
 import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
-import { Automation, syncDerived } from './engine';
+import { syncDerived } from './engine';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
-import { martialStances, stanceProblems } from './brawler';
-import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionRules, companionTrainingProblems } from './companion';
+import { martialStances, setKnownStances, stanceProblems } from './brawler';
+import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
+import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
 import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
+import { carryInstanceIds, syncAutomationState } from './automation-state';
+import { featureOrigin, type FeatureOrigin } from './feature-origin';
+import { grantedWeaponName } from './generated-weapon';
+import type { Automation } from '../automation-v2/v1-types';
 
 export interface RulesData {
   classes: CompendiumEntry[];
@@ -39,18 +44,31 @@ const TRANSFORMATION_SOURCE = 'Transformation - ';
 /** Gives the character one transformation (or none for ''); a character can only have one, so any previous one is replaced. Its features are always active and are not domain cards. */
 export function setTransformation(d: RulesData, c: CharacterSheet, name: string, ancestryFeature = c.ancestryFeature): void {
   const entry = name ? d.transformations.find((e) => e.name === name) : undefined;
-  const single = entry?.features?.some((f) => f.automation?.actions?.some((a) => a.ancestryChoice));
+  const single = entry?.features?.some((f) => replacesAncestry(f.automation));
   if (single && !ancestryFeatureChoices(d.ancestries, c.ancestry).some((f) => f.name === ancestryFeature)) throw new Error('Choose the ancestry feature to retain.');
   if (single || c.ancestryFeature) replaceAncestry(d.ancestries, c, c.ancestry, single ? ancestryFeature : undefined);
   if (c.transformation !== entry?.name) {
-    const old = c.heritage.filter((f) => f.source.startsWith(TRANSFORMATION_SOURCE)).map((f) => f.name);
+    const old = c.heritage.filter((f) => featureOrigin(f)?.kind === 'transformation').map((f) => f.name);
     c.effects = c.effects.filter((e) => !old.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
   }
-  c.heritage = c.heritage.filter((f) => !f.source.startsWith(TRANSFORMATION_SOURCE));
+  const retained = c.transformation === entry?.name ? c.heritage.filter((f) => featureOrigin(f)?.kind === 'transformation') : [];
+  c.heritage = c.heritage.filter((f) => featureOrigin(f)?.kind !== 'transformation');
   c.transformation = entry?.name;
-  if (entry?.automation) c.heritage.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-  for (const f of entry?.features ?? []) c.heritage.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f));
+  const added: Feature[] = [];
+  const origin: FeatureOrigin | undefined = entry && { kind: 'transformation', name: entry.name };
+  if (entry?.automation) added.push({ source: `${TRANSFORMATION_SOURCE}${entry.name}`, origin, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+  for (const f of entry?.features ?? []) added.push(toFeature(`${TRANSFORMATION_SOURCE}${entry!.name}`, f, origin));
+  carryInstanceIds(retained, added);
+  c.heritage.push(...added);
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
+}
+
+/**
+ * Whether a source's automation replaces the character's ancestry keeping one feature: (task I6) a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
+ */
+export function replacesAncestry(automation: Automation | undefined): boolean {
+  const v2 = (automation as { rules?: unknown } | undefined)?.rules;
+  return Array.isArray(v2) && JSON.stringify(v2).includes('"type":"replaceAncestry"');
 }
 
 export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: string): Feature[] {
@@ -58,7 +76,7 @@ export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: str
   return names.flatMap((name, i) => {
     const entry = entries.find((e) => e.name === name);
     return (entry?.features ?? []).flatMap((f, j) => names.length > 1 && i !== j ? []
-      : [toFeature(`Ancestry - ${name} (${j === 0 ? 'first' : 'second'})`, f)]);
+      : [toFeature(`Ancestry - ${name} (${j === 0 ? 'first' : 'second'})`, f, { kind: 'ancestry', name, slot: j === 0 ? 'first' : 'second' })]);
   });
 }
 
@@ -67,11 +85,12 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
   if (!choices.length || (feature !== undefined && !choices.some((f) => f.name === feature))) throw new Error('Choose a valid ancestry and feature.');
   const next = feature ? choices.filter((f) => f.name === feature) : choices;
   const entry = entries.find((e) => e.name === ancestry);
-  if (!feature && entry?.automation) next.push({ source: `Ancestry - ${ancestry}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
-  const old = c.heritage.filter((f) => f.source.startsWith('Ancestry - '));
+  if (!feature && entry?.automation) next.push({ source: `Ancestry - ${ancestry}`, origin: { kind: 'ancestry', name: ancestry }, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+  const old = c.heritage.filter((f) => featureOrigin(f)?.kind === 'ancestry');
+  carryInstanceIds(old, next);
   const removed = old.filter((f) => !next.some((n) => n.name === f.name)).map((f) => f.name);
   c.effects = c.effects.filter((e) => !removed.some((name) => e.source === name || e.source?.startsWith(`${name} - `)));
-  const grant = (features: Feature[], stat: 'hp' | 'stress' | 'evasion') => features.reduce((n, f) => n + (f.automation?.creation?.[stat] ?? 0), 0);
+  const grant = (features: Feature[], stat: 'hp' | 'stress' | 'evasion') => features.reduce((n, f) => n + (creationGrant(f.automation)?.[stat] ?? 0), 0);
   for (const stat of ['hp', 'stress', 'evasion'] as const) {
     const delta = grant(next, stat) - grant(old, stat);
     if (stat === 'evasion') c.evasion += delta;
@@ -80,7 +99,7 @@ export function replaceAncestry(entries: CompendiumEntry[], c: CharacterSheet, a
       c[stat].on = Math.min(c[stat].on, c[stat].slots);
     }
   }
-  c.heritage = [...c.heritage.filter((f) => !f.source.startsWith('Ancestry - ')), ...next];
+  c.heritage = [...c.heritage.filter((f) => featureOrigin(f)?.kind !== 'ancestry'), ...next];
   c.ancestry = ancestry;
   c.ancestryFeature = feature;
   if (c.testingBuild) {
@@ -149,7 +168,7 @@ export function creationAllowances(d: RulesData, ch: CreationChoices): { hp: num
     wholeAncestry(d, ch)?.automation, ...ancestryFeatures(d, ch).map((f) => f?.automation)];
   const out = { hp: 0, stress: 0, evasion: 0, domainCards: 2, experienceBonus: 0, domains: [...(findClass(d, ch.className)?.domains ?? [])] };
   for (const a of sources) {
-    const grant = a?.creation;
+    const grant = creationGrant(a);
     if (!grant) continue;
     for (const stat of ['hp', 'stress', 'evasion', 'domainCards', 'experienceBonus'] as const) {
       const value = grant[stat];
@@ -182,8 +201,13 @@ export const starterGear = (list: CompendiumEntry[]) => {
   return flagged.length ? flagged : tier1(list);
 };
 
-export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices) {
-  return findClass(d, ch.className)?.features?.find(f => f.automation?.unarmedWeapon)?.automation?.unarmedWeapon;
+/** The weapon the class grants while no other weapon is active (v1 `unarmedWeapon` or v2 `generatedWeapon`, task F4). */
+export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices): { name: string } | undefined {
+  for (const feature of findClass(d, ch.className)?.features ?? []) {
+    const name = grantedWeaponName(feature.automation);
+    if (name !== undefined) return { name };
+  }
+  return undefined;
 }
 
 export function experienceProblems(names: string[]): string[] {
@@ -233,16 +257,36 @@ function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
   return problems;
 }
 
+/**
+ * The creation element choices a feature's automation offers (task I3): the values of the v2 source's passive enum state
+ * `element`, the state the sheet's `element` field maps to (see the schema reference's reserved state slots), which seeds it.
+ * v1 `elementChoice` is read by no live path (task M2c).
+ */
+export function elementChoices(automation: unknown): string[] {
+  if (!automation || typeof automation !== 'object') return [];
+  const a = automation as { rules?: unknown };
+  if (!Array.isArray(a.rules)) return [];
+  for (const rule of a.rules as { trigger?: { type?: unknown }; steps?: unknown }[]) {
+    if (rule?.trigger?.type !== 'passive' || !Array.isArray(rule.steps)) continue;
+    for (const step of rule.steps as { type?: unknown; id?: unknown; valueType?: unknown }[]) {
+      const type = step?.valueType as { enum?: unknown } | undefined;
+      if (step?.type === 'state' && step.id === 'element' && type && Array.isArray(type.enum))
+        return type.enum.filter((x): x is string => typeof x === 'string');
+    }
+  }
+  return [];
+}
+
 /** Why the choices cannot be turned into a character yet, or an empty list. */
 export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
   const p: string[] = [];
   if (!findClass(d, ch.className)) p.push('Choose a class.');
   if (!ch.subclass) p.push('Choose a subclass.');
-  const elements = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.elementChoice ?? []) ?? [];
+  const elements = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => elementChoices(f.automation)) ?? [];
   if (elements.length && !elements.includes(ch.element ?? '')) p.push('Choose your Elementalist element.');
   const companion = creationCompanionRules(d, ch);
   if (companion) p.push(...(ch.companion ? companionChoiceProblems(ch.companion) : ['Set up your companion.']));
-  const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+  const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length) p.push(...stanceProblems(stances, ch.stances ?? [], 2, 1));
   if (!ch.ancestry || !ch.community) p.push('Choose an ancestry and a community.');
   if (ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
@@ -261,13 +305,14 @@ export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
 }
 
 export function creationIgnoresWeaponBurden(d: RulesData, ch: CreationChoices): boolean {
-  return findClass(d, ch.className)?.features?.some(f => f.automation?.ignoreWeaponBurden) ?? false;
+  return findClass(d, ch.className)?.features?.some(f => ignoresBurden(f.automation)) ?? false;
 }
 
-function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }): Feature {
+/** A feature row (task TX4: `origin` says where it comes from; `source` is only shown). */
+function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }, origin?: FeatureOrigin): Feature {
   const hope = f.type === 'hope';
   const cost = hope ? Number(/spend (\d+) hope/i.exec(f.text)?.[1] ?? 3) : undefined;
-  return { source, name: f.name, text: f.text, hope: hope || undefined, cost, automation: f.automation };
+  return { source, ...origin && { origin }, name: f.name, text: f.text, hope: hope || undefined, cost, automation: f.automation };
 }
 
 function markSpellcast(c: CharacterSheet, trait?: string): void {
@@ -305,19 +350,20 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   syncBackgroundDetails(d.classes, c, ch.backgroundDetails);
   for (const t of c.traits) t.mod = ch.traits[t.name] ?? 0;
 
-  for (const f of cls.features ?? []) c.features.push(toFeature(f.type === 'hope' ? 'Hope feature' : `Class feature - ${cls.name}`, f));
+  for (const f of cls.features ?? []) c.features.push(toFeature(f.type === 'hope' ? 'Hope feature' : `Class feature - ${cls.name}`, f,
+    { kind: f.type === 'hope' ? 'hope' : 'class', name: cls.name }));
   const foundation = subclassCard(d, ch.subclass, 'foundation');
   c.subclass = shortSubclass(ch.subclass);
-  for (const f of foundation?.features ?? []) c.features.push(toFeature(`Subclass foundation - ${c.subclass}`, f));
-  if (foundation?.features?.some(f => f.automation?.elementChoice)) {
-    const elements = foundation.features.flatMap(f => f.automation?.elementChoice ?? []);
+  for (const f of foundation?.features ?? []) c.features.push(toFeature(`Subclass foundation - ${c.subclass}`, f, { kind: 'subclass', name: c.subclass, stage: 'foundation' }));
+  if (foundation?.features?.some(f => elementChoices(f.automation).length)) {
+    const elements = foundation.features.flatMap(f => elementChoices(f.automation));
     if (!elements.includes(ch.element ?? '') && !prev?.testingCharacter) throw new Error('Choose your Elementalist element.');
     c.element = ch.element;
   }
   if (martialStances(c).length) {
     const errors = stanceProblems(martialStances(c), ch.stances ?? [], 2, 1);
     if (errors.length && !prev?.testingCharacter) throw new Error(errors.join(' '));
-    c.knownStances = [...(ch.stances ?? [])];
+    setKnownStances(c, [...(ch.stances ?? [])]);
   }
   markSpellcast(c, foundation?.spellcastTrait);
   const companion = companionRules(c);
@@ -331,17 +377,18 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   ancestryFeatures(d, ch).forEach((f, i) => {
     if (!f) return;
     const label = i === 0 ? 'first' : 'second';
-    const feature = 'source' in f ? f : toFeature(`Ancestry - ${i === 0 ? ch.ancestry : ch.ancestry2 || ch.ancestry} (${label})`, f);
+    const named = i === 0 ? ch.ancestry : ch.ancestry2 || ch.ancestry;
+    const feature = 'source' in f ? f : toFeature(`Ancestry - ${named} (${label})`, f, { kind: 'ancestry', name: named, slot: label as 'first' | 'second' });
     c.heritage.push(feature);
   });
   const ancestry = wholeAncestry(d, ch);
-  if (ancestry?.automation) c.heritage.push({ source: `Ancestry - ${ancestry.name}`, name: ancestry.name, text: ancestry.text ?? '', automation: ancestry.automation });
+  if (ancestry?.automation) c.heritage.push({ source: `Ancestry - ${ancestry.name}`, origin: { kind: 'ancestry', name: ancestry.name }, name: ancestry.name, text: ancestry.text ?? '', automation: ancestry.automation });
   c.community = ch.community;
-  for (const f of d.communities.find((e) => e.name === ch.community)?.features ?? []) c.heritage.push(toFeature(`Community - ${ch.community}`, f));
+  for (const f of d.communities.find((e) => e.name === ch.community)?.features ?? []) c.heritage.push(toFeature(`Community - ${ch.community}`, f, { kind: 'community', name: ch.community }));
 
   setTransformation(d, c, ch.transformation ?? '', ch.ancestryFeature);
   for (const entry of creationEntries(d, ch).filter((e) => e !== d.transformations.find((t) => t.name === ch.transformation))) {
-    if (entry.automation) c.features.push({ source: `Creation - ${entry.name}`, name: entry.name, text: entry.text ?? '', automation: entry.automation });
+    if (entry.automation) c.features.push({ source: `Creation - ${entry.name}`, origin: { kind: 'creation', name: entry.name }, name: entry.name, text: entry.text ?? '', automation: entry.automation });
   }
 
   const unarmed = creationUnarmedWeapon(d, ch);
@@ -382,6 +429,12 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
     { format: 'dmmap-daggerheart', version: 1, category: 'items', label: 'Items', entries: d.items },
     { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
   ]);
+  // v2 sources (the catalog entries R3 rewrote) fold into derived values only once their rows have instance IDs and state.
+  // A rebuild of an existing sheet (`prev`) leaves the rows without IDs: its caller first carries the IDs of retained rows
+  // (applyTestingBuild's carryInstanceIds) or replaces the sheet (the Mancer), then syncs against the previous sheet's
+  // state and ID sequence. Assigning fresh IDs here would make carried state skip retained rows and let a new row take
+  // an ID whose state belongs to an old one.
+  if (!prev) syncAutomationState(c);
   syncDerived(c);
   return c;
 }
@@ -421,12 +474,18 @@ export function subclassStageOf(c: CharacterSheet): Stage {
   return STAGES[Math.min(n, 2)];
 }
 
+/** Whether a feature's automation offers a Combo Strike option: a v2 rule with a Combo `outgoingDamage` step. */
+function offersCombo(automation: unknown): boolean {
+  const source = automation as { rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
+  return !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
+}
+
 /** How often an advancement can still be picked when reaching {@code level} (the tier of that level and below). */
 export function advancementLeft(c: CharacterSheet, type: AdvancementType, level: number, pending: Advancement[] = []): number {
   const tier = tierOf(level);
   const used = usedAdvancements(c);
   if (type === 'combo') {
-    if (!c.features.some(f => f.automation?.rollOptions?.some(o => o.combo))) return 0;
+    if (!c.features.some(f => offersCombo(f.automation))) return 0;
     const currentTier = tierOf(level);
     const taken = (c.levelUps ?? []).filter(l => tierOf(l.level) === currentTier).flatMap(l => l.advancements).filter(a => a.type === 'combo').length;
     return Math.max(0, 1 - taken - pending.filter(a => a.type === 'combo').length);
@@ -495,11 +554,11 @@ export function levelUpProblems(d: RulesData, c: CharacterSheet, rec: LevelUpRec
   return p;
 }
 
-export function levelUpStances(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): { catalog: NonNullable<Automation['stances']>; count: number } {
+export function levelUpStances(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): { catalog: Stance[]; count: number } {
   const catalog = martialStances(c);
   if (catalog.length) return { catalog, count: 1 };
   const foundation = rec.advancements.find(a => a.multiclass)?.multiclass?.subclass;
-  const added = foundation ? subclassCard(d, foundation, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [] : [];
+  const added = foundation ? subclassCard(d, foundation, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [] : [];
   return { catalog: added.filter(s => s.tier === 1), count: added.length ? 2 : 0 };
 }
 
@@ -512,7 +571,7 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   if (stanceSelection.count) {
     const errors = stanceProblems(stanceSelection.catalog, rec.stances ?? [], stanceSelection.count, tierOf(rec.level), c.knownStances);
     if (errors.length) throw new Error(errors.join(' '));
-    c.knownStances = [...(c.knownStances ?? []), ...rec.stances!];
+    setKnownStances(c, [...(c.knownStances ?? []), ...rec.stances!]);
   }
   const ach = achievementsAt(rec.level);
   c.level = rec.level;
@@ -553,16 +612,17 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
         const stage = subclassStageOf(c);
         const next = STAGES[STAGES.indexOf(stage) + 1];
         const card = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next) : undefined;
-        for (const f of card?.features ?? []) c.features.push(toFeature(`Subclass ${next} - ${c.subclass}`, f));
+        for (const f of card?.features ?? []) c.features.push(toFeature(`Subclass ${next} - ${c.subclass}`, f, { kind: 'subclass', name: c.subclass, stage: next }));
         break;
       }
       case 'multiclass': {
         const m = a.multiclass;
         const cls = m ? findClass(d, m.className) : undefined;
         if (!m || !cls) break;
-        for (const f of (cls.features ?? []).filter((x) => x.type !== 'hope')) c.features.push(toFeature(`Multiclass ${cls.name} - class feature`, f));
+        for (const f of (cls.features ?? []).filter((x) => x.type !== 'hope')) c.features.push(toFeature(`Multiclass ${cls.name} - class feature`, f, { kind: 'multiclass', name: cls.name }));
         const card = subclassCard(d, m.subclass, 'foundation');
-        for (const f of card?.features ?? []) c.features.push(toFeature(`Multiclass ${cls.name} - ${shortSubclass(m.subclass)} foundation`, f));
+        for (const f of card?.features ?? []) c.features.push(toFeature(`Multiclass ${cls.name} - ${shortSubclass(m.subclass)} foundation`, f,
+          { kind: 'multiclass', name: cls.name, subclass: shortSubclass(m.subclass), stage: 'foundation' }));
         markSpellcast(c, card?.spellcastTrait);
         if (!c.domains.includes(m.domain)) c.domains.push(m.domain);
         break;
@@ -577,18 +637,25 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   }
   (c.levelUps ??= []).push(structuredClone(rec));
   syncBackgroundDetails(d.classes, c, rec.backgroundDetails);
+  // New v2 rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
+  syncAutomationState(c);
   syncDerived(c);
 }
 
 export function creationCompanionRules(d: RulesData, ch: CreationChoices): CompanionRules | undefined {
-  return subclassCard(d, ch.subclass, 'foundation')?.features?.find(f => f.automation?.companion)?.automation?.companion;
+  // Task J2: a v1 `companion` or a v2 `companion` declaration of the foundation card's features.
+  for (const feature of subclassCard(d, ch.subclass, 'foundation')?.features ?? []) {
+    const rules = companionDeclaration(feature.automation);
+    if (rules) return rules;
+  }
+  return undefined;
 }
 
 export function companionLevelUpCount(d: RulesData, c: CharacterSheet, rec: LevelUpRecord): number {
   if (!companionRules(c)) return 0;
   const next = rec.advancements.some(a => a.type === 'subclass')
     ? STAGES[STAGES.indexOf(subclassStageOf(c)) + 1] : undefined;
-  const extra = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next)?.features?.reduce((n, f) => n + (f.automation?.companionTraining ?? 0), 0) ?? 0 : 0;
+  const extra = next ? subclassCard(d, `${c.className}: ${c.subclass}`, next)?.features?.reduce((n, f) => n + companionTrainingCount(f.automation), 0) ?? 0 : 0;
   return 1 + extra;
 }
 

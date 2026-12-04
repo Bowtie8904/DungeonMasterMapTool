@@ -1,0 +1,136 @@
+{
+ "id": "wizard",
+ "name": "Wizard",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Codex",
+  "Splendor"
+ ],
+ "text": "As a wizard, you’ve become familiar with the arcane through the relentless study of grimoires and other tools of magic.",
+ "startingHp": 5,
+ "startingEvasion": 11,
+ "features": [
+  {
+   "name": "Not This Time",
+   "text": "**Spend 3 Hope** to force an adversary within Far range to reroll an attack or damage roll.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Not This Time",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       }
+      ],
+      "texts": {
+       "button": "Not This Time",
+       "chatButton": "Not This Time",
+       "roll": "Not This Time",
+       "reportTitle": "Wizard - Not This Time"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Prestidigitation",
+   "text": "You can perform harmless, subtle magical effects at will. For example, you can change an object’s color, create a smell, light a candle, cause a tiny object to float, illuminate a room, or repair a small object.",
+   "type": "class"
+  },
+  {
+   "name": "Strange Patterns",
+   "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "strange-pattern",
+        "label": "Strange Patterns number",
+        "initial": 0,
+        "pool": "strange-pattern",
+        "max": 12
+       }
+      ]
+     },
+     {
+      "id": "trigger-hope",
+      "label": "Strange Patterns: gain a Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "A Duality Die matches your chosen number.",
+      "texts": {
+       "chatButton": "Strange Patterns: gain a Hope",
+       "reportTitle": "Wizard - Strange Patterns: gain a Hope"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+      }
+     },
+     {
+      "id": "trigger-stress",
+      "label": "Strange Patterns: clear a Stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "A Duality Die matches your chosen number.",
+      "texts": {
+       "chatButton": "Strange Patterns: clear a Stress",
+       "reportTitle": "Wizard - Strange Patterns: clear a Stress"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

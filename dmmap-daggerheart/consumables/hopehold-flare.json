@@ -1,0 +1,85 @@
+{
+ "id": "hopehold-flare",
+ "image": "/item-icons/lorc/cross-flare.svg",
+ "name": "Hopehold Flare",
+ "rarity": "Rare",
+ "text": "When you use this flare, allies within Close range roll a d6 when they spend a Hope. On a result of 6, they gain the effect of that Hope without spending it. The flare lasts until the end of the scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Light the flare",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Light the flare",
+     "chatButton": "Light the flare",
+     "roll": "Light the flare",
+     "reportTitle": "{source} - Light the flare"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-flare"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-use-claim-flare",
+    "label": "Within Close range: Hopehold Flare",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Hopehold Flare",
+       "name": "Hopehold Flare",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "text": "When you spend a Hope, roll a d6. On a 6, you gain the effect of that Hope without spending it. Lasts until the end of the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-roll",
+          "label": "Spent a Hope: roll d6",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestChatRoll",
+            "label": "Hopehold Flare: on a 6, the Hope is not spent",
+            "count": 1,
+            "sides": 6
+           }
+          ],
+          "texts": {
+           "button": "Spent a Hope: roll d6",
+           "chatButton": "Spent a Hope: roll d6",
+           "roll": "Spent a Hope: roll d6",
+           "reportTitle": "{source} - Spent a Hope: roll d6"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Within Close range: Hopehold Flare",
+     "reportTitle": "Within Close range: Hopehold Flare"
+    }
+   }
+  ]
+ }
+}

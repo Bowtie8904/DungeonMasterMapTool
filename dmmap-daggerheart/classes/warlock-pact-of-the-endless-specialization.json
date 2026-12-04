@@ -1,0 +1,154 @@
+{
+ "id": "warlock-pact-of-the-endless-specialization",
+ "name": "Warlock: Pact Of The Endless",
+ "kind": "subclass",
+ "domains": [
+  "Dread",
+  "Grace"
+ ],
+ "text": "Play the Pact of the Endless if you want to stand strong against enemies and avoid death.",
+ "parent": "Warlock",
+ "stage": "specialization",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Harrowing Invocation",
+   "text": "When an adversary targets you or an ally within Very Close range with an attack, you can **spend a Favor** to give them disadvantage on the roll. If the adversary fails the roll, they must also mark a Stress.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Harrowing Invocation",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Harrowing Invocation",
+       "chatButton": "Harrowing Invocation",
+       "roll": "Harrowing Invocation",
+       "reportTitle": "Pact Of The Endless - Harrowing Invocation"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Damage Sink",
+   "text": "Once per rest, you can **spend a Favor** to halve incoming damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Halve incoming damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Halve incoming damage",
+       "chatButton": "Halve incoming damage",
+       "roll": "Halve incoming damage",
+       "reportTitle": "Pact Of The Endless - Damage Sink - Halve incoming damage"
+      }
+     },
+     {
+      "id": "mitigation-sink",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Damage Sink",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "description": "Once per rest.",
+      "texts": {
+       "option": "Halve incoming damage",
+       "name": "Damage Sink"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

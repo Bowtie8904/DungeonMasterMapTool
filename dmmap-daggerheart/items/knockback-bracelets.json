@@ -1,0 +1,7 @@
+{
+ "id": "knockback-bracelets",
+ "image": "/item-icons/lorc/linked-rings.svg",
+ "name": "Knockback Bracelets",
+ "rarity": "Rare",
+ "text": "On a successful weapon attack, you can knock your target back up to Close range from their location."
+}

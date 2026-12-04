@@ -1,0 +1,775 @@
+[
+  {
+    "name": "over-clear gains Hope",
+    "start": {
+      "level": 9,
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 3
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 5
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 3
+      },
+      "armorTrack": {
+        "slots": 5,
+        "total": 12,
+        "on": 3
+      },
+      "features": [
+        {
+          "source": "Test",
+          "name": "Mend",
+          "text": "",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-mend",
+                "label": "Mend",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "track": "armor"
+                    },
+                    "amount": 4
+                  }
+                ],
+                "texts": {
+                  "button": "Mend",
+                  "reportTitle": "{source} - Mend"
+                }
+              }
+            ]
+          },
+          "instanceId": "feat-4"
+        }
+      ],
+      "activeArmor": {
+        "name": "Reservoir Plate",
+        "score": 6,
+        "major": 15,
+        "severe": 35,
+        "tier": 4,
+        "feature": {
+          "name": "Overflowing",
+          "text": "If you would clear Armor Slots beyond your maximum, gain 1 Hope instead."
+        },
+        "automation": {
+          "rules": [
+            {
+              "id": "overflow-hope",
+              "trigger": {
+                "type": "event",
+                "event": "armor.cleared"
+              },
+              "condition": {
+                "expr": "event.armor.requested > event.armor.cleared"
+              },
+              "steps": [
+                {
+                  "type": "change",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "operation": "gain",
+                  "amount": 1
+                }
+              ],
+              "label": "Reservoir Plate"
+            }
+          ]
+        },
+        "instanceId": "armor-3"
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-4",
+        "name": "Mend"
+      },
+      "rule": "action-mend",
+      "sources": {
+        "feat-4": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Mend"
+        },
+        "armor-3": {
+          "expected": null,
+          "kind": "armor",
+          "name": "Reservoir Plate"
+        }
+      },
+      "operations": [
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "armor"
+            }
+          },
+          "operation": "clear",
+          "requested": 4,
+          "amount": 3,
+          "before": 3,
+          "after": 0
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hope"
+            }
+          },
+          "operation": "gain",
+          "requested": 1,
+          "amount": 1,
+          "before": 3,
+          "after": 4
+        },
+        {
+          "type": "report",
+          "source": "armor-3",
+          "text": "Overflowing: gained 1 Hope."
+        }
+      ]
+    },
+    "expected": {
+      "hope": 4,
+      "armor": 0
+    }
+  },
+  {
+    "name": "exact clear gains nothing",
+    "start": {
+      "level": 9,
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 1
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 4
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 6
+      },
+      "armorTrack": {
+        "slots": 1,
+        "total": 12,
+        "on": 1
+      },
+      "features": [
+        {
+          "source": "Test",
+          "name": "Mend",
+          "text": "",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-mend",
+                "label": "Mend",
+                "trigger": {
+                  "type": "action",
+                  "timing": "action",
+                  "visibility": "sheet"
+                },
+                "steps": [
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "track": "armor"
+                    },
+                    "amount": 0
+                  }
+                ],
+                "texts": {
+                  "button": "Mend",
+                  "reportTitle": "{source} - Mend"
+                }
+              }
+            ]
+          },
+          "instanceId": "feat-4"
+        }
+      ],
+      "activeArmor": {
+        "name": "Reservoir Plate",
+        "score": 6,
+        "major": 15,
+        "severe": 35,
+        "tier": 4,
+        "feature": {
+          "name": "Overflowing",
+          "text": "If you would clear Armor Slots beyond your maximum, gain 1 Hope instead."
+        },
+        "automation": {
+          "rules": [
+            {
+              "id": "overflow-hope",
+              "trigger": {
+                "type": "event",
+                "event": "armor.cleared"
+              },
+              "condition": {
+                "expr": "event.armor.requested > event.armor.cleared"
+              },
+              "steps": [
+                {
+                  "type": "change",
+                  "resource": {
+                    "track": "hope"
+                  },
+                  "operation": "gain",
+                  "amount": 1
+                }
+              ],
+              "label": "Reservoir Plate"
+            }
+          ]
+        },
+        "instanceId": "armor-3"
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "feat-4",
+        "name": "Mend"
+      },
+      "rule": "action-mend",
+      "sources": {
+        "feat-4": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Mend"
+        }
+      },
+      "operations": [
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "armor"
+            }
+          },
+          "operation": "clear",
+          "requested": 0,
+          "amount": 0,
+          "before": 1,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "hope": 6,
+      "armor": 1
+    }
+  },
+  {
+    "name": "Hideous Retribution damage marks a Stress",
+    "start": {
+      "level": 3,
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 0
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 4
+      },
+      "armorTrack": {
+        "slots": 3,
+        "total": 12,
+        "on": 1
+      },
+      "loadout": [
+        {
+          "name": "Hideous Retribution",
+          "level": 2,
+          "domain": "Dread",
+          "type": "Spell",
+          "recall": 2,
+          "text": "",
+          "automation": {
+            "rules": [
+              {
+                "id": "action-reaction",
+                "label": "Hideous Retribution reaction",
+                "trigger": {
+                  "type": "action",
+                  "offer": "allyDamage"
+                },
+                "steps": [
+                  {
+                    "type": "requestRoll",
+                    "action": "reaction",
+                    "trait": "spellcast",
+                    "reaction": true,
+                    "as": "actionRoll"
+                  }
+                ],
+                "texts": {
+                  "button": "Reaction",
+                  "chatButton": "Hideous Retribution reaction",
+                  "roll": "Hideous Retribution reaction",
+                  "reportTitle": "{source} - Hideous Retribution reaction"
+                }
+              },
+              {
+                "id": "trigger-damage",
+                "label": "Successful reaction: Hideous Retribution damage",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "after",
+                  "on": "source:featureAction:card:Hideous Retribution:reaction",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "requestChatRoll",
+                    "label": "Successful reaction: Hideous Retribution damage",
+                    "count": {
+                      "expr": "max(0, actor.stats.proficiency)"
+                    },
+                    "sides": 6,
+                    "damage": "magic",
+                    "consequence": "magic damage. ",
+                    "action": "damage"
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "stress"
+                    },
+                    "amount": 1
+                  }
+                ],
+                "presentation": {
+                  "noReport": true
+                },
+                "condition": {
+                  "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Successful reaction: Hideous Retribution damage",
+                  "roll": "Successful reaction: Hideous Retribution damage"
+                }
+              }
+            ],
+            "presentation": {
+              "hideProseControls": true
+            }
+          },
+          "instanceId": "card-1"
+        }
+      ]
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Hideous Retribution"
+      },
+      "rule": "trigger-damage",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Hideous Retribution"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "stress"
+            }
+          },
+          "amount": 1,
+          "before": 0,
+          "after": 1
+        }
+      ]
+    },
+    "expected": {
+      "stress": 1
+    }
+  },
+  {
+    "name": "Unleash Chaos spends the cast tokens",
+    "start": {
+      "level": 3,
+      "hp": {
+        "slots": 6,
+        "total": 12,
+        "on": 2
+      },
+      "stress": {
+        "slots": 6,
+        "total": 12,
+        "on": 1
+      },
+      "hope": {
+        "slots": 6,
+        "total": 6,
+        "on": 4
+      },
+      "armorTrack": {
+        "slots": 3,
+        "total": 12,
+        "on": 1
+      },
+      "proficiency": {
+        "slots": 6,
+        "total": 6,
+        "on": 2
+      },
+      "traits": [
+        {
+          "name": "Agility",
+          "mod": 2,
+          "marked": false,
+          "spellcast": false
+        },
+        {
+          "name": "Strength",
+          "mod": -1,
+          "marked": false,
+          "spellcast": false
+        },
+        {
+          "name": "Finesse",
+          "mod": 1,
+          "marked": true,
+          "spellcast": false
+        },
+        {
+          "name": "Instinct",
+          "mod": 3,
+          "marked": true,
+          "spellcast": true
+        },
+        {
+          "name": "Presence",
+          "mod": 0,
+          "marked": false,
+          "spellcast": false
+        },
+        {
+          "name": "Knowledge",
+          "mod": 0,
+          "marked": false,
+          "spellcast": false
+        }
+      ],
+      "loadout": [
+        {
+          "name": "Unleash Chaos",
+          "level": 1,
+          "domain": "Arcana",
+          "type": "Spell",
+          "recall": 1,
+          "text": "",
+          "automation": {
+            "rules": [
+              {
+                "id": "resources",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "resource",
+                    "id": "chaos",
+                    "label": "Unleash Chaos tokens",
+                    "initial": {
+                      "expr": "min(0, max(0, actor.base.spellcast))"
+                    },
+                    "pool": "chaos",
+                    "max": {
+                      "expr": "max(0, actor.base.spellcast)"
+                    },
+                    "reset": {
+                      "per": "session",
+                      "to": {
+                        "expr": "max(0, actor.base.spellcast)"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "action-cast",
+                "label": "Spellcast Roll",
+                "trigger": {
+                  "type": "action"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "(resources[\"chaos\"]) >= 1"
+                    },
+                    "unavailable": "Not enough Unleash Chaos tokens"
+                  },
+                  {
+                    "type": "requestAmount",
+                    "prompt": "Chaos tokens to spend",
+                    "min": 1,
+                    "max": {
+                      "expr": "resources[\"chaos\"]"
+                    },
+                    "maxLimit": 1000,
+                    "as": "amount",
+                    "unavailable": "Not enough Unleash Chaos tokens"
+                  },
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "resource": "chaos"
+                    },
+                    "amount": {
+                      "expr": "results.amount"
+                    }
+                  },
+                  {
+                    "type": "requestRoll",
+                    "action": "cast",
+                    "trait": "spellcast",
+                    "as": "actionRoll",
+                    "record": {
+                      "tokens": {
+                        "expr": "results.amount"
+                      }
+                    }
+                  }
+                ],
+                "texts": {
+                  "button": "Spellcast Roll",
+                  "chatButton": "Spellcast Roll",
+                  "roll": "Spellcast Roll",
+                  "reportTitle": "{source} - Spellcast Roll"
+                }
+              },
+              {
+                "id": "action-replenish",
+                "label": "Replenish chaos",
+                "trigger": {
+                  "type": "action"
+                },
+                "steps": [
+                  {
+                    "type": "spend",
+                    "resource": {
+                      "track": "stress"
+                    },
+                    "amount": 1
+                  },
+                  {
+                    "type": "change",
+                    "operation": "clear",
+                    "resource": {
+                      "resource": "chaos"
+                    },
+                    "amount": "all"
+                  },
+                  {
+                    "type": "change",
+                    "operation": "gain",
+                    "resource": {
+                      "resource": "chaos"
+                    },
+                    "amount": {
+                      "expr": "max(0, actor.base.spellcast)"
+                    }
+                  }
+                ],
+                "texts": {
+                  "button": "Replenish chaos",
+                  "chatButton": "Replenish chaos",
+                  "roll": "Replenish chaos",
+                  "reportTitle": "{source} - Replenish chaos"
+                }
+              },
+              {
+                "id": "trigger-damage",
+                "label": "Unleash Chaos damage",
+                "trigger": {
+                  "type": "roll",
+                  "phase": "after",
+                  "on": "source:card:Unleash Chaos",
+                  "activation": "optional",
+                  "audience": "self",
+                  "scope": "any"
+                },
+                "steps": [
+                  {
+                    "type": "require",
+                    "when": {
+                      "expr": "rollRecord(event.roll, \"tokens\") >= 1"
+                    },
+                    "unavailable": "This cast has no spent Chaos tokens."
+                  },
+                  {
+                    "type": "requestChatRoll",
+                    "label": "Unleash Chaos damage",
+                    "count": {
+                      "expr": "rollRecord(event.roll, \"tokens\")"
+                    },
+                    "sides": 10,
+                    "damage": "magic",
+                    "consequence": "magic damage. ",
+                    "action": "damage"
+                  }
+                ],
+                "presentation": {
+                  "noReport": true
+                },
+                "condition": {
+                  "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Unleash Chaos damage",
+                  "roll": "Unleash Chaos damage"
+                }
+              }
+            ],
+            "presentation": {
+              "hideProseControls": true
+            }
+          },
+          "instanceId": "card-1"
+        }
+      ],
+      "resources": {
+        "chaos": 3
+      }
+    },
+    "request": {
+      "version": 1,
+      "actorId": "ACTOR",
+      "source": {
+        "key": "card-1",
+        "name": "Unleash Chaos"
+      },
+      "rule": "action-cast",
+      "sources": {
+        "card-1": {
+          "expected": null,
+          "kind": "card",
+          "name": "Unleash Chaos"
+        }
+      },
+      "operations": [
+        {
+          "type": "spend",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "pool": "chaos"
+            }
+          },
+          "amount": 2,
+          "before": 3,
+          "after": 1
+        },
+        {
+          "type": "requestRoll",
+          "roll": {
+            "roll": {
+              "kind": "action",
+              "tags": [
+                "action",
+                "featureAction:card:Unleash Chaos:cast",
+                "trait:Instinct",
+                "spellcast",
+                "card:Unleash Chaos",
+                "v2record:tokens:2"
+              ],
+              "weapon": false,
+              "magic": false,
+              "weaponName": "",
+              "weaponRange": "",
+              "ownWeapon": false,
+              "damageSource": "",
+              "spellCard": "",
+              "spellDomain": "",
+              "attackOutcome": "",
+              "total": 16,
+              "hasDuality": true,
+              "hope": 9,
+              "fear": 4,
+              "critical": false,
+              "outcome": "hope",
+              "successKnown": true,
+              "success": true,
+              "difficulty": 12,
+              "dice": [
+                {
+                  "face": 9,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Hope die",
+                  "pool": "hope"
+                },
+                {
+                  "face": 4,
+                  "sides": 12,
+                  "kept": true,
+                  "source": "Fear die",
+                  "pool": "fear"
+                }
+              ],
+              "faces": [
+                9,
+                4
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "expected": {
+      "pool": "chaos",
+      "value": 1
+    }
+  }
+]

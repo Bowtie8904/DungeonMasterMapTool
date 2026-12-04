@@ -1,0 +1,586 @@
+{
+ "description": "Written by web/src/automation-v2/k4-party-downtime.test.ts: the converter output of the Slayer mastery's Martial Preparation (a feature whose automation holds the watch rules of its party downtime grant), the grant effect the host applies from them, and the copy K2's LinkedGrants stores on a party sheet, as the browser's rest reads it. Asserted by K4HostTest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "party-downtime-grant",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "true"
+     },
+     "edge": "enter"
+    },
+    "condition": {
+     "expr": "!hasEffect(\"Martial Preparation (party)\")"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Martial Preparation (party)",
+       "name": "Martial Preparation (party)",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The Martial Preparation downtime move is shared with the party.",
+       "linked": {
+        "to": "party",
+        "effect": {
+         "key": "Martial Preparation",
+         "name": "Martial Preparation",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Your party can take the Martial Preparation downtime move.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "slayer-dice",
+              "pool": "slayer-dice",
+              "access": "write"
+             }
+            ]
+           },
+           {
+            "id": "action-train",
+            "label": "Train together: gain a d6 Slayer Die",
+            "trigger": {
+             "type": "action",
+             "timing": "downtime",
+             "visibility": "sheet"
+            },
+            "steps": [
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "hasPool(\"slayer-dice\")"
+              },
+              "then": [
+               {
+                "type": "change",
+                "operation": "gain",
+                "resource": {
+                 "resource": "slayer-dice"
+                },
+                "amount": 1
+               }
+              ],
+              "else": [
+               {
+                "type": "applyEffect",
+                "effect": {
+                 "key": "Martial Preparation: Slayer Die",
+                 "name": "Martial Preparation: Slayer Die",
+                 "kind": "buff",
+                 "duration": "manual",
+                 "stacking": "replaceKey",
+                 "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+                 "automation": {
+                  "rules": [
+                   {
+                    "id": "option-attack",
+                    "label": "Slayer Die",
+                    "trigger": {
+                     "type": "roll",
+                     "phase": "before",
+                     "on": "attack",
+                     "activation": "optional",
+                     "audience": "self",
+                     "scope": "any"
+                    },
+                    "steps": [
+                     {
+                      "type": "rollModifier",
+                      "dice": {
+                       "count": 1,
+                       "sides": 6
+                      },
+                      "diceResource": "slayer-dice"
+                     },
+                     {
+                      "type": "removeEffect",
+                      "key": "Martial Preparation: Slayer Die"
+                     }
+                    ],
+                    "texts": {
+                     "name": "Martial Preparation",
+                     "option": "Spend the Slayer Die on an attack or damage roll",
+                     "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                    },
+                    "presentation": {
+                     "mergeRollModifier": true,
+                     "optionId": "attack"
+                    },
+                    "condition": {
+                     "expr": "contains(event.roll.tags, \"attack\")"
+                    }
+                   },
+                   {
+                    "id": "option-damage",
+                    "label": "Slayer Die",
+                    "trigger": {
+                     "type": "roll",
+                     "phase": "before",
+                     "on": "damage",
+                     "activation": "optional",
+                     "audience": "self",
+                     "scope": "any"
+                    },
+                    "steps": [
+                     {
+                      "type": "rollModifier",
+                      "dice": {
+                       "count": 1,
+                       "sides": 6
+                      },
+                      "diceResource": "slayer-dice"
+                     },
+                     {
+                      "type": "removeEffect",
+                      "key": "Martial Preparation: Slayer Die"
+                     }
+                    ],
+                    "texts": {
+                     "name": "Martial Preparation",
+                     "option": "Spend the Slayer Die on an attack or damage roll",
+                     "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                    },
+                    "presentation": {
+                     "mergeRollModifier": true,
+                     "optionId": "damage"
+                    },
+                    "condition": {
+                     "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"attack\")"
+                    }
+                   }
+                  ]
+                 }
+                }
+               }
+              ]
+             }
+            ],
+            "texts": {
+             "button": "Train together: gain a d6 Slayer Die",
+             "chatButton": "Train together: gain a d6 Slayer Die",
+             "roll": "Train together: gain a d6 Slayer Die"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     }
+    ],
+    "label": "Martial Preparation",
+    "texts": {
+     "reportTitle": "Martial Preparation"
+    }
+   },
+   {
+    "id": "party-downtime-revoke",
+    "trigger": {
+     "type": "watch",
+     "condition": {
+      "expr": "true"
+     },
+     "edge": "exit"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Martial Preparation (party)",
+      "fromSource": true
+     }
+    ],
+    "label": "Martial Preparation",
+    "texts": {
+     "reportTitle": "Martial Preparation"
+    }
+   }
+  ]
+ },
+ "grant": {
+  "key": "Martial Preparation (party)",
+  "name": "Martial Preparation (party)",
+  "kind": "buff",
+  "duration": "manual",
+  "stacking": "replaceKey",
+  "text": "The Martial Preparation downtime move is shared with the party.",
+  "linked": {
+   "to": "party",
+   "effect": {
+    "key": "Martial Preparation",
+    "name": "Martial Preparation",
+    "kind": "buff",
+    "duration": "manual",
+    "stacking": "replaceKey",
+    "text": "Your party can take the Martial Preparation downtime move.",
+    "automation": {
+     "rules": [
+      {
+       "id": "pool-bindings",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "bindPool",
+         "id": "slayer-dice",
+         "pool": "slayer-dice",
+         "access": "write"
+        }
+       ]
+      },
+      {
+       "id": "action-train",
+       "label": "Train together: gain a d6 Slayer Die",
+       "trigger": {
+        "type": "action",
+        "timing": "downtime",
+        "visibility": "sheet"
+       },
+       "steps": [
+        {
+         "type": "branch",
+         "condition": {
+          "expr": "hasPool(\"slayer-dice\")"
+         },
+         "then": [
+          {
+           "type": "change",
+           "operation": "gain",
+           "resource": {
+            "resource": "slayer-dice"
+           },
+           "amount": 1
+          }
+         ],
+         "else": [
+          {
+           "type": "applyEffect",
+           "effect": {
+            "key": "Martial Preparation: Slayer Die",
+            "name": "Martial Preparation: Slayer Die",
+            "kind": "buff",
+            "duration": "manual",
+            "stacking": "replaceKey",
+            "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+            "automation": {
+             "rules": [
+              {
+               "id": "option-attack",
+               "label": "Slayer Die",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "attack",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "dice": {
+                  "count": 1,
+                  "sides": 6
+                 },
+                 "diceResource": "slayer-dice"
+                },
+                {
+                 "type": "removeEffect",
+                 "key": "Martial Preparation: Slayer Die"
+                }
+               ],
+               "texts": {
+                "name": "Martial Preparation",
+                "option": "Spend the Slayer Die on an attack or damage roll",
+                "applied": "Martial Preparation: Slayer Die - Slayer Die"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "attack"
+               },
+               "condition": {
+                "expr": "contains(event.roll.tags, \"attack\")"
+               }
+              },
+              {
+               "id": "option-damage",
+               "label": "Slayer Die",
+               "trigger": {
+                "type": "roll",
+                "phase": "before",
+                "on": "damage",
+                "activation": "optional",
+                "audience": "self",
+                "scope": "any"
+               },
+               "steps": [
+                {
+                 "type": "rollModifier",
+                 "dice": {
+                  "count": 1,
+                  "sides": 6
+                 },
+                 "diceResource": "slayer-dice"
+                },
+                {
+                 "type": "removeEffect",
+                 "key": "Martial Preparation: Slayer Die"
+                }
+               ],
+               "texts": {
+                "name": "Martial Preparation",
+                "option": "Spend the Slayer Die on an attack or damage roll",
+                "applied": "Martial Preparation: Slayer Die - Slayer Die"
+               },
+               "presentation": {
+                "mergeRollModifier": true,
+                "optionId": "damage"
+               },
+               "condition": {
+                "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"attack\")"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       ],
+       "texts": {
+        "button": "Train together: gain a d6 Slayer Die",
+        "chatButton": "Train together: gain a d6 Slayer Die",
+        "roll": "Train together: gain a d6 Slayer Die"
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "copy": {
+  "key": "Martial Preparation",
+  "name": "Martial Preparation",
+  "kind": "buff",
+  "stacking": "replaceKey",
+  "text": "Your party can take the Martial Preparation downtime move.",
+  "automation": {
+   "rules": [
+    {
+     "id": "pool-bindings",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "bindPool",
+       "id": "slayer-dice",
+       "pool": "slayer-dice",
+       "access": "write"
+      }
+     ]
+    },
+    {
+     "id": "action-train",
+     "label": "Train together: gain a d6 Slayer Die",
+     "trigger": {
+      "type": "action",
+      "timing": "downtime",
+      "visibility": "sheet"
+     },
+     "steps": [
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "hasPool(\"slayer-dice\")"
+       },
+       "then": [
+        {
+         "type": "change",
+         "operation": "gain",
+         "resource": {
+          "resource": "slayer-dice"
+         },
+         "amount": 1
+        }
+       ],
+       "else": [
+        {
+         "type": "applyEffect",
+         "effect": {
+          "key": "Martial Preparation: Slayer Die",
+          "name": "Martial Preparation: Slayer Die",
+          "kind": "buff",
+          "duration": "manual",
+          "stacking": "replaceKey",
+          "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+          "automation": {
+           "rules": [
+            {
+             "id": "option-attack",
+             "label": "Slayer Die",
+             "trigger": {
+              "type": "roll",
+              "phase": "before",
+              "on": "attack",
+              "activation": "optional",
+              "audience": "self",
+              "scope": "any"
+             },
+             "steps": [
+              {
+               "type": "rollModifier",
+               "dice": {
+                "count": 1,
+                "sides": 6
+               },
+               "diceResource": "slayer-dice"
+              },
+              {
+               "type": "removeEffect",
+               "key": "Martial Preparation: Slayer Die"
+              }
+             ],
+             "texts": {
+              "name": "Martial Preparation",
+              "option": "Spend the Slayer Die on an attack or damage roll",
+              "applied": "Martial Preparation: Slayer Die - Slayer Die"
+             },
+             "presentation": {
+              "mergeRollModifier": true,
+              "optionId": "attack"
+             },
+             "condition": {
+              "expr": "contains(event.roll.tags, \"attack\")"
+             }
+            },
+            {
+             "id": "option-damage",
+             "label": "Slayer Die",
+             "trigger": {
+              "type": "roll",
+              "phase": "before",
+              "on": "damage",
+              "activation": "optional",
+              "audience": "self",
+              "scope": "any"
+             },
+             "steps": [
+              {
+               "type": "rollModifier",
+               "dice": {
+                "count": 1,
+                "sides": 6
+               },
+               "diceResource": "slayer-dice"
+              },
+              {
+               "type": "removeEffect",
+               "key": "Martial Preparation: Slayer Die"
+              }
+             ],
+             "texts": {
+              "name": "Martial Preparation",
+              "option": "Spend the Slayer Die on an attack or damage roll",
+              "applied": "Martial Preparation: Slayer Die - Slayer Die"
+             },
+             "presentation": {
+              "mergeRollModifier": true,
+              "optionId": "damage"
+             },
+             "condition": {
+              "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"attack\")"
+             }
+            }
+           ]
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "button": "Train together: gain a d6 Slayer Die",
+      "chatButton": "Train together: gain a d6 Slayer Die",
+      "roll": "Train together: gain a d6 Slayer Die"
+     }
+    }
+   ]
+  },
+  "id": "linked-warrior:grant-1",
+  "until": "manual",
+  "source": "Martial Preparation",
+  "sourceActorId": "warrior",
+  "sourceKey": "feat:Martial Preparation",
+  "params": {},
+  "linkedFrom": "warrior:grant-1"
+ },
+ "v1": {
+  "partyDowntime": true,
+  "actions": [
+   {
+    "id": "train",
+    "label": "Train together: gain a d6 Slayer Die",
+    "texts": {
+     "button": "Train together: gain a d6 Slayer Die",
+     "chatButton": "Train together: gain a d6 Slayer Die",
+     "roll": "Train together: gain a d6 Slayer Die"
+    },
+    "timing": "downtime",
+    "steps": [
+     {
+      "op": "gain",
+      "resource": "slayer-dice",
+      "amount": 1,
+      "fallbackEffect": {
+       "name": "Martial Preparation: Slayer Die",
+       "kind": "buff",
+       "until": "manual",
+       "unique": true,
+       "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+       "rollOptions": [
+        {
+         "id": "attack",
+         "label": "Slayer Die",
+         "roll": "attack",
+         "dice": "1d6",
+         "diceResource": "slayer-dice",
+         "endEffect": "Martial Preparation: Slayer Die",
+         "texts": {
+          "name": "Martial Preparation",
+          "option": "Spend the Slayer Die on an attack or damage roll"
+         }
+        },
+        {
+         "id": "damage",
+         "label": "Slayer Die",
+         "roll": "damage",
+         "dice": "1d6",
+         "diceResource": "slayer-dice",
+         "endEffect": "Martial Preparation: Slayer Die",
+         "texts": {
+          "name": "Martial Preparation",
+          "option": "Spend the Slayer Die on an attack or damage roll"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

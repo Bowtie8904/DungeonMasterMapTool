@@ -1,0 +1,76 @@
+{
+ "id": "hallowed-heroplate",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Hallowed Heroplate",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 13,
+  "severe": 35
+ },
+ "feature": {
+  "name": "Blessed",
+  "text": "Once per long rest, you can spend any number of Hope before you make the Risk It All death move. You gain a bonus to the result of your Hope Die equal to the number of Hope spent."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeSpend",
+      "moves": [
+       "risk"
+      ],
+      "counter": "source",
+      "texts": {
+       "field": "Optional Hope spend (Blessed)",
+       "wrongMove": "Blessed only applies to Risk It All.",
+       "notEnough": "Not enough Hope for Blessed."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Blessed",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "deathMove",
+      "move": "risk"
+     }
+    ],
+    "texts": {
+     "button": "Blessed",
+     "reportTitle": "Hallowed Heroplate - Blessed"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "id": "dire-strike",
+ "name": "Dire Strike",
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 5,
+ "recall": 2,
+ "text": "When a target marks any number of Hit Points from an attack you make, you can **spend a Hope** to drain power from them. The GM loses a Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Dire Strike",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "gm.fear >= 1"
+      },
+      "unavailable": "There is no GM Fear to remove."
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Dire Strike",
+     "reportTitle": "Dire Strike"
+    },
+    "condition": {
+     "expr": "(event.roll.kind == \"damage\" && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+    }
+   }
+  ]
+ }
+}

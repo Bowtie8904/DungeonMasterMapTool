@@ -1,0 +1,73 @@
+{
+ "id": "blood-hunter-order-of-the-lycan-specialization",
+ "name": "Blood Hunter: Order of the Lycan",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "specialization",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Feral Hide",
+   "text": "While in your Wolf Form, you gain a bonus to your Damage Thresholds equal to your Tier.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Wolf Form\"))"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.tier"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Lycan Regeneration",
+   "text": "While in your Wolf Form with all your Hit Points marked, you can mark a Stress to clear a Hit Point. You can do this while unconscious.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Lycan Regeneration",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Lycan Regeneration",
+       "chatButton": "Lycan Regeneration",
+       "roll": "Lycan Regeneration",
+       "reportTitle": "Order of the Lycan - Lycan Regeneration"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -32,6 +32,8 @@ Drag a token onto the DM map to place it **hidden from players**. Drag to move w
 
 **Character torches:** Torch is available in both the Items and Weapons compendiums. Each torch in Loot has a matching carried weapon in Equipment, including on existing characters. Use **Equip** in Loot or Equipment to wield it as a one-handed Secondary, Presence, Melee, physical d4 weapon; normal weapon-burden rules apply. The Loot action becomes **Unequip** while it is active. Its **Light** feature automatically gives all of that character's actor tokens the configured torch light while equipped, following movement and ending on unequip. Change the Torch weapon's `automation.tokenLightSettings` in `dmmap-daggerheart\weapons.json` to adjust its radius (initially 6 tiles), color, brightness, flicker, wall blocking or fog reveal; see [Daggerheart data](DAGGERHEART_DATA.md) for values and reload instructions. This does not replace a manually attached token light. Each Loot quantity unit has its own weapon: deleting or transferring one weapon removes/transfers one torch, and deleting a Loot stack removes its matching weapons.
 
+**Character automation:** Class, card, item and effect automation comes from the Daggerheart catalog files. Characters and catalogs from older versions are converted when they load; anything that cannot be converted shows a notice on its sheet row and does not run. See [Online Play](ONLINE_PLAY.md#character-automation-and-older-data).
+
 **DM character-light edits:** right-click a token with an equipped torch and open **Light** to use the same controls as a manually attached light. The submenus show its current radius, brightness, color and flicker values. Edits apply to **every token for that character across maps**, survive restarts and unequip/re-equip, and do not modify the player's inventory or a manually attached light. If both lights exist, **Light** edits the manual light and **Character light** edits the equipped one; **Add additional light (torch)** adds a separate manual light. **Reset character light** removes the character override and restores the equipped weapon's saved light values. These edits and resets support Undo/Redo. Hide the character menu with `online.characterLightControls` in Settings; lights keep working.
 
 Player-visible actor tokens temporarily clear fog within their sight range, blocked by walls and closed doors, even without a torch. Set **Actor token fog sight range** in **Settings > Fog and lighting** (default 40 tiles, range 1–100); larger ranges can slow wall-dense maps. This sight does not create light: dark areas remain dark. The shared player view combines all visible actor tokens' sight; online players use sight from their own controlled actor tokens. Sight alone does not permanently reveal fog or add explored memory.
@@ -627,3 +629,107 @@ category, music file and sound effect**, addressed by the entry's library id
 (`/api/controls/audio/category/<id>`, `/api/controls/audio/track/<id>`, `/api/controls/audio/effect/<id>`), so renaming never breaks a configured
 button and a stream deck can switch the whole ambience with one press. `GET /api/controls` lists every endpoint
 with its current name.
+
+---
+
+## 19. Editing Daggerheart catalog entries
+
+The hosting DM can change any entry of the Daggerheart catalogs (a domain card, a weapon, a class, an ancestry...) without
+touching JSON: its name and card text, its numbers, and what it does in the game. The format behind it is described in
+[Daggerheart data](DAGGERHEART_DATA.md#how-the-entry-editor-maps-onto-the-format).
+
+**Opening the editor.** In the DM compendium press **Edit entries**; **Back to the compendium** returns. On the left pick a
+category, find an entry with the search box (or press **+ New entry** and give it a name), and click it. If you leave an entry
+that has unsaved changes, the editor asks first. An entry you are editing and have not saved shows "unsaved" in the list.
+
+**Basics.** The entry's name, its card text (**B**, **I** and **List** format it) and the fields of its category (level and
+domain for a domain card; damage, trait and range for a weapon; thresholds for armor; and so on). Under **More** are the
+picture and the id. The id is created from the name and stays the same when you rename the entry, so characters that hold
+the entry keep it. A live preview shows the card as players see it.
+
+**Features and spells.** A class, subclass, ancestry, community or transformation lists its features, and a grimoire its
+spells: add, rename, move (up and down) and remove them here. Renaming or moving a feature is safe: characters keep it. Removing
+one asks first and names it. Characters who have a saved feature you remove lose it the next time their sheet loads, together
+with its uses and anything else saved for it, and their player gets a note in chat. (A character only fails to open when the
+whole entry it comes from is gone.)
+
+**Linked item and weapon.** An item can come with a weapon (a Torch is both a piece of gear and something to swing):
+pick it in the item's **Linked weapon** list, or the item in the weapon's **Linked item** list. Each one a character owns then
+also gives them the weapon to equip. The two entries must point at each other, so when you save, the editor also updates the
+other side: the newly linked entry points back, the one linked before lets go, and an item that had that weapon loses it (a
+weapon goes with one item only). The status line lists each change. If one of those updates fails, your entry is still saved;
+press **Try again**. A link that points at a missing entry, or at one that does not point back, shows a warning in the checks
+with **Clear the link** or **Link it back**. **Save as new** on a linked entry leaves the link with the original; pick one
+for the copy if it needs one. Consumables cannot be linked.
+
+**Automation.** An entry does things through *behaviours*, and each one reads like a sentence:
+
+- **WHEN** it happens: a button the player presses, a bonus that is always on, an option in a roll window or a button after a
+  roll, something that happens (a rest, taking damage), something that becomes true, or something another character claims.
+  It reads as a sentence with dropdowns in it, such as "Before [you make] [an attack roll] [with this weapon], it is [a choice
+  the player may take] (ticked at first)"; rare settings wait under **More settings**.
+- **ONLY IF** a condition holds (optional). **+ Add a condition** adds rows such as "the roll is with Hope" or "your tier is at
+  least 2"; **All of these** / **Any of these** says how rows combine. Anything the rows cannot say can be written as a formula
+  (**Write a formula...**).
+- **DO** the steps, from top to bottom. **+ Add a step** opens the step picker: the most used steps first, a search box, and
+  the rare class mechanics in their own group. A step that does not fit this kind of behaviour is greyed out with the reason.
+  Open a step with **Edit** to change its settings; **Remove step** deletes it.
+
+Each behaviour can be moved up or down, duplicated or deleted, and **+ Add a behaviour** offers the kinds above with an
+example each. **In plain words** at the bottom of a behaviour is written automatically from its steps, so you can check that
+it says what the card says. An entry with features or spells (a class, for example) has a **Behaviours of** picker for the
+entry itself and for each feature or spell.
+
+**Numbers.** Wherever a step needs a number you choose **A fixed number**, **Based on...** (a trait, Proficiency, your level
+or tier, an earlier step's result, marked Hit Points and similar, with an optional "times" and "plus"), or **Expert formula**
+(some fields also offer **Depends on...**, one number or another by a condition, when the entry already uses one). Dice have
+their own picker (how many, which size, plus a bonus). A formula the editor cannot show as plain choices is marked
+**Custom** and kept exactly as it is, so editing the rest of the entry never changes it; change it in the expert view.
+
+**What players see.** Every behaviour has its own texts: the button on the sheet and in the chat, the title of the roll, the
+title of the chat report, and similar. Every one that applies must be filled in; the game does not make up a text for you.
+A new behaviour has them filled in from the entry's name, and a text that is missing is marked "required". Words in
+`{curly braces}` are filled in by the game (`{source}` is the entry's name, `{amount}` a number, and so on; the hint under
+the field names the ones that work there). Write `{{` or `}}` for a brace you want to show. When you rename a behaviour the
+editor offers to change the texts that still contain its old name.
+
+**Checks.** The panel on the right runs the game's own checks on every change. Errors (red) block **Save** and **Save as
+new...**; each says in words where the problem is, with **Show me** or **Go to the step** and, when possible, **Fix it**.
+Warnings (amber) do not block.
+
+**Test it.** Tries the entry on a pretend character before you save, always with what you see in the editor (unsaved
+changes included). Nothing is saved, sent to the chat or shown to players. Pick one of the ready-made sample characters (one
+per tier) and, if you like, its class, level, Hope, marked Stress, Hit Points and Armor Slots, the GM's Fear and its weapon;
+the entry is put where it belongs (a card in the loadout, a weapon equipped, an item in the inventory, or the class, ancestry
+or community the character is built with). The middle shows what the player sees: the entry's buttons, uses and resources
+(a button that cannot be used says why), the numbers it changes on the sheet (before → after), and a roll of your choice
+(an attack, weapon damage, a Spellcast roll...) with the entry's options to tick and, after rolling, its buttons on the roll
+in chat. Pressing a button or **Roll to chat** runs the game's own automation and shows the chat card it would post. **Roll
+as** fixes the dice ("4 6") so a result can be repeated; questions to the player get the first answer, or ask you each time.
+What a try spends stays spent until you press **Start over** or change the character. **Step by step** explains what
+happened: the condition, the questions, the dice, each change with its numbers, or where and why it stopped (with **Go to the
+step**). What only happens during play (things that run when you rest or take damage, claims from the chat, changes the host
+makes to a roll in chat) is listed with a note instead of being tried. While the checks show an error, the tab only offers
+**Go to the problem**.
+
+**Expert view.** The **Expert view** switch shows the formulas, internal names and technical messages, and adds a **JSON** tab
+with the entry exactly as it is stored. Edit it and press **Apply**; the editor refuses JSON that is not valid, changes the id,
+or that the game would not accept. Typed JSON counts as unsaved until you apply or reset it.
+
+**Save and Save as new.**
+
+- **Save** changes the entry itself, in the catalog it lives in. Its id stays, so characters and copies that point to it keep
+  working. The previous version of the entry file is kept as a backup before it is replaced (see below). If someone else
+  changed the same entry since you opened it (another window, or a direct edit of the file) nothing is saved; the editor says
+  so and offers **Reload the entry** (your changes are lost) or **Keep editing**, where you can still use Save as new.
+- **Save as new...** asks for a new name and makes a separate entry from what you see, leaving the original as it was. The name
+  is required and must not be used by another entry of the category (capitals and spaces around it do not count). The id is
+  made from the name (`Torch: Deluxe` becomes `torch-deluxe`).
+- **Discard changes** goes back to the saved entry.
+
+**Where the files are.** Each entry is one file, `<category>/<id>.json`, in the Daggerheart data folder: `dmmap-daggerheart`
+beside the settings file, or the folder set in `online.daggerheartDirectory` ([settings](SETTINGS.md#onlinedaggerheartdirectory)).
+Backups of replaced entries are in `.entry-backups/<category>/<file name>/` in the same folder, one file per Save named by its
+UTC time, the newest 20 per entry. To undo a Save, copy a backup over the entry's file. Saving rewrites the file in the
+host's own layout (one value per line), so a hand-formatted entry looks different afterwards with the same content. Players
+see a saved change as described in [Online Play](ONLINE_PLAY.md#editing-entries-while-hosting).

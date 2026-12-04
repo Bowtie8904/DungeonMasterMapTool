@@ -1,17 +1,20 @@
-import { cardRequest, logout, damageTaken, takeDeathMove, getDeathOptions } from './api';
+import { cardRequest, logout, damageTaken, takeDeathMove, getDeathOptions, hostFetch } from './api';
+import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
 import { decodeBitset, encodeBitset } from './bitset';
-import { Connection } from './net';
+import { backoffDelay, Connection } from './net';
 import { ChatMessage, Actor, GameState, Overlay, RollMessage, ServerMessage } from './protocol';
 import { emoteCommand } from './chat-command';
 import { iconButton } from './icons';
 import { noticeDialog } from './dialogs';
 import { LogEntry, renderLogEntry } from './chat';
-import { applyFeatureState, applyInventory, autosave, featureTarget, isLifeWard, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
+import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from './chat-panel';
+import { applyFeatureState, applyInventory, autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { applyImportedPortrait } from './token-artwork';
 import { basicDeathOptions } from './daggerheart/death';
 import { INVENTORY_DRAG, postCard, postCompendiumCard, transferable, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from './shared-cards';
 import { SheetWindow, ToolWindow } from './daggerheart/window';
 import { SheetBus } from './daggerheart/view';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
 import { cardPreferences } from './daggerheart/card-preferences';
 import { renderEffects } from './effects';
 import { renderCountdowns } from './countdowns';
@@ -22,8 +25,6 @@ import { ChatActionReports } from './chat-action-reports';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities } from './daggerheart/compendium';
 import { CompendiumPanel } from './compendium';
 import { pickActor } from './actor-picker';
-import { openCopycat } from './daggerheart/copycat-view';
-import { openSplendorAction } from './daggerheart/splendor-view';
 import { setDisabledCopycatSources } from './daggerheart/copycat';
 import type { CharacterSheet } from './daggerheart/data';
 import type { DrawMode } from './tools';
@@ -38,6 +39,7 @@ import { HandoutsPanel } from './handouts';
 import { openPopout } from './popout';
 import './conditions.css';
 import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from './conditions';
+import { isAnyKey, isKey, keyOf } from './keys';
 
 const EXPLORED_MIN_INTERVAL_MS = 2000;
 
@@ -52,6 +54,8 @@ export class App {
   private conn: Connection;
   private playerId = '';
   private connectedPlayers = new Set<string>();
+  /** Task K7: host-linked copies of the party members' sheets, which v2 workflows act on. */
+  private linkedActors: LinkedActors = new Map();
   private playerWhispers = false;
   private chatCards = false;
   private compendiumChat = false;
@@ -104,15 +108,15 @@ export class App {
     if (e.defaultPrevented || target instanceof HTMLElement &&
       (target.isContentEditable || target.closest('textarea, select')
         || target instanceof HTMLInputElement && !['range', 'color', 'checkbox', 'button'].includes(target.type))) return;
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'p'
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && isKey(e, 'p')
       && !document.querySelector('dialog[open]') && !this.view.paused && this.view.canPing) {
       e.preventDefault(); this.toolButtons.get('ping')!.click();
-    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && isKey(e, 'z')) {
       e.preventDefault(); this.undoDrawing();
     }
   };
   private playerShortcut(e: KeyboardEvent): boolean {
-    const key = e.key.toLowerCase();
+    const key = keyOf(e).toLowerCase();
     const target = e.target;
     if (!['c', 'f', 'd', 'r', ' '].includes(key) || e.defaultPrevented || e.repeat || e.isComposing
       || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey
@@ -158,15 +162,29 @@ export class App {
   private batchingState = false;
   private deferredAfterState: boolean | null = null;
   private batchedChanges = new Set<string>();
-  private log: LogEntry[] = [];
-  private logEl = el('div', { class: 'log' });
-  private logContent = el('div', { class: 'log-content' });
-  private followChat = true;
-  private chatScrollTop = 0;
-  private chatResize?: ResizeObserver;
-  private latestButton = el('button', { type: 'button', class: 'chat-latest hidden' }, 'Jump to latest');
-  private chatRecipient = el('select', { id: 'chat-recipient' },
-    el('option', { value: '' }, 'Everyone'), el('option', { value: 'dm' }, 'Gamemaster'));
+  /**
+   * Log, composer, recipients, scroll and unread state, shared with the DM chat page (chat-panel.ts). The accessors below make
+   * the App itself a `ChatLogState`, so `renderLog` and `handle` keep working on the panel's state.
+   */
+  private chat = new ChatPanel({
+    // The player log renders through renderLog (which also starts the action reports); this serves the panel's own helpers.
+    renderCard: e => renderLogEntry(e, this.playerId,
+      (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m)),
+    submit: text => this.submitChat(text),
+    placeholder: 'Message, /em action or /roll 2d6+3',
+    fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
+    onUnreadChanged: unread => this.setChatUnread(unread),
+  });
+  get log(): LogEntry[] { return this.chat.log; }
+  set log(log: LogEntry[]) { this.chat.log = log; }
+  get logCards(): WeakMap<LogEntry, HTMLElement> { return this.chat.logCards; }
+  get logEl(): HTMLElement { return this.chat.logEl; }
+  get logContent(): HTMLElement { return this.chat.logContent; }
+  get followChat(): boolean { return this.chat.followChat; }
+  set followChat(follow: boolean) { this.chat.followChat = follow; }
+  get chatScrollTop(): number { return this.chat.chatScrollTop; }
+  set chatScrollTop(top: number) { this.chat.chatScrollTop = top; }
+  private get chatRecipient(): HTMLSelectElement { return this.chat.recipient; }
   private actorsEl = el('div', { class: 'actors' });
   private notes = new NotesPanel(element => this.stageEl.append(element), text => this.toast(text));
   private handouts = new HandoutsPanel(element => this.stageEl.append(element));
@@ -301,7 +319,16 @@ export class App {
   }
 
   start(): void {
-    this.conn.start();
+    // Task TX2c: the shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
+    // without a host round trip. Before login the host refuses them (401) and the login screen appears, as for the socket.
+    // A failed load (network, host restart, 500) is retried with the connection's backoff; the socket starts once it succeeds.
+    void retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })), (error, attempt) => {
+      this.statusEl.textContent = 'reconnecting...';
+      if (attempt === 0) this.toast(error.message);
+    }, backoffDelay).then(() => this.conn.start(), (error: Error) => {
+      if (error instanceof TextsLoadError && error.status === 401) this.status('unauthorized');
+      else this.toast(error.message);
+    });
   }
 
   private status(s: 'connecting' | 'open' | 'closed' | 'kicked' | 'unauthorized'): void {
@@ -312,6 +339,8 @@ export class App {
       this.drawingHistory = [];
       this.toast('Connection lost before confirmation. Drawing undo history was reset.');
     }
+    if (s === 'closed' || s === 'kicked' || s === 'unauthorized')
+      for (const handle of this.sheetHandles.values()) handle.bus.deliverRoll(null);
     if (s === 'unauthorized') {
       this.dispose();
       this.onLoggedOut();
@@ -470,67 +499,47 @@ export class App {
     this.soundToggle.checked = !settings.muted;
   }
 
+  private chatSubmitting = false;
+
+  private async submitChat(text: string): Promise<void> {
+    const input = this.chat.input;
+    if (this.chatSubmitting) return;
+    if (this.chatRecipient.selectedOptions[0]?.disabled) {
+      this.toast('That player is offline. Choose a recipient before sending.');
+      return;
+    }
+    const toId = this.chatRecipient.value || undefined;
+    if (toId && toId !== 'dm' && !this.playerWhispers) {
+      this.toast('This host does not support player whispers. Choose Everyone or Gamemaster.');
+      return;
+    }
+    const whisper = toId === 'dm';
+    const identity = this.myActors.find(actor => !actor.disabled);
+    const emote = emoteCommand(text, this.myActors);
+    if (emote && 'error' in emote) {
+      this.toast(emote.error);
+      return;
+    }
+    const handle = identity && this.sheetHandles.get(identity.id);
+    if (handle && handle.character.name !== identity.name) {
+      this.chatSubmitting = true;
+      try {
+        await handle.save.flush();
+      } catch {
+        return;
+      } finally {
+        this.chatSubmitting = false;
+      }
+    }
+    const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
+    const sent = roll ? this.conn.send({ type: 'roll', expression: roll[1], toId, whisper })
+      : this.conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
+    if (sent && input.value.trim() === text) input.value = '';
+    else this.toast('Not connected. Your message was not sent.');
+  }
+
   private buildChat(): HTMLElement {
-    this.logEl.append(this.logContent);
-    this.logEl.addEventListener('scroll', () => this.captureChatScroll());
-    this.latestButton.addEventListener('click', () => {
-      this.followChat = true;
-      this.restoreChatScroll();
-    });
-    this.chatResize = new ResizeObserver(() => this.restoreChatScroll());
-    this.chatResize.observe(this.logEl);
-    this.chatResize.observe(this.logContent);
-    this.chatRecipient.setAttribute('aria-label', 'Message recipient');
-    const input = el('input', { type: 'text', placeholder: 'Message, /em action or /roll 2d6+3', maxLength: 500 });
-    const send = el('button', { class: 'primary' }, 'Send');
-    let submitting = false;
-    const submit = async () => {
-      if (submitting) return;
-      const text = input.value.trim();
-      if (!text) return;
-      if (this.chatRecipient.selectedOptions[0]?.disabled) {
-        this.toast('That player is offline. Choose a recipient before sending.');
-        return;
-      }
-      const toId = this.chatRecipient.value || undefined;
-      if (toId && toId !== 'dm' && !this.playerWhispers) {
-        this.toast('This host does not support player whispers. Choose Everyone or Gamemaster.');
-        return;
-      }
-      const whisper = toId === 'dm';
-      const identity = this.myActors.find(actor => !actor.disabled);
-      const emote = emoteCommand(text, this.myActors);
-      if (emote && 'error' in emote) {
-        this.toast(emote.error);
-        return;
-      }
-      const handle = identity && this.sheetHandles.get(identity.id);
-      if (handle && handle.character.name !== identity.name) {
-        submitting = true;
-        try {
-          await handle.save.flush();
-        } catch {
-          return;
-        } finally {
-          submitting = false;
-        }
-      }
-      const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
-      const sent = roll ? this.conn.send({ type: 'roll', expression: roll[1], toId, whisper })
-        : this.conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
-      if (sent && input.value.trim() === text) input.value = '';
-      else this.toast('Not connected. Your message was not sent.');
-    };
-    send.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => e.key === 'Enter' && submit());
-    const section = el(
-      'div',
-      { class: 'chat-section' },
-      el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
-      el('div', { class: 'composer' },
-      el('label', { class: 'recipient' }, 'To', this.chatRecipient),
-      el('div', { class: 'row' }, input, send)),
-    );
+    const section = this.chat.element;
     section.addEventListener('dragover', (e) => {
       if (!e.dataTransfer?.types.includes(INVENTORY_DRAG)) return;
       e.preventDefault();
@@ -587,10 +596,7 @@ export class App {
   }
 
   private refreshCardStock(actorId?: string): void {
-    for (const entry of this.log) {
-      if (entry.kind !== 'chat' || !entry.m.sharedCard || actorId && entry.m.sharedCard.actorId !== actorId) continue;
-      this.logCards.get(entry)?.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
-    }
+    this.chat.refreshCardStock(actorId || undefined);
   }
 
   private buildSidebar(): HTMLElement {
@@ -636,10 +642,7 @@ export class App {
       this.sections.get(id)!.classList.toggle('hidden', id !== section);
       if (id === section) this.sectionTitle.textContent = button.title;
     }
-    if (section === 'chat') {
-      this.setChatUnread(false);
-      this.restoreChatScroll();
-    }
+    this.chat.setVisible(section === 'chat');
     if (section === 'notes') void this.notes.open();
   }
 
@@ -649,23 +652,9 @@ export class App {
     button?.setAttribute('aria-label', unread ? 'Chat (new messages)' : 'Chat');
   }
 
-  private updateLatestButton(): void {
-    this.latestButton.classList.toggle('hidden', this.followChat);
-  }
+  captureChatScroll(): void { this.chat.captureChatScroll(); }
 
-  private captureChatScroll(): void {
-    if (this.section !== 'chat' || !this.logEl.clientHeight || this.logEl.scrollTop === this.chatScrollTop) return;
-    this.followChat = this.logEl.scrollHeight - this.logEl.scrollTop - this.logEl.clientHeight <= 8;
-    this.chatScrollTop = this.logEl.scrollTop;
-    this.updateLatestButton();
-  }
-
-  private restoreChatScroll(): void {
-    if (this.section !== 'chat' || !this.logEl.clientHeight) return;
-    this.logEl.scrollTop = this.followChat ? this.logEl.scrollHeight : this.chatScrollTop;
-    this.chatScrollTop = this.logEl.scrollTop;
-    this.updateLatestButton();
-  }
+  restoreChatScroll(): void { this.chat.restoreChatScroll(); }
 
   private buildTools(): HTMLElement {
     const rail = el('nav', { class: 'tool-rail' });
@@ -888,21 +877,6 @@ export class App {
     });
   }
 
-  private async useSheetFeature(actorId: string, character: CharacterSheet, save: SheetSave, key: string, actionId: string, amount?: number, allocations?: Array<{ actorId: string; amount: number }>): Promise<void> {
-    await save.flush();
-    const target = featureTarget(character, key, actionId);
-    let targetActorId: string | undefined;
-    if (target === 'actor' || target === 'anyActor') {
-      const ward = isLifeWard(character, key);
-      if (ward && !this.conn.deathMoveOptions) throw new Error('This host does not support Life Ward. Update the host.');
-      const candidates = (this.store.state?.actors ?? []).filter(a => !a.disabled && (ward ? a.id !== actorId : (target === 'anyActor' || this.connectedPlayers.has(a.ownerId)) && (amount === undefined || a.id !== actorId)));
-      const selected = await pickActor(candidates, ward ? 'Life Ward - choose an ally within Close range' : 'Choose a character', 'Select target', ward || target === 'anyActor');
-      if (!selected) return;
-      targetActorId = selected.id;
-    }
-    await useSheetAction(save, { actorId, key, actionId, amount, ...(allocations ? { allocations } : {}), ...(targetActorId ? { targetActorId } : {}), ...(isLifeWard(character, key) ? { confirmRange: true } : {}) });
-  }
-
   private selectTool(): void {
     this.toolButtons.forEach((b, id) => {
       b.setAttribute('aria-pressed', String(id === 'navigate'));
@@ -989,7 +963,7 @@ export class App {
 
   private dispose(): void {
     this.notes.dispose();
-    this.chatResize?.disconnect();
+    this.chat.dispose();
     if (this.colorTimer !== null) clearTimeout(this.colorTimer);
     this.conn.stop();
     this.view.destroy();
@@ -1060,7 +1034,7 @@ export class App {
   }
 
   private conditionMenuKeydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') this.closeTokenConditionMenu();
+    if (isKey(event, 'Escape')) this.closeTokenConditionMenu();
   };
 
   private conditionMenuItem(name: string, selected: boolean, action: () => void): HTMLButtonElement {
@@ -1179,6 +1153,9 @@ export class App {
           this.closeTools();
         }
         this.setPaused(msg.paused);
+        break;
+      case 'linkedActors':
+        applyLinkedActors(this.linkedActors, msg);
         break;
       case 'roster':
         {
@@ -1326,10 +1303,12 @@ export class App {
           entry.m = { ...entry.m, ...update };
           this.renderLog(entry);
         }
+        for (const handle of this.sheetHandles?.values() ?? []) handle.bus.deliverRollUpdate(msg);
         break;
       }
       case 'roll':
         this.addLog({ kind: 'roll', m: msg });
+        for (const handle of this.sheetHandles.values()) handle.bus.deliverRoll(msg);
         break;
       case 'handouts':
         this.handouts.update(msg.folders, msg.files);
@@ -1419,6 +1398,8 @@ export class App {
     setGmFear(s.fear);
     this.setPaused(s.paused);
     if (full || this.store.changed.has('fear')) this.renderFear(s.fear);
+    // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
+    if (this.store.changed.has('fear')) this.scheduleRollActions();
     if (full || this.store.changed.has('countdowns')) renderCountdowns(this.countdownsEl, s.countdowns);
     if (full || this.store.changed.has('dmFog') || this.store.changed.has('fogGrid') || this.store.changed.has('fogMemory')) {
       void this.loadFog(s);
@@ -1541,13 +1522,12 @@ export class App {
   }
 
   private addLog(e: LogEntry): void {
-    if (this.section !== 'chat') this.setChatUnread(true);
+    this.chat.noteNewMessage();
     this.log.push(e);
-    if (this.log.length > 300) this.log.shift();
+    if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
     this.renderLog();
   }
 
-  private logCards = new WeakMap<LogEntry, HTMLElement>();
   private actionReports?: ChatActionReports;
 
   private rollActions(m: RollMessage | import('./protocol').ChatMessage): HTMLElement | null {
@@ -1555,17 +1535,8 @@ export class App {
       playerId: this.playerId,
       supportsRollRewards: () => this.conn.rollRewards,
       supportsPartyFeatures: () => this.conn.partyFeatures,
-      supportsDualityDieBonus: () => this.conn.dualityDieBonus,
       supportsSeraphAutomation: () => this.conn.seraphAutomation,
-      supportsSorcererAutomation: () => this.conn.sorcererAutomation,
-      supportsWarlockAutomation: () => this.conn.warlockAutomation,
-      supportsWitchAutomation: () => this.conn.witchAutomation,
       supportsDomainCardAutomation: () => this.conn.domainCardAutomation,
-      supportsSplendorAutomation: () => this.conn.splendorAutomation,
-      supportsBloodAutomation: () => this.conn.bloodAutomation,
-      supportsGlancingBlowDamage: () => this.conn.glancingBlowDamage,
-      supportsWarriorAutomation: () => this.conn.warriorAutomation,
-      supportsGuardianRolls: () => this.conn.guardianRolls,
       supportsWeaponAutomation: () => this.conn.weaponAutomation,
       sessionId: () => this.conn.sessionId,
       supportsDeathMoveOptions: () => this.conn.deathMoveOptions,
@@ -1587,54 +1558,14 @@ export class App {
   private renderLog(updatedEntry?: LogEntry): void {
     this.actionReports ??= new ChatActionReports(this.logContent,
       report => this.conn.chatActionReports && this.conn.send(report));
-    this.captureChatScroll();
-    const anchor = Array.from(this.logContent.children).find(child =>
-      child.getBoundingClientRect().bottom > this.logEl.getBoundingClientRect().top);
-    const anchorTop = anchor?.getBoundingClientRect().top;
-    const cards = this.log.map((e) => {
-      let card = this.logCards.get(e);
-      if (!card || e === updatedEntry) {
-        const previous = card;
-        card = renderLogEntry(e, this.playerId, (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m));
-        if (previous) {
-          const oldDetails = previous.querySelector<HTMLDetailsElement>('details.roll-breakdown');
-          const newDetails = card.querySelector<HTMLDetailsElement>('details.roll-breakdown');
-          if (oldDetails && newDetails) newDetails.open = oldDetails.open;
-        }
-        this.logCards.set(e, card);
-        card.dataset.messageId = String(e.m.id);
-        card.dataset.messageTs = String(e.m.ts);
-        card.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
-      }
-      return card;
-    });
-    const keep = new Set<Element>(cards);
-    for (const child of Array.from(this.logContent.children)) if (!keep.has(child)) child.remove();
-    cards.forEach((card, index) => {
-      const current = this.logContent.children[index];
-      if (current !== card) this.logContent.insertBefore(card, current ?? null);
-    });
-    if (!this.followChat && anchor?.isConnected && anchorTop !== undefined && this.section === 'chat') {
-      this.chatScrollTop = this.logEl.scrollTop + anchor.getBoundingClientRect().top - anchorTop;
-    }
-    this.restoreChatScroll();
+    renderChatLog(this, this.section === 'chat', updatedEntry, e => renderLogEntry(e, this.playerId,
+      (card, quantity) => this.grabCard(card, quantity), (message) => this.toast(message), (m) => this.rollActions(m)));
   }
 
   private updateRecipients(players: Array<{ playerId: string; playerName: string }>): void {
-    const selected = this.chatRecipient.value;
-    const previousLabel = this.chatRecipient.selectedOptions[0]?.textContent ?? selected;
-    const options = [
-      el('option', { value: '' }, 'Everyone'),
-      el('option', { value: 'dm' }, 'Gamemaster'),
-      ...players.filter(p => this.playerWhispers && p.playerId !== this.playerId)
-        .sort((a, b) => a.playerName.localeCompare(b.playerName))
-        .map(p => el('option', { value: p.playerId }, p.playerName)),
-    ];
-    if (!options.some(o => o.value === selected)) {
-      options.push(el('option', { value: selected, disabled: true }, `${previousLabel.replace(/ \(offline\)$/, '')} (offline)`));
-    }
-    this.chatRecipient.replaceChildren(...options);
-    this.chatRecipient.value = selected;
+    this.chat.setRecipients(players.filter(p => this.playerWhispers && p.playerId !== this.playerId)
+      .sort((a, b) => a.playerName.localeCompare(b.playerName))
+      .map(p => ({ value: p.playerId, label: p.playerName })));
   }
 
   private sheetLoads = new Map<string, Promise<SheetHandle>>();
@@ -1771,6 +1702,7 @@ export class App {
         changed();
         const win = new SheetWindow(
           {
+            ...v2HostSheetOptions(a.id, () => changed, () => this.store.state?.actors ?? [], playerId => this.connectedPlayers.has(playerId), this.linkedActors),
             cardPreferences,
             character,
             readOnly,
@@ -1790,14 +1722,12 @@ export class App {
               this.scheduleRollActions();
               return result.warning;
             },
-            onFeature: (key, actionId, amount, allocations) => this.useSheetFeature(a.id, character, changed, key, actionId, amount, allocations),
             supportsHelpAlly: () => this.conn.helpAlly,
-            onHelpAlly: async (targetActorId, helpAlly, choice) => {
+            onHelpAlly: async (targetActorId, helpAlly) => {
               if (!this.conn.isOpen) throw new Error('Not connected. The ally was not helped.');
               if (!this.conn.helpAlly) throw new Error('Update the host to use Help an Ally.');
               await changed.flush();
-              await useSheetAction(changed, { actorId: a.id, key: choice?.key ?? '', actionId: choice?.action.id ?? 'help',
-                targetActorId, helpAlly });
+              await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'help', targetActorId, helpAlly });
             },
             restActors: () => (this.store.state?.actors ?? []).filter(actor => !actor.disabled && actor.id !== a.id && !!actor.ownerId),
             onRest: async (rest, rebase) => {
@@ -1806,20 +1736,7 @@ export class App {
               await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'rest', rest },
                 rebase ? sheet => ({ actorId: a.id, key: '', actionId: 'rest', rest: rebase(sheet) }) : undefined);
             },
-            supportsSpecialCardActions: () => this.conn.specialCardActions,
             gmFear: () => this.store.state?.fear ?? 0,
-            onSpecialCard: async (key, actionId, choice) => {
-              await changed.flush();
-              await useSheetAction(changed, { actorId: a.id, key, actionId, ...choice });
-            },
-            onCopycat: (key, actionId) => openCopycat(character, a.id, key, actionId, changed),
-            onSplendor: async (key, action) => {
-              await changed.flush();
-              await openSplendorAction(character, a.id, action, this.store.state?.actors ?? [], async choice => {
-                await changed.flush();
-                await useSheetAction(changed, { actorId: a.id, key, actionId: action.id, ...choice });
-              });
-            },
             onDamageTaken: async (severity) => {
               await changed.flush();
               await damageTaken(a.id, severity);
@@ -1856,13 +1773,8 @@ export class App {
             supportsBrawlerRolls: () => this.conn.brawlerRolls,
             supportsDruidAutomation: () => this.conn.druidAutomation,
             supportsSeraphAutomation: () => this.conn.seraphAutomation,
-            supportsSorcererAutomation: () => this.conn.sorcererAutomation,
-            supportsWarlockAutomation: () => this.conn.warlockAutomation,
-            supportsWitchAutomation: () => this.conn.witchAutomation,
             supportsDomainCardAutomation: () => this.conn.domainCardAutomation,
-            supportsSplendorAutomation: () => this.conn.splendorAutomation,
             supportsWeaponAutomation: () => this.conn.weaponAutomation,
-            supportsBloodAutomation: () => this.conn.bloodAutomation,
             supportsRollMultipliers: () => this.conn.rollMultipliers,
             supportsPartyFeatures: () => this.conn.partyFeatures,
             onRoll: (r) => {
@@ -1971,7 +1883,7 @@ export class App {
         });
         row.addEventListener('dblclick', () => this.openSheet(a));
         row.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') {
+          if (isAnyKey(event, 'Enter', ' ')) {
             event.preventDefault();
             if (!event.repeat) this.openSheet(a);
           }

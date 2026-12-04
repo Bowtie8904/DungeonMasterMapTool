@@ -1,0 +1,225 @@
+{
+ "id": "warrior-call-of-the-slayer-foundation",
+ "name": "Warrior: Call of the Slayer",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Bone"
+ ],
+ "text": "Play the Call of the Slayer if you want to strike down adversaries with immense force.",
+ "parent": "Warrior",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Slayer",
+   "text": "You gain a pool of dice called Slayer Dice. On a roll with Hope, you can place a **d6** on this card instead of gaining a Hope, adding the die to the pool. You can store a number of Slayer Dice equal to your Proficiency. When you make an attack roll or damage roll, you can spend any number of these Slayer Dice, rolling them and adding their result to the roll. At the end of each session, clear any unspent Slayer Dice on this card and gain a Hope per die cleared.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "slayer-dice",
+        "label": "Slayer Dice",
+        "initial": {
+         "expr": "min(0, max(0, actor.base.proficiency))"
+        },
+        "pool": "slayer-dice",
+        "max": {
+         "expr": "max(0, actor.base.proficiency)"
+        },
+        "reset": {
+         "per": "session",
+         "to": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": "session-hope-slayer-dice",
+      "label": "Slayer Dice",
+      "trigger": {
+       "type": "event",
+       "event": "session.started"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": {
+         "expr": "resources[\"slayer-dice\"]"
+        }
+       }
+      ]
+     },
+     {
+      "id": "hope-reward-pool",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "result"
+      },
+      "condition": {
+       "expr": "!event.roll.critical"
+      },
+      "label": "Gain a Slayer Die instead of Hope",
+      "texts": {
+       "chatButton": "Gain a Slayer Die instead of Hope",
+       "reportTitle": "Slayer"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "resources[\"slayer-dice\"] < max(0, actor.base.proficiency)"
+        },
+        "unavailable": "The Slayer Dice pool is full."
+       },
+       {
+        "type": "rollReward",
+        "instead": true
+       },
+       {
+        "type": "change",
+        "resource": {
+         "resource": "slayer-dice"
+        },
+        "operation": "gain",
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "Instead of gaining Hope from this roll."
+       }
+      ]
+     },
+     {
+      "id": "option-slayer-attack",
+      "label": "Slayer Dice",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Slayer Dice to spend",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"slayer-dice\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 6
+        },
+        "diceResource": "slayer-dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "slayer-dice"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Spend Slayer Dice on the roll",
+       "name": "Slayer",
+       "applied": "Call of the Slayer - Slayer - Slayer Dice"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "slayer-attack"
+      }
+     },
+     {
+      "id": "option-slayer-damage",
+      "label": "Slayer Dice",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Slayer Dice to spend",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"slayer-dice\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 6
+        },
+        "diceResource": "slayer-dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "slayer-dice"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Spend Slayer Dice on the roll",
+       "name": "Slayer",
+       "applied": "Call of the Slayer - Slayer - Slayer Dice"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "slayer-damage"
+      }
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  }
+ ]
+}

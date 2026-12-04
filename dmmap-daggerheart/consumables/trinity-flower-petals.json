@@ -1,0 +1,41 @@
+{
+ "id": "trinity-flower-petals",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Trinity Flower Petals",
+ "rarity": "Uncommon",
+ "text": "Brew these petals into a tea that can be drunk by up to three creatures, giving them confidence. Until their next long rest, they are immune to fear-related effects.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Brew and drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Trinity Confidence",
+       "name": "Trinity Confidence",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Immune to fear-related effects until your next long rest. The tea serves up to three creatures."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Brew and drink",
+     "chatButton": "Brew and drink",
+     "roll": "Brew and drink",
+     "reportTitle": "{source} - Brew and drink"
+    }
+   }
+  ]
+ }
+}

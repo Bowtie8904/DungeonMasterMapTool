@@ -1,0 +1,41 @@
+{
+ "id": "vial-of-moondrip",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Vial of Moondrip",
+ "rarity": "Common",
+ "text": "When you drink the contents of this vial, you can see in total darkness until your next rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Darkvision",
+       "name": "Darkvision",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "You can see in total darkness until your next rest."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

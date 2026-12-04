@@ -13,11 +13,6 @@ import java.util.Map;
 final class CopycatCards {
     private CopycatCards() {}
 
-    static int cost(int level) {
-        if (level < 1 || level > 8) throw new IllegalArgumentException("Copycat can only copy printed levels 1 through 8.");
-        return (level + 1) / 2;
-    }
-
     static JsonNode activeCard(JsonNode sheet, String name) {
         for (JsonNode card : sheet.path("loadout"))
             if (name.equals(card.path("name").asText())) return card;
@@ -45,31 +40,41 @@ final class CopycatCards {
         }
         discover(card.path("automation"), prefix, replacements);
         for (JsonNode spell : card.path("spells")) discover(spell.path("automation"), prefix, replacements);
-        if (card.has("automation")) card.set("automation", rewrite(card.get("automation"), replacements));
+        if (card.has("automation")) card.set("automation", rewrite(card.get("automation"), replacements, prefix));
         for (JsonNode spell : card.path("spells"))
             if (spell instanceof ObjectNode object && object.has("automation"))
-                object.set("automation", rewrite(object.get("automation"), replacements));
+                object.set("automation", rewrite(object.get("automation"), replacements, prefix));
         return card;
     }
 
+    /**
+     * Task J3: a v2 effect's {@code group} is an ID, so its namespace cannot contain the "/" a v1 group gets; it becomes
+     * {@code Copycat_<card>_<group>} (characters other than letters, digits, "_" and "-" replaced by "_", at most 128).
+     * Applied to the effect's own field only: a v2 group is not replaced wherever the same text occurs.
+     */
+    static String borrowedGroup(String prefix, String group) {
+        String id = (prefix + "_" + group).replaceAll("[^A-Za-z0-9_-]", "_");
+        return id.length() <= 128 ? id : id.substring(0, 128);
+    }
+
+    /**
+     * The borrowed card's effect names (browser copycat.ts {@code prepareBorrowedCard}). Its resources and pools need no renaming:
+     * a v2 borrowed source runs scoped by its pool scope (task M2c: v1 resource and dice-pool IDs are no longer read).
+     */
     private static void discover(JsonNode value, String prefix, Map<String, String> replacements) {
         if (value.isObject()) {
-            for (JsonNode resource : value.path("resources"))
-                replacements.put(resource.path("id").asText(), prefix + "/" + resource.path("id").asText());
             JsonNode effect = value.path("effect");
             if (effect.has("name")) replacements.put(effect.path("name").asText(), prefix + ": " + effect.path("name").asText());
-            if (effect.has("group")) replacements.put(effect.path("group").asText(), prefix + "/" + effect.path("group").asText());
-            if (value.path("dicePool").has("id")) {
-                String id = value.path("dicePool").path("id").asText();
-                replacements.put(id, prefix + "/" + id);
-            }
         }
         for (JsonNode child : value) discover(child, prefix, replacements);
     }
 
-    private static JsonNode rewrite(JsonNode value, Map<String, String> replacements) {
+    private static JsonNode rewrite(JsonNode value, Map<String, String> replacements, String prefix) {
         if (value.isTextual()) {
             String text = value.asText();
+            // A v2 roll selector ("source:<selector>", task N2) names the source tag.
+            if (text.startsWith("source:"))
+                return TextNode.valueOf("source:" + rewrite(TextNode.valueOf(text.substring("source:".length())), replacements, prefix).asText());
             for (var replacement : replacements.entrySet())
                 if (replacement.getKey().startsWith("card:"))
                     for (String kind : List.of("featureAction", "option"))
@@ -79,12 +84,15 @@ final class CopycatCards {
         }
         if (value instanceof ObjectNode object) {
             ObjectNode out = object.objectNode();
-            object.fields().forEachRemaining(field -> out.set(replacements.getOrDefault(field.getKey(), field.getKey()), rewrite(field.getValue(), replacements)));
+            object.fields().forEachRemaining(field -> out.set(replacements.getOrDefault(field.getKey(), field.getKey()), rewrite(field.getValue(), replacements, prefix)));
+            if (object.path("effect") instanceof ObjectNode source && source.path("group").isTextual()
+                    && out.path("effect") instanceof ObjectNode copy)
+                copy.put("group", borrowedGroup(prefix, source.path("group").asText()));
             return out;
         }
         if (value instanceof ArrayNode array) {
             ArrayNode out = array.arrayNode();
-            array.forEach(child -> out.add(rewrite(child, replacements)));
+            array.forEach(child -> out.add(rewrite(child, replacements, prefix)));
             return out;
         }
         return value;
@@ -100,7 +108,8 @@ final class CopycatCards {
                 JsonNode effect = effects.get(i);
                 if (effect.path("name").asText().startsWith(prefix + ": ")
                         || effect.path("source").asText().startsWith(prefix)
-                        || effect.path("sourceKey").asText().startsWith(key)) effects.remove(i);
+                        || effect.path("sourceKey").asText().startsWith(key)
+                        || borrowedV2Key(copycat, effect.path("sourceKey").asText())) effects.remove(i);
             }
         }
         if (sheet.path("resources") instanceof ObjectNode resources) {
@@ -113,16 +122,27 @@ final class CopycatCards {
             usage.fieldNames().forEachRemaining(id -> { if (id.equals(key) || id.startsWith(key + "/") || id.startsWith(key + ":")) keys.add(id); });
             usage.remove(keys);
         }
+        // Task J3: a v2 borrowed card (and its spells) keeps its saved state under `<card instanceId>/borrowed[/...]`.
+        if (sheet.path("automationState").path("sources") instanceof ObjectNode sources) {
+            List<String> keys = new java.util.ArrayList<>();
+            sources.fieldNames().forEachRemaining(id -> { if (borrowedV2Key(copycat, id)) keys.add(id); });
+            sources.remove(keys);
+        }
         copycat.remove("borrowedCard");
         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
         return true;
+    }
+
+    /** Whether {@code key} is the v2 source key of {@code copycat}'s borrowed card or of one of its spells. */
+    static boolean borrowedV2Key(JsonNode copycat, String key) {
+        String id = copycat.path("instanceId").asText("");
+        return !id.isEmpty() && (key.equals(id + "/borrowed") || key.startsWith(id + "/borrowed/"));
     }
 
     static void preserveSave(ObjectNode saved, JsonNode previous) {
         for (String location : List.of("loadout", "vault"))
             for (JsonNode entry : saved.path(location)) {
                 if (!(entry instanceof ObjectNode card)) continue;
-                JsonNode editedBorrowed = card.path("borrowedCard").deepCopy();
                 card.remove("borrowedCard");
                 if (!"Copycat".equals(card.path("name").asText())) continue;
                 JsonNode original = null;
@@ -131,14 +151,8 @@ final class CopycatCards {
                         if ("Copycat".equals(prior.path("name").asText())) original = prior;
                 if (original != null && original.path("borrowedCard").isObject()) {
                     card.set("borrowedCard", original.path("borrowedCard").deepCopy());
-                    JsonNode retained = card.path("borrowedCard").path("card");
-                    if (retained instanceof ObjectNode copied && copied.path("automation").path("banishDifficulty").asBoolean()
-                            && copied.path("name").equals(editedBorrowed.path("card").path("name"))) {
-                        JsonNode difficulty = editedBorrowed.path("card").get("banishDifficulty");
-                        if (difficulty == null) copied.remove("banishDifficulty");
-                        else if (difficulty.isInt()) copied.set("banishDifficulty", difficulty);
-                        else throw new IllegalArgumentException("Copied Banish difficulty must be a whole number.");
-                    }
+                    // Task N2: a v2 copied card keeps its Banish difficulty in its saved automation state (state.banishDifficulty),
+                    // so its card field stays as the host has it (task M3: v1's editable card field is gone).
                     if (rested(saved, previous)) clear(saved, card);
                 }
             }

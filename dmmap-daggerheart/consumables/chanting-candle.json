@@ -1,0 +1,110 @@
+{
+ "id": "chanting-candle",
+ "image": "/item-icons/lorc/candle-holder.svg",
+ "name": "Chanting Candle",
+ "rarity": "Uncommon",
+ "text": "When you spend a Hope or mark a Stress while making a roll or activating a feature regarding the use of fire magic, you can burn out the candle instead.\n\nOtherwise: if you light up the candle, creatures within Close range have advantage on rolls to perform music or influence someone else’s behavior until the end of the scene, then the candle is consumed.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-burn",
+    "label": "Burn out instead of paying for fire magic",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Burned out the candle instead of spending a Hope or marking a Stress for fire magic.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Burn out instead of paying for fire magic",
+     "chatButton": "Burn out instead of paying for fire magic",
+     "roll": "Burn out instead of paying for fire magic",
+     "reportTitle": "{source} - Burn out instead of paying for fire magic"
+    }
+   },
+   {
+    "id": "action-light",
+    "label": "Light the candle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Chanting Candle",
+       "name": "Chanting Candle",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Creatures within Close range have advantage on rolls to perform music or influence someone else’s behavior until the end of the scene.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-influence",
+          "label": "Chanting Candle",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           }
+          ],
+          "description": "Creatures within Close range, until the end of the scene.",
+          "texts": {
+           "option": "Advantage to perform music or influence behavior",
+           "name": "Chanting Candle",
+           "applied": "Chanting Candle"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "influence"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Light the candle",
+     "chatButton": "Light the candle",
+     "roll": "Light the candle",
+     "reportTitle": "{source} - Light the candle"
+    }
+   }
+  ]
+ }
+}

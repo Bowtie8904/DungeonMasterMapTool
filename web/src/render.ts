@@ -19,6 +19,7 @@ import {
 import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherIndoors, weatherKind } from './weather';
 import { conditionIconId, conditionIconUrl } from './conditions';
 import { drawTokenResources, type TokenResources } from './token-resources';
+import { isAnyKey, isKey, keyOf } from './keys';
 
 const AMBIENT_SIGHT_TILES = 40;
 const MIN_FRAME_MS = 33;
@@ -205,13 +206,13 @@ export class MapView {
     canvas.addEventListener('lostpointercapture', () => this.cancelPingHold());
     canvas.addEventListener('keydown', (e) => {
       if (this.nudgeTokens(e)) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && isKey(e, 'z')) {
         e.preventDefault();
         if (this.gesture?.shape) this.cancelGesture();
         else this.onUndo();
       }
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.deleteSelection(); }
-      if (e.key === 'Escape') { this.cancelGesture(); this.setTool('navigate'); this.onSelectTool(); }
+      if (isAnyKey(e, 'Delete', 'Backspace')) { e.preventDefault(); this.deleteSelection(); }
+      if (isKey(e, 'Escape')) { this.cancelGesture(); this.setTool('navigate'); this.onSelectTool(); }
     });
     canvas.addEventListener('wheel', (e) => this.wheel(e), { passive: false });
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -525,7 +526,7 @@ export class MapView {
 
   private nudgeTokens(e: KeyboardEvent): boolean {
     const directions: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    const direction = directions[e.key];
+    const direction = directions[keyOf(e)];
     if (!direction || e.ctrlKey || e.metaKey || e.altKey || this.paused || this.tool !== 'navigate'
       || this.drag || this.rotation || this.gesture || this.group || this.marquee || !this.state) return false;
     const tokens = this.state.tokens.filter(t => this.selectedTokens.has(t.id) && this.isMine(t));

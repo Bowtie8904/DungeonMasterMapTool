@@ -1,0 +1,49 @@
+{
+ "id": "robes-of-the-warmage",
+ "image": "/item-icons/lorc/robe.svg",
+ "name": "Robes of the Warmage",
+ "tier": 2,
+ "armor": {
+  "score": 2,
+  "major": 8,
+  "severe": 17
+ },
+ "feature": {
+  "name": "Conduit",
+  "text": "Requires spellcasting trait; the armor's score and thresholds increase by a number equal to your spellcasting trait."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": {
+       "expr": "actor.base.spellcast"
+      }
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "thresholds",
+      "value": {
+       "expr": "actor.base.spellcast"
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

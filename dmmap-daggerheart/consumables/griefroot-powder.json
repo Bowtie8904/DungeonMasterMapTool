@@ -1,0 +1,117 @@
+{
+ "id": "griefroot-powder",
+ "image": "/item-icons/lorc/powder.svg",
+ "name": "Griefroot Powder",
+ "rarity": "Uncommon",
+ "text": "When you inhale this powder, you add a d8 to your next action roll, but for the scene if you take damage or witness death you must succeed on a Presence Roll (14) or become Stunned. While Stunned, you can’t use reactions and can’t take any other actions until you clear this condition. Craft into: Hero’s Powder.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Inhale",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Griefroot Powder: d8",
+       "name": "Griefroot Powder: d8",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Add a d8 to your next action roll.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready - already used up",
+           "name": "Griefroot Powder: d8",
+           "option": "prepared",
+           "applied": "Griefroot Powder: d8 - prepared"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0,
+            "dice": {
+             "count": 1,
+             "sides": 8
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Griefroot Powder: d8"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Griefroot Grief",
+       "name": "Griefroot Grief",
+       "kind": "debuff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "For the scene, if you take damage or witness death you must succeed on a Presence Roll (14) or become Stunned: you can’t use reactions or take other actions until you clear the condition.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-resist",
+          "label": "Resist the grief (Presence 14)",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestRoll",
+            "action": "resist",
+            "trait": "Presence",
+            "difficulty": 14,
+            "as": "actionRoll"
+           }
+          ],
+          "texts": {
+           "button": "Resist the grief (Presence 14)",
+           "chatButton": "Resist the grief (Presence 14)",
+           "roll": "Resist the grief (Presence 14)",
+           "reportTitle": "{source} - Resist the grief (Presence 14)"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Inhale",
+     "chatButton": "Inhale",
+     "roll": "Inhale",
+     "reportTitle": "{source} - Inhale"
+    }
+   }
+  ]
+ }
+}

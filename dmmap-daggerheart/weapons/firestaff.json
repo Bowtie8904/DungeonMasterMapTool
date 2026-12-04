@@ -1,0 +1,21 @@
+{
+ "id": "firestaff",
+ "image": "/item-icons/lorc/fireball.svg",
+ "name": "Firestaff",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 7,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Burning",
+  "text": "When you roll a 6 on a damage die, the target must mark a Stress."
+ }
+}

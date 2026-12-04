@@ -1,0 +1,51 @@
+{
+ "id": "duneborne",
+ "name": "Duneborne",
+ "text": "Being part of a duneborne community means you’ve made a home among the shifting sands and arid climate of the desert.",
+ "features": [
+  {
+   "name": "Oasis",
+   "text": "During a short rest, you or an ally can reroll a die used for a downtime move and take the higher result.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "rest-reroll",
+      "label": "Reroll downtime die",
+      "trigger": {
+       "type": "event",
+       "event": "rest.reported",
+       "activation": "optional"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "rerollRestDie",
+        "keep": "higher"
+       }
+      ],
+      "texts": {
+       "reportTitle": "Duneborne - Oasis - Reroll downtime die"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

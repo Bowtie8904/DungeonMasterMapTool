@@ -1,0 +1,33 @@
+{
+ "id": "potion-of-stability",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Potion of Stability",
+ "rarity": "Uncommon",
+ "text": "You can drink this potion to choose one additional downtime move.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-drink",
+    "label": "drink for +1 downtime move (uses 1)",
+    "trigger": {
+     "type": "event",
+     "event": "rest.started",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "drink for +1 downtime move (uses 1)"
+    }
+   }
+  ]
+ }
+}

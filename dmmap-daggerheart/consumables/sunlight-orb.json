@@ -1,0 +1,44 @@
+{
+ "id": "sunlight-orb",
+ "image": "/item-icons/lorc/ball-glow.svg",
+ "name": "Sunlight Orb",
+ "rarity": "Uncommon",
+ "text": "You can shatter this orb to make the area within Very Far range appear as though it’s sunlit daytime for the next 24 hours.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Shatter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The area within Very Far range appears sunlit for the next 24 hours.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Shatter",
+     "chatButton": "Shatter",
+     "roll": "Shatter",
+     "reportTitle": "{source} - Shatter"
+    }
+   }
+  ]
+ }
+}

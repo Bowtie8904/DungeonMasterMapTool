@@ -1,0 +1,17 @@
+{
+ "id": "improved-brightsword",
+ "image": "/item-icons/lorc/shining-sword.svg",
+ "name": "Improved Brightsword",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 6,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

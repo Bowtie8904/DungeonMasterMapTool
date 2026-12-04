@@ -1,0 +1,74 @@
+{
+ "id": "deadly-focus",
+ "name": "Deadly Focus",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 4,
+ "recall": 2,
+ "text": "Once per rest, you can apply all your focus toward a target of your choice. Until you attack another creature, you defeat the target, or the battle ends, gain a +1 bonus to your Proficiency.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Deadly Focus",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Deadly Focus",
+       "name": "Deadly Focus",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "End this effect if you attack another creature, defeat the target, or the battle ends.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "proficiency",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Deadly Focus",
+     "chatButton": "Deadly Focus",
+     "roll": "Deadly Focus",
+     "reportTitle": "Deadly Focus"
+    }
+   }
+  ]
+ }
+}

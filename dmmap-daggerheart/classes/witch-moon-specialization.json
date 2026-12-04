@@ -1,0 +1,116 @@
+{
+ "id": "witch-moon-specialization",
+ "name": "Witch: Moon",
+ "kind": "subclass",
+ "domains": [
+  "Sage",
+  "Dread"
+ ],
+ "text": "Play the Moon if you want to embody celestial power to amplify your magic.",
+ "parent": "Witch",
+ "stage": "specialization",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Moonbeam",
+   "text": "Once per session, you can conjure a column of moonlight that illuminates the area within Close range until the end of the scene. While bathed in this moonlight, you and your allies gain a +1 bonus to Spellcast Rolls and can see through illusions.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Moonbeam",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Moonbeam source",
+         "name": "Moonbeam source",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "linked": {
+          "to": "party",
+          "effect": {
+           "key": "Moonbeam benefits",
+           "name": "Moonbeam benefits",
+           "kind": "buff",
+           "duration": "scene",
+           "stacking": "replaceKey",
+           "text": "+1 Spellcast while within the Close-range moonlight, and you can see through illusions. Remove these benefits manually when you leave the moonlight.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-moonbeam",
+              "label": "Moonbeam",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "spellcast",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ],
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "moonbeam"
+              },
+              "texts": {
+               "name": "Moonbeam benefits",
+               "option": "Moonbeam",
+               "applied": "Moonbeam benefits - Moonbeam"
+              }
+             }
+            ]
+           }
+          }
+         },
+         "text": "Allies within Close range gain +1 to Spellcast Rolls and see through illusions. Ends at scene end."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Moonbeam",
+       "chatButton": "Moonbeam",
+       "roll": "Moonbeam",
+       "reportTitle": "Moon - Moonbeam"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Ire of Pale Light",
+   "text": "When a *Hexed* creature within Very Far range fails an attack, they must mark a Stress.",
+   "type": "subclass"
+  }
+ ]
+}

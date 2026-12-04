@@ -1,0 +1,107 @@
+{
+ "id": "stride-potion",
+ "image": "/item-icons/lorc/standing-potion.svg",
+ "name": "Stride Potion",
+ "rarity": "Common",
+ "text": "You gain a +1 bonus to your next Agility Roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Next Agility Roll +1",
+       "name": "Next Agility Roll +1",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Next Agility Roll gets +1.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Agility",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready - already used up",
+           "name": "Next Agility Roll +1",
+           "option": "prepared",
+           "applied": "Next Agility Roll +1 - prepared"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Next Agility Roll +1"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   },
+   {
+    "id": "option-potion",
+    "label": "Drink",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "+1 to your next Agility Roll",
+     "applied": "{source} - Drink",
+     "name": "Stride Potion"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "potion"
+    }
+   }
+  ]
+ }
+}

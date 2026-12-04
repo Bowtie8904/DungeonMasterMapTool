@@ -1,0 +1,63 @@
+{
+ "id": "anchoring-hook",
+ "image": "/item-icons/lorc/anchor.svg",
+ "name": "Anchoring Hook",
+ "rarity": "Common",
+ "text": "When you make a reaction roll to avoid being moved against your will, you can deploy this anchor to gain advantage on the roll, and resistance to any damage you take from the movement.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-anchor",
+    "label": "Avoid forced movement",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "description": "Only to avoid being moved against your will.",
+    "texts": {
+     "option": "Advantage on a reaction roll to avoid forced movement",
+     "applied": "{source} - Avoid forced movement",
+     "name": "Anchoring Hook"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "anchor"
+    }
+   },
+   {
+    "id": "mitigation-anchor",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Anchoring Hook: forced-movement damage",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "description": "While the anchor is deployed.",
+    "texts": {
+     "option": "Resist damage from forced movement",
+     "name": "Anchoring Hook"
+    }
+   }
+  ]
+ }
+}

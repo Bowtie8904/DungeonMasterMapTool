@@ -1,0 +1,161 @@
+{
+ "id": "sorcerer-primal-origin-mastery",
+ "name": "Sorcerer: Primal Origin",
+ "kind": "subclass",
+ "domains": [
+  "Arcana",
+  "Midnight"
+ ],
+ "text": "Play the Primal Origin if you want to extend the versatility of your spells in powerful ways.",
+ "parent": "Sorcerer",
+ "stage": "mastery",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Arcane Charge",
+   "text": "You can gather magical energy to enhance your capabilities. When you take magic damage, you become *Charged*. Alternatively, you can **spend 2 Hope** to become *Charged*. When you successfully make an attack that deals magic damage while *Charged*, you can clear your *Charge* to either gain a +10 bonus to the damage roll or gain a +3 bonus to the Difficulty of a reaction roll the spell causes the target to make. You stop being *Charged* at your next long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Arcane Charge",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Charged",
+         "name": "Charged",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Arcane Charge",
+       "chatButton": "Arcane Charge",
+       "roll": "Arcane Charge",
+       "reportTitle": "Primal Origin - Arcane Charge"
+      }
+     },
+     {
+      "id": "action-magic-damage",
+      "label": "Charged by magic damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Charged",
+         "name": "Charged",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+        }
+       }
+      ],
+      "texts": {
+       "button": "Charged by magic damage",
+       "chatButton": "Charged by magic damage",
+       "roll": "Charged by magic damage",
+       "reportTitle": "Primal Origin - Arcane Charge - Charged by magic damage"
+      }
+     },
+     {
+      "id": "option-damage",
+      "label": "Spend Charge",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 10
+       },
+       {
+        "type": "removeEffect",
+        "key": "Charged"
+       }
+      ],
+      "texts": {
+       "option": "Spend your Charge for a bonus",
+       "name": "Arcane Charge",
+       "applied": "Primal Origin - Arcane Charge - Spend Charge"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "damage"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Charged\")) && (event.roll.magic)"
+      }
+     },
+     {
+      "id": "mitigation-charge",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "label": "Arcane Charge: become Charged",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Magic damage only"
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor",
+         "major",
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Charged",
+         "name": "Charged",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Spend Charge for +10 magic damage, or remove it manually for +3 to the target's reaction Difficulty."
+        }
+       }
+      ],
+      "texts": {
+       "option": "Become Charged when you take magic damage",
+       "name": "Arcane Charge"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

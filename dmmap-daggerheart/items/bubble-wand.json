@@ -1,0 +1,93 @@
+{
+ "id": "bubble-wand",
+ "image": "/item-icons/lorc/fairy-wand.svg",
+ "name": "Bubble Wand",
+ "rarity": "Common",
+ "text": "Once per long rest, you can activate this wand with a successful Finesse Roll (10) to produce a stream of bubbles, giving disadvantage on the next attack against you. If the attack misses, you gain a Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Activate (Finesse 10)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Finesse",
+      "difficulty": 10,
+      "as": "actionRoll"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Bubble Stream",
+       "name": "Bubble Stream",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The next attack against you has disadvantage. If it misses, gain a Hope. Remove this effect if the Finesse Roll failed or after that attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-miss",
+          "label": "Attack missed: gain a Hope",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "change",
+            "operation": "gain",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Bubble Stream"
+           }
+          ],
+          "texts": {
+           "button": "Attack missed: gain a Hope",
+           "chatButton": "Attack missed: gain a Hope",
+           "roll": "Attack missed: gain a Hope",
+           "reportTitle": "{source} - Attack missed: gain a Hope"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Activate (Finesse 10)",
+     "chatButton": "Activate (Finesse 10)",
+     "roll": "Activate (Finesse 10)",
+     "reportTitle": "{source} - Activate (Finesse 10)"
+    }
+   }
+  ]
+ }
+}

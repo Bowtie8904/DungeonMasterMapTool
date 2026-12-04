@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { dualityExpression, dualityResult, dualitySucceeds, handsUsed, mockCharacter, tierOf } from './data';
 import {
-  Automation, addEffect, applyRest, consumeBonus, damageContributions, damageExpression, derivedStats, rollBonus, runAction, syncDerived, traitContributions, traitTotal,
+  applyRest, damageContributions, damageExpression, derivedStats, rollBonus, syncDerived, traitContributions, traitTotal,
 } from './engine';
 import { addToSheet } from './compendium';
+import { convertV1Automation, convertV1EffectInstance } from '../automation-v2/convert-v1';
+import { syncAutomationState } from './automation-state';
+
+// v1 modifiers are no longer read (task M2): sources carry the converted v2 form of the v1 data.
+const v2Of = (v1: unknown, category: 'armor' | 'weapons' = 'armor') => convertV1Automation(structuredClone(v1), category, '/automation');
 
 describe('daggerheart data', () => {
   it('maps level to tier', () => {
@@ -12,6 +17,8 @@ describe('daggerheart data', () => {
 
   it('derives stats from armor and level', () => {
     const c = mockCharacter();
+    c.activeArmor!.automation = v2Of({ modifiers: [{ stat: 'evasion', value: 1 }] });
+    expect(syncAutomationState(c)).toBeUndefined();
     expect(derivedStats(c)).toMatchObject({ major: 8, severe: 14, evasion: 13, armorSlots: 3 });
     c.activeArmor = undefined;
     expect(derivedStats(c)).toMatchObject({ major: 3, severe: 6, evasion: 12 });
@@ -21,8 +28,9 @@ describe('daggerheart data', () => {
     const c = mockCharacter();
     c.activeArmor = {
       name: 'Full Plate', score: 4, major: 11, severe: 25, tier: 3,
-      automation: { modifiers: [{ stat: 'evasion', value: -2 }, { stat: 'trait.Agility', value: -1 }] },
+      automation: v2Of({ modifiers: [{ stat: 'evasion', value: -2 }, { stat: 'trait.Agility', value: -1 }] }),
     };
+    expect(syncAutomationState(c)).toBeUndefined();
     const base = traitTotal({ ...c, activeArmor: undefined }, 'Agility');
     expect(derivedStats(c).evasion).toBe(10);
     expect(traitTotal(c, 'Agility')).toBe(base - 1);
@@ -30,42 +38,24 @@ describe('daggerheart data', () => {
     expect(c.armorTrack.slots).toBe(4);
   });
 
-  it('control potion buffs the next finesse roll once', () => {
+  // The v1 control and health potion actions (runAction, consumable roll bonuses) were retired with the v1 engine (task M2).
+  it('rests expire effects', () => {
     const c = mockCharacter();
-    const potion: Automation = {
-      actions: [{
-        id: 'drink', label: 'Drink',
-        steps: [{ op: 'effect', effect: { name: 'Next Finesse Roll +1', kind: 'buff', until: 'rest', modifiers: [{ roll: 'trait:Finesse', value: 1, consume: true }] } }],
-      }],
-    };
-    expect(runAction(c, 'item:cp', potion, potion.actions![0], 'Control Potion')).toContain('gained Next Finesse Roll +1');
-    expect(c.effects).toHaveLength(1);
-    expect(c.effects[0].source).toBe('Control Potion');
-    expect(c.effects[0].name).toBe('Next Finesse Roll +1');
-    expect(rollBonus(c, ['trait:Agility']).value).toBe(0);
-    const bonus = rollBonus(c, ['attack', 'trait:Finesse']);
-    expect(bonus.value).toBe(1);
-    consumeBonus(c, bonus);
-    expect(c.effects).toHaveLength(0);
-  });
-
-  it('health potion clears hit points and rests expire effects and uses', () => {
-    const c = mockCharacter();
-    c.hp.on = 4;
-    const heal: Automation = { actions: [{ id: 'd', label: 'Drink', steps: [{ op: 'clear', resource: 'hp', amount: 'all' }] }] };
-    runAction(c, 'item:hp', heal, heal.actions![0], 'Potion');
-    expect(c.hp.on).toBe(0);
-    addEffect(c, { name: 'Rested', kind: 'buff', until: 'rest' });
+    c.effects.push(convertV1EffectInstance({ id: 'rested', name: 'Rested', kind: 'buff', until: 'rest' }) as never);
     applyRest(c, 'short');
     expect(c.effects).toHaveLength(0);
   });
 
   it('names trait penalties, weapon features and every roll modifier separately', () => {
     const c = mockCharacter();
-    c.activeArmor!.automation = { modifiers: [{ stat: 'trait.Agility', value: -1 }] };
+    c.activeArmor!.automation = v2Of({ modifiers: [{ stat: 'trait.Agility', value: -1 }] });
     c.activeWeapons[0].feature = { name: 'Accurate', text: '' };
-    c.activeWeapons[0].automation = { modifiers: [{ roll: 'attack', value: 1 }] };
-    addEffect(c, { name: 'Blessing', kind: 'buff', modifiers: [{ roll: 'attack', value: 2, dice: 'd4' }] });
+    // Task TX3a: the weapon's passive modifier is labelled "<weapon> - <feature>", as its breakdown line showed it.
+    const weapon = c.activeWeapons[0].name;
+    c.activeWeapons[0].automation = convertV1Automation({ modifiers: [{ roll: 'attack', value: 1 }] }, 'weapons', '/automation', new Map(), weapon,
+      weapon, { source: weapon, passive: `${weapon} - Accurate` });
+    c.effects.push(convertV1EffectInstance({ id: 'blessing', name: 'Blessing', kind: 'buff', modifiers: [{ roll: 'attack', value: 2, dice: 'd4' }] }) as never);
+    expect(syncAutomationState(c)).toBeUndefined();
     const bonus = rollBonus(c, ['attack', 'trait:Agility'], c.activeWeapons[0]);
     expect(bonus.contributions).toEqual([
       { label: 'Blessing', expression: '2+1d4', rollSource: { name: 'Blessing', text: '', source: 'Active effect' } },
@@ -82,7 +72,8 @@ describe('daggerheart data', () => {
     expect(damage[0]).toMatchObject({ label: 'Shortbow damage (Proficiency 2)', expression: '2d6', notes: [{ label: 'Base Proficiency', impact: '2 dice' }] });
     expect(damage[1]).toMatchObject({ label: 'Shortbow damage bonus', expression: '+3' });
     expect(damage[0].rollSource).toEqual(damage[1].rollSource);
-    addEffect(c, { name: 'Proficiency Potion', kind: 'buff', modifiers: [{ stat: 'proficiency', value: 1 }] });
+    c.effects.push(convertV1EffectInstance({ id: 'potion', name: 'Proficiency Potion', kind: 'buff', modifiers: [{ stat: 'proficiency', value: 1 }] }) as never);
+    expect(syncAutomationState(c)).toBeUndefined();
     const boosted = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
     expect(boosted[0].expression).toBe('3d6');
     expect(boosted[0].notes).toContainEqual({ label: 'Proficiency Potion', impact: '+1 die' });

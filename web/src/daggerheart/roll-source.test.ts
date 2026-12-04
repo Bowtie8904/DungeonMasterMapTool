@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
 import { rollSourceFor } from './roll-source';
-import { rerollRequest } from './rollbuttons';
-import type { AvailableRollTrigger } from './engine';
+import { rerollRequestFor, type RerollSpec } from './rollbuttons';
 import type { RollMessage } from '../protocol';
 
 describe('roll source snapshots', () => {
@@ -52,12 +51,11 @@ describe('roll source snapshots', () => {
     const rollSource = { name: 'Spell', text: 'Original rules', source: 'Codex' };
     const m: RollMessage = { id: 1, ts: 0, fromId: 'p', from: 'Player', expression: '2d12+2',
       rolls: [3, 5], total: 10, kind: 'duality', rollSource, source: 'spellcast' };
-    const t: AvailableRollTrigger = { key: 'feat:Reroll', source: 'Reroll', automation: {},
-      trigger: { id: 'reroll', label: 'Again', on: 'duality', reroll: 'hope' } };
-    expect(rerollRequest(m, t)?.rollSource).toBe(rollSource);
-    t.trigger.reroll = 'duality';
+    const t: RerollSpec = { title: 'Again', source: 'Reroll', die: 'hope' };
+    expect(rerollRequestFor(m, t)?.rollSource).toBe(rollSource);
+    t.die = 'duality';
     const original = { label: 'Spellcast', expression: m.expression, rollSource };
-    expect(rerollRequest(m, t, original)?.rollSource).toBe(rollSource);
-    expect(rerollRequest({ ...m, rollSource: undefined }, t, original)?.rollSource).toBe(rollSource);
+    expect(rerollRequestFor(m, t, original)?.rollSource).toBe(rollSource);
+    expect(rerollRequestFor({ ...m, rollSource: undefined }, t, original)?.rollSource).toBe(rollSource);
   });
 });

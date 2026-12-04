@@ -1,0 +1,73 @@
+{
+ "id": "vampiric-strike",
+ "name": "Vampiric Strike",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 7,
+ "recall": 2,
+ "text": "When you make a successful attack roll against an adversary and cause them to mark 2 or more Hit Points, you can **spend a Hope** to clear a Hit Point or Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-hp",
+    "label": "Clear own HP",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear own HP",
+     "chatButton": "Clear own HP",
+     "roll": "Clear own HP",
+     "reportTitle": "{source} - Clear own HP"
+    }
+   },
+   {
+    "id": "action-stress",
+    "label": "Clear own Stress",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear own Stress",
+     "chatButton": "Clear own Stress",
+     "roll": "Clear own Stress",
+     "reportTitle": "{source} - Clear own Stress"
+    }
+   }
+  ]
+ }
+}

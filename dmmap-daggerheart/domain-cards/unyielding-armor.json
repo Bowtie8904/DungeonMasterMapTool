@@ -1,0 +1,50 @@
+{
+ "id": "unyielding-armor",
+ "name": "Unyielding Armor",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 10,
+ "recall": 1,
+ "text": "When you would mark an Armor Slot, roll a number of **d6s** equal to your Proficiency. If any roll a 6, reduce the severity by one threshold without marking an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-unyielding",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Unyielding Armor",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "actor.base.proficiency"
+       },
+       "sides": 6
+      },
+      "success": 6,
+      "hidden": true
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "saveArmor",
+      "amount": 1
+     }
+    ],
+    "description": "Without marking the Armor Slot.",
+    "texts": {
+     "option": "Roll d6s equal to your Proficiency; any 6 reduces severity by one threshold",
+     "name": "Unyielding Armor"
+    }
+   }
+  ]
+ }
+}

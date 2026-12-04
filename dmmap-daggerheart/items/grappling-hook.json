@@ -1,0 +1,6 @@
+{
+ "id": "grappling-hook",
+ "image": "/item-icons/lorc/grapple.svg",
+ "name": "a grappling hook",
+ "text": "A hook that can be secured to a rope to catch a ledge or other anchor."
+}

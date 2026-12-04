@@ -1,0 +1,99 @@
+{
+ "id": "blood-hunter-order-of-the-ghost-slayer-mastery",
+ "name": "Blood Hunter: Order of the Ghost Slayer",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Blood"
+ ],
+ "text": "",
+ "parent": "Blood Hunter",
+ "stage": "mastery",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Spectral Form",
+   "text": "You have another death move option: Spectral Form. When you choose this option, you clear a Hit Point, your body becomes spectral, you have resistance to physical damage, and you can pass through objects. This form ends if you clear any more Hit Points. It also ends if you mark your last Hit Point, which forces you to take a different death move. You’re shunted to the nearest open space if you’re inside an object when the form ends.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "spectral",
+        "texts": {
+         "title": "Spectral Form",
+         "description": "Clear 1 HP and enter Spectral Form: physical resistance and movement through walls and closed doors. Clearing further HP ends the form. Reaching full HP ends it and prevents choosing it for that trigger. Repositioning inside solid objects is GM-controlled.",
+         "result": "Cleared 1 HP and became spectral. Physical resistance and passage through walls/doors are active. Further HP healing or marking the last HP ends this form; choose a different death move at last HP. The GM handles shunting from inside solid objects.",
+         "blocked": "Choose a different death move after Spectral Form ends at your last HP.",
+         "effectName": "Spectral Form",
+         "effectText": "Resistance to physical damage; pass through objects. Ends when you clear more HP or mark your last HP. If inside an object when it ends, the GM must move you to the nearest open space.",
+         "ended": "{actor}: Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space."
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Spectral Form death move",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "move": "spectral"
+       }
+      ],
+      "texts": {
+       "button": "Death move",
+       "reportTitle": "Order of the Ghost Slayer - Spectral Form - Spectral Form death move"
+      }
+     },
+     {
+      "id": "mitigation-spectral",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Spectral Form",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Spectral Form\")"
+        },
+        "unavailable": "Required effect is no longer active"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "description": "Only while in spectral form.",
+      "texts": {
+       "option": "Resist physical damage",
+       "name": "Spectral Form"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Spectral Form\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

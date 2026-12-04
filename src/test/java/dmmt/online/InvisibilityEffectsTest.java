@@ -1,113 +1,95 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * The v2 Invisibility (the maintained card, its cast and recipient effect pinned in {@code z1-witch-linked.json}): the recipient's
+ * effect binds the caster's pool, and the host ends the spell as v1's pass did when the caster no longer holds the card in the
+ * loadout or its tokens are gone.
+ */
 class InvisibilityEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json");
 
-    private ObjectNode caster(int tokens) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("loadout").addObject().put("name", "Invisibility");
-        sheet.putObject("resources").put("invisibility", tokens);
-        sheet.putArray("effects");
-        return sheet;
+    private static LinkedGrants.SourcePools pools() {
+        return (sheet, sourceKey, pool) -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of()).sourcePool(sourceKey, pool);
     }
 
-    private ObjectNode recipient(String source, String id) {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("loadout");
-        sheet.putObject("resources").put("invisibility", 99);
-        ObjectNode effect = sheet.putArray("effects").addObject().put("id", id).put("name", "Invisibility")
-                .put("linkedTokenResource", "invisibility").put("sourceActorId", source)
-                .put("sourceKey", "card:Invisibility");
-        effect.putArray("rollOptions").addObject().put("id", "spend-token").put("roll", "action");
-        return sheet;
-    }
-
-    private ObjectNode roll(String source) {
-        return MAPPER.createObjectNode().put("kind", "duality").put("source", source);
-    }
-
-    @Test
-    void selectedActionSpendsCasterNotRecipientAndLastTokenEndsBuff() {
-        ObjectNode caster = caster(2);
-        ObjectNode recipient = recipient("caster", "invisible");
-        Map<String, ObjectNode> sheets = new LinkedHashMap<>(Map.of("caster", caster, "offline", recipient));
-        ObjectNode action = roll("trait:Agility,action,option:effect:invisible:spend-token");
-        assertTrue(InvisibilityEffects.spendSelected(sheets, "offline", action));
-        assertEquals(1, caster.path("resources").path("invisibility").asInt());
-        assertEquals(99, recipient.path("resources").path("invisibility").asInt());
-        assertEquals(1, recipient.path("effects").size());
-        assertTrue(InvisibilityEffects.spendSelected(sheets, "offline", action));
-        assertEquals(0, caster.path("resources").path("invisibility").asInt());
-        assertTrue(recipient.path("effects").isEmpty());
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.spendSelected(sheets, "offline", action));
-    }
-
-    @Test
-    void noSelectionAndInvalidOrReactionSelectionDoNotSpend() {
-        ObjectNode caster = caster(3);
-        ObjectNode recipient = recipient("caster", "invisible");
-        Map<String, ObjectNode> sheets = Map.of("caster", caster, "recipient", recipient);
-        assertFalse(InvisibilityEffects.spendSelected(sheets, "recipient", roll("action")));
-        for (String source : new String[]{
-                "action,option:effect:forged:spend-token",
-                "reaction,option:effect:invisible:spend-token",
-                "damage,option:effect:invisible:spend-token",
-                "action,option:effect:invisible:spend-token,option:effect:invisible:spend-token"}) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> InvisibilityEffects.spendSelected(sheets, "recipient", roll(source)));
-            assertEquals(3, caster.path("resources").path("invisibility").asInt());
-            assertEquals(1, recipient.path("effects").size());
+    /** The caster pc-1 with {@code tokens} on its card and the recipient pc-2 holding the cast's effect (and its mirror). */
+    private static Map<String, ObjectNode> party(int tokens) throws Exception {
+        for (JsonNode scenario : MAPPER.readTree(FIXTURE.toFile())) {
+            if (!"spend the last Invisibility token".equals(scenario.path("name").asText())) continue;
+            Map<String, ObjectNode> out = new LinkedHashMap<>();
+            scenario.path("start").fields().forEachRemaining(entry -> out.put(entry.getKey(), (ObjectNode) entry.getValue().deepCopy()));
+            out.get("pc-1").withObject("/resources").put("invisibility", tokens);
+            out.get("pc-2").withObject("/resources").put("source:pc-1:invisibility", tokens);
+            assertEquals("pc-1", out.get("pc-2").path("effects").get(0).path("sourceActorId").asText());
+            return out;
         }
+        throw new AssertionError("No Invisibility scenario");
+    }
+
+    private static void synchronize(Map<String, ObjectNode> sheets) {
+        InvisibilityEffects.synchronize(sheets, pools());
+        LinkedGrants.mirrorSourcePools(sheets, pools());
     }
 
     @Test
-    void entireSelectionIsValidatedBeforeAnyCasterPays() {
-        ObjectNode first = caster(2), second = caster(0);
-        ObjectNode recipient = recipient("first", "first-effect");
-        recipient.withArray("effects").add(recipient("second", "second-effect").path("effects").get(0));
-        Map<String, ObjectNode> sheets = Map.of("first", first, "second", second, "recipient", recipient);
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.spendSelected(sheets, "recipient",
-                roll("action,option:effect:first-effect:spend-token,option:effect:second-effect:spend-token")));
-        assertEquals(2, first.path("resources").path("invisibility").asInt());
+    void aHeldCardWithTokensKeepsItsRecipient() throws Exception {
+        Map<String, ObjectNode> sheets = party(3);
+        synchronize(sheets);
+        assertEquals(3, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+        assertEquals(1, sheets.get("pc-2").path("effects").size());
+        assertEquals(3, sheets.get("pc-2").path("resources").path("source:pc-1:invisibility").asInt());
     }
 
     @Test
-    void castResetsRatherThanAddsAndVaultingOrZeroTokensCleansEveryRecipient() {
-        ObjectNode first = caster(8), second = caster(2);
-        ObjectNode recipient = recipient("first", "first-effect");
-        recipient.withArray("effects").add(recipient("second", "second-effect").path("effects").get(0));
-        Map<String, ObjectNode> sheets = Map.of("first", first, "second", second, "offline", recipient);
-        InvisibilityEffects.prepareCast(first, 3);
-        assertEquals(3, first.path("resources").path("invisibility").asInt());
-        first.putArray("loadout");
-        InvisibilityEffects.synchronize(sheets);
-        assertEquals(0, first.path("resources").path("invisibility").asInt());
-        assertEquals(1, recipient.path("effects").size());
-        assertEquals("second", recipient.path("effects").get(0).path("sourceActorId").asText());
-        InvisibilityEffects.prepareCast(second, -2);
-        InvisibilityEffects.synchronize(sheets);
-        assertTrue(recipient.path("effects").isEmpty());
+    void vaultingTheCardZeroesItsPoolAndEndsTheRecipientsEffect() throws Exception {
+        Map<String, ObjectNode> sheets = party(3);
+        ObjectNode caster = sheets.get("pc-1");
+        caster.withArray("vault").add(caster.withArray("loadout").remove(0));
+        synchronize(sheets);
+        assertEquals(0, caster.path("resources").path("invisibility").asInt());
+        assertTrue(sheets.get("pc-2").path("effects").isEmpty());
+        assertFalse(sheets.get("pc-2").path("resources").has("source:pc-1:invisibility"));
     }
 
     @Test
-    void savesCannotForgeRecipientsOrChangeAHostOwnedTokenLink() {
-        ObjectNode previous = recipient("caster", "effect");
-        InvisibilityEffects.validateSave(previous.deepCopy(), previous);
-        ObjectNode changed = previous.deepCopy();
-        ((ObjectNode) changed.path("effects").get(0)).put("sourceActorId", "another-caster");
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.validateSave(changed, previous));
-        ObjectNode empty = previous.deepCopy();
-        empty.putArray("effects");
-        InvisibilityEffects.validateSave(empty, previous);
-        assertThrows(IllegalArgumentException.class, () -> InvisibilityEffects.validateSave(previous, empty));
+    void aCardRemovedWhileItsEffectIsHeldZeroesItsPoolAndEndsTheEffect() throws Exception {
+        Map<String, ObjectNode> sheets = party(2);
+        sheets.get("pc-1").withArray("loadout").removeAll();
+        synchronize(sheets);
+        assertEquals(0, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+        assertTrue(sheets.get("pc-2").path("effects").isEmpty());
+    }
+
+    @Test
+    void anEmptyPoolEndsTheEffectAndADisabledCastersEffectIsKept() throws Exception {
+        Map<String, ObjectNode> sheets = party(0);
+        synchronize(sheets);
+        assertTrue(sheets.get("pc-2").path("effects").isEmpty());
+        Map<String, ObjectNode> withoutCaster = party(0);
+        withoutCaster.remove("pc-1");
+        InvisibilityEffects.synchronize(withoutCaster, pools());
+        assertEquals(1, withoutCaster.get("pc-2").path("effects").size());
+    }
+
+    @Test
+    void aCopiedPoolIsZeroedOnceCopycatNoLongerBorrowsTheCard() throws Exception {
+        Map<String, ObjectNode> sheets = party(3);
+        sheets.get("pc-1").withObject("/resources").put(InvisibilityEffects.COPIED_RESOURCE, 2);
+        synchronize(sheets);
+        assertEquals(0, sheets.get("pc-1").path("resources").path(InvisibilityEffects.COPIED_RESOURCE).asInt());
+        assertEquals(3, sheets.get("pc-1").path("resources").path("invisibility").asInt());
     }
 }

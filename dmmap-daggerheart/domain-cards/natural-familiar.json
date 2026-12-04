@@ -1,0 +1,142 @@
+{
+ "id": "natural-familiar",
+ "name": "Natural Familiar",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 2,
+ "recall": 1,
+ "text": "**Spend a Hope** to summon a small nature spirit or forest critter to your side until your next rest, you cast Natural Familiar again, or the familiar is targeted by an attack. If you **spend an additional Hope**, you can summon a familiar that flies. You can communicate with them, make a **Spellcast Roll** to command them to perform simple tasks, and **mark a Stress** to see through their eyes.\n\nWhen you deal damage to an adversary within Melee range of your familiar, you add a **d6** to your damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-summon",
+    "label": "Summon familiar",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Natural Familiar",
+       "name": "Natural Familiar",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Dismiss when the familiar is targeted by an attack. Position and tasks are table-managed."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Summon familiar",
+     "chatButton": "Summon familiar",
+     "roll": "Summon familiar",
+     "reportTitle": "{source} - Summon familiar"
+    }
+   },
+   {
+    "id": "action-flying",
+    "label": "Summon flying familiar",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Natural Familiar",
+       "name": "Natural Familiar",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Flying familiar. Dismiss when targeted by an attack. Position and tasks are table-managed."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Summon flying familiar",
+     "chatButton": "Summon flying familiar",
+     "roll": "Summon flying familiar",
+     "reportTitle": "{source} - Summon flying familiar"
+    }
+   },
+   {
+    "id": "action-eyes",
+    "label": "See through familiar’s eyes",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Natural Familiar\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "See through familiar’s eyes",
+     "chatButton": "See through familiar’s eyes",
+     "roll": "See through familiar’s eyes",
+     "reportTitle": "{source} - See through familiar’s eyes"
+    }
+   },
+   {
+    "id": "option-familiar",
+    "label": "Natural Familiar",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      }
+     }
+    ],
+    "description": "Adversary is in Melee of your active familiar.",
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "familiar"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Natural Familiar\"))"
+    },
+    "texts": {
+     "name": "Natural Familiar",
+     "option": "Natural Familiar",
+     "applied": "Natural Familiar"
+    }
+   }
+  ]
+ }
+}

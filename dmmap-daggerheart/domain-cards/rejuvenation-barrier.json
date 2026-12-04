@@ -1,0 +1,193 @@
+{
+ "id": "rejuvenation-barrier",
+ "name": "Rejuvenation Barrier",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 8,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll (15)**. Once per rest on a success, create a temporary barrier of protective energy around you at Very Close range. You and all allies within the barrier when this spell is cast clear **1d4** Hit Points. While the barrier is up, you and all allies within have resistance to physical damage from outside the barrier.\n\nWhen you move, the barrier follows you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-use",
+    "label": "Successful Spellcast: Rejuvenation Barrier",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Rejuvenation Barrier",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Rejuvenation Barrier",
+       "name": "Rejuvenation Barrier",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Dismiss when the barrier ends or you leave it. Only physical damage originating outside the barrier is resisted.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-barrier",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "label": "Inside Rejuvenation Barrier; damage from outside",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Dismiss when the barrier ends or you leave it.",
+          "texts": {
+           "option": "Resist physical damage from outside the barrier",
+           "name": "Rejuvenation Barrier"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "invite": {
+     "rules": [
+      "trigger-use-claim-barrier"
+     ]
+    },
+    "texts": {
+     "chatButton": "Successful Spellcast: Rejuvenation Barrier",
+     "reportTitle": "Rejuvenation Barrier - Successful Spellcast: Rejuvenation Barrier"
+    }
+   },
+   {
+    "id": "trigger-use-claim-barrier",
+    "label": "Within barrier when cast: heal d4 HP and gain barrier benefit",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Rejuvenation Barrier",
+       "name": "Rejuvenation Barrier",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Dismiss when the barrier ends or you leave it. Only physical damage originating outside the barrier is resisted.",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-barrier",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "optional"
+          },
+          "label": "Inside Rejuvenation Barrier; damage from outside",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Physical damage only"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Dismiss when the barrier ends or you leave it.",
+          "texts": {
+           "option": "Resist physical damage from outside the barrier",
+           "name": "Rejuvenation Barrier"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Within barrier when cast: heal d4 HP and gain barrier benefit",
+     "reportTitle": "Within barrier when cast: heal d4 HP and gain barrier benefit"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 15
+  }
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "id": "notorious",
+ "name": "Notorious",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 10,
+ "recall": 0,
+ "text": "People know who you are and what you’ve done, and they treat you differently because of it. When you leverage your notoriety to get what you want, you can **mark a Stress** before you roll to gain a +10 bonus to the result. Your food and drinks are always free wherever you go, and everything else you buy is reduced in price by one bag of gold (to a minimum of one handful).\n\nThis card doesn’t count against your loadout’s domain card maximum of 5 and can’t be placed in your vault.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "loadoutMax",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "option-notoriety",
+    "label": "Leverage notoriety",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 10
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Prices and vault restrictions are resolved manually.",
+    "texts": {
+     "option": "+10 to a roll when leveraging your notoriety",
+     "applied": "{source} - Leverage notoriety",
+     "name": "Notorious"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "notoriety"
+    }
+   }
+  ]
+ }
+}

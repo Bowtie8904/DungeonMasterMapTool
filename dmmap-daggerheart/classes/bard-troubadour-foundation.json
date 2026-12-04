@@ -1,0 +1,228 @@
+{
+ "id": "bard-troubadour-foundation",
+ "name": "Bard: Troubadour",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "Play the Troubadour if you want to play music to bolster your allies.",
+ "parent": "Bard",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Gifted Performer",
+   "text": "Describe how you perform for others. You can play each song once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [],
+    "presentation": {
+     "grantsFeatures": [
+      "Relaxing Song",
+      "Epic Song",
+      "Heartbreaking Song"
+     ],
+     "groupGrantedFeatures": true
+    }
+   }
+  },
+  {
+   "name": "Relaxing Song",
+   "text": "You and all allies within Close range clear a Hit Point. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Relaxing Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Relaxing Song",
+       "chatButton": "Relaxing Song",
+       "roll": "Relaxing Song",
+       "reportTitle": "Troubadour - Relaxing Song"
+      },
+      "invite": {
+       "rules": [
+        "action-use-claim-heal"
+       ]
+      }
+     },
+     {
+      "id": "action-use-claim-heal",
+      "label": "Within Close range: clear 1 HP",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Within Close range: clear 1 HP",
+       "reportTitle": "Within Close range: clear 1 HP"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Epic Song",
+   "text": "Make a target within Close range temporarily Vulnerable. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Epic Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Epic Song",
+       "chatButton": "Epic Song",
+       "roll": "Epic Song",
+       "reportTitle": "Troubadour - Epic Song"
+      }
+     }
+    ],
+    "notes": [
+     "Choose a target within Close range and apply Vulnerable at the table."
+    ]
+   }
+  },
+  {
+   "name": "Heartbreaking Song",
+   "text": "You and all allies within Close range gain a Hope. Once per long rest.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Heartbreaking Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Heartbreaking Song",
+       "chatButton": "Heartbreaking Song",
+       "roll": "Heartbreaking Song",
+       "reportTitle": "Troubadour - Heartbreaking Song"
+      },
+      "invite": {
+       "rules": [
+        "action-use-claim-hope"
+       ]
+      }
+     },
+     {
+      "id": "action-use-claim-hope",
+      "label": "Within Close range: gain 1 Hope",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Within Close range: gain 1 Hope",
+       "reportTitle": "Within Close range: gain 1 Hope"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

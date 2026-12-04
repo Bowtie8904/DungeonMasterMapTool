@@ -1,0 +1,22 @@
+{
+ "id": "returning-blade",
+ "image": "/item-icons/lorc/spinning-sword.svg",
+ "name": "Returning Blade",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Returning",
+  "text": "When this weapon is thrown within its range, it appears in your hand immediately after the attack."
+ },
+ "starter": true
+}

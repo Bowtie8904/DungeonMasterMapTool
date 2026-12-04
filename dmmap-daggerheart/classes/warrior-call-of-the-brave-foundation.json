@@ -1,0 +1,111 @@
+{
+ "id": "warrior-call-of-the-brave-foundation",
+ "name": "Warrior: Call of the Brave",
+ "kind": "subclass",
+ "domains": [
+  "Blade",
+  "Bone"
+ ],
+ "text": "Play the Call of the Brave if you want to use the might of your enemies to fuel your own power.",
+ "parent": "Warrior",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Courage",
+   "text": "When you fail a roll with Fear, you gain a Hope.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-gain",
+      "label": "Failed roll with Fear: gain Hope",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "description": "Use only if this roll failed. Reaction rolls do not generate Fear.",
+      "texts": {
+       "chatButton": "Failed roll with Fear: gain Hope",
+       "reportTitle": "Call of the Brave - Courage - Failed roll with Fear: gain Hope"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"reaction\"))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Battle Ritual",
+   "text": "Once per long rest, before you attempt something incredibly dangerous or face off against a foe who clearly outmatches you, describe what ritual you perform or preparations you make. When you do, clear 2 Stress and gain 2 Hope.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Perform battle ritual",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       }
+      ],
+      "texts": {
+       "button": "Perform ritual",
+       "chatButton": "Perform battle ritual",
+       "roll": "Perform battle ritual",
+       "reportTitle": "Call of the Brave - Battle Ritual - Perform battle ritual"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

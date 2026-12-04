@@ -1,0 +1,73 @@
+{
+ "id": "dreadclatter-harness",
+ "image": "/item-icons/delapouite/chest-armor.svg",
+ "name": "Dreadclatter Harness",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 11,
+  "severe": 23
+ },
+ "feature": {
+  "name": "Rattleclad",
+  "text": "Your movement is loud and intimidating. Gain +2 to rolls made to threaten or intimidate. -2 to rolls made to stay hidden or unnoticed."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-intimidate",
+    "label": "Rattleclad: threaten or intimidate",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "texts": {
+     "name": "Rattleclad",
+     "option": "+2 to threaten or intimidate",
+     "applied": "{source} - Rattleclad: threaten or intimidate"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "intimidate"
+    }
+   },
+   {
+    "id": "option-hidden",
+    "label": "Rattleclad: stay hidden or unnoticed",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -2
+     }
+    ],
+    "texts": {
+     "name": "Rattleclad",
+     "option": "-2 to stay hidden or unnoticed",
+     "applied": "{source} - Rattleclad: stay hidden or unnoticed"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "hidden"
+    }
+   }
+  ]
+ }
+}

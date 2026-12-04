@@ -1,0 +1,44 @@
+{
+ "id": "dark-whispers",
+ "name": "Dark Whispers",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 6,
+ "recall": 0,
+ "text": "You can speak into the mind of any person with whom you’ve made physical contact. Once you’ve opened a channel with them, they can speak back into your mind. Additionally, you can **mark a Stress** to make a **Spellcast Roll** against them. On a success, you can ask the GM one of the following questions and receive an answer:\n\n- Where are they?\n- What are they doing?\n- What are they afraid of?\n- What do they cherish most in the world?",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Dark Whispers",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Dark Whispers",
+     "chatButton": "Dark Whispers",
+     "roll": "Dark Whispers",
+     "reportTitle": "Dark Whispers"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "advanced-arcane-gauntlets",
+ "image": "/item-icons/lorc/mailed-fist.svg",
+ "name": "Advanced Arcane Gauntlets",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

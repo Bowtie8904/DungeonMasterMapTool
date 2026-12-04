@@ -1,0 +1,57 @@
+{
+ "id": "briarforged-armor",
+ "image": "/item-icons/lorc/spiked-armor.svg",
+ "name": "Briarforged Armor",
+ "tier": 3,
+ "armor": {
+  "score": 6,
+  "major": 11,
+  "severe": 27
+ },
+ "feature": {
+  "name": "Thornmail",
+  "text": "If you take physical damage from an attack in Melee Range, you may mark an Armor Slot to deal 1 damage to the attacker, instead of marking an Armor Slot to reduce the damage."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-thornmail",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Thornmail",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"physical\""
+      },
+      "unavailable": "Physical damage only"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "noArmorSlot"
+     },
+     {
+      "type": "report",
+      "text": "Thornmail: deal 1 damage to the attacker."
+     }
+    ],
+    "description": "Physical damage from an attack in Melee range.",
+    "texts": {
+     "name": "Thornmail",
+     "option": "Deal 1 damage to the attacker instead of reducing damage"
+    }
+   }
+  ]
+ }
+}

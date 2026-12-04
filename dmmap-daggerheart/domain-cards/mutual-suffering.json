@@ -1,0 +1,96 @@
+{
+ "id": "mutual-suffering",
+ "name": "Mutual Suffering",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 5,
+ "recall": 1,
+ "text": "When an attack from a creature causes you to mark one or more Hit Points, you can make a **Reaction Roll** using your Spellcast trait against the creature. On a success, the creature marks the same number of Hit Points as you did, and you can’t use this spell again until you finish a rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-react",
+    "label": "Mutual Suffering: Reaction",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "requestRoll",
+      "action": "react",
+      "trait": "spellcast",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Reaction",
+     "chatButton": "Mutual Suffering: Reaction",
+     "roll": "Mutual Suffering: Reaction",
+     "reportTitle": "Mutual Suffering: Reaction"
+    }
+   },
+   {
+    "id": "trigger-reflect",
+    "label": "Successful Mutual Suffering",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Mutual Suffering:react",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The attacking creature marks the same number of HP you marked from its attack. Mutual Suffering is spent until your next rest.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Mutual Suffering",
+     "reportTitle": "Mutual Suffering - Successful Mutual Suffering"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

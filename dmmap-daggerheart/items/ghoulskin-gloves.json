@@ -1,0 +1,7 @@
+{
+ "id": "ghoulskin-gloves",
+ "image": "/item-icons/delapouite/gloves.svg",
+ "name": "Ghoulskin Gloves",
+ "rarity": "Rare",
+ "text": "When you attack with a physical weapon while wearing these gloves, the damage is considered both physical and magic."
+}

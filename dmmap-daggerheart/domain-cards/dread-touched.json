@@ -1,0 +1,92 @@
+{
+ "id": "dread-touched",
+ "name": "Dread-Touched",
+ "cardType": "Ability",
+ "domain": "Dread",
+ "level": 7,
+ "recall": 2,
+ "text": "When 4 or more of the domain cards in your loadout are from the Dread domain, gain the following benefits:\n\n- When you succeed with Fear, you can **mark 2* *Stress** to prevent the GM from gaining a Fear.\n- Once per rest when making an action roll, you can gain a bonus to the roll equal to the number of Fear in the GM’s pool.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "option-fear",
+    "label": "Dread-Touched: GM Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "gm.fear"
+      }
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "fear"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Dread\") >= 4)"
+    },
+    "texts": {
+     "name": "Dread-Touched",
+     "option": "Dread-Touched: GM Fear",
+     "applied": "Dread-Touched: GM Fear"
+    }
+   },
+   {
+    "id": "trigger-prevent-fear",
+    "label": "Dread-Touched: prevent GM Fear on success",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "description": "Use only after a successful Fear roll; the GM handles the prevented Fear.",
+    "condition": {
+     "expr": "(loadoutCount(\"Dread\") >= 4) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Dread-Touched: prevent GM Fear on success",
+     "reportTitle": "Dread-Touched: prevent GM Fear on success"
+    }
+   }
+  ]
+ }
+}

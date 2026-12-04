@@ -1,0 +1,44 @@
+{
+ "id": "words-of-discord",
+ "name": "Words of Discord",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-repeat",
+    "label": "Words of Discord: repeat target",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "source:card:Words of Discord",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -5
+     }
+    ],
+    "description": "-5 penalty to the Spellcast Roll.",
+    "texts": {
+     "option": "Repeat on a target that realized what happened",
+     "name": "Words of Discord",
+     "applied": "Words of Discord: repeat target"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "repeat"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 5,
+ "recall": 1,
+ "text": "Whisper words of discord to an adversary within Melee range and make a **Spellcast Roll (13)**. On a success, the target must mark a Stress and make an attack against another adversary instead of against you or your allies.\n\nOnce this attack is over, the target realizes what happened. The next time you cast Words of Discord on them, gain a −5 penalty to the Spellcast Roll."
+}

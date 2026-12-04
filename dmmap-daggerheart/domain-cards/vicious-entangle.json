@@ -1,0 +1,89 @@
+{
+ "id": "vicious-entangle",
+ "name": "Vicious Entangle",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success, roots and vines reach out from the ground, dealing **1d8+1** physical damage and temporarily *Restraining* the target.\n\nAdditionally on a success, you can **spend a Hope** to temporarily *Restrain* another adversary within Very Close range of your target.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Vicious Entangle damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vicious Entangle",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Vicious Entangle damage",
+      "count": 1,
+      "sides": 8,
+      "bonus": 1,
+      "damage": "physical",
+      "consequence": "physical damage. ",
+      "action": "damage"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Vicious Entangle damage",
+     "roll": "Vicious Entangle damage"
+    }
+   },
+   {
+    "id": "trigger-restrain",
+    "label": "Restrain another adversary",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Vicious Entangle",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Temporarily Restrain another adversary within Very Close range of the original target.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Restrain another adversary",
+     "reportTitle": "Vicious Entangle - Restrain another adversary"
+    }
+   }
+  ]
+ }
+}

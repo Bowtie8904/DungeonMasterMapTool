@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { liveCatalogText } from '../catalog-fixtures';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
@@ -49,7 +49,7 @@ it('refreshes Conjure Shield Evasion and tooltip sources when manual Hope crosse
 
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/classes.json', import.meta.url), 'utf8'));
+  const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
   const shield = catalog.entries.find(e => e.id === 'wizard-school-of-war-specialization')!.features!
     .find(f => f.name === 'Conjure Shield')!;
   const c = emptyCharacter('Wizard');

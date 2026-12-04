@@ -1,0 +1,41 @@
+{
+ "id": "wingsprout",
+ "image": "/item-icons/delapouite/fairy-wings.svg",
+ "name": "Wingsprout",
+ "rarity": "Rare",
+ "text": "You gain magic wings that allow you to fly for a number of minutes equal to your level.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Wingsprout Wings",
+       "name": "Wingsprout Wings",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Magic wings let you fly for a number of minutes equal to your level."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   }
+  ]
+ }
+}

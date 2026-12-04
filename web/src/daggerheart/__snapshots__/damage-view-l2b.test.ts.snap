@@ -1,0 +1,88 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`commits a v2 option that gives Fear, clears Stress or hides its roll through the host like its v1 option 1`] = `
+{
+  "applied": [
+    [
+      "feat:Protection",
+      "octarine",
+    ],
+    [
+      "feat:Protection",
+      "rise",
+    ],
+    [
+      "feat:Protection",
+      "hidden",
+    ],
+  ],
+  "report": "DAMAGE TAKEN
+Mira Ashvale
+9 physical damage · Severe → Major · 2 HP marked
+• Used 1 Armor Slot
+• Used Octarine
+• Used Rise Up
+• Used Unyielding [4, 4]
+• Protection: cleared 1 Stress.",
+  "result": {
+    "applied": [],
+    "armorMarked": 1,
+    "armorUsed": 1,
+    "final": 2,
+    "hp": 2,
+    "hpBeforeReplace": 2,
+  },
+  "stress": 1,
+  "text": "Take damageThresholds: Minor < 3 ≤ Major < 6 ≤ Severe; 12+ marks 4 HPDamage takenPhysicalMagicMark Armor SlotsReduces severity by one per slot (3/3 free)Armor SlotsMitigation (select all that apply)Protection - OctarineProtection - UnyieldingApplied automatically✓ Protection - Rise Up9 damage · Severe → MajorMark 2 HP1 Armor Slot markedCancelApply",
+}
+`;
+
+exports[`posts the counted dice of a v2 option that reports its roll like its v1 option 1`] = `
+{
+  "done": [
+    [
+      "DAMAGE TAKEN
+Mira Ashvale
+12 physical damage → 4 · Major · 2 HP marked
+• Used Ward [8]
+• Ward: maximum Ward Die result; the trinket is destroyed after reducing this damage.",
+      2,
+      true,
+    ],
+  ],
+  "resources": {
+    "ward": 0,
+  },
+}
+`;
+
+exports[`shows and applies a v2 quantity and recovery option exactly like its v1 option 1`] = `
+{
+  "after": "Take damageThresholds: Minor < 3 ≤ Major < 6 ≤ Severe; 12+ marks 4 HPDamage takenPhysicalMagicNot Done Yet (automatic on Severe damage)Gain 1 HopeClear 1 StressMark Armor SlotsReduces severity by one per slot (3/3 free)Mitigation (select all that apply)Protection - Flexible armorProtection - Reduce by 1 per token (1 Tokens each)How many to spendApplied automatically✓ Protection - Recover9 damage → 6 · SevereMark 3 HPpay 3 TokensCancelApply",
+  "before": "Take damageThresholds: Minor < 3 ≤ Major < 6 ≤ Severe; 12+ marks 4 HPDamage takenPhysicalMagicNot Done Yet (automatic on Severe damage)Gain 1 HopeClear 1 StressMark Armor SlotsReduces severity by one per slot (3/3 free)Mitigation (select all that apply)Protection - Flexible armorProtection - Reduce by 1 per token (1 Tokens each)How many to spendApplied automatically✓ Protection - Recover9 damage → 8 · SevereMark 3 HPpay 1 TokensCancelApply",
+  "done": [
+    [
+      "DAMAGE TAKEN
+Mira Ashvale
+9 physical damage → 6 · Severe · 3 HP marked
+• Used Flexible armor
+• Used Spend protection x3
+• Used Recover
+• Paid 3 Tokens
+• Not Done Yet: cleared 1 Stress.
+• Recover: it works.",
+      3,
+      true,
+    ],
+  ],
+  "resources": {
+    "tokens": 2,
+  },
+  "tracks": [
+    5,
+    2,
+    2,
+    0,
+  ],
+}
+`;

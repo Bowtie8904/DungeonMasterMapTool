@@ -1,0 +1,70 @@
+{
+ "id": "natures-tongue",
+ "name": "Nature’s Tongue",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 0,
+ "text": "You can speak the language of the natural world. When you want to speak to the plants and animals around you, make an **Instinct Roll (12)**. On a success, they’ll give you the information they know. On a roll with Fear, their knowledge might be limited or come at a cost.\n\nAdditionally, before you make a Spellcast Roll while within a natural environment, you can **spend a Hope** to gain a +2 bonus to the roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Speak to plants and animals",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Instinct",
+      "difficulty": 12,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Speak to plants and animals",
+     "chatButton": "Speak to plants and animals",
+     "roll": "Speak to plants and animals",
+     "reportTitle": "{source} - Speak to plants and animals"
+    }
+   },
+   {
+    "id": "option-nature",
+    "label": "Nature’s Tongue",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "description": "Only within a natural environment.",
+    "texts": {
+     "option": "Speak with plants and animals",
+     "name": "Nature’s Tongue",
+     "applied": "Nature’s Tongue"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "nature"
+    }
+   }
+  ]
+ }
+}

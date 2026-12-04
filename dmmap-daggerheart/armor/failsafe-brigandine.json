@@ -1,0 +1,148 @@
+{
+ "id": "failsafe-brigandine",
+ "image": "/item-icons/lorc/layered-armor.svg",
+ "name": "Failsafe Brigandine",
+ "tier": 2,
+ "armor": {
+  "score": 5,
+  "major": 8,
+  "severe": 18
+ },
+ "feature": {
+  "name": "Brace Point",
+  "text": "When you fail a Strength, Agility or Finesse Reaction Roll, you may mark an Armor Slot to reroll it."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-reroll-strength",
+    "label": "Brace Point: reroll",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Strength",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "brace"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality"
+     }
+    ],
+    "description": "Use after failing a Strength Reaction Roll.",
+    "texts": {
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
+    },
+    "condition": {
+     "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+    }
+   },
+   {
+    "id": "trigger-reroll-agility",
+    "label": "Brace Point: reroll",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Agility",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "brace"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality"
+     }
+    ],
+    "description": "Use after failing an Agility Reaction Roll.",
+    "texts": {
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
+    },
+    "condition": {
+     "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+    }
+   },
+   {
+    "id": "trigger-reroll-finesse",
+    "label": "Brace Point: reroll",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "trait:Finesse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "group": "brace"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.roll.hasDuality"
+      },
+      "unavailable": "This feature requires a Duality roll."
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "dualityDice",
+      "operation": "repeat",
+      "die": "duality"
+     }
+    ],
+    "description": "Use after failing a Finesse Reaction Roll.",
+    "texts": {
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
+    },
+    "condition": {
+     "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "id": "wolffriend-pendant",
+ "image": "/item-icons/delapouite/feather-necklace.svg",
+ "name": "Wolffriend Pendant",
+ "rarity": "Common",
+ "text": "While wearing this item, dogs and wolves will not attack you unless you are hostile towards them or their packmates, and you have advantage on rolls to befriend or influence them.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-befriend",
+    "label": "Wolffriend Pendant",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "texts": {
+     "option": "Advantage to befriend or influence dogs and wolves",
+     "name": "Wolffriend Pendant",
+     "applied": "Wolffriend Pendant"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "befriend"
+    }
+   }
+  ]
+ }
+}

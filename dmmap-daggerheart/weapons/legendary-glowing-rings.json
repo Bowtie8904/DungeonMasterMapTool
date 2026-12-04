@@ -1,0 +1,17 @@
+{
+ "id": "legendary-glowing-rings",
+ "image": "/item-icons/lorc/linked-rings.svg",
+ "name": "Legendary Glowing Rings",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 11,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

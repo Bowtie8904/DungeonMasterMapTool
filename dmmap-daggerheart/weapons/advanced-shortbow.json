@@ -1,0 +1,17 @@
+{
+ "id": "advanced-shortbow",
+ "image": "/item-icons/lorc/pocket-bow.svg",
+ "name": "Advanced Shortbow",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ }
+}

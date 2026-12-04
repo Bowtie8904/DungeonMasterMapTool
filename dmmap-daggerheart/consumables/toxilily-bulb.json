@@ -1,0 +1,94 @@
+{
+ "id": "toxilily-bulb",
+ "image": "/item-icons/delapouite/garlic.svg",
+ "name": "Toxilily Bulb",
+ "rarity": "Uncommon",
+ "text": "This bulb can be broken into 1d4 cloves, each of which can be smeared on a weapon. Until your next rest, you add your Proficiency to the damage rolls for the weapon.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-cloves",
+    "label": "Toxilily clove",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Coated Weapon Damage +Proficiency",
+       "name": "Coated Weapon Damage +Proficiency",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Proficiency is added to the coated weapon's damage rolls."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "Smear a clove on a weapon until your next rest; one bulb gives 1d4 cloves.",
+    "texts": {
+     "option": "Add your Proficiency to weapon damage",
+     "applied": "{source} - Toxilily clove",
+     "name": "Toxilily Bulb"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "cloves"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Coated Weapon Damage +Proficiency\"))"
+    }
+   },
+   {
+    "id": "option-cloves-active",
+    "label": "Toxilily clove",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     }
+    ],
+    "description": "Smear a clove on a weapon until your next rest; one bulb gives 1d4 cloves.",
+    "texts": {
+     "option": "Add your Proficiency to weapon damage",
+     "applied": "{source} - Toxilily clove",
+     "optionNote": "active - no cost",
+     "name": "Toxilily Bulb"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "cloves"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Coated Weapon Damage +Proficiency\"))"
+    }
+   }
+  ]
+ }
+}

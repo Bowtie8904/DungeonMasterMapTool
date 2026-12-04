@@ -1,0 +1,18 @@
+{
+ "id": "shortbow",
+ "image": "/item-icons/lorc/pocket-bow.svg",
+ "name": "Shortbow",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

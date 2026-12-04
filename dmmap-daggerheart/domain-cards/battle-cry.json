@@ -1,0 +1,80 @@
+{
+ "id": "battle-cry",
+ "name": "Battle Cry",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 8,
+ "recall": 2,
+ "text": "Once per long rest, while you’re charging into danger, you can muster a rousing call that inspires your allies. All allies who can hear you each clear a Stress and gain a Hope. Additionally, your allies gain advantage on attack rolls until you or an ally rolls a failure with Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Battle Cry",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Battle Cry",
+     "chatButton": "Battle Cry",
+     "roll": "Battle Cry",
+     "reportTitle": "Battle Cry"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-battle-cry"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-battle-cry",
+    "label": "If you can hear the cry: clear 1 Stress and gain 1 Hope",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "If you can hear the cry: clear 1 Stress and gain 1 Hope",
+     "reportTitle": "If you can hear the cry: clear 1 Stress and gain 1 Hope"
+    }
+   }
+  ]
+ }
+}

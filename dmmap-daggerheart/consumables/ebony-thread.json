@@ -1,0 +1,44 @@
+{
+ "id": "ebony-thread",
+ "image": "/item-icons/delapouite/sewing-string.svg",
+ "name": "Ebony Thread",
+ "rarity": "Uncommon",
+ "text": "You can unspool this spectral thread up to 500 feet as you travel, creating an ethereal trail behind you. It’s visible only to you, but creatures sensitive to spectral frequencies may be able to detect and follow it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Unspool",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Unspooled up to 500 feet of spectral thread, leaving a trail visible only to you.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Unspool",
+     "chatButton": "Unspool",
+     "roll": "Unspool",
+     "reportTitle": "{source} - Unspool"
+    }
+   }
+  ]
+ }
+}

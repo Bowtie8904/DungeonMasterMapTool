@@ -1,0 +1,15 @@
+{
+ "id": "overwhelming-aura",
+ "name": "Overwhelming Aura",
+ "automation": {
+  "rules": [],
+  "presentation": {
+   "spellcastDifficulty": 15
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 9,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (15)** to magically empower your aura. On a success, **spend 2 Hope** to make your Presence equal to your Spellcast trait until your next long rest.\n\nWhile this spell is active, an adversary must mark a Stress when they target you with an attack."
+}

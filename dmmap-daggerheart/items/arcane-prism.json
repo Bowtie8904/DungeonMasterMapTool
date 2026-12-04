@@ -1,0 +1,107 @@
+{
+ "id": "arcane-prism",
+ "image": "/item-icons/delapouite/prism.svg",
+ "name": "Arcane Prism",
+ "rarity": "Common",
+ "text": "Position this prism in a location of your choosing and activate it. All allies within Close range of it gain a +1 bonus to their Spellcast Rolls. While activated, the prism can’t be moved. Once the prism is deactivated, it can’t be activated again until your next long rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-activate",
+    "label": "Activate prism",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Activate prism",
+     "chatButton": "Activate prism",
+     "roll": "Activate prism",
+     "reportTitle": "{source} - Activate prism"
+    },
+    "invite": {
+     "rules": [
+      "action-activate-claim-prism"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-activate-claim-prism",
+    "label": "Within Close range: +1 Spellcast",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Arcane Prism",
+       "name": "Arcane Prism",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "+1 to Spellcast Rolls while within Close range of the activated prism. Remove this effect when the prism is deactivated or you leave its range.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-prism",
+          "label": "Arcane Prism",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "spellcast",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           }
+          ],
+          "description": "Only while within Close range of the activated prism.",
+          "texts": {
+           "option": "+1 to Spellcast Rolls",
+           "name": "Arcane Prism",
+           "applied": "Arcane Prism"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prism"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Within Close range: +1 Spellcast",
+     "reportTitle": "Within Close range: +1 Spellcast"
+    }
+   }
+  ]
+ }
+}

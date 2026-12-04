@@ -1,0 +1,164 @@
+{
+ "id": "sigil-of-retribution",
+ "name": "Sigil of Retribution",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "retribution",
+      "label": "Sigil d8s",
+      "initial": {
+       "expr": "min(0, max(0, actor.level))"
+      },
+      "pool": "retribution",
+      "max": {
+       "expr": "max(0, actor.level)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Mark adversary: reset Sigil dice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "retribution"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "report",
+      "text": "The GM gains a Fear. Track the marked adversary and dismiss the sigil on their defeat.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Mark adversary: reset Sigil dice",
+     "chatButton": "Mark adversary: reset Sigil dice",
+     "roll": "Mark adversary: reset Sigil dice",
+     "reportTitle": "{source} - Mark adversary: reset Sigil dice"
+    }
+   },
+   {
+    "id": "action-gain",
+    "label": "Marked adversary dealt damage: add d8",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "retribution"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Marked adversary dealt damage: add d8",
+     "chatButton": "Marked adversary dealt damage: add d8",
+     "roll": "Marked adversary dealt damage: add d8",
+     "reportTitle": "{source} - Marked adversary dealt damage: add d8"
+    }
+   },
+   {
+    "id": "action-end",
+    "label": "End Sigil: clear dice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "retribution"
+      },
+      "amount": "all"
+     }
+    ],
+    "texts": {
+     "button": "End Sigil: clear dice",
+     "chatButton": "End Sigil: clear dice",
+     "roll": "End Sigil: clear dice",
+     "reportTitle": "{source} - End Sigil: clear dice"
+    }
+   },
+   {
+    "id": "option-damage",
+    "label": "Sigil: roll all d8s",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": {
+        "expr": "resources[\"retribution\"]"
+       },
+       "sides": 8
+      }
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "resources[\"retribution\"] >= 1"
+      },
+      "unavailable": "{source}: no dice left"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "retribution"
+      },
+      "amount": "all"
+     }
+    ],
+    "description": "Successful attack against the marked adversary.",
+    "texts": {
+     "option": "Roll all d8s on the card and add them to damage",
+     "applied": "{source} - Sigil: roll all d8s",
+     "name": "Sigil of Retribution"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "damage"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 6,
+ "recall": 2,
+ "text": "Mark an adversary within Close range with a sigil of retribution. The GM gains a Fear. When the marked adversary deals damage to you or your allies, place a **d8** on this card. You can hold a number of **d8s** equal to your level. When you successfully attack the marked adversary, roll the dice on this card and add the total to your damage roll, then clear the dice. This effect ends when the marked adversary is defeated or you cast Sigil of Retribution again."
+}

@@ -1,8 +1,9 @@
 import type { RollSource } from '../protocol';
 import type { CharacterSheet } from './data';
 import { activeFeatures, activeWeapons } from './engine';
-import { companionWeapon } from './companion';
+import { companionCommandText, companionWeapon } from './companion';
 import { activeCards } from './copycat';
+import { grantsWeapon } from './generated-weapon';
 
 /** Resolve action keys, including individual grimoire spells, without copying automation. */
 export function rollSourceFor(c: CharacterSheet, key: string): RollSource | undefined {
@@ -15,7 +16,8 @@ export function rollSourceFor(c: CharacterSheet, key: string): RollSource | unde
   const companion = companionWeapon(c);
   if (companion && (key === 'companion' || key === `weapon:${companion.name}`)) return {
     name: companion.name, source: `Companion - ${companion.trait} - ${companion.range} - ${companion.damage} ${companion.damageType}`,
-    text: 'Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner\'s Proficiency and applicable benefits, including Ranger\'s Focus. A successful Hope command grants advantage only if the next action builds on the success.',
+    // Task TX3c: the companion declaration's command text.
+    text: companionCommandText(c) ?? '',
   };
   for (const f of [...activeFeatures(c), ...c.heritage]) {
     if (key === `feat:${f.name}`) return { name: f.name, text: f.text, source: f.source };
@@ -30,7 +32,7 @@ export function rollSourceFor(c: CharacterSheet, key: string): RollSource | unde
     }
   }
   for (const w of [...activeWeapons(c), ...c.carriedWeapons]) {
-    const grantedBy = w.generated ? c.features.find(f => f.automation?.unarmedWeapon?.name === w.name) : undefined;
+    const grantedBy = w.generated ? c.features.find(f => grantsWeapon(f.automation, w.name)) : undefined;
     if (key === `weapon:${w.name}`) return {
       name: w.name, text: w.feature ? `${w.feature.name}\n\n${w.feature.text}` : grantedBy ? `${grantedBy.name}\n\n${grantedBy.text}` : '',
       source: `${w.trait} - ${w.range} - ${w.damage} ${w.damageType}`,

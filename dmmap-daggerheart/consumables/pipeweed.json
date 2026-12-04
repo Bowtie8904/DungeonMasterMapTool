@@ -1,0 +1,35 @@
+{
+ "id": "pipeweed",
+ "image": "/item-icons/lorc/three-leaves.svg",
+ "name": "Pipeweed",
+ "rarity": "Common",
+ "text": "When you choose the Clear Stress downtime move during a short rest, you can smoke this non-intoxicating leaf to clear an additional Stress. Any other PCs who chose the Clear Stress downtime move also gain this benefit.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-smoke",
+    "label": "Clear Stress clears 1 more Stress (uses 1)",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "short",
+      "move": "stress",
+      "bonus": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear Stress clears 1 more Stress (uses 1)"
+    }
+   }
+  ]
+ }
+}

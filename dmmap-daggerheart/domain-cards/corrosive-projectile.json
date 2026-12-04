@@ -1,0 +1,50 @@
+{
+ "id": "corrosive-projectile",
+ "name": "Corrosive Projectile",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 3,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Far range. On a success, deal **d6+4** magic damage using your Proficiency. Additionally, **mark 2 or more Stress** to make them permanently *Corroded*. While a target is *Corroded*, they gain a −1 penalty to their Difficulty for every 2 Stress you spent. This condition can stack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Corrosive Projectile: roll d6+4 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Corrosive Projectile",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 6,
+       "bonus": 4
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Corrosive Projectile: roll d6+4 damage",
+     "roll": "Corrosive Projectile: roll d6+4 damage"
+    }
+   }
+  ]
+ }
+}

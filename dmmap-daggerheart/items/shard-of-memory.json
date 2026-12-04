@@ -1,0 +1,51 @@
+{
+ "id": "shard-of-memory",
+ "image": "/item-icons/lorc/crystal-bars.svg",
+ "name": "Shard of Memory",
+ "rarity": "Legendary",
+ "text": "Once per long rest, you can spend 2 Hope to recall a domain card from your vault instead of paying its Recall Cost.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Recall a vault card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Recall a vault card",
+     "chatButton": "Recall a vault card",
+     "roll": "Recall a vault card",
+     "reportTitle": "{source} - Recall a vault card"
+    }
+   }
+  ]
+ }
+}

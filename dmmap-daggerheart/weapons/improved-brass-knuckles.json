@@ -1,0 +1,17 @@
+{
+ "id": "improved-brass-knuckles",
+ "image": "/item-icons/delapouite/brass-knuckles.svg",
+ "name": "Improved Brass Knuckles",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 4,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

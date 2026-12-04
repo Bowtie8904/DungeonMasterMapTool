@@ -1,0 +1,54 @@
+{
+ "id": "focus-runes",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Focus Runes",
+ "tier": 1,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Instinct",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 0,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Focused",
+  "text": "+1 to primary weapon damage to targets within Very Close range"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-primary-damage",
+    "label": "Focused",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "description": "Primary weapon only; targets within Very Close range.",
+    "texts": {
+     "name": "Focused",
+     "option": "+1 to primary weapon damage",
+     "applied": "{source} - Focused"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "primary-damage"
+    }
+   }
+  ]
+ },
+ "starter": true
+}

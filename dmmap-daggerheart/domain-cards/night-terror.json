@@ -1,0 +1,107 @@
+{
+ "id": "night-terror",
+ "name": "Night Terror",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 9,
+ "recall": 2,
+ "text": "Once per long rest, choose any targets within Very Close range to perceive you as a nightmarish horror. The targets must succeed on a Reaction Roll (16) or become temporarily *Horrified*. While *Horrified*, they’re *Vulnerable*. Steal a number of Fear from the GM equal to the number of targets that are *Horrified* (up to the number of Fear in the GM’s pool). Roll a number of **d6s** equal to the number of stolen Fear and deal the total damage to each *Horrified* target. Discard the stolen Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Night Terror",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Fear stolen (number of Horrified targets)",
+      "min": 0,
+      "max": {
+       "expr": "gm.fear"
+      },
+      "maxLimit": 1000,
+      "as": "stolen",
+      "submit": "Steal Fear and roll",
+      "unavailable": "Fear stolen (number of Horrified targets): not enough available"
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": {
+       "expr": "results.stolen"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.stolen > 0"
+      },
+      "then": [
+       {
+        "type": "requestChatRoll",
+        "label": "Night Terror damage",
+        "count": {
+         "expr": "results.stolen"
+        },
+        "sides": 6,
+        "damage": "physical",
+        "host": true,
+        "consequence": "Stole and discarded {stolen} GM Fear (remaining: {fear}). Damage to each Horrified target: {result}.",
+        "values": {
+         "stolen": {
+          "expr": "results.stolen"
+         }
+        }
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Stole and discarded 0 GM Fear (remaining: {remaining}).",
+        "values": {
+         "remaining": {
+          "expr": "gm.fear"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Damage to each Horrified target: 0 (no Fear stolen)."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Night Terror",
+     "chatButton": "Night Terror",
+     "roll": "Night Terror",
+     "reportTitle": "Night Terror"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

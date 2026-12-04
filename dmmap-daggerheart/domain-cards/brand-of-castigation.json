@@ -1,0 +1,52 @@
+{
+ "id": "brand-of-castigation",
+ "name": "Brand of Castigation",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Brand of Castigation",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Mark the damaged creature. Direction, retaliation and replacement are table-managed.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Brand of Castigation",
+     "reportTitle": "Brand of Castigation"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 2,
+ "recall": 1,
+ "text": "When you deal damage to a creature, **mark a Stress** to sear a red, magical mark on them. Until this mark disappears, you always know the direction of the marked creature relative to you, and that creature marks a Stress each time it deals damage to you or an ally of yours within Very Close range of you. The mark disappears when you use this spell again."
+}

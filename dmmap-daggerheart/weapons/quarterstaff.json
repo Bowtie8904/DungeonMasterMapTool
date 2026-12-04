@@ -1,0 +1,36 @@
+{
+ "id": "quarterstaff",
+ "image": "/item-icons/delapouite/bo.svg",
+ "name": "Quarterstaff",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 3,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true,
+ "_editorOriginal": {
+  "id": "quarterstaff",
+  "image": "/item-icons/delapouite/wood-stick.svg",
+  "name": "Quarterstaff",
+  "tier": 1,
+  "weapon": {
+   "slot": "primary",
+   "trait": "Instinct",
+   "range": "Melee",
+   "damage": {
+    "dice": "1d10",
+    "bonus": 3,
+    "type": "physical"
+   },
+   "burden": "Two-Handed"
+  },
+  "starter": true
+ }
+}

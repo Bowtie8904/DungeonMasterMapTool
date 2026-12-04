@@ -1,0 +1,133 @@
+{
+ "id": "armorer",
+ "name": "Armorer",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 5,
+ "recall": 1,
+ "text": "While you’re wearing armor, gain a +1 bonus to your Armor Score.\n\nDuring a rest, when you choose to repair your armor as a downtime move, your allies also clear an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(equipped(\"armor\"))"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "armorScore",
+      "value": 1
+     }
+    ]
+   },
+   {
+    "id": "rest-modifier-0",
+    "label": "Rest move benefit",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "condition": {
+     "expr": "!event.rest.ally"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "repair"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Every other character",
+      "all": true,
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 0,
+      "max": 100,
+      "as": "allies"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "target": {
+         "expr": "locals.ally"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Rest move benefit"
+    }
+   },
+   {
+    "id": "rest-modifier-1",
+    "label": "Rest move benefit",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "automatic"
+    },
+    "condition": {
+     "expr": "!event.rest.ally"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "move": "repair-all"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Every other character",
+      "all": true,
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 0,
+      "max": 100,
+      "as": "allies"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "armor"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "target": {
+         "expr": "locals.ally"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Rest move benefit"
+    }
+   }
+  ]
+ }
+}

@@ -8,12 +8,17 @@ import { additionalBackgroundFields, backgroundFields, backgroundValue } from '.
 import { rich } from './rich';
 import { groupFeatures } from './feature-groups';
 import { ancestryPicker } from './ancestry-choice';
-import { ancestryFeatureChoices, creationIgnoresWeaponBurden } from './rules';
+import { ancestryFeatureChoices, creationIgnoresWeaponBurden, elementChoices } from './rules';
 import { levelUpStances } from './rules';
 import { stanceProblems } from './brawler';
+import { stanceCatalog as declaredStances } from './creation-declarations';
+import { syncAutomationState } from './automation-state';
+import { syncDerived } from './engine';
+import { sharedPlural, sharedText } from './text-catalog';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionEntitlements, companionRules, companionTrainingProblems, emptyCompanionChoices } from './companion';
 import type { CompanionRules } from './companion';
 import { companionLevelUpCount, creationCompanionRules } from './rules';
+import { isAnyKey, isKey } from '../keys';
 import {
   ADVANCEMENT_TYPES, MAX_LEVEL, RulesData, STAGES, TRAIT_VALUES, achievementsAt, advancementCost, advancementLeft, applyLevelUp, buildCharacter,
   classEntries, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, experienceProblems, findClass, guideFor, levelUpCards, levelUpProblems, loadRulesData, setTransformation, shortSubclass,
@@ -51,7 +56,7 @@ function runWizard(o: WizardOptions): void {
   let index = 0;
   let shownKey = '';
   const close = () => { backdrop.remove(); sidePanel = null; document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
   document.addEventListener('keydown', onKey);
 
   const draw = () => {
@@ -125,7 +130,7 @@ function hoverDetail(target: HTMLElement, detail: () => Node): void {
 const badge = (t: string, cls = '') => el('i', { class: `tag ${cls}`.trim() }, t);
 
 /** Side panel content: a title, optional description and a list of features. */
-function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('./engine').Automation }> = []): HTMLElement {
+function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('../automation-v2/v1-types').Automation }> = []): HTMLElement {
   return el(
     'div', { class: 'side' },
     el('h4', {}, title),
@@ -157,7 +162,7 @@ function gearTable(groups: Array<{ title: string; items: CompendiumEntry[] }>, c
         el('td', { class: 'nm' }, e.name, ...(e.name === suggested ? [badge('suggested', 'feat')] : [])),
         ...columns.map((c) => el('td', {}, c.cell(e))));
       tr.addEventListener('click', () => pick(e));
-      tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(e); } });
+      tr.addEventListener('keydown', (ev) => { if (isAnyKey(ev, 'Enter', ' ')) { ev.preventDefault(); pick(e); } });
       hoverDetail(tr, () => gearPanel(e));
       tbody.append(tr);
     }
@@ -227,8 +232,9 @@ function transformationSide(data: RulesData, name: string): HTMLElement | null {
 function companionSetupSteps(ch: CompanionChoices, rules: CompanionRules): Step[] {
   return [
     {
-      key: 'companion-identity', title: 'Meet your companion', hint: `Choose an animal with your GM. Starting Evasion ${rules.evasion}; ${rules.stress} Stress slots.`,
-      problem: () => ch.name.trim() && ch.animal.trim() ? null : 'Give your companion a name and animal type.',
+      key: 'companion-identity', title: sharedText('mancer.companion.identityTitle'),
+      hint: sharedPlural('mancer.companion.identityHint', rules.stress, { evasion: rules.evasion, stress: rules.stress }),
+      problem: () => ch.name.trim() && ch.animal.trim() ? null : sharedText('mancer.companion.identityProblem'),
       render: (body, touch) => {
         body.append(
           el('label', { class: 'dh-wiz-q' }, 'Companion name', textInput(ch.name, 'Name', v => { ch.name = v; }, touch)),
@@ -397,7 +403,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
       },
     });
     const companion = creationCompanionRules(data, ch);
-    const elements = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.elementChoice ?? []) ?? [];
+    const elements = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => elementChoices(f.automation)) ?? [];
     if (elements.length) list.push({
       key: 'element', title: 'Choose your element', hint: 'Your Elementalist magic takes the shape of this element.',
       problem: () => elements.includes(ch.element ?? '') ? null : 'Choose one element.',
@@ -405,7 +411,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
         choice(element, '', ch.element === element, () => { ch.element = element; redraw(); })))),
     });
     if (companion) list.push(...companionSetupSteps(ch.companion ??= emptyCompanionChoices(), companion));
-    const stanceCatalog = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => f.automation?.stances ?? []) ?? [];
+    const stanceCatalog = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => declaredStances(f.automation)) ?? [];
     if (stanceCatalog.length) list.push({
       key: 'stances', title: 'Choose two martial stances', hint: 'Choose two different tier 1 stances.',
       problem: () => stanceProblems(stanceCatalog, ch.stances ?? [], 2, 1)[0] ?? null,
@@ -676,6 +682,9 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
       const built = buildCharacter(data, ch, c);
       for (const k of Object.keys(c)) delete (c as unknown as Record<string, unknown>)[k];
       Object.assign(c, built);
+      // The new sheet replaces the old one whole (no previous state survives): give its rows IDs so v2 sources fold.
+      syncAutomationState(c);
+      syncDerived(c);
       onDone();
     },
   });

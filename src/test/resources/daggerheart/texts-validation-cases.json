@@ -1,0 +1,46 @@
+{
+  "description": "Task TX2a: shared cases for the texts.json validator and lookups, run by text-catalog.test.ts and TextCatalogTest against the keys below (not the real key list). Both must report exactly these problems, in this order, and render exactly these texts.",
+  "keys": {
+    "report.spent": { "kind": "template", "placeholders": ["cost"] },
+    "track.armor": { "kind": "plural", "placeholders": ["amount"] },
+    "cost.join": { "kind": "join", "placeholders": [] }
+  },
+  "cases": [
+    {
+      "name": "a valid file",
+      "file": { "format": "dmmap-daggerheart-texts", "version": 1,
+        "texts": { "report.spent": "spent {cost} {{fixed}}", "track.armor.one": "{amount} Armor Slot", "track.armor.many": "{amount} Armor Slots", "cost.join": ", " } },
+      "problems": [],
+      "render": [
+        { "text": "report.spent", "vars": { "cost": "1 Hope" }, "expect": "spent 1 Hope {fixed}" },
+        { "plural": "track.armor", "n": 1, "vars": { "amount": 1 }, "expect": "1 Armor Slot" },
+        { "plural": "track.armor", "n": 2, "vars": { "amount": 2 }, "expect": "2 Armor Slots" },
+        { "plural": "track.armor", "n": 0, "vars": { "amount": 0 }, "expect": "0 Armor Slots" },
+        { "join": "cost.join", "expect": ", " }
+      ]
+    },
+    {
+      "name": "not an object",
+      "file": [],
+      "problems": ["must be a JSON object"]
+    },
+    {
+      "name": "wrong envelope",
+      "file": { "format": "dmmap-daggerheart", "version": 2 },
+      "problems": ["format must be \"dmmap-daggerheart-texts\"", "version must be 1", "texts must be an object of keys and texts"]
+    },
+    {
+      "name": "unknown, missing and placeholder problems",
+      "file": { "format": "dmmap-daggerheart-texts", "version": 1,
+        "texts": { "report.spent": "spent {amount}", "track.armor.one": "x", "cost.join": "{cost}", "extra": "x" } },
+      "problems": ["unknown text \"extra\"", "text \"cost.join\" uses unknown placeholder {cost}",
+        "text \"report.spent\" uses unknown placeholder {amount}", "missing text \"track.armor.many\""]
+    },
+    {
+      "name": "wrong types and empty templates (an empty join is allowed)",
+      "file": { "format": "dmmap-daggerheart-texts", "version": 1,
+        "texts": { "report.spent": 3, "track.armor.one": " ", "track.armor.many": "y", "cost.join": "" } },
+      "problems": ["text \"report.spent\" must be a string", "text \"track.armor.one\" must not be empty"]
+    }
+  ]
+}

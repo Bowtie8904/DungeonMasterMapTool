@@ -1,0 +1,17 @@
+{
+ "id": "advanced-brightsword",
+ "image": "/item-icons/lorc/shining-sword.svg",
+ "name": "Advanced Brightsword",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ }
+}

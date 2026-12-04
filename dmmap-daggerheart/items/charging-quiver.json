@@ -1,0 +1,41 @@
+{
+ "id": "charging-quiver",
+ "image": "/item-icons/delapouite/quiver.svg",
+ "name": "Charging Quiver",
+ "rarity": "Uncommon",
+ "text": "When you succeed on an attack with an arrow stored in this quiver, gain a bonus to the damage roll equal to your current tier.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-quiver",
+    "label": "Charging Quiver",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.tier"
+      }
+     }
+    ],
+    "description": "Only a successful attack with an arrow stored in this quiver.",
+    "texts": {
+     "option": "Add your tier to damage",
+     "name": "Charging Quiver",
+     "applied": "Charging Quiver"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "quiver"
+    }
+   }
+  ]
+ }
+}

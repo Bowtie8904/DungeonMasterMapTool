@@ -1,0 +1,44 @@
+{
+ "id": "thistlebow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Thistlebow",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Instinct",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 13,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Reliable",
+  "text": "+1 to attack rolls"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Thistlebow - Reliable"
+    }
+   }
+  ]
+ }
+}

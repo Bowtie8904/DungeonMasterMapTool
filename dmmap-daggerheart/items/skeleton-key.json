@@ -1,0 +1,42 @@
+{
+ "id": "skeleton-key",
+ "image": "/item-icons/lorc/skeleton-key.svg",
+ "name": "Skeleton Key",
+ "rarity": "Common",
+ "text": "When you use this key to open a locked door, you gain advantage on the Finesse Roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-advantage",
+    "label": "Skeleton Key",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Finesse",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     }
+    ],
+    "texts": {
+     "option": "Advantage on Finesse Rolls to open a locked door",
+     "name": "Skeleton Key",
+     "applied": "Skeleton Key"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "advantage"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "id": "vanishing-dodge",
+ "name": "Vanishing Dodge",
+ "cardType": "Spell",
+ "domain": "Midnight",
+ "level": 7,
+ "recall": 1,
+ "text": "When an attack made against you that would deal physical damage fails, you can **spend a Hope** to envelop yourself in shadow, becoming *Hidden* and teleporting to a point within Close range of the attacker. You remain *Hidden* until the next time you make an action roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Vanishing Dodge",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Hidden",
+       "name": "Hidden",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Any rolls against a Hidden creature have disadvantage. Remove this effect manually when no longer Hidden.",
+       "onlineCondition": {
+        "id": "hidden",
+        "iconId": "cond_invisible"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Vanishing Dodge",
+     "chatButton": "Vanishing Dodge",
+     "roll": "Vanishing Dodge",
+     "reportTitle": "Vanishing Dodge"
+    }
+   }
+  ]
+ }
+}

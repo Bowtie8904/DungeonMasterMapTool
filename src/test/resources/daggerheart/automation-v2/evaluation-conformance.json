@@ -1,0 +1,6953 @@
+{
+ "description": "Shared v2 expression evaluation cases for the host evaluation subset (docs/AUTOMATION_V2_SCHEMA.md, \"Host evaluation subset\"). evaluation-conformance.test.ts runs every case against evaluate.ts and EvaluationConformanceTest against the Java HostEvaluator; TypeScript must produce `expect`, and Java must produce `host` when present, otherwise `expect`. Tagged values: {\"$absent\": true}, {\"$present\": v}, {\"$number\": \"-0\"}, and in roots only {\"$repeat\": [v, n]} and {\"$entity\": id} (an entity handle of source `src`; both harnesses resolve every entity to kind `imp`, name `Imp`, stats {hp: 3}, and resource(id) to a local resource of `src`). Objects are records. `verified` says what independently confirms a case's value or error code: \"js\" = JavaScript's own semantics (IEEE double arithmetic, % sign, Math.floor/ceil/min/max, Number#toString, String#toLowerCase, Array#some/every on empty arrays), checked by hand and, for number text, against Node; \"spec\" = a rule stated in AUTOMATION_V2_SCHEMA.md (no coercion, failures instead of defaults, function signatures and arities, allowlisted context, the item cap, the documented sheet queries, the subset); \"ts\" = a choice only evaluate.ts or the browser sheet code makes (negative-zero normalization, short-circuiting and evaluation order, which error wins, element checks before short-circuit, malformed-row handling). Error message texts are always evaluate.ts's own. Sheets: TypeScript merges each sheet over emptyCharacter (as normalizeSheet does for stored sheets) while Java reads the JSON as saved, so every sheet here carries every field Java reads; a sheet missing a required field (for example hp.on) gets the blank default in TypeScript but fails with a `value` error in Java, which EvaluationConformanceTest checks separately. The `odd` sheet holds malformed rows both read the same way. `stats` are the actor's derived totals. `expect` values were generated from evaluate.ts and reviewed; regenerate them with EVALUATION_FIXTURE_OUT (see evaluation-conformance.test.ts) if evaluate.ts changes.",
+ "subset": {
+  "functions": [
+   "min",
+   "max",
+   "floor",
+   "ceil",
+   "abs",
+   "clamp",
+   "lower",
+   "count",
+   "contains",
+   "sum",
+   "anyOf",
+   "allOf",
+   "minOf",
+   "maxOf",
+   "highest",
+   "first",
+   "at",
+   "present",
+   "coalesce",
+   "hasFeature",
+   "hasSheetFeature",
+   "hasEffect",
+   "hasCard",
+   "inLoadout",
+   "equipped",
+   "weaponDie",
+   "loadoutCount",
+   "cardCount",
+   "track",
+   "resource",
+   "entityStat",
+   "optionTag",
+   "hasPool",
+   "hasEffectTag",
+   "weaponName",
+   "weaponRange",
+   "companionAvailable",
+   "companionTraining",
+   "effectState",
+   "effectParam"
+  ],
+  "excludedFunctions": [
+   "ancestries",
+   "ancestryFeatures",
+   "rollRecord"
+  ],
+  "operators": [
+   "!",
+   "unary -",
+   "unary +",
+   "&&",
+   "||",
+   "==",
+   "!=",
+   "+",
+   "-",
+   "*",
+   "/",
+   "%",
+   "<",
+   "<=",
+   ">",
+   ">=",
+   "?:"
+  ],
+  "roots": [
+   "actor",
+   "source",
+   "gm",
+   "character",
+   "params",
+   "resources",
+   "state",
+   "modes",
+   "results",
+   "locals",
+   "event",
+   "entities",
+   "candidate",
+   "die"
+  ],
+  "excludedRoots": [],
+  "actorFields": [
+   "id",
+   "name",
+   "level",
+   "tier",
+   "hasSpellcast",
+   "base",
+   "stats",
+   "tracks",
+   "effectKeys"
+  ]
+ },
+ "defaults": {
+  "sheet": "hero",
+  "stats": "hero",
+  "actor": "self",
+  "roots": {
+   "xs": [
+    1,
+    2,
+    3
+   ],
+   "empty": [],
+   "strs": [
+    "a",
+    "b"
+   ],
+   "bs": [
+    true,
+    false
+   ],
+   "trues": [
+    true,
+    true
+   ],
+   "name": "MÊLÉE",
+   "params": {
+    "bonus": 2,
+    "label": "Rage"
+   },
+   "resources": {
+    "charge": 2,
+    "war-chant": 1
+   },
+   "results": {
+    "total": 7,
+    "picked": {
+     "$present": 4
+    },
+    "none": {
+     "$absent": true
+    }
+   },
+   "locals": {
+    "count": 3
+   },
+   "gm": {
+    "fear": 5
+   },
+   "source": {
+    "id": "rally",
+    "name": "Rally",
+    "category": "classes"
+   },
+   "state": {
+    "counter": 1,
+    "flag": true
+   },
+   "modes": {
+    "stance": "guard"
+   }
+  }
+ },
+ "sheets": {
+  "hero": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest",
+     "params": {
+      "stored": 5,
+      "label": "x",
+      "flag": true,
+      "list": [
+       1
+      ]
+     }
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "id": "e4",
+     "name": "Dm Boon",
+     "kind": "buff",
+     "until": "manual",
+     "dmManaged": true
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ],
+   "permanentHp": 1,
+   "gold": 25
+  },
+  "nocast": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ]
+  },
+  "cast0": {
+   "name": "Hero",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Class",
+     "name": "Rally",
+     "text": ""
+    },
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6",
+           "d8"
+          ],
+          "ranges": [
+           "Melee",
+           "Close"
+          ],
+          "options": [
+           {
+            "id": "intelligent",
+            "name": "Intelligent",
+            "text": "",
+            "max": 1
+           },
+           {
+            "id": "vicious",
+            "name": "Vicious",
+            "text": "",
+            "max": 3
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Fang",
+    "animal": "Wolf",
+    "attack": "Bite",
+    "damageType": "phys",
+    "experiences": [
+     "Hunt",
+     "Track"
+    ],
+    "experienceStats": [
+     {
+      "name": "Hunt",
+      "mod": 2
+     },
+     {
+      "name": "Track",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "intelligent"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ]
+  },
+  "replacement": {
+   "name": "Shifted",
+   "level": 8,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "effects": [
+    {
+     "id": "w1",
+     "name": "Beast Claws",
+     "kind": "buff",
+     "until": "rest",
+     "weapon": {
+      "name": "Claws",
+      "slot": "Primary",
+      "damageType": "phys",
+      "trait": "Agility",
+      "range": "Melee",
+      "damage": "2D12+1"
+     }
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ]
+  },
+  "bare": {
+   "name": "Novice",
+   "level": 1,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Human",
+   "ancestryFeature": "High Stamina",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Club",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "5"
+    }
+   ]
+  },
+  "odd": {
+   "name": "Odd",
+   "level": 3,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "",
+     "mod": 4,
+     "marked": false,
+     "spellcast": true
+    },
+    {
+     "name": "Agility",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": null,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Broken",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": null
+    },
+    {
+     "name": "Hook",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "D10"
+    }
+   ],
+   "features": [
+    {
+     "source": "Subclass",
+     "name": "Companion",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 10,
+          "stress": 3,
+          "maxStress": 6,
+          "damage": "d6",
+          "range": "Melee",
+          "dice": [
+           "d6"
+          ],
+          "ranges": [
+           "Melee"
+          ],
+          "options": [
+           {
+            "name": "Nameless Trick",
+            "text": "",
+            "max": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Pip",
+    "animal": "Owl",
+    "attack": "Peck",
+    "damageType": "phys",
+    "experiences": [
+     "Watch",
+     "Fly"
+    ],
+    "experienceStats": [
+     {
+      "name": "Watch",
+      "mod": 2
+     },
+     {
+      "name": "Fly",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "note": "no id"
+     }
+    ],
+    "stress": {
+     "slots": 3,
+     "total": 6,
+     "on": 0
+    },
+    "evasion": 10,
+    "damage": "d6",
+    "range": "Melee"
+   },
+   "effects": [
+    {
+     "id": "n1",
+     "name": 7,
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "n2",
+     "name": "Null Weapon",
+     "kind": "buff",
+     "until": "rest",
+     "weapon": null
+    }
+   ],
+   "activeArmor": {},
+   "inventory": [
+    {
+     "name": "Flask",
+     "catalog": {
+      "category": "items",
+      "id": "flask"
+     }
+    },
+    {
+     "name": "Coin",
+     "qty": 1,
+     "catalog": {
+      "category": "items",
+      "id": 5
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Loose Card",
+     "text": "",
+     "recall": 0
+    }
+   ]
+  },
+  "pools": {
+   "name": "Pooler",
+   "level": 1,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Club",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "5"
+    }
+   ],
+   "features": [
+    {
+     "name": "Charge",
+     "text": "",
+     "automation": {
+      "resources": [
+       {
+        "id": "charge",
+        "label": "Charge",
+        "initial": 0
+       }
+      ]
+     }
+    },
+    {
+     "name": "Surge",
+     "text": "",
+     "instanceId": "feat-2",
+     "automation": {
+      "rules": [
+       {
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "surge",
+          "label": "Surge",
+          "initial": 0,
+          "pool": "surge"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "vault": [
+    {
+     "name": "Stored",
+     "domain": "Arcana",
+     "level": 1,
+     "instanceId": "card-1",
+     "automation": {
+      "rules": [
+       {
+        "id": "resources",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "resource",
+          "id": "stored",
+          "label": "Stored",
+          "initial": 0,
+          "pool": "stored"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "druid": {
+   "name": "Druid",
+   "level": 1,
+   "className": "Druid",
+   "subclass": "Warden of the Elements",
+   "ancestry": "Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 0,
+     "marked": false
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Warhammer",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Strength",
+     "range": "Very Close",
+     "damage": "d12+3"
+    }
+   ],
+   "effects": [
+    {
+     "id": "v1-channel",
+     "name": "Channeling: Water",
+     "kind": "buff",
+     "until": "rest",
+     "group": "channel"
+    },
+    {
+     "id": "v2-aura",
+     "name": "Elemental Aura",
+     "key": "Elemental Aura",
+     "kind": "buff",
+     "until": "manual",
+     "group": "aura",
+     "tags": [
+      "aura",
+      "aura:request"
+     ]
+    },
+    {
+     "id": "v1-other",
+     "name": "Channeling: Fire",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "v2-untagged",
+     "name": "Channeling: Earth",
+     "key": "Channeling: Earth",
+     "kind": "buff",
+     "until": "rest",
+     "group": "channel"
+    },
+    {
+     "id": "v1-lunar",
+     "name": "Lunar Phases",
+     "kind": "buff",
+     "until": "session",
+     "group": "lunar-phases",
+     "counter": {
+      "value": 4,
+      "max": 6
+     }
+    },
+    {
+     "id": "v2-moon",
+     "name": "Moon",
+     "key": "Moon",
+     "kind": "buff",
+     "until": "session",
+     "automation": {
+      "rules": [
+       {
+        "id": "effect-counter",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "state",
+          "id": "counter",
+          "valueType": "number",
+          "initial": 3,
+          "max": 6
+         },
+         {
+          "type": "state",
+          "id": "label",
+          "valueType": "string",
+          "initial": "x"
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "id": "v2-moon-2",
+     "name": "Moon",
+     "key": "Moon",
+     "kind": "buff",
+     "until": "session"
+    }
+   ]
+  },
+  "familiar": {
+   "name": "Pet Keeper",
+   "level": 4,
+   "className": "Ranger",
+   "subclass": "Beastbound",
+   "ancestry": "Elf / Human",
+   "community": "Wildborne",
+   "proficiency": {
+    "slots": 6,
+    "total": 6,
+    "on": 2
+   },
+   "hp": {
+    "slots": 6,
+    "total": 12,
+    "on": 2
+   },
+   "stress": {
+    "slots": 6,
+    "total": 12,
+    "on": 1
+   },
+   "armorTrack": {
+    "slots": 4,
+    "total": 12,
+    "on": 0
+   },
+   "hope": {
+    "slots": 6,
+    "total": 6,
+    "on": 3
+   },
+   "traits": [
+    {
+     "name": "Agility",
+     "mod": 2,
+     "marked": false
+    },
+    {
+     "name": "Strength",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Finesse",
+     "mod": 0,
+     "marked": false
+    },
+    {
+     "name": "Instinct",
+     "mod": 1,
+     "marked": false
+    },
+    {
+     "name": "Presence",
+     "mod": -1,
+     "marked": false
+    },
+    {
+     "name": "Knowledge",
+     "mod": 3,
+     "marked": false,
+     "spellcast": true
+    }
+   ],
+   "features": [
+    {
+     "source": "Subclass",
+     "name": "Familiar",
+     "text": "",
+     "automation": {
+      "rules": [
+       {
+        "id": "companion",
+        "trigger": {
+         "type": "passive"
+        },
+        "steps": [
+         {
+          "type": "companion",
+          "evasion": 8,
+          "stress": 2,
+          "maxStress": 4,
+          "damage": "d4",
+          "range": "Close",
+          "dice": [
+           "d4",
+           "d6"
+          ],
+          "ranges": [
+           "Close",
+           "Far"
+          ],
+          "options": [
+           {
+            "id": "plated",
+            "name": "Plated",
+            "text": "",
+            "max": 2,
+            "armored": true
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "companion": {
+    "name": "Mote",
+    "animal": "Owl",
+    "attack": "Talon",
+    "damageType": "magic",
+    "experiences": [
+     "Watch",
+     "Fly"
+    ],
+    "experienceStats": [
+     {
+      "name": "Watch",
+      "mod": 2
+     },
+     {
+      "name": "Fly",
+      "mod": 2
+     }
+    ],
+    "training": [
+     {
+      "id": "plated"
+     },
+     {
+      "id": "plated"
+     }
+    ],
+    "stress": {
+     "slots": 2,
+     "total": 4,
+     "on": 2
+    },
+    "evasion": 8,
+    "damage": "d4",
+    "range": "Close",
+    "unavailable": true
+   },
+   "heritage": [
+    {
+     "source": "Elf",
+     "name": "Quick Reactions",
+     "text": ""
+    }
+   ],
+   "effects": [
+    {
+     "id": "e1",
+     "name": "Vulnerable Mark",
+     "key": "vulnerable",
+     "kind": "debuff",
+     "until": "rest"
+    },
+    {
+     "id": "e2",
+     "name": "Shield",
+     "kind": "buff",
+     "until": "rest"
+    },
+    {
+     "id": "e3",
+     "name": "Gifted",
+     "key": "",
+     "kind": "buff",
+     "until": "rest",
+     "sourceActorId": "ally-2",
+     "features": [
+      {
+       "source": "Gift",
+       "name": "Borrowed Grace",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "id": "e4",
+     "name": "Dm Boon",
+     "kind": "buff",
+     "until": "manual",
+     "dmManaged": true
+    }
+   ],
+   "activeWeapons": [
+    {
+     "name": "Longsword",
+     "slot": "Primary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "d8+2",
+     "catalog": {
+      "category": "weapons",
+      "id": "longsword"
+     }
+    },
+    {
+     "name": "Dagger",
+     "slot": "Secondary",
+     "damageType": "phys",
+     "trait": "Agility",
+     "range": "Melee",
+     "damage": "1d4",
+     "catalog": {
+      "category": "weapons",
+      "id": "dagger"
+     }
+    }
+   ],
+   "activeArmor": {
+    "name": "Chainmail",
+    "baseThresholds": [
+     7,
+     15
+    ],
+    "baseScore": 4,
+    "feature": "",
+    "catalog": {
+     "category": "armor",
+     "id": "chainmail"
+    }
+   },
+   "inventory": [
+    {
+     "name": "Potion",
+     "qty": 2,
+     "catalog": {
+      "category": "consumables",
+      "id": "potion"
+     }
+    },
+    {
+     "name": "Rope",
+     "qty": 0,
+     "catalog": {
+      "category": "items",
+      "id": "rope"
+     }
+    }
+   ],
+   "loadout": [
+    {
+     "level": 1,
+     "domain": "Arcana",
+     "type": "Ability",
+     "name": "Rune Ward",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "rune-ward"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "arcana",
+     "type": "Ability",
+     "name": "Unleash Chaos",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "unleash-chaos"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Inspirational Words",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "inspirational-words"
+     }
+    }
+   ],
+   "vault": [
+    {
+     "level": 1,
+     "domain": "ARCANA",
+     "type": "Ability",
+     "name": "Book of Ava",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "book-of-ava"
+     }
+    },
+    {
+     "level": 1,
+     "domain": "Grace",
+     "type": "Ability",
+     "name": "Deft Maneuvers",
+     "text": "",
+     "recall": 0,
+     "catalog": {
+      "category": "domain-cards",
+      "id": "deft-maneuvers"
+     }
+    }
+   ],
+   "permanentHp": 1,
+   "gold": 25
+  }
+ },
+ "stats": {
+  "hero": {
+   "proficiency": 2,
+   "spellcast": 3,
+   "evasion": 11,
+   "armorScore": 4,
+   "majorThreshold": 9,
+   "severeThreshold": 17,
+   "traits": {
+    "Agility": 2,
+    "Strength": 1,
+    "Finesse": 0,
+    "Instinct": 1,
+    "Presence": -1,
+    "Knowledge": 3
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "literal number",
+   "expr": "42",
+   "verified": "js",
+   "expect": {
+    "value": 42
+   }
+  },
+  {
+   "name": "literal string with escapes",
+   "expr": "\"a\\\"b\\u00e9\"",
+   "verified": "js",
+   "expect": {
+    "value": "a\"bé"
+   }
+  },
+  {
+   "name": "literal booleans",
+   "expr": "true != false",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "precedence",
+   "expr": "1 + 2 * 3",
+   "verified": "js",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "parentheses",
+   "expr": "(1 + 2) * 3",
+   "verified": "js",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "remainder and unary minus",
+   "expr": "7 % 4 - -1",
+   "verified": "js",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "remainder of a negative dividend",
+   "expr": "-7 % 3",
+   "verified": "js",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "fractional remainder",
+   "expr": "7.5 % -2",
+   "verified": "js",
+   "expect": {
+    "value": 1.5
+   }
+  },
+  {
+   "name": "remainder of fractions",
+   "expr": "1 % 0.5",
+   "verified": "js",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "real division",
+   "expr": "10 / 4",
+   "verified": "js",
+   "expect": {
+    "value": 2.5
+   }
+  },
+  {
+   "name": "repeating fraction",
+   "expr": "1 / 3",
+   "verified": "js",
+   "expect": {
+    "value": 0.3333333333333333
+   }
+  },
+  {
+   "name": "binary fraction rounding",
+   "expr": "0.1 + 0.2",
+   "verified": "js",
+   "expect": {
+    "value": 0.30000000000000004
+   }
+  },
+  {
+   "name": "exponent literal",
+   "expr": "1.5e3 - 2E-2",
+   "verified": "js",
+   "expect": {
+    "value": 1499.98
+   }
+  },
+  {
+   "name": "unary plus",
+   "expr": "+5",
+   "verified": "js",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "unary plus requires a number",
+   "expr": "+\"a\"",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 2)"
+    }
+   }
+  },
+  {
+   "name": "negated zero is zero",
+   "expr": "-0",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "product keeps negative zero",
+   "expr": "0 * -1",
+   "verified": "js",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "negating negative zero",
+   "expr": "-(0 * -1)",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "division by negative zero",
+   "expr": "1 / (0 * -1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 8)"
+    }
+   }
+  },
+  {
+   "name": "beyond int range",
+   "expr": "2147483647 + 1",
+   "verified": "js",
+   "expect": {
+    "value": 2147483648
+   }
+  },
+  {
+   "name": "beyond safe integers",
+   "expr": "9007199254740992 + 1",
+   "verified": "js",
+   "expect": {
+    "value": 9007199254740992
+   }
+  },
+  {
+   "name": "large integer product",
+   "expr": "123456789 * 1000000",
+   "verified": "js",
+   "expect": {
+    "value": 123456789000000
+   }
+  },
+  {
+   "name": "tiny result",
+   "expr": "1 / 3000000000",
+   "verified": "js",
+   "expect": {
+    "value": 3.333333333333333e-10
+   }
+  },
+  {
+   "name": "overflowing product",
+   "expr": "1e308 * 10",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 7)"
+    }
+   }
+  },
+  {
+   "name": "overflowing sum",
+   "expr": "1e308 + 1e308",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 7)"
+    }
+   }
+  },
+  {
+   "name": "overflowing difference",
+   "expr": "-1e308 - 1e308",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 8)"
+    }
+   }
+  },
+  {
+   "name": "division by zero",
+   "expr": "1 / 0",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "remainder by zero",
+   "expr": "5 % 0",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "division by computed zero",
+   "expr": "4 / (2 - 2)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 8)"
+    }
+   }
+  },
+  {
+   "name": "subtraction",
+   "expr": "10 - 3 - 2",
+   "verified": "js",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "multiplication of negatives",
+   "expr": "-3 * -4",
+   "verified": "js",
+   "expect": {
+    "value": 12
+   }
+  },
+  {
+   "name": "less than",
+   "expr": "1 < 2",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "less or equal",
+   "expr": "2 <= 2",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "greater than",
+   "expr": "3 > 4",
+   "verified": "js",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "greater or equal",
+   "expr": "3 >= 3.0",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "comparing strings is a type error",
+   "expr": "\"a\" < \"b\"",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "comparison right operand type",
+   "expr": "1 < \"b\"",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"b\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "numbers equal across notation",
+   "expr": "1 == 1.0",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "negative zero equals zero",
+   "expr": "0 * -1 == 0",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "strings differ",
+   "expr": "\"a\" != \"b\"",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "booleans compare",
+   "expr": "true == false",
+   "verified": "js",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "mixed equality fails without column",
+   "expr": "1 == \"1\"",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with string \"1\""
+    }
+   }
+  },
+  {
+   "name": "arrays are not comparable",
+   "expr": "xs == xs",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not array of 3"
+    }
+   }
+  },
+  {
+   "name": "optional is not comparable",
+   "expr": "first(xs) == 1",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not present optional number 1"
+    }
+   }
+  },
+  {
+   "name": "scalar against optional",
+   "expr": "1 == first(xs)",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with present optional number 1"
+    }
+   }
+  },
+  {
+   "name": "records are not comparable",
+   "expr": "params == params",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Equality requires scalar values or identity handles, not object"
+    }
+   }
+  },
+  {
+   "name": "equality chains left to right",
+   "expr": "1 == 1 == true",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and",
+   "expr": "true && false",
+   "verified": "js",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "or",
+   "expr": "false || true",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and short-circuits",
+   "expr": "false && 1",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "or short-circuits",
+   "expr": "true || nothing",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "and checks the right operand",
+   "expr": "true && 1",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 9)"
+    }
+   }
+  },
+  {
+   "name": "and checks the left operand",
+   "expr": "1 && true",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "not",
+   "expr": "!false",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "not requires a boolean",
+   "expr": "!1",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "comparison chain with logic",
+   "expr": "1 < 2 && 3 >= 3 || false",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "conditional",
+   "expr": "actor.level > 3 ? \"veteran\" : \"novice\"",
+   "verified": "spec",
+   "expect": {
+    "value": "veteran"
+   }
+  },
+  {
+   "name": "conditional precedence",
+   "expr": "true ? 1 : 2 && 1",
+   "verified": "ts",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "conditional evaluates the chosen branch",
+   "expr": "false ? 1 : 2 && 1",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 2 (column 13)"
+    }
+   }
+  },
+  {
+   "name": "conditional requires a boolean",
+   "expr": "1 ? 2 : 3",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "conditional skips the other branch",
+   "expr": "false ? nothing : 2",
+   "verified": "ts",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "nested conditional",
+   "expr": "false ? 1 : true ? 2 : 3",
+   "verified": "ts",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.id",
+   "expr": "actor.id",
+   "verified": "spec",
+   "expect": {
+    "value": "self"
+   }
+  },
+  {
+   "name": "reference actor.name",
+   "expr": "actor.name",
+   "verified": "spec",
+   "expect": {
+    "value": "Hero"
+   }
+  },
+  {
+   "name": "reference actor.level",
+   "expr": "actor.level",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tier",
+   "expr": "actor.tier",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.base.proficiency",
+   "expr": "actor.base.proficiency",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.base.spellcast",
+   "expr": "actor.base.spellcast",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.base.traits.Knowledge",
+   "expr": "actor.base.traits.Knowledge",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.base.traits.Presence",
+   "expr": "actor.base.traits.Presence",
+   "verified": "spec",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "reference actor.stats.proficiency",
+   "expr": "actor.stats.proficiency",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.stats.spellcast",
+   "expr": "actor.stats.spellcast",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.stats.evasion",
+   "expr": "actor.stats.evasion",
+   "verified": "spec",
+   "expect": {
+    "value": 11
+   }
+  },
+  {
+   "name": "reference actor.stats.armorScore",
+   "expr": "actor.stats.armorScore",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.stats.majorThreshold",
+   "expr": "actor.stats.majorThreshold",
+   "verified": "spec",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "reference actor.stats.severeThreshold",
+   "expr": "actor.stats.severeThreshold",
+   "verified": "spec",
+   "expect": {
+    "value": 17
+   }
+  },
+  {
+   "name": "reference actor.stats.traits.Agility",
+   "expr": "actor.stats.traits.Agility",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.marked",
+   "expr": "actor.tracks.hp.marked",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.max",
+   "expr": "actor.tracks.hp.max",
+   "verified": "spec",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.hp.available",
+   "expr": "actor.tracks.hp.available",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tracks.stress.available",
+   "expr": "actor.tracks.stress.available",
+   "verified": "spec",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "reference actor.tracks.armor.max",
+   "expr": "actor.tracks.armor.max",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope.current",
+   "expr": "actor.tracks.hope.current",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope.max",
+   "expr": "actor.tracks.hope.max",
+   "verified": "spec",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold.current",
+   "expr": "actor.tracks.gold.current",
+   "verified": "spec",
+   "expect": {
+    "value": 25
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold (no maximum)",
+   "expr": "actor.tracks.gold",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "current": 25
+    }
+   }
+  },
+  {
+   "name": "reference actor.tracks.gold.current (absent gold reads 0)",
+   "expr": "actor.tracks.gold.current",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.scars.marked (absent scars read 0)",
+   "expr": "actor.tracks.scars.marked",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.scars.max",
+   "expr": "actor.tracks.scars.max",
+   "verified": "spec",
+   "expect": {
+    "value": 6
+   }
+  },
+  {
+   "name": "reference actor.tracks.permanentHp.marked",
+   "expr": "actor.tracks.permanentHp.marked",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "reference actor.tracks.permanentHp.available",
+   "expr": "actor.tracks.permanentHp.available",
+   "verified": "spec",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "reference actor.tracks.hope",
+   "expr": "actor.tracks.hope",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "current": 3,
+     "max": 6
+    }
+   }
+  },
+  {
+   "name": "reference actor.base.traits",
+   "expr": "actor.base.traits",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "Agility": 2,
+     "Strength": 1,
+     "Finesse": 0,
+     "Instinct": 1,
+     "Presence": -1,
+     "Knowledge": 3
+    }
+   }
+  },
+  {
+   "name": "actor formula",
+   "expr": "actor.stats.traits.Knowledge + actor.tier * 2",
+   "verified": "spec",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "bare sheet tier and spellcast",
+   "expr": "actor.tier * 10 + actor.base.spellcast",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "level 8 tier",
+   "expr": "actor.tier",
+   "sheet": "replacement",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "unknown actor field",
+   "expr": "actor.nope",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"actor.nope\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "field of a number",
+   "expr": "actor.tracks.hp.available.x",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"actor.tracks.hp.available.x\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "unknown root with column",
+   "expr": "1 + nothing.here",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"nothing.here\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "array has no length field",
+   "expr": "xs.length",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"xs.length\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reference params.bonus",
+   "expr": "params.bonus",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference resources[\"war-chant\"]",
+   "expr": "resources[\"war-chant\"]",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "reference resources.charge",
+   "expr": "resources.charge",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "reference results.total",
+   "expr": "results.total",
+   "verified": "spec",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "reference locals.count",
+   "expr": "locals.count",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "reference gm.fear",
+   "expr": "gm.fear",
+   "verified": "spec",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "reference source.name",
+   "expr": "source.name",
+   "verified": "spec",
+   "expect": {
+    "value": "Rally"
+   }
+  },
+  {
+   "name": "reference source.category",
+   "expr": "source.category",
+   "verified": "spec",
+   "expect": {
+    "value": "classes"
+   }
+  },
+  {
+   "name": "reference state.flag",
+   "expr": "state.flag",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "reference modes.stance",
+   "expr": "modes.stance",
+   "verified": "spec",
+   "expect": {
+    "value": "guard"
+   }
+  },
+  {
+   "name": "reference character.class",
+   "expr": "character.class",
+   "verified": "spec",
+   "expect": {
+    "value": "Ranger"
+   }
+  },
+  {
+   "name": "reference character.subclass",
+   "expr": "character.subclass",
+   "verified": "spec",
+   "expect": {
+    "value": "Beastbound"
+   }
+  },
+  {
+   "name": "reference character.community",
+   "expr": "character.community",
+   "verified": "spec",
+   "expect": {
+    "value": "Wildborne"
+   }
+  },
+  {
+   "name": "reference character.ancestry",
+   "expr": "character.ancestry",
+   "verified": "spec",
+   "expect": {
+    "value": "Elf / Human"
+   }
+  },
+  {
+   "name": "character.ancestryFeature while every ancestry feature is kept",
+   "expr": "character.ancestryFeature",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "character.ancestryFeature of a character keeping one ancestry feature",
+   "expr": "character.ancestryFeature",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "High Stamina"
+    }
+   }
+  },
+  {
+   "name": "ancestries outside the sheet's ancestry choices",
+   "expr": "count(ancestries())",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The ancestry catalog is not available here (column 7)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"ancestries\" is outside the host evaluation subset (column 7)"
+    }
+   }
+  },
+  {
+   "name": "ancestryFeatures outside the sheet's ancestry choices",
+   "expr": "ancestryFeatures(\"Elf\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The ancestry catalog is not available here (column 1)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"ancestryFeatures\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "rollRecord outside the roll owner's after-roll runs",
+   "expr": "rollRecord(event.roll, \"tokens\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"event.roll\" (column 12)"
+    }
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Function \"rollRecord\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reference character.ancestries",
+   "expr": "character.ancestries",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     "Elf",
+     "Human"
+    ]
+   }
+  },
+  {
+   "name": "reference params",
+   "expr": "params",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "bonus": 2,
+     "label": "Rage"
+    }
+   }
+  },
+  {
+   "name": "single ancestry",
+   "expr": "character.ancestries",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     "Human"
+    ]
+   }
+  },
+  {
+   "name": "undeclared param",
+   "expr": "params.missing",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"params.missing\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reserved name",
+   "expr": "constructor",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Reserved reference name (column 1)"
+    }
+   }
+  },
+  {
+   "name": "reserved field",
+   "expr": "actor.constructor",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Reserved reference name (column 7)"
+    }
+   }
+  },
+  {
+   "name": "syntax error",
+   "expr": "1 +",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected a value or reference (column 4)"
+    }
+   }
+  },
+  {
+   "name": "unterminated call",
+   "expr": "min(1, 2",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected \")\" (column 9)"
+    }
+   }
+  },
+  {
+   "name": "unexpected character",
+   "expr": "1 # 2",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Unexpected character \"#\" (column 3)"
+    }
+   }
+  },
+  {
+   "name": "unknown function",
+   "expr": "eval(\"1\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "function",
+     "message": "Function \"eval\" is not allowed (column 1)"
+    }
+   }
+  },
+  {
+   "name": "unknown function skips its arguments",
+   "expr": "foo(1, nothing)",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "function",
+     "message": "Function \"foo\" is not allowed (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min",
+   "expr": "min(4, 2, 9)",
+   "verified": "js",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "max",
+   "expr": "max(4, 2, 9)",
+   "verified": "js",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "min of two",
+   "expr": "min(0.5, -0.5)",
+   "verified": "js",
+   "expect": {
+    "value": -0.5
+   }
+  },
+  {
+   "name": "max of sixteen",
+   "expr": "max(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16)",
+   "verified": "js",
+   "expect": {
+    "value": 16
+   }
+  },
+  {
+   "name": "max of seventeen",
+   "expr": "max(1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "max expects 2-16 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min arity",
+   "expr": "min(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "min expects 2-16 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "min type",
+   "expr": "min(1, \"a\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 8)"
+    }
+   }
+  },
+  {
+   "name": "max of negative zero and zero",
+   "expr": "max(0 * -1, 0)",
+   "verified": "js",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "min of zero and negative zero",
+   "expr": "min(0, 0 * -1)",
+   "verified": "js",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "floor",
+   "expr": "floor(2.7)",
+   "verified": "js",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "floor negative",
+   "expr": "floor(-2.5)",
+   "verified": "js",
+   "expect": {
+    "value": -3
+   }
+  },
+  {
+   "name": "floor keeps negative zero",
+   "expr": "floor(0 * -1)",
+   "verified": "js",
+   "expect": {
+    "value": {
+     "$number": "-0"
+    }
+   }
+  },
+  {
+   "name": "floor arity",
+   "expr": "floor()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "floor expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "ceil",
+   "expr": "ceil(2.1)",
+   "verified": "js",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "ceil negative",
+   "expr": "ceil(-2.5)",
+   "verified": "js",
+   "expect": {
+    "value": -2
+   }
+  },
+  {
+   "name": "ceil normalizes negative zero",
+   "expr": "ceil(-0.5)",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "ceil type",
+   "expr": "ceil(true)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got boolean true (column 6)"
+    }
+   }
+  },
+  {
+   "name": "abs",
+   "expr": "abs(-1)",
+   "verified": "js",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "abs of negative zero",
+   "expr": "abs(0 * -1)",
+   "verified": "js",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "abs arity",
+   "expr": "abs(1, 2)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "abs expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp above",
+   "expr": "clamp(12, 0, 10)",
+   "verified": "js",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "clamp below",
+   "expr": "clamp(-1, 0, 10)",
+   "verified": "js",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "clamp fractions",
+   "expr": "clamp(0.5, 0.25, 0.75)",
+   "verified": "js",
+   "expect": {
+    "value": 0.5
+   }
+  },
+  {
+   "name": "clamp invalid range",
+   "expr": "clamp(1, 5, 2)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 5 exceeds maximum 2 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp invalid fractional range",
+   "expr": "clamp(1, 0.5, 0.25)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 0.5 exceeds maximum 0.25 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp arity",
+   "expr": "clamp(1, 2)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "clamp expects 3 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp evaluates every argument before the range",
+   "expr": "clamp(1, 5, \"x\")",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"x\" (column 13)"
+    }
+   }
+  },
+  {
+   "name": "lower compares",
+   "expr": "lower(\"Very Close\") == \"very close\"",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "lower accents",
+   "expr": "lower(name)",
+   "verified": "js",
+   "expect": {
+    "value": "mêlée"
+   }
+  },
+  {
+   "name": "lower empty",
+   "expr": "lower(\"\")",
+   "verified": "js",
+   "expect": {
+    "value": ""
+   }
+  },
+  {
+   "name": "lower final sigma",
+   "expr": "lower(\"ΟΔΟΣ\")",
+   "verified": "js",
+   "expect": {
+    "value": "οδος"
+   }
+  },
+  {
+   "name": "lower dotted capital I",
+   "expr": "lower(\"İ\")",
+   "verified": "js",
+   "expect": {
+    "value": "i̇"
+   }
+  },
+  {
+   "name": "lower type",
+   "expr": "lower(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "describe long string",
+   "expr": "lower(\"0123456789012345678901234567890123456789extra\") + 1",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"0123456789012345678901234567890123456789…\" (column 1)"
+    }
+   }
+  },
+  {
+   "name": "count",
+   "expr": "count(xs)",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "count empty",
+   "expr": "count(empty)",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "count requires an array",
+   "expr": "count(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an array, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "count over the item cap",
+   "expr": "count(big)",
+   "roots": {
+    "big": {
+     "$repeat": [
+      1,
+      1001
+     ]
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "limit",
+     "message": "Collection has 1001 items; at most 1000 are allowed (column 7)"
+    }
+   }
+  },
+  {
+   "name": "count at the item cap",
+   "expr": "count(cap)",
+   "roots": {
+    "cap": {
+     "$repeat": [
+      1,
+      1000
+     ]
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": 1000
+   }
+  },
+  {
+   "name": "contains",
+   "expr": "contains(xs, 2)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "contains missing",
+   "expr": "contains(xs, 5)",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "contains strings",
+   "expr": "contains(strs, \"b\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "contains mismatched element",
+   "expr": "contains(xs, \"a\")",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Cannot compare number 1 with string \"a\""
+    }
+   }
+  },
+  {
+   "name": "contains empty",
+   "expr": "contains(empty, \"a\")",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "contains arity",
+   "expr": "contains(xs)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "contains expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "sum",
+   "expr": "sum(xs) + count(xs)",
+   "verified": "spec",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "sum empty",
+   "expr": "sum(empty)",
+   "verified": "js",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "sum element type",
+   "expr": "sum(mixed)",
+   "roots": {
+    "mixed": [
+     1,
+     "x"
+    ]
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 1 must be a number, got string \"x\" (column 5)"
+    }
+   }
+  },
+  {
+   "name": "sum overflow",
+   "expr": "sum(huge)",
+   "roots": {
+    "huge": [
+     1e+308,
+     1e+308
+    ]
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Calculation produced a nonfinite number (column 1)"
+    }
+   }
+  },
+  {
+   "name": "sum requires an array",
+   "expr": "sum(5)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an array, got number 5 (column 5)"
+    }
+   }
+  },
+  {
+   "name": "anyOf",
+   "expr": "anyOf(bs) && !allOf(bs)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "anyOf empty",
+   "expr": "anyOf(empty)",
+   "verified": "js",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "allOf empty",
+   "expr": "allOf(empty)",
+   "verified": "js",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "allOf trues",
+   "expr": "allOf(trues)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "anyOf checks every element",
+   "expr": "anyOf(odd)",
+   "roots": {
+    "odd": [
+     true,
+     1
+    ]
+   },
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 1 must be a boolean, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "allOf element type",
+   "expr": "allOf(xs)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a boolean, got number 1 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "minOf",
+   "expr": "minOf(xs, 99)",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "minOf empty",
+   "expr": "minOf(empty, 99)",
+   "verified": "spec",
+   "expect": {
+    "value": 99
+   }
+  },
+  {
+   "name": "maxOf",
+   "expr": "maxOf(xs, 0)",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "maxOf empty",
+   "expr": "maxOf(empty, -1)",
+   "verified": "spec",
+   "expect": {
+    "value": -1
+   }
+  },
+  {
+   "name": "maxOf fallback is always checked",
+   "expr": "maxOf(xs, \"a\")",
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"a\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "minOf element type",
+   "expr": "minOf(strs, 0)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a number, got string \"a\" (column 7)"
+    }
+   }
+  },
+  {
+   "name": "minOf arity",
+   "expr": "minOf(xs)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "minOf expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "highest keeps the largest numbers, largest first",
+   "expr": "highest(xs, 2)",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     3,
+     2
+    ]
+   }
+  },
+  {
+   "name": "highest of more than the array holds",
+   "expr": "highest(xs, 5)",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     3,
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "name": "highest of an empty array",
+   "expr": "highest(empty, 1)",
+   "verified": "spec",
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "name": "highest of none",
+   "expr": "highest(xs, 0)",
+   "verified": "spec",
+   "expect": {
+    "value": []
+   }
+  },
+  {
+   "name": "highest element type",
+   "expr": "highest(strs, 1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Element 0 must be a number, got string \"a\" (column 9)"
+    }
+   }
+  },
+  {
+   "name": "highest count must be a nonnegative integer",
+   "expr": "highest(xs, -1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Count must be a nonnegative integer, got -1 (column 13)"
+    }
+   }
+  },
+  {
+   "name": "first",
+   "expr": "first(xs)",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": 1
+    }
+   }
+  },
+  {
+   "name": "first empty",
+   "expr": "first(empty)",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "first of strings",
+   "expr": "first(strs)",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "a"
+    }
+   }
+  },
+  {
+   "name": "at",
+   "expr": "at(xs, 1)",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": 2
+    }
+   }
+  },
+  {
+   "name": "at past the end",
+   "expr": "at(xs, 3)",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "at huge index",
+   "expr": "at(xs, 1e300)",
+   "verified": "ts",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "at negative zero index",
+   "expr": "at(xs, 0 * -1)",
+   "verified": "ts",
+   "expect": {
+    "value": {
+     "$present": 1
+    }
+   }
+  },
+  {
+   "name": "at fractional index",
+   "expr": "at(xs, 0.5)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got 0.5 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "at negative index",
+   "expr": "at(xs, -1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got -1 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "at index type",
+   "expr": "at(xs, \"0\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got string \"0\" (column 8)"
+    }
+   }
+  },
+  {
+   "name": "present",
+   "expr": "present(first(xs))",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "present absent",
+   "expr": "present(at(xs, 3))",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "present requires an optional",
+   "expr": "present(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an optional value, got number 1 (column 9)"
+    }
+   }
+  },
+  {
+   "name": "coalesce present",
+   "expr": "coalesce(at(xs, 0), 9)",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "coalesce absent",
+   "expr": "coalesce(first(empty), 9)",
+   "verified": "spec",
+   "expect": {
+    "value": 9
+   }
+  },
+  {
+   "name": "coalesce skips the fallback",
+   "expr": "coalesce(first(xs), nothing)",
+   "verified": "ts",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "coalesce evaluates the fallback",
+   "expr": "coalesce(first(empty), nothing)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "Unknown or unavailable reference \"nothing\" (column 24)"
+    }
+   }
+  },
+  {
+   "name": "coalesce of a result optional",
+   "expr": "coalesce(results.picked, 0) + coalesce(results.none, 10)",
+   "verified": "spec",
+   "expect": {
+    "value": 14
+   }
+  },
+  {
+   "name": "coalesce requires an optional",
+   "expr": "coalesce(1, 2)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected an optional value, got number 1 (column 10)"
+    }
+   }
+  },
+  {
+   "name": "optional arithmetic is a type error",
+   "expr": "first(xs) + 1",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a finite number, got present optional number 1 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasFeature class feature",
+   "expr": "hasFeature(\"Rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature heritage",
+   "expr": "hasFeature(\"Quick Reactions\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature companion training",
+   "expr": "hasFeature(\"Intelligent\")",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature untrained companion option",
+   "expr": "hasFeature(\"Vicious\")",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature effect feature",
+   "expr": "hasFeature(\"Borrowed Grace\")",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasFeature effect feature of a disabled actor",
+   "expr": "hasFeature(\"Borrowed Grace\")",
+   "disabledActors": [
+    "ally-2"
+   ],
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature is case-sensitive",
+   "expr": "hasFeature(\"rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasFeature arity",
+   "expr": "hasFeature(\"a\", \"b\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasFeature expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasFeature type",
+   "expr": "hasFeature(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 12)"
+    }
+   }
+  },
+  {
+   "name": "hasEffect by key",
+   "expr": "hasEffect(\"vulnerable\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect key wins over name",
+   "expr": "hasEffect(\"Vulnerable Mark\")",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffect by name without key",
+   "expr": "hasEffect(\"Shield\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect empty key uses name",
+   "expr": "hasEffect(\"Gifted\")",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect counts a DM-managed effect by default",
+   "expr": "hasEffect(\"Dm Boon\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected true counts a DM-managed effect",
+   "expr": "hasEffect(\"Dm Boon\", true)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected false ignores a DM-managed effect",
+   "expr": "hasEffect(\"Dm Boon\", false)",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffect with includeProtected false still finds a player effect",
+   "expr": "hasEffect(\"Shield\", false)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffect missing",
+   "expr": "hasEffect(\"Hidden\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasCard in vault",
+   "expr": "hasCard(\"book-of-ava\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasCard in loadout",
+   "expr": "hasCard(\"rune-ward\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasCard missing",
+   "expr": "hasCard(\"nope\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "inLoadout",
+   "expr": "inLoadout(\"rune-ward\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "inLoadout excludes vault",
+   "expr": "inLoadout(\"book-of-ava\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped any weapon",
+   "expr": "equipped(\"weapons\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped weapon by id",
+   "expr": "equipped(\"weapons\", \"longsword\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped other weapon",
+   "expr": "equipped(\"weapons\", \"axe\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped armor",
+   "expr": "equipped(\"armor\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped armor by id",
+   "expr": "equipped(\"armor\", \"leather\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped item with quantity",
+   "expr": "equipped(\"items\", \"potion\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped item without quantity",
+   "expr": "equipped(\"items\", \"rope\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped any item",
+   "expr": "equipped(\"items\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped no armor",
+   "expr": "equipped(\"armor\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped no items",
+   "expr": "equipped(\"items\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "equipped ignores replacement weapons",
+   "expr": "equipped(\"weapons\", \"longsword\")",
+   "sheet": "replacement",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "equipped unknown kind",
+   "expr": "equipped(\"shoes\", \"x\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "equipped requires \"weapons\", \"armor\" or \"items\", not \"shoes\" (column 10)"
+    }
+   }
+  },
+  {
+   "name": "equipped arity",
+   "expr": "equipped()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "equipped expects 1-2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "equipped id type",
+   "expr": "equipped(\"weapons\", 1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 21)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie primary",
+   "expr": "weaponDie(\"primary\")",
+   "verified": "spec",
+   "expect": {
+    "value": 8
+   }
+  },
+  {
+   "name": "weaponDie secondary",
+   "expr": "weaponDie(\"secondary\")",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "weaponDie replacement weapon",
+   "expr": "weaponDie(\"primary\")",
+   "sheet": "replacement",
+   "verified": "spec",
+   "expect": {
+    "value": 12
+   }
+  },
+  {
+   "name": "weaponDie replacement hides secondary",
+   "expr": "weaponDie(\"secondary\")",
+   "sheet": "replacement",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie damage without a die",
+   "expr": "weaponDie(\"primary\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie empty slot",
+   "expr": "weaponDie(\"secondary\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "weaponDie unknown slot",
+   "expr": "weaponDie(\"tertiary\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponDie requires \"primary\" or \"secondary\", not \"tertiary\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie slot is case-sensitive",
+   "expr": "weaponDie(\"Primary\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponDie requires \"primary\" or \"secondary\", not \"Primary\" (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie type",
+   "expr": "weaponDie(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 11)"
+    }
+   }
+  },
+  {
+   "name": "weaponDie arity",
+   "expr": "weaponDie()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "weaponDie expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "loadoutCount",
+   "expr": "loadoutCount(\"ARCANA\")",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "cardCount",
+   "expr": "cardCount(\"arcana\")",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "cardCount missing domain",
+   "expr": "cardCount(\"Blade\")",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "domain counts combine",
+   "expr": "loadoutCount(\"Grace\") + cardCount(\"grace\") * 10",
+   "verified": "spec",
+   "expect": {
+    "value": 21
+   }
+  },
+  {
+   "name": "loadoutCount type",
+   "expr": "loadoutCount(true)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got boolean true (column 14)"
+    }
+   }
+  },
+  {
+   "name": "value number",
+   "value": 3,
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "value string is data",
+   "value": "actor.level",
+   "verified": "spec",
+   "expect": {
+    "value": "actor.level"
+   }
+  },
+  {
+   "name": "value boolean",
+   "value": false,
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "value record with expressions",
+   "value": {
+    "a": 1,
+    "b": {
+     "expr": "actor.level"
+    },
+    "c": [
+     "x",
+     {
+      "expr": "1 + 1"
+     }
+    ]
+   },
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "a": 1,
+     "b": 4,
+     "c": [
+      "x",
+      2
+     ]
+    }
+   }
+  },
+  {
+   "name": "value array",
+   "value": [
+    1,
+    {
+     "expr": "params.bonus * 2"
+    }
+   ],
+   "verified": "spec",
+   "expect": {
+    "value": [
+     1,
+     4
+    ]
+   }
+  },
+  {
+   "name": "value expression error",
+   "value": [
+    1,
+    {
+     "expr": "1 / 0"
+    }
+   ],
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "value expression with extra keys",
+   "value": {
+    "expr": "actor.level",
+    "extra": 1
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "An expression must be exactly {\"expr\": \"<text>\"}"
+    }
+   }
+  },
+  {
+   "name": "value expression must be text",
+   "value": {
+    "expr": 5
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "An expression must be exactly {\"expr\": \"<text>\"}"
+    }
+   }
+  },
+  {
+   "name": "value null",
+   "value": null,
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "Malformed value null"
+    }
+   }
+  },
+  {
+   "name": "value nested null",
+   "value": {
+    "a": null
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "Malformed value null"
+    }
+   }
+  },
+  {
+   "name": "value over the item cap",
+   "value": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "limit",
+     "message": "Collection has 1001 items; at most 1000 are allowed"
+    }
+   }
+  },
+  {
+   "name": "value expression syntax error",
+   "value": {
+    "expr": "1 +"
+   },
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected a value or reference (column 4)"
+    }
+   }
+  },
+  {
+   "name": "track handle",
+   "expr": "track(\"hope\") != track(\"stress\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "resource handle",
+   "expr": "resource(\"charge\") == resource(\"charge\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "entity stat",
+   "expr": "entityStat(imp, \"hp\") + 1",
+   "roots": {
+    "imp": {
+     "$entity": "imp-1"
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "option tag outside a sheet roll owner",
+   "expr": "optionTag(\"boost\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "This source has no roll option tag here (column 11)"
+    }
+   }
+  },
+  {
+   "name": "bare actor handle",
+   "expr": "actor == actor",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   },
+   "host": {
+    "error": {
+     "code": "unsupported",
+     "message": "Reference \"actor\" is outside the host evaluation subset (column 1)"
+    }
+   }
+  },
+  {
+   "name": "event data",
+   "expr": "event.roll.kind == \"attack\"",
+   "roots": {
+    "event": {
+     "roll": {
+      "kind": "attack"
+     }
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "excluded construct in an unevaluated branch",
+   "expr": "false && count(entities.imp) > 0",
+   "roots": {
+    "entities": {
+     "imp": []
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "target candidate",
+   "expr": "candidate.id == \"x\"",
+   "roots": {
+    "candidate": {
+     "id": "x"
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "M3b: a subtracted penalty die of an edited roll",
+   "expr": "die.pool == \"subtracted\" && die.face < 0",
+   "roots": {
+    "die": {
+     "pool": "subtracted",
+     "face": -4
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "dice-edit die",
+   "expr": "die.face + 1",
+   "roots": {
+    "die": {
+     "face": 3
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "excluded function in an unevaluated branch",
+   "expr": "true ? 1 : count(track(\"hp\"))",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "value with an excluded expression",
+   "value": {
+    "a": {
+     "expr": "track(\"hope\") == track(\"hope\")"
+    }
+   },
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "a": true
+    }
+   }
+  },
+  {
+   "name": "number text 1e20",
+   "expr": "!1e20",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 100000000000000000000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 1e21",
+   "expr": "!1e21",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1e+21 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text negative 1e20",
+   "expr": "!-1e20",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number -100000000000000000000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 21 digits",
+   "expr": "!123456789012345678901",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 123456789012345680000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 2^63",
+   "expr": "!9223372036854775808",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 9223372036854776000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 2^64",
+   "expr": "!18446744073709551616",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 18446744073709552000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 1.5e300",
+   "expr": "!1.5e300",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1.5e+300 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text largest double",
+   "expr": "!1.7976931348623157e308",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1.7976931348623157e+308 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 1e-7",
+   "expr": "!1e-7",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 1e-7 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 0.000001",
+   "expr": "!0.000001",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 0.000001 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 0.0000012345",
+   "expr": "!0.0000012345",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 0.0000012345 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 1.5e-10",
+   "expr": "!-1.5e-10",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number -1.5e-10 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text smallest subnormal",
+   "expr": "!5e-324",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 5e-324 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text subnormal",
+   "expr": "!4.94e-322",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 4.94e-322 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text binary fraction",
+   "expr": "!(0.1 + 0.2)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 0.30000000000000004 (column 7)"
+    }
+   }
+  },
+  {
+   "name": "number text two thirds",
+   "expr": "!(2 / 3)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 0.6666666666666666 (column 5)"
+    }
+   }
+  },
+  {
+   "name": "number text beyond safe integers",
+   "expr": "!9007199254740993",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 9007199254740992 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "number text 1e21 minus one ulp",
+   "expr": "!999999999999999900000",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a boolean, got number 999999999999999900000 (column 2)"
+    }
+   }
+  },
+  {
+   "name": "clamp range text at 1e20",
+   "expr": "clamp(0, 1e20, 0)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 100000000000000000000 exceeds maximum 0 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "clamp range text in exponent form",
+   "expr": "clamp(0, 1e21, 1e-7)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "clamp range is invalid: minimum 1e+21 exceeds maximum 1e-7 (column 1)"
+    }
+   }
+  },
+  {
+   "name": "at index text at -1e20",
+   "expr": "at(xs, -1e20)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got -100000000000000000000 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "at index text for a tiny fraction",
+   "expr": "at(xs, 1e-7)",
+   "verified": "js",
+   "expect": {
+    "error": {
+     "code": "range",
+     "message": "Index must be a nonnegative integer, got 1e-7 (column 8)"
+    }
+   }
+  },
+  {
+   "name": "value subset check precedes evaluation",
+   "value": {
+    "a": {
+     "expr": "1 / 0"
+    },
+    "b": {
+     "expr": "event.x"
+    }
+   },
+   "roots": {
+    "event": {
+     "x": 1
+    }
+   },
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "value subset check skips unparsable expressions",
+   "value": [
+    {
+     "expr": "1 +"
+    },
+    {
+     "expr": "track(\"hp\") == track(\"hp\")"
+    }
+   ],
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "Expected a value or reference (column 4)"
+    }
+   }
+  },
+  {
+   "name": "value subset check looks inside malformed expressions",
+   "value": {
+    "expr": {
+     "expr": "die.face"
+    }
+   },
+   "roots": {
+    "die": {
+     "face": 1
+    }
+   },
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "expression",
+     "message": "An expression must be exactly {\"expr\": \"<text>\"}"
+    }
+   }
+  },
+  {
+   "name": "value in-subset fields evaluate in order",
+   "value": {
+    "a": {
+     "expr": "1 / 0"
+    },
+    "b": {
+     "expr": "nothing"
+    }
+   },
+   "verified": "ts",
+   "expect": {
+    "error": {
+     "code": "number",
+     "message": "Division by zero (column 5)"
+    }
+   }
+  },
+  {
+   "name": "malformed sheet: spellcast trait without a name",
+   "expr": "actor.base.spellcast",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "malformed sheet: a spellcast trait with an empty name still has Spellcast",
+   "expr": "actor.hasSpellcast",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "malformed sheet: trait without mod",
+   "expr": "actor.base.traits.Presence",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "malformed sheet: missing trait row",
+   "expr": "actor.base.traits.Knowledge",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "malformed sheet: effect with a numeric name",
+   "expr": "hasEffect(\"7\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "malformed sheet: weapon without damage",
+   "expr": "weaponDie(\"primary\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "malformed sheet: die without count",
+   "expr": "weaponDie(\"secondary\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "malformed sheet: item without qty",
+   "expr": "equipped(\"items\", \"flask\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "malformed sheet: numeric catalog id",
+   "expr": "equipped(\"items\", \"5\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "malformed sheet: any item",
+   "expr": "equipped(\"items\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "malformed sheet: empty armor row",
+   "expr": "equipped(\"armor\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "malformed sheet: empty armor row by id",
+   "expr": "equipped(\"armor\", \"x\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "malformed sheet: companion option without id",
+   "expr": "hasFeature(\"Nameless Trick\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "malformed sheet: card without catalog",
+   "expr": "hasCard(\"x\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "malformed sheet: null replacement weapon",
+   "expr": "weaponDie(\"primary\") + weaponDie(\"secondary\")",
+   "sheet": "odd",
+   "verified": "ts",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with a Spellcast trait worth 2",
+   "expr": "actor.hasSpellcast",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with no Spellcast trait",
+   "expr": "actor.hasSpellcast",
+   "sheet": "nocast",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "actor.hasSpellcast with a Spellcast trait worth 0",
+   "expr": "actor.hasSpellcast",
+   "sheet": "cast0",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast beside a zero spellcast value",
+   "expr": "actor.hasSpellcast && actor.base.spellcast == 0",
+   "sheet": "cast0",
+   "verified": "ts",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "actor.hasSpellcast on a sheet without traits",
+   "expr": "actor.hasSpellcast",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature class feature",
+   "expr": "hasSheetFeature(\"Rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores heritage",
+   "expr": "hasSheetFeature(\"Quick Reactions\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature ignores effect-granted features",
+   "expr": "hasSheetFeature(\"Borrowed Grace\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature is case-sensitive",
+   "expr": "hasSheetFeature(\"rally\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasSheetFeature arity",
+   "expr": "hasSheetFeature(\"a\", \"b\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasSheetFeature expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasSheetFeature type",
+   "expr": "hasSheetFeature(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 17)"
+    }
+   }
+  },
+  {
+   "name": "hasPool ignores a v1 resource definition (task M2)",
+   "expr": "hasPool(\"charge\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasPool of an active v2 shared pool",
+   "expr": "hasPool(\"surge\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasPool of an inactive v2 source (vault card)",
+   "expr": "hasPool(\"stored\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasPool of an undefined pool",
+   "expr": "hasPool(\"nope\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasPool of a core track",
+   "expr": "hasPool(\"hope\")",
+   "sheet": "pools",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag stored tag",
+   "expr": "hasEffectTag(\"aura\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffectTag stored pair tag",
+   "expr": "hasEffectTag(\"aura:request\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "hasEffectTag ignores a v1 channel effect (task M2)",
+   "expr": "hasEffectTag(\"channel\") && hasEffectTag(\"channel:Water\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag v1 effect outside the channel group",
+   "expr": "hasEffectTag(\"channel:Fire\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag is case-sensitive",
+   "expr": "hasEffectTag(\"Aura\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag untagged effects",
+   "expr": "hasEffectTag(\"channel\")",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "hasEffectTag type",
+   "expr": "hasEffectTag(1)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "type",
+     "message": "Expected a string, got number 1 (column 14)"
+    }
+   }
+  },
+  {
+   "name": "hasEffectTag arity",
+   "expr": "hasEffectTag()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "hasEffectTag expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "weaponName primary",
+   "expr": "weaponName(\"primary\")",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "Longsword"
+    }
+   }
+  },
+  {
+   "name": "weaponRange secondary",
+   "expr": "weaponRange(\"secondary\")",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": "Melee"
+    }
+   }
+  },
+  {
+   "name": "weaponRange keeps the saved text",
+   "expr": "coalesce(weaponRange(\"primary\"), \"\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": "Very Close"
+   }
+  },
+  {
+   "name": "weaponName empty slot",
+   "expr": "weaponName(\"secondary\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "weaponName replacement weapon",
+   "expr": "present(weaponName(\"secondary\"))",
+   "sheet": "replacement",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "weaponName unknown slot",
+   "expr": "weaponName(\"tertiary\")",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "weaponName requires \"primary\" or \"secondary\", not \"tertiary\" (column 12)"
+    }
+   }
+  },
+  {
+   "name": "weaponRange arity",
+   "expr": "weaponRange()",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "weaponRange expects 1 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "hasEffectTag v2 channel effect without tags derives none",
+   "expr": "hasEffectTag(\"channel:Earth\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "companionAvailable v2 companion",
+   "expr": "companionAvailable()",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "companionAvailable without a companion",
+   "expr": "companionAvailable()",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "companionAvailable v2 companion with every Stress slot marked",
+   "expr": "companionAvailable()",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "companionTraining picks",
+   "expr": "companionTraining(\"intelligent\") * 10 + companionTraining(\"vicious\")",
+   "verified": "spec",
+   "expect": {
+    "value": 10
+   }
+  },
+  {
+   "name": "companionTraining v2 picks",
+   "expr": "companionTraining(\"plated\")",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": 2
+   }
+  },
+  {
+   "name": "companionTraining without a companion",
+   "expr": "companionTraining(\"intelligent\")",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.effectKeys (task K7: a v1 effect's name, an empty key reads as the name)",
+   "expr": "actor.effectKeys",
+   "verified": "spec",
+   "expect": {
+    "value": [
+     "vulnerable",
+     "Shield",
+     "Gifted",
+     "Dm Boon"
+    ]
+   }
+  },
+  {
+   "name": "contains(actor.effectKeys, key) (task K7)",
+   "expr": "contains(actor.effectKeys, \"Shield\") && !contains(actor.effectKeys, \"Vulnerable Mark\")",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress",
+   "expr": "actor.tracks.companionStress",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "marked": 0,
+     "max": 3,
+     "available": 3
+    }
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress (v2 companion)",
+   "expr": "actor.tracks.companionStress.available",
+   "sheet": "familiar",
+   "verified": "spec",
+   "expect": {
+    "value": 0
+   }
+  },
+  {
+   "name": "reference actor.tracks.companionStress without a companion",
+   "expr": "actor.tracks.companionStress.marked",
+   "sheet": "bare",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "reference",
+     "message": "The companionStress track of actor \"self\" is not available"
+    }
+   }
+  },
+  {
+   "name": "effectState of a v1 effect's counter (task K9)",
+   "expr": "effectState(\"Lunar Phases\", \"counter\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$present": 4
+    }
+   }
+  },
+  {
+   "name": "effectState of a v1 effect reads only its counter",
+   "expr": "present(effectState(\"Lunar Phases\", \"die\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState of the first v2 effect of the key: its declared initial value",
+   "expr": "coalesce(effectState(\"Moon\", \"counter\"), 0) % 6 + 1",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": 4
+   }
+  },
+  {
+   "name": "effectState of a state that is not a number",
+   "expr": "present(effectState(\"Moon\", \"label\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState without such an effect",
+   "expr": "present(effectState(\"Sun\", \"counter\"))",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": false
+   }
+  },
+  {
+   "name": "effectState of a missing effect is absent",
+   "expr": "effectState(\"Sun\", \"counter\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "effectState of a state the held effect does not declare is absent",
+   "expr": "effectState(\"Moon\", \"phase\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "value": {
+     "$absent": true
+    }
+   }
+  },
+  {
+   "name": "effectState arity",
+   "expr": "effectState(\"Moon\")",
+   "sheet": "druid",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "arity",
+     "message": "effectState expects 2 arguments (column 1)"
+    }
+   }
+  },
+  {
+   "name": "effectParam reads a held effect's saved number",
+   "expr": "effectParam(\"vulnerable\", \"stored\", 0)",
+   "verified": "spec",
+   "expect": {
+    "value": 5
+   }
+  },
+  {
+   "name": "effectParam reads a saved string and boolean",
+   "expr": "effectParam(\"vulnerable\", \"label\", \"none\") == \"x\" && effectParam(\"vulnerable\", \"flag\", false)",
+   "verified": "spec",
+   "expect": {
+    "value": true
+   }
+  },
+  {
+   "name": "effectParam of another type gives the default",
+   "expr": "effectParam(\"vulnerable\", \"stored\", \"none\")",
+   "verified": "spec",
+   "expect": {
+    "value": "none"
+   }
+  },
+  {
+   "name": "effectParam of a non-scalar binding gives the default",
+   "expr": "effectParam(\"vulnerable\", \"list\", 3)",
+   "verified": "spec",
+   "expect": {
+    "value": 3
+   }
+  },
+  {
+   "name": "effectParam without the effect gives the default",
+   "expr": "effectParam(\"missing\", \"stored\", 7)",
+   "verified": "spec",
+   "expect": {
+    "value": 7
+   }
+  },
+  {
+   "name": "effectParam of an effect without bindings gives the default",
+   "expr": "effectParam(\"Shield\", \"stored\", 1)",
+   "verified": "spec",
+   "expect": {
+    "value": 1
+   }
+  },
+  {
+   "name": "effectParam requires a scalar default",
+   "expr": "effectParam(\"vulnerable\", \"stored\", xs)",
+   "verified": "spec",
+   "expect": {
+    "error": {
+     "code": "value",
+     "message": "effectParam requires a number, string or boolean default (column 37)"
+    }
+   }
+  }
+ ]
+}

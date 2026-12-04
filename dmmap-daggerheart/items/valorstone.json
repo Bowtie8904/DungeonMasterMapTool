@@ -1,0 +1,67 @@
+{
+ "id": "valorstone",
+ "image": "/item-icons/lorc/gems.svg",
+ "name": "Valorstone",
+ "rarity": "Common",
+ "text": "You can attach this stone to armor that doesn’t already have a feature. The armor gains the following feature. Resilient: Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "attachment",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "attach",
+      "to": "armor",
+      "requires": {
+       "noFeature": true
+      },
+      "feature": {
+       "name": "Resilient",
+       "text": "Before you mark your last Armor Slot, roll a d6. On a result of 6, reduce the severity by one threshold without marking an Armor Slot."
+      },
+      "automation": {
+       "rules": [
+        {
+         "id": "mitigation-resilient",
+         "trigger": {
+          "type": "event",
+          "event": "damage.before",
+          "activation": "automatic"
+         },
+         "label": "Resilient",
+         "steps": [
+          {
+           "type": "damageGate",
+           "gate": "lastArmor"
+          },
+          {
+           "type": "damageDice",
+           "dice": {
+            "count": 1,
+            "sides": 6
+           },
+           "success": 6
+          },
+          {
+           "type": "adjustDamage",
+           "operation": "saveArmor",
+           "amount": 1
+          }
+         ],
+         "description": "Roll before you mark your last Armor Slot.",
+         "texts": {
+          "name": "Valorstone",
+          "option": "Resilient: on a 6 on a d6, reduce severity by one threshold"
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

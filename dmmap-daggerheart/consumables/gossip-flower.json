@@ -1,0 +1,44 @@
+{
+ "id": "gossip-flower",
+ "image": "/item-icons/lorc/flowers.svg",
+ "name": "Gossip Flower",
+ "rarity": "Uncommon",
+ "text": "You can plant this seed in soil. It instantly grows into a small flower that records everything it hears for up to one week. When plucked, the flower recites what it recorded in real time, then withers.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Plant",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "The flower records everything it hears for up to one week; pluck it to hear the recording.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Plant",
+     "chatButton": "Plant",
+     "roll": "Plant",
+     "reportTitle": "{source} - Plant"
+    }
+   }
+  ]
+ }
+}

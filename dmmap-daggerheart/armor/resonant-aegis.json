@@ -1,0 +1,43 @@
+{
+ "id": "resonant-aegis",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Resonant Aegis",
+ "tier": 4,
+ "armor": {
+  "score": 7,
+  "major": 15,
+  "severe": 40
+ },
+ "feature": {
+  "name": "Echoing Plate",
+  "text": "When you mark an Armor Slot, choose another creature in Melee range. They mark a Stress."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-echoing",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Echoing Plate",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "report",
+      "text": "Echoing Plate: choose another creature within Melee range; it marks a Stress."
+     }
+    ],
+    "description": "When you mark an Armor Slot.",
+    "texts": {
+     "name": "Echoing Plate",
+     "option": "Another creature in Melee range marks a Stress"
+    }
+   }
+  ]
+ }
+}

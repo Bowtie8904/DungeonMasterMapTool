@@ -1,0 +1,177 @@
+{
+ "id": "unleash-chaos",
+ "name": "Unleash Chaos",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "At the beginning of a session, place a number of tokens equal to your Spellcast trait on this card.\n\nMake a **Spellcast Roll** against a target within Far range and spend any number of tokens to channel raw energy from within yourself to unleash against them. On a success, roll a number of** d10s** equal to the tokens you spent and deal that much magic damage to the target. **Mark a Stress** to replenish this card with tokens (up to your Spellcast trait).\n\nAt the end of each session, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "chaos",
+      "label": "Unleash Chaos tokens",
+      "initial": {
+       "expr": "min(0, max(0, actor.base.spellcast))"
+      },
+      "pool": "chaos",
+      "max": {
+       "expr": "max(0, actor.base.spellcast)"
+      },
+      "reset": {
+       "per": "session",
+       "to": {
+        "expr": "max(0, actor.base.spellcast)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Spellcast Roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(resources[\"chaos\"]) >= 1"
+      },
+      "unavailable": "Not enough Unleash Chaos tokens"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Chaos tokens to spend",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"chaos\"]"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Unleash Chaos tokens"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "chaos"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll",
+      "record": {
+       "tokens": {
+        "expr": "results.amount"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Spellcast Roll",
+     "chatButton": "Spellcast Roll",
+     "roll": "Spellcast Roll",
+     "reportTitle": "{source} - Spellcast Roll"
+    }
+   },
+   {
+    "id": "action-replenish",
+    "label": "Replenish chaos",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "chaos"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "chaos"
+      },
+      "amount": {
+       "expr": "max(0, actor.base.spellcast)"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Replenish chaos",
+     "chatButton": "Replenish chaos",
+     "roll": "Replenish chaos",
+     "reportTitle": "{source} - Replenish chaos"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Unleash Chaos damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Unleash Chaos",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "rollRecord(event.roll, \"tokens\") >= 1"
+      },
+      "unavailable": "This cast has no spent Chaos tokens."
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Unleash Chaos damage",
+      "count": {
+       "expr": "rollRecord(event.roll, \"tokens\")"
+      },
+      "sides": 10,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Unleash Chaos damage",
+     "roll": "Unleash Chaos damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

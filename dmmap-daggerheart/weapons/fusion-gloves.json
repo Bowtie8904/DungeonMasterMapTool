@@ -1,0 +1,46 @@
+{
+ "id": "fusion-gloves",
+ "image": "/item-icons/delapouite/gloves.svg",
+ "name": "Fusion Gloves",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Knowledge",
+  "range": "Very Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 9,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Bonded",
+  "text": "Gain a bonus to your damage rolls equal to your level."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "automatic",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "actor.level"
+      }
+     }
+    ],
+    "texts": {
+     "applied": "Fusion Gloves - Bonded"
+    }
+   }
+  ]
+ }
+}

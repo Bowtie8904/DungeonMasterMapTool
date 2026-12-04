@@ -1,0 +1,44 @@
+{
+ "id": "advanced-whipsword",
+ "image": "/item-icons/lorc/whiplash.svg",
+ "name": "Advanced Whipsword",
+ "tier": 3,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Finesse",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Versatile",
+  "text": "This weapon can also be used with these statistics—Finesse, Melee, d10+6."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "alternate-profile-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponProfile",
+      "label": "Versatile",
+      "trait": "Finesse",
+      "range": "Melee",
+      "damage": {
+       "count": 1,
+       "sides": 10,
+       "bonus": 6
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

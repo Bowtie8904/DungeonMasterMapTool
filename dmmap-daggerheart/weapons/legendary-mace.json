@@ -1,0 +1,17 @@
+{
+ "id": "legendary-mace",
+ "image": "/item-icons/delapouite/flanged-mace.svg",
+ "name": "Legendary Mace",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Strength",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 10,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

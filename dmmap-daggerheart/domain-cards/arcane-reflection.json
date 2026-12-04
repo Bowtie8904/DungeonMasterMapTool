@@ -1,0 +1,74 @@
+{
+ "id": "arcane-reflection",
+ "name": "Arcane Reflection",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reflect",
+    "label": "Arcane Reflection: roll Hope dice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Hope",
+      "submit": "Spend Hope and roll"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Arcane Reflection: roll Hope dice",
+      "count": {
+       "expr": "results.amount"
+      },
+      "sides": 6,
+      "spent": "Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "If any die shows 6, the GM reflects the incoming magic attack to its caster instead.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Roll Hope dice",
+     "chatButton": "Arcane Reflection: roll Hope dice",
+     "roll": "Arcane Reflection: roll Hope dice"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 8,
+ "recall": 1,
+ "text": "When you would take magic damage, you can **spend any number of Hope** to roll that many **d6s**. If any roll a 6, the attack is reflected back to the caster, dealing the damage to them instead."
+}

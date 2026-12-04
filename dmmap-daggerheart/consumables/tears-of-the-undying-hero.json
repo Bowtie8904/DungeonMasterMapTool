@@ -1,0 +1,41 @@
+{
+ "id": "tears-of-the-undying-hero",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Tears of the Undying Hero",
+ "rarity": "Legendary",
+ "text": "When you drink this potion, death can’t touch you until your next long rest. When you would mark your last Hit Point, instead of making a death move, you make one final action roll before falling into a dreamless slumber until an ally chooses the Tend to Wounds downtime move to clear your Hit Points.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Tears of the Undying Hero",
+       "name": "Tears of the Undying Hero",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Death can’t touch you until your next long rest. When you would mark your last Hit Point, instead of making a death move, make one final action roll, then fall into a dreamless slumber until an ally uses Tend to Wounds to clear your Hit Points."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

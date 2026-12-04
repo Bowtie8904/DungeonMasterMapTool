@@ -1,0 +1,45 @@
+{
+ "id": "terrify",
+ "name": "Terrify",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-stress",
+    "label": "Successful Terrify: roll target Stress",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Terrify",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Successful Terrify: roll target Stress",
+      "count": 1,
+      "sides": 4,
+      "consequence": "The GM marks this Stress, resolves fleeing, and applies Vulnerable on a Fear success.",
+      "action": "stress"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Terrify: roll target Stress",
+     "roll": "Successful Terrify: roll target Stress"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Dread",
+ "level": 3,
+ "recall": 1,
+ "text": "Make a **Spellcast Roll** against a target within Close range. On a success, the target marks **1d4** Stress, and you can make the target flee one range away from you (such as Very Close to Close or Close to Far). On a success with Fear, the target also becomes temporarily *Vulnerable*."
+}

@@ -1,0 +1,33 @@
+{
+ "id": "mask-of-the-dead-court",
+ "image": "/item-icons/delapouite/ceremonial-mask.svg",
+ "name": "Mask of the dead court",
+ "rarity": "Rare",
+ "text": "While wearing the mask, you look like a healthy, young member of your species, hiding any Transformation, curse or affliction you might have from mundane or magical detection. Whenever something would detect or reveal your true nature, you can make a Presence Reaction roll to prevent it. If you succeed and the GM spent Fear to attempt it, they gain it back.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-resist",
+    "label": "Hide your true nature (Presence Reaction)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "resist",
+      "trait": "Presence",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Hide your true nature (Presence Reaction)",
+     "chatButton": "Hide your true nature (Presence Reaction)",
+     "roll": "Hide your true nature (Presence Reaction)",
+     "reportTitle": "{source} - Hide your true nature (Presence Reaction)"
+    }
+   }
+  ]
+ }
+}

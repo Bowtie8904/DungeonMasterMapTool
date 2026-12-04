@@ -1,0 +1,44 @@
+{
+ "id": "quintessential-severant",
+ "image": "/item-icons/lorc/plain-dagger.svg",
+ "name": "Quintessential Severant",
+ "rarity": "Legendary",
+ "text": "You can use this magic blade to cut one magical or metaphysical bond, such as an enchantment, contract, magical tether, or divine oath. When you do, the blade shatters.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Cut a bond",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Cut one magical or metaphysical bond; the blade shatters.",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Cut a bond",
+     "chatButton": "Cut a bond",
+     "roll": "Cut a bond",
+     "reportTitle": "{source} - Cut a bond"
+    }
+   }
+  ]
+ }
+}

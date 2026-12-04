@@ -1,0 +1,67 @@
+{
+ "id": "witherroot-ichor",
+ "image": "/item-icons/sbed/vial.svg",
+ "name": "Witherroot Ichor",
+ "rarity": "Uncommon",
+ "text": "Mark 1d4 HP and permanently lose 1 HP slot. The next spell you cast this scene that deals damage marks the same number of additional HP on one of its targets. Craft into: Witherroot Tonic",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "mark",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "mark",
+      "resource": {
+       "track": "permanentHp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Witherroot Ichor",
+       "name": "Witherroot Ichor",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The next spell you cast this scene that deals damage marks the same number of additional HP on one of its targets as you marked when drinking."
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

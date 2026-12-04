@@ -1,0 +1,132 @@
+{
+ "id": "twilight-toll",
+ "name": "Twilight Toll",
+ "cardType": "Ability",
+ "domain": "Midnight",
+ "level": 9,
+ "recall": 1,
+ "text": "Choose a target within Far range. When you succeed on an action roll against them that doesn’t result in making a damage roll, place a token on this card. When you deal damage to this target, spend any number of tokens to add a** d12** for each token spent to your damage roll. You can only hold Twilight Toll on one creature at a time.\n\nWhen you choose a new target or take a rest, clear all unspent tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "twilight",
+      "label": "Twilight Toll tokens",
+      "initial": 0,
+      "pool": "twilight",
+      "reset": {
+       "per": "rest"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-gain",
+    "label": "Successful non-damaging action against chosen target: gain token",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "twilight"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Successful non-damaging action against chosen target: gain token",
+     "chatButton": "Successful non-damaging action against chosen target: gain token",
+     "roll": "Successful non-damaging action against chosen target: gain token",
+     "reportTitle": "{source} - Successful non-damaging action against chosen target: gain token"
+    }
+   },
+   {
+    "id": "action-clear",
+    "label": "New target or rest: clear tokens",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "twilight"
+      },
+      "amount": "all"
+     }
+    ],
+    "texts": {
+     "button": "New target or rest: clear tokens",
+     "chatButton": "New target or rest: clear tokens",
+     "roll": "New target or rest: clear tokens",
+     "reportTitle": "{source} - New target or rest: clear tokens"
+    }
+   },
+   {
+    "id": "option-toll",
+    "label": "Twilight Toll token",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Twilight Toll tokens to spend",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"twilight\"]"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per token",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": {
+        "expr": "(1) * results.quantity"
+       },
+       "sides": 12
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "twilight"
+      },
+      "amount": {
+       "expr": "(1) * results.quantity"
+      }
+     }
+    ],
+    "description": "Only damage to the chosen target.",
+    "texts": {
+     "option": "Spend tokens to add a d12 each to damage",
+     "applied": "{source} - Twilight Toll token",
+     "name": "Twilight Toll"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "toll"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,162 @@
+{
+ "id": "boost",
+ "name": "Boost",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 4,
+ "recall": 1,
+ "text": "**Mark a Stress** to boost off a willing ally within Close range, fling yourself into the air, and perform an aerial attack against a target within Far range. You have advantage on the attack, add a** d10** to the damage roll, and end your move within Melee range of the target.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-boost",
+    "label": "Boost: prepare aerial attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Boost attack",
+       "name": "Boost attack",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-advantage",
+          "label": "Boost: aerial attack advantage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Boost attack"
+           }
+          ],
+          "description": "Boost off an ally within Close range; target within Far range.",
+          "texts": {
+           "name": "Boost",
+           "option": "Advantage on an aerial attack",
+           "applied": "Boost attack - Boost: aerial attack advantage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "advantage"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Boost damage",
+       "name": "Boost damage",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Boost: aerial attack damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": 10
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Boost damage"
+           }
+          ],
+          "description": "Only the prepared aerial attack; discard this effect if it misses.",
+          "texts": {
+           "name": "Boost",
+           "option": "Add a d10 to the aerial attack's damage",
+           "applied": "Boost damage - Boost: aerial attack damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Prepare aerial attack",
+     "chatButton": "Boost: prepare aerial attack",
+     "roll": "Boost: prepare aerial attack",
+     "reportTitle": "Boost: prepare aerial attack"
+    }
+   },
+   {
+    "id": "action-miss",
+    "label": "Boosted attack missed: discard damage",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Boost damage\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Boost damage"
+     }
+    ],
+    "texts": {
+     "button": "Missed attack: discard damage",
+     "chatButton": "Boosted attack missed: discard damage",
+     "roll": "Boosted attack missed: discard damage",
+     "reportTitle": "{source} - Boosted attack missed: discard damage"
+    }
+   }
+  ]
+ }
+}

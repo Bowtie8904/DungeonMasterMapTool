@@ -28,21 +28,50 @@ foreach ($file in @(
 
 $categories = @('ancestries', 'armor', 'classes', 'communities', 'consumables',
     'domain-cards', 'items', 'transformations', 'weapons')
+# Task C1: each catalog is a folder with _category.json and one JSON file per entry; every file must ship unchanged.
+# Task CE3: they ship as app\dmmap-daggerheart-shipped. The app copies them into its own app\dmmap-daggerheart, which the
+# package must not contain: extracting an update over an installation then never replaces entries the DM saved.
+if (Test-Path -LiteralPath (Join-Path $AppImage 'app\dmmap-daggerheart')) {
+    throw "Package must not contain app\dmmap-daggerheart (the DM's working catalog folder); ship app\dmmap-daggerheart-shipped"
+}
+$catalogFiles = 0
+# Task TX2a: the shared texts file at the catalog root ships unchanged too (hosting does not start without it).
+$texts = Join-Path $root 'dmmap-daggerheart\texts.json'
+$packagedTexts = Join-Path $AppImage 'app\dmmap-daggerheart-shipped\texts.json'
+Assert-File $texts
+Assert-File $packagedTexts
+if ((Get-FileHash -LiteralPath $texts -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $packagedTexts -Algorithm SHA256).Hash) {
+    throw "Packaged texts file differs from source: dmmap-daggerheart-shipped\texts.json"
+}
+$textsHeader = Get-Content -LiteralPath $packagedTexts -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($textsHeader.format -ne 'dmmap-daggerheart-texts') {
+    throw "Packaged texts file is invalid: dmmap-daggerheart-shipped\texts.json"
+}
+$catalogFiles += 1
 foreach ($category in $categories) {
-    $relative = "dmmap-daggerheart\$category.json"
-    $source = Join-Path $root $relative
-    $packaged = Join-Path $AppImage "app\$relative"
-    Assert-File $source
-    Assert-File $packaged
-    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne
-        (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash) {
-        throw "Packaged catalog differs from source: $relative"
+    $folder = Join-Path $root "dmmap-daggerheart\$category"
+    $packagedFolder = Join-Path $AppImage "app\dmmap-daggerheart-shipped\$category"
+    Assert-File (Join-Path $folder '_category.json')
+    Assert-File (Join-Path $packagedFolder '_category.json')
+    $sources = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.json')
+    $packagedFiles = @(Get-ChildItem -LiteralPath $packagedFolder -File -Filter '*.json')
+    if ($sources.Count -ne $packagedFiles.Count) {
+        throw "Packaged catalog dmmap-daggerheart-shipped\$category has $($packagedFiles.Count) files, the source $($sources.Count)"
     }
-    $catalog = Get-Content -LiteralPath $packaged -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($catalog.format -ne 'dmmap-daggerheart' -or $catalog.category -ne $category -or
-        @($catalog.entries).Count -eq 0) {
-        throw "Packaged catalog is invalid or empty: $relative"
+    foreach ($file in $sources) {
+        $relative = "$category\$($file.Name)"
+        $packaged = Join-Path $packagedFolder $file.Name
+        Assert-File $packaged
+        if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne
+            (Get-FileHash -LiteralPath $packaged -Algorithm SHA256).Hash) {
+            throw "Packaged catalog file differs from source: dmmap-daggerheart-shipped\$relative"
+        }
     }
+    $header = Get-Content -LiteralPath (Join-Path $packagedFolder '_category.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($header.format -ne 'dmmap-daggerheart' -or $header.category -ne $category -or $sources.Count -lt 2) {
+        throw "Packaged catalog is invalid or empty: dmmap-daggerheart-shipped\$category"
+    }
+    $catalogFiles += $sources.Count
 }
 
 $archive = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $AppImage 'app\DungeonMasterMapTool.jar'))
@@ -89,7 +118,7 @@ try {
             throw "Packaged HTML references a missing asset: $asset"
         }
     }
-    Write-Output "Package resources verified: $($categories.Count) catalogs, $($files.Count) classpath resources, $($references.Count) HTML asset references, both EXEs and bundled runtime."
+    Write-Output "Package resources verified: $($categories.Count) catalogs ($catalogFiles files), $($files.Count) classpath resources, $($references.Count) HTML asset references, both EXEs and bundled runtime."
 } finally {
     $sha.Dispose()
     $archive.Dispose()

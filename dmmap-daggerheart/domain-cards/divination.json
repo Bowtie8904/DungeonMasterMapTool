@@ -1,0 +1,53 @@
+{
+ "id": "divination",
+ "name": "Divination",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 4,
+ "recall": 1,
+ "text": "Once per long rest, **spend 3 Hope** to reach out to the forces beyond and ask one “yes or no” question about an event, person, place, or situation in the near future. For a moment, the present falls away and you see the answer before you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Divination",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Divination",
+     "chatButton": "Divination",
+     "roll": "Divination",
+     "reportTitle": "Divination"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,62 @@
+{
+ "id": "blood-touched",
+ "name": "Blood-Touched",
+ "cardType": "Ability",
+ "domain": "Blood",
+ "level": 7,
+ "recall": 1,
+ "text": "While 4 or more of the domain cards in your loadout are from the Blood domain, gain the following benefits:\n\n- When you take enough damage to mark 2 or more Hit Points, gain a ***Hope***.\n- For every ***3 Hit Points*** you have marked, gain a ***+1*** bonus to your Evasion.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Blood\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": {
+       "expr": "floor(actor.tracks.hp.marked / 3)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "damage-reward-1",
+    "trigger": {
+     "type": "event",
+     "event": "damage.after"
+    },
+    "condition": {
+     "expr": "(event.damage.markedHp >= 2) && (loadoutCount(\"Blood\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1,
+      "as": "hopeGained"
+     },
+     {
+      "type": "report",
+      "text": "{source}: gained {gained} Hope.",
+      "values": {
+       "gained": {
+        "expr": "results.hopeGained"
+       }
+      }
+     }
+    ],
+    "label": "damage-reward-1"
+   }
+  ]
+ }
+}

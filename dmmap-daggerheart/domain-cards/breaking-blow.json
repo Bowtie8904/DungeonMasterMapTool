@@ -1,0 +1,175 @@
+{
+ "id": "breaking-blow",
+ "name": "Breaking Blow",
+ "cardType": "Ability",
+ "domain": "Bone",
+ "level": 8,
+ "recall": 3,
+ "text": "When you make a successful attack, you can **mark a Stress** to make the next successful attack against that same target deal an extra **2d12** damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-use",
+    "label": "Breaking Blow",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Breaking Blow",
+       "name": "Breaking Blow",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Breaking Blow: next attack against the same target",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 2,
+             "sides": 12
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Breaking Blow"
+           }
+          ],
+          "description": "After a successful attack.",
+          "texts": {
+           "option": "Next successful attack against the same target deals an extra 2d12",
+           "name": "Breaking Blow",
+           "applied": "Breaking Blow: next attack against the same target"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "condition": {
+           "expr": "(event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Breaking Blow",
+     "reportTitle": "Breaking Blow"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Breaking Blow",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Breaking Blow",
+       "name": "Breaking Blow",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Breaking Blow: next attack against the same target",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 2,
+             "sides": 12
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Breaking Blow"
+           }
+          ],
+          "description": "After a successful attack.",
+          "texts": {
+           "option": "Next successful attack against the same target deals an extra 2d12",
+           "name": "Breaking Blow",
+           "applied": "Breaking Blow: next attack against the same target"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "condition": {
+           "expr": "(event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Breaking Blow",
+     "reportTitle": "Breaking Blow"
+    },
+    "condition": {
+     "expr": "(event.roll.kind == \"damage\" && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"
+    }
+   }
+  ]
+ }
+}

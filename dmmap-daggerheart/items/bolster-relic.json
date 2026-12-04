@@ -1,0 +1,24 @@
+{
+ "id": "bolster-relic",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Bolster Relic",
+ "rarity": "Rare",
+ "text": "You gain a +1 bonus to your Strength. You can only carry one relic.",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Strength",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

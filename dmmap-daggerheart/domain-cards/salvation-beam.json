@@ -1,0 +1,100 @@
+{
+ "id": "salvation-beam",
+ "name": "Salvation Beam",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 9,
+ "recall": 2,
+ "text": "Make a **Spellcast Roll (16)**. On a success, **mark any number of Stress** to target a line of allies within Far range. You can clear Hit Points on the targets equal to the number of Stress marked, divided among them however you’d like.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-heal",
+    "label": "Salvation Beam: allocate healing",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Salvation Beam",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "selectTargets",
+      "prompt": "Wounded allies to heal",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 100,
+      "as": "allies",
+      "filter": {
+       "expr": "candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked"
+      }
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "actor.tracks.stress.available >= 1"
+        },
+        "unavailable": "Not enough unmarked Stress for this healing."
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "HP to clear",
+        "min": 1,
+        "maxLimit": 1000,
+        "as": "healing",
+        "unavailable": "Not enough unmarked Stress for this healing.",
+        "max": {
+         "expr": "min(locals.ally.tracks.hp.marked - locals.ally.tracks.permanentHp.marked, actor.tracks.stress.available)"
+        }
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hp"
+        },
+        "operation": "clear",
+        "amount": {
+         "expr": "results.healing"
+        },
+        "target": {
+         "expr": "locals.ally"
+        },
+        "as": "healed"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": {
+         "expr": "results.healed"
+        }
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Salvation Beam: allocate healing",
+     "reportTitle": "Salvation Beam: allocate healing"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 16
+  }
+ }
+}

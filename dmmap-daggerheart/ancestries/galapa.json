@@ -1,0 +1,161 @@
+{
+ "id": "galapa",
+ "name": "Galapa",
+ "text": "Galapa resemble anthropomorphic turtles with large, domed shells into which they can retract.",
+ "features": [
+  {
+   "name": "Shell",
+   "text": "Gain a bonus to your damage thresholds equal to your Proficiency.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": {
+         "expr": "actor.base.proficiency"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Retract",
+   "text": "**Mark a Stress** to retract into your shell. While in your shell, you have resistance to physical damage, you have disadvantage on action rolls, and you can’t move.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Retract",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Retracted",
+         "name": "Retracted",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Resistance to physical damage, disadvantage on action rolls, and you cannot move. Remove when you leave your shell.",
+         "automation": {
+          "rules": [
+           {
+            "id": "blocks-movement",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "tokenMovement",
+              "blocked": true
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Retract",
+       "chatButton": "Retract",
+       "roll": "Retract",
+       "reportTitle": "Galapa - Retract"
+      }
+     },
+     {
+      "id": "option-retracted",
+      "label": "Retracted",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "disadvantage"
+       }
+      ],
+      "description": "You have disadvantage on action rolls while retracted.",
+      "texts": {
+       "option": "Retract into your shell",
+       "name": "Retract",
+       "applied": "Galapa - Retract - Retracted"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "retracted"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Retracted\"))"
+      }
+     },
+     {
+      "id": "mitigation-retracted",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "label": "Retracted",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Retracted\")"
+        },
+        "unavailable": "Required effect is no longer active"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Physical damage only"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "description": "Only while retracted.",
+      "texts": {
+       "option": "Resist physical damage while in your shell",
+       "name": "Retract"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Retracted\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

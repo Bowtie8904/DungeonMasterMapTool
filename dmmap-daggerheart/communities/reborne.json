@@ -1,0 +1,80 @@
+{
+ "id": "reborne",
+ "name": "Reborne",
+ "text": "You were once a member of a different community that you’re no longer part of.",
+ "features": [
+  {
+   "name": "Found Family",
+   "text": "Once per rest, you can **spend a Hope** to use an ally’s Experience as if it were your own. When you do so, describe how your time with that ally prepared you for this moment.\nWhen you join a new community or rediscover your old one, you can permanently trade this card for that one instead.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "option-use",
+      "label": "Found Family",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Ally Experience bonus",
+        "min": 0,
+        "max": 20,
+        "default": 2,
+        "as": "quantity",
+        "inline": true
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "results.quantity"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "description": "Describe how that ally prepared you.",
+      "texts": {
+       "option": "Use an ally's Experience as your own",
+       "name": "Found Family",
+       "applied": "Reborne - Found Family"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "use",
+       "optionValue": 0
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

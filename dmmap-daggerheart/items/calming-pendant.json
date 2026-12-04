@@ -1,0 +1,32 @@
+{
+ "id": "calming-pendant",
+ "image": "/item-icons/lorc/gem-pendant.svg",
+ "name": "Calming Pendant",
+ "rarity": "Uncommon",
+ "text": "When you would mark your last Stress, roll a d6. On a result of 5 or higher, don’t mark it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-roll",
+    "label": "Last Stress: roll d6",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Calming Pendant: on 5 or higher, don’t mark your last Stress",
+      "count": 1,
+      "sides": 6
+     }
+    ],
+    "texts": {
+     "button": "Last Stress: roll d6",
+     "chatButton": "Last Stress: roll d6",
+     "roll": "Last Stress: roll d6",
+     "reportTitle": "{source} - Last Stress: roll d6"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,141 @@
+{
+ "id": "infinite-staff",
+ "image": "/item-icons/delapouite/crescent-staff.svg",
+ "name": "Infinite Staff",
+ "tier": 4,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 9,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "feature": {
+  "name": "Extending",
+  "text": "You can increase the range of this weapon up to Very Far. You gain a −1 penalty to attack rolls for each step you increase the range by (such as Melee to Very Close, Very Close to Close, or Close to Far)."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "option-extend-1",
+    "label": "Extending: reach Very Close",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -1
+     }
+    ],
+    "description": "-1 to attack rolls per step increased.",
+    "texts": {
+     "name": "Extending",
+     "option": "Increase the range by 1 step",
+     "applied": "{source} - Extending: reach Very Close"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "extend-1",
+     "selectionGroup": "extending"
+    }
+   },
+   {
+    "id": "option-extend-2",
+    "label": "Extending: reach Close",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -2
+     }
+    ],
+    "description": "-1 to attack rolls per step increased.",
+    "texts": {
+     "name": "Extending",
+     "option": "Increase the range by 2 steps",
+     "applied": "{source} - Extending: reach Close"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "extend-2",
+     "selectionGroup": "extending"
+    }
+   },
+   {
+    "id": "option-extend-3",
+    "label": "Extending: reach Far",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -3
+     }
+    ],
+    "description": "-1 to attack rolls per step increased.",
+    "texts": {
+     "name": "Extending",
+     "option": "Increase the range by 3 steps",
+     "applied": "{source} - Extending: reach Far"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "extend-3",
+     "selectionGroup": "extending"
+    }
+   },
+   {
+    "id": "option-extend-4",
+    "label": "Extending: reach Very Far",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -4
+     }
+    ],
+    "description": "-1 to attack rolls per step increased.",
+    "texts": {
+     "name": "Extending",
+     "option": "Increase the range by 4 steps",
+     "applied": "{source} - Extending: reach Very Far"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "extend-4",
+     "selectionGroup": "extending"
+    }
+   }
+  ]
+ }
+}

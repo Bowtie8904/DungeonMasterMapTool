@@ -1,0 +1,46 @@
+{
+ "id": "premonition",
+ "name": "Premonition",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 5,
+ "recall": 2,
+ "text": "You can channel arcane energy to have visions of the future. Once per long rest, immediately after the GM conveys the consequences of a roll you made, you can rescind the move and consequences like they never happened and make another move instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Premonition",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Premonition",
+     "chatButton": "Premonition",
+     "roll": "Premonition",
+     "reportTitle": "Premonition"
+    }
+   }
+  ]
+ }
+}

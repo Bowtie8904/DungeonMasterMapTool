@@ -1,0 +1,80 @@
+{
+ "id": "needle-key",
+ "image": "/item-icons/lorc/sewing-needle.svg",
+ "name": "Needle Key",
+ "rarity": "Rare",
+ "text": "When you embed this needle in your finger, until your next long rest your Finesse modifier is reduced by 1, but when you press your finger against a lock you can mark a Stress to morph it into a matching key.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-embed",
+    "label": "Embed the needle",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Finesse -1 (Needle Key)",
+       "name": "Finesse -1 (Needle Key)",
+       "kind": "buff",
+       "duration": "longRest",
+       "stacking": "replaceKey",
+       "text": "Your Finesse modifier is reduced by 1 while the key is embedded. Press your finger against a lock and mark a Stress to morph it into a matching key.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "trait.Finesse",
+            "value": -1
+           }
+          ]
+         },
+         {
+          "id": "action-morph",
+          "label": "Morph a lock into a key",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "spend",
+            "resource": {
+             "track": "stress"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "Morph a lock into a key",
+           "chatButton": "Morph a lock into a key",
+           "roll": "Morph a lock into a key",
+           "reportTitle": "{source} - Morph a lock into a key"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Embed the needle",
+     "chatButton": "Embed the needle",
+     "roll": "Embed the needle",
+     "reportTitle": "{source} - Embed the needle"
+    }
+   }
+  ]
+ }
+}

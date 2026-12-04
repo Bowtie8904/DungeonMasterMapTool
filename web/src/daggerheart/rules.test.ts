@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { emptyCharacter, LevelUpRecord, multiclassesOf, normalizeSheet, TRAIT_ORDER } from './data';
 import { plain } from './rich';
 import { derivedStats, statBreakdown } from './engine';
@@ -11,32 +10,39 @@ import { COMMON_BACKGROUND_FIELDS } from './data';
 import {
   advancementLeft, applyLevelUp, buildCharacter, classEntries, creationProblems, emptyChoices, guideFor, levelUpCards, levelUpProblems, RulesData,
   startingCards, subclassesOf, suggestedTraits, setTransformation, starterGear, tier1, creationAllowances,
-  creationCompanionRules, subclassCard,
+  creationCompanionRules, elementChoices, subclassCard,
 } from './rules';
 
-const load = (f: string) => JSON.parse(readFileSync(resolve(__dirname, '../../../dmmap-daggerheart', f), 'utf8')).entries;
+// The v1 catalogs (their v1 automation no longer runs since task M2), and the live v2 ones for anything automated.
+const load = (f: string) => JSON.parse(v1CatalogText(f)).entries;
+const loadLive = (f: string) => JSON.parse(liveCatalogText(f)).entries;
 const data: RulesData = {
   classes: load('classes.json'), ancestries: load('ancestries.json'), communities: load('communities.json'), weapons: load('weapons.json'),
   armor: load('armor.json'), consumables: load('consumables.json'), cards: load('domain-cards.json'), transformations: load('transformations.json'),
   items: load('items.json'),
 };
+const live: RulesData = {
+  classes: loadLive('classes.json'), ancestries: loadLive('ancestries.json'), communities: loadLive('communities.json'),
+  weapons: loadLive('weapons.json'), armor: loadLive('armor.json'), consumables: loadLive('consumables.json'),
+  cards: loadLive('domain-cards.json'), transformations: loadLive('transformations.json'), items: loadLive('items.json'),
+};
 
-function choicesFor(className: string) {
+function choicesFor(className: string, d: RulesData = data) {
   const g = guideFor(className);
   const ch = emptyChoices();
   ch.className = className;
-  ch.subclass = subclassesOf(data, className)[0];
-  ch.element = subclassCard(data, ch.subclass, 'foundation')?.features
-    ?.flatMap(f => f.automation?.elementChoice ?? [])[0];
-  if (creationCompanionRules(data, ch)) ch.companion = { name: 'Ash', animal: 'Wolf', attack: 'Bite', damageType: 'phys', experiences: ['Scout', 'Loyal'] };
+  ch.subclass = subclassesOf(d, className)[0];
+  ch.element = subclassCard(d, ch.subclass, 'foundation')?.features
+    ?.flatMap(f => elementChoices(f.automation))[0];
+  if (creationCompanionRules(d, ch)) ch.companion = { name: 'Ash', animal: 'Wolf', attack: 'Bite', damageType: 'phys', experiences: ['Scout', 'Loyal'] };
   ch.ancestry = 'Human';
-  ch.community = data.communities[0].name;
+  ch.community = d.communities[0].name;
   ch.traits = suggestedTraits(g);
-  ch.primary = g.primary || starterGear(data.weapons).find(e => e.weapon?.slot === 'primary' && e.weapon.burden === 'One-Handed')!.name;
+  ch.primary = g.primary || starterGear(d.weapons).find(e => e.weapon?.slot === 'primary' && e.weapon.burden === 'One-Handed')!.name;
   ch.secondary = g.secondary;
-  ch.armor = g.armor || starterGear(data.armor)[0].name;
+  ch.armor = g.armor || starterGear(d.armor)[0].name;
   ch.experiences = ['Tavern brawler', 'Bookworm'];
-  ch.cards = startingCards(data, ch).slice(0, creationAllowances(data, ch).domainCards).map((e) => e.name);
+  ch.cards = startingCards(d, ch).slice(0, creationAllowances(d, ch).domainCards).map((e) => e.name);
   ch.name = 'Test';
   return ch;
 }
@@ -128,9 +134,9 @@ describe('character mancer rules', () => {
       const guide = guideFor(expected.name);
       expect(guide).toMatchObject(expected.secondary ? { traits: expected.traits, primary: expected.primary, secondary: expected.secondary, armor: expected.armor }
         : { traits: expected.traits, primary: expected.primary, armor: expected.armor });
-      const ch = choicesFor(expected.name);
-      expect(creationProblems(data, ch), expected.name).toEqual([]);
-      const c = buildCharacter(data, ch);
+      const ch = choicesFor(expected.name, live);
+      expect(creationProblems(live, ch), expected.name).toEqual([]);
+      const c = buildCharacter(live, ch);
       expect(c.traits.map(t => t.mod), expected.name).toEqual(expected.traits);
       expect(c.activeWeapons.map(w => w.name), expected.name).toEqual([expected.primary, ...(expected.secondary ? [expected.secondary] : [])]);
       expect(c.activeArmor?.name).toBe(expected.armor);
@@ -138,10 +144,10 @@ describe('character mancer rules', () => {
         expect(c.activeWeapons[0]).toMatchObject({ generated: 'brawler', trait: 'Instinct', range: 'Melee', damage: 'd8+d6', damageType: 'phys' });
         expect(derivedStats(c).evasion).toBe(c.evasion + 1);
       } else {
-        expect(c.activeWeapons[0].automation).toEqual(data.weapons.find(e => e.name === expected.primary)?.automation);
+        expect(c.activeWeapons[0].automation).toEqual(live.weapons.find(e => e.name === expected.primary)?.automation);
       }
-      if (expected.secondary) expect(c.activeWeapons[1].automation).toEqual(data.weapons.find(e => e.name === expected.secondary)?.automation);
-      expect(c.activeArmor?.automation).toEqual(data.armor.find(e => e.name === expected.armor)?.automation);
+      if (expected.secondary) expect(c.activeWeapons[1].automation).toEqual(live.weapons.find(e => e.name === expected.secondary)?.automation);
+      expect(c.activeArmor?.automation).toEqual(live.armor.find(e => e.name === expected.armor)?.automation);
     }
   });
 
@@ -177,15 +183,15 @@ describe('character mancer rules', () => {
   });
 
   it('only accepts the generated unarmed option for its class and without a secondary weapon', () => {
-    const ch = choicesFor('Brawler');
+    const ch = choicesFor('Brawler', live);
     ch.secondary = 'Fighting Cloak';
-    expect(creationProblems(data, ch)).toContain("Brawler's Strike requires no other active weapons.");
-    expect(() => buildCharacter(data, ch)).toThrow('requires no other active weapons');
-    const bard = { ...choicesFor('Bard'), primary: "Brawler's Strike" };
-    expect(creationProblems(data, bard)).toContain('Choose a primary weapon.');
-    const ordinary = { ...choicesFor('Brawler'), primary: 'Scimitar', secondary: 'Fighting Cloak' };
-    expect(creationProblems(data, ordinary)).toEqual([]);
-    expect(buildCharacter(data, ordinary).activeWeapons.map(w => w.name)).toEqual(['Scimitar', 'Fighting Cloak']);
+    expect(creationProblems(live, ch)).toContain("Brawler's Strike requires no other active weapons.");
+    expect(() => buildCharacter(live, ch)).toThrow('requires no other active weapons');
+    const bard = { ...choicesFor('Bard', live), primary: "Brawler's Strike" };
+    expect(creationProblems(live, bard)).toContain('Choose a primary weapon.');
+    const ordinary = { ...choicesFor('Brawler', live), primary: 'Scimitar', secondary: 'Fighting Cloak' };
+    expect(creationProblems(live, ordinary)).toEqual([]);
+    expect(buildCharacter(live, ordinary).activeWeapons.map(w => w.name)).toEqual(['Scimitar', 'Fighting Cloak']);
   });
 
   it('uses edited catalog descriptions and isolated automation, but preserves custom keepsakes', () => {
@@ -202,20 +208,32 @@ describe('character mancer rules', () => {
     granted.automation!.uses!.max = 9;
     expect(torch.automation.uses!.max).toBe(2);
     expect(second.inventory.find(i => i.name === 'Torch')!.automation!.uses!.max).toBe(2);
-    expect(first.inventory.find(i => i.name === ch.classItem)).toEqual({ name: ch.classItem, type: 'class item', qty: 1 });
+    // Built rows carry their automation-state instance IDs (synced before the derived values since R3).
+    expect(first.inventory.find(i => i.name === ch.classItem)).toEqual({ name: ch.classItem, type: 'class item', qty: 1, instanceId: expect.any(String) });
     expect(() => buildCharacter({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch)).toThrow('Ask the DM to restore it');
     expect(creationProblems({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch).join(' ')).toContain('Ask the DM to restore it');
     expect(() => buildCharacter({ ...data, items: [...items, torch] }, ch)).toThrow('exactly one entry');
   });
 
+  it('builds characters from the live catalogs, with v2 sources folded at creation', () => {
+    let v2 = 0;
+    for (const name of Object.keys(CLASS_GUIDES)) for (const ancestry of ['Human', 'Earthkin', 'Giant', 'Elf']) {
+      const after = buildCharacter(live, { ...choicesFor(name, live), ancestry });
+      for (const rows of Object.values(statBreakdown(after))) for (const row of rows) expect(row.problem, `${name} ${row.label}`).toBeUndefined();
+      v2 += [...after.features, ...after.heritage, ...after.loadout, ...after.activeWeapons, ...after.inventory]
+        .filter(row => row.automation && Object.hasOwn(row.automation, 'rules')).length;
+    }
+    expect(v2).toBeGreaterThan(20);
+  });
+
   it('builds valid level 1 characters for the SRD classes', () => {
     for (const name of Object.keys(CLASS_GUIDES)) {
-      const ch = choicesFor(name);
-      expect(creationProblems(data, ch), name).toEqual([]);
-      const c = buildCharacter(data, ch);
+      const ch = choicesFor(name, live);
+      expect(creationProblems(live, ch), name).toEqual([]);
+      const c = buildCharacter(live, ch);
       expect(c.level).toBe(1);
       expect(c.mancer?.done).toBe(true);
-      expect(c.loadout).toHaveLength(creationAllowances(data, ch).domainCards);
+      expect(c.loadout).toHaveLength(creationAllowances(live, ch).domainCards);
       expect(c.hp.slots).toBeGreaterThan(0);
       expect(c.activeArmor).toBeTruthy();
       expect(c.traits.map((t) => t.mod).sort()).toEqual([-1, 0, 0, 1, 1, 2]);
@@ -224,14 +242,14 @@ describe('character mancer rules', () => {
   });
 
   it('applies ancestry creation bonuses', () => {
-    const ch = choicesFor('Warrior');
-    const base = buildCharacter(data, ch);
+    const ch = choicesFor('Warrior', live);
+    const base = buildCharacter(live, ch);
     ch.ancestry = 'Giant';
-    expect(buildCharacter(data, ch).hp.slots).toBe(base.hp.slots + 1);
+    expect(buildCharacter(live, ch).hp.slots).toBe(base.hp.slots + 1);
     ch.ancestry = 'Human';
-    expect(buildCharacter(data, ch).stress.slots).toBe(7);
+    expect(buildCharacter(live, ch).stress.slots).toBe(7);
     ch.ancestry = 'Earthkin';
-    expect(derivedStats(buildCharacter(data, ch)).armorSlots).toBe(derivedStats(base).armorSlots + 1);
+    expect(derivedStats(buildCharacter(live, ch)).armorSlots).toBe(derivedStats(base).armorSlots + 1);
   });
 
   it('gives at most one transformation, as heritage and not as a domain card', () => {

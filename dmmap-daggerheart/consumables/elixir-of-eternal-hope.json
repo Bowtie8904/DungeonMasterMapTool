@@ -1,0 +1,102 @@
+{
+ "id": "elixir-of-eternal-hope",
+ "image": "/item-icons/delapouite/magic-potion.svg",
+ "name": "Elixir of Eternal Hope",
+ "rarity": "Rare",
+ "text": "Once a character drinks this elixir, any time they begin their spotlight with zero Hope, they gain a Hope. This lasts until the end of the scene. They may end the effects early to gain 2 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Eternal Hope",
+       "name": "Eternal Hope",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Whenever you begin your spotlight with zero Hope, gain a Hope. Lasts until the end of the scene; you may end it early to gain 2 Hope.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-spotlight",
+          "label": "Spotlight at 0 Hope: gain a Hope",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "actor.tracks.hope.current == 0"
+            },
+            "unavailable": "Requires zero Hope"
+           },
+           {
+            "type": "change",
+            "operation": "gain",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 1
+           }
+          ],
+          "texts": {
+           "button": "Spotlight at 0 Hope: gain a Hope",
+           "chatButton": "Spotlight at 0 Hope: gain a Hope",
+           "roll": "Spotlight at 0 Hope: gain a Hope",
+           "reportTitle": "{source} - Spotlight at 0 Hope: gain a Hope"
+          }
+         },
+         {
+          "id": "action-end",
+          "label": "End early: gain 2 Hope",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "change",
+            "operation": "gain",
+            "resource": {
+             "track": "hope"
+            },
+            "amount": 2
+           },
+           {
+            "type": "removeEffect",
+            "key": "Eternal Hope"
+           }
+          ],
+          "texts": {
+           "button": "End early: gain 2 Hope",
+           "chatButton": "End early: gain 2 Hope",
+           "roll": "End early: gain 2 Hope",
+           "reportTitle": "{source} - End early: gain 2 Hope"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

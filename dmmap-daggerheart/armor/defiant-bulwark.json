@@ -1,0 +1,85 @@
+{
+ "id": "defiant-bulwark",
+ "image": "/item-icons/lorc/breastplate.svg",
+ "name": "Defiant Bulwark",
+ "tier": 3,
+ "armor": {
+  "score": 4,
+  "major": 13,
+  "severe": 30
+ },
+ "feature": {
+  "name": "Last Stand",
+  "text": "When all your Armor Slots are marked, gain +1 to all rolls until you clear at least one Armor Slot."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "reaction",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
+   },
+   {
+    "id": "modifiers-2",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(actor.tracks.armor.max > 0 && actor.tracks.armor.marked >= actor.tracks.armor.max)"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
+   }
+  ]
+ }
+}

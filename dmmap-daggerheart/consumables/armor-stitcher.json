@@ -1,0 +1,60 @@
+{
+ "id": "armor-stitcher",
+ "image": "/item-icons/lorc/sewing-needle.svg",
+ "name": "Armor Stitcher",
+ "rarity": "Common",
+ "text": "You can use this stitcher to spend any number of Hope and clear that many Armor Slots.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Stitch armor",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": {
+       "expr": "max(0, results.amount)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Stitch armor",
+     "chatButton": "Stitch armor",
+     "roll": "Stitch armor",
+     "reportTitle": "{source} - Stitch armor"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+{
+ "id": "advanced-hand-crossbow",
+ "image": "/item-icons/carl-olsen/crossbow.svg",
+ "name": "Advanced Hand Crossbow",
+ "tier": 3,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Far",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 5,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ }
+}

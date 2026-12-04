@@ -1,0 +1,18 @@
+{
+ "id": "glowing-rings",
+ "image": "/item-icons/lorc/linked-rings.svg",
+ "name": "Glowing Rings",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 2,
+   "type": "magic"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

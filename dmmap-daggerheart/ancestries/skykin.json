@@ -1,0 +1,126 @@
+{
+ "id": "skykin",
+ "name": "Skykin",
+ "text": "Skykin are humanoids whose bodies are made of flesh and air.",
+ "features": [
+  {
+   "name": "Gale Force",
+   "text": "**Mark a Stress** to conjure a gust of wind that carries you or a Very Close ally up to Very Far range. Additionally, you can always control the speed at which you fall.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Gale Force",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Gale Force",
+       "chatButton": "Gale Force",
+       "roll": "Gale Force",
+       "reportTitle": "Skykin - Gale Force"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Eye of the Storm",
+   "text": "**Spend 2 Hope** to grant you or an ally within Melee range a **+1** bonus to Evasion until you take Severe damage or you use this feature again.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Eye of the Storm",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Choose a character",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Eye of the Storm",
+           "name": "Eye of the Storm",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceSourceEverywhere",
+           "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+           "ends": [
+            {
+             "event": "damage.after",
+             "actor": "source",
+             "when": {
+              "expr": "event.damage.severity >= 3"
+             }
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Eye of the Storm",
+       "chatButton": "Eye of the Storm",
+       "roll": "Eye of the Storm",
+       "reportTitle": "Skykin - Eye of the Storm"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "id": "goad-them-on",
+ "name": "Goad Them On",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 4,
+ "recall": 1,
+ "text": "Describe how you taunt a target within Close range, then make a **Presence Roll** against them. On a success, the target must mark a Stress, and the next time the GM spotlights them, they must target you with an attack, which they make with disadvantage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Goad Them On",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Presence",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Goad Them On",
+     "chatButton": "Goad Them On",
+     "roll": "Goad Them On",
+     "reportTitle": "Goad Them On"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "id": "hopekeeper-locket",
+ "image": "/item-icons/delapouite/heart-necklace.svg",
+ "name": "Hopekeeper Locket",
+ "rarity": "Rare",
+ "text": "During a long rest, if you have 6 Hope, you can spend a Hope to imbue this locket with your bountiful resolve. When you have 0 Hope, you can use the locket to immediately gain a Hope. The locket must be re-imbued before it can be used this way again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "hopekeeper_locket",
+      "label": "Imbued",
+      "initial": 0,
+      "pool": "hopekeeper_locket",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "At 0 Hope: gain a Hope",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "hopekeeper_locket"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "At 0 Hope: gain a Hope",
+     "chatButton": "At 0 Hope: gain a Hope",
+     "roll": "At 0 Hope: gain a Hope",
+     "reportTitle": "{source} - At 0 Hope: gain a Hope"
+    }
+   },
+   {
+    "id": "rest-imbue",
+    "label": "imbue the locket (1 Hope, requires 6 Hope)",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.rest.start.hope >= 6"
+      },
+      "then": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "hopekeeper_locket"
+        },
+        "amount": 1
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "requires 6 Hope; skipped."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "imbue the locket (1 Hope, requires 6 Hope)"
+    }
+   }
+  ]
+ }
+}

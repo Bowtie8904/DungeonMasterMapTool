@@ -1,0 +1,90 @@
+{
+ "id": "invigoration",
+ "name": "Invigoration",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-restore",
+    "label": "Invigoration: roll Hope dice",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Invigoration: roll Hope dice",
+      "count": {
+       "expr": "results.amount"
+      },
+      "sides": 6,
+      "consequence": "Selected {amount} Hope. If any die shows 6, restore one spent limited feature use.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      },
+      "action": "restore"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Roll Hope dice",
+     "chatButton": "Invigoration: roll Hope dice",
+     "roll": "Invigoration: roll Hope dice"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   },
+   {
+    "id": "trigger-restore-use",
+    "label": "Invigoration: restore one feature use",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Invigoration:restore",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "restoreUse",
+      "prompt": "Restore one spent limited feature use"
+     }
+    ],
+    "condition": {
+     "expr": "(contains(event.roll.faces, 6))"
+    },
+    "texts": {
+     "chatButton": "Invigoration: restore one feature use",
+     "reportTitle": "Invigoration: restore one feature use"
+    }
+   }
+  ]
+ },
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 10,
+ "recall": 3,
+ "text": "When you or an ally within Close range has used a feature that has an exhaustion limit (such as once per rest or once per session), you can **spend any number of Hope** and roll that many **d6s**. If any roll a 6, the feature can be used again."
+}
