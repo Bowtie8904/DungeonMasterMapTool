@@ -263,7 +263,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         // The live catalog's Pummeljoy (v2), as the browser stores it on the row.
         ObjectNode feature = sheet.putArray("features").addObject().put("name", "Pummeljoy").put("instanceId", "feat-7");
-        for (JsonNode entry : LiveCatalogs.read(LIVE, "classes").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(catalogs, "classes").path("entries"))
             if ("brawler-juggernaut-mastery".equals(entry.path("id").asText()))
                 for (JsonNode candidate : entry.path("features"))
                     if ("Pummeljoy".equals(candidate.path("name").asText())) feature.set("automation", candidate.path("automation").deepCopy());
@@ -284,12 +284,12 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     private ObjectNode warlockSheet(int level) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Warlock").put("subclass", "Pact Of The Wrathful").put("level", level);
         sheet.putArray("effects");
         sheet.withObject("/resources").put("favor", 12);
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"warlock".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith("warlock-pact-")) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -505,8 +505,8 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
         campaign.getActors().add(Campaign.Actor.builder().id("second").name("Second").ownerId("ally-player").build());
         store.saveSheet(campaign.getId(), "bard", v2Troubadour().toString());
-        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
-        store.saveSheet(campaign.getId(), "second", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet(COMMUNITY).toString());
+        store.saveSheet(campaign.getId(), "second", communitySheet(COMMUNITY).toString());
         String cookie = cookie();
         // Virtuoso (the Troubadour specialization) allows a second use of each song.
         for (int use = 0; use < 2; use++) {
@@ -550,7 +550,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("bard").name("Bard").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("ally-player").build());
         store.saveSheet(campaign.getId(), "bard", v2Troubadour().toString());
-        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet(COMMUNITY).toString());
         assertEquals(200, automationBatchHttp(cookie(), songInvite("song-relaxing", "Relaxing Song", "hp", "clear", 4, 3, 1, 2)).statusCode());
         ObjectNode message = (ObjectNode) lastInvitation().deepCopy();
         ObjectNode recovered = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
@@ -570,7 +570,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
     }
 
     private JsonNode catalogEntry(String file, String id) throws Exception {
-        for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
+        for (JsonNode entry : TestCatalogs.read(catalogs, file).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new AssertionError(id);
     }
@@ -878,7 +878,7 @@ class OnlineServerFeatureClaimsTest extends OnlineServerTestBase {
 
     /** The v2 automation of the live Druid class entry's Beastform category {@code name}: its {@code form} step. */
     private JsonNode liveDruidForm(String name) throws Exception {
-        for (JsonNode entry : LiveCatalogs.read(catalogs, "classes.json").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(catalogs, "classes.json").path("entries"))
             if ("druid".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features"))
                     for (JsonNode rule : feature.path("automation").path("rules"))

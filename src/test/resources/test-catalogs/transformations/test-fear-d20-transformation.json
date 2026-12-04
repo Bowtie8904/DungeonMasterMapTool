@@ -1,0 +1,48 @@
+{
+ "id": "test-fear-d20-transformation",
+ "name": "Test Fear D20 Transformation",
+ "text": "A fictional transformation whose roll option makes the Fear Die a d20 (a replaceDie step, modelled on the Vampire's Feed).",
+ "features": [
+  {
+   "name": "Test Fear D20",
+   "text": "Before an action roll, you can make your Fear Die a d20.",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-fear-d20",
+      "label": "Test: Fear d20",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "fear",
+        "size": 20
+       }
+      ],
+      "texts": {
+       "option": "Test: make the Fear Die a d20",
+       "name": "Test Fear D20",
+       "applied": "Test Fear D20 - Test: Fear d20"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "fear-d20"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

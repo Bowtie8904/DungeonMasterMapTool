@@ -32,7 +32,7 @@ class OnlineServerSessionsTest extends OnlineServerTestBase {
     @Test
     void catalogsAndSheetsActuallyCompressForGzipHttpClients() throws Exception {
         dmCompendiumData();
-        ObjectNode catalog = (ObjectNode) LiveCatalogs.read(compendiumDir, "items");
+        ObjectNode catalog = (ObjectNode) TestCatalogs.read(compendiumDir, "items");
         ((ObjectNode) catalog.path("entries").get(0)).put("text", "Long catalog rules. ".repeat(600));
         java.nio.file.Files.writeString(compendiumDir.resolve("items.json"), catalog.toString());
         ObjectNode sheet = performanceSheet().put("notes", "Long character notes. ".repeat(600));
@@ -282,7 +282,7 @@ class OnlineServerSessionsTest extends OnlineServerTestBase {
         Campaign.Actor second = Campaign.Actor.builder().id("pronouns-second").name("Rook").ownerId(playerId()).build();
         campaign.getActors().add(first);
         campaign.getActors().add(second);
-        ObjectNode sheet = warriorSheet("Brave");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("name", "Mara").put("pronouns", "she/her");
         sheet.putObject("description").put("Name", "Mara").put("Pronouns", "they/them");
         store.saveSheet(campaign.getId(), first.getId(), sheet.toString());

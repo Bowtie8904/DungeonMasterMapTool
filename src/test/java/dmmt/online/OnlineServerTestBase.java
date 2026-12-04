@@ -53,18 +53,21 @@ abstract class OnlineServerTestBase {
     volatile OnlineSessionServer.MoveResult portalResult = OnlineSessionServer.MoveResult.accepted();
     final List<Double> rotations = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile Path compendiumDir;
+    /** Set by a test of the shipped-texts fallback: a hosted folder without texts then gets the shipped file, as in production. */
+    volatile boolean shippedTextsFallback;
 
-    /** The maintained catalogs as served. */
-    static final Path LIVE = Path.of("dmmap-daggerheart");
+    /** The community of the test catalogs the sheets of the tests start from (its heritage feature). */
+    static final String COMMUNITY = "Test Community";
 
-    /** The catalog folder the tests read: the maintained one. */
-    final Path catalogs = LIVE;
+    /** The catalog folder the tests read and serve: a copy of the test catalogs (with the test texts). */
+    Path catalogs;
     String guardedCookie;
     volatile OnlineSessionServer.MoveResult drawingResult = OnlineSessionServer.MoveResult.accepted();
     final Map<String, Optional<String>> changedActorSheets = new java.util.concurrent.ConcurrentHashMap<>();
 
     @BeforeEach
     void setUp() throws Exception {
+        catalogs = TestCatalogs.copyAll(temp.resolve("test-catalogs"));
         store = new CampaignStore(temp.resolve("campaigns"));
         campaign = store.create("Test");
         Campaign.Player alice = Campaign.Player.builder().name("Alice")
@@ -76,7 +79,18 @@ abstract class OnlineServerTestBase {
                 new OnlineSessionServer.Host() {
                     @Override
                     public Path compendiumDirectory() {
-                        return compendiumDir;
+                        Path folder = compendiumDir;
+                        // A catalog folder a test hosts without texts gets the test texts, never the shipped file (which hosting
+                        // would copy in), unless the test checks that fallback itself.
+                        if (folder != null && !shippedTextsFallback && java.nio.file.Files.isDirectory(folder)
+                                && !java.nio.file.Files.exists(folder.resolve(TextCatalog.FILE))) {
+                            try {
+                                java.nio.file.Files.copy(TestCatalogs.ROOT.resolve(TextCatalog.FILE), folder.resolve(TextCatalog.FILE));
+                            } catch (java.io.IOException e) {
+                                throw new java.io.UncheckedIOException(e);
+                            }
+                        }
+                        return folder;
                     }
 
                     @Override
@@ -288,7 +302,7 @@ abstract class OnlineServerTestBase {
         ObjectNode sheet = witchHostSheet();
         sheet.putArray("features");
         var cards = sheet.putArray("loadout");
-        for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+        for (JsonNode card : TestCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if (List.of(ids).contains(card.path("id").asText())) cards.add(card.deepCopy());
         return sheet;
     }
@@ -296,7 +310,7 @@ abstract class OnlineServerTestBase {
     ObjectNode communitySheet(String name) throws Exception {
         compendiumDir = catalogs;
         JsonNode entry = java.util.stream.StreamSupport.stream(
-                LiveCatalogs.read(compendiumDir, "communities").path("entries").spliterator(), false)
+                TestCatalogs.read(compendiumDir, "communities").path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
         ObjectNode sheet = MAPPER.createObjectNode().put("level", 3);
         sheet.set("heritage", entry.path("features").deepCopy());
@@ -324,13 +338,13 @@ abstract class OnlineServerTestBase {
     }
 
     ObjectNode sageArcanaSheet(String... names) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.putArray("traits").addObject().put("name", "Instinct").put("mod", 3).put("spellcast", true);
         sheet.withArray("traits").addObject().put("name", "Agility").put("mod", 2);
         sheet.putArray("loadout");
         sheet.putArray("vault");
         for (String name : names)
-            for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+            for (JsonNode card : TestCatalogs.read(compendiumDir, "domain-cards").path("entries"))
                 if (name.equals(card.path("name").asText())) sheet.withArray("loadout").add(card.deepCopy());
         assertEquals(names.length, sheet.path("loadout").size());
         return sheet;
@@ -345,14 +359,14 @@ abstract class OnlineServerTestBase {
         ObjectNode before = witchHostSheet();
         before.putArray("features");
         var cards = before.putArray("loadout");
-        for (JsonNode card : LiveCatalogs.read(folder, "domain-cards").path("entries"))
-            if (List.of("rise-up", "blood-touched", "valor-touched").contains(card.path("id").asText()))
+        for (JsonNode card : TestCatalogs.read(folder, "domain-cards").path("entries"))
+            if (List.of("test-rise-card", "blood-touched", "valor-touched").contains(card.path("id").asText()))
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
         for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
         for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
         // Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
         ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
-        for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(folder, "armor").path("entries"))
             if ("reservoir-plate".equals(entry.path("id").asText())) {
                 armor.set("feature", entry.path("feature").deepCopy());
                 armor.set("automation", entry.path("automation").deepCopy());
@@ -363,7 +377,7 @@ abstract class OnlineServerTestBase {
         before.withObject("/hope").put("on", 2).put("slots", 6);
         // The held Soulweave Cloak effect (its passive physical resistance), as the item's action applies it in each version.
         JsonNode cloak = null;
-        for (JsonNode item : LiveCatalogs.read(folder, "items").path("entries"))
+        for (JsonNode item : TestCatalogs.read(folder, "items").path("entries"))
             if ("soulweave-cloak".equals(item.path("id").asText())) cloak = item.path("automation");
         assertNotNull(cloak);
         ObjectNode effect = null;
@@ -387,7 +401,7 @@ abstract class OnlineServerTestBase {
         ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 2)
                 .put("hpBeforeReplace", 2).put("final", 2).put("damage", 10);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Rise Up").put("id", riseId);
+        applied.addObject().put("key", "card:Test Rise Card").put("id", riseId);
         applied.addObject().put("key", "effect:cloak").put("id", effectOptionId);
         if (guardedCookie == null) guardedCookie = cookie();
         var response = featureHttp(guardedCookie, body);
@@ -430,7 +444,7 @@ abstract class OnlineServerTestBase {
     java.net.http.HttpResponse<String> guardedDamageResponse(String actorId, String automation, boolean armor, String paid,
                                                                       String plate) throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Guarded").ownerId(playerId()).build());
-        ObjectNode before = bloodSheet("rise-up");
+        ObjectNode before = bloodSheet("test-rise-card");
         before.putObject("armorTrack").put("on", 0).put("slots", 6);
         before.withObject("/stress").put("on", 1);
         before.withObject("/hope").put("on", 6);
@@ -452,7 +466,7 @@ abstract class OnlineServerTestBase {
         ObjectNode result = damage.putObject("result").put("armorUsed", armor ? 1 : 0).put("armorMarked", armor ? 1 : 0)
                 .put("hp", 2).put("hpBeforeReplace", 2).put("final", 2);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Rise Up").put("id", "mitigation-rise");
+        applied.addObject().put("key", "card:Test Rise Card").put("id", "mitigation-rise");
         applied.addObject().put("key", key).put("id", paid);
         applied.addObject().put("key", key).put("id", plate);
         if (guardedCookie == null) guardedCookie = cookie();
@@ -483,12 +497,12 @@ abstract class OnlineServerTestBase {
     // checked by LinkedGrantsTest, WitchItemsAndLinkedPoolsTest and HostEffectLifecycleTest.
 
     ObjectNode warriorSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Warrior").put("subclass", "Call of the " + subclass).put("level", 5);
         sheet.putObject("proficiency").put("on", 3).put("slots", 6);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("warrior".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("warrior-call-of-the-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -501,11 +515,11 @@ abstract class OnlineServerTestBase {
     }
 
     ObjectNode bardSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Bard").put("subclass", subclass).put("level", 5);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
             if ("bard".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("bard-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -528,12 +542,12 @@ abstract class OnlineServerTestBase {
     }
 
     ObjectNode seraphSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Seraph").put("subclass", subclass).put("level", 8);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
         String prefix = "seraph-" + subclass.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-";
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"seraph".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith(prefix)) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -546,11 +560,11 @@ abstract class OnlineServerTestBase {
     }
 
     ObjectNode sorcererSheet() throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Sorcerer").put("subclass", "Primal Origin");
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
             if (!"sorcerer".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith("sorcerer-primal-origin-")) continue;
             for (JsonNode feature : entry.path("features")) {
                 ObjectNode learned = feature.deepCopy();
@@ -724,9 +738,9 @@ abstract class OnlineServerTestBase {
     }
 
     ObjectNode transformationSheet(String name) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         JsonNode entry = java.util.stream.StreamSupport.stream(
-                LiveCatalogs.read(compendiumDir, "transformations").path("entries").spliterator(), false)
+                TestCatalogs.read(compendiumDir, "transformations").path("entries").spliterator(), false)
                 .filter(item -> name.equals(item.path("name").asText())).findFirst().orElseThrow();
         sheet.put("transformation", name);
         sheet.set("heritage", entry.path("features").deepCopy());
@@ -736,7 +750,7 @@ abstract class OnlineServerTestBase {
     }
 
     JsonNode deathEntry(String file, String name) throws Exception {
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, file).path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, file).path("entries"))
             if (name.equals(entry.path("name").asText())) return entry.deepCopy();
         throw new AssertionError("Missing catalog entry " + name);
     }
@@ -756,7 +770,7 @@ abstract class OnlineServerTestBase {
         store.saveSheet(campaign.getId(), "source", source.toString());
         store.saveSheet(campaign.getId(), "target", target.toString());
         if (texts != null) {
-            ObjectNode catalog = (ObjectNode) LiveCatalogs.read(catalogs, "communities.json");
+            ObjectNode catalog = (ObjectNode) TestCatalogs.read(catalogs, "communities.json");
             for (JsonNode community : catalog.path("entries"))
                 for (JsonNode feature : community.path("features"))
                     if ("Close-Knit".equals(feature.path("name").asText()))
@@ -781,7 +795,7 @@ abstract class OnlineServerTestBase {
         compendiumDir = temp.resolve("dm-compendium");
         java.nio.file.Files.createDirectories(compendiumDir);
         // Hosting (re)starts only with the catalog folder's shared texts file.
-        java.nio.file.Files.copy(LiveCatalogs.LIVE.resolve(TextCatalog.FILE), compendiumDir.resolve(TextCatalog.FILE));
+        java.nio.file.Files.copy(TestCatalogs.ROOT.resolve(TextCatalog.FILE), compendiumDir.resolve(TextCatalog.FILE));
         java.nio.file.Files.writeString(compendiumDir.resolve("items.json"), """
                 {"category":"items","label":"Items","entries":[{"id":"torch","name":"Host torch","text":"Light.","automation":{"rules":[]}}]}
                 """);
@@ -819,7 +833,7 @@ abstract class OnlineServerTestBase {
         rewardSheet(1, 3);
         ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("ranger-beastbound-foundation".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features")) features.add(feature.deepCopy());
         features.addObject().put("name", "Pummeljoy");
@@ -833,9 +847,9 @@ abstract class OnlineServerTestBase {
 
     ObjectNode weaponSheet(String... weaponIds) throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("gunner").name("Gunner").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         var weapons = sheet.putArray("activeWeapons");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "weapons").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "weapons").path("entries"))
             if (List.of(weaponIds).contains(entry.path("id").asText()))
                 weapons.addObject().put("name", entry.path("name").asText())
                         .put("slot", "secondary".equals(entry.path("weapon").path("slot").asText()) ? "Secondary" : "Primary")
@@ -869,7 +883,7 @@ abstract class OnlineServerTestBase {
     }
 
     JsonNode catalogAutomation(String file, String id) throws Exception {
-        for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
+        for (JsonNode entry : TestCatalogs.read(catalogs, file).path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation");
         throw new AssertionError(id);
     }

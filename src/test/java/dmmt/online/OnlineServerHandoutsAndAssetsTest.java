@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OnlineServerHandoutsAndAssetsTest extends OnlineServerTestBase {
     @Test
     void servesBundledItemArtworkToPlayerBrowsersWithoutExternalRequests() throws Exception {
-        JsonNode entry = LiveCatalogs.read(catalogs, "items.json").path("entries").get(0);
+        JsonNode entry = TestCatalogs.entry("items", "test-pictured-item");
         String image = entry.path("image").asText();
         assertTrue(ItemArtwork.validPath(image));
         var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + image))

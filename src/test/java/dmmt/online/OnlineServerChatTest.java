@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -63,8 +64,9 @@ class OnlineServerChatTest extends OnlineServerTestBase {
             server.dmReactionPrompt("Agility");
             JsonNode prompt = inbox.next("chat");
             JsonNode otherPrompt = otherInbox.next("chat");
-            assertEquals("Agility Reaction Roll", prompt.path("text").asText());
-            assertEquals("Agility Reaction Roll", otherPrompt.path("text").asText());
+            String reaction = TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility"));
+            assertEquals(reaction, prompt.path("text").asText());
+            assertEquals(reaction, otherPrompt.path("text").asText());
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
             assertEquals("Agility", otherPrompt.path("reactionPrompt").path("trait").asText());
             assertFalse(prompt.has("difficulty"));

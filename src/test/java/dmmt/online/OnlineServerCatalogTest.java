@@ -70,7 +70,8 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
             assertEquals("Second save", sheet.path("notes").asText());
         }
         assertEquals(1, store.historyTail(campaign.getId(), 10).stream()
-                .filter(entry -> entry.path("text").asText().startsWith("Hero no longer has Check: the GM removed it from Bard.")).count());
+                .filter(entry -> entry.path("text").asText().startsWith(TestCatalogs.texts().text("notice.featureRemoved",
+                        java.util.Map.of("character", "Hero", "feature", "Check", "entry", "Bard")))).count());
         Files.writeString(bard, kept);
         Files.delete(bard);
         var missing = sheetRead(cookie, "reference");
@@ -127,6 +128,8 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
         assertEquals(304, http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie)
                 .header("If-None-Match", first.headers().firstValue("ETag").orElseThrow()).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
         assertEquals(401, http.send(HttpRequest.newBuilder(URI.create(uri)).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        // A host phrase, as the texts read when hosting started word it.
+        String phrase = TextTemplates.notEnoughTrack("hope");
         assertEquals(404, http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/compendium/texts"))
                 .header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString()).statusCode(), "texts.json is not a catalog");
         // The session keeps the texts read when hosting started; an edit mid-session (here an invalid one) changes neither
@@ -135,11 +138,12 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
         var unchanged = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(200, unchanged.statusCode());
         assertEquals(first.body(), unchanged.body());
-        assertEquals("Not enough Hope", TextTemplates.notEnoughTrack("hope"));
+        assertEquals(phrase, TextTemplates.notEnoughTrack("hope"));
         server.stop();
         TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
         assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());
         // A folder without the file gets the shipped one and hosts.
+        shippedTextsFallback = true;
         java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
         server.start();
         assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8),
@@ -201,7 +205,7 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
             assertEquals(200, appended.statusCode(), appended.body());
             assertEquals("host-torch-custom", MAPPER.readTree(appended.body()).path("id").asText());
             assertEquals("catalogChanged", inbox.next("catalogChanged").path("type").asText());
-            JsonNode disk = LiveCatalogs.read(compendiumDir, "items");
+            JsonNode disk = TestCatalogs.read(compendiumDir, "items");
             assertEquals(document.path("entries").get(0), disk.path("entries").get(0));
             assertEquals(unchanged, java.nio.file.Files.readString(torchFile), "the copy is a new file; the base is not rewritten");
             assertEquals(disk.path("entries").get(1), MAPPER.readTree(compendiumDir.resolve("items").resolve("host-torch-custom.json").toFile()));

@@ -1,0 +1,70 @@
+{
+ "id": "test-rise-card",
+ "name": "Test Rise Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Add your Proficiency to your Severe threshold; clear a Stress when you mark Hit Points from an attack (modelled on Rise Up).",
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "severeThreshold",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     }
+    ]
+   },
+   {
+    "id": "mitigation-rise",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Test Rise Card",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "damageGate",
+      "gate": "marksHp"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "stressCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: test cleared {cleared} Stress.",
+      "values": {
+       "cleared": {
+        "expr": "results.stressCleared"
+       }
+      }
+     }
+    ],
+    "description": "Test: clear a Stress when you mark Hit Points.",
+    "texts": {
+     "option": "Test: Proficiency to Severe",
+     "name": "Test Rise Card"
+    }
+   }
+  ]
+ }
+}

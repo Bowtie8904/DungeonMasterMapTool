@@ -75,7 +75,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     void adaptabilityRerollsARealPostedRollThatUsedAnExperience() throws Exception {
         ObjectNode sheet = splendorActor("human");
         JsonNode adaptability = null;
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "ancestries").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "ancestries").path("entries"))
             for (JsonNode feature : entry.path("features")) if ("Adaptability".equals(feature.path("name").asText())) adaptability = feature;
         assertNotNull(adaptability);
         assertEquals("source:experience", adaptability.path("automation").path("rules").path(0).path("trigger").path("on").asText());
@@ -250,7 +250,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     void exclusiveEffectsMoveBetweenCharactersAndReachNpcTokens() throws Exception {
         ObjectNode storm = splendorActor("storm");
         JsonNode eye = null;
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "ancestries").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "ancestries").path("entries"))
             for (JsonNode feature : entry.path("features")) if ("Eye of the Storm".equals(feature.path("name").asText())) eye = feature;
         assertNotNull(eye);
         storm.withArray("heritage").add(((ObjectNode) eye.deepCopy()).put("instanceId", "eye"));
@@ -352,7 +352,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
                 ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", casts[i][1])
                         .put("id", "aura-" + i).put("source", "aura-" + caster);
                 JsonNode aura = null;
-                for (JsonNode card : LiveCatalogs.read(LIVE, "domain-cards").path("entries"))
+                for (JsonNode card : TestCatalogs.read(catalogs, "domain-cards").path("entries"))
                     if ("shield-aura".equals(card.path("id").asText())) aura = card;
                 assertNotNull(aura);
                 apply.set("effect", k8Effect(aura.path("automation"), "action-use"));
@@ -625,7 +625,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         campaign.getActors().add(actor);
         ObjectNode sheet = witchHostSheet();
         var cards = sheet.putArray("loadout");
-        for (JsonNode card : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+        for (JsonNode card : TestCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if (List.of("Mass Disguise", "Night Terror").contains(card.path("name").asText()))
                 cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "Mass Disguise".equals(card.path("name").asText()) ? "c1" : "c2"));
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
@@ -746,8 +746,8 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
      */
     @Test
     void aCopycatBorrowsThroughTheBatchAndTheVaultingClearsItsState() throws Exception {
-        compendiumDir = LIVE;
-        JsonNode copycatCard = java.util.stream.StreamSupport.stream(LiveCatalogs.read(LIVE, "domain-cards")
+        compendiumDir = catalogs;
+        JsonNode copycatCard = java.util.stream.StreamSupport.stream(TestCatalogs.read(catalogs, "domain-cards")
                 .path("entries").spliterator(), false).filter(entry -> "Copycat".equals(entry.path("name").asText())).findFirst().orElseThrow();
         assertTrue(copycatCard.path("automation").has("rules"), "Copycat is v2 in the live catalog");
         ObjectNode lender = copycatTable(copycatCard);
@@ -829,11 +829,11 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     }
 
     private ObjectNode guardianSheet(int level) throws Exception {
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Guardian").put("subclass", "Vengeance").put("level", level);
         sheet.putArray("effects");
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
             if ("guardian".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("guardian-vengeance-")) {
                 for (JsonNode feature : entry.path("features")) {
                     ObjectNode learned = feature.deepCopy();
@@ -885,7 +885,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         rd3SetInstance(sheet, "features", "Prayer Dice", "prayer");
         sheet.putObject("hope").put("slots", 6).put("on", 3);
         store.saveSheet(campaign.getId(), "seraph", sheet.toString());
-        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet(COMMUNITY).toString());
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -1194,7 +1194,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("offline").build());
         campaign.getActors().add(Campaign.Actor.builder().id("unsaved").name("Unsaved").ownerId("offline").build());
         campaign.getActors().add(Campaign.Actor.builder().id("npc").name("NPC").build());
-        store.saveSheet(campaign.getId(), "ally", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet(COMMUNITY).toString());
         ObjectNode bard = bardSheet("Troubadour");
         ObjectNode rally = null;
         for (JsonNode feature : bard.path("features")) if ("Rally".equals(feature.path("name").asText())) rally = (ObjectNode) feature;
@@ -1284,7 +1284,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     @Test
     void superiorAlconiteExpendsItsChargeThroughTheAfterRollBatch() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("caster").name("Caster").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ObjectNode crystal = (ObjectNode) deathEntry("items.json", "Superior Alconite Crystal");
         assertTrue(crystal.path("automation").has("rules"), "the live crystal is v2");
         sheet.putArray("inventory").addObject().put("name", crystal.path("name").asText()).put("type", "gear").put("qty", 1)
@@ -1330,10 +1330,10 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     @Test
     void invigoratingGainsFocusOnceThroughTheAfterRollBatch() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("martial").name("Martial Artist").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.putObject("resources").put("focus", 5);
         var features = sheet.putArray("features");
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "classes").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries"))
             if ("brawler-martial-artist-foundation".equals(entry.path("id").asText()))
                 for (JsonNode feature : entry.path("features")) {
                     // Focus (a separate feature of the subclass) declares the pool Stance Fighter binds.

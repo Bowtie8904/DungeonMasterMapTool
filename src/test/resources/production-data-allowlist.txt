@@ -1,19 +1,6 @@
 # Test classes (simple names) not yet moved off the production data (dmmap-daggerheart catalogs or texts.json wording).
 # A listed class still gets the shipped texts (TestTextsExtension). The list only shrinks; see ProductionDataGuardTest and
 # docs/DEVELOPMENT.md, "Test data".
-OnlineServerAutomationBatchTest
-OnlineServerCardSharingTest
-OnlineServerCatalogTest
-OnlineServerChatTest
-OnlineServerDeathMovesTest
 OnlineServerFeatureClaimsTest
 OnlineServerFeaturesTest
-OnlineServerGoldenMessagesTest
-OnlineServerHandoutsAndAssetsTest
-OnlineServerHelpAndDmEffectsTest
-OnlineServerMapTest
 OnlineServerRestAndDowntimeTest
-OnlineServerRollsTest
-OnlineServerSessionsTest
-OnlineServerSheetsTest
-OnlineServerTestBase

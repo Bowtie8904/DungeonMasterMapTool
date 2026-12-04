@@ -112,7 +112,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     @Test
     void recipeDowntimeMovesCraftTheirCatalogConsumableWithinTheCarryCap() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("v2-brewer").name("Brewer").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ObjectNode recipe = (ObjectNode) deathEntry("items.json", "Minor Health Potion Recipe");
         assertTrue(recipe.path("automation").has("rules"), "the live recipe is v2");
         sheet.putArray("inventory").addObject().put("name", recipe.path("name").asText()).put("type", "gear").put("qty", 1)
@@ -153,7 +153,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     }
 
     private JsonNode rd2Automation(String file, String id) throws Exception {
-        JsonNode catalog = LiveCatalogs.read(catalogs, file);
+        JsonNode catalog = TestCatalogs.read(catalogs, file);
         for (JsonNode entry : catalog.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry.path("automation").deepCopy();
         throw new AssertionError("Missing catalog entry " + id);
@@ -192,11 +192,11 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
                 JsonNode automation = rd2Automation(file, id);
                 assertTrue(automation.has("rules"), id + " live entry is v2");
                 if (row.equals("card")) {
-                    for (JsonNode card : LiveCatalogs.read(catalogs, file).path("entries"))
+                    for (JsonNode card : TestCatalogs.read(catalogs, file).path("entries"))
                         if (id.equals(card.path("id").asText())) sheet.withArray("loadout").add(((ObjectNode) card.deepCopy()).set("automation", automation));
                 } else {
                     String name = null;
-                    for (JsonNode entry : LiveCatalogs.read(catalogs, file).path("entries"))
+                    for (JsonNode entry : TestCatalogs.read(catalogs, file).path("entries"))
                         if (id.equals(entry.path("id").asText())) name = entry.path("name").asText();
                     sheet.putArray("inventory").addObject().put("name", name).put("type", row).put("qty", 2).set("automation", automation);
                 }
@@ -355,7 +355,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         assertEquals(25, savedRest.path("gold").asInt());
         assertEquals(1, savedRest.path("shortRestsInRow").asInt());
 
-        ObjectNode beforeDamage = bloodSheet("octarine-brace");
+        ObjectNode beforeDamage = bloodSheet("test-fear-brace-card");
         store.saveSheet(campaign.getId(), "versioned-damage", beforeDamage.toString());
         String staleDamageVersion = MAPPER.readTree(sheetRead(cookie, "versioned-damage").body()).path("version").asText();
         ObjectNode latestDamage = beforeDamage.deepCopy().put("notes", "Updated by DM").put("gold", 17);
@@ -378,17 +378,17 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     @Test
     void restRepairGainsLiveReservoirPlateHopeOnce() throws Exception {
         // Only the live armor (a legacy armor's overflowHope is not read).
-        for (Path folder : List.of(LIVE)) {
+        for (Path folder : List.of(catalogs)) {
             String actorId = "reservoir-rest-v2";
             campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Plated").ownerId(playerId()).build());
             ObjectNode before = witchHostSheet();
             ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
-            for (JsonNode entry : LiveCatalogs.read(folder, "armor").path("entries"))
+            for (JsonNode entry : TestCatalogs.read(folder, "armor").path("entries"))
                 if ("reservoir-plate".equals(entry.path("id").asText())) {
                     armor.set("feature", entry.path("feature").deepCopy());
                     armor.set("automation", entry.path("automation").deepCopy());
                 }
-            assertEquals(folder == LIVE, armor.path("automation").has("rules"));
+            assertEquals(folder == catalogs, armor.path("automation").has("rules"));
             before.putObject("armorTrack").put("on", 1).put("slots", 3);
             before.withObject("/hope").put("on", 2).put("slots", 6);
             store.saveSheet(campaign.getId(), actorId, before.toString());
@@ -492,7 +492,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     @Test
     void tideIsGainedUpToTheLevelAndClearedAtANewSessionOnly() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Sailor").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         assertTrue(sheet.path("heritage").get(0).path("automation").has("rules"), "the live Seaborne feature is v2");
         sheet.put("name", "Sailor");
         sheet.putObject("proficiency").put("on", 3).put("total", 3).put("slots", 6);
@@ -531,12 +531,12 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     @Test
     void spellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("reward-actor").name("Caster").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.putArray("loadout");
         sheet.putArray("vault");
         for (String id : List.of("teleport", "book-of-homet", "book-of-vagras")) {
             JsonNode card = java.util.stream.StreamSupport.stream(
-                    LiveCatalogs.read(compendiumDir, "domain-cards").path("entries").spliterator(), false)
+                    TestCatalogs.read(compendiumDir, "domain-cards").path("entries").spliterator(), false)
                     .filter(item -> id.equals(item.path("id").asText())).findFirst().orElseThrow();
             ((ObjectNode) card).put("instanceId", id);
             sheet.withArray("loadout").add(card.deepCopy());
@@ -572,7 +572,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
         String cookie = cookie();
         for (boolean longRest : List.of(false, true)) {
-            ObjectNode sheet = communitySheet("Seaborne");
+            ObjectNode sheet = communitySheet(COMMUNITY);
             sheet.put("permanentHp", 1);
             sheet.putArray("effects").addObject().put("id", "locked").put("name", "Volatile Toxins")
                     .put("kind", "debuff").put("until", "rest").put("lockedHp", 1);
@@ -614,7 +614,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         String cookie = cookie();
         JsonNode brewed = MAPPER.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile()).path("v2");
         for (boolean longRest : List.of(false, true)) {
-            ObjectNode sheet = communitySheet("Seaborne");
+            ObjectNode sheet = communitySheet(COMMUNITY);
             sheet.put("permanentHp", 1);
             sheet.set("effects", brewed.path("effects").deepCopy());
             assertEquals(1, sheet.path("effects").findValues("lockedHp").size());
@@ -657,9 +657,9 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
      */
     @Test
     void safeHavenCastCommitsThroughTheBatchAndItsEffectGivesTheRestAnExtraMove() throws Exception {
-        ObjectNode caster = communitySheet("Seaborne");
+        ObjectNode caster = communitySheet(COMMUNITY);
         JsonNode card = null;
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "domain-cards").path("entries"))
             if ("safe-haven".equals(entry.path("id").asText())) card = entry;
         assertNotNull(card);
         assertTrue(card.path("automation").has("rules"), "the live Safe Haven is v2");
@@ -667,7 +667,7 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("haven-caster").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("haven-target").name("Ally").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "haven-caster", caster.toString());
-        store.saveSheet(campaign.getId(), "haven-target", communitySheet("Seaborne").toString());
+        store.saveSheet(campaign.getId(), "haven-target", communitySheet(COMMUNITY).toString());
         JsonNode effect = null;
         for (JsonNode rule : card.path("automation").path("rules"))
             if ("action-use".equals(rule.path("id").asText()))
@@ -722,9 +722,9 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     @Test
     void cockerelClawTeaRefreshesTheOtherSourcesRestUsesThroughTheBatch() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("tea-drinker").name("Drinker").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         JsonNode tea = null;
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, "consumables").path("entries"))
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, "consumables").path("entries"))
             if ("cockerel-claw-tea".equals(entry.path("id").asText())) tea = entry;
         assertNotNull(tea);
         assertTrue(tea.path("automation").has("rules"), "the live tea is v2");

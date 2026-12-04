@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -21,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class OnlineServerRollsTest extends OnlineServerTestBase {
     @Test
     void dreadInvokeTormentAttributesTheAddedTotalWithoutRerollingDice() throws Exception {
-        splendorActor("torment", "Invoke Torment");
+        splendorActor("torment", "Test Charged Strike");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
@@ -29,19 +30,19 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
                     .put("source", "damage").put("expression", "(2d6+3+0)*2");
             var parts = input.putArray("contributions");
             parts.addObject().put("label", "Weapon").put("expression", "(2d6+3)*2");
-            parts.addObject().put("label", "Invoke Torment: target has full Stress").put("expression", "(0)*2");
+            parts.addObject().put("label", "Test Charge: double weapon damage").put("expression", "(0)*2");
             for (JsonNode part : parts) {
                 ((ObjectNode) part).putArray("notes").addObject()
-                        .put("label", "Invoke Torment: target has full Stress").put("impact", "Double the rolled damage total");
+                        .put("label", "Test Charge: double weapon damage").put("impact", "Double the rolled damage total");
                 // The doubling marker (the rule's texts.doubled and the doubling option's applied label).
-                ((ObjectNode) part).putObject("doublingOption").put("label", "Invoke Torment").putArray("options").add("Invoke Torment: target has full Stress");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Test Charge").putArray("options").add("Test Charge: double weapon damage");
             }
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
             assertEquals(2, roll.path("rolls").size());
             assertEquals(2, roll.path("breakdown").size());
             int base = roll.path("breakdown").path(0).path("total").asInt();
-            assertEquals("Invoke Torment", roll.path("breakdown").path(1).path("label").asText());
+            assertEquals("Test Charge", roll.path("breakdown").path(1).path("label").asText());
             assertEquals(base, roll.path("breakdown").path(1).path("total").asInt());
             assertEquals(base * 2, roll.path("total").asInt());
         } finally { ws.abort(); }
@@ -49,7 +50,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void splendorSmiteDoublesAllDamageIncludingHostBonusesAndAttributesExtraSeparately() throws Exception {
-        splendorActor("smiter", "Smite");
+        splendorActor("smiter", "Test Charged Strike");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
@@ -57,21 +58,21 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
                     .put("expression", "(2d6+3+8+1d4+2+0+0)*2").put("source", "damage");
             var parts = input.putArray("contributions");
             parts.addObject().put("label", "Weapon").put("expression", "(2d6+3)*2")
-                    .putArray("notes").addObject().put("label", "Smite").put("impact", "Double the rolled damage total");
+                    .putArray("notes").addObject().put("label", "Test Charge").put("impact", "Double the rolled damage total");
             parts.addObject().put("label", "Critical").put("expression", "(8)*2");
             parts.addObject().put("label", "Other bonus").put("expression", "(1d4+2)*2");
             // The combo and matching-dice options' own contributions, marked (not named), take their extra dice.
             parts.addObject().put("label", "Brawler - Combo Strike").put("expression", "(0)*2").put("combo", "Combo Strike rolls");
             parts.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
             for (JsonNode part : parts)
-                ((ObjectNode) part).putObject("doublingOption").put("label", "Smite").putArray("options").add("Smite");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Test Charge").putArray("options").add("Test Charge");
             input.putObject("damageRules").put("comboDie", 4).put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
             int base = 0;
             JsonNode smite = null;
             for (JsonNode part : roll.path("breakdown"))
-                if ("Smite".equals(part.path("label").asText())) smite = part;
+                if ("Test Charge".equals(part.path("label").asText())) smite = part;
                 else base += part.path("total").asInt();
             assertNotNull(smite);
             assertEquals(base, smite.path("total").asInt());
@@ -84,7 +85,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void splendorSmiteRecognizesBrowserLabelAndKeepsEachBonusUndoubled() throws Exception {
-        splendorActor("smiter", "Smite");
+        splendorActor("smiter", "Test Charged Strike");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
@@ -103,11 +104,11 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             parts.addObject().put("label", "Critical hit (maximum dice)").put("expression", "(8)*2");
             parts.addObject().put("label", "Other bonus").put("expression", "(1d4+2)*2");
             parts.addObject().put("label", "Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
-            parts.addObject().put("label", "Smite: double weapon damage (magic)").put("expression", "(0)*2");
+            parts.addObject().put("label", "Test Charge: double weapon damage").put("expression", "(0)*2");
             for (JsonNode part : parts) {
-                ((ObjectNode) part).putArray("notes").addObject().put("label", "Smite: double weapon damage (magic)")
+                ((ObjectNode) part).putArray("notes").addObject().put("label", "Test Charge: double weapon damage")
                         .put("impact", "Double the rolled damage total");
-                ((ObjectNode) part).putObject("doublingOption").put("label", "Smite").putArray("options").add("Smite: double weapon damage (magic)");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Test Charge").putArray("options").add("Test Charge: double weapon damage");
             }
             input.putObject("damageRules").put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
@@ -127,9 +128,9 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
                 base += part.path("total").asInt();
                 assertFalse(part.path("expression").asText().contains("*2"));
                 assertTrue(part.path("notes").isMissingNode() || part.path("notes").findValuesAsText("label").stream()
-                        .noneMatch(label -> label.startsWith("Smite")));
+                        .noneMatch(label -> label.startsWith("Test Charge")));
             }
-            assertEquals("Smite", breakdown.path(5).path("label").asText());
+            assertEquals("Test Charge", breakdown.path(5).path("label").asText());
             assertEquals(base, breakdown.path(5).path("total").asInt());
             assertEquals(base * 2, roll.path("total").asInt());
         } finally { ws.abort(); }
@@ -138,7 +139,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
     @Test
     void boneValorIncomingDamageGrantsFearAndClearsRiseUpStressOnlyOnce() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("braced").name("Braced").ownerId(playerId()).build());
-        ObjectNode before = bloodSheet("octarine-brace", "rise-up");
+        ObjectNode before = bloodSheet("test-fear-brace-card", "test-rise-card");
         before.putObject("description").put("Notes", "d".repeat(70_000));
         before.putObject("armorTrack").put("on", 0).put("slots", 6);
         before.withObject("/stress").put("on", 3);
@@ -152,11 +153,11 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         damage.set("sheet", next);
         ObjectNode input = damage.putObject("input").put("damage", 12).put("type", "physical").put("armor", true);
         // Both cards are v2 in the live catalog; a rule's ID is mitigation-<option id>.
-        input.putArray("selected").add("card:Octarine Brace/mitigation-octarine");
+        input.putArray("selected").add("card:Test Fear Brace/mitigation-octarine");
         ObjectNode result = damage.putObject("result").put("armorUsed", 1).put("armorMarked", 1).put("hp", 1).put("final", 1);
         var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Octarine Brace").put("id", "mitigation-octarine");
-        applied.addObject().put("key", "card:Rise Up").put("id", "mitigation-rise");
+        applied.addObject().put("key", "card:Test Fear Brace").put("id", "mitigation-octarine");
+        applied.addObject().put("key", "card:Test Rise Card").put("id", "mitigation-rise");
         int fear = campaign.getFear();
         String cookie = cookie();
         assertTrue(MAPPER.writeValueAsBytes(body).length > 65536);
@@ -188,7 +189,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
     @Test
     void repostRollPostsTheRollAgainWithoutTheChosenDiceInTheBatchTransaction() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
-        ObjectNode hero = communitySheet("Seaborne");
+        ObjectNode hero = communitySheet(COMMUNITY);
         hero.putArray("loadout").add(claimsCard("Chain Lightning", "chain", MAPPER.readTree("""
                 {"rules":[{"id":"arc","label":"Arc to the next target","trigger":{"type":"roll","phase":"after","on":"damage","activation":"optional"},
                   "presentation":{"noReport":true},
@@ -313,17 +314,20 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
+    /** A transformation whose roll option makes the Fear Die a d20. */
+    private static final String FEAR_D20 = "Test Fear D20 Transformation";
+
     @Test
     void fearD20RollsKeepDualityAndRewardClaimsWithEitherHopeDie() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("vampire").name("Vampire").ownerId(playerId()).build());
-        ObjectNode sheet = transformationSheet("Vampire");
+        ObjectNode sheet = transformationSheet(FEAR_D20);
         store.saveSheet(campaign.getId(), "vampire", sheet.toString());
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
             for (int hopeSides : List.of(12, 20)) {
-                sheet = transformationSheet("Vampire");
+                sheet = transformationSheet(FEAR_D20);
                 store.saveSheet(campaign.getId(), "vampire", sheet.toString());
                 long seed = 0;
                 while (true) {
@@ -399,7 +403,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
             JsonNode extra = result.path("breakdown").path(1);
-            assertEquals("Rampage: extra dice", extra.path("label").asText());
+            assertEquals(TextCatalog.sharedText("roll.breakdown.extraDice", java.util.Map.of("label", "Rampage")), extra.path("label").asText());
             assertEquals("Rampage", extra.path("rollSource").path("name").asText());
             assertTrue(extra.path("total").asInt() > 0);
             assertEquals(1 + extra.path("total").asInt(), result.path("total").asInt());
@@ -518,7 +522,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             ((ArrayNode) msg.path("contributions")).addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Strike rolls");
             ws.sendText(msg.toString(), true).join();
             JsonNode result = inbox.next("roll");
-            assertTrue(result.toString().contains("{\"label\":\"Exacting\",\"impact\":\"Damage dice showing 1 count as maximum; Combo Dice remain unmodified.\"}"),
+            assertTrue(result.toString().contains("{\"label\":\"Exacting\",\"impact\":\"" + TextCatalog.sharedText("damage.note.maximumOnes") + "\"}"),
                     result.toString());
             int total = 0;
             for (JsonNode part : result.path("breakdown")) total += part.path("total").asInt();
@@ -539,34 +543,37 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void reloadingRollsAfterNewAttacksUnloadsOnOneAndBlocksUntilReloaded() throws Exception {
-        weaponSheet("blunderbuss");
+        weaponSheet("test-reloading-weapon");
+        String weapon = TestCatalogs.entry("weapons", "test-reloading-weapon").path("name").asText();
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
             inbox.next("hello");
             String attack = """
-                    {"type":"roll","kind":"duality","expression":"2d12","source":"attack,trait:Finesse,action","actorId":"gunner","weapon":"Blunderbuss"}
-                    """;
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"attack,trait:Finesse,action","actorId":"gunner","weapon":"%s"}
+                    """.formatted(weapon);
             diceSeed(seedFor(random -> { random.nextInt(12); random.nextInt(12); return random.nextInt(6) != 0; }));
             ws.sendText(attack, true).join();
             JsonNode loaded = inbox.next("roll");
-            assertTrue(loaded.path("featureRoll").path("consequence").asText().contains("stays loaded"), loaded.toString());
+            assertEquals(TextCatalog.sharedText("roll.reloading.loaded", java.util.Map.of("dice", "d6", "result", loaded.path("featureRoll").path("result").asInt(), "weapon", weapon)),
+                    loaded.path("featureRoll").path("consequence").asText(), loaded.toString());
             assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "gunner")).path("effects").size());
 
             diceSeed(seedFor(random -> { random.nextInt(12); random.nextInt(12); return random.nextInt(6) == 0; }));
             ws.sendText(attack, true).join();
             JsonNode unloaded = inbox.next("roll");
-            assertTrue(unloaded.path("featureRoll").path("consequence").asText().contains("unloaded"), unloaded.toString());
+            assertEquals(TextCatalog.sharedText("roll.reloading.unloaded", java.util.Map.of("dice", "d6", "result", 1, "weapon", weapon)),
+                    unloaded.path("featureRoll").path("consequence").asText(), unloaded.toString());
             JsonNode effect = MAPPER.readTree(store.loadSheet(campaign.getId(), "gunner")).path("effects").path(0);
-            assertEquals("Blunderbuss", effect.path("unloadedWeapon").asText());
+            assertEquals(weapon, effect.path("unloadedWeapon").asText());
             // A v2 instance whose Reload action rule spends 1 Stress and ends it (ReloadingUnloadedEffectTest).
-            assertEquals("Blunderbuss: Unloaded", effect.path("key").asText());
+            assertEquals(TextCatalog.sharedText("effect.unloaded.name", java.util.Map.of("weapon", weapon)), effect.path("key").asText());
             assertEquals("action-reload", effect.path("automation").path("rules").path(0).path("id").asText());
             assertTrue(effect.path("actions").isMissingNode());
 
             ws.sendText(attack, true).join();
-            assertTrue(inbox.next("error").toString().contains("unloaded"));
+            assertTrue(inbox.next("error").toString().contains(TextCatalog.sharedText("blocked.unloaded", java.util.Map.of("weapon", weapon))));
             ws.sendText(attack.replace("attack,trait", "attack,reroll,trait"), true).join();
             JsonNode reroll = inbox.next("roll");
             assertFalse(reroll.has("featureRoll"), "Rerolls of the same attack do not roll Reloading again");
@@ -596,7 +603,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             ws.sendText(msg.toString(), true).join();
             JsonNode brutal = inbox.next("roll");
             assertEquals(3, brutal.path("rolls").size());
-            assertEquals("Brutal: extra dice", brutal.path("breakdown").path(1).path("label").asText());
+            assertEquals(TextCatalog.sharedText("roll.breakdown.extraDice", java.util.Map.of("label", "Brutal")), brutal.path("breakdown").path(1).path("label").asText());
             int total = 0;
             for (JsonNode part : brutal.path("breakdown")) total += part.path("total").asInt();
             assertEquals(brutal.path("total").asInt(), total);
@@ -613,7 +620,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             JsonNode rampage = inbox.next("roll");
             assertEquals(3, rampage.path("rolls").size());
             assertEquals(1, rampage.path("rolls").path(0).asInt());
-            assertEquals("Rampage: extra dice", rampage.path("breakdown").path(1).path("label").asText());
+            assertEquals(TextCatalog.sharedText("roll.breakdown.extraDice", java.util.Map.of("label", "Rampage")), rampage.path("breakdown").path(1).path("label").asText());
             total = 0;
             for (JsonNode part : rampage.path("breakdown")) total += part.path("total").asInt();
             assertEquals(rampage.path("total").asInt(), total);
