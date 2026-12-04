@@ -151,7 +151,7 @@ final class LibraryThumbnails {
             loading.remove(key);
             cache.put(key, new Thumbnail(loaded, stamp, levelCount));
             browser.tree.refresh();
-            browser.recentList.refresh();
+            browser.recent.list.refresh();
         });
     }
 }

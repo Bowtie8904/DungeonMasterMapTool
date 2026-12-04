@@ -4,14 +4,11 @@ import dmmt.log.Log;
 import dmmt.service.MapLibraryService;
 import dmmt.service.MapLibraryService.Entry;
 import dmmt.service.MapTreeFilter;
-import dmmt.service.MultiLevelService;
 import dmmt.service.RecentMaps;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.SelectionMode;
 import javafx.scene.control.TextField;
@@ -24,7 +21,6 @@ import javafx.scene.control.TreeView;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -40,7 +36,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -180,7 +175,7 @@ public class MapBrowser extends VBox
         return remote.remoteCatalog == null ? library.getRoot() : remote.remoteRoot == null ? null : remote.remoteRoot.path();
     }
 
-    private Path currentMapFile()
+    Path currentMapFile()
     {
         return remote.remoteCatalog == null ? host.currentMapFile() : remote.remoteCurrent;
     }
@@ -242,8 +237,6 @@ public class MapBrowser extends VBox
 
     static final double THUMB_WIDTH = 48;
     static final double THUMB_HEIGHT = 32;
-    private static final double RECENT_CELL_HEIGHT = 26;
-    private static final int RECENT_VISIBLE_ROWS = 5;
     static final PseudoClass OPEN_MAP = PseudoClass.getPseudoClass("open-map");
     static final PseudoClass DROP_TARGET = PseudoClass.getPseudoClass("drop-target");
     static final PseudoClass MERGE_TARGET = PseudoClass.getPseudoClass("merge-target");
@@ -290,11 +283,8 @@ public class MapBrowser extends VBox
     final Label noResults = new Label("No maps or folders found");
     final LibraryThumbnails thumbnails = new LibraryThumbnails(this);
     HBox actions;
-    private final RecentMaps recentMaps;
+    final RecentMapsList recent;
     boolean resetTreeViewport;
-    final ListView<Path> recentList = new ListView<>();
-    final Button previousMapButton;
-    Path previousMap;
     Entry scannedRoot;
     ContextMenu openMenu;
 
@@ -302,11 +292,7 @@ public class MapBrowser extends VBox
     {
         this.library = library;
         this.host = host;
-        this.recentMaps = recentMaps;
-        previousMapButton = Icons.button(MaterialDesignA.ARROW_LEFT, "Previous map",
-                                         () -> openMap(previousMap));
-        previousMapButton.setId("previous-map");
-        previousMapButton.setDisable(true);
+        this.recent = new RecentMapsList(this, recentMaps);
         getStyleClass().add("sidebar");
         setPrefWidth(270);
         setMinWidth(200);
@@ -404,66 +390,18 @@ public class MapBrowser extends VBox
         catalogStatus.setId("map-catalog-status");
         catalogStatus.setVisible(false);
         catalogStatus.setManaged(false);
-        getChildren().addAll(titleRow, actions, currentCard, searchBox, catalogStatus, noResults, tree, hint, buildRecentBox());
+        getChildren().addAll(titleRow, actions, currentCard, searchBox, catalogStatus, noResults, tree, hint, recent.build());
         refresh();
-    }
-
-    private VBox buildRecentBox()
-    {
-        Label caption = new Label("RECENT MAPS");
-        caption.getStyleClass().add("caption");
-        recentList.getStyleClass().add("recent-maps");
-        recentList.setFixedCellSize(RECENT_CELL_HEIGHT);
-        recentList.setPlaceholder(new Label("No maps opened yet"));
-        recentList.setCellFactory(view -> new RecentCell());
-        recentList.setOnKeyPressed(event -> {
-            Path selected = recentList.getSelectionModel().getSelectedItem();
-            if (event.getCode() == KeyCode.ENTER && selected != null)
-            {
-                openMap(selected);
-                event.consume();
-            }
-        });
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox heading = new HBox(4, caption, spacer, previousMapButton);
-        heading.getStyleClass().add("toolbar-row");
-        heading.setStyle("-fx-alignment: center-left;");
-        VBox box = new VBox(4, heading, recentList);
-        box.getStyleClass().add("recent-maps-box");
-        return box;
     }
 
     void updateRecentList()
     {
-        if (remote.remoteCatalog != null)
-        {
-            recentList.getItems().setAll(remote.remoteRecents);
-            recentList.setPlaceholder(new Label("No host maps opened yet"));
-            recentList.refresh();
-            previousMap = remote.remoteRecents.stream().filter(p -> !p.equals(remote.remoteCurrent)).findFirst().orElse(null);
-            previousMapButton.setDisable(previousMap == null);
-            double height = Math.max(1, Math.min(remote.remoteRecents.size(), RECENT_VISIBLE_ROWS)) * RECENT_CELL_HEIGHT + 2;
-            recentList.setPrefHeight(height);
-            recentList.setMinHeight(height);
-            recentList.setMaxHeight(height);
-            return;
-        }
-        recentList.setPlaceholder(new Label("No maps opened yet"));
-        recentList.getItems().setAll(recentMaps.existing());
-        recentList.refresh();
-        int rows = Math.max(1, Math.min(recentList.getItems().size(), RECENT_VISIBLE_ROWS));
-        double height = rows * RECENT_CELL_HEIGHT + 2;
-        recentList.setPrefHeight(height);
-        recentList.setMinHeight(height);
-        recentList.setMaxHeight(height);
-        previousMap = recentMaps.previous(host.currentMapFile()).orElse(null);
-        previousMapButton.setDisable(previousMap == null);
+        recent.update();
     }
 
     public Button previousMapButton()
     {
-        return previousMapButton;
+        return recent.previousButton;
     }
 
     /**
@@ -630,7 +568,7 @@ public class MapBrowser extends VBox
         {
             String level = host.currentLevelName();
             currentMapName.setText(displayName(current) + (level == null ? "" : " · " + level));
-            recentMaps.record(current);
+            recent.record(current);
         }
         updateRecentList();
         tree.refresh();
@@ -928,44 +866,4 @@ public class MapBrowser extends VBox
     {
         return source().folderLabel(folder);
     }
-
-    // ---- Drag & drop ----
-
-    private final class RecentCell extends ListCell<Path>
-    {
-        RecentCell()
-        {
-            setOnMouseClicked(event -> {
-                if (getItem() != null && event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2)
-                {
-                    openMap(getItem());
-                    event.consume();
-                }
-            });
-        }
-
-        @Override
-        protected void updateItem(Path path, boolean empty)
-        {
-            super.updateItem(path, empty);
-            setGraphic(null);
-            if (empty || path == null)
-            {
-                setText(null);
-                setTooltip(null);
-                pseudoClassStateChanged(OPEN_MAP, false);
-                return;
-            }
-            String name = remote.remoteEntries.containsKey(path) ? remote.remoteEntries.get(path).name() : displayName(path);
-            setText(name);
-            setGraphic(playerMapBadge(path));
-            setContentDisplay(ContentDisplay.RIGHT);
-            Path current = currentMapFile();
-            boolean open = current != null && current.toAbsolutePath().normalize().equals(path);
-            setTooltip(previewTooltip(name + (open ? " (open)" : "") + "\nDouble-click to open",
-                                      thumbnails.thumbnailFor(path)));
-            pseudoClassStateChanged(OPEN_MAP, open);
-        }
-    }
-
 }

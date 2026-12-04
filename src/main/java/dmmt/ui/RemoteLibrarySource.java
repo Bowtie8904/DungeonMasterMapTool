@@ -385,13 +385,13 @@ final class RemoteLibrarySource implements LibrarySource {
                     else
                         reportRemoteFailure("Could not load a host map preview.", failure);
                     browser.tree.refresh();
-                    browser.recentList.refresh();
+                    browser.recent.list.refresh();
                     return;
                 }
                 remotePreviewRetryAfter.remove(key);
                 browser.thumbnails.cache.put(key, new LibraryThumbnails.Thumbnail(image, node == null ? -1 : node.stamp(), node == null ? 0 : node.levels()));
                 browser.tree.refresh();
-                browser.recentList.refresh();
+                browser.recent.list.refresh();
             }
         }));
         return null;
@@ -442,9 +442,9 @@ final class RemoteLibrarySource implements LibrarySource {
         browser.resetTreeViewport = true;
         browser.noResults.setVisible(false);
         browser.noResults.setManaged(false);
-        browser.recentList.getItems().clear();
-        browser.previousMap = null;
-        browser.previousMapButton.setDisable(true);
+        browser.recent.list.getItems().clear();
+        browser.recent.previousMap = null;
+        browser.recent.previousButton.setDisable(true);
         browser.updateCurrentMap();
         browser.refresh();
     }
@@ -556,7 +556,7 @@ final class RemoteLibrarySource implements LibrarySource {
         if (retryRemotePreviews) {
             retryRemotePreviews = false;
             browser.tree.refresh();
-            browser.recentList.refresh();
+            browser.recent.list.refresh();
         }
         refreshRemoteLevels();
         showIdleStatus();
