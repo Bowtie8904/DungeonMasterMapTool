@@ -1,6 +1,5 @@
 package dmmt.api;
 
-import dmmt.ui.ControlVisibility;
 import dmmt.ui.ControlKeyImages;
 import dmmt.log.Log;
 import javafx.event.ActionEvent;
@@ -32,7 +31,12 @@ public final class DmControlApi {
     private Consumer<String> menuCopiedStatus;
     private boolean urlOptionsVisible;
 
-    public DmControlApi(ControlVisibility registry) {
+    /** The controls the API starts with: the DM sidebar's registered nodes by control id. */
+    public interface Registry {
+        Map<String, List<Node>> registeredNodes();
+    }
+
+    public DmControlApi(Registry registry) {
         registry.registeredNodes().forEach(this::register);
     }
 

@@ -1,6 +1,7 @@
 package dmmt.ui;
 
 import dmmt.api.ControlTooltips;
+import dmmt.api.DmControlApi;
 import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import javafx.scene.Node;
@@ -17,7 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Keeps controls alive while removing hidden controls and their layout space. */
-public final class ControlVisibility {
+public final class ControlVisibility implements DmControlApi.Registry {
     private static final Log LOG = Log.of(ControlVisibility.class);
     private final Map<Node, String> controls = new IdentityHashMap<>();
     private final Set<Pane> containers = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
@@ -64,6 +65,7 @@ public final class ControlVisibility {
     }
 
     /** Immutable snapshot including registered rows and their labels/readouts. Nodes remain live. */
+    @Override
     public Map<String, List<Node>> registeredNodes() {
         Map<String, List<Node>> result = new LinkedHashMap<>();
         for (AppSettings.SidebarControl control : AppSettings.SIDEBAR_CONTROLS) {

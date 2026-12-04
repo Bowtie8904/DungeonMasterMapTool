@@ -2,13 +2,12 @@ Cycle detected: Slice api -> \
                 Slice ui -> \
                 Slice api\
   1. Dependencies of Slice api\
-    - Constructor <dmmt.api.DmControlApi.<init>(dmmt.ui.ControlVisibility)> has parameter of type <dmmt.ui.ControlVisibility> in (DmControlApi.java:0)\
-    - Constructor <dmmt.api.DmControlApi.<init>(dmmt.ui.ControlVisibility)> calls method <dmmt.ui.ControlVisibility.registeredNodes()> in (DmControlApi.java:36)\
     - Method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> calls method <dmmt.ui.Icons.tooltip(javafx.scene.control.Control, java.lang.String)> in (ControlTooltips.java:41)\
-    - Method <dmmt.api.DmControlApi.keyImage(java.lang.String, java.lang.String)> calls method <dmmt.ui.ControlKeyImages.png(java.lang.String, java.util.List, java.lang.String)> in (DmControlApi.java:150)\
-    - Method <dmmt.api.DmControlApi.describe(dmmt.api.DmControlApi$Entry)> calls method <dmmt.ui.ControlKeyImages.fingerprint(java.lang.String, java.util.List)> in (DmControlApi.java:334)\
+    - Method <dmmt.api.DmControlApi.keyImage(java.lang.String, java.lang.String)> calls method <dmmt.ui.ControlKeyImages.png(java.lang.String, java.util.List, java.lang.String)> in (DmControlApi.java:154)\
+    - Method <dmmt.api.DmControlApi.describe(dmmt.api.DmControlApi$Entry)> calls method <dmmt.ui.ControlKeyImages.fingerprint(java.lang.String, java.util.List)> in (DmControlApi.java:338)\
   2. Dependencies of Slice ui\
-    - Method <dmmt.ui.ControlVisibility.register(java.lang.String, [Ljavafx.scene.Node;)> calls method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> in (ControlVisibility.java:34)\
+    - Class <dmmt.ui.ControlVisibility> implements interface <dmmt.api.DmControlApi$Registry> in (ControlVisibility.java:0)\
+    - Method <dmmt.ui.ControlVisibility.register(java.lang.String, [Ljavafx.scene.Node;)> calls method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> in (ControlVisibility.java:35)\
     - Constructor <dmmt.ui.AudioOverlay.<init>(dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings)> references method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> in (AudioOverlay.java:105)\
     - Constructor <dmmt.ui.AudioOverlay.<init>(dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings)> calls method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> in (AudioOverlay.java:106)\
     - Constructor <dmmt.ui.AudioOverlay.<init>(dmmt.audio.AudioLibraryService, dmmt.audio.AudioEngine, dmmt.service.AppSettings)> calls method <dmmt.api.ControlTooltips.apply(java.lang.String, javafx.scene.Node)> in (AudioOverlay.java:107)\
