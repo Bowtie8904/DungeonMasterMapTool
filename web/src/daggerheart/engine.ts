@@ -563,7 +563,7 @@ export function weaponWithProfile(w: Weapon, label?: string): Weapon {
 /** Why the weapon cannot attack right now: the host's Unloaded effect (Reloading), a v2 `weaponRestriction` (Pompous). */
 export function weaponAttackBlocker(c: CharacterSheet, w: Weapon): string | null {
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name);
-  if (unloaded) return `${w.name} is unloaded. Reload it first (Effects or the weapon's Reload button).`;
+  if (unloaded) return sharedText('blocked.unloaded', { weapon: w.name });
   for (const requirement of passiveDeclarations(w.automation, 'weaponRestriction')) {
     const value = traitTotal(c, requirement.trait as TraitName);
     if (requirement.max !== undefined && value > requirement.max) return `Requires ${requirement.trait} ${signed(requirement.max)} or lower (currently ${signed(value)}).`;

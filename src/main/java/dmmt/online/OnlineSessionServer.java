@@ -3729,13 +3729,15 @@ public final class OnlineSessionServer {
                 ensureForageCapacity(next, actor.getId());
                 DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), diceRandom);
                 int face = forage.total();
-                report.add("Forager: 1d6 = " + face + ".");
+                // Task TX3c: the forage lines are shared texts, named by the card that forages (its name, not a literal).
+                String forager = card.path("name").asText();
+                report.add(TextCatalog.sharedText("rest.forage.roll", Map.of("source", forager, "dice", "1d6", "result", face)));
                 if (face < 6) addForagedItem(next, actor.getId(), FORAGED_ITEMS.get(face - 1), report);
                 else {
                     ArrayNode choices = MAPPER.createArrayNode();
                     for (String id : FORAGED_ITEMS) {
                         JsonNode item = foragedItem(id);
-                        String label = "Forager: " + item.path("name").asText();
+                        String label = TextCatalog.sharedText("rest.forage.option", Map.of("source", forager, "item", item.path("name").asText()));
                         ObjectNode choice = choices.addObject().put("id", id).put("label", label)
                                 .put("sourceOnly", true).put("exclusiveClaim", true);
                         // Task TX2b: the option's button and report title are explicit, as a claim rule's are.
@@ -3743,7 +3745,7 @@ public final class OnlineSessionServer {
                         choice.putArray("steps").addObject().put("op", "inventory").put("itemId", id);
                     }
                     attachActionBenefits(message, actor, next, MAPPER.createObjectNode().put("allowSourceOwner", true), choices);
-                    report.add("Choose one foraged consumable using this message's buttons.");
+                    report.add(TextCatalog.sharedText("rest.forage.choose"));
                 }
             }
         }
@@ -3885,7 +3887,7 @@ public final class OnlineSessionServer {
     private static final List<String> FORAGED_ITEMS = List.of("foraged-food", "foraged-relic", "foraged-rune", "foraged-vial", "foraged-charm");
 
     private JsonNode foragedItem(String id) throws IOException {
-        if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException("Choose a Forager consumable.");
+        if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageItem"));
         JsonNode consumables = host.compendiumDirectory() == null ? null : catalogs().document("consumables");
         if (consumables == null) throw new IllegalArgumentException("The consumable compendium is unavailable.");
         for (JsonNode entry : consumables.path("entries"))
@@ -7085,13 +7087,15 @@ public final class OnlineSessionServer {
      * blockers read by weapon name, as they read {@code manualChanges} or {@code sourceKey}.
      */
     static ObjectNode unloadedEffect(String weaponName) {
-        String effectName = weaponName + ": Unloaded";
+        // Task TX3c: the effect's name, text and Reload label are shared texts (every reloading weapon words them alike).
+        Map<String, String> weapon = Map.of("weapon", weaponName);
+        String effectName = TextCatalog.sharedText("effect.unloaded.name", weapon);
         ObjectNode effect = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         effect.put("id", "reload-" + java.util.UUID.randomUUID()).put("key", effectName).put("name", effectName)
                 .put("kind", "debuff").put("stacking", "replaceKey")
-                .put("text", "You must mark a Stress to reload " + weaponName + " before you can fire it again.");
+                .put("text", TextCatalog.sharedText("effect.unloaded.text", weapon));
         ObjectNode rule = effect.putObject("automation").putArray("rules").addObject();
-        rule.put("id", "action-reload").put("label", "Reload");
+        rule.put("id", "action-reload").put("label", TextCatalog.sharedText("effect.unloaded.reload"));
         rule.putObject("trigger").put("type", "action");
         ArrayNode steps = rule.putArray("steps");
         ObjectNode spend = steps.addObject().put("type", "spend");
@@ -7118,20 +7122,22 @@ public final class OnlineSessionServer {
         if (reloading == null) return false;
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))
-                throw new IllegalArgumentException(weaponName + " is unloaded. Reload it first (Effects or the weapon's Reload button).");
+                throw new IllegalArgumentException(TextCatalog.sharedText("blocked.unloaded", Map.of("weapon", weaponName)));
         DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
         int fail = reloading.fail();
         String die = reloading.dice().replaceFirst("^1d", "d");
+        // Task TX3c: the check's lines are shared texts.
+        Map<String, Object> vars = Map.of("dice", die, "result", check.total(), "weapon", weaponName);
         String consequence;
         if (check.total() == fail) {
             sheet.withArray("effects").add(unloadedEffect(weaponName));
             sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
-            consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " is unloaded: mark a Stress to reload it before firing again.";
-        } else consequence = "Reloading " + die + ": " + check.total() + ". " + weaponName + " stays loaded.";
+            consequence = TextCatalog.sharedText("roll.reloading.unloaded", vars);
+        } else consequence = TextCatalog.sharedText("roll.reloading.loaded", vars);
         JsonNode existing = roll.path("featureRoll");
         if (existing.isObject())
             ((ObjectNode) existing).put("consequence", existing.path("consequence").asText() + " " + consequence);
-        else roll.putObject("featureRoll").put("name", "Reloading").put("result", check.total()).put("consequence", consequence);
+        else roll.putObject("featureRoll").put("name", TextCatalog.sharedText("roll.reloading.name")).put("result", check.total()).put("consequence", consequence);
         return true;
     }
 
