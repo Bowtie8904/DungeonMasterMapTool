@@ -82,6 +82,10 @@ abstract class SessionService {
         return session.linked;
     }
 
+    final SheetService sheetApi() {
+        return session.sheetApi;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

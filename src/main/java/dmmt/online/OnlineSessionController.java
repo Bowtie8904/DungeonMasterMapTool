@@ -329,7 +329,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         } else {
             String stored = store.loadSheet(edited.getId(), actor.getId());
             ObjectNode sheet = stored == null ? null : (ObjectNode) MAPPER.readTree(stored);
-            if (sheet != null) OnlineSessionServer.setSheetName(sheet, name);
+            if (sheet != null) SheetService.setSheetName(sheet, name);
             store.renameActor(edited, actor, name, sheet);
             campaignChanged(edited);
         }

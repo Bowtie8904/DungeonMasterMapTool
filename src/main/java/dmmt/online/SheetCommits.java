@@ -48,7 +48,7 @@ final class SheetCommits extends SessionService {
             host.actorSheetChanged(actorId);
             ObjectNode notification = MAPPER.createObjectNode().put("type", "sheetChanged").put("actorId", actorId);
             try {
-                notification.put("version", OnlineSessionServer.sheetVersion(store.loadSheet(campaign().getId(), actorId), actor));
+                notification.put("version", SheetService.sheetVersion(store.loadSheet(campaign().getId(), actorId), actor));
             } catch (IOException e) {
                 // A notification without a version still tells clients to reload the sheet.
                 LOG.log(Level.WARNING, "Could not read the sheet version of " + actorId, e);
