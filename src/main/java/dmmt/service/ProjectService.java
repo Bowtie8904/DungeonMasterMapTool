@@ -189,7 +189,8 @@ public class ProjectService
     }
 
     /**
-     * Indexes legacy files without migrating their content or copying assets.
+     * Returns the map file's id. A legacy file without a valid id gets a new one, stored by replacing the file atomically
+     * ({@link #writeMapFile}); its content is not migrated and no assets are copied.
      */
     public synchronized String ensureId(Path mapFile) throws IOException
     {
@@ -204,16 +205,7 @@ public class ProjectService
             id = UUID.randomUUID().toString();
             LOG.info("Assigning new id {} to legacy map {}", id, mapFile);
             object.put("id", id);
-            Path staging = mapFile.resolveSibling(mapFile.getFileName() + ".identity");
-            try
-            {
-                objectMapper.writeValue(staging.toFile(), object);
-                Files.move(staging, mapFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-            finally
-            {
-                Files.deleteIfExists(staging);
-            }
+            writeMapFile(mapFile, objectMapper.writeValueAsBytes(object));
         }
         return id;
     }

@@ -46,6 +46,24 @@ class ProjectServiceTest {
     }
 
     @Test
+    void ensureIdStoresANewIdOnceAndLeavesOnlyTheMapFile() throws IOException {
+        Path folder = tempDir.resolve("legacy-id");
+        Path file = folder.resolve("legacy.dmmap");
+        Files.createDirectories(folder);
+        Files.writeString(file, "{\"map\":{\"originalFileName\":\"cave.dd2vtt\"}}");
+        ProjectService service = new ProjectService();
+
+        String id = service.ensureId(file);
+
+        assertTrue(ProjectService.isValidId(id));
+        assertEquals(id, service.ensureId(file));
+        assertEquals("cave.dd2vtt", service.readOriginalFileName(file).orElseThrow());
+        try (var files = Files.list(folder)) {
+            assertEquals(java.util.List.of(file), files.toList());
+        }
+    }
+
+    @Test
     void legacyStoredAmbienceIsIgnoredAndRemovedWhenMapIsSaved() throws IOException {
         Path file = tempDir.resolve("legacy-audio.dmmap");
         Files.writeString(file, """
