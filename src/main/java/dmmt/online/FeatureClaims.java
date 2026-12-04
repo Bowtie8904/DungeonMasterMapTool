@@ -34,7 +34,7 @@ final class FeatureClaims extends SessionService {
         ArrayNode benefits = MAPPER.createArrayNode();
         for (JsonNode feature : sheet.path("features")) {
             String name = feature.path("name").asText();
-            SourceAutomation resolved = SourceAutomation.resolve(session.sheets.catalogAutomation("feat:" + name, name, null), feature.path("automation"));
+            SourceAutomation resolved = SourceAutomation.resolve(sheets().catalogAutomation("feat:" + name, name, null), feature.path("automation"));
             if (resolved.isV2()) {
                 String instance = feature.path("instanceId").asText("");
                 if (instance.isEmpty() || instance.equals(except)) continue;
@@ -121,7 +121,7 @@ final class FeatureClaims extends SessionService {
             }
             claims.putObject("sourceActor").put("id", actor.getId()).put("name", actor.getName()).set("tracks", tracks);
         }
-        session.dice.sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
+        dice().sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
     }
 
     /** The legacy usage key of a top-level sheet row or spell (`feat:`, `card:`, `weapon:`, `armor:`, `item:`), or null. */
@@ -178,7 +178,7 @@ final class FeatureClaims extends SessionService {
         JsonNode ref = value.path("message");
         long id = ref.path("id").asLong(-1), ts = ref.path("ts").asLong(-1);
         try {
-            if (!session.dice.sessionRolls.contains(DiceService.rollKey(id, ts)))
+            if (!dice().sessionRolls.contains(DiceService.rollKey(id, ts)))
                 throw new IllegalArgumentException("That performance is not from this hosting session.");
             JsonNode history = store.historyEntry(campaign().getId(), id, ts);
             ObjectNode message = history instanceof ObjectNode object
@@ -255,7 +255,7 @@ final class FeatureClaims extends SessionService {
         // no catalog source offers benefit steps outside its claim rules.
         boolean self = false;
         for (JsonNode benefit : benefits) self |= benefit.path("sourceOnly").asBoolean();
-        ObjectNode claims = message.putObject("actionBenefits").put("sessionId", session.channels.sessionId);
+        ObjectNode claims = message.putObject("actionBenefits").put("sessionId", channels().sessionId);
         if (action.has("chatBenefitLimit")) claims.put("maxClaims", action.path("chatBenefitLimit").asInt());
         if (action.path("excludeSourceActor").asBoolean()) claims.put("excludeSourceActor", true);
         if (self || action.path("allowSourceOwner").asBoolean()) claims.put("allowSourceOwner", true);
@@ -264,7 +264,7 @@ final class FeatureClaims extends SessionService {
         claims.putArray("claimedBy");
         ArrayNode eligible = claims.putArray("actorIds");
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
+            if (actor.isDisabled() || !sheets().hasPlayerSheet(actor)) continue;
             boolean sourceActor = actor.getId().equals(source.getId());
             if (sourceActor && (self || action.path("allowSourceOwner").asBoolean()) || !sourceActor && (action.path("allowSourceOwner").asBoolean()
                     || !actor.getOwnerId().equals(source.getOwnerId()))) eligible.add(actor.getId());
@@ -272,9 +272,9 @@ final class FeatureClaims extends SessionService {
     }
 
     void claimActionBenefit(JsonNode request, Campaign.Actor actor) throws IOException {
-        ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+        ObjectNode sheet = sheets().storedSheet(actor.getId());
         JsonNode ref = request.path("roll");
-        if (!session.dice.sessionRolls.contains(DiceService.rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
+        if (!dice().sessionRolls.contains(DiceService.rollKey(ref.path("id").asLong(-1), ref.path("ts").asLong(-1))))
             throw new IllegalArgumentException("That performance is not from this hosting session.");
         JsonNode history = store.historyEntry(campaign().getId(), ref.path("id").asLong(-1), ref.path("ts").asLong(-1));
         ObjectNode message = history instanceof ObjectNode object
@@ -311,20 +311,20 @@ final class FeatureClaims extends SessionService {
         // Only the host's own plain options reach here (Forager's choice of consumable: an inventory step, no cost, no
         // effect); catalog benefits (costs, requiresSourceEffect effects, transferStress) are v2 claim rules.
         benefit = benefit.deepCopy();
-        session.steps.applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(), caster, "", lines);
+        steps().applyFeatureSteps(sheet, benefit.path("steps"), benefit.path("label").asText(), caster, "", lines);
         if (sheet.equals(before)) throw new IllegalArgumentException("No benefit available: already at maximum Hope or nothing to clear.");
         if (benefit.path("report").has("text")) lines.add(benefit.path("report").path("text").asText());
         claims.withArray("claimedBy").add(actor.getOwnerId());
         ObjectNode source = MAPPER.createObjectNode().put("name", benefit.path("label").asText());
         String benefitLabel = benefit.path("label").asText();
         FeatureSteps.applyConfiguredReport(benefit, lines, benefitLabel, benefitLabel, actor);
-        ObjectNode report = session.steps.actionReportMessage(actor, source, FeatureSteps.configuredTitle(benefit, FeatureSteps.textVars(actor, source, benefitLabel)), lines, null);
-        List<String> deathReports = session.commits.normalizeDeathChanges(changed);
+        ObjectNode report = steps().actionReportMessage(actor, source, FeatureSteps.configuredTitle(benefit, FeatureSteps.textVars(actor, source, benefitLabel)), lines, null);
+        List<String> deathReports = commits().normalizeDeathChanges(changed);
         if (!deathReports.isEmpty()) report.put("text", report.path("text").asText() + "\n" + String.join("\n", deathReports));
-        session.commits.persistFeatureSheets(changed, message, false, report);
-        for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        if ("roll".equals(message.path("type").asText())) session.dice.broadcastRollUpdate(message);
-        else session.chat.broadcastChatUpdate(message);
-        session.chat.deliver(report, null, false);
+        commits().persistFeatureSheets(changed, message, false, report);
+        for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+        if ("roll".equals(message.path("type").asText())) dice().broadcastRollUpdate(message);
+        else chat().broadcastChatUpdate(message);
+        chat().deliver(report, null, false);
     }
 }

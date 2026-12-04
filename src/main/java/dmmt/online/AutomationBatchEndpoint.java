@@ -4,8 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -44,22 +44,29 @@ final class AutomationBatchEndpoint extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.get("/api/copycat/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleCopycatCandidates));
+        app.get("/api/splendor/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleSplendorCandidates));
+        app.post("/api/automation/batch", ctx -> sheets().withSheetOperation(ctx, this::handleAutomationBatch));
+    }
+
     void handleCopycatCandidates(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             try {
-                Campaign.Actor borrower = session.sheets.ownedActor(playerId, ctx.pathParam("id"));
+                Campaign.Actor borrower = sheets().ownedActor(playerId, ctx.pathParam("id"));
                 if (borrower.isDisabled()) throw new IllegalArgumentException("This actor is disabled.");
-                ObjectNode own = session.sheets.storedSheet(borrower.getId());
+                ObjectNode own = sheets().storedSheet(borrower.getId());
                 if (CopycatCards.activeCard(own, "Copycat") == null)
                     throw new IllegalArgumentException("Copycat must be in your active loadout.");
                 Map<String, ObjectNode> unique = new TreeMap<>();
                 for (Campaign.Actor actor : campaign().getActors()) {
                     if (actor.isDisabled() || actor.getId().equals(borrower.getId())) continue;
-                    for (JsonNode loaded : session.sheets.storedSheet(actor.getId()).path("loadout")) {
+                    for (JsonNode loaded : sheets().storedSheet(actor.getId()).path("loadout")) {
                         String name = loaded.path("name").asText();
-                        JsonNode catalog = session.sheets.catalogDomainCard(name);
+                        JsonNode catalog = sheets().catalogDomainCard(name);
                         if (catalog == null || "Copycat".equals(name) || catalog.path("level").asInt() < 1 || catalog.path("level").asInt() > 8) continue;
                         ObjectNode candidate = MAPPER.createObjectNode().put("actorId", actor.getId()).put("actorName", actor.getName());
                         ObjectNode card = CopycatCards.prepare(catalog, own);
@@ -117,9 +124,9 @@ final class AutomationBatchEndpoint extends SessionService {
         Campaign.Actor source = campaign().actor(borrowing.actor());
         if (source == null || source.isDisabled() || source.getId().equals(actorId) || "Copycat".equals(borrowing.card()))
             throw new AutomationBatch.Rejection(400, "Choose a domain card from another actor's active loadout.", actorId);
-        if (CopycatCards.activeCard(session.sheets.storedSheet(source.getId()), borrowing.card()) == null)
+        if (CopycatCards.activeCard(sheets().storedSheet(source.getId()), borrowing.card()) == null)
             throw new AutomationBatch.Rejection(409, "The source has vaulted or removed that card. Choose again.", actorId);
-        JsonNode catalog = session.sheets.catalogDomainCard(borrowing.card());
+        JsonNode catalog = sheets().catalogDomainCard(borrowing.card());
         if (catalog == null) throw new AutomationBatch.Rejection(400, "The copied card is no longer in the domain catalog.", actorId);
         int level = catalog.path("level").asInt();
         if (level < 1 || level > borrowing.maxLevel() || level != borrowing.level())
@@ -132,7 +139,7 @@ final class AutomationBatchEndpoint extends SessionService {
      * {@code replaceAncestry} applies it; rows it adds get instance IDs as a hydration assigns them.
      */
     private void applyAncestryChange(String actorId, ObjectNode sheet, AutomationBatch.AncestryChange change) throws IOException {
-        JsonNode document = host.compendiumDirectory() == null ? null : session.sheets.catalogs().document("ancestries");
+        JsonNode document = host.compendiumDirectory() == null ? null : sheets().catalogs().document("ancestries");
         if (document == null || !document.path("entries").isArray())
             throw new AutomationBatch.Rejection(409, "The ancestry catalog is not available on the host.", actorId);
         try {
@@ -145,16 +152,16 @@ final class AutomationBatchEndpoint extends SessionService {
 
     void handleSplendorCandidates(Context ctx) {
         synchronized (lock) {
-            String player = session.players.requirePlayer(ctx);
+            String player = players().requirePlayer(ctx);
             if (player == null) return;
             try {
-                Campaign.Actor caster = session.sheets.ownedActor(player, ctx.pathParam("id"));
+                Campaign.Actor caster = sheets().ownedActor(player, ctx.pathParam("id"));
                 if (caster.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
                 ObjectNode response = MAPPER.createObjectNode();
                 ArrayNode allies = response.putArray("allies"), features = response.putArray("features");
                 for (Campaign.Actor actor : campaign().getActors()) {
-                    if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
-                    ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+                    if (actor.isDisabled() || !sheets().hasPlayerSheet(actor)) continue;
+                    ObjectNode sheet = sheets().storedSheet(actor.getId());
                     if (!actor.getId().equals(caster.getId()))
                         allies.addObject().put("actorId", actor.getId()).put("actorName", actor.getName())
                                 .put("hp", DeathMoves.recoverableHp(sheet));
@@ -185,7 +192,7 @@ final class AutomationBatchEndpoint extends SessionService {
 
     void handleAutomationBatch(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
                 json(ctx, 413, errorBody("Automation batch is too large; split the workflow into a smaller action."));
@@ -200,7 +207,7 @@ final class AutomationBatchEndpoint extends SessionService {
                 String actorId = request.path("actorId").asText("");
                 Campaign.Actor sourceActor;
                 try {
-                    sourceActor = session.sheets.ownedActor(playerId, actorId);
+                    sourceActor = sheets().ownedActor(playerId, actorId);
                 } catch (IllegalArgumentException e) {
                     throw new AutomationBatch.Rejection(403, e.getMessage(), actorId);
                 }
@@ -212,15 +219,15 @@ final class AutomationBatchEndpoint extends SessionService {
                 String requestId = AutomationBatch.requestId(request, actorId);
                 String appliedKey = requestId == null ? null : c.getId() + "\n" + actorId + "\n" + requestId;
                 if (appliedKey != null && appliedAutomationBatches.contains(appliedKey)) {
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
 
                 // A claim of another character's chat benefit, checked and recorded on the report. It is
                 // checked first, so a disabled or sheetless inviting character is refused with the claim's own message, not as a missing target.
-                FeatureClaims.ClaimContext claim = request.has("claim") ? session.claims.claimContext(request, sourceActor) : null;
+                FeatureClaims.ClaimContext claim = request.has("claim") ? claims().claimContext(request, sourceActor) : null;
                 Map<String, ObjectNode> changedSheets = new LinkedHashMap<>();
-                changedSheets.put(actorId, session.sheets.storedSheet(actorId));
+                changedSheets.put(actorId, sheets().storedSheet(actorId));
                 for (String targetId : automationBatchTargetIds(request)) {
                     if (targetId.equals(actorId)) continue;
                     Campaign.Actor target = c.actor(targetId);
@@ -235,7 +242,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     }
                     if (stored == null)
                         throw new AutomationBatch.Rejection(403, "The target character has no saved sheet and cannot be changed.", actorId);
-                    changedSheets.put(targetId, session.sheets.hydrateSheet(targetId, stored));
+                    changedSheets.put(targetId, sheets().hydrateSheet(targetId, stored));
                 }
                 // An effect the caster holds on one character at a time (stacking replaceSourceEverywhere)
                 // leaves every active character's saved sheet: the sheets that hold one join the batch,
@@ -246,7 +253,7 @@ final class AutomationBatchEndpoint extends SessionService {
                         if (other.isDisabled() || changedSheets.containsKey(other.getId())) continue;
                         String stored = store.loadSheet(c.getId(), other.getId());
                         if (stored == null) continue;
-                        ObjectNode sheet = session.sheets.hydrateSheet(other.getId(), stored);
+                        ObjectNode sheet = sheets().hydrateSheet(other.getId(), stored);
                         ObjectNode probe = sheet.deepCopy();
                         boolean holds = false;
                         String caster = claim == null ? actorId : claim.claim().sourceActorId();
@@ -255,7 +262,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     }
 
                 // The workflow source's v2 rules, and another declared source's (the other runs of a batch, F1): an after-roll rule's
-                // run must name its roll, which it claims and whose audience and scope it is checked against (G2b).
+                // run must name its roll, which it claims and whose audience and scope it is checked against.
                 ObjectNode acting = changedSheets.get(actorId);
                 String workflowKey = request.path("source").path("key").asText("");
                 SourceAutomation.V2 rules = batchSourceRules(acting, workflowKey, request.path("source").path("name").asText(""));
@@ -266,12 +273,12 @@ final class AutomationBatchEndpoint extends SessionService {
                         : read.computeIfAbsent(key, k -> Optional.ofNullable(others.apply(k))).orElse(null);
                 AutomationBatch.PostedRoll posted = null;
                 if (request.has("roll")) {
-                    ObjectNode roll = session.dice.findSessionRoll(request.path("roll"));
-                    session.dice.requireVisibleRoll(sourceActor, roll);
+                    ObjectNode roll = dice().findSessionRoll(request.path("roll"));
+                    dice().requireVisibleRoll(sourceActor, roll);
                     // Audience otherPlayer compares the poster with the acting character's owner.
                     boolean otherPlayer = sourceActor.getOwnerId() == null || !sourceActor.getOwnerId().equals(roll.path("fromId").asText(""));
-                    posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), session.dice.diceRandom, others,
-                            roll.path("actorId").asText(""), session.dice.rollIdentity(roll), otherPlayer);
+                    posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), dice().diceRandom, others,
+                            roll.path("actorId").asText(""), dice().rollIdentity(roll), otherPlayer);
                 }
                 // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
                 // batch found it (a consumable's last use removes its row, G3d).
@@ -279,7 +286,7 @@ final class AutomationBatchEndpoint extends SessionService {
                 // An unstored spell of a domain card is accepted only when the catalog indexes it, as batchSourceRules reads it.
                 AutomationBatch.Result batch = AutomationBatch.apply(request, actorId, changedSheets, c.getFear(), posted,
                         CharacterSheetRules.disabledActors(c),
-                        (card, spell) -> session.sheets.catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
+                        (card, spell) -> sheets().catalogAutomation("card:" + card + "/" + spell, spell, null) != null,
                         claim == null ? rulesOfSource : null, claim == null ? null : claim.claim());
                 // The cards the batch borrows are installed from the host's own sheets and catalog, in the same transaction.
                 for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(sourceActor, acting, borrowing);
@@ -293,8 +300,8 @@ final class AutomationBatchEndpoint extends SessionService {
                     ObjectNode report;
                     Campaign.Actor recipient;
                     try {
-                        report = session.rest.restReport(reroll.messageId(), reroll.messageTs());
-                        recipient = session.rest.restRecipient(report);
+                        report = rest().restReport(reroll.messageId(), reroll.messageTs());
+                        recipient = rest().restRecipient(report);
                     } catch (IllegalArgumentException e) {
                         throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
                     }
@@ -310,7 +317,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     if (die.has("resource")) {
                         recipientSheet = changedSheets.get(recipient.getId());
                         if (recipientSheet == null) {
-                            recipientSheet = session.sheets.storedSheet(recipient.getId());
+                            recipientSheet = sheets().storedSheet(recipient.getId());
                             changedSheets.put(recipient.getId(), recipientSheet);
                         }
                     }
@@ -331,7 +338,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     String inviterId = claim.claim().sourceActorId();
                     try {
                         LinkedGrants.claimSourceEffects(acting, actingBefore, claim.message().path("actionBenefits"),
-                                changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : session.sheets.storedSheet(inviterId));
+                                changedSheets.containsKey(inviterId) ? changedSheets.get(inviterId) : sheets().storedSheet(inviterId));
                     } catch (IllegalArgumentException e) {
                         throw new AutomationBatch.Rejection(409, e.getMessage(), actorId);
                     }
@@ -341,15 +348,15 @@ final class AutomationBatchEndpoint extends SessionService {
                 List<ObjectNode> helpMessages = new ArrayList<>();
                 for (AutomationBatch.Help help : batch.helps()) {
                     Campaign.Actor ally = c.actor(help.ally());
-                    if (ally == null || ally.isDisabled() || !session.sheets.hasPlayerSheet(ally))
+                    if (ally == null || ally.isDisabled() || !sheets().hasPlayerSheet(ally))
                         throw new AutomationBatch.Rejection(403, "Choose an active ally with a saved player character sheet.", actorId);
                     String feature = request.path("sources").path(help.source()).path("name").asText("");
-                    helpMessages.add(session.features.giveHelp(sourceActor, acting, ally, changedSheets.get(help.ally()), feature.isBlank() ? null : feature,
+                    helpMessages.add(features().giveHelp(sourceActor, acting, ally, changedSheets.get(help.ally()), feature.isBlank() ? null : feature,
                             help.die(), help.spellcastOnly(), help.hopeSpent()));
                 }
-                List<String> deathReports = session.commits.normalizeDeathChanges(changedSheets);
+                List<String> deathReports = commits().normalizeDeathChanges(changedSheets);
                 for (ObjectNode sheet : changedSheets.values()) {
-                    session.dice.reconcileCapacity(sheet);
+                    dice().reconcileCapacity(sheet);
                     DeathMoves.sync(sheet);
                     sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
                     if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
@@ -369,7 +376,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     reportLines.addAll(rerollLines);
                     reportLines.addAll(deathReports);
                     if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
-                    messages.add(session.chat.actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
+                    messages.add(chat().actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
                 } else {
                     // The client's reports are the record; an empty list posts nothing unless a death move needs reporting.
                     // The host's lines about the posted roll it changed (new faces and totals the client cannot know) follow the
@@ -398,14 +405,14 @@ final class AutomationBatchEndpoint extends SessionService {
                         if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                         if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
                         if (i == reports.size() - 1) lines.addAll(rerollLines);
-                        ObjectNode message = session.chat.actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
+                        ObjectNode message = chat().actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
                                 report.rollSource() == null ? defaultSource : report.rollSource());
                         // A v2 chat follow-up, resolved by the batch through the source's
                         // v2 automation, is attached as the message's actionFollowUp with the v2 source key and rule its button runs.
                         if (report.followUp() != null) message.set("actionFollowUp", report.followUp().deepCopy());
                         // The claims the run's rule invites, resolved by the batch through the source's v2 automation,
                         // attached as the message's actionBenefits with the v2 source and rule each option runs.
-                        if (report.invite() != null) session.claims.attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
+                        if (report.invite() != null) claims().attachInvite(message, sourceActor, actingBefore, report.invite(), acting);
                         messages.add(message);
                     }
                     // Without a client report (an empty list), the host's posted-roll lines and death results still get the default message.
@@ -413,7 +420,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     if (reports.isEmpty()) postedLines.forEach(unreported::addAll);
                     if (reports.isEmpty()) unreported.addAll(rerollLines);
                     unreported.addAll(deathReports);
-                    if (!unreported.isEmpty()) messages.add(session.chat.actionMessage(playerId, sender, actorId, label,
+                    if (!unreported.isEmpty()) messages.add(chat().actionMessage(playerId, sender, actorId, label,
                             sourceActor.getName(), unreported, defaultSource));
                 }
                 if (!messages.isEmpty()) {
@@ -431,17 +438,17 @@ final class AutomationBatchEndpoint extends SessionService {
                 // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
                 List<ObjectNode> reposted = new ArrayList<>();
                 for (ObjectNode copy : batch.reposted()) {
-                    copy.put("id", session.chat.nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
+                    copy.put("id", chat().nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
                     reposted.add(copy);
                 }
                 // Chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
                 // rejected batch posts no roll; their card line reads the Fear the batch left ({fear}) and the total ({result}). Like
                 // reposted rolls they are session rolls that after-roll rules can name.
                 for (AutomationBatch.HostRoll hostRoll : batch.hostRolls())
-                    reposted.add(session.steps.hostRollMessage(sourceActor, acting, hostRoll, defaultSource, batch.fear()));
+                    reposted.add(steps().hostRollMessage(sourceActor, acting, hostRoll, defaultSource, batch.fear()));
                 List<ObjectNode> persisted = new ArrayList<>(messages);
                 persisted.addAll(reposted);
-                // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets (G3b2).
+                // A claim's report message, with the claim recorded, is saved in the same transaction as the sheets.
                 ObjectNode replacement = batch.postedRoll() != null ? batch.postedRoll() : claim == null ? rerolledReport : claim.message();
                 if (!batch.countdowns().isEmpty()) {
                     // Countdowns the batch starts join the session's in the same transaction.
@@ -451,7 +458,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     store.saveSheetsResultsAndCountdowns(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear(), countdowns);
                     c.setFear(batch.fear());
                     c.setCountdowns(countdowns);
-                    session.maps.patchAllMaps(next -> {
+                    maps().patchAllMaps(next -> {
                         next.put("fear", batch.fear());
                         next.set("countdowns", MAPPER.valueToTree(countdowns));
                     });
@@ -459,28 +466,28 @@ final class AutomationBatchEndpoint extends SessionService {
                 } else if (batch.fearChanged()) {
                     store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear());
                     c.setFear(batch.fear());
-                    session.maps.patchAllMaps(next -> next.put("fear", batch.fear()));
+                    maps().patchAllMaps(next -> next.put("fear", batch.fear()));
                     host.campaignChanged(c);
                 } else {
                     store.saveSheetsAndResults(c.getId(), changedSheets, replacement, List.copyOf(persisted));
                 }
-                for (ObjectNode roll : reposted) session.dice.sessionRolls.add(DiceService.rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
-                if (batch.postedRoll() != null) session.dice.broadcastRollUpdate(batch.postedRoll());
-                if (rerolledReport != null) session.chat.broadcastChatUpdate(rerolledReport);
+                for (ObjectNode roll : reposted) dice().sessionRolls.add(DiceService.rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
+                if (batch.postedRoll() != null) dice().broadcastRollUpdate(batch.postedRoll());
+                if (rerolledReport != null) chat().broadcastChatUpdate(rerolledReport);
                 if (claim != null) {
-                    if ("roll".equals(claim.message().path("type").asText())) session.dice.broadcastRollUpdate(claim.message());
-                    else session.chat.broadcastChatUpdate(claim.message());
+                    if ("roll".equals(claim.message().path("type").asText())) dice().broadcastRollUpdate(claim.message());
+                    else chat().broadcastChatUpdate(claim.message());
                 }
-                batch.stockChanged().forEach(session.commits::stockChanged);
+                batch.stockChanged().forEach(commits()::stockChanged);
                 for (var entry : changedSheets.entrySet()) {
                     Campaign.Actor actor = c.actor(entry.getKey());
-                    if (actor != null) session.commits.sendFeatureState(actor, entry.getValue());
+                    if (actor != null) commits().sendFeatureState(actor, entry.getValue());
                 }
                 if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
-                for (ObjectNode message : messages) session.chat.deliver(message, null, false);
+                for (ObjectNode message : messages) chat().deliver(message, null, false);
                 // A whispered roll's copy goes to the same recipients.
-                for (ObjectNode roll : reposted) session.chat.deliver(roll, roll.path("toId").asText(""), false);
-                session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                for (ObjectNode roll : reposted) chat().deliver(roll, roll.path("toId").asText(""), false);
+                sheetApi().actionResponse(ctx, playerId, sourceActor);
             } catch (AutomationBatch.Rejection e) {
                 ObjectNode body = errorBody(e.getMessage());
                 if (e.status() == 409 && e.actorId() != null && campaign() != null) {
@@ -488,7 +495,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     if (actor != null) {
                         try {
                             String stored = store.loadSheet(campaign().getId(), actor.getId());
-                            ObjectNode latest = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(actor.getId(), stored);
+                            ObjectNode latest = stored == null ? MAPPER.createObjectNode() : sheets().hydrateSheet(actor.getId(), stored);
                             SheetService.setSheetName(latest, actor.getName());
                             body.set("sheet", latest);
                             body.put("version", SheetService.sheetVersion(stored, actor));
@@ -559,7 +566,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     sourceName = spell;
                     category = "domain-cards";
                 }
-                SourceAutomation resolved = SourceAutomation.resolve(session.sheets.catalogAutomation(legacy, sourceName, null), stored);
+                SourceAutomation resolved = SourceAutomation.resolve(sheets().catalogAutomation(legacy, sourceName, null), stored);
                 return resolved.isV2() ? resolved.v2(category, sourceName) : null;
             }
         }

@@ -1,26 +1,10 @@
 package dmmt.online;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.online.automation.HostValues;
-import dmmt.online.automation.Js;
-import dmmt.online.automation.MitigationRules;
-import dmmt.online.automation.PassiveStatFold;
-import dmmt.online.automation.RuleTexts;
-import dmmt.online.automation.SavedAutomationState;
-import dmmt.online.automation.SourceAutomation;
-import dmmt.service.JsonMappers;
 import io.javalin.Javalin;
-import io.javalin.http.Context;
-import io.javalin.http.Handler;
 import io.javalin.http.staticfiles.Location;
-import io.javalin.websocket.WsConnectContext;
-import io.javalin.websocket.WsContext;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -31,66 +15,32 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.jetty.servlet.FilterHolder;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.time.Duration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.BitSet;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.Deque;
 import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.HexFormat;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Random;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiFunction;
-import java.util.function.Consumer;
-import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.StreamSupport;
-import java.util.zip.DataFormatException;
-import java.util.zip.Deflater;
-import java.util.zip.Inflater;
 
 /**
  * The Online Play host: HTTP login, asset and sheet endpoints plus the WebSocket game channel (protocol 3.41.4).
  * It never touches JavaFX; the application feeds it states with {@link #publish} and answers moves through
  * {@link Host}.
+ *
+ * <p>The server assembles the services of a {@link SessionContext}, starts and stops the listener, and is the public face
+ * the desktop uses; each service registers its own routes. <b>Locking:</b> the server instance is the shared lock of every
+ * service ({@link SessionContext#lock}), so desktop calls that synchronize on the server exclude the request handlers.
+ * {@link #lifecycle} serializes {@link #start()} and {@link #stop()} and is taken before the server's monitor.
  */
 public final class OnlineSessionServer {
     private static final Logger LOG = Logger.getLogger(OnlineSessionServer.class.getName());
@@ -163,17 +113,9 @@ public final class OnlineSessionServer {
         default void actorSheetChanged(String actorId) { }
     }
 
-    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-
-    // ---- instance state; each mutable field names the lock or threading rule that guards it ----
-
-    final SessionContext session;
+    private final SessionContext session;
     private final Config config;
-    final CampaignStore store;
-    final CampaignNotes notes;
-    private final AssetRegistry assets;
     private final Host host;
-    private final HostCatalog hostCatalog;
     // Written under this and the lifecycle lock (start, stop); isRunning() and port() read it without a lock.
     private Javalin app;
     /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
@@ -210,10 +152,6 @@ public final class OnlineSessionServer {
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
         this.session = new SessionContext(this, config, campaign, store, assets, host);
         this.config = config;
-        this.store = store;
-        this.notes = session.notes;
-        this.hostCatalog = session.hostCatalog;
-        this.assets = assets;
         this.host = host;
     }
 
@@ -256,10 +194,7 @@ public final class OnlineSessionServer {
                         @Override
                         public void doFilter(ServletRequest req, ServletResponse res,
                                              FilterChain chain) throws IOException, ServletException {
-                            HttpServletRequest request = (HttpServletRequest) req;
-                            if (session.players.playerOf(PlayerSessions.cookieValue(request.getHeader("Cookie"))) == null
-                                    && session.players.dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) == null
-                                    && !session.players.dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"))) {
+                            if (!session.players.maySocketConnect((HttpServletRequest) req)) {
                                 ((HttpServletResponse) res).sendError(401, "Login required");
                                 return;
                             }
@@ -267,62 +202,7 @@ public final class OnlineSessionServer {
                         }
                     }), "/ws", EnumSet.of(DispatcherType.REQUEST)));
         });
-        javalin.get("/api/session", session.players::handleSession);
-        javalin.post("/api/login", session.players::handleLogin);
-        javalin.post("/api/logout", session.players::handleLogout);
-        javalin.get("/api/preferences", ctx -> session.players.handlePreferences(ctx, false));
-        javalin.put("/api/preferences", ctx -> session.players.handlePreferences(ctx, true));
-        javalin.get("/api/sheet/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.sheetApi::handleSheet));
-        javalin.get("/api/copycat/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.batches::handleCopycatCandidates));
-        javalin.get("/api/splendor/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.batches::handleSplendorCandidates));
-        javalin.put("/api/sheet/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.sheetApi::handleSheetSave));
-        javalin.post("/api/sheet/{id}/demiplane", session.sheetApi::handleDemiplaneImport);
-        javalin.post("/api/feature", ctx -> session.sheets.withSheetOperation(ctx, session.features::handleFeature));
-        javalin.post("/api/death-move", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathMove));
-        javalin.get("/api/death-move/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathOptions));
-        javalin.post("/api/death-recovery", ctx -> session.sheets.withSheetOperation(ctx, session.deaths::handleDeathRecovery));
-        javalin.post("/api/roll-reward", ctx -> session.sheets.withSheetOperation(ctx, session.steps::handleRollReward));
-        javalin.post("/api/automation/batch", ctx -> session.sheets.withSheetOperation(ctx, session.batches::handleAutomationBatch));
-        javalin.post("/api/damage-taken", ctx -> session.sheets.withSheetOperation(ctx, session.features::handleDamageTaken));
-        javalin.get("/api/notes", ctx -> session.files.handleNotes(ctx, "list"));
-        javalin.get("/api/notes/content", ctx -> session.files.handleNotes(ctx, "read"));
-        javalin.post("/api/notes", ctx -> session.files.handleNotes(ctx, "edit"));
-        javalin.get("/api/handouts", session.files::handleHandoutList);
-        javalin.get("/api/handouts/{id}", session.files::handleHandoutImage);
-        javalin.post("/api/chat-cards", ctx -> session.sheets.withSheetOperation(ctx, session.cards::handleShareCard));
-        javalin.get("/api/chat-cards/{id}", ctx -> session.sheets.withSheetOperation(ctx, session.cards::handleCardStock));
-        javalin.post("/api/chat-cards/{id}/grab", ctx -> session.sheets.withSheetOperation(ctx, session.cards::handleGrabCard));
-        javalin.get("/api/texts", session.catalog::handleTexts);
-        javalin.get("/api/compendium", session.catalog::handleCompendiumIndex);
-        javalin.get("/api/compendium/{category}", session.catalog::handleCompendiumCategory);
-        javalin.get("/api/dm/compendium/actors", session.catalog::handleDmCompendiumActors);
-        javalin.get("/api/dm/catalog/{category}", session.catalog::handleCatalogCopy);
-        javalin.post("/api/dm/catalog/{category}/entries", ctx -> session.catalog.handleCatalogEntry(ctx, "create"));
-        javalin.get("/api/dm/catalog/{category}/entries/{id}", ctx -> session.catalog.handleCatalogEntry(ctx, "read"));
-        javalin.put("/api/dm/catalog/{category}/entries/{id}", ctx -> session.catalog.handleCatalogEntry(ctx, "overwrite"));
-        javalin.post("/api/dm/compendium/add", ctx -> session.sheets.withSheetOperation(ctx, request -> session.catalog.handleDmCompendiumAction(request, false)));
-        javalin.post("/api/dm/compendium/link", ctx -> session.sheets.withSheetOperation(ctx, request -> session.catalog.handleDmCompendiumAction(request, true)));
-        javalin.put("/api/actors/{id}/artwork", session.files::handleArtwork);
-        javalin.get("/api/actors/{id}/artwork", session.files::handleArtworkSettings);
-        javalin.get("/a/{name}", session.files::handleAsset);
-        javalin.get("/t/{key}/{level}/{tile}", session.files::handleTile);
-        javalin.get("/sheet/{id}", session.files::serveIndex);
-        javalin.get("/", session.files::serveIndex);
-        javalin.ws("/ws", ws -> {
-            ws.onConnect(this::onConnect);
-            ws.onMessage(ctx -> {
-                session.sheets.sheetOperation.set(new SheetStore.SheetOperation());
-                try {
-                    onMessage(ctx, ctx.message());
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "WebSocket message failed: " + e, e);
-                    session.channels.sendTo(ctx, session.channels.error("Request failed"));
-                } finally {
-                    session.sheets.sheetOperation.remove();
-                }
-            });
-            ws.onClose(ctx -> session.players.onDisconnect(ctx.sessionId()));
-        });
+        for (SessionService service : session.services()) service.registerRoutes(javalin);
         javalin.start(config.port());
         app = javalin;
         AtomicInteger senderIds = new AtomicInteger();
@@ -347,7 +227,7 @@ public final class OnlineSessionServer {
 
     /**
      * Stops the listener. The server's monitor is released while the send threads drain and while Jetty stops: Jetty's
-     * worker threads run {@link #onDisconnect} (synchronized) as the sockets close, and the thread pool's stop joins those
+     * worker threads run {@link PlayerSessions#onDisconnect} (under the shared lock) as the sockets close, and the thread pool's stop joins those
      * workers, so holding the monitor across {@code app.stop()} made every stop with open sockets wait out the pool's
      * stop timeout. {@link #lifecycle} keeps {@link #start()} and {@code stop()} from interleaving.
      */
@@ -438,20 +318,20 @@ public final class OnlineSessionServer {
         return session.players.dmCompendiumUrl();
     }
 
-    // ---- state publication ----
-
     public synchronized void setCampaign(Campaign campaign) {
         Campaign previous = session.campaign();
         boolean switched = previous != null && !previous.getId().equals(campaign.getId());
         if (switched) session.players.dmSheetGrants.clear();
         session.campaign(campaign);
         session.cards.sharedCards.clear();
-        if (switched) for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values()) session.channels.sendTo(chat.ctx(), session.chat.dmChatHistoryJson());
+        if (switched)
+            for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values())
+                session.channels.sendTo(chat.ctx(), session.chat.dmChatHistoryJson());
         session.players.publishRoster();
         host.rosterChanged();
     }
 
-    /** The shared context of this server's services (tests reach service state through it). */
+    /** The shared context of this server's services; tests reach service state through it. */
     SessionContext session() {
         return session;
     }
@@ -459,8 +339,6 @@ public final class OnlineSessionServer {
     public Campaign campaign() {
         return session.campaign();
     }
-
-    // ---- handouts ----
 
     /** The handout library of the hosted campaign; players see it filtered by their grants. */
     public CampaignHandouts handouts() {
@@ -588,16 +466,6 @@ public final class OnlineSessionServer {
         return session.dice.dmRoll(expression, toPlayerId, secret);
     }
 
-    // ---- HTTP ----
-
-    void json(Context ctx, int status, JsonNode body) {
-        ctx.status(status).contentType("application/json").result(body.toString());
-    }
-
-    private ObjectNode errorBody(String message) {
-        return MAPPER.createObjectNode().put("error", message);
-    }
-
     /** Rename from the desktop actor tree under the same lock as sheet saves. */
     public void renameActor(String actorId, String name) throws IOException {
         session.sheetApi.renameActor(actorId, name);
@@ -656,130 +524,6 @@ public final class OnlineSessionServer {
         return session.cards.cardRemaining(sharedCard);
     }
 
-    // ---- WebSocket ----
-
-    private synchronized void onConnect(WsConnectContext ctx) {
-        if (ctx.queryParam("dm-chat") != null) {
-            session.chat.onDmChatConnect(ctx);
-            return;
-        }
-        String token = ctx.cookie(OnlineProtocol.COOKIE);
-        PlayerSessions.DmSheetGrant grant = session.players.dmSheetGrant(ctx.session.getRemoteAddress() instanceof InetSocketAddress address
-                ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
-        String playerId = grant == null ? session.players.playerOf(token) : grant.ownerId();
-        Campaign c = campaign();
-        Campaign.Player player = c == null ? null : c.player(playerId);
-        if (player == null) {
-            ctx.closeSession(1008, "Login required");
-            return;
-        }
-        PlayerSessions.LoginClaim claim = session.players.loginClaim(playerId);
-        if (grant == null && claim != null && !claim.token().equals(token)) {
-            ctx.closeSession(1008, "Player account already connected");
-            return;
-        }
-        ctx.session.setIdleTimeout(Duration.ofMinutes(10));
-        Set<String> connected = new LinkedHashSet<>();
-        session.channels.clients.values().stream().filter(cl -> cl.dmActorId == null).forEach(cl -> connected.add(cl.playerId));
-        if (grant == null && !connected.contains(playerId) && connected.size() >= config.maxPlayers()) {
-            ctx.closeSession(1008, "Session is full");
-            return;
-        }
-        OnlineClient client = new OnlineClient(ctx, playerId, player.getName());
-        client.dmActorId = grant == null ? null : grant.actorId();
-        client.dmToken = grant == null ? null : ctx.queryParam("dm-sheet");
-        client.fullSheets = "1".equals(ctx.queryParam("sheet-sync"));
-        if (grant == null) session.players.loginClaims.put(playerId, new PlayerSessions.LoginClaim(token, Long.MAX_VALUE));
-        synchronized (this) {
-            session.channels.clients.put(ctx.sessionId(), client);
-            ObjectNode hello = MAPPER.createObjectNode();
-            hello.put("type", "hello").put("protocol", OnlineProtocol.VERSION);
-            hello.put("playerId", playerId).put("playerName", player.getName());
-            hello.put("accountColor", client.dmActorId == null ? player.getColor() : c.getDmColor());
-            hello.put("serverTime", System.currentTimeMillis());
-            hello.put("sessionName", config.sessionName());
-            hello.put("campaignName", c.getName());
-            hello.put("paused", session.maps.paused);
-            hello.put("sessionId", session.channels.sessionId);
-            hello.put("campaignId", c.getId());
-            hello.put("chatActionReports", client.dmActorId == null);
-            session.channels.sendTo(ctx, hello.toString());
-            session.channels.sendLatestTo(ctx, LinkedActorCopies.LINKED_ACTORS_KEY, session.linked.linkedActorsMessage(client.playerId));
-            session.files.sendHandouts(session.files.handouts(), client);
-            if (session.maps.audioJson != null) {
-                session.channels.sendTo(ctx, session.maps.audioJson);
-            }
-            if (session.maps.channelOf(client) != null) {
-                session.channels.sendTo(ctx, session.maps.snapshotJson(client));
-            }
-            session.channels.sendTo(ctx, session.maps.measurementsJson(session.maps.channelOf(client)));
-        }
-        host.rosterChanged();
-        session.players.publishRoster();
-    }
-
-    private void onMessage(WsContext ctx, String text) throws IOException {
-        ClientChannels.DmChatClient dmChat = session.channels.dmChatClients.get(ctx.sessionId());
-        if (dmChat != null) {
-            session.chat.onDmChatMessage(dmChat, text);
-            return;
-        }
-        OnlineClient client = session.channels.clients.get(ctx.sessionId());
-        if (client == null) {
-            return;
-        }
-        if (text.length() > config.maxMessageBytes()) {
-            session.channels.sendTo(ctx, session.channels.error("Message too large"));
-            return;
-        }
-        JsonNode msg = MAPPER.readTree(text);
-        if (client.dmActorId == null && List.of("roll", "chat").contains(msg.path("type").asText())
-                && msg.hasNonNull("actorId")) {
-            Campaign.Actor actor = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
-            if (actor != null && actor.isDisabled()) {
-                session.channels.sendTo(ctx, session.channels.error("This actor is disabled."));
-                return;
-            }
-        }
-        if (client.dmActorId != null) {
-            if (!session.players.dmSheetGrants.containsKey(client.dmToken)
-                    || campaign().actor(client.dmActorId) == null
-                    || !client.playerId.equals(campaign().actor(client.dmActorId).getOwnerId())) {
-                ctx.closeSession(1008, "The DM sheet session has expired.");
-                return;
-            }
-            String type = msg.path("type").asText();
-            boolean infrastructure = List.of("clockSync", "pong", "resync").contains(type);
-            boolean sheetAction = List.of("roll", "chat").contains(type) && client.dmActorId.equals(msg.path("actorId").asText());
-            if (!infrastructure && !sheetAction) {
-                session.channels.sendTo(ctx, session.channels.error("This DM sheet can only control its own character."));
-                return;
-            }
-        }
-        switch (msg.path("type").asText("")) {
-            case "clockSync" -> {
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("type", "clockSync");
-                out.set("id", msg.path("id"));
-                out.set("clientSent", msg.path("clientSent"));
-                out.put("serverTime", System.currentTimeMillis());
-                session.channels.sendTo(ctx, out.toString());
-            }
-            case "pong" -> session.players.onPong(client, msg.path("id").asLong(0));
-            case "command" -> session.maps.onCommand(client, msg);
-            case "measurement" -> session.maps.onMeasurement(client, msg);
-            case "chat" -> session.chat.onChat(client, msg);
-            case "chatActions" -> session.chat.onChatActions(client, msg);
-            case "chatIdentity" -> session.channels.sendTo(ctx, session.channels.error("Chat names are chosen automatically from your first enabled actor."));
-            case "roll" -> session.dice.onRoll(client, msg);
-            case "fogExplored" -> session.maps.onFogExplored(client, msg);
-            case "resync" -> session.maps.onResync(client, msg.path("lastSeq").asLong(0));
-            default -> session.channels.sendTo(ctx, session.channels.error("Unknown message"));
-        }
-    }
-
-    // ---- DM chat page (docs/dm-chat/protocol.md) ----
-
     /**
      * An emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
      * emote ({@code emote:true}; the text starts with "Gamemaster", the name the chat shows for the DM).
@@ -789,7 +533,4 @@ public final class OnlineSessionServer {
     public String dmEmote(String action, String toPlayerId) {
         return session.chat.dmEmote(action, toPlayerId);
     }
-
-    // ---- helpers ----
-
 }

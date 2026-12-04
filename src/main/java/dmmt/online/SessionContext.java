@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.util.List;
+
 /**
  * What every part of one {@link OnlineSessionServer} shares: the configuration, the campaign store, the hosted campaign and
  * texts, and the services that make up the server. The server constructs one context, and the context constructs the
@@ -48,6 +50,7 @@ final class SessionContext {
     final AutomationBatchEndpoint batches;
     final CatalogEndpoints catalog;
     final HandoutAssetEndpoints files;
+    final GameSocket socket;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -78,6 +81,13 @@ final class SessionContext {
         this.batches = new AutomationBatchEndpoint(this);
         this.catalog = new CatalogEndpoints(this);
         this.files = new HandoutAssetEndpoints(this);
+        this.socket = new GameSocket(this);
+    }
+
+    /** Every service, in construction order (each registers its own routes). */
+    List<SessionService> services() {
+        return List.of(channels, players, maps, chat, dice, sheets, commits, linked, sheetApi, deaths, cards, steps, rest, claims,
+                scenes, features, batches, catalog, files, socket);
     }
 
     Campaign campaign() {

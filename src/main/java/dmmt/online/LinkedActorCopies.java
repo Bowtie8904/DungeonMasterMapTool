@@ -83,7 +83,7 @@ final class LinkedActorCopies extends SessionService {
                 String name = card.path("name").asText("");
                 if (name.isBlank()) continue;
                 try {
-                    if (session.sheets.catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
+                    if (sheets().catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
                 } catch (IllegalArgumentException e) {
                     // An unreadable catalog grants nothing here.
                 }
@@ -137,7 +137,7 @@ final class LinkedActorCopies extends SessionService {
      * joining client gets (onConnect), so no older copy can follow a newer one.
      */
     void broadcastLinkedActor(Campaign.Actor actor, JsonNode saved) {
-        if (session.channels.clients.isEmpty()) {
+        if (channels().clients.isEmpty()) {
             linkedCampaignId = null;
             return;
         }
@@ -148,8 +148,8 @@ final class LinkedActorCopies extends SessionService {
             linkedRestorers.remove(actor.getId());
         } else copies.put(actor.getId(), copy);
         Map<String, String> messages = new HashMap<>();
-        for (OnlineClient client : session.channels.clients.values())
-            session.channels.sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
+        for (OnlineClient client : channels().clients.values())
+            channels().sendLatestTo(client.ctx, LINKED_ACTORS_KEY, messages.computeIfAbsent(client.playerId, this::linkedActorsMessage));
     }
 
     /**

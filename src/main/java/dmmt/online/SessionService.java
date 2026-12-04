@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.service.JsonMappers;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.util.logging.Logger;
@@ -124,6 +125,14 @@ abstract class SessionService {
 
     final HandoutAssetEndpoints files() {
         return session.files;
+    }
+
+    final GameSocket socket() {
+        return session.socket;
+    }
+
+    /** Registers this service's HTTP and WebSocket routes; called once when hosting starts. */
+    void registerRoutes(Javalin app) {
     }
 
     static void json(Context ctx, int status, JsonNode body) {

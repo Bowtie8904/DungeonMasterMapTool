@@ -69,16 +69,16 @@ final class DiceService extends SessionService {
             return e.getMessage();
         }
         String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
-        if (to != null && session.channels.clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
+        if (to != null && channels().clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             return "Whisper recipient is offline. Choose another recipient.";
         }
         ObjectNode out = MAPPER.createObjectNode();
         synchronized (lock) {
-            out.put("id", ++session.chat.chatId);
+            out.put("id", ++chat().chatId);
         }
         out.put("type", "roll").put("ts", System.currentTimeMillis());
         out.put("fromId", "dm").put("from", "DM");
-        session.chat.putRecipient(out, to);
+        chat().putRecipient(out, to);
         ArrayNode rolls = MAPPER.createArrayNode();
         result.rolls().forEach(rolls::add);
         if (secret) {
@@ -96,7 +96,7 @@ final class DiceService extends SessionService {
             out.set("rolls", rolls);
             out.put("total", result.total());
         }
-        session.chat.deliver(out, to);
+        chat().deliver(out, to);
         return null;
     }
 
@@ -173,13 +173,13 @@ final class DiceService extends SessionService {
         String toId = roll.path("toId").asText("");
         String fromId = roll.path("fromId").asText("");
         if (toId.isEmpty()) {
-            session.channels.broadcast(update.toString());
+            channels().broadcast(update.toString());
         } else {
             String json = update.toString();
-            for (OnlineClient client : session.channels.clients.values())
-                if (client.playerId.equals(toId) || client.playerId.equals(fromId)) session.channels.sendTo(client.ctx, json);
+            for (OnlineClient client : channels().clients.values())
+                if (client.playerId.equals(toId) || client.playerId.equals(fromId)) channels().sendTo(client.ctx, json);
         }
-        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) session.chat.toDm(update);
+        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) chat().toDm(update);
     }
 
     static boolean containsText(ArrayNode list, String value) {
@@ -195,7 +195,7 @@ final class DiceService extends SessionService {
         synchronized (lock) {
             String invisibilityRef = invisibilityRollRef(client, msg);
             if (invisibilityRef != null && invisibilityRolls.containsKey(invisibilityRef)) {
-                session.channels.sendTo(client.ctx, invisibilityRolls.get(invisibilityRef).toString());
+                channels().sendTo(client.ctx, invisibilityRolls.get(invisibilityRef).toString());
                 return;
             }
             DiceRoller.Result result;
@@ -207,7 +207,7 @@ final class DiceService extends SessionService {
             String to;
             ObjectNode helpPool = null;
             try {
-                to = session.chat.chatRecipient(msg);
+                to = chat().chatRecipient(msg);
                 // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
                 if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
                 rollSource = rollSource(msg);
@@ -248,17 +248,17 @@ final class DiceService extends SessionService {
                 doublingEntry = resolved.doublingEntry();
                 comboEntry = resolved.comboEntry();
             } catch (IllegalArgumentException e) {
-                session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
+                channels().sendTo(client.ctx, channels().error(e.getMessage()));
                 return;
             }
             ObjectNode out = MAPPER.createObjectNode();
             synchronized (lock) {
-                out.put("id", ++session.chat.chatId);
+                out.put("id", ++chat().chatId);
             }
             out.put("type", "roll").put("ts", System.currentTimeMillis());
-            out.put("fromId", client.playerId).put("from", session.chat.chatName(client.playerId, client.playerName));
-            session.chat.putChatArtwork(out, client.playerId);
-            session.chat.putRecipient(out, to);
+            out.put("fromId", client.playerId).put("from", chat().chatName(client.playerId, client.playerName));
+            chat().putChatArtwork(out, client.playerId);
+            chat().putRecipient(out, to);
             out.put("expression", result.expression());
             ArrayNode rolls = out.putArray("rolls");
             result.rolls().forEach(rolls::add);
@@ -647,17 +647,17 @@ final class DiceService extends SessionService {
             if (stored != null) out.set("rollIdentity", RollIdentity.derive(sheets().hydrateSheet(roller.getId(), stored), out, CharacterSheetRules.disabledActors(campaign()), campaign().getFear()));
         } catch (IOException | IllegalArgumentException e) {
             // An unreadable catalog file fails hydration with IllegalArgumentException; the roll is not posted.
-            session.channels.sendTo(client.ctx, session.channels.error("Could not read the character sheet for this roll: " + e.getMessage()));
+            channels().sendTo(client.ctx, channels().error("Could not read the character sheet for this roll: " + e.getMessage()));
             return;
         }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
         try {
             boolean persisted = applyAutomaticFeatureTriggers(client, out);
             if (persisted && invisibilityRef != null) invisibilityRolls.put(invisibilityRef, out.deepCopy());
-            session.chat.deliver(out, to, !persisted);
+            chat().deliver(out, to, !persisted);
         } catch (IOException | IllegalArgumentException e) {
             sessionRolls.remove(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
-            session.channels.sendTo(client.ctx, session.channels.error("Could not apply the automatic feature: " + e.getMessage()));
+            channels().sendTo(client.ctx, channels().error("Could not apply the automatic feature: " + e.getMessage()));
         }
     }
 
@@ -822,7 +822,7 @@ final class DiceService extends SessionService {
         if (!request.path("source").asText().contains("option:effect:")) return null;
         String ref = request.path("ref").asText();
         if (ref.isBlank() || ref.length() > 80) return null;
-        return session.channels.sessionId + ":" + client.playerId + ":" + request.path("actorId").asText() + ":" + ref;
+        return channels().sessionId + ":" + client.playerId + ":" + request.path("actorId").asText() + ":" + ref;
     }
 
     ObjectNode rollSource(JsonNode msg) {

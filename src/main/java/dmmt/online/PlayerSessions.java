@@ -3,12 +3,13 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -19,7 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
@@ -72,6 +72,15 @@ final class PlayerSessions extends SessionService {
         limiter = new LoginRateLimiter(config.loginMaxFailures(), config.loginLockoutSeconds() * 1000L);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.get("/api/session", this::handleSession);
+        app.post("/api/login", this::handleLogin);
+        app.post("/api/logout", this::handleLogout);
+        app.get("/api/preferences", ctx -> handlePreferences(ctx, false));
+        app.put("/api/preferences", ctx -> handlePreferences(ctx, true));
+    }
+
     record LoginClaim(String token, long expiresAt) {
     }
 
@@ -93,8 +102,8 @@ final class PlayerSessions extends SessionService {
             String token = URI.create(url).getFragment();
             DmSheetGrant grant = dmSheetGrants.remove(token);
             if (grant == null) return;
-            for (OnlineClient client : new ArrayList<>(session.channels.clients.values()))
-                if (token.equals(client.dmToken)) session.channels.closeAfterFlush(client.ctx, 1001, "DM sheet closed");
+            for (OnlineClient client : new ArrayList<>(channels().clients.values()))
+                if (token.equals(client.dmToken)) channels().closeAfterFlush(client.ctx, 1001, "DM sheet closed");
         }
     }
 
@@ -137,14 +146,14 @@ final class PlayerSessions extends SessionService {
     /** Sends an application-level ping; the browser answers with {@code pong} so the DM sees each player's latency. */
     void pingClients() {
         synchronized (lock) {
-            for (OnlineClient client : session.channels.clients.values()) {
+            for (OnlineClient client : channels().clients.values()) {
                 long id = ++pingCounter;
                 client.pingId = id;
                 client.pingSentNanos = System.nanoTime();
-                session.channels.sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
+                channels().sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
             }
             // Keeps the DM chat page's socket from idling out; it needs no answer.
-            session.channels.sendToDmChat("{\"type\":\"ping\",\"id\":0}");
+            channels().sendToDmChat("{\"type\":\"ping\",\"id\":0}");
         }
     }
 
@@ -180,7 +189,7 @@ final class PlayerSessions extends SessionService {
     List<OnlineSessionServer.RosterEntry> roster() {
         Map<String, long[]> stats = new LinkedHashMap<>();
         Map<String, String> names = new HashMap<>();
-        for (OnlineClient client : session.channels.clients.values()) {
+        for (OnlineClient client : channels().clients.values()) {
             if (client.dmActorId != null) continue;
             long[] s = stats.computeIfAbsent(client.playerId, k -> new long[]{0, -1});
             s[0]++;
@@ -230,14 +239,14 @@ final class PlayerSessions extends SessionService {
             out.set("players", MAPPER.valueToTree(entries));
             publishedRosterPing.clear();
             for (OnlineSessionServer.RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
-            session.channels.broadcast(out.toString());
-            session.channels.sendToDmChat(out.toString());
+            channels().broadcast(out.toString());
+            channels().sendToDmChat(out.toString());
         }
     }
 
     private void publishRosterIfPingChanged() {
         Map<String, Long> currentPing = new HashMap<>();
-        for (OnlineClient connected : session.channels.clients.values()) {
+        for (OnlineClient connected : channels().clients.values()) {
             if (connected.dmActorId != null) continue;
             currentPing.merge(connected.playerId, connected.rttMs,
                     (before, next) -> before < 0 || next >= 0 && next < before ? next : before);
@@ -261,11 +270,11 @@ final class PlayerSessions extends SessionService {
         synchronized (lock) {
             sessions.values().removeIf(playerId::equals);
             loginClaims.remove(playerId);
-            for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
+            for (OnlineClient client : new ArrayList<>(channels().clients.values())) {
                 if (client.dmActorId == null && client.playerId.equals(playerId)) {
-                    session.channels.sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
-                    session.channels.clients.remove(client.ctx.sessionId());
-                    session.channels.closeAfterFlush(client.ctx, 1008, reason);
+                    channels().sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
+                    channels().clients.remove(client.ctx.sessionId());
+                    channels().closeAfterFlush(client.ctx, 1008, reason);
                 }
             }
             host.rosterChanged();
@@ -286,6 +295,13 @@ final class PlayerSessions extends SessionService {
         return null;
     }
 
+    /** Whether a socket request may connect: a logged-in player, a DM sheet grant or the DM chat page. */
+    boolean maySocketConnect(HttpServletRequest request) {
+        return playerOf(cookieValue(request.getHeader("Cookie"))) != null
+                || dmSheetGrant(request.getRemoteAddr(), request.getParameter("dm-sheet")) != null
+                || dmChatAuthorized(request.getRemoteAddr(), request.getParameter("dm-chat"));
+    }
+
     String playerOf(String token) {
         return token == null ? null : sessions.get(token);
     }
@@ -301,14 +317,14 @@ final class PlayerSessions extends SessionService {
 
     void onDisconnect(String sessionId) {
         synchronized (lock) {
-            OnlineOutbox outbox = session.channels.outboxes.remove(sessionId);
+            OnlineOutbox outbox = channels().outboxes.remove(sessionId);
             if (outbox != null) outbox.discard();
-            if (session.channels.dmChatClients.remove(sessionId) != null) return;
-            OnlineClient removed = session.channels.clients.remove(sessionId);
+            if (channels().dmChatClients.remove(sessionId) != null) return;
+            OnlineClient removed = channels().clients.remove(sessionId);
             if (removed != null) {
                 if (removed.dmActorId != null) return;
                 chat().chatActions.disconnect(sessionId).forEach(chat()::toDm);
-                if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
+                if (channels().clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
                     loginClaims.remove(removed.playerId);
                 }
                 host.rosterChanged();

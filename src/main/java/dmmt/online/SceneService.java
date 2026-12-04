@@ -50,9 +50,9 @@ final class SceneService extends SessionService {
             for (String id : actorIds) {
                 if (changed.containsKey(id)) throw new IllegalArgumentException("A character was selected more than once.");
                 Campaign.Actor actor = campaign().actor(id);
-                if (actor == null || actor.isDisabled() || !session.sheets.hasPlayerSheet(actor))
+                if (actor == null || actor.isDisabled() || !sheets().hasPlayerSheet(actor))
                     throw new IllegalArgumentException("A selected character is unavailable or has no saved sheet.");
-                ObjectNode sheet = session.sheets.storedSheet(id);
+                ObjectNode sheet = sheets().storedSheet(id);
                 ObjectNode effect = DmCustomEffects.create(definition);
                 ArrayNode effects = sheet.withArray("effects");
                 if (replace) {
@@ -64,8 +64,8 @@ final class SceneService extends SessionService {
                 effects.add(effect);
                 changed.put(id, sheet);
             }
-            session.commits.commitFeatureSheets(changed);
-            for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+            commits().commitFeatureSheets(changed);
+            for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         }
     }
 
@@ -73,9 +73,9 @@ final class SceneService extends SessionService {
         synchronized (lock) {
             if (!server().isRunning()) throw new IllegalStateException("Start an online session first.");
             Campaign.Actor actor = campaign().actor(actorId);
-            if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+            if (actor == null || !sheets().hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
             ArrayNode result = MAPPER.createArrayNode();
-            for (JsonNode effect : session.sheets.storedSheet(actorId).path("effects"))
+            for (JsonNode effect : sheets().storedSheet(actorId).path("effects"))
                 if (effect.path("dmManaged").asBoolean()) result.add(effect.deepCopy());
             return result;
         }
@@ -89,8 +89,8 @@ final class SceneService extends SessionService {
         synchronized (lock) {
             if (!server().isRunning()) throw new IllegalStateException("Start an online session first.");
             Campaign.Actor actor = campaign().actor(actorId);
-            if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-            ObjectNode sheet = session.sheets.storedSheet(actorId);
+            if (actor == null || !sheets().hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+            ObjectNode sheet = sheets().storedSheet(actorId);
             for (JsonNode effect : sheet.path("effects"))
                 if (effect.path("dmManaged").asBoolean() && effectId.equals(effect.path("id").asText()))
                     return DmCustomEffects.usesRemaining(sheet, effect);
@@ -102,8 +102,8 @@ final class SceneService extends SessionService {
         synchronized (lock) {
             if (!server().isRunning()) throw new IllegalStateException("Start an online session first.");
             Campaign.Actor actor = campaign().actor(actorId);
-            if (actor == null || !session.sheets.hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
-            ObjectNode sheet = session.sheets.storedSheet(actorId);
+            if (actor == null || !sheets().hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+            ObjectNode sheet = sheets().storedSheet(actorId);
             ArrayNode effects = sheet.withArray("effects");
             boolean found = false;
             for (int i = effects.size() - 1; i >= 0; i--) {
@@ -114,8 +114,8 @@ final class SceneService extends SessionService {
                 }
             }
             if (!found) throw new IllegalArgumentException("This effect has already ended.");
-            session.commits.commitFeatureSheets(Map.of(actorId, sheet));
-            session.commits.sendFeatureState(actor, sheet);
+            commits().commitFeatureSheets(Map.of(actorId, sheet));
+            commits().sendFeatureState(actor, sheet);
         }
     }
 

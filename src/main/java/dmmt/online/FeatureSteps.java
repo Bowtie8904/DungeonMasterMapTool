@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -30,9 +31,14 @@ final class FeatureSteps extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.post("/api/roll-reward", ctx -> sheets().withSheetOperation(ctx, this::handleRollReward));
+    }
+
     void handleRollReward(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
                 json(ctx, 413, errorBody("Roll reward request is too large."));
@@ -43,9 +49,9 @@ final class FeatureSteps extends SessionService {
                 if (request == null || !request.isObject() || !request.path("roll").isObject())
                     throw new IllegalArgumentException("Invalid roll reward request.");
                 // Recover any interrupted reward transaction before looking up its claim marker.
-                Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
-                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-                ObjectNode roll = session.dice.findHistoryRoll(request.path("roll"));
+                Campaign.Actor actor = sheets().ownedActor(playerId, request.path("actorId").asText());
+                ObjectNode sheet = sheets().storedSheet(actor.getId());
+                ObjectNode roll = dice().findHistoryRoll(request.path("roll"));
                 if (!playerId.equals(roll.path("fromId").asText()) || !actor.getId().equals(roll.path("actorId").asText()))
                     throw new IllegalArgumentException("Only the original roller can claim this character's reward.");
                 if (!"duality".equals(roll.path("kind").asText()) || !roll.path("rewardClaimed").isBoolean())
@@ -89,9 +95,9 @@ final class FeatureSteps extends SessionService {
                 if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                     throw new IllegalArgumentException("The character sheet is too large.");
                 store.saveSheetsAndRoll(campaign().getId(), Map.of(actor.getId(), sheet), roll);
-                session.commits.sendFeatureState(actor, sheet);
-                session.dice.broadcastRollUpdate(roll);
-                session.sheetApi.actionResponse(ctx, playerId, actor);
+                commits().sendFeatureState(actor, sheet);
+                dice().broadcastRollUpdate(roll);
+                sheetApi().actionResponse(ctx, playerId, actor);
             } catch (JsonProcessingException e) {
                 json(ctx, 400, errorBody("Invalid roll reward request."));
             } catch (IllegalArgumentException e) {
@@ -213,7 +219,7 @@ final class FeatureSteps extends SessionService {
                         effect.path("unique").asBoolean() ? null : sourceKey);
                 if (effect.path("die").isObject()) {
                     ObjectNode caster;
-                    try { caster = session.sheets.storedSheet(sourceActor.getId()); }
+                    try { caster = sheets().storedSheet(sourceActor.getId()); }
                     catch (IOException e) { throw new SheetStore.FeatureIoException(e); }
                     String dice = effect.path("die").path("dice").asText();
                     int level = caster.path("level").asInt(1);
@@ -320,7 +326,7 @@ final class FeatureSteps extends SessionService {
             String text = amount.asText().strip();
             if ("all".equals(text)) return 0;
             if (text.matches("\\d*d\\d+(?:[+-]\\d+)?"))
-                return DiceRoller.roll(text, config.maxDice(), session.dice.diceRandom).total();
+                return DiceRoller.roll(text, config.maxDice(), dice().diceRandom).total();
             if ("@level".equals(text)) return Math.max(1, sheet.path("level").asInt(1));
             if ("@fear".equals(text)) return campaign().getFear();
             if ("@proficiency".equals(text)) return Math.max(0, sheet.path("proficiency").path("on").asInt());
@@ -411,7 +417,7 @@ final class FeatureSteps extends SessionService {
     ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
         String text = ChatReportMarkers.actionReport(title, actor.getName(), lines);
         String toId = roll == null ? null : roll.path("toId").asText(null);
-        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName(), toId, ChatService.clip(text));
+        ObjectNode message = chat().chatMessage(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName(), toId, ChatService.clip(text));
         message.set("rollSource", featureSourceDescription(source));
         return message;
     }
@@ -434,7 +440,7 @@ final class FeatureSteps extends SessionService {
         ObjectNode row = AutomationBatch.findRow(sheet, roll.source().split("/", 2)[0]);
         JsonNode source = row != null ? row : fallbackSource;
         DiceRoller.Result result = DiceRoller.roll(roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : ""),
-                config.maxDice(), session.dice.diceRandom);
+                config.maxDice(), dice().diceRandom);
         ObjectNode message = featureRollMessage(actor, source, roll.label(), result);
         List<String> tags = new ArrayList<>();
         if (roll.damage() != null) tags.add("magic".equals(roll.damage()) ? "damage,magicdamage" : "damage");
@@ -447,11 +453,11 @@ final class FeatureSteps extends SessionService {
 
     ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
         String sourceName = source.path("name").asText();
-        ObjectNode out = MAPPER.createObjectNode().put("id", session.chat.nextChatId()).put("type", "roll")
+        ObjectNode out = MAPPER.createObjectNode().put("id", chat().nextChatId()).put("type", "roll")
                 .put("ts", System.currentTimeMillis()).put("fromId", actor.getOwnerId())
-                .put("from", session.chat.chatName(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName())).put("expression", result.expression())
+                .put("from", chat().chatName(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName())).put("expression", result.expression())
                 .put("total", result.total()).put("label", label).put("kind", "dice").put("actorId", actor.getId());
-        session.chat.putChatArtwork(out, actor.getOwnerId());
+        chat().putChatArtwork(out, actor.getOwnerId());
         ArrayNode rolls = out.putArray("rolls");
         result.rolls().forEach(rolls::add);
         out.set("rollSource", featureSourceDescription(source));

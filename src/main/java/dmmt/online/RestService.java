@@ -31,7 +31,7 @@ final class RestService extends SessionService {
 
     void resolveBoneValorRest(Campaign.Actor actor, JsonNode request) throws IOException {
         synchronized (lock) {
-            ObjectNode before = session.sheets.storedSheet(actor.getId());
+            ObjectNode before = sheets().storedSheet(actor.getId());
             if (!(request.path("sheet") instanceof ObjectNode next)) throw new IllegalArgumentException("Invalid rest sheet.");
             SplendorActions.preserveSave(next, before);
             String kind = request.path("kind").asText();
@@ -42,7 +42,7 @@ final class RestService extends SessionService {
             String problem = CharacterSheetRules.problem(next, before, actor.isTestingCharacter(), campaign());
             if (problem != null) throw new IllegalArgumentException(problem);
             BoneValorRules.validateRest(before, next, request);
-            session.sheets.refreshCatalogSheet(next);
+            sheets().refreshCatalogSheet(next);
             Map<String, ObjectNode> changed = new LinkedHashMap<>();
             changed.put(actor.getId(), next);
             List<String> report = new ArrayList<>();
@@ -53,7 +53,7 @@ final class RestService extends SessionService {
             if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
             // Rest modifiers and passives of loadout cards outside v2 automation are not
             // run: their v2 rest rules stage their changes on other characters (applyRestAllies above).
-            ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+            ObjectNode message = chat().chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
             message.put("actorId", actor.getId());
             for (JsonNode card : before.path("loadout")) {
                 String key = "card:" + card.path("name").asText();
@@ -64,7 +64,7 @@ final class RestService extends SessionService {
                     if (picks > 1) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageOnce"));
                     if (picks == 0) continue;
                     ensureForageCapacity(next, actor.getId());
-                    DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), session.dice.diceRandom);
+                    DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), dice().diceRandom);
                     int face = forage.total();
                     // The forage lines are shared texts, named by the card that forages (its name, not a literal).
                     String forager = card.path("name").asText();
@@ -89,10 +89,10 @@ final class RestService extends SessionService {
             craftRecipeConsumables(before, next, request.path("picks"), report);
             message.put("text", String.join("\n", report));
             if ("short".equals(kind) && request.path("result").path("dice").isArray()) message.set("restDice", request.path("result").path("dice"));
-            session.commits.commitFeatureSheets(changed, message, true);
-            session.dice.sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
-            for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-            session.chat.deliver(message, null, false);
+            commits().commitFeatureSheets(changed, message, true);
+            dice().sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
+            for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+            chat().deliver(message, null, false);
         }
     }
 
@@ -169,9 +169,9 @@ final class RestService extends SessionService {
         for (String targetId : batches().automationBatchTargetIds(batch)) {
             if (sheets.containsKey(targetId)) continue;
             Campaign.Actor target = campaign().actor(targetId);
-            if (target == null || target.isDisabled() || !session.sheets.hasPlayerSheet(target))
+            if (target == null || target.isDisabled() || !sheets().hasPlayerSheet(target))
                 throw new AutomationBatch.Rejection(403, "Choose an active character with a saved sheet.", actorId);
-            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : session.sheets.storedSheet(targetId));
+            sheets.put(targetId, changed.containsKey(targetId) ? changed.get(targetId) : sheets().storedSheet(targetId));
         }
         AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign().getFear(), null,
                 CharacterSheetRules.disabledActors(campaign()), (card, spell) -> false,
@@ -204,7 +204,7 @@ final class RestService extends SessionService {
         for (JsonNode pick : picks) named |= pick.path("move").asText().startsWith("act:" + key + "|");
         if (!named) return moves;
         String name = row.path("name").asText();
-        SourceAutomation source = session.sheets.sourceAutomation(key, name, row.path("automation")).requireCurrent(name);
+        SourceAutomation source = sheets().sourceAutomation(key, name, row.path("automation")).requireCurrent(name);
         if (!source.isV2()) return moves;
         JsonNode linked = row.path("catalog").path("category");
         String category = linked.isTextual() && Set.of("ancestries", "armor", "classes", "communities", "consumables",
@@ -222,7 +222,7 @@ final class RestService extends SessionService {
 
     private JsonNode foragedItem(String id) throws IOException {
         if (!FORAGED_ITEMS.contains(id)) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageItem"));
-        JsonNode consumables = host.compendiumDirectory() == null ? null : session.sheets.catalogs().document("consumables");
+        JsonNode consumables = host.compendiumDirectory() == null ? null : sheets().catalogs().document("consumables");
         if (consumables == null) throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.compendiumUnavailable"));
         for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
@@ -232,8 +232,8 @@ final class RestService extends SessionService {
     private void ensureForageCapacity(ObjectNode sheet, String actorId) throws IOException {
         int carried = 0;
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (!session.sheets.hasPlayerSheet(actor)) continue;
-            JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : session.sheets.storedSheet(actor.getId())).path("inventory");
+            if (!sheets().hasPlayerSheet(actor)) continue;
+            JsonNode inventory = (actorId.equals(actor.getId()) ? sheet : sheets().storedSheet(actor.getId())).path("inventory");
             for (JsonNode item : inventory)
                 // A foraged consumable by its flag or its catalog id, not by its shown name.
                 if (item.path("foraged").asBoolean() || FORAGED_ITEMS.contains(item.path("catalog").path("id").asText()))
@@ -275,7 +275,7 @@ final class RestService extends SessionService {
     }
 
     private JsonNode consumableEntry(String id) throws IOException {
-        JsonNode consumables = session.sheets.catalogs().document("consumables");
+        JsonNode consumables = sheets().catalogs().document("consumables");
         if (consumables != null) for (JsonNode entry : consumables.path("entries"))
             if (id.equals(entry.path("id").asText())) return entry;
         throw new IllegalArgumentException(TextCatalog.sharedText("rest.error.craftedMissing"));
@@ -311,7 +311,7 @@ final class RestService extends SessionService {
 
     /** A public short-rest report of this hosting session (the report a rest die reroll edits), from the stored history. */
     ObjectNode restReport(long id, long ts) throws IOException {
-        if (!session.dice.sessionRolls.contains(DiceService.rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
+        if (!dice().sessionRolls.contains(DiceService.rollKey(id, ts))) throw new IllegalArgumentException("That rest is not from this hosting session.");
         JsonNode entry = store.historyEntry(campaign().getId(), id, ts);
         ObjectNode message = entry instanceof ObjectNode object && "chat".equals(entry.path("type").asText()) ? object : null;
         if (message == null || !ChatReportMarkers.isShortRestReport(message.path("text").asText()) || message.has("toId"))

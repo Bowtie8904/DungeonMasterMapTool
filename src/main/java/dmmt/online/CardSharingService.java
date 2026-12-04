@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -27,6 +28,13 @@ final class CardSharingService extends SessionService {
 
     CardSharingService(SessionContext session) {
         super(session);
+    }
+
+    @Override
+    void registerRoutes(Javalin app) {
+        app.post("/api/chat-cards", ctx -> sheets().withSheetOperation(ctx, this::handleShareCard));
+        app.get("/api/chat-cards/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleCardStock));
+        app.post("/api/chat-cards/{id}/grab", ctx -> sheets().withSheetOperation(ctx, this::handleGrabCard));
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
@@ -54,7 +62,7 @@ final class CardSharingService extends SessionService {
 
     void handleShareCard(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null)
                 return;
             try {
@@ -79,11 +87,11 @@ final class CardSharingService extends SessionService {
                     actorName = "Compendium - " + item.path("source").asText();
                     category = "feature";
                 } else {
-                    Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+                    Campaign.Actor actor = sheets().ownedActor(playerId, request.path("actorId").asText());
                     actorId = actor.getId();
                     actorName = actor.getName();
                     category = request.path("category").asText();
-                    sheet = session.sheets.storedSheet(actorId);
+                    sheet = sheets().storedSheet(actorId);
                     item = ChatCards.resolve(sheet, category, request.path("item"));
                     if (ChatCards.GOLD.equals(category) && !request.has("offerQuantity"))
                         throw new IllegalArgumentException("Gold can only be offered for transfer.");
@@ -96,7 +104,7 @@ final class CardSharingService extends SessionService {
                         throw new IllegalArgumentException("Offer a whole quantity from your available unequipped inventory.");
                     offerQuantity = quantity.asInt();
                 }
-                String to = session.chat.chatRecipient(request);
+                String to = chat().chatRecipient(request);
                 ObjectNode card = publishSharedCard(playerId, campaign().player(playerId).getName(), actorId, actorName,
                         category, item, offerQuantity, to, request.has("compendium"));
                 json(ctx, 200, card);
@@ -134,13 +142,13 @@ final class CardSharingService extends SessionService {
         String offer = offerQuantity <= 0 ? "" : ChatCards.GOLD.equals(category)
                 ? actorName + " offers " + offerQuantity + " gold"
                 : actorName + " offers " + offerQuantity + " x ";
-        ObjectNode message = session.chat.chatMessage(playerId, playerName, to,
+        ObjectNode message = chat().chatMessage(playerId, playerName, to,
                 (ChatCards.GOLD.equals(category) && offerQuantity > 0 ? offer
                         : offer + item.path("name").asText() + (description.isBlank() ? "" : "\n" + description)));
         message.set("sharedCard", card);
         store.appendHistoryChecked(campaign().getId(), message);
         sharedCards.put(card.path("cardId").asText(), message);
-        session.chat.deliver(message, to, false);
+        chat().deliver(message, to, false);
         return card;
     }
 
@@ -166,14 +174,14 @@ final class CardSharingService extends SessionService {
     void handleCardStock(Context ctx) {
         synchronized (lock) {
             // The DM chat page reads the stock of every card the DM can see (public, or whispered to or from the DM).
-            String playerId = session.players.isDmChat(ctx) ? "dm" : session.players.requirePlayer(ctx);
+            String playerId = players().isDmChat(ctx) ? "dm" : players().requirePlayer(ctx);
             if (playerId == null)
                 return;
             try {
                 JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
                 int count = card.path("fromDm").asBoolean(false) ? dmRemaining(card)
                         : campaign().actor(card.path("actorId").asText()) == null || campaign().actor(card.path("actorId").asText()).isDisabled() ? 0
-                        : ChatCards.remaining(session.sheets.storedSheet(card.path("actorId").asText()), card);
+                        : ChatCards.remaining(sheets().storedSheet(card.path("actorId").asText()), card);
                 json(ctx, 200, MAPPER.createObjectNode().put("available", count));
             } catch (IllegalArgumentException e) {
                 json(ctx, 404, errorBody(e.getMessage()));
@@ -185,7 +193,7 @@ final class CardSharingService extends SessionService {
 
     void handleGrabCard(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null)
                 return;
             try {
@@ -204,16 +212,16 @@ final class CardSharingService extends SessionService {
                 }
                 String sourceId = card.path("actorId").asText();
                 Campaign.Actor sourceActor = campaign().actor(sourceId);
-                Campaign.Actor targetActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+                Campaign.Actor targetActor = sheets().ownedActor(playerId, request.path("actorId").asText());
                 if (sourceActor == null || sourceActor.isDisabled() || sourceId.equals(targetActor.getId())) {
                     throw new IllegalArgumentException("Choose a different receiving character.");
                 }
-                ObjectNode source = session.sheets.storedSheet(sourceId);
-                ObjectNode target = session.sheets.storedSheet(targetActor.getId());
+                ObjectNode source = sheets().storedSheet(sourceId);
+                ObjectNode target = sheets().storedSheet(targetActor.getId());
                 if (target.isEmpty())
                     throw new IllegalArgumentException("Create and save the receiving character first.");
                 // A linked grant's item carries its effect only within the party the host reconciles (LinkedGrants).
-                if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !session.sheets.hasPlayerSheet(targetActor)))
+                if (card.path("item").has(LinkedGrants.ITEM) && (targetActor.isDisabled() || !sheets().hasPlayerSheet(targetActor)))
                     throw new IllegalArgumentException("A linked item can only be given to an active player character.");
                 int remaining = ChatCards.remaining(source, card);
                 if (remaining <= 0)
@@ -221,8 +229,8 @@ final class CardSharingService extends SessionService {
                 int quantity = grabQuantity(request, requested, remaining);
                 ObjectNode beforeSource = source.deepCopy(), beforeTarget = target.deepCopy();
                 ChatCards.transfer(source, target, card.path("category").asText(), card.path("item"), quantity);
-                session.sheets.refreshCatalogSheet(source, beforeSource);
-                session.sheets.refreshCatalogSheet(target, beforeTarget);
+                sheets().refreshCatalogSheet(source, beforeSource);
+                sheets().refreshCatalogSheet(target, beforeTarget);
                 String cardId = card.path("cardId").asText();
                 ObjectNode claims = source.withObject("/transferClaims");
                 claims.put(cardId, claims.path(cardId).asInt(0) + quantity);
@@ -231,11 +239,11 @@ final class CardSharingService extends SessionService {
                 Map<String, ObjectNode> transferred = new LinkedHashMap<>();
                 transferred.put(sourceId, source);
                 transferred.put(targetActor.getId(), target);
-                session.commits.commitFeatureSheets(transferred);
-                session.commits.sendFeatureState(sourceActor, source);
-                session.commits.sendFeatureState(targetActor, target);
-                session.commits.inventoryChanged(sourceActor, source);
-                session.commits.inventoryChanged(targetActor, target);
+                commits().commitFeatureSheets(transferred);
+                commits().sendFeatureState(sourceActor, source);
+                commits().sendFeatureState(targetActor, target);
+                commits().inventoryChanged(sourceActor, source);
+                commits().inventoryChanged(targetActor, target);
                 json(ctx, 200, MAPPER.createObjectNode().put("transferred", true).put("quantity", quantity));
             } catch (IllegalArgumentException e) {
                 json(ctx, 409, errorBody(e.getMessage()));
@@ -257,8 +265,8 @@ final class CardSharingService extends SessionService {
     private void grabDmOffer(String playerId, JsonNode card, JsonNode request, JsonNode requested) throws IOException {
         if (!ChatCards.GOLD.equals(card.path("category").asText()))
             throw new IllegalArgumentException("This is not an available transfer offer.");
-        Campaign.Actor targetActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
-        ObjectNode target = session.sheets.storedSheet(targetActor.getId());
+        Campaign.Actor targetActor = sheets().ownedActor(playerId, request.path("actorId").asText());
+        ObjectNode target = sheets().storedSheet(targetActor.getId());
         if (target.isEmpty())
             throw new IllegalArgumentException("Create and save the receiving character first.");
         int remaining = dmRemaining(card);
@@ -276,8 +284,8 @@ final class CardSharingService extends SessionService {
         shared.put("available", remaining - quantity);
         store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
         sharedCards.put(cardId, updated);
-        session.commits.inventoryChanged(targetActor, target);
-        session.commits.stockChanged("");
+        commits().inventoryChanged(targetActor, target);
+        commits().stockChanged("");
     }
 
     /** DM offers have no source sheet; their budget is tracked on the persisted card itself. */
@@ -312,7 +320,7 @@ final class CardSharingService extends SessionService {
                 if (campaign() != null && sharedCard.path("fromDm").asBoolean(false))
                     return dmRemaining(sharedCard);
                 return campaign() == null || campaign().actor(actorId) == null || campaign().actor(actorId).isDisabled() ? 0
-                        : ChatCards.remaining(session.sheets.storedSheet(actorId), sharedCard);
+                        : ChatCards.remaining(sheets().storedSheet(actorId), sharedCard);
             } catch (IOException e) {
                 return 0;
             }

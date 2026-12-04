@@ -100,7 +100,7 @@ final class MapPublisher extends SessionService {
             ObjectNode message = audio.deepCopy();
             message.put("type", "audio");
             audioJson = message.toString();
-            session.channels.broadcast(audioJson);
+            channels().broadcast(audioJson);
         }
     }
 
@@ -108,7 +108,7 @@ final class MapPublisher extends SessionService {
         synchronized (lock) {
             this.paused = paused;
             for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
-            session.channels.broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
+            channels().broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
         }
     }
 
@@ -171,7 +171,7 @@ final class MapPublisher extends SessionService {
         synchronized (lock) {
             if (!states.containsKey(defaultKey)) throw new IllegalArgumentException("The default map must be published.");
             Map<OnlineClient, String> before = new HashMap<>();
-            for (OnlineClient client : session.channels.clients.values()) before.put(client, channelKey(client));
+            for (OnlineClient client : channels().clients.values()) before.put(client, channelKey(client));
             playerMapKeys.clear();
             playerMapKeys.putAll(assignments);
             defaultMapKey = defaultKey;
@@ -191,7 +191,7 @@ final class MapPublisher extends SessionService {
                 }
             }
             Set<OnlineClient> moved = new HashSet<>();
-            for (OnlineClient client : session.channels.clients.values()) {
+            for (OnlineClient client : channels().clients.values()) {
                 if (!Objects.equals(before.get(client), channelKey(client))) moved.add(client);
             }
             for (var entry : states.entrySet()) {
@@ -199,8 +199,8 @@ final class MapPublisher extends SessionService {
                 if (!created.contains(channel)) publishDelta(channel, entry.getValue(), moved);
             }
             for (OnlineClient client : moved) {
-                session.channels.sendTo(client.ctx, snapshotJson(client));
-                session.channels.sendTo(client.ctx, measurementsJson(channelOf(client)));
+                channels().sendTo(client.ctx, snapshotJson(client));
+                channels().sendTo(client.ctx, measurementsJson(channelOf(client)));
             }
             if (measurementsChanged) host.measurementsChanged();
         }
@@ -248,8 +248,8 @@ final class MapPublisher extends SessionService {
             channel.logSeqs.removeFirst();
             channel.logJson.removeFirst();
         }
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
+        for (OnlineClient client : channels().clients.values()) {
+            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) channels().sendTo(client.ctx, json);
         }
     }
 
@@ -264,8 +264,8 @@ final class MapPublisher extends SessionService {
     }
 
     private void sendToChannel(MapChannel channel, String json) {
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
+        for (OnlineClient client : channels().clients.values()) {
+            if (channel.key.equals(channelKey(client))) channels().sendTo(client.ctx, json);
         }
     }
 
@@ -401,8 +401,8 @@ final class MapPublisher extends SessionService {
                 publishMeasurements(channel);
                 host.measurementsChanged();
             } catch (IllegalArgumentException ex) {
-                session.channels.sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
-                session.channels.sendTo(client.ctx, measurementsJson(channel));
+                channels().sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
+                channels().sendTo(client.ctx, measurementsJson(channel));
             }
         }
     }
@@ -416,15 +416,15 @@ final class MapPublisher extends SessionService {
                     || !Double.isFinite(x) || !Double.isFinite(y)
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
+                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
                 return;
             }
             host.mapPing(client.playerId, msg.path("mapId").asText(), msg.path("levelId").asText(), x, y)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
+                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
                         } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -441,17 +441,17 @@ final class MapPublisher extends SessionService {
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()
                     || !msg.path("enabled").isBoolean()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
+                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
                 return;
             }
             host.setTokenCondition(client.playerId, tokenId, msg.path("mapId").asText(),
                     msg.path("levelId").asText(), type, name, conditionId, iconId, enabled)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId,
+                            channels().sendTo(client.ctx, reject(cmdId,
                                     error != null || result == null ? "Condition update failed" : result.reason(), null));
                         } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
+                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
                                     .put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
@@ -462,15 +462,15 @@ final class MapPublisher extends SessionService {
                     || !msg.path("id").isTextual() || msg.path("id").asText().isBlank()
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
+                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
                 return;
             }
             host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(), msg.path("levelId").asText())
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
+                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
                         } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
@@ -481,35 +481,35 @@ final class MapPublisher extends SessionService {
             if (paused || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
                     || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
                     || msg.path("levelId").asText("").isEmpty()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
+                channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
                 return;
             }
             host.rotateToken(client.playerId, tokenId, msg.path("mapId").asText(), msg.path("levelId").asText(), rotation)
                     .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                         if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
+                            channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
                         } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                            channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                         }
                     });
             return;
         }
         if ("drawing".equals(msg.path("kind").asText())) {
             if (paused) {
-                session.channels.sendTo(client.ctx, reject(cmdId, "paused", null));
+                channels().sendTo(client.ctx, reject(cmdId, "paused", null));
                 return;
             }
             host.editDrawing(client.playerId, msg).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
                 if (error != null || result == null || !result.ok()) {
-                    session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
+                    channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
                 } else {
-                    session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
+                    channels().sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
                 }
             });
             return;
         }
         if (!"moveToken".equals(msg.path("kind").asText())) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "unknown command", null));
+            channels().sendTo(client.ctx, reject(cmdId, "unknown command", null));
             return;
         }
         String tokenId = msg.path("tokenId").asText("");
@@ -517,28 +517,28 @@ final class MapPublisher extends SessionService {
         double y = msg.path("y").asDouble(Double.NaN);
         String moveMapKey = lockedChannelKey(client);
         if (paused) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
+            channels().sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
             return;
         }
         if (tokenId.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
+            channels().sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
             return;
         }
         if (moveMapKey == null || msg.has("mapKey") && (!msg.path("mapKey").isTextual()
                 || !Objects.equals(moveMapKey, msg.path("mapKey").asText()))) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "Map changed", null));
+            channels().sendTo(client.ctx, reject(cmdId, "Map changed", null));
             return;
         }
         host.moveToken(client.playerId, tokenId, x, y, moveMapKey).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
             if (error != null || result == null) {
-                session.channels.sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
+                channels().sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
             } else if (result.ok()) {
                 ObjectNode ack = MAPPER.createObjectNode();
                 ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq(client));
-                session.channels.sendTo(client.ctx, ack.toString());
+                channels().sendTo(client.ctx, ack.toString());
                 relayTokenMove(client, tokenId, x, y, moveMapKey);
             } else {
-                session.channels.sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
+                channels().sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
             }
         });
     }
@@ -572,9 +572,9 @@ final class MapPublisher extends SessionService {
             }
             String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", channel.key)
                     .put("id", tokenId).put("x", x).put("y", y).toString();
-            for (OnlineClient other : session.channels.clients.values()) {
+            for (OnlineClient other : channels().clients.values()) {
                 if (other != sender && channel.key.equals(channelKey(other))) {
-                    session.channels.sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
+                    channels().sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
                 }
             }
         }
@@ -648,7 +648,7 @@ final class MapPublisher extends SessionService {
             boolean contiguous = lastSeq > 0 && lastSeq < seq && !channel.logSeqs.isEmpty()
                     && channel.logSeqs.peekFirst()[0] <= first;
             if (!contiguous) {
-                session.channels.sendTo(client.ctx, snapshotJson(client));
+                channels().sendTo(client.ctx, snapshotJson(client));
                 return;
             }
             Iterator<long[]> s = channel.logSeqs.iterator();
@@ -657,7 +657,7 @@ final class MapPublisher extends SessionService {
                 long n = s.next()[0];
                 String json = j.next();
                 if (n >= first) {
-                    session.channels.sendTo(client.ctx, json);
+                    channels().sendTo(client.ctx, json);
                 }
             }
         }
@@ -665,7 +665,7 @@ final class MapPublisher extends SessionService {
 
     String resyncSnapshot(String sessionId) {
         synchronized (lock) {
-            OnlineClient client = session.channels.clients.get(sessionId);
+            OnlineClient client = channels().clients.get(sessionId);
             return client == null || channelOf(client) == null ? null : snapshotJson(client);
         }
     }

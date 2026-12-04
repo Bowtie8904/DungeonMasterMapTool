@@ -98,9 +98,9 @@ final class ChatService extends SessionService {
             ObjectNode deleted = MAPPER.createObjectNode().put("type", "chatDeleted").put("id", id).put("ts", timestamp);
             String to = entry.path("toId").asText("");
             String from = entry.path("fromId").asText("");
-            for (OnlineClient client : session.channels.clients.values()) {
+            for (OnlineClient client : channels().clients.values()) {
                 if (to.isEmpty() || to.equals(client.playerId) || from.equals(client.playerId)) {
-                    session.channels.sendTo(client.ctx, deleted.toString());
+                    channels().sendTo(client.ctx, deleted.toString());
                 }
             }
             toDm(deleted);
@@ -132,7 +132,7 @@ final class ChatService extends SessionService {
     void broadcastChatUpdate(ObjectNode message) {
         ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
         update.set("message", message);
-        session.channels.broadcast(update.toString());
+        channels().broadcast(update.toString());
         toDm(update);
     }
 
@@ -142,7 +142,7 @@ final class ChatService extends SessionService {
 
     void onChatActions(OnlineClient client, JsonNode msg) throws IOException {
         synchronized (lock) {
-            if (session.channels.clients.get(client.ctx.sessionId()) != client) return;
+            if (channels().clients.get(client.ctx.sessionId()) != client) return;
             try {
                 if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
                         || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
@@ -160,7 +160,7 @@ final class ChatService extends SessionService {
                 chatActions.update(client.ctx.sessionId(), client.playerId, client.playerName,
                         new ChatActionReports.Ref(id, ts), actions).forEach(this::toDm);
             } catch (IllegalArgumentException e) {
-                session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
+                channels().sendTo(client.ctx, channels().error(e.getMessage()));
             }
         }
     }
@@ -255,7 +255,7 @@ final class ChatService extends SessionService {
             }
             deliver(out, to);
         } catch (IllegalArgumentException e) {
-            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
+            channels().sendTo(client.ctx, channels().error(e.getMessage()));
         }
     }
 
@@ -268,7 +268,7 @@ final class ChatService extends SessionService {
         if (!"dm".equals(to) && (c == null || c.player(to) == null)) {
             throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
         }
-        if (!"dm".equals(to) && session.channels.clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
+        if (!"dm".equals(to) && channels().clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
         }
         return to;
@@ -310,11 +310,11 @@ final class ChatService extends SessionService {
             String json = playerView(message).toString();
             String fromId = message.path("fromId").asText();
             if (toId == null || toId.isEmpty()) {
-                session.channels.broadcast(json);
+                channels().broadcast(json);
             } else {
-                for (OnlineClient client : session.channels.clients.values()) {
+                for (OnlineClient client : channels().clients.values()) {
                     if (client.playerId.equals(toId) || client.playerId.equals(fromId)) {
-                        session.channels.sendTo(client.ctx, json);
+                        channels().sendTo(client.ctx, json);
                     }
                 }
             }
@@ -330,9 +330,9 @@ final class ChatService extends SessionService {
      */
     void toDm(JsonNode message) {
         host.dmMessage(message);
-        if (session.channels.dmChatClients.isEmpty()) return;
+        if (channels().dmChatClients.isEmpty()) return;
         if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
-        session.channels.sendToDmChat(message.toString());
+        channels().sendToDmChat(message.toString());
     }
 
     private static boolean dmMaySee(JsonNode entry) {
@@ -345,21 +345,21 @@ final class ChatService extends SessionService {
                 ? remote.getAddress().getHostAddress() : "";
         String token = ctx.queryParam("dm-chat");
         Campaign c = campaign();
-        if (c == null || !session.players.dmChatAuthorized(address, token)) {
+        if (c == null || !players().dmChatAuthorized(address, token)) {
             ctx.closeSession(1008, "DM chat access denied");
             return;
         }
         ctx.session.setIdleTimeout(Duration.ofMinutes(10));
-        session.channels.dmChatClients.put(ctx.sessionId(), new ClientChannels.DmChatClient(ctx, token));
+        channels().dmChatClients.put(ctx.sessionId(), new ClientChannels.DmChatClient(ctx, token));
         ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
-        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", session.channels.sessionId).put("sessionName", config.sessionName());
+        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", channels().sessionId).put("sessionName", config.sessionName());
         hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
         hello.put("historyLimit", DM_CHAT_HISTORY);
-        session.channels.sendTo(ctx, hello.toString());
+        channels().sendTo(ctx, hello.toString());
         ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
-        roster.set("players", MAPPER.valueToTree(session.players.roster()));
-        session.channels.sendTo(ctx, roster.toString());
-        session.channels.sendTo(ctx, dmChatHistoryJson());
+        roster.set("players", MAPPER.valueToTree(players().roster()));
+        channels().sendTo(ctx, roster.toString());
+        channels().sendTo(ctx, dmChatHistoryJson());
     }
 
     /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
@@ -374,15 +374,15 @@ final class ChatService extends SessionService {
     }
 
     void onDmChatMessage(ClientChannels.DmChatClient chat, String text) throws IOException {
-        String current = session.players.dmChatToken;
+        String current = players().dmChatToken;
         if (current == null || !MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
                 chat.token().getBytes(StandardCharsets.UTF_8))) {
-            session.channels.dmChatClients.remove(chat.ctx().sessionId());
-            session.channels.closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
+            channels().dmChatClients.remove(chat.ctx().sessionId());
+            channels().closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
             return;
         }
         if (text.length() > config.maxMessageBytes()) {
-            session.channels.sendTo(chat.ctx(), session.channels.error("Message too large"));
+            channels().sendTo(chat.ctx(), channels().error("Message too large"));
             return;
         }
         JsonNode msg = MAPPER.readTree(text);
@@ -394,7 +394,7 @@ final class ChatService extends SessionService {
                 out.set("id", msg.path("id"));
                 out.set("clientSent", msg.path("clientSent"));
                 out.put("serverTime", System.currentTimeMillis());
-                session.channels.sendTo(chat.ctx(), out.toString());
+                channels().sendTo(chat.ctx(), out.toString());
             }
             case "pong" -> { }
             case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
@@ -410,9 +410,9 @@ final class ChatService extends SessionService {
                     result.set("reqId", reqId);
                 result.put("command", type).put("ok", failure == null);
                 if (failure != null) result.put("error", failure);
-                session.channels.sendTo(chat.ctx(), result.toString());
+                channels().sendTo(chat.ctx(), result.toString());
             }
-            default -> session.channels.sendTo(chat.ctx(), session.channels.error("The DM chat page cannot send this message."));
+            default -> channels().sendTo(chat.ctx(), channels().error("The DM chat page cannot send this message."));
         }
     }
 
@@ -472,7 +472,7 @@ final class ChatService extends SessionService {
         String to = raw.isTextual() ? raw.asText() : "";
         if (to.isEmpty() || "dm".equals(to) || c == null || c.player(to) == null)
             throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
-        if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
+        if (channels().clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
             throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
         return to;
     }

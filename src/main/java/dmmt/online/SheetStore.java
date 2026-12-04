@@ -165,7 +165,7 @@ final class SheetStore extends SessionService {
             if (actor == null || actor.getOwnerId() == null || c.player(actor.getOwnerId()) == null) continue;
             String text = TextCatalog.sharedText("notice.featureRemoved", Map.of("character", actor.getName(),
                     "feature", feature.feature(), "entry", feature.entryName()));
-            session.chat.deliver(session.chat.chatMessage("dm", "DM", actor.getOwnerId(), ChatService.clip(text)), actor.getOwnerId());
+            chat().deliver(chat().chatMessage("dm", "DM", actor.getOwnerId(), ChatService.clip(text)), actor.getOwnerId());
         }
     }
 

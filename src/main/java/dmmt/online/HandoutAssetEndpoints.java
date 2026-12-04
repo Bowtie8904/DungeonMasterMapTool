@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -33,6 +34,21 @@ final class HandoutAssetEndpoints extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.get("/api/notes", ctx -> handleNotes(ctx, "list"));
+        app.get("/api/notes/content", ctx -> handleNotes(ctx, "read"));
+        app.post("/api/notes", ctx -> handleNotes(ctx, "edit"));
+        app.get("/api/handouts", this::handleHandoutList);
+        app.get("/api/handouts/{id}", this::handleHandoutImage);
+        app.put("/api/actors/{id}/artwork", this::handleArtwork);
+        app.get("/api/actors/{id}/artwork", this::handleArtworkSettings);
+        app.get("/a/{name}", this::handleAsset);
+        app.get("/t/{key}/{level}/{tile}", this::handleTile);
+        app.get("/sheet/{id}", this::serveIndex);
+        app.get("/", this::serveIndex);
+    }
+
     /** The handout library of the hosted campaign; players see it filtered by their grants. */
     CampaignHandouts handouts() {
         Campaign c = campaign();
@@ -48,14 +64,14 @@ final class HandoutAssetEndpoints extends SessionService {
     /** Sends every connected player their own filtered handout list; {@code showId} also opens that image for all. */
     private void publishHandouts(String showId) {
         CampaignHandouts library = handouts();
-        for (OnlineClient client : session.channels.clients.values()) {
+        for (OnlineClient client : channels().clients.values()) {
             sendHandouts(library, client);
         }
         if (showId != null) {
             try {
                 CampaignHandouts.FileEntry entry = library.find(showId);
                 if (entry != null) {
-                    session.channels.broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
+                    channels().broadcast(MAPPER.createObjectNode().put("type", "handoutShow").put("id", entry.id)
                             .put("name", entry.name).toString());
                 }
             } catch (IOException e) {
@@ -66,7 +82,7 @@ final class HandoutAssetEndpoints extends SessionService {
 
     void sendHandouts(CampaignHandouts library, OnlineClient client) {
         try {
-            session.channels.sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
+            channels().sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
         } catch (IOException e) {
             LOG.log(Level.WARNING, "Could not list the handouts of player " + client.playerId, e);
         }
@@ -84,7 +100,7 @@ final class HandoutAssetEndpoints extends SessionService {
     }
 
     void handleHandoutList(Context ctx) {
-        String player = session.players.requirePlayer(ctx);
+        String player = players().requirePlayer(ctx);
         if (player == null) return;
         ctx.header("Cache-Control", "no-store");
         try {
@@ -95,7 +111,7 @@ final class HandoutAssetEndpoints extends SessionService {
     }
 
     void handleHandoutImage(Context ctx) {
-        String player = session.players.requirePlayer(ctx);
+        String player = players().requirePlayer(ctx);
         if (player == null) return;
         String id = ctx.pathParam("id");
         if (!CampaignStore.safeId(id)) {
@@ -119,7 +135,7 @@ final class HandoutAssetEndpoints extends SessionService {
 
     void handleNotes(Context ctx, String operation) {
         synchronized (lock) {
-            String player = session.players.requirePlayer(ctx);
+            String player = players().requirePlayer(ctx);
             if (player == null) return;
             ctx.header("Cache-Control", "no-store");
             Campaign c = campaign();
@@ -176,7 +192,7 @@ final class HandoutAssetEndpoints extends SessionService {
 
     void handleArtworkSettings(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
             if (actor == null || !playerId.equals(actor.getOwnerId())) {
@@ -201,7 +217,7 @@ final class HandoutAssetEndpoints extends SessionService {
 
     void handleArtwork(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) {
                 return;
             }

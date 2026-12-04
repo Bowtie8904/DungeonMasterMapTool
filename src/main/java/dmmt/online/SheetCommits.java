@@ -54,10 +54,10 @@ final class SheetCommits extends SessionService {
                 LOG.log(Level.WARNING, "Could not read the sheet version of " + actorId, e);
             }
             String message = notification.toString();
-            for (OnlineClient client : session.channels.clients.values())
+            for (OnlineClient client : channels().clients.values())
                 if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                         && (client.dmActorId == null || client.dmActorId.equals(actorId)))
-                    session.channels.sendTo(client.ctx, message);
+                    channels().sendTo(client.ctx, message);
             linked().broadcastLinkedActor(actor, saved);
         }
     }
@@ -65,7 +65,7 @@ final class SheetCommits extends SessionService {
     private ObjectNode normalizationOriginal(Map<String, ObjectNode> originals, String actorId) throws IOException {
         ObjectNode sheet = originals.get(actorId);
         if (sheet == null) {
-            sheet = session.sheets.storedSheet(actorId);
+            sheet = sheets().storedSheet(actorId);
             originals.put(actorId, sheet);
         }
         return sheet;
@@ -105,7 +105,7 @@ final class SheetCommits extends SessionService {
         JsonNode declaration = DeathMoves.lifeWardDeclaration(effect.path("automation"));
         if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
             try {
-                HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : session.sheets.catalogs();
+                HostCatalog.Snapshot catalogs = host.compendiumDirectory() == null ? null : sheets().catalogs();
                 declaration = catalogs == null || !effect.path("source").isTextual() ? null
                         : DeathMoves.lifeWardTexts(catalogs.automation(effect.path("source").asText()));
             } catch (IOException | RuntimeException e) {
@@ -150,16 +150,16 @@ final class SheetCommits extends SessionService {
     }
 
     List<String> normalizeDeathChanges(Map<String, ObjectNode> changes) throws IOException {
-        if (session.sheets.sheetOperation.get() == null) {
-            session.sheets.sheetOperation.set(new SheetStore.SheetOperation());
+        if (sheets().sheetOperation.get() == null) {
+            sheets().sheetOperation.set(new SheetStore.SheetOperation());
             try {
                 return normalizeDeathChanges(changes);
             } finally {
-                session.sheets.sheetOperation.remove();
+                sheets().sheetOperation.remove();
             }
         }
         Map<String, ObjectNode> originals = new LinkedHashMap<>();
-        session.sheets.sheetOperation.get().normalizations++;
+        sheets().sheetOperation.get().normalizations++;
         List<String> reports = new ArrayList<>();
         for (String id : List.copyOf(changes.keySet())) {
             ObjectNode sheet = changes.get(id);
@@ -208,7 +208,7 @@ final class SheetCommits extends SessionService {
         }
         Map<String, ObjectNode> party = new LinkedHashMap<>();
         for (Campaign.Actor actor : campaign().getActors()) {
-            if (actor.isDisabled() || !session.sheets.hasPlayerSheet(actor)) continue;
+            if (actor.isDisabled() || !sheets().hasPlayerSheet(actor)) continue;
             party.put(actor.getId(), changes.containsKey(actor.getId()) ? changes.get(actor.getId())
                     : normalizationOriginal(originals, actor.getId()).deepCopy());
         }
@@ -330,7 +330,7 @@ final class SheetCommits extends SessionService {
         persistFeatureSheets(changes, message, newMessage, report);
         for (var entry : changes.entrySet())
             if (!changedSheets.containsKey(entry.getKey())) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        if (report != null) session.chat.deliver(report, null, false);
+        if (report != null) chat().deliver(report, null, false);
     }
 
     ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
@@ -339,7 +339,7 @@ final class SheetCommits extends SessionService {
         // The death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
         String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle")
                 : TextCatalog.sharedText("death.reportTitle", Map.of("label", TextCatalog.sharedText("death.stateLabel")));
-        ObjectNode message = session.chat.chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
+        ObjectNode message = chat().chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
         if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
         return message;
     }
@@ -357,10 +357,10 @@ final class SheetCommits extends SessionService {
                                       ObjectNode report, Campaign.Actor renamedActor, String name) throws IOException {
         List<String> stockChanges = new ArrayList<>();
         for (var entry : changedSheets.entrySet())
-            if (entry.getValue().path("inventoryRevision").asLong() != session.sheets.storedSheet(entry.getKey()).path("inventoryRevision").asLong())
+            if (entry.getValue().path("inventoryRevision").asLong() != sheets().storedSheet(entry.getKey()).path("inventoryRevision").asLong())
                 stockChanges.add(entry.getKey());
         for (ObjectNode sheet : changedSheets.values()) {
-            session.dice.reconcileCapacity(sheet);
+            dice().reconcileCapacity(sheet);
             DeathMoves.sync(sheet);
             sheet.put("featureRevision", sheet.path("featureRevision").asLong(0) + 1);
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
@@ -389,11 +389,11 @@ final class SheetCommits extends SessionService {
         }
         message.set("pendingDeathRoll", sheet.has("pendingDeathRoll") ? sheet.get("pendingDeathRoll") : MAPPER.nullNode());
         String json = message.toString();
-        for (OnlineClient client : recipients) session.channels.sendTo(client.ctx, json);
+        for (OnlineClient client : recipients) channels().sendTo(client.ctx, json);
     }
 
     private List<OnlineClient> partialSheetClients(Campaign.Actor actor) {
-        return session.channels.clients.values().stream().filter(client -> !client.fullSheets && actor.getOwnerId() != null
+        return channels().clients.values().stream().filter(client -> !client.fullSheets && actor.getOwnerId() != null
                 && actor.getOwnerId().equals(client.playerId)
                 && (client.dmActorId == null || client.dmActorId.equals(actor.getId()))).toList();
     }
@@ -408,7 +408,7 @@ final class SheetCommits extends SessionService {
                 if (sheet.has(field)) inventory.set(field, sheet.get(field));
             }
             String json = message.toString();
-            for (OnlineClient client : recipients) session.channels.sendTo(client.ctx, json);
+            for (OnlineClient client : recipients) channels().sendTo(client.ctx, json);
         }
         stockChanged(actor.getId());
     }
@@ -416,8 +416,8 @@ final class SheetCommits extends SessionService {
     void stockChanged(String actorId) {
         sheetChanged(actorId);
         String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
-        session.channels.broadcast(stock);
-        session.channels.sendToDmChat(stock);
+        channels().broadcast(stock);
+        channels().sendToDmChat(stock);
         host.cardStockChanged(actorId);
     }
 }

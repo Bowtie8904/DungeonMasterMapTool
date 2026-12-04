@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -30,9 +31,16 @@ final class SheetService extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.get("/api/sheet/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleSheet));
+        app.put("/api/sheet/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleSheetSave));
+        app.post("/api/sheet/{id}/demiplane", this::handleDemiplaneImport);
+    }
+
     void handleSheet(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) {
                 return;
             }
@@ -45,10 +53,10 @@ final class SheetService extends SessionService {
             ctx.header("Cache-Control", "no-store");
             try {
                 Map<String, ObjectNode> grants = new LinkedHashMap<>();
-                session.commits.normalizeDeathChanges(grants);
+                commits().normalizeDeathChanges(grants);
                 if (!grants.isEmpty()) {
-                    session.commits.persistFeatureSheets(grants, null, false);
-                    for (var entry : grants.entrySet()) session.commits.sendFeatureState(c.actor(entry.getKey()), entry.getValue());
+                    commits().persistFeatureSheets(grants, null, false);
+                    for (var entry : grants.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
                 }
                 json(ctx, 200, sheetState(actor));
             } catch (SheetReferences.MissingReference e) {
@@ -67,7 +75,7 @@ final class SheetService extends SessionService {
                 .put("disabled", actor.isDisabled()).put("version", sheetVersion(stored, actor));
         if (stored == null) body.putNull("sheet");
         else {
-            ObjectNode sheet = session.sheets.hydrateSheet(actor.getId(), stored);
+            ObjectNode sheet = sheets().hydrateSheet(actor.getId(), stored);
             setSheetName(sheet, actor.getName());
             body.set("sheet", sheet);
         }
@@ -95,7 +103,7 @@ final class SheetService extends SessionService {
     void handleDemiplaneImport(Context ctx) {
         ctx.header("Cache-Control", "no-store");
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             Campaign.Actor actor = campaign() == null ? null : campaign().actor(ctx.pathParam("id"));
             if (actor == null || !playerId.equals(actor.getOwnerId()) || actor.isDisabled()) {
@@ -138,7 +146,7 @@ final class SheetService extends SessionService {
 
     void handleSheetSave(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) {
                 return;
             }
@@ -170,7 +178,7 @@ final class SheetService extends SessionService {
                     return;
                 }
                 String stored = store.loadSheet(c.getId(), actor.getId());
-                ObjectNode previous = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(actor.getId(), stored);
+                ObjectNode previous = stored == null ? MAPPER.createObjectNode() : sheets().hydrateSheet(actor.getId(), stored);
                 String previousVersion = sheetVersion(stored, actor);
                 if (expected != null && !expected.equals(previousVersion)) {
                     ObjectNode conflict = errorBody("The character sheet changed in another window. Latest sheet loaded; please reapply your edit.");
@@ -188,7 +196,7 @@ final class SheetService extends SessionService {
                         return;
                     }
                 }
-                session.sheets.refreshCatalogSheet((ObjectNode) sheet, previous);
+                sheets().refreshCatalogSheet((ObjectNode) sheet, previous);
                 if (sheet.path("inventoryRevision").asLong(0) != previous.path("inventoryRevision").asLong(0)
                         || sheet.path("compendiumRevision").asLong(0) != previous.path("compendiumRevision").asLong(0)
                         || sheet.path("featureRevision").asLong(0) != previous.path("featureRevision").asLong(0)) {
@@ -236,28 +244,28 @@ final class SheetService extends SessionService {
                 ObjectNode beforeNormalization = saved.deepCopy();
                 Map<String, ObjectNode> changes = new LinkedHashMap<>();
                 changes.put(actor.getId(), saved);
-                List<String> deathReports = session.commits.normalizeDeathChanges(changes);
+                List<String> deathReports = commits().normalizeDeathChanges(changes);
                 if (!saved.equals(beforeNormalization) || changes.size() > 1
                         || saved.path("longRestRevision").asLong() != previous.path("longRestRevision").asLong()
                         || !saved.path("pendingDeathRoll").equals(previous.path("pendingDeathRoll"))) {
-                    ObjectNode report = deathReports.isEmpty() ? null : session.commits.deathStateMessage(playerId, campaign().player(playerId).getName(),
+                    ObjectNode report = deathReports.isEmpty() ? null : commits().deathStateMessage(playerId, campaign().player(playerId).getName(),
                             actor.getName(), deathReports);
-                    session.commits.persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
-                    for (var entry : changes.entrySet()) session.commits.sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-                    if (report != null) session.chat.deliver(report, null, false);
+                    commits().persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
+                    for (var entry : changes.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
+                    if (report != null) chat().deliver(report, null, false);
                 } else {
                     if (renamed) store.renameActor(c, actor, name, saved);
                     else store.saveSheet(c.getId(), actor.getId(), saved.toString());
                     host.actorSheetChanged(actor.getId());
                 }
                 if (renamed || !PlayerSessions.sheetPronouns(saved).equals(PlayerSessions.sheetPronouns(previous))) {
-                    session.players.publishRoster();
+                    players().publishRoster();
                     host.rosterChanged();
                 }
                 if (renamed) {
                     host.campaignChanged(c);
                 }
-                session.commits.stockChanged(actor.getId());
+                commits().stockChanged(actor.getId());
                 ctx.header("Cache-Control", "no-store");
                 json(ctx, 200, sheetState(actor));
             } catch (JsonProcessingException e) {
@@ -318,8 +326,8 @@ final class SheetService extends SessionService {
             ObjectNode sheet = stored == null ? null : (ObjectNode) MAPPER.readTree(stored);
             if (sheet != null) setSheetName(sheet, name);
             store.renameActor(campaign(), actor, name, sheet);
-            session.commits.sheetChanged(actorId);
-            session.players.publishRoster();
+            commits().sheetChanged(actorId);
+            players().publishRoster();
             host.campaignChanged(campaign());
         }
     }

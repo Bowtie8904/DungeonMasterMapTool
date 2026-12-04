@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -24,6 +25,13 @@ final class DeathMoveService extends SessionService {
 
     DeathMoveService(SessionContext session) {
         super(session);
+    }
+
+    @Override
+    void registerRoutes(Javalin app) {
+        app.post("/api/death-move", ctx -> sheets().withSheetOperation(ctx, this::handleDeathMove));
+        app.get("/api/death-move/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleDeathOptions));
+        app.post("/api/death-recovery", ctx -> sheets().withSheetOperation(ctx, this::handleDeathRecovery));
     }
 
     void validateDeathSave(ObjectNode saved, ObjectNode previous) {
@@ -69,7 +77,7 @@ final class DeathMoveService extends SessionService {
     /** The death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
     List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         Path directory = host.compendiumDirectory();
-        HostCatalog.Snapshot catalogs = directory == null ? null : session.sheets.catalogs();
+        HostCatalog.Snapshot catalogs = directory == null ? null : sheets().catalogs();
         if (catalogs != null) catalogs.requireReadable();
         List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
         JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
@@ -78,7 +86,7 @@ final class DeathMoveService extends SessionService {
             String key = "card:Copycat/" + name;
             // A borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).
             String instance = copycat.path("instanceId").asText("");
-            DeathMoves.Source borrowed = DeathMoves.source(key, name, session.sheets.featureSource(sheet, key).path("automation"), copycat, "domain-cards",
+            DeathMoves.Source borrowed = DeathMoves.source(key, name, sheets().featureSource(sheet, key).path("automation"), copycat, "domain-cards",
                     instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
             if (borrowed != null) sources.add(borrowed);
         }
@@ -123,11 +131,11 @@ final class DeathMoveService extends SessionService {
 
     void handleDeathOptions(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             try {
-                Campaign.Actor actor = session.sheets.ownedActor(playerId, ctx.pathParam("id"));
-                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+                Campaign.Actor actor = sheets().ownedActor(playerId, ctx.pathParam("id"));
+                ObjectNode sheet = sheets().storedSheet(actor.getId());
                 List<String> problems = new ArrayList<>();
                 List<DeathMoves.Source> sources = deathSources(sheet, problems);
                 json(ctx, 200, DeathMoves.options(sheet, sources, problems));
@@ -141,7 +149,7 @@ final class DeathMoveService extends SessionService {
 
     void handleDeathRecovery(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
                 json(ctx, 413, errorBody("Death recovery request is too large."));
@@ -151,9 +159,9 @@ final class DeathMoveService extends SessionService {
                 JsonNode request = MAPPER.readTree(ctx.body());
                 if (request == null || !request.isObject() || !request.path("roll").isObject())
                     throw new IllegalArgumentException("Invalid death recovery request.");
-                Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
-                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-                ObjectNode roll = session.dice.findHistoryRoll(request.path("roll"));
+                Campaign.Actor actor = sheets().ownedActor(playerId, request.path("actorId").asText());
+                ObjectNode sheet = sheets().storedSheet(actor.getId());
+                ObjectNode roll = dice().findHistoryRoll(request.path("roll"));
                 if (!playerId.equals(roll.path("fromId").asText()) || !actor.getId().equals(roll.path("actorId").asText()))
                     throw new IllegalArgumentException("Only the character who made this death roll can resolve it.");
                 JsonNode pending = sheet.path("pendingDeathRoll");
@@ -162,10 +170,10 @@ final class DeathMoveService extends SessionService {
                     throw new IllegalArgumentException("That death roll is no longer pending.");
                 DeathMoves.Source undying = deathSources(sheet).stream().filter(s -> "undying".equals(s.kind())).findFirst().orElse(null);
                 DeathMoves.recover(sheet, roll, request, undying);
-                session.commits.commitFeatureSheets(Map.of(actor.getId(), sheet), roll);
-                session.commits.sendFeatureState(actor, sheet);
-                session.dice.broadcastRollUpdate(roll);
-                session.sheetApi.actionResponse(ctx, playerId, actor);
+                commits().commitFeatureSheets(Map.of(actor.getId(), sheet), roll);
+                commits().sendFeatureState(actor, sheet);
+                dice().broadcastRollUpdate(roll);
+                sheetApi().actionResponse(ctx, playerId, actor);
             } catch (JsonProcessingException e) {
                 json(ctx, 400, errorBody("Invalid death recovery request."));
             } catch (IllegalArgumentException e) {
@@ -178,7 +186,7 @@ final class DeathMoveService extends SessionService {
 
     void handleDeathMove(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
                 json(ctx, 413, errorBody("Death move request is too large."));
@@ -194,25 +202,25 @@ final class DeathMoveService extends SessionService {
                     json(ctx, 403, errorBody("Not your actor."));
                     return;
                 }
-                ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+                ObjectNode sheet = sheets().storedSheet(actor.getId());
                 String move = request.path("move").asText();
                 Map<String, ObjectNode> normalized = new LinkedHashMap<>();
                 normalized.put(actor.getId(), sheet);
-                List<String> pendingReports = session.commits.normalizeDeathChanges(normalized);
+                List<String> pendingReports = commits().normalizeDeathChanges(normalized);
                 if (!pendingReports.isEmpty()) {
-                    ObjectNode report = session.commits.deathStateMessage(playerId, campaign().player(playerId).getName(), actor.getName(), pendingReports);
-                    session.commits.persistFeatureSheets(normalized, report, true);
-                    for (var entry : normalized.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-                    session.chat.deliver(report, null, false);
+                    ObjectNode report = commits().deathStateMessage(playerId, campaign().player(playerId).getName(), actor.getName(), pendingReports);
+                    commits().persistFeatureSheets(normalized, report, true);
+                    for (var entry : normalized.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+                    chat().deliver(report, null, false);
                     if (sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) {
-                        session.sheetApi.actionResponse(ctx, playerId, actor);
+                        sheetApi().actionResponse(ctx, playerId, actor);
                         return;
                     }
                 }
-                DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), session.dice.diceRandom);
+                DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), dice().diceRandom);
                 ObjectNode message;
                 if (result.dice() == null) {
-                    message = session.chat.chatMessage(playerId, campaign().player(playerId).getName(), null,
+                    message = chat().chatMessage(playerId, campaign().player(playerId).getName(), null,
                             ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
                                     List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
                     message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
@@ -220,7 +228,7 @@ final class DeathMoveService extends SessionService {
                     ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
                             .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
                     message = steps().featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
-                    message.put("from", session.chat.chatName(playerId, campaign().player(playerId).getName()));
+                    message.put("from", chat().chatName(playerId, campaign().player(playerId).getName()));
                     if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                     message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
                             .put("consequence", result.consequence());
@@ -232,10 +240,10 @@ final class DeathMoveService extends SessionService {
                             sheet.putObject("pendingDeathRoll").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
                     }
                 }
-                session.commits.commitFeatureSheets(Map.of(actor.getId(), sheet), message, true);
-                session.commits.sendFeatureState(actor, sheet);
-                session.chat.deliver(message, null, false);
-                session.sheetApi.actionResponse(ctx, playerId, actor);
+                commits().commitFeatureSheets(Map.of(actor.getId(), sheet), message, true);
+                commits().sendFeatureState(actor, sheet);
+                chat().deliver(message, null, false);
+                sheetApi().actionResponse(ctx, playerId, actor);
             } catch (JsonProcessingException e) {
                 json(ctx, 400, errorBody("Invalid death move request."));
             } catch (IllegalArgumentException e) {

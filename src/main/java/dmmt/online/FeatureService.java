@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.MitigationRules;
 import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -30,9 +31,15 @@ final class FeatureService extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.post("/api/feature", ctx -> sheets().withSheetOperation(ctx, this::handleFeature));
+        app.post("/api/damage-taken", ctx -> sheets().withSheetOperation(ctx, this::handleDamageTaken));
+    }
+
     void handleFeature(Context ctx) {
         synchronized (lock) {
-            String playerId = session.players.requirePlayer(ctx);
+            String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             int requestBytes = ctx.bodyAsBytes().length;
             if (requestBytes > (long) SheetStore.MAX_SHEET_BYTES + config.maxMessageBytes()) {
@@ -57,7 +64,7 @@ final class FeatureService extends SessionService {
                 }
                 Campaign c = campaign();
                 if (c == null) throw new IllegalArgumentException("No online session is running.");
-                Campaign.Actor sourceActor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+                Campaign.Actor sourceActor = sheets().ownedActor(playerId, request.path("actorId").asText());
                 if (sourceActor.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
                 boolean sheetSnapshotAction = request.has("incomingDamage") || request.has("rest");
                 if (request.has("expectedSheetVersion")) {
@@ -67,7 +74,7 @@ final class FeatureService extends SessionService {
                     String stored = store.loadSheet(c.getId(), sourceActor.getId());
                     String actual = SheetService.sheetVersion(stored, sourceActor);
                     if (!expected.asText().equals(actual)) {
-                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : session.sheets.hydrateSheet(sourceActor.getId(), stored);
+                        ObjectNode latest = stored == null ? MAPPER.createObjectNode() : sheets().hydrateSheet(sourceActor.getId(), stored);
                         SheetService.setSheetName(latest, sourceActor.getName());
                         ObjectNode conflict = errorBody("The character sheet changed while this action was open. The action was not applied.");
                         conflict.set("sheet", latest);
@@ -78,27 +85,27 @@ final class FeatureService extends SessionService {
                 }
                 if (request.has("incomingDamage")) {
                     resolveBoneValorDamage(sourceActor, request.path("incomingDamage"));
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
                 if (request.has("helpAlly")) {
                     resolveHelpAlly(sourceActor, request);
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
                 if (request.has("transactionalRoll")) {
                     resolveCardOptionRoll(sourceActor, request.path("transactionalRoll"));
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
                 if (request.has("rest")) {
-                    session.rest.resolveBoneValorRest(sourceActor, request.path("rest"));
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    rest().resolveBoneValorRest(sourceActor, request.path("rest"));
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
                 if (request.has("benefitId")) {
-                    session.claims.claimActionBenefit(request, sourceActor);
-                    session.sheetApi.actionResponse(ctx, playerId, sourceActor);
+                    claims().claimActionBenefit(request, sourceActor);
+                    sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
                 String key = request.path("key").asText("").strip();
@@ -108,10 +115,10 @@ final class FeatureService extends SessionService {
 
                 // A v2 source runs its actions through the automation batch (POST /api/automation/batch); a source with leftover version-1
                 // form fails visibly.
-                JsonNode source = session.sheets.featureSource(session.sheets.storedSheet(sourceActor.getId()), key);
+                JsonNode source = sheets().featureSource(sheets().storedSheet(sourceActor.getId()), key);
                 String sourceName = source.path("name").asText("");
                 SourceAutomation resolved = key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
-                        : session.sheets.sourceAutomation(key, sourceName, source.path("automation"));
+                        : sheets().sourceAutomation(key, sourceName, source.path("automation"));
                 if (resolved.isV2())
                     throw new IllegalArgumentException((sourceName.isEmpty() ? "This feature" : sourceName)
                             + " uses automation v2. Use its controls on the character sheet or the roll's chat card.");
@@ -139,16 +146,16 @@ final class FeatureService extends SessionService {
      * batch after the roll is sent. The request is refused with the problem of the source it names.
      */
     private void resolveCardOptionRoll(Campaign.Actor actor, JsonNode request) throws IOException {
-        ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+        ObjectNode sheet = sheets().storedSheet(actor.getId());
         List<JsonNode> named = new ArrayList<>();
         request.path("hostOptions").forEach(named::add);
         if (request.path("hostAction").isObject()) named.add(request.path("hostAction"));
         for (JsonNode option : named) {
             String key = option.path("key").asText("");
-            JsonNode source = session.sheets.featureSource(sheet, key);
+            JsonNode source = sheets().featureSource(sheet, key);
             String name = source.path("name").asText("");
             (key.startsWith("effect:") ? SourceAutomation.of(source.path("automation"))
-                    : session.sheets.sourceAutomation(key, name, source.path("automation"))).requireCurrent(name);
+                    : sheets().sourceAutomation(key, name, source.path("automation"))).requireCurrent(name);
             if (key.startsWith("effect:") && !source.has("key")) throw new IllegalArgumentException(SourceAutomation.legacyProblem(name));
         }
         throw new IllegalArgumentException("This roll's options are no longer run by the host. Reopen the roll from the character sheet.");
@@ -156,7 +163,7 @@ final class FeatureService extends SessionService {
 
     private void resolveBoneValorDamage(Campaign.Actor actor, JsonNode request) throws IOException {
         synchronized (lock) {
-            ObjectNode before = session.sheets.storedSheet(actor.getId());
+            ObjectNode before = sheets().storedSheet(actor.getId());
             if (!(request.path("sheet") instanceof ObjectNode next)) throw new IllegalArgumentException("Invalid damage result.");
             DmEffectProtection.validate(before, next, null);
             if (next.path("longRestRevision").asLong() != before.path("longRestRevision").asLong())
@@ -198,9 +205,9 @@ final class FeatureService extends SessionService {
                     // An effect instance's own mitigation fields are never read.
                     else throw new IllegalArgumentException(SourceAutomation.legacyProblem(v2Name));
                 } else {
-                    JsonNode source = session.sheets.featureSource(before, key);
+                    JsonNode source = sheets().featureSource(before, key);
                     v2Name = source.path("name").asText();
-                    SourceAutomation resolved = session.sheets.sourceAutomation(key, v2Name, source.path("automation")).requireCurrent(v2Name);
+                    SourceAutomation resolved = sheets().sourceAutomation(key, v2Name, source.path("automation")).requireCurrent(v2Name);
                     auto = MissingNode.getInstance();
                     if (resolved.isV2()) {
                         v2 = resolved;
@@ -223,8 +230,8 @@ final class FeatureService extends SessionService {
                 if (option.path("when").path("markingHp").asBoolean() && result.path("hpBeforeReplace").asInt(hp) < 1)
                     throw new IllegalArgumentException("This mitigation requires committed HP damage.");
                 JsonNode limit = option.path("uses");
-                if ("source".equals(limit.asText())) session.steps.useFeatureLimit(paidLimits, key, auto.path("uses"));
-                else if (limit.isObject()) session.steps.useFeatureLimit(paidLimits, key + ":mitigation:" + id, limit);
+                if ("source".equals(limit.asText())) steps().useFeatureLimit(paidLimits, key, auto.path("uses"));
+                else if (limit.isObject()) steps().useFeatureLimit(paidLimits, key + ":mitigation:" + id, limit);
                 mitigations.add(option);
                 int quantity = option.path("quantity").asBoolean() ? input.path("quantities").path(key + "/" + id).asInt(1) : 1;
                 if (quantity < 1) throw new IllegalArgumentException("Invalid mitigation quantity.");
@@ -241,7 +248,7 @@ final class FeatureService extends SessionService {
                 if (option.path("hiddenRoll").asBoolean()) {
                     int count = CharacterSheetRules.proficiencyTotal(before, campaign());
                     if (count < 1) throw new IllegalArgumentException("Unyielding Armor needs positive current Proficiency.");
-                    DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), session.dice.diceRandom);
+                    DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), dice().diceRandom);
                     int saved = dice.rolls().contains(6) ? 1 : 0;
                     int clientSaved = armorUsed - armorMarked;
                     int difference = clientSaved - saved;
@@ -277,7 +284,7 @@ final class FeatureService extends SessionService {
                     var cost = fields.next();
                     int difference = armorMarked - result.path("armorMarked").asInt();
                     if (difference == 0) continue;
-                    int amount = session.steps.featureAmount(cost.getValue(), before) * difference;
+                    int amount = steps().featureAmount(cost.getValue(), before) * difference;
                     ObjectNode track = FeatureSteps.requireTrack(next, cost.getKey());
                     track.put("on", track.path("on").asInt() + ("hope".equals(cost.getKey()) ? -amount : amount));
                 }
@@ -286,10 +293,10 @@ final class FeatureService extends SessionService {
             int stressCost = 0, hopeCost = 0, clearStress = 0, gainHope = 0;
             for (int i = 0; i < mitigations.size(); i++) {
                 JsonNode option = mitigations.get(i);
-                stressCost += session.steps.mitigationAmount(option.path("cost").path("stress"), before, hp) * quantities.get(i)
-                        + session.steps.mitigationAmount(option.path("armorCost").path("stress"), before, hp) * armorMarked;
-                hopeCost += session.steps.mitigationAmount(option.path("cost").path("hope"), before, hp) * quantities.get(i)
-                        + session.steps.mitigationAmount(option.path("armorCost").path("hope"), before, hp) * armorMarked;
+                stressCost += steps().mitigationAmount(option.path("cost").path("stress"), before, hp) * quantities.get(i)
+                        + steps().mitigationAmount(option.path("armorCost").path("stress"), before, hp) * armorMarked;
+                hopeCost += steps().mitigationAmount(option.path("cost").path("hope"), before, hp) * quantities.get(i)
+                        + steps().mitigationAmount(option.path("armorCost").path("hope"), before, hp) * armorMarked;
                 if (hp > 0) clearStress += option.path("clearStress").asInt();
                 gainHope += Math.max(0, option.path("gainHope").asInt());
                 if (option.path("recoveryChoice").asBoolean()) {
@@ -335,7 +342,7 @@ final class FeatureService extends SessionService {
                         if (reward[1] > 0) {
                             int cleared = Math.min(armorBeforeRewards, reward[1]);
                             armorBeforeRewards -= cleared;
-                            gainHope += session.steps.overflowGain(before, next, reward[1], cleared);
+                            gainHope += steps().overflowGain(before, next, reward[1], cleared);
                         }
                     }
                 }
@@ -356,46 +363,46 @@ final class FeatureService extends SessionService {
             }
             changed.put(actor.getId(), next);
             if (fearGrant > 0) report += "\n" + TextCatalog.sharedText("damage.gaveFear", Map.of("source", fearSource, "amount", fearGrant));
-            ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, report);
+            ObjectNode message = chat().chatMessage(actor.getOwnerId(), actor.getName(), null, report);
             message.put("actorId", actor.getId());
             message.put("incomingDamage", result.path("damage").asInt(input.path("damage").asInt()) > 0
                     && !result.path("negated").asBoolean());
             int fear = campaign().getFear() + fearGrant;
-            session.commits.normalizeDeathChanges(changed);
+            commits().normalizeDeathChanges(changed);
             for (ObjectNode sheet : changed.values()) sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
             store.saveFearReward(campaign().getId(), changed, null, List.of(message), fear);
             campaign().setFear(fear);
-            if (fearGrant > 0) session.maps.patchAllMaps(snapshot -> snapshot.put("fear", fear));
+            if (fearGrant > 0) maps().patchAllMaps(snapshot -> snapshot.put("fear", fear));
             host.campaignChanged(campaign());
-            for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-            session.chat.deliver(message, null, false);
+            for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+            chat().deliver(message, null, false);
         }
     }
 
     private void resolveHelpAlly(Campaign.Actor actor, JsonNode request) throws IOException {
         synchronized (lock) {
             Campaign.Actor ally = campaign().actor(request.path("targetActorId").asText());
-            if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !session.sheets.hasPlayerSheet(ally))
+            if (ally == null || ally.isDisabled() || actor.getId().equals(ally.getId()) || !sheets().hasPlayerSheet(ally))
                 throw new IllegalArgumentException("Choose an active ally with a saved player character sheet.");
-            ObjectNode sheet = session.sheets.storedSheet(actor.getId());
-            ObjectNode target = session.sheets.storedSheet(ally.getId());
+            ObjectNode sheet = sheets().storedSheet(actor.getId());
+            ObjectNode target = sheets().storedSheet(ally.getId());
             // This request is the standard Help an Ally (1 Hope, d6). A feature's help is a v2 help rule run through the
             // automation batch.
             String key = request.path("key").asText();
             if (!key.isBlank()) {
-                JsonNode source = session.sheets.featureSource(sheet, key);
+                JsonNode source = sheets().featureSource(sheet, key);
                 String name = source.path("name").asText("");
-                session.sheets.sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
+                sheets().sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
                 throw new IllegalArgumentException(TextCatalog.sharedText("help.blocked.gone"));
             }
-            session.steps.applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
+            steps().applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
             ObjectNode message = giveHelp(actor, sheet, ally, target, null, 6, false, 1);
             Map<String, ObjectNode> changed = new LinkedHashMap<>();
             changed.put(actor.getId(), sheet);
             changed.put(ally.getId(), target);
-            session.commits.commitFeatureSheets(changed, message, true);
-            for (var entry : changed.entrySet()) session.commits.sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-            session.chat.deliver(message, null, false);
+            commits().commitFeatureSheets(changed, message, true);
+            for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+            chat().deliver(message, null, false);
         }
     }
 
@@ -417,7 +424,7 @@ final class FeatureService extends SessionService {
                 Map.of("actor", actor.getName(), "ally", ally.getName(), "die", die, "amount", hopeCost)));
         int grantedEvasion = helperEvasion(sheet, target, hopeCost);
         if (grantedEvasion > 0) report.add(TextCatalog.sharedText("help.helperArmor", Map.of("amount", grantedEvasion)));
-        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+        ObjectNode message = chat().chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
                 .put("die", die).put("hopeSpent", hopeCost);
@@ -435,7 +442,7 @@ final class FeatureService extends SessionService {
         for (JsonNode card : sheet.path("loadout")) {
             String name = card.path("name").asText();
             String cardKey = "card:" + name;
-            SourceAutomation automation = session.sheets.sourceAutomation(cardKey, name, card.path("automation"));
+            SourceAutomation automation = sheets().sourceAutomation(cardKey, name, card.path("automation"));
             boolean offers = automation.isV2() && automation.validate("domain-cards", name).valid()
                     && !automation.validate("domain-cards", name).automation().steps("passive", "helpExperiences").isEmpty();
             if (offers) experiences.addAll(HelpAllyRules.experiences(sheet.path("experiences")));
@@ -452,7 +459,7 @@ final class FeatureService extends SessionService {
         JsonNode armor = sheet.path("activeArmor");
         if (!armor.isObject() || hopeCost <= 0) return 0;
         String armorName = armor.path("name").asText();
-        SourceAutomation automation = session.sheets.sourceAutomation("armor:" + armorName, armorName, armor.path("automation"));
+        SourceAutomation automation = sheets().sourceAutomation("armor:" + armorName, armorName, armor.path("automation"));
         int evasion = automation.isV2() ? spendHelpEvasion(sheet, armor, automation, armorName) : 0;
         if (evasion <= 0) return 0;
         for (ObjectNode recipient : List.of(sheet, target)) {
@@ -555,12 +562,12 @@ final class FeatureService extends SessionService {
                 JsonNode request = MAPPER.readTree(ctx.body());
                 if (request == null || !request.isObject())
                     throw new IllegalArgumentException("Invalid damage notification.");
-                Campaign.Actor actor = session.sheets.ownedActor(playerId, request.path("actorId").asText());
+                Campaign.Actor actor = sheets().ownedActor(playerId, request.path("actorId").asText());
                 int severity = request.path("severity").asInt(0);
                 if (severity > 4 || severity < 0)
                     throw new IllegalArgumentException("Only Severe or Massive damage ends this effect.");
                 if (severity < 3) {
-                    session.sheetApi.actionResponse(ctx, playerId, actor);
+                    sheetApi().actionResponse(ctx, playerId, actor);
                     return;
                 }
                 Map<String, ObjectNode> changed = removeSourceSevereEffects(actor, severity);
@@ -570,10 +577,10 @@ final class FeatureService extends SessionService {
                     store.saveSheets(campaign().getId(), changed);
                     for (var entry : changed.entrySet()) {
                         Campaign.Actor changedActor = campaign().actor(entry.getKey());
-                        if (changedActor != null) session.commits.sendFeatureState(changedActor, entry.getValue());
+                        if (changedActor != null) commits().sendFeatureState(changedActor, entry.getValue());
                     }
                 }
-                session.sheetApi.actionResponse(ctx, playerId, actor);
+                sheetApi().actionResponse(ctx, playerId, actor);
             } catch (JsonProcessingException e) {
                 json(ctx, 400, errorBody("Invalid damage notification."));
             } catch (IllegalArgumentException e) {
@@ -588,7 +595,7 @@ final class FeatureService extends SessionService {
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         for (Campaign.Actor target : campaign().getActors()) {
             if (target.isDisabled()) continue;
-            ObjectNode sheet = session.sheets.storedSheet(target.getId());
+            ObjectNode sheet = sheets().storedSheet(target.getId());
             if (!sheet.path("effects").isArray()) continue;
             // V2 effects this actor applied whose end is on the applying actor's Severe damage (endOnSourceSevere);
             // the effect fields endOnSourceSevere/endOnDamage themselves are never read.

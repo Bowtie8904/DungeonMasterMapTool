@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
@@ -26,13 +27,27 @@ final class CatalogEndpoints extends SessionService {
         super(session);
     }
 
+    @Override
+    void registerRoutes(Javalin app) {
+        app.get("/api/texts", this::handleTexts);
+        app.get("/api/compendium", this::handleCompendiumIndex);
+        app.get("/api/compendium/{category}", this::handleCompendiumCategory);
+        app.get("/api/dm/compendium/actors", this::handleDmCompendiumActors);
+        app.get("/api/dm/catalog/{category}", this::handleCatalogCopy);
+        app.post("/api/dm/catalog/{category}/entries", ctx -> handleCatalogEntry(ctx, "create"));
+        app.get("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "read"));
+        app.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
+        app.post("/api/dm/compendium/add", ctx -> sheets().withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
+        app.post("/api/dm/compendium/link", ctx -> sheets().withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
+    }
+
     HostCatalog.Diagnostics catalogDiagnostics() {
         return hostCatalog.diagnostics();
     }
 
     void handleDmCompendiumActors(Context ctx) {
         synchronized (lock) {
-            if (!session.players.requireDmCompendium(ctx)) return;
+            if (!players().requireDmCompendium(ctx)) return;
             ArrayNode actors = MAPPER.createArrayNode();
             for (Campaign.Actor actor : campaign().getActors()) {
                 Campaign.Player owner = campaign().player(actor.getOwnerId());
@@ -46,7 +61,7 @@ final class CatalogEndpoints extends SessionService {
     /** "Customize copy" support: reads a copyable catalog (the combined envelope and its revision). Copies are saved as new entries. */
     void handleCatalogCopy(Context ctx) {
         synchronized (lock) {
-            if (!session.players.requireDmCompendium(ctx)) return;
+            if (!players().requireDmCompendium(ctx)) return;
             ctx.header("Cache-Control", "no-store");
             String category = ctx.pathParam("category");
             try {
@@ -73,7 +88,7 @@ final class CatalogEndpoints extends SessionService {
      */
     void handleCatalogEntry(Context ctx, String action) {
         synchronized (lock) {
-            if (!session.players.requireDmCompendium(ctx)) return;
+            if (!players().requireDmCompendium(ctx)) return;
             ctx.header("Cache-Control", "no-store");
             String category = ctx.pathParam("category");
             Path directory = host.compendiumDirectory();
@@ -111,7 +126,7 @@ final class CatalogEndpoints extends SessionService {
                 } finally {
                     hostCatalog.invalidate(directory, category);
                 }
-                session.channels.broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
+                channels().broadcast(MAPPER.createObjectNode().put("type", "catalogChanged").toString());
                 ObjectNode response = MAPPER.createObjectNode().put("id", saved.id()).put("file", saved.file()).put("revision", saved.revision());
                 if (saved.backup() != null) response.put("backup", saved.backup());
                 json(ctx, 200, response);
@@ -129,14 +144,14 @@ final class CatalogEndpoints extends SessionService {
     JsonNode compendiumDocument(String category) throws IOException {
         if (host.compendiumDirectory() == null || !COMPENDIUM_NAME.matcher(category).matches())
             throw new IllegalArgumentException("Unknown compendium category.");
-        JsonNode document = session.sheets.catalogs().document(category);
+        JsonNode document = sheets().catalogs().document(category);
         if (document == null) throw new IllegalArgumentException("Unknown compendium category.");
         return document;
     }
 
     void handleDmCompendiumAction(Context ctx, boolean link) {
         synchronized (lock) {
-            if (!session.players.requireDmCompendium(ctx)) return;
+            if (!players().requireDmCompendium(ctx)) return;
             if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
                 json(ctx, 413, errorBody("Compendium request is too large."));
                 return;
@@ -150,24 +165,24 @@ final class CatalogEndpoints extends SessionService {
                 JsonNode entry = CompendiumEntries.entry(document, request.path("entryId").asText());
                 if (link) {
                     ObjectNode item = ChatCards.compendiumItem(document, entry.path("id").asText());
-                    session.cards.publishSharedCard("dm", "DM", "", "Compendium - " + document.path("label").asText(),
+                    cards().publishSharedCard("dm", "DM", "", "Compendium - " + document.path("label").asText(),
                             "feature", item, 0, "", true);
                     json(ctx, 200, MAPPER.createObjectNode().put("linked", true));
                 } else {
                     Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
                     if (actor == null || campaign().player(actor.getOwnerId()) == null)
                         throw new IllegalArgumentException("Choose a player-owned campaign character.");
-                    ObjectNode sheet = session.sheets.storedSheet(actor.getId());
+                    ObjectNode sheet = sheets().storedSheet(actor.getId());
                     ObjectNode before = sheet.deepCopy();
                     String target = CompendiumEntries.add(sheet, category, entry);
-                    session.sheets.refreshCatalogSheet(sheet, before);
+                    sheets().refreshCatalogSheet(sheet, before);
                     sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
                     if ("domain-cards".equals(category))
                         sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
                     if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                         throw new IllegalArgumentException("The receiving character sheet is too large.");
                     store.saveSheet(campaign().getId(), actor.getId(), sheet.toString());
-                    session.commits.inventoryChanged(actor, sheet);
+                    commits().inventoryChanged(actor, sheet);
                     json(ctx, 200, MAPPER.createObjectNode().put("target", target));
                 }
             } catch (JsonProcessingException e) {
@@ -181,13 +196,13 @@ final class CatalogEndpoints extends SessionService {
     }
 
     void handleCompendiumIndex(Context ctx) {
-        if (!session.players.isDmCompendium(ctx) && session.players.requirePlayer(ctx) == null) {
+        if (!players().isDmCompendium(ctx) && players().requirePlayer(ctx) == null) {
             return;
         }
         ArrayNode categories = MAPPER.createArrayNode();
         HostCatalog.Snapshot catalogs;
         try {
-            catalogs = session.sheets.catalogs();
+            catalogs = sheets().catalogs();
         } catch (IOException e) {
             json(ctx, 500, errorBody("Could not read catalog revisions."));
             return;
@@ -205,7 +220,7 @@ final class CatalogEndpoints extends SessionService {
         ObjectNode body = MAPPER.createObjectNode();
         body.set("categories", categories);
         // The DM window polls the index; a content revision picks up direct JSON file edits.
-        if (session.players.isDmCompendium(ctx)) {
+        if (players().isDmCompendium(ctx)) {
             try {
                 StringBuilder revisions = new StringBuilder();
                 for (String category : CatalogFiles.CATEGORIES) {
@@ -245,7 +260,7 @@ final class CatalogEndpoints extends SessionService {
      * uses (read when hosting started), so pages and host agree for the whole session.
      */
     void handleTexts(Context ctx) {
-        if (!session.players.isDmCompendium(ctx) && !session.players.isDmChat(ctx) && session.players.requirePlayer(ctx) == null) {
+        if (!players().isDmCompendium(ctx) && !players().isDmChat(ctx) && players().requirePlayer(ctx) == null) {
             return;
         }
         try {
@@ -259,7 +274,7 @@ final class CatalogEndpoints extends SessionService {
     }
 
     void handleCompendiumCategory(Context ctx) {
-        if (!session.players.isDmCompendium(ctx) && session.players.requirePlayer(ctx) == null) {
+        if (!players().isDmCompendium(ctx) && players().requirePlayer(ctx) == null) {
             return;
         }
         String name = ctx.pathParam("category");
@@ -268,7 +283,7 @@ final class CatalogEndpoints extends SessionService {
             return;
         }
         try {
-            HostCatalog.Snapshot catalogs = session.sheets.catalogs();
+            HostCatalog.Snapshot catalogs = sheets().catalogs();
             byte[] bytes = catalogs.bytes(name);
             if (bytes == null) {
                 json(ctx, 404, errorBody("Unknown compendium category"));
