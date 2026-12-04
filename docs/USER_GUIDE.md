@@ -680,6 +680,21 @@ editor offers to change the texts that still contain its old name.
 new...**; each says in words where the problem is, with **Show me** or **Go to the step** and, when possible, **Fix it**.
 Warnings (amber) do not block.
 
+**Test it.** Tries the entry on a pretend character before you save, always with what you see in the editor (unsaved
+changes included). Nothing is saved, sent to the chat or shown to players. Pick one of the ready-made sample characters (one
+per tier) and, if you like, its class, level, Hope, marked Stress, Hit Points and Armor Slots, the GM's Fear and its weapon;
+the entry is put where it belongs (a card in the loadout, a weapon equipped, an item in the inventory, or the class, ancestry
+or community the character is built with). The middle shows what the player sees: the entry's buttons, uses and resources
+(a button that cannot be used says why), the numbers it changes on the sheet (before → after), and a roll of your choice
+(an attack, weapon damage, a Spellcast roll...) with the entry's options to tick and, after rolling, its buttons on the roll
+in chat. Pressing a button or **Roll to chat** runs the game's own automation and shows the chat card it would post. **Roll
+as** fixes the dice ("4 6") so a result can be repeated; questions to the player get the first answer, or ask you each time.
+What a try spends stays spent until you press **Start over** or change the character. **Step by step** explains what
+happened: the condition, the questions, the dice, each change with its numbers, or where and why it stopped (with **Go to the
+step**). What only happens during play (things that run when you rest or take damage, claims from the chat, changes the host
+makes to a roll in chat) is listed with a note instead of being tried. While the checks show an error, the tab only offers
+**Go to the problem**.
+
 **Expert view.** The **Expert view** switch shows the formulas, internal names and technical messages, and adds a **JSON** tab
 with the entry exactly as it is stored. Edit it and press **Apply**; the editor refuses JSON that is not valid, changes the id,
 or that the game would not accept. Typed JSON counts as unsaved until you apply or reset it.
