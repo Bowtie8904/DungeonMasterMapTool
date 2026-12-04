@@ -10,7 +10,7 @@ import { linkedActorSnapshot } from '../automation-v2/dispatch';
 import { sheetlessActor } from '../automation-v2/evaluate';
 import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
 import type { SheetSave } from './persist';
-import type { SheetViewOptions } from './view';
+import type { SheetViewOptions } from './sheet/options';
 
 /** Task K7: this client's host-linked copies of the party members' sheets, by actor ID. */
 export type LinkedActors = Map<string, LinkedActor>;

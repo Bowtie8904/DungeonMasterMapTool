@@ -5,7 +5,7 @@ import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
 import type { CharacterSheet } from '../daggerheart/data';
-import { installHostTexts, retryTexts, TextsLoadError } from '../daggerheart/text-catalog';
+import { installHostTexts, retryTexts, sharedText, TextsLoadError } from '../daggerheart/text-catalog';
 import { ToolWindow } from '../daggerheart/window';
 import { HandoutsPanel } from '../handouts';
 import { backoffDelay, Connection } from '../net';
@@ -85,7 +85,7 @@ export class App {
     toast: (t) => this.toast(t),
     link: async (category, entry) => {
       const recipient = this.chat.panel.recipient;
-      if (!this.conn.isOpen) throw new Error('Not connected. Your link was not posted.');
+      if (!this.conn.isOpen) throw new Error(sharedText('app.notConnected.link'));
       if (recipient.selectedOptions[0]?.disabled) throw new Error('That player is offline. Choose a recipient before sharing.');
       await postCompendiumCard(category, entry.id, recipient.value || undefined);
       this.sidebar.show('chat');
@@ -161,7 +161,7 @@ export class App {
   /** Sends a map command with a fresh command id; false (after telling the player) when not connected. */
   sendTool(command: Record<string, unknown>): boolean {
     const sent = this.conn.send({ ...command, cmdId: `tool-${this.nextCommandNumber()}` });
-    if (!sent) this.toast('Not connected. Your edit was not sent.');
+    if (!sent) this.toast(sharedText('app.notConnected.edit'));
     return sent;
   }
 
@@ -210,7 +210,7 @@ export class App {
       const state = this.store.state;
       if (state && !this.conn.send({ type: 'command', kind: 'togglePortal', id,
         cmdId: `portal-${this.nextCommandNumber()}`, mapId: state.mapId, levelId: state.levelId }))
-        this.toast('Not connected. Your edit was not sent.');
+        this.toast(sharedText('app.notConnected.edit'));
     };
     view.onRotate = (tokenId, rotationDeg) => {
       const state = this.store.state;
