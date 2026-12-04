@@ -3,7 +3,7 @@
 // in its object, a new key goes last), so everything the GM did not touch stays exactly as it was loaded: same keys, same order,
 // same values, formulas included. Nothing here formats or normalises JSON.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { catalogTextNames, type TextNames } from '../automation-v2/required-texts';
 import type { Rule, Step, Trigger } from '../automation-v2/schema';
 import { fillRuleTexts } from '../automation-v2/required-texts';

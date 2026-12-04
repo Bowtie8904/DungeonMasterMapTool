@@ -1,3 +1,4 @@
+import { signed } from '../core/util/format';
 import { el } from '../core/dom';
 import { randomId } from '../random-id';
 import { INVENTORY_ITEM_ICONS } from '../item-artwork';
@@ -5,7 +6,7 @@ import { confirmDialog, noticeDialog } from '../dialogs';
 import { editTokenArtwork } from '../token-artwork';
 import {
   Advantage, Armor, CharacterSheet, DomainCard, Feature, InventoryItem, Spell, Track, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, Weapon,
-  dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, signed, tierOf,
+  dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, tierOf,
 } from './data';
 import { ActiveEffect, RollBonus, StatSource, actionButtonText, activeFeatures, activeWeapons, asksSpellcastRoll, criticalBonus, damageContributions, damageRollFormula, derivedStats, unflooredProficiency, evalValue, EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, rollBonus, damagePool, maximizeDamageDie, maximizableDamageDice, rollLocal, rollOptionSourceIndex, payExperience, rollCostBlocker, rollTargets, setTrackSlots, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal } from './engine';
 import { comboDie } from './brawler';

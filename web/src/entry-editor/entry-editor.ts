@@ -4,7 +4,7 @@
 // entry from the revision it was opened at (409: someone else changed it, offer to reload), Save as new asks for a new, unique name.
 // The editor only ever sends the working entry as a whole, and only when the checks find no error.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { automationTab, behaviourCount } from './automation-tab';
 import { basicsTab, metaLine } from './basics-tab';
 import { entryChecks, hostChecks, stepChain, validateEntry, type Check } from './checks';

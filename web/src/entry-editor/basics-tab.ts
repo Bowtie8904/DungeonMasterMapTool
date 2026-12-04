@@ -3,7 +3,7 @@
 // the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Task CE7: features
 // and spells are added, moved and removed here too (parts.ts).
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { markdownBlock } from '../compendium';
 import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, PART_WORDS, type BasicsField, words } from './editor-words';
 import type { EntryItem } from './host-api';

@@ -3,6 +3,7 @@
 // stat operations fold into the v1 engine's derived values through `passiveStatValues`.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Runtime".
 
+import { isObject } from '../core/util/json';
 import { AUTOMATION_STATE_VERSION, automationMigrationProblems, MAX_STATE_STRING, readAutomationState, sourceInstances,
   type SourceInstance } from '../daggerheart/automation-state';
 import { activeCardSources } from '../daggerheart/copycat';
@@ -11,7 +12,7 @@ import { ancestryFeatureNames, type AncestryCatalogEntry } from '../daggerheart/
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../daggerheart/data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, gmFearValue, hasFeature, traitTotal, withDerivedValues } from '../daggerheart/engine';
 import { noUsesLeftText } from '../daggerheart/texts';
-import { CatalogValidationError, isObject } from './diagnostics';
+import { CatalogValidationError } from './diagnostics';
 import { effectTags, type ActorSnapshot, type RollContextData } from './evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
   type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';

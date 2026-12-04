@@ -3,7 +3,7 @@
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Effect lifecycle (G3a)".
 
 import type { CharacterSheet } from '../daggerheart/data';
-import { isObject } from './diagnostics';
+import { isObject } from '../core/util/json';
 import { sheetContext, sheetSources, type SourceProblem } from './dispatch';
 import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from './runtime';
 import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from './schema';

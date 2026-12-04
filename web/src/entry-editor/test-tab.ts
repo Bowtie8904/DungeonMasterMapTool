@@ -6,11 +6,12 @@
 // The sheet rows, roll option rows and chat buttons are the sheet's own widgets (automation-v2/widgets.ts) filled by the sheet's own
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
+import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
 import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import type { RollRuleView } from '../automation-v2/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
-import { TRAIT_ORDER, signed } from '../daggerheart/data';
+import { TRAIT_ORDER } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';
 import type { PostedRoll } from '../daggerheart/v2-sheet';
 import type { Check } from './checks';

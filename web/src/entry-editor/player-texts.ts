@@ -4,7 +4,7 @@
 // (`fillRuleTexts`/`fillStepTexts`, automation-v2/required-texts.ts) write the values, so the editor prefills exactly what the
 // converter and the data migration write.
 
-import { isObject, pointer } from '../automation-v2/diagnostics';
+import { isObject, pointer } from '../core/util/json';
 import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation-v2/required-texts';
 import type { Rule, Step, Trigger } from '../automation-v2/schema';
 import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation-v2/validate';

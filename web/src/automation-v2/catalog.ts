@@ -1,4 +1,5 @@
-import { assertJson, CatalogValidationError, isObject, pointer, reject } from './diagnostics';
+import { isObject, pointer } from '../core/util/json';
+import { assertJson, CatalogValidationError, reject } from './diagnostics';
 import { validateCatalog, validateTemplateLibrary } from './validate';
 import { isAutomation, type Catalog, type CatalogSource, type TemplateLibrary, type ValidationOptions } from './schema';
 

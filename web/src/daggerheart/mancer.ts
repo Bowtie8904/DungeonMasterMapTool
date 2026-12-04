@@ -1,8 +1,9 @@
 // Guided wizards: the Character Mancer (creation) and the Level-up guide. One decision per step, remembered on the sheet.
 
+import { signed } from '../core/util/format';
 import { el } from '../core/dom';
 import { noticeDialog } from '../dialogs';
-import { Advancement, AdvancementType, CharacterSheet, CompanionChoices, CompanionTraining, CreationChoices, LevelUpRecord, RangerCompanion, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, signed, tierOf } from './data';
+import { Advancement, AdvancementType, CharacterSheet, CompanionChoices, CompanionTraining, CreationChoices, LevelUpRecord, RangerCompanion, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, tierOf } from './data';
 import { CompendiumEntry } from './compendium';
 import { additionalBackgroundFields, backgroundFields, backgroundValue } from './background';
 import { rich } from './rich';

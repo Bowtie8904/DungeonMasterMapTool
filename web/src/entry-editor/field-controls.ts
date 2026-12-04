@@ -4,7 +4,7 @@
 // when the GM changes it, so drawing a screen never changes the entry. What a control cannot show (an unusual formula, an unknown
 // value) is kept verbatim as a "custom" chip, read out in words where possible and editable in expert view.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { parseSyntax } from './expression-syntax';
 import {
   buildCharacter, buildCharacterList, buildNumber, describeCondition, parseCharacter, parseCharacterList, describeFormula, describeNumber, offeredQuantities, parseNumber,
@@ -19,6 +19,7 @@ import { childPointer, splitPointer, type EntryModel, type Json } from './model'
 import { rollTarget, usesWords, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
+import { capitalize } from '../core/util/format';
 
 /** What every control needs: the model, the view, the names of the automation being edited and where its formulas run. */
 export interface FieldContext {
@@ -39,7 +40,6 @@ export interface FieldContext {
   refresh(): void;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** Names things by their labels, never by internal names (the summary's own rules). */
 export function namer(names: SummaryNames): Namer {
@@ -158,7 +158,8 @@ function basedPattern(simple: Simple): NumberPattern {
   return { kind: 'based', of: simple.of, steps };
 }
 
-const quantityKey = (quantity: Quantity) => JSON.stringify({ ...quantity, wrap: undefined });
+/** Identity of a quantity regardless of its wrapping. */
+export const quantityKey = (quantity: Quantity) => JSON.stringify({ ...quantity, wrap: undefined });
 
 function quantityLabel(quantity: Quantity, names: SummaryNames): string {
   return capitalize(describeNumber({ kind: 'based', of: quantity, steps: [] }, formulaNames(names), namer(names)) ?? VALUE_WORDS.custom);

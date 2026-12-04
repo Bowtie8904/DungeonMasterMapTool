@@ -16,6 +16,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isObject, sameJson } from '../core/util/json';
 
 /** The maintained catalogs (`dmmap-daggerheart/`), the source of truth for the shipped content (user decision 2026-12-04). */
 export const CATALOG_DIRECTORY = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));
@@ -33,7 +34,6 @@ const MAX_STEM = 100;
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 type Row = Record<string, unknown>;
-const isObject = (value: unknown): value is Row => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * The file name stem (without `.json`) of a new entry file: the id with every character (Unicode code point) outside
@@ -362,18 +362,6 @@ export function entryTexts(text: string, eol: string): string[] {
   } catch {
     return [];
   }
-}
-
-/** JSON value equality with object key order ignored and array order kept. */
-export function sameJson(a: unknown, b: unknown): boolean {
-  if (Array.isArray(a) || Array.isArray(b))
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => sameJson(item, b[i]));
-  if (isObject(a) || isObject(b)) {
-    if (!isObject(a) || !isObject(b)) return false;
-    const keys = Object.keys(a);
-    return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
-  }
-  return a === b;
 }
 
 export type { Json };

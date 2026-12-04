@@ -2,7 +2,7 @@
 // characters" steps before it, and the "For each…" steps around it that go through such a pick. Only steps whose results the
 // step can read count: earlier steps of its own list and of the lists around it (not those inside an earlier "If…").
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { parseCharacterList } from './expressions';
 import { pointerKeys, ruleOfStep, type EntryModel } from './model';
 

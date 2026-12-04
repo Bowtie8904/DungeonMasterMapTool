@@ -3,7 +3,7 @@
 // from the trigger descriptors (`TRIGGERS`). Fields a sentence does not name, rare ones and settings that do not apply to the chosen
 // event sit under "More settings", so every field stays reachable; unknown keys are kept as they are, as everywhere else.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { REST_EVENTS, type Trigger } from '../automation-v2/schema';
 import { EVENTS, TRIGGERS } from './descriptors';
 import { WHEN_SENTENCES } from './editor-words';

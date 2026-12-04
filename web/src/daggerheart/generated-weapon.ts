@@ -1,7 +1,8 @@
 import type { Step, Trait } from '../automation-v2/schema';
+import { signed } from '../core/util/format';
 import { readAutomationState, sourceInstances } from './automation-state';
 import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName } from './data';
-import { automationSources, traitTotal, type ActiveEffect } from './engine';
+import { automationSources, highestTrait, type ActiveEffect } from './engine';
 
 type GeneratedWeaponStep = Extract<Step, { type: 'generatedWeapon' }>;
 
@@ -26,7 +27,6 @@ const STAT_LABELS: Record<string, string> = {
   hp: 'Hit Point slots', stress: 'Stress slots',
 };
 const statLabel = (stat: string) => STAT_LABELS[stat] ?? (stat.startsWith('trait.') ? stat.slice(6) : stat);
-const signedNumber = (value: number) => value < 0 ? `${value}` : `+${value}`;
 
 /** A v2 source's generated weapon: a top-level step of an unconditional passive rule (the only place validation allows it). */
 function v2Step(automation: unknown): GeneratedWeaponStep | undefined {
@@ -44,11 +44,6 @@ export function generatedWeaponSpec(c: CharacterSheet): GeneratedWeaponSpec | un
     if (step) return { kind: 'v2', automation, step };
   }
   return undefined;
-}
-
-/** The trait with the highest total; the first in trait order wins a tie. */
-function highestTrait(c: CharacterSheet, names: readonly TraitName[] = TRAIT_ORDER): TraitName {
-  return names.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
 }
 
 /** The saved value of a v2 source's trait-choice state, when it holds one of the allowed traits. */
@@ -120,7 +115,7 @@ function syncGeneratedWeaponEffect(c: CharacterSheet, spec: GeneratedWeaponSpec 
     return;
   }
   const weapon = spec.step.name;
-  const parts = modify.map(item => typeof item.value === 'number' ? `${signedNumber(item.value)} ${statLabel(item.stat)}` : `${statLabel(item.stat)} modifier`);
+  const parts = modify.map(item => typeof item.value === 'number' ? `${signed(item.value)} ${statLabel(item.stat)}` : `${statLabel(item.stat)} modifier`);
   const numbers = modify.map(item => item.value).filter((value): value is number => typeof value === 'number');
   // A v2 effect instance (key, stacking) without automation: the data migration and the host treat it as plain v2 data.
   const effect = { id: GENERATED_WEAPON_EFFECT, key: GENERATED_WEAPON_EFFECT, name: grantingSourceName(c, spec.automation, weapon),

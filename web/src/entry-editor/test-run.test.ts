@@ -13,7 +13,7 @@ import { EntryEditor } from './entry-editor';
 import type { EditorHttp, HttpResult } from './host-api';
 import { EntryModel } from './model';
 import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { sharedText } from '../daggerheart/text-catalog';
 import {
   afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction, runAfterRoll, sandboxContext,

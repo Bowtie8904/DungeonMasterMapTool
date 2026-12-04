@@ -4,7 +4,7 @@
 import { el } from '../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from './runtime';
-import { signed } from '../daggerheart/data';
+import { signed } from '../core/util/format';
 import { literalText } from './required-texts';
 import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 

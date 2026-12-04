@@ -1,7 +1,8 @@
 // Automation engine for the dmmap-daggerheart data format (see docs/DAGGERHEART_DATA.md).
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
-import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, signed, tierOf } from './data';
+import { signed } from '../core/util/format';
+import { CharacterSheet, Feature, Weapon, TraitName, TRAIT_ORDER, tierOf } from './data';
 import { featureOrigin } from './feature-origin';
 import type { RollContribution, RollSource } from '../protocol';
 import { hpHealingFloor, syncDeathState } from './death';
@@ -408,6 +409,11 @@ function statBreakdownRows(c: CharacterSheet): Record<'evasion' | 'armor' | 'maj
 export function traitTotal(c: CharacterSheet, name: TraitName): number {
   const base = c.traits.find((t) => t.name === name)?.mod ?? 0;
   return base + withDerivedValues(c, () => statTotal(c, `trait.${name}`, 'traits'));
+}
+
+/** The trait with the highest total; the first in trait order wins a tie. */
+export function highestTrait(c: CharacterSheet): TraitName {
+  return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
 }
 
 /** Keeps the pip tracks consistent with derived values (armor slots follow the equipped armor). */

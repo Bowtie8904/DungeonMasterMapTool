@@ -2,7 +2,7 @@
 // rule's missing required texts as literal text; every place that builds rules at runtime (and the entry editor's prefill) calls
 // it, so no reader needs a default.
 
-import { isObject } from './diagnostics';
+import { isObject } from '../core/util/json';
 import { isPassiveRollModifier, missingRuleTexts, missingStepTexts, type RequiredStepText, type RequiredText } from './validate';
 import type { Automation, CompanionText, CompanionTexts, DeathMoveText, DeathMoveTexts, Rule, Step } from './schema';
 import { sharedText } from '../daggerheart/text-catalog';

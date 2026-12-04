@@ -1,7 +1,8 @@
+import { isObject, pointer } from '../core/util/json';
 import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
 import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
 import { templatePlaceholders, validateTexts } from '../daggerheart/texts';
-import { assertJson, CatalogValidationError, isObject, pointer, reject, type Diagnostic } from './diagnostics';
+import { assertJson, CatalogValidationError, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
 import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type CompanionText, type DeathMoveText, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,

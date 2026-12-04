@@ -3,7 +3,7 @@
 // reordered, edited with descriptor-driven controls and added through the step picker. Entries whose automation sits in features or
 // spells (classes, ancestries…) pick which one to edit. Nested automations (an effect's "While it lasts") are drawn the same way.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import type { Rule, Trigger, ValueType } from '../automation-v2/schema';
 import { placeOf, ruleContext } from './contexts';
 import { duplicateProblem } from './checks';
@@ -22,6 +22,7 @@ import { summarizeSteps, summaryLines, summaryNames, type SummaryNames } from '.
 import type { FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
 import { whenSentence } from './when-sentence';
+import { capitalize } from '../core/util/format';
 
 /** What the tab needs from the editor shell. */
 export interface AutomationEnv {
@@ -40,7 +41,6 @@ export interface AutomationEnv {
   example?(type: string): Promise<string | undefined>;
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The earlier results a rule's formulas may read, with a best-guess type (picks are lists of words, the rest numbers). */
 function resultTypes(steps: unknown): Record<string, ValueType> {

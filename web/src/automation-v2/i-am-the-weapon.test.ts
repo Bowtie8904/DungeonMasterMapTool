@@ -13,7 +13,7 @@ import { derivedStats, statBreakdown, syncDerived } from '../daggerheart/engine'
 import { GENERATED_WEAPON_EFFECT, V1_EFFECT_SOURCE } from '../daggerheart/generated-weapon';
 import { updateCharacterAutomation } from '../daggerheart/persist';
 import { featureIdentity } from '../entry-editor/parts';
-import { isObject } from './diagnostics';
+import { isObject } from '../core/util/json';
 
 type Row = Record<string, any>;
 const resource = (name: string) => fileURLToPath(new URL(`../../../src/test/resources/daggerheart/automation-v2/${name}`, import.meta.url));

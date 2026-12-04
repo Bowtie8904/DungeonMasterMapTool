@@ -1,3 +1,4 @@
+import { isObject, sameJson } from '../core/util/json';
 import { randomId } from '../random-id';
 import { acceptSheetVersion, ApiError, hostFetch } from '../api';
 import type { SourceKind, SourceState } from '../daggerheart/automation-state';
@@ -89,9 +90,6 @@ const GATEWAY_STATUSES = new Set([502, 503, 504]);
 
 type Completed = Extract<RuntimeResult, { status: 'completed' }>;
 type Transport = (url: string, options?: RequestInit) => Promise<Response>;
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 function actorId(id: string, options: BatchOptions): string {
   const mapped = options.actors[id];
@@ -193,16 +191,6 @@ export function buildBatch(before: WorkflowState, result: Completed, options: Ba
 const requestId = (): string => randomId();
 
 const clip = (text: string, max: number) => text.length > max ? text.slice(0, max) : text;
-
-/** Same value, regardless of object key order. */
-function sameJson(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length
-    && a.every((item, i) => sameJson(item, b[i]));
-  if (!isObject(a) || !isObject(b)) return false;
-  const keys = Object.keys(a);
-  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
-}
 
 /**
  * The request's reports as batch action messages. Task TX2c: a report is titled by its rule's `texts.reportTitle` (required on

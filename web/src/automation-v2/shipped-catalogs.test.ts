@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogSources } from './catalog';
 import { CATALOG_DIRECTORY, CATEGORIES, CATEGORY_FILE, catalogSources, readCatalog } from './catalog-folders';
-import { isObject } from './diagnostics';
+import { isObject } from '../core/util/json';
 import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import { validateEntry } from '../entry-editor/checks';
 import { catalogFiles, CATALOG_ROOT } from '../entry-editor/test-catalog';

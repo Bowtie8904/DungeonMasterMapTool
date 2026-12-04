@@ -4,12 +4,13 @@
 // what it cannot put in words is "a custom value". Formulas with a pattern (task CE2, expressions.ts) are put in words; a short
 // custom formula is quoted, a long one is "a custom formula". Pass `describeExpression` to word them differently.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { AUDIENCE_SUBJECT, EVENTS, NOUNS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, SUMMARY_TIDY, TRACK_ONE, TRACK_OPTIONS,
   VALUE_WORDS, WHEN_PHRASES } from './descriptors';
 import { describeFormula, parseCharacter, parseCharacterList } from './expressions';
 import { CHARACTER_WORDS } from './expression-words';
 import type { FieldDescriptor, IdRef, StepDescriptor, SummaryVariant } from './types';
+import { capitalize } from '../core/util/format';
 
 export interface SummaryLine {
   text: string;
@@ -88,7 +89,6 @@ export function usesWords(max: unknown, per: unknown): string {
 const fillCount = (template: string, values: Record<string, string>) => template
   .replace(/\{(\w+)\*(\w+)\}/g, (match, key: string, noun: string) => values[key] !== undefined && NOUNS[noun] ? amountWords(values[key], NOUNS[noun]) : match)
   .replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const isScalar = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'number' && Number.isFinite(value) || typeof value === 'boolean';
 

@@ -3,7 +3,7 @@
 // the file changed since that revision, 400 with the validator's diagnostics), `POST /api/dm/catalog/{category}/entries` saves a
 // separate entry under a new, unique name. The entry list reads the compendium index and categories.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 
 export interface HttpResult { status: number; body: unknown }
 /** One request to the host (the DM compendium adds its bearer token). */

@@ -3,7 +3,8 @@
 // the host's when it refuses a save (CE3, entry-relative), are mapped to the behaviour and step they point at and said in plain
 // words. The technical message is kept for the expert view. Errors block Save; warnings do not.
 
-import { CatalogValidationError, isObject, type Diagnostic } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
+import { CatalogValidationError, type Diagnostic } from '../automation-v2/diagnostics';
 import type { Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import { SHAPES, STEPS } from './descriptors';

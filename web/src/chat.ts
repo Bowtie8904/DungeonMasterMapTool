@@ -1,6 +1,8 @@
+import { signed } from './core/util/format';
 import { el } from './core/dom';
+import { asObject } from './core/util/json';
 import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
-import { dualityResult, dualitySucceeds, signed } from './daggerheart/data';
+import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
 import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
@@ -284,12 +286,10 @@ function rollContent(roll: RollMessage): HTMLElement {
   return body;
 }
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 
 /** One roll an automation batch committed with its action: label, dice faces and the client-trusted total. */
 function automationRollRow(operation: Record<string, unknown>): HTMLElement | null {
-  const roll = record(record(operation.roll)?.roll);
+  const roll = asObject(asObject(operation.roll)?.roll);
   if (!roll || typeof roll.total !== 'number' || !Number.isFinite(roll.total)) return null;
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
   const label = operation.type === 'chatRoll' || operation.type === 'roll' ? text(operation.label) ?? sharedText('chat.rolls.roll')
@@ -299,7 +299,7 @@ function automationRollRow(operation: Record<string, unknown>): HTMLElement | nu
     : operation.type === 'requestRoll' ? sharedText('chat.rolls.requested') : undefined;
   if (!label) return null;
   const dice = (Array.isArray(roll.dice) ? roll.dice : []).flatMap(die => {
-    const item = record(die);
+    const item = asObject(die);
     return item && typeof item.face === 'number' && typeof item.sides === 'number'
       ? [`d${item.sides}: ${item.face}${item.kept === false ? ' (dropped)' : ''}`] : [];
   });
@@ -311,7 +311,7 @@ function automationRollRow(operation: Record<string, unknown>): HTMLElement | nu
 /** The rolls an automation batch committed with an action report (`automationRolls`), as a roll breakdown. */
 export function automationRollsView(operations: ChatMessage['automationRolls']): HTMLElement | null {
   const rows = (Array.isArray(operations) ? operations : []).flatMap(operation => {
-    const row = record(operation) && automationRollRow(operation);
+    const row = asObject(operation) && automationRollRow(operation);
     return row ? [row] : [];
   });
   return rows.length ? el('details', { class: 'roll-breakdown automation-rolls' }, el('summary', {}, sharedText('chat.rolls.summary')), ...rows) : null;

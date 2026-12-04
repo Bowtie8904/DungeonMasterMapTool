@@ -11,7 +11,7 @@
 // note, since no character has it yet. A new feature gets its own `_catalogFeatureId` (`randomId`) right away. Spells and an equipment feature are copied whole onto the sheet: removing one only
 // changes the copies that still match the catalog.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { randomId } from '../random-id';
 import { automationSources, getAt, splitPointer, type EntryModel } from './model';
 

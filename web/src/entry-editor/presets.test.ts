@@ -15,9 +15,9 @@ import { addPreset, PRESETS, presetFits, type PresetId } from './presets';
 import { summaryLines, summaryNames } from './summary';
 import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from './test-catalog';
 import type { EditorHttp } from './host-api';
+import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The step types of each preset, in order (nested steps of a "For each…" in brackets). */
 const SHAPES: Record<PresetId, unknown[]> = {
