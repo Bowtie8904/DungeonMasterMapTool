@@ -503,7 +503,7 @@ final class MultiLevelController {
         }
         levelPreviews.clear();
         app.mapSession.setMapLoading(true, busy);
-        app.runInBackground(busy, failureTitle + ": ", () -> {
+        app.background.run(busy, failureTitle + ": ", () -> {
             if (toSave != null) {
                 app.mapSession.saveTo(saveTarget, toSave);
             }

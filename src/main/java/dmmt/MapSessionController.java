@@ -134,7 +134,7 @@ final class MapSessionController {
         if (name.isEmpty()) {
             return;
         }
-        leaveCurrentMap(() -> app.runInBackground("Creating map...", "Could not create the map: ", () -> {
+        leaveCurrentMap(() -> app.background.run("Creating map...", "Could not create the map: ", () -> {
             Path file = app.mapLibrary.newMapFile(folder, name.get());
             DmProject fresh = freshProject();
             new FogService().ensureMask(fresh);
@@ -259,7 +259,7 @@ final class MapSessionController {
         var originalLayerPaths = new java.util.HashMap<String, String>();
         for (var layer : snapshot.getImageLayers()) originalLayerPaths.put(layer.getId(), layer.getPath());
         String originalMapPath = snapshot.getMap() == null ? null : snapshot.getMap().getImagePath();
-        app.runInBackground("Saving remote request on host...", "Save failed: ", () -> {
+        app.background.run("Saving remote request on host...", "Save failed: ", () -> {
             SaveTarget destination = existing;
             if (destination == null) {
                 Path folder = Path.of(request.folder());
@@ -321,7 +321,7 @@ final class MapSessionController {
             app.statusFailure("Save failed: " + ex.getMessage(), ex);
             return;
         }
-        app.runInBackground("Saving...", "Save failed: ", () -> {
+        app.background.run("Saving...", "Save failed: ", () -> {
             saveTo(target, snapshot);
             return target;
         }, saved -> {
@@ -468,7 +468,7 @@ final class MapSessionController {
             app.statusFailure("Auto-save failed: " + ex.getMessage(), ex);
             return;
         }
-        app.runInBackground("Auto-saving...", "Auto-save failed: ", () -> {
+        app.background.run("Auto-saving...", "Auto-save failed: ", () -> {
             saveTo(target, snapshot);
             return target;
         }, saved -> {
@@ -514,7 +514,7 @@ final class MapSessionController {
         }
         DmProject savedProject = app.state.getProject();
         long version = app.editorHistory.version();
-        app.runInBackground("Saving...", "Save failed: ", () -> {
+        app.background.run("Saving...", "Save failed: ", () -> {
             app.projectService.save(target, snapshot);
             return target;
         }, saved -> {
@@ -568,7 +568,7 @@ final class MapSessionController {
             prefetchGeneration++;
             adjacentPrefetch.clear();
         }
-        app.runInBackground(busyMessage, "Library operation failed: ", () -> {
+        app.background.run(busyMessage, "Library operation failed: ", () -> {
             if (toSave != null) {
                 saveTo(saveTarget, toSave);
             }
@@ -844,7 +844,7 @@ final class MapSessionController {
         ImagePyramidStore.Viewport playerViewport = imageViewport(app.playerWindow.playerBaseCanvas);
         String loadingName = wanted != null ? wanted.getName() : MapBrowser.displayName(file);
         setMapLoading(true, "Loading " + loadingName + "...");
-        app.runInBackground(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
+        app.background.run(sameMultiLevel ? "Switching level..." : "Loading map...", "Could not switch map: ", () -> {
             if (snapshot != null) {
                 saveTo(current, snapshot);
             }

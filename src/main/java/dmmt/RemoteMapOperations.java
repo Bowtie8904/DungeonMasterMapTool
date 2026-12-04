@@ -351,7 +351,7 @@ final class RemoteMapOperations {
                 app.mapSession.prefetchGeneration++;
                 app.mapSession.adjacentPrefetch.clear();
             }
-            app.runInBackground("Applying remote map operation...", "Remote map operation failed: ", () -> {
+            app.background.run("Applying remote map operation...", "Remote map operation failed: ", () -> {
                 if (snapshot != null) app.mapSession.saveTo(saveTarget, snapshot, library, service);
                 MapLibraryService.Result result = new MapLibraryService.Result(Map.of(), null);
                 MapSessionController.LoadedProject loaded = null;

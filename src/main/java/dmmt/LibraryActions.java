@@ -295,7 +295,7 @@ final class LibraryActions {
 
     void handleManageTags(List<MapLibraryService.Entry> maps) {
         MapTagService tags = new MapTagService(app.mapLibrary, app.projectService);
-        app.runInBackground("Loading tags...", "Could not read map tags: ", () ->
+        app.background.run("Loading tags...", "Could not read map tags: ", () ->
                 new TagDialogData(maps.size() == 1 ? tags.readTags(maps.getFirst().mapFile()) : List.of(),
                         tags.knownTags()), data -> {
             Optional<MapTagsDialog.Result> edited = MapTagsDialog.show(app.primaryStage, maps.getFirst().name(),
@@ -413,7 +413,7 @@ final class LibraryActions {
             ImagePyramidStore.Viewport dm = MapSessionController.imageViewport(app.dmBaseCanvas);
             ImagePyramidStore.Viewport player = MapSessionController.imageViewport(app.playerWindow.playerBaseCanvas);
             app.mapSession.setMapLoading(true, "Importing " + sourceName + "...");
-            app.runInBackground("Importing " + sourceName + "...", "Import failed: ", () -> {
+            app.background.run("Importing " + sourceName + "...", "Import failed: ", () -> {
                 Path targetPath = app.mapLibrary.newMapFile(target.folder(), target.name());
                 Path projectDir = targetPath.getParent();
                 Files.createDirectories(projectDir);
@@ -536,7 +536,7 @@ final class LibraryActions {
             return;
         }
         BatchImportService batch = new BatchImportService(app.mapLibrary, app.projectService, app.dd2vttImportService);
-        app.runInBackground("Importing " + sources.size() + " maps...", "Import failed: ", () -> batch.importAll(
+        app.background.run("Importing " + sources.size() + " maps...", "Import failed: ", () -> batch.importAll(
                 sources, target.get(), sourceRoot,
                 (index, total, name) -> Platform.runLater(() -> app.status("Importing " + index + "/" + total + ": " + name + "..."))),
                 result -> {

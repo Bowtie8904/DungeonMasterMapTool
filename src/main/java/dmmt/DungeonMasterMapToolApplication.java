@@ -1,6 +1,7 @@
 package dmmt;
 
 import dmmt.api.DmControlApi;
+import dmmt.app.BackgroundRunner;
 import dmmt.app.LocalApiRoutes;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
@@ -435,6 +436,28 @@ public class DungeonMasterMapToolApplication extends Application {
         public void setCharacterLight(String lightId, dmmt.online.Campaign.ActorLightSettings settings, String label)
                 throws IOException {
             lightEditing.setCharacterLight(lightId, settings, label);
+        }
+    });
+
+    final BackgroundRunner background = new BackgroundRunner(state, new BackgroundRunner.Host() {
+        @Override
+        public boolean remoteReplica() {
+            return remoteWorkspace.remoteWorkspaceReplica != null;
+        }
+
+        @Override
+        public void ioBusyChanged() {
+            onlineMaps.updateOnlineMapControls();
+        }
+
+        @Override
+        public void status(String text) {
+            DungeonMasterMapToolApplication.this.status(text);
+        }
+
+        @Override
+        public void statusFailure(String text, Throwable failure) {
+            DungeonMasterMapToolApplication.this.statusFailure(text, failure);
         }
     });
 
@@ -1263,61 +1286,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 || flicker && o.isEmitsLight() && OverlayTextures.lightFlicker(o.getTexture()) > 0)
                 || flicker && candidate.effectiveLights().stream().anyMatch(l -> l.isEnabled()
                 && l.getFlicker() != null && l.getFlicker().isEnabled() && l.getFlicker().getStrength() > 0);
-    }
-
-    interface IoWork<T> {
-        T run() throws IOException;
-    }
-
-    <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess) {
-        runInBackground(busyMessage, failurePrefix, work, onSuccess, null);
-    }
-
-    /** Runs blocking file work off the FX thread; result handling happens back on the FX thread. */
-    <T> void runInBackground(String busyMessage, String failurePrefix, IoWork<T> work, Consumer<T> onSuccess,
-                                     Consumer<Exception> onFailure) {
-        if (remoteWorkspace.remoteWorkspaceReplica != null) {
-            status("Local workspace file operations are unavailable while controlling host A.");
-            return;
-        }
-        if (state.isIoBusy()) {
-            status("Still working on the previous file operation.");
-            return;
-        }
-        state.setIoBusy(true);
-        onlineMaps.updateOnlineMapControls();
-        status(busyMessage);
-        Thread thread = new Thread(() -> {
-            try {
-                T result = work.run();
-                Platform.runLater(() -> {
-                    state.setIoBusy(false);
-                    onlineMaps.updateOnlineMapControls();
-                    onSuccess.accept(result);
-                });
-            } catch (IOException | RuntimeException ex) {
-                Platform.runLater(() -> {
-                    state.setIoBusy(false);
-                    onlineMaps.updateOnlineMapControls();
-                    statusFailure(failurePrefix + ex.getMessage(), ex);
-                    if (onFailure != null) {
-                        onFailure.accept(ex);
-                    }
-                });
-            } catch (OutOfMemoryError ex) {
-                IOException failure = new IOException("Not enough memory to prepare the map.", ex);
-                Platform.runLater(() -> {
-                    state.setIoBusy(false);
-                    onlineMaps.updateOnlineMapControls();
-                    statusFailure(failurePrefix + failure.getMessage(), failure);
-                    if (onFailure != null) {
-                        onFailure.accept(failure);
-                    }
-                });
-            }
-        }, "dmmt-io");
-        thread.setDaemon(true);
-        thread.start();
     }
 
     private void deleteSelectedLayer() {
