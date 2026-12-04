@@ -3,10 +3,10 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import dmmt.service.JsonMappers;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
-
 import java.util.logging.Logger;
 
 /**
@@ -137,6 +137,20 @@ abstract class SessionService {
 
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
+    }
+
+    /** The socket text of a server message. */
+    static String messageJson(ServerMessage message) {
+        try {
+            return MAPPER.writeValueAsString(message);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("Could not write a " + message.type() + " message", e);
+        }
+    }
+
+    /** A server message as a JSON tree, for a message that is extended, stored or handed to the desktop host. */
+    static ObjectNode messageTree(ServerMessage message) {
+        return MAPPER.valueToTree(message);
     }
 
     static ObjectNode errorBody(String message) {

@@ -236,7 +236,7 @@ final class FeatureService extends SessionService {
         int hp = result.path("hp").asInt(-1);
         if (!input.path("damage").isInt() || input.path("damage").asInt() < 1 || armorUsed < 0 || armorMarked < 0
                 || armorMarked > armorUsed || hp < 0 || hp > 4
-                || armorUsed > before.path("armorTrack").path("slots").asInt() - before.path("armorTrack").path("on").asInt())
+                || armorUsed > SheetTrack.ARMOR.free(before))
             throw new IllegalArgumentException("Invalid committed damage or Armor Slots.");
         return new DamageCommit(before, next, result, input, armorUsed, armorMarked, hp, request.path("report").asText());
     }
@@ -329,7 +329,7 @@ final class FeatureService extends SessionService {
         int saved = dice.rolls().contains(6) ? 1 : 0;
         int clientSaved = armorUsed - damage.armorMarked;
         int difference = clientSaved - saved;
-        next.withObject("/armorTrack").put("on", next.path("armorTrack").path("on").asInt() + difference);
+        SheetTrack.ARMOR.setMarked(next, SheetTrack.ARMOR.marked(next) + difference);
         int shownMarked = damage.armorMarked;
         damage.armorMarked += difference;
         // The option's and the Armor line of the client's report are found and rebuilt from the damage data
@@ -383,12 +383,12 @@ final class FeatureService extends SessionService {
             damage.gainHope += Math.max(0, option.path("gainHope").asInt());
             if (option.path("recoveryChoice").asBoolean()) {
                 boolean recoverStress = "stress".equals(input.path("recovery").asText())
-                        || !input.has("recovery") && before.path("hope").path("on").asInt() >= before.path("hope").path("slots").asInt();
+                        || !input.has("recovery") && SheetTrack.HOPE.marked(before) >= SheetTrack.HOPE.slots(before);
                 if (recoverStress) damage.clearStress++;
                 else damage.gainHope++;
             }
         }
-        int freeStress = before.path("stress").path("slots").asInt() - before.path("stress").path("on").asInt() - damage.stressCost;
+        int freeStress = SheetTrack.STRESS.free(before) - damage.stressCost;
         for (JsonNode option : damage.mitigations) {
             int marked = Math.min(Math.max(0, option.path("markStress").asInt()), Math.max(0, freeStress));
             damage.stressCost += marked;
@@ -400,7 +400,7 @@ final class FeatureService extends SessionService {
     private void addDamageRewards(DamageCommit damage) {
         ObjectNode before = damage.before;
         JsonNode result = damage.result;
-        int armorBeforeRewards = before.path("armorTrack").path("on").asInt() + damage.armorMarked;
+        int armorBeforeRewards = SheetTrack.ARMOR.marked(before) + damage.armorMarked;
         PassiveStatFold rewardFold = null;
         for (JsonNode card : before.path("loadout")) {
             // A loadout card with leftover version-1 automation fails visibly.
@@ -439,12 +439,12 @@ final class FeatureService extends SessionService {
     private void commitDamage(Campaign.Actor actor, DamageCommit damage) throws IOException {
         ObjectNode before = damage.before, next = damage.next;
         JsonNode result = damage.result;
-        if (damage.stressCost > before.path("stress").path("slots").asInt() - before.path("stress").path("on").asInt()
-                || damage.hopeCost > before.path("hope").path("on").asInt())
+        if (damage.stressCost > SheetTrack.STRESS.free(before)
+                || damage.hopeCost > SheetTrack.HOPE.marked(before))
             throw new IllegalArgumentException("Not enough Hope or unmarked Stress for the selected mitigation.");
-        next.withObject("/stress").put("on", Math.max(0, before.path("stress").path("on").asInt() + damage.stressCost - damage.clearStress));
-        next.withObject("/hope").put("on", Math.min(before.path("hope").path("slots").asInt(),
-                before.path("hope").path("on").asInt() - damage.hopeCost + damage.gainHope));
+        SheetTrack.STRESS.setMarked(next, Math.max(0, SheetTrack.STRESS.marked(before) + damage.stressCost - damage.clearStress));
+        SheetTrack.HOPE.setMarked(next, Math.min(SheetTrack.HOPE.slots(before),
+                SheetTrack.HOPE.marked(before) - damage.hopeCost + damage.gainHope));
         Map<String, ObjectNode> changed = new LinkedHashMap<>();
         changed.put(actor.getId(), next);
         // Effect fields protectionZone, endOnSourceSevere and endOnDamage are never read.

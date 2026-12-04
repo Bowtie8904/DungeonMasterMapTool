@@ -121,6 +121,17 @@ helpers, and registers its own routes in `registerRoutes`.
   `AutomationBatch` and the `Batch*Ops` operation handlers);
 - files and catalogs: `CatalogEndpoints`, `HandoutAssetEndpoints`.
 
+**Messages.** The socket messages the host sends are the records of the sealed `ServerMessage` interface in
+`dmmt.online.protocol`, one per `type`; services send them with `SessionService.messageJson` (or `messageTree`, for a
+message they extend, store or pass to the desktop host). A chat or roll record is the fixed head of the message: the
+service adds the optional fields to the tree, and the chat history stores the result. Two roll messages are still trees:
+a special card's feature roll (`FeatureSteps.featureRollMessage`, whose fields are in another order) and the browser-built
+rolls an automation batch reposts. The browser declares the same set as
+`ServerMessage` (`web/src/protocol.ts`) and `DmServerMessage` (`web/src/dm-chat.ts`); `ServerMessageContractTest` and
+`web/src/protocol-contract.test.ts` keep both sides equal through the shared sample fixture
+`src/test/resources/protocol/server-messages.json`. `SheetTrack` reads and sets the core tracks (HP, Stress, Hope, Armor)
+of a saved sheet.
+
 **One lock.** `ServerContext.lock` is the server instance, and every service guards its mutable state with it, so an
 operation runs under one monitor from reading the sheets to committing and announcing them, and the application side
 (which synchronizes on the server) excludes the services. Each service's javadoc names the state the lock guards and the

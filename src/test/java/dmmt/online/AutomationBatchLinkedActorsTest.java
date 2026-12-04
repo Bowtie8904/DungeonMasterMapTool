@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -139,7 +140,7 @@ class AutomationBatchLinkedActorsTest {
                  "hope": {"on": 2, "slots": 6}, "armorTrack": {"on": 0, "slots": 3}, "permanentHp": 1,
                  "effects": [{"id": "e1", "key": "Shield", "source": "card-1", "sourceActorId": "pc-1"},
                              {"id": "e3", "key": "forever", "protected": true}], "lockedHp": 2}"""), copy);
-        JsonNode message = LinkedActors.message(List.of(copy), List.of("pc-9"), false);
+        JsonNode message = SessionService.messageTree(new ServerMessage.LinkedActors(false, List.of(copy), List.of("pc-9")));
         assertEquals("linkedActors", message.path("type").asText());
         assertEquals("pc-9", message.path("removed").path(0).asText());
     }

@@ -1,0 +1,217 @@
+[ {
+  "type" : "catalogChanged"
+}, {
+  "type" : "sheetChanged",
+  "actorId" : "hero",
+  "version" : "\"version\""
+}, {
+  "type" : "cardStock",
+  "actorId" : "hero"
+}, {
+  "type" : "hello",
+  "protocol" : 1,
+  "playerId" : "p1",
+  "playerName" : "Rowan",
+  "accountColor" : "#80d8ff",
+  "serverTime" : 1000,
+  "sessionName" : "Friday game",
+  "campaignName" : "Campaign",
+  "paused" : false,
+  "sessionId" : "s1",
+  "campaignId" : "c1",
+  "chatActionReports" : true
+}, {
+  "type" : "linkedActors",
+  "full" : true,
+  "actors" : [ {
+    "id" : "hero",
+    "name" : "Aria",
+    "level" : 1
+  } ],
+  "removed" : [ "gone" ]
+}, {
+  "type" : "roster",
+  "dmColor" : "#ffcc00",
+  "players" : [ {
+    "playerId" : "p1",
+    "playerName" : "Rowan",
+    "connections" : 1,
+    "pingMs" : 25,
+    "chatIdentity" : "Aria",
+    "color" : "#80d8ff",
+    "pronouns" : "she/her"
+  } ]
+}, {
+  "type" : "measurements",
+  "mapKey" : "m1/l1",
+  "items" : [ {
+    "id" : "ms1",
+    "ownerId" : "p1",
+    "kind" : "distance",
+    "x1" : 0.0,
+    "y1" : 0.0,
+    "x2" : 70.0,
+    "y2" : 0.0,
+    "color" : "#80d8ff"
+  } ]
+}, {
+  "type" : "snapshot",
+  "seq" : 3,
+  "state" : {
+    "mapId" : "m1",
+    "levelId" : "l1"
+  }
+}, {
+  "type" : "delta",
+  "seq" : 4,
+  "ops" : [ {
+    "op" : "set",
+    "path" : "paused",
+    "value" : true
+  } ]
+}, {
+  "type" : "tokenMoved",
+  "mapKey" : "m1/l1",
+  "id" : "t1",
+  "x" : 70.0,
+  "y" : 140.5
+}, {
+  "type" : "ack",
+  "cmdId" : "cmd1",
+  "seq" : 4
+}, {
+  "type" : "reject",
+  "cmdId" : "cmd2",
+  "reason" : "Blocked",
+  "token" : {
+    "id" : "t1",
+    "x" : 70.0,
+    "y" : 140.0
+  }
+}, {
+  "type" : "clockSync",
+  "id" : 1,
+  "clientSent" : 999,
+  "serverTime" : 1000
+}, {
+  "type" : "ping",
+  "id" : 5
+}, {
+  "type" : "pause",
+  "paused" : true
+}, {
+  "id" : 7,
+  "type" : "chat",
+  "ts" : 1000,
+  "fromId" : "p1",
+  "from" : "Aria",
+  "fromArtwork" : "/a/portrait.img",
+  "toId" : "dm",
+  "to" : "Gamemaster",
+  "text" : "Hello table"
+}, {
+  "type" : "chatDeleted",
+  "id" : 7,
+  "ts" : 1000
+}, {
+  "type" : "chatUpdate",
+  "message" : {
+    "id" : 7,
+    "type" : "chat",
+    "ts" : 1000,
+    "fromId" : "p1",
+    "from" : "Aria",
+    "text" : "Hello table"
+  }
+}, {
+  "type" : "handouts",
+  "folders" : [ "Maps" ],
+  "files" : [ {
+    "id" : "h1",
+    "name" : "Cave",
+    "folder" : "Maps",
+    "ext" : "png",
+    "size" : 2048
+  } ]
+}, {
+  "type" : "handoutShow",
+  "id" : "h1",
+  "name" : "Cave"
+}, {
+  "id" : 8,
+  "type" : "roll",
+  "ts" : 1000,
+  "fromId" : "dm",
+  "from" : "DM",
+  "secret" : true,
+  "expression" : "1d20",
+  "rolls" : [ 0 ],
+  "total" : 0,
+  "secretReal" : {
+    "expression" : "1d20+2",
+    "rolls" : [ 14 ],
+    "total" : 16
+  }
+}, {
+  "type" : "rollUpdate",
+  "id" : 8,
+  "ts" : 1000,
+  "outcome" : "hope",
+  "featureUses" : [ "p1:v2:source:rule" ],
+  "total" : 16,
+  "expression" : "1d20+2",
+  "rolls" : [ 14 ]
+}, {
+  "serverTime" : 1000,
+  "panic" : false,
+  "effectsPaused" : false,
+  "music" : null,
+  "effects" : [ ],
+  "enabled" : true,
+  "type" : "audio"
+}, {
+  "type" : "kicked",
+  "reason" : "Session ended"
+}, {
+  "type" : "error",
+  "message" : "Message too large"
+}, {
+  "type" : "dmChatHello",
+  "protocol" : 1,
+  "serverTime" : 1000,
+  "sessionId" : "s1",
+  "sessionName" : "Friday game",
+  "campaignId" : "c1",
+  "campaignName" : "Campaign",
+  "dmColor" : "#ffcc00",
+  "historyLimit" : 200
+}, {
+  "type" : "dmHistory",
+  "messages" : [ {
+    "id" : 7,
+    "type" : "chat",
+    "ts" : 1000,
+    "fromId" : "p1",
+    "from" : "Aria",
+    "text" : "Hello table"
+  } ]
+}, {
+  "type" : "dmResult",
+  "reqId" : "r1",
+  "command" : "dmChat",
+  "ok" : false,
+  "error" : "Enter a message first."
+}, {
+  "type" : "chatActions",
+  "id" : 7,
+  "ts" : 1000,
+  "players" : [ {
+    "playerId" : "p1",
+    "name" : "Aria",
+    "actions" : [ {
+      "label" : "Help",
+      "disabled" : false,
+      "detail" : ""
+    } ]
+  } ]
+} ]
