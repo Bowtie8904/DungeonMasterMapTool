@@ -20,7 +20,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import javafx.scene.input.DataFormat;
@@ -123,10 +122,7 @@ public final class PartyDock extends StackPane {
     final TreeView<ActorItem> tree = new TreeView<>();
     private final StackPane treeStack = new StackPane();
     private final VBox partyPage = new VBox(4);
-    private final VBox mapAdversaryRows = new VBox(2);
-    private final ScrollPane mapAdversaryScroll = new ScrollPane(mapAdversaryRows);
-    private final Label mapAdversaryEmpty = new Label("No adversaries on this map.");
-    private final VBox mapPage = new VBox(4);
+    private final MapAdversaryPage adversaryPage;
     private final Label emptyText = new Label();
     private final Hyperlink emptyAction = new Hyperlink();
     final VBox empty = new VBox(2, emptyText, emptyAction);
@@ -151,6 +147,7 @@ public final class PartyDock extends StackPane {
         this.actions = actions;
         this.campaigns = campaigns;
         this.changed = changed;
+        this.adversaryPage = new MapAdversaryPage(actions);
         getStyleClass().add("party-dock");
         setId("party-dock");
         setAlignment(Pos.TOP_LEFT);
@@ -326,17 +323,7 @@ public final class PartyDock extends StackPane {
         VBox.setVgrow(partyPage, Priority.ALWAYS);
 
         // ---- adversary page
-        mapAdversaryScroll.setFitToWidth(true);
-        mapAdversaryScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        mapAdversaryScroll.setMinHeight(0);
-        mapAdversaryScroll.prefViewportHeightProperty().bind(mapAdversaryRows.heightProperty());
-        mapAdversaryScroll.getStyleClass().add("party-map-adversary-scroll");
-        mapAdversaryRows.getStyleClass().add("party-map-adversaries");
-        VBox.setVgrow(mapAdversaryScroll, Priority.ALWAYS);
-        mapAdversaryEmpty.getStyleClass().addAll("online-hint", "party-empty");
-        bindManaged(mapAdversaryEmpty);
-        mapPage.getChildren().addAll(mapAdversaryEmpty, mapAdversaryScroll);
-        mapPage.setMinHeight(0);
+        VBox mapPage = adversaryPage.page;
         mapPage.visibleProperty().bind(mapTab.selectedProperty());
         bindManaged(mapPage);
         VBox.setVgrow(mapPage, Priority.ALWAYS);
@@ -452,7 +439,7 @@ public final class PartyDock extends StackPane {
     }
 
     Button mapAdversaryButton(int index) {
-        return (Button) mapAdversaryRows.getChildren().get(index);
+        return adversaryPage.button(index);
     }
 
     int portraitCount() {
@@ -639,32 +626,10 @@ public final class PartyDock extends StackPane {
         mapTabCount.setText(Integer.toString(mapAdversaries.size()));
         adversaryBadge.setText(Long.toString(standing));
         adversaryBadge.setVisible(standing > 0);
-        mapAdversaryRows.getChildren().clear();
-        for (OnlinePlayPanel.MapAdversary adversary : mapAdversaries) {
-            Label name = new Label(Objects.requireNonNullElse(adversary.name(), "Adversary"));
-            name.getStyleClass().add("party-map-adversary-name");
-            name.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(name, Priority.ALWAYS);
-            Label hp = new Label(adversary.dead() ? "DEFEATED"
-                    : adversary.markedHp() + "/" + adversary.maxHp() + " HP");
-            hp.getStyleClass().add("party-map-adversary-hp");
-            if (adversary.dead()) hp.getStyleClass().add("defeated");
-            HBox row = new HBox(6, name, hp);
-            row.setAlignment(Pos.CENTER_LEFT);
-            Button locate = new Button();
-            locate.setGraphic(row);
-            locate.setMaxWidth(Double.MAX_VALUE);
-            locate.getStyleClass().add("party-map-adversary-row");
-            locate.setAccessibleText("Locate " + name.getText());
-            locate.setTooltip(new Tooltip("Select and center " + name.getText() + " on the map"));
-            locate.setOnAction(e -> actions.locateToken(adversary.tokenId()));
-            mapAdversaryRows.getChildren().add(locate);
-        }
+        adversaryPage.setAdversaries(mapAdversaries);
         boolean any = !mapAdversaries.isEmpty();
         adversaryButton.setVisible(any);
-        mapAdversaryEmpty.setVisible(!any);
-        mapAdversaryScroll.setVisible(any);
-        mapAdversaryScroll.setManaged(any);
+        adversaryPage.showRows(any);
     }
 
     // ---------------------------------------------------------------- tree
