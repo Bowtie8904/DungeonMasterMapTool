@@ -1,6 +1,6 @@
 package dmmt.render;
 
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 
 /**
  * The user's render preferences that every map view shares: animation rate and switches, fog edge and fade, and the

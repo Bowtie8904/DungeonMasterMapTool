@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 
 import java.io.IOException;
 import java.util.ArrayList;

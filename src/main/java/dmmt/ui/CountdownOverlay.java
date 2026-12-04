@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.online.Campaign;
 import javafx.geometry.Pos;
 import javafx.scene.Node;

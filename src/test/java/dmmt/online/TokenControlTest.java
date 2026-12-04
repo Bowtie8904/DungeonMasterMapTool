@@ -1,8 +1,8 @@
 package dmmt.online;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import dmmt.ui.OnlinePlayPanel;
 import javafx.application.Platform;
 import javafx.scene.control.CheckMenuItem;

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.CompanionDeclarations;
+import dmmt.online.text.TextCatalog;
 
 import java.util.ArrayList;
 import java.util.List;

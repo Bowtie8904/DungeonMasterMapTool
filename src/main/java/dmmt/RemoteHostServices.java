@@ -2,6 +2,8 @@ package dmmt;
 
 import dmmt.app.AppPreferences;
 import com.fasterxml.jackson.databind.JsonNode;
+import dmmt.handout.HandoutSnapshot;
+import dmmt.model.Tuning;
 import dmmt.online.Campaign;
 import dmmt.remote.RemoteActorLights;
 import dmmt.remote.RemoteAssetStore;
@@ -18,9 +20,7 @@ import dmmt.remote.RemoteTokens;
 import dmmt.remote.RemoteWorkspaceHost;
 import dmmt.service.JsonMappers;
 import dmmt.service.RecentMaps;
-import dmmt.service.Tuning;
-import dmmt.ui.HandoutWindow;
-import dmmt.ui.RecentHandouts;
+import dmmt.handout.RecentHandouts;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -73,7 +73,7 @@ final class RemoteHostServices {
     private void configureHandouts(RemoteWorkspaceHost host, RemoteAssetStore store, Path cache) {
         app.remoteHandoutHost = new RemoteHandoutSession(
                 () -> app.handoutWindow == null
-                        ? new HandoutWindow.Snapshot(List.of(), 0, false, false, null) : app.handoutWindow.snapshot(),
+                        ? new HandoutSnapshot(List.of(), 0, false, false, null) : app.handoutWindow.snapshot(),
                 snapshot -> {
                     if (snapshot.shown() && !app.playerWindow.playerOutputVisible()) {
                         throw new IllegalStateException("Open the host player window before showing handouts.");
@@ -86,7 +86,7 @@ final class RemoteHostServices {
         var existingRecents = app.handoutWindow == null ? null : app.handoutWindow.recentStore();
         Path handoutSettingsFile = app.preferences.getFile();
         app.remoteHandoutLibrary = new RemoteHandoutLibrary(
-                existingRecents == null ? () -> RecentHandouts.open(handoutSettingsFile) : () -> existingRecents,
+                existingRecents == null ? () -> DungeonMasterMapToolApplication.openRecentHandouts(handoutSettingsFile) : () -> existingRecents,
                 store, cache.resolve("recent-handouts"));
         app.remoteHandoutHost.configureLibrary(app.remoteHandoutLibrary, () -> Tuning.HANDOUT_RECENT_MAX.get());
         host.configureHandouts(app.remoteHandoutHost);

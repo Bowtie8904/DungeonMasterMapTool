@@ -1,4 +1,4 @@
-package dmmt.online;
+package dmmt.online.text;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;

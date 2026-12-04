@@ -1,7 +1,7 @@
 package dmmt;
 
 import dmmt.app.editor.EditorTool;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import dmmt.ui.PartyDock;
 import javafx.scene.Node;
 import javafx.scene.Scene;

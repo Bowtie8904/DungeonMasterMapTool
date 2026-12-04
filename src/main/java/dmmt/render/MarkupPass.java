@@ -1,8 +1,8 @@
 package dmmt.render;
 
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
-import dmmt.ui.Icons;
+import dmmt.model.Tuning;
+import dmmt.fx.Icons;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignL;

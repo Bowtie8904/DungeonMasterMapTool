@@ -4,7 +4,14 @@ This is a short reference to durable project structure and cross-cutting contrac
 
 ## Project structure
 
-- `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link.
+- `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link. From the bottom up (`ArchitectureTest` checks the direction):
+  - `dmmt.log`; `dmmt.model`: the map data, `Tuning` (every configurable value with its settings key and default, which the data's defaults read), `MapTags` (the normal form of map tags), `TokenConditionIcons` (the bundled condition icons), `PolygonRaster`;
+  - `dmmt.fx`: JavaFX building blocks shared by `render`, `api` and `ui`: `Icons` (icons, icon buttons, tooltips, cursors), the control texts `ControlTooltips` and `ControlNames`, and `RemoteImages` (bounded image decoding);
+  - `dmmt.handout`: the handout board's data, `HandoutSnapshot` and the `RecentHandouts` store;
+  - `dmmt.service`, `dmmt.lighting`, `dmmt.render`: still in one frozen package cycle (`AppSettings` writes and applies the texture defaults of `render.OverlayTextures`; `IndoorLighting` reads `render.PerformanceMode`). `render.TokenResources` is the HUD values a token shows, which Online Play's `ActorTokenResources` implements;
+  - `dmmt.audio`, then `dmmt.online` (with `online.automation`, `online.text` and `online.protocol`), then `dmmt.remote` (DM Link), which takes the host's audio controls as `RemoteAudio.Controls`;
+  - `dmmt.api` (the local control API), which depends only on `fx`, `model` and `log`; the DM window is its `DmControlApi.Host` (`ControlVisibility`: the registered controls and their key images);
+  - `dmmt.ui`, `dmmt.app` and the root package `dmmt`.
 - `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host; see "Browser client" below.
 - `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
@@ -139,10 +146,11 @@ state that is thread-safe on its own. Do not give a service its own lock: action
 sheets, rolls dice, saves and posts chat in one transaction).
 
 The campaign classes (`Campaign`, `CampaignStore`, `CampaignNotes`, `CampaignHandouts`) and the pure rules classes
-(`CharacterSheetRules`, `DeathMoves`, `BoneValorRules`, the automation host in `dmmt.online.automation`) stay in
-`dmmt.online`. They use `dmmt.model` and `dmmt.service`, which are in a package cycle with `dmmt.online` (frozen in
-`ArchitectureTest`), so a separate `dmmt.campaign` or `dmmt.daggerheart` package would join that cycle. Move them once
-that cycle is broken.
+(`CharacterSheetRules`, `DeathMoves`, `BoneValorRules`) live in `dmmt.online`, the automation host in
+`dmmt.online.automation`, and the game text catalog (`TextCatalog`, `TextTemplates`) in `dmmt.online.text`, which the
+server and the automation host both use; neither subpackage depends on `dmmt.online` itself. `dmmt.online` is not part
+of a package cycle, so the campaign and rules classes can move into packages of their own (`dmmt.campaign`,
+`dmmt.daggerheart`) without creating one.
 
 ## Browser client
 

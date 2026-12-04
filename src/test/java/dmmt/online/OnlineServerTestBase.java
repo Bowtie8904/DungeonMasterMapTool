@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.OnlineServerHarness;
 import dmmt.testkit.WsInbox;
 import dmmt.online.automation.TestTexts;

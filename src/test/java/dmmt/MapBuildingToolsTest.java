@@ -67,7 +67,7 @@ class MapBuildingToolsTest {
     void characterLightsShareTokenMenusAndPersistThroughHistoryAndHiddenMenuApiEdits() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
-            dmmt.service.Tuning.apply(key -> "online.campaignsDirectory".equals(key)
+            dmmt.model.Tuning.apply(key -> "online.campaignsDirectory".equals(key)
                     ? directory.resolve("campaigns").toString() : null);
             try {
                 f.app.onlinePlay.createOnlinePlay();
@@ -156,7 +156,7 @@ class MapBuildingToolsTest {
                 assertTrue(equipmentOnly.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).anyMatch(m -> "Light".equals(m.getText())));
                 assertTrue((boolean) f.app.tokenEditing.movesFogLight(java.util.List.of("token:second")));
-                dmmt.service.Tuning.apply(key -> "online.characterLightControls".equals(key) ? "false" : null);
+                dmmt.model.Tuning.apply(key -> "online.characterLightControls".equals(key) ? "false" : null);
                 var hidden = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
@@ -200,7 +200,7 @@ class MapBuildingToolsTest {
                 controller.campaignEdited(campaign);
                 assertNull(controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
             } finally {
-                dmmt.service.Tuning.reset();
+                dmmt.model.Tuning.reset();
             }
         });
     }
@@ -232,7 +232,7 @@ class MapBuildingToolsTest {
                     assertEquals(performance ? 20 : 60, f.app.frameLoop.renderFps(System.nanoTime(), false, false));
                     long lastInput = f.app.lastInputNanos;
                     f.move(35, 20);
-                    long afterTimeout = lastInput + dmmt.service.Tuning.RECENT_INPUT_MS.get() * 1_000_000L + 1;
+                    long afterTimeout = lastInput + dmmt.model.Tuning.RECENT_INPUT_MS.get() * 1_000_000L + 1;
                     assertEquals(performance ? 10 : 30, f.app.frameLoop.renderFps(afterTimeout, false, false),
                             "Ordinary hovering does not prolong the interaction interval");
                     f.app.lastInputNanos = 0L;
@@ -339,11 +339,11 @@ class MapBuildingToolsTest {
             f.app.mapView.renderPointerOverlay();
             assertEquals(++count, f.app.mapView.overlayRedraws);
             try {
-                dmmt.service.Tuning.apply(key -> key.equals("ui.doorClosedColor") ? "#112233" : null);
+                dmmt.model.Tuning.apply(key -> key.equals("ui.doorClosedColor") ? "#112233" : null);
                 f.app.mapView.renderPointerOverlay();
                 assertEquals(++count, f.app.mapView.overlayRedraws);
             } finally {
-                dmmt.service.Tuning.reset();
+                dmmt.model.Tuning.reset();
             }
             f.app.playerWindow.addLaserPoint(200.0, 200.0);
             f.app.mapView.renderPointerOverlay();
@@ -1266,7 +1266,7 @@ class MapBuildingToolsTest {
     void builtInWindowAndDoorLinesAndBadgesRenderIdenticalStateColors() throws Exception {
         onFx(() -> {
             Fixture f = fixture();
-            dmmt.service.Tuning.reset();
+            dmmt.model.Tuning.reset();
             CanvasMapRenderer renderer = (CanvasMapRenderer) f.app.renderer;
             Canvas canvas = new Canvas(400, 300);
             var camera = f.project.getViews().getDmCamera();

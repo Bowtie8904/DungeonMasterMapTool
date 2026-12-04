@@ -1,4 +1,4 @@
-package dmmt.remote;
+package dmmt.fx;
 
 import dmmt.testkit.Fx;
 import org.junit.jupiter.api.Test;

@@ -33,7 +33,7 @@ class RemoteAudioControlsTest {
     @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @AfterEach void cleanup() throws Exception {
-        dmmt.service.Tuning.reset();
+        dmmt.model.Tuning.reset();
         if (Files.exists(directory)) try (var files = Files.walk(directory)) {
             for (Path path : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
         }

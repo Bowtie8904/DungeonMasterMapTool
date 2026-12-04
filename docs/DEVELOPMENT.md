@@ -150,11 +150,14 @@ imports it as `TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDat
 
 **Dependency rules are tested.**
 
-- Java: `src/test/java/dmmt/ArchitectureTest.java` (ArchUnit). Package cycles, imports of `dmmt.ui` from lower layers and
-  `dmmt.model` depending on other packages are frozen at the violations recorded in `src/test/resources/archunit_store`;
-  only new violations fail. When a change removes a violation, ArchUnit updates the store: commit it with the change.
-  `model`, `service`, `lighting`, `log` and `online.automation` must not use JavaFX at all.
-  A stored cycle entry lists sample dependencies with class, member and line number, so a pure move or rename of a line that
+- Java: `src/test/java/dmmt/ArchitectureTest.java` (ArchUnit). The package layering is checked strictly: only `dmmt.ui`
+  and the root package use `dmmt.ui`; `model`, `log`, `fx` and `handout` sit at the bottom; the core packages and `audio`
+  do not use `online` or `remote`, and `online` does not use `remote` (the test lists every rule). Only package cycles are
+  frozen, at the cycle among `service`, `render` and `lighting` recorded in `src/test/resources/archunit_store`; new
+  cycles fail. When a change removes a frozen violation, ArchUnit updates the store: commit it with the change.
+  `model`, `service`, `lighting`, `log`, `online.automation` and `online.text` must not use JavaFX at all.
+  ArchUnit reads class files, so it misses a compile-time constant read from another package (javac copies the value);
+  such an import still counts as a dependency. A stored cycle entry lists sample dependencies with class, member and line number, so a pure move or rename of a line that
   takes part in a frozen cycle (for example a `JsonMappers.MAPPER` field) can fail the cycle rule although no dependency
   changed. Either keep such lines where they are, or refreeze with `-Darchunit.freeze.refreeze=true` and check in the diff
   that only names and line numbers changed, never the set of cycles or packages.

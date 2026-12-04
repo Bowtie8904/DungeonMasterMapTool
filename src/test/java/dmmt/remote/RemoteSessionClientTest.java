@@ -25,7 +25,7 @@ class RemoteSessionClientTest {
 
     @AfterEach
     void resetGlobals() {
-        dmmt.service.Tuning.reset();
+        dmmt.model.Tuning.reset();
         dmmt.render.OverlayTextures.applySettings(key -> null);
     }
 

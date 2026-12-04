@@ -1,5 +1,7 @@
 package dmmt;
 
+import dmmt.model.TokenConditionIcons;
+import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.app.editor.EditorState;
 import dmmt.model.FogMask;
@@ -8,7 +10,6 @@ import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import dmmt.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
@@ -535,7 +536,7 @@ final class TokenEditing {
             item.setSelected(condition != null);
             item.setOnAction(event -> setOnlineTokenCondition(token, type, conditionName,
                     condition == null ? type : condition.getId(),
-                    OnlineTokenConditions.iconId(type, null), item.isSelected()));
+                    TokenConditionIcons.iconId(type, null), item.isSelected()));
             menu.getItems().add(item);
         }
         for (DmProject.TokenCondition condition : active) {
@@ -543,7 +544,7 @@ final class TokenEditing {
             CheckMenuItem item = new CheckMenuItem(condition.getName());
             item.setSelected(true);
             item.setOnAction(event -> setOnlineTokenCondition(token, "custom", condition.getName(),
-                    condition.getId(), OnlineTokenConditions.iconId("custom", condition.getIconId()),
+                    condition.getId(), TokenConditionIcons.iconId("custom", condition.getIconId()),
                     item.isSelected()));
             menu.getItems().add(item);
         }

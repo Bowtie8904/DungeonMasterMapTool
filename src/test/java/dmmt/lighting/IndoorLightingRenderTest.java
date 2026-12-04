@@ -1,11 +1,11 @@
 package dmmt.lighting;
 
+import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.PerformanceMode;
 import dmmt.render.WeatherEffects;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.image.WritableImage;

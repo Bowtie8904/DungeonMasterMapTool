@@ -1,8 +1,8 @@
 package dmmt.remote;
 
+import dmmt.handout.HandoutSnapshot;
+import dmmt.handout.RecentHandouts;
 import dmmt.log.Log;
-import dmmt.ui.HandoutWindow;
-import dmmt.ui.RecentHandouts;
 import javafx.scene.image.Image;
 
 import java.io.IOException;
@@ -76,7 +76,7 @@ public final class RemoteHandoutLibrary
                 {
                     thumbnail = new Image(input, RemoteHandouts.THUMBNAIL_WIDTH, RemoteHandouts.THUMBNAIL_HEIGHT, true, true);
                 }
-                var descriptor = artwork.publish(new HandoutWindow.Snapshot(
+                var descriptor = artwork.publish(new HandoutSnapshot(
                         List.of(thumbnail), 0, false, false, null)).board().images().getFirst();
                 entry = new RemoteHandouts.Recent(id, original, descriptor);
                 published.put(id, entry);
@@ -89,7 +89,7 @@ public final class RemoteHandoutLibrary
     }
 
     public void persist(RemoteHandouts.Request request, RemoteHandouts.Library expected,
-                        HandoutWindow.Snapshot before, HandoutWindow.Snapshot after, int max) throws IOException
+                        HandoutSnapshot before, HandoutSnapshot after, int max) throws IOException
     {
         if (recents == null || recents.version() != expected.version() || max != expected.max())
         {

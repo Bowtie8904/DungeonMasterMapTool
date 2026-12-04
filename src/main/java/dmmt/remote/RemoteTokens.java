@@ -3,6 +3,7 @@ package dmmt.remote;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.fx.RemoteImages;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject.TokenShape;
 import dmmt.render.TokenArt;
@@ -11,7 +12,6 @@ import dmmt.service.TokenLibraryService;
 import javafx.scene.image.Image;
 
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -348,7 +348,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
     {
         if (reference == null)
             return null;
-        Path file = localArtwork(reference);
+        Path file = TokenArt.localArtwork(reference);
         RemoteImages.validatePng(file);
         requireActive();
         return store.publishRequiredAsset(file);
@@ -362,7 +362,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
         String source = materialize(token.source);
         String crop = materialize(token.crop);
         return new Incoming(token.materialize(source, crop),
-                crop == null ? null : RemoteImages.read(localArtwork(crop), true, 256));
+                crop == null ? null : RemoteImages.read(TokenArt.localArtwork(crop), true, 256));
     }
 
     private String materialize(RemoteAssetStore.AssetDescriptor asset) throws IOException
@@ -432,7 +432,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
     private static CompletableFuture<RemoteAssetStore.AssetDescriptor> upload(
             String reference, RemoteOperations.Connection connection) throws IOException
     {
-        return reference == null ? CompletableFuture.completedFuture(null) : connection.upload(localArtwork(reference));
+        return reference == null ? CompletableFuture.completedFuture(null) : connection.upload(TokenArt.localArtwork(reference));
     }
 
     public record Prepared(State state, TokenLibraryService.Library library, Map<String, Image> crops)
@@ -469,7 +469,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                             String source = downloaded(entry.token.source, downloads, validated);
                             String crop = downloaded(entry.token.crop, downloads, validated);
                             if (crop != null && crops.size() < 128 && !crops.containsKey(crop))
-                                crops.put(crop, RemoteImages.read(localArtwork(crop), true, 256));
+                                crops.put(crop, RemoteImages.read(TokenArt.localArtwork(crop), true, 256));
                             var local = new TokenLibraryService.Entry();
                             local.setFolder(entry.folder);
                             local.setToken(entry.token.materialize(source, crop));
@@ -505,20 +505,6 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
         return new Definition(token.getId(), token.getName(), token.getColor(), token.getSizeTiles(),
                 token.getShape(), token.isBorder(), token.getZoom(), token.getCenterX(), token.getCenterY(), source, crop,
                 token.getAdversary());
-    }
-
-    public static Path localArtwork(String reference) throws IOException
-    {
-        try
-        {
-            if (!reference.startsWith("file:"))
-                throw new IOException("Token artwork must be a local immutable PNG.");
-            return Path.of(URI.create(reference));
-        }
-        catch (IllegalArgumentException invalid)
-        {
-            throw new IOException("Unsupported token artwork reference.", invalid);
-        }
     }
 
     private static void text(String value, String label, int limit, boolean empty)

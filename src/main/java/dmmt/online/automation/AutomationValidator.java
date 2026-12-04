@@ -4,10 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.BooleanNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import dmmt.online.TextTemplates;
 import dmmt.online.automation.Scope.Context;
 import dmmt.online.automation.Scope.Declarations;
 import dmmt.online.automation.Scope.StepPlace;
+import dmmt.online.text.TextTemplates;
 import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;

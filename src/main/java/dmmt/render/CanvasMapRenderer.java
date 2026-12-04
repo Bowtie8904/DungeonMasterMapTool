@@ -3,8 +3,7 @@ package dmmt.render;
 import dmmt.lighting.LightingEngine;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
-import dmmt.online.ActorTokenResources;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -169,7 +168,7 @@ public class CanvasMapRenderer {
     }
 
     /** The HUD resources of the campaign's player actors, shown on their tokens when the project is that campaign's. */
-    public void setActorResources(String campaignId, Map<String, ActorTokenResources> values) {
+    public void setActorResources(String campaignId, Map<String, ? extends TokenResources> values) {
         tokenDecorations.setActorResources(campaignId, values);
     }
 

@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;

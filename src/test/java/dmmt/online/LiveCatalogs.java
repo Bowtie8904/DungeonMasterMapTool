@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;

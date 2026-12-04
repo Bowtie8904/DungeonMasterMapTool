@@ -1,7 +1,9 @@
 package dmmt.service;
 
 import dmmt.model.DmProject;
+import dmmt.model.MapTags;
 import dmmt.model.MultiLevelManifest;
+import dmmt.model.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -94,10 +96,10 @@ class MapTagServiceTest {
     @Test
     void normalizeTrimsDropsBlanksAndDeduplicatesIgnoringCase() {
         assertEquals(List.of("TAVERN", "CITY"),
-                MapTagService.normalize(Arrays.asList(" Tavern ", "", null, "   ", "tavern", "city", "CITY ")));
-        assertTrue(MapTagService.normalize(null).isEmpty());
+                MapTags.normalize(Arrays.asList(" Tavern ", "", null, "   ", "tavern", "city", "CITY ")));
+        assertTrue(MapTags.normalize(null).isEmpty());
         assertEquals(List.of("INN", "\u0130STANBUL"),
-                MapTagService.normalize(List.of("Inn", "INN", "\u0130stanbul", "istanbul")));
+                MapTags.normalize(List.of("Inn", "INN", "\u0130stanbul", "istanbul")));
     }
 
     @Test
@@ -211,7 +213,7 @@ class MapTagServiceTest {
         List<String> known = tags.knownTags();
         assertEquals(4, known.size(), known.toString());
         for (String tag : List.of("castle", "forest", "tavern", "town")) {
-            assertTrue(MapTagService.containsTag(known, tag), tag);
+            assertTrue(MapTags.containsTag(known, tag), tag);
         }
         assertEquals("CASTLE", known.get(0));
     }

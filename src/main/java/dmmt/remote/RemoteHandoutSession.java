@@ -1,7 +1,7 @@
 package dmmt.remote;
 
+import dmmt.handout.HandoutSnapshot;
 import dmmt.log.Log;
-import dmmt.ui.HandoutWindow;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -29,15 +29,15 @@ public final class RemoteHandoutSession implements AutoCloseable
 
     private final Thread owner = Thread.currentThread();
     private final UUID sessionId = UUID.randomUUID();
-    private final Supplier<HandoutWindow.Snapshot> capture;
-    private final Consumer<HandoutWindow.Snapshot> apply;
+    private final Supplier<HandoutSnapshot> capture;
+    private final Consumer<HandoutSnapshot> apply;
     private final Consumer<String> errors;
     private final RemoteHandouts.Artwork artwork;
     private final Executor worker;
     private final Executor dispatcher;
     private final LinkedHashMap<Long, Stored> receipts = new LinkedHashMap<>();
     private RemoteHandouts.Board board = RemoteHandouts.Board.empty();
-    private HandoutWindow.Snapshot observed;
+    private HandoutSnapshot observed;
     private long revision;
     private long nextSequence = 1;
     private boolean publishing;
@@ -67,7 +67,7 @@ public final class RemoteHandoutSession implements AutoCloseable
     {
     }
 
-    public RemoteHandoutSession(Supplier<HandoutWindow.Snapshot> capture, Consumer<HandoutWindow.Snapshot> apply,
+    public RemoteHandoutSession(Supplier<HandoutSnapshot> capture, Consumer<HandoutSnapshot> apply,
                                 RemoteHandouts.Artwork artwork, Executor worker, Executor dispatcher,
                                 Consumer<String> errors)
     {
@@ -99,7 +99,7 @@ public final class RemoteHandoutSession implements AutoCloseable
             publish(snapshot, revision);
     }
 
-    private void publish(HandoutWindow.Snapshot snapshot, long generation)
+    private void publish(HandoutSnapshot snapshot, long generation)
     {
         publishing = true;
         int max = observedMax;

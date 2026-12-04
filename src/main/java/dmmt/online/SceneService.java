@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.HostValues;
 import dmmt.online.automation.SavedAutomationState;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 
 import java.io.IOException;
 import java.util.ArrayList;

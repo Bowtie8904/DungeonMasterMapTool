@@ -1,6 +1,7 @@
 package dmmt.lighting;
 
-import dmmt.service.Tuning;
+import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 
 /**
  * Global ambient lighting presets. Darkness is the overlay alpha used in the player view. Darkness and ambient
@@ -35,19 +36,8 @@ public enum TimeOfDayPreset {
      * positive values brighten (1 = no darkness), negative values darken.
      */
     public double darkness(double brightness) {
-        double b = clampBrightness(brightness);
+        double b = DmProject.LightingState.clampBrightness(brightness);
         return Math.max(0.0, Math.min(1.0, darkness() * (1.0 - b)));
-    }
-
-    /** Ambient brightness adjustment range; 0 means the preset's default darkness. */
-    public static final double MIN_BRIGHTNESS = -0.5;
-    public static final double MAX_BRIGHTNESS = 1.0;
-
-    public static double clampBrightness(double brightness) {
-        if (Double.isNaN(brightness)) {
-            return 0.0;
-        }
-        return Math.max(MIN_BRIGHTNESS, Math.min(MAX_BRIGHTNESS, brightness));
     }
 
     public double red() {

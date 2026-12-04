@@ -1,8 +1,9 @@
 package dmmt.remote;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dmmt.fx.RemoteImages;
+import dmmt.handout.HandoutSnapshot;
 import dmmt.log.Log;
-import dmmt.ui.HandoutWindow;
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
@@ -28,7 +29,6 @@ public final class RemoteHandouts
 {
     private static final Log LOG = Log.of(RemoteHandouts.class);
     public static final int MAX_IMAGES = 64;
-    public static final long MAX_IMAGE_PIXELS = 16_777_216;
     public static final long MAX_BOARD_PIXELS = 33_554_432;
     public static final int THUMBNAIL_WIDTH = 96;
     public static final int THUMBNAIL_HEIGHT = 144;
@@ -179,7 +179,7 @@ public final class RemoteHandouts
         }
     }
 
-    public record Prepared(Board board, HandoutWindow.Snapshot snapshot)
+    public record Prepared(Board board, HandoutSnapshot snapshot)
     {
     }
 
@@ -199,7 +199,7 @@ public final class RemoteHandouts
             this.cache = Objects.requireNonNull(cache);
         }
 
-        public synchronized Prepared publish(HandoutWindow.Snapshot snapshot) throws IOException
+        public synchronized Prepared publish(HandoutSnapshot snapshot) throws IOException
         {
             validatePixels(snapshot.images());
             Files.createDirectories(cache);
@@ -303,7 +303,7 @@ public final class RemoteHandouts
             decoded.clear();
             decoded.putAll(nextDecoded);
             LOG.debug("Loaded handout board with {} image(s)", images.size());
-            return new Prepared(board, new HandoutWindow.Snapshot(images, board.rotation(),
+            return new Prepared(board, new HandoutSnapshot(images, board.rotation(),
                                                                   board.mirrored(), board.shown(), board.showOnly()));
         }
 
@@ -340,7 +340,7 @@ public final class RemoteHandouts
             }
         }
 
-        public HandoutWindow.Snapshot appendFiles(HandoutWindow.Snapshot base, List<Path> files) throws IOException
+        public HandoutSnapshot appendFiles(HandoutSnapshot base, List<Path> files) throws IOException
         {
             if (files.isEmpty() || files.size() > MAX_IMAGES - base.images().size())
             {
@@ -384,7 +384,7 @@ public final class RemoteHandouts
                     }
                 }
             }
-            return new HandoutWindow.Snapshot(images, base.rotation(), base.mirrored(), base.shown(), base.showOnly());
+            return new HandoutSnapshot(images, base.rotation(), base.mirrored(), base.shown(), base.showOnly());
         }
 
     }
@@ -403,7 +403,7 @@ public final class RemoteHandouts
     private static long checkPixels(double width, double height) throws IOException
     {
         if (!Double.isFinite(width) || !Double.isFinite(height) || width < 1 || height < 1
-                || width > 16384 || height > 16384 || width * height > MAX_IMAGE_PIXELS)
+                || width > 16384 || height > 16384 || width * height > RemoteImages.MAX_IMAGE_PIXELS)
         {
             LOG.warn("Handout image rejected: {}x{} exceeds the pixel limit", width, height);
             throw new IOException("Handout exceeds the decoded image pixel limit.");

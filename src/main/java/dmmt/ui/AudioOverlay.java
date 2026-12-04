@@ -1,12 +1,13 @@
 package dmmt.ui;
 
-import dmmt.api.ControlTooltips;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioEngine;
 import dmmt.audio.AudioLibraryService;
 import dmmt.audio.AudioTrack;
+import dmmt.fx.ControlTooltips;
+import dmmt.fx.Icons;
+import dmmt.model.Tuning;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import javafx.animation.FadeTransition;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;

@@ -2,8 +2,8 @@ package dmmt.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dmmt.model.Tuning;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.nio.file.Path;

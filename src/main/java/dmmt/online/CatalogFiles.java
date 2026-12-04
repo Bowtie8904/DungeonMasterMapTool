@@ -15,6 +15,7 @@ import dmmt.online.automation.CatalogSources;
 import dmmt.online.automation.CatalogValidationException;
 import dmmt.online.automation.Diagnostic;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextTemplates;
 import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 

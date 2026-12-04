@@ -1,4 +1,4 @@
-package dmmt.online;
+package dmmt.online.text;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

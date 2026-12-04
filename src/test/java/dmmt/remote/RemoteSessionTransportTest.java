@@ -1,12 +1,12 @@
 package dmmt.remote;
 
 import java.time.Duration;
+import dmmt.model.Tuning;
 import dmmt.testkit.Await;
 import dmmt.testkit.Fx;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
-import dmmt.service.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -441,7 +441,7 @@ class RemoteSessionTransportTest {
             var image = new javafx.scene.image.WritableImage(20, 30);
             image.getPixelWriter().setArgb(2, 3, 0xffabcdef);
             var board = new RemoteHandouts.Artwork(localStore, directory.resolve("handout-publish")).publish(
-                    new dmmt.ui.HandoutWindow.Snapshot(java.util.List.of(image), 270, true, true, java.util.List.of(0))).board();
+                    new dmmt.handout.HandoutSnapshot(java.util.List.of(image), 270, true, true, java.util.List.of(0))).board();
             var listener = new RemoteTlsListener(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0),
                     identity.context(), BUILD, 2000, 2);
             try (var assets = new RemoteAssetServer(listener, host.session, host.owner, host.handoutStore)) {
@@ -463,7 +463,7 @@ class RemoteSessionTransportTest {
                 var stable = client.latestHandouts();
                 Thread.sleep(150);
                 assertSame(stable, client.latestHandouts(), "Unchanged heartbeats must not resend the recent library.");
-                assertEquals(List.of(recent.id()), new dmmt.ui.RecentHandouts(
+                assertEquals(List.of(recent.id()), new dmmt.handout.RecentHandouts(
                         directory.resolve("handouts.ini-recents")).ids());
                 var download = client.transferAsset(assets.port(), localStore, RemoteAssetTransfer.Direction.DOWNLOAD, recent.thumbnail());
                 download.result().get(30, TimeUnit.SECONDS);
@@ -490,7 +490,7 @@ class RemoteSessionTransportTest {
                 assertEquals(RemotePlayerSession.Status.ACCEPTED, removed.receipt().status());
                 assertTrue(client.latestHandouts().library().entries().isEmpty());
                 assertEquals(2, host.owner.call(() -> host.handoutBoard.images().size()));
-                assertTrue(new dmmt.ui.RecentHandouts(directory.resolve("handouts.ini-recents")).ids().isEmpty());
+                assertTrue(new dmmt.handout.RecentHandouts(directory.resolve("handouts.ini-recents")).ids().isEmpty());
                 var active = RemoteSessionClient.class.getDeclaredField("active");
                 active.setAccessible(true);
                 ((RemoteTlsChannel) active.get(client)).close();
@@ -901,7 +901,7 @@ class RemoteSessionTransportTest {
         final RemoteAssetStore handoutStore;
         final RemoteHandoutSession handouts;
         final java.util.concurrent.atomic.AtomicInteger handoutCommands = new java.util.concurrent.atomic.AtomicInteger();
-        dmmt.ui.HandoutWindow.Snapshot handoutBoard = new dmmt.ui.HandoutWindow.Snapshot(
+        dmmt.handout.HandoutSnapshot handoutBoard = new dmmt.handout.HandoutSnapshot(
                 java.util.List.of(), 0, false, false, null);
         final java.util.concurrent.atomic.AtomicReference<RemotePlayerSession.Pointer> lastPointer =
                 new java.util.concurrent.atomic.AtomicReference<>(RemotePlayerSession.Pointer.empty(null));
@@ -927,7 +927,7 @@ class RemoteSessionTransportTest {
                     artworkWorker, executor, message -> fail(message)));
             owner.call(() -> {
                 handouts.configureLibrary(new RemoteHandoutLibrary(
-                        () -> new dmmt.ui.RecentHandouts(settingsFile.resolveSibling(settingsFile.getFileName() + "-recents")),
+                        () -> new dmmt.handout.RecentHandouts(settingsFile.resolveSibling(settingsFile.getFileName() + "-recents")),
                         handoutStore, settingsFile.resolveSibling(settingsFile.getFileName() + "-recent-cache")), () -> 100);
                 return null;
             });

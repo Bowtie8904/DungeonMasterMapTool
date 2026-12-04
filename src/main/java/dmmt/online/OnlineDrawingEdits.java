@@ -2,8 +2,8 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.render.OverlayTextures;
-import dmmt.service.Tuning;
 
 import java.util.ArrayList;
 import java.util.Set;

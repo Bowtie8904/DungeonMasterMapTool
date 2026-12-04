@@ -1,5 +1,3 @@
 #
 #Fri Dec 04 14:42:34 CET 2026
-dmmt.model\ depends\ on\ no\ other\ application\ package=3346ed3c-3865-4167-aa60-3e72ad20af1c
-only\ dmmt.ui\ and\ the\ application\ class\ depend\ on\ dmmt.ui=a1f0046f-2afd-4347-99cb-5f6585facae0
 top-level\ packages\ under\ dmmt\ are\ free\ of\ cycles=2f6ccca6-5417-4e4a-8bd4-acf6599bf8e5

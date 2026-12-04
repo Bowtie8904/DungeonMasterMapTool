@@ -1,4 +1,4 @@
-package dmmt.api;
+package dmmt.fx;
 
 import dmmt.service.AppSettings;
 import org.junit.jupiter.api.Test;
