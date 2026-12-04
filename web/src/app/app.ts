@@ -7,7 +7,6 @@ import { setDisabledCopycatSources } from '../daggerheart/copycat';
 import type { CharacterSheet } from '../daggerheart/data';
 import { setGmFear } from '../daggerheart/engine';
 import { installHostTexts, retryTexts, TextsLoadError } from '../daggerheart/text-catalog';
-import { applyLinkedActors } from '../daggerheart/v2-host';
 import { ToolWindow } from '../daggerheart/window';
 import { HandoutsPanel } from '../handouts';
 import { backoffDelay, Connection } from '../net';
@@ -22,6 +21,11 @@ import { ActorsPanel } from './actors-panel';
 import { DrawingHistory } from './drawing-history';
 import { EffectsOverlay } from './effects-overlay';
 import { FogSync } from './fog-sync';
+import { chatHandlers } from './handlers/chat';
+import { mapHandlers } from './handlers/map';
+import { sessionHandlers } from './handlers/session';
+import { sheetHandlers } from './handlers/sheet';
+import { routeMessage, type MessageHandlers } from './message-router';
 import { PlayerChat } from './player-chat';
 import { PlayerShortcuts } from './player-shortcuts';
 import { applyEffectSettings, SettingsPanel } from './settings-panel';
@@ -93,6 +97,10 @@ export class App {
     if (openPopout('/?popout=compendium', 1180, 900)) this.compendiumWindow.setOpen(false);
     else this.toast('The Compendium pop-out was blocked. Allow pop-ups for this site and try again.');
   });
+  /** Every server message type, routed to the feature module that handles it. */
+  private readonly handlers: MessageHandlers = {
+    ...sessionHandlers(this), ...mapHandlers(this), ...chatHandlers(this), ...sheetHandlers(this),
+  };
   private toastEl = el('div', { class: 'toast hidden' });
   private overlay = el('div', { class: 'overlay hidden' });
   private cmdCounter = 0;
@@ -232,145 +240,16 @@ export class App {
   }
 
   private handle(msg: ServerMessage): void {
-    switch (msg.type) {
-      case 'hello':
-        this.chat.resetActionReports();
-        void this.compendium.revalidate().catch((error: Error) => this.toast(error.message));
-        this.sheets.refreshInventoryRarities();
-        this.playerId = msg.playerId;
-        this.tools.setAccountColor(msg.campaignId ?? '', msg.playerId, msg.accountColor);
-        this.notes.setSession(msg.campaignId ?? '', msg.playerId);
-        if (this.sidebar.section === 'notes') void this.notes.open();
-        this.handouts.closeAll();
-        this.sidebar.showFiles();
-        this.sheets.refreshAll();
-        this.view.playerId = msg.playerId;
-        this.view.campaignId = msg.campaignId ?? '';
-        this.tools.enable();
-        this.setPaused(msg.paused);
-        break;
-      case 'linkedActors':
-        applyLinkedActors(this.sheets.linkedActors, msg);
-        break;
-      case 'roster':
-        this.connectedPlayers = new Set(msg.players.filter(p => p.connections > 0).map(p => p.playerId));
-        this.chat.updateRecipients(msg.players);
-        this.overlays.renderRoster(msg);
-        break;
-      case 'measurements':
-        if (msg.mapKey === `${this.store.state?.mapId}/${this.store.state?.levelId}`) {
-          this.view.setMeasurements(msg.items);
-        }
-        break;
-      case 'snapshot':
-        this.store.applySnapshot(msg.seq, msg.state);
-        this.moves.clear();
-        this.moves.syncInFlight();
-        this.afterState(true);
-        if (this.store.state?.chatTail) this.chat.replace(this.store.state.chatTail);
-        break;
-      case 'delta': {
-        const r = this.store.applyDelta(msg.seq, msg.ops);
-        if (r === 'gap') this.conn.send({ type: 'resync', lastSeq: this.store.lastSeq });
-        else if (r === 'ok') {
-          this.collectBatchedChanges();
-          this.moves.syncInFlight();
-          this.afterState(false);
-        }
-        break;
-      }
-      case 'tokenMoved': {
-        const s = this.store.state;
-        const token = s && msg.mapKey === `${s.mapId}/${s.levelId}` ? s.tokens.find((t) => t.id === msg.id) : undefined;
-        if (token && !this.store.hasLocalMove(token.id)) this.view.tokenMoved(token, msg.x, msg.y);
-        break;
-      }
-      case 'ack':
-        this.drawings.acknowledge(msg.cmdId);
-        if (this.moves.acknowledge(msg.cmdId, msg.seq)) this.view.setState(this.store.state);
-        break;
-      case 'reject':
-        this.drawings.reject(msg.cmdId);
-        this.moves.reject(msg.cmdId, msg.token);
-        if (msg.cmdId.startsWith('portal-') && (msg.reason === 'locked' || msg.reason === 'paused'
-          || msg.reason === 'Map changed or game paused')) break;
-        this.toast(msg.reason === 'paused' ? 'The game is paused.' : `Edit rejected: ${msg.reason}`);
-        break;
-      case 'pause':
-        this.setPaused(msg.paused);
-        break;
-      case 'audio':
-        this.settingsPanel.setAudioAvailable(msg.enabled);
-        void this.audio.apply(msg);
-        break;
-      case 'chat':
-        this.chat.add({ kind: 'chat', m: msg });
-        break;
-      case 'chatUpdate': {
-        const entry = this.chat.log.find(e => e.kind === 'chat' && e.m.id === msg.message.id && e.m.ts === msg.message.ts);
-        if (entry) entry.m = msg.message;
-        if (this.store.state?.chatTail) {
-          const tail = this.store.state.chatTail.findIndex(m => m.id === msg.message.id && m.ts === msg.message.ts);
-          if (tail >= 0) this.store.state.chatTail[tail] = { type: 'chat', ...msg.message };
-        }
-        this.chat.render(entry);
-        break;
-      }
-      case 'chatDeleted':
-        this.chat.log = this.chat.log.filter(entry => entry.m.id !== msg.id || entry.m.ts !== msg.ts);
-        if (this.store.state?.chatTail) {
-          this.store.state.chatTail = this.store.state.chatTail.filter(entry => entry.id !== msg.id || entry.ts !== msg.ts);
-        }
-        this.chat.render();
-        break;
-      case 'cardStock':
-        this.chat.refreshCardStock(msg.actorId);
-        break;
-      case 'catalogChanged':
-        void this.compendium.reload().catch((error: Error) => this.toast(error.message));
-        this.sheets.refreshInventoryRarities();
-        for (const handle of this.sheets.handles.values())
-          void handle.save.flush().then(() => handle.save.refresh()).catch((error: Error) => this.toast(error.message));
-        break;
-      case 'sheetChanged': {
-        const handle = this.sheets.handles.get(msg.actorId);
-        if (handle) void handle.save.refresh(msg.version).catch((error: Error) => this.toast(error.message));
-        break;
-      }
-      case 'rollUpdate': {
-        this.store.applyRollUpdate(msg);
-        const entry = this.chat.log.find(e => e.kind === 'roll' && e.m.id === msg.id && e.m.ts === msg.ts);
-        if (entry?.kind === 'roll') {
-          const { type: _type, ...update } = msg;
-          entry.m = { ...entry.m, ...update };
-          this.chat.render(entry);
-        }
-        this.sheets.deliverRollUpdate(msg);
-        break;
-      }
-      case 'roll':
-        this.chat.add({ kind: 'roll', m: msg });
-        this.sheets.deliverRoll(msg);
-        break;
-      case 'handouts':
-        this.handouts.update(msg.folders, msg.files);
-        break;
-      case 'handoutShow':
-        this.handouts.open(msg.id, msg.name);
-        break;
-      case 'kicked':
-        this.dispose();
-        this.showOverlay(`You were removed from the session${msg.reason ? ': ' + msg.reason : '.'}`);
-        break;
-      case 'error':
-        this.toast(msg.message);
-        break;
-      default:
-        break;
-    }
+    routeMessage(this.handlers, msg);
   }
 
-  private setPaused(p: boolean): void {
+  /** Stops the page and shows why, for a player the host removed. */
+  endSession(text: string): void {
+    this.dispose();
+    this.showOverlay(text);
+  }
+
+  setPaused(p: boolean): void {
     this.view.paused = p;
     if (this.store.state) this.store.state.paused = p;
     this.overlays.showPaused(p);
@@ -394,14 +273,14 @@ export class App {
   }
 
   /** Inside a batch, keeps the changed paths of every delta for the one update at its end. */
-  private collectBatchedChanges(): void {
+  collectBatchedChanges(): void {
     if (!this.batchingState) return;
     for (const change of this.store.changed) this.batchedChanges.add(change);
     this.store.changed = this.batchedChanges;
   }
 
   /** Updates the page after the state changed; `full` after a snapshot, else only for the changed paths. */
-  private afterState(full: boolean): void {
+  afterState(full: boolean): void {
     if (this.batchingState) {
       this.deferredAfterState = this.deferredAfterState === true || full;
       return;

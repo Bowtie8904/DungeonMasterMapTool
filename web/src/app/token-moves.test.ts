@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { App } from './app';
+import { mapHandlers } from './handlers/map';
+import { routeMessage, type MessageHandlers } from './message-router';
 import { Store } from '../store';
 import { DrawingHistory } from './drawing-history';
 import { TokenMoves } from './token-moves';
@@ -19,8 +20,9 @@ function fixture() {
     nextCommandNumber: () => ++commands,
   };
   const moves = new TokenMoves(host);
-  const context = { ...host, moves, drawings: new DrawingHistory(host) };
-  const handle = (message: ServerMessage) => Reflect.get(App.prototype, 'handle').call(context, message);
+  const context = { ...host, moves, drawings: new DrawingHistory(host), chat: { replace: vi.fn() }, setPaused: vi.fn() };
+  const handlers = mapHandlers(context as never) as MessageHandlers;
+  const handle = (message: ServerMessage) => routeMessage(handlers, message);
   const move = (x: number) => {
     const current = store.state!.tokens[0];
     moves.commit({ tokenId: token.id, x, y: 0, prevX: current.x, prevY: current.y });

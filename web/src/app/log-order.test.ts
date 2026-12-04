@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { App } from './app';
+import { chatHandlers } from './handlers/chat';
+import { routeMessage, type MessageHandlers } from './message-router';
 import { renderLogEntry } from '../chat';
 import { PlayerChat } from './player-chat';
 
@@ -31,10 +32,11 @@ class Container {
 beforeEach(() => vi.clearAllMocks());
 
 /** The App's message handling with a player chat over the given log state. */
-function chatContext(panel: object) {
+function chatHandlersOver(panel: object) {
   const chat = Object.assign(Object.create(PlayerChat.prototype) as PlayerChat,
     { panel, host: { playerId: 'player', conn: {}, chatVisible: () => true, toast: vi.fn() } });
-  return { store: { applyRollUpdate: vi.fn() }, chat, sheets: { deliverRollUpdate: vi.fn() } };
+  return chatHandlers({ store: { applyRollUpdate: vi.fn(), state: null }, chat,
+    sheets: { deliverRoll: vi.fn(), deliverRollUpdate: vi.fn() } } as never) as MessageHandlers;
 }
 
 it.each(['rollUpdate', 'chatUpdate'] as const)('keeps %s in its original DOM position without duplicate log entries', type => {
@@ -52,9 +54,9 @@ it.each(['rollUpdate', 'chatUpdate'] as const)('keeps %s in its original DOM pos
     logEl: { scrollTop: 17, getBoundingClientRect: () => ({ top: 0 }) },
     followChat: false, chatScrollTop: 17, captureChatScroll: vi.fn(), restoreChatScroll: vi.fn(),
   };
-  Reflect.get(App.prototype, 'handle').call(chatContext(panel), type === 'rollUpdate'
+  routeMessage(chatHandlersOver(panel), (type === 'rollUpdate'
     ? { type, id: 2, ts: 2, total: 99 }
-    : { type, message: { id: 2, ts: 2, text: 'Updated' } });
+    : { type, message: { id: 2, ts: 2, text: 'Updated' } }) as never);
   expect(log).toHaveLength(3);
   expect(log[1]).toBe(middle);
   expect(log.map(entry => entry.m.id)).toEqual([1, 2, 3]);
@@ -77,14 +79,14 @@ it.each(['rollUpdate', 'chatUpdate'] as const)('preserves breakdown state across
     return card;
   };
   vi.mocked(renderLogEntry).mockImplementation(() => replacement() as unknown as HTMLElement);
-  const context = chatContext({
+  const handlers = chatHandlersOver({
     log: [entry], logCards: cache, logContent: content,
     logEl: { scrollTop: 0, getBoundingClientRect: () => ({ top: 0 }) },
     followChat: false, chatScrollTop: 0, captureChatScroll: vi.fn(), restoreChatScroll: vi.fn(),
   });
-  const update = () => Reflect.get(App.prototype, 'handle').call(context, type === 'rollUpdate'
+  const update = () => routeMessage(handlers, (type === 'rollUpdate'
     ? { type, id: 2, ts: 2, total: 99 }
-    : { type, message: { id: 2, ts: 2, text: 'Updated' } });
+    : { type, message: { id: 2, ts: 2, text: 'Updated' } }) as never);
   update();
   expect(content.children[0].details['details.roll-breakdown'].open).toBe(true);
   content.children[0].details['details.roll-breakdown'].open = false;
