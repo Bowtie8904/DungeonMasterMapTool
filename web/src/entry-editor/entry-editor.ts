@@ -17,6 +17,7 @@ import { ask, button, el, focusKey, isArrow, row, select } from './ui';
 import { isKey } from '../chat';
 import { STEPS } from './descriptors';
 import { summarizeSteps, summaryNames } from './summary';
+import { TestBench } from './test-tab';
 
 type Tab = 'basics' | 'automation' | 'test' | 'json';
 
@@ -67,9 +68,12 @@ export class EntryEditor {
   private readonly status = el('p', { class: 'ee-status', role: 'status' });
   private header?: { badge: HTMLElement; save: HTMLButtonElement; discard: HTMLButtonElement; saveAs: HTMLButtonElement; blocked: HTMLElement };
   private checksBox?: HTMLElement;
+  /** The "Test it" tab: its sample, settings and tries survive redraws (task CE5). */
+  private readonly bench: TestBench;
 
   constructor(http: EditorHttp) {
     this.http = http;
+    this.bench = new TestBench(http);
     this.element = el('div', { class: 'ee-editor' }, this.list, el('div', { class: 'ee-main-column' }, this.status, this.main));
     this.element.setAttribute('aria-label', EDITOR_WORDS.title);
   }
@@ -88,6 +92,8 @@ export class EntryEditor {
 
   get current(): EntryModel | undefined { return this.model; }
   get currentChecks(): readonly Check[] { return [...this.hostProblems, ...this.checks]; }
+  /** Settles once the "Test it" tab shows the current entry. */
+  get testReady(): Promise<void> { return this.bench.ready; }
 
   /** Whether leaving the current entry is fine (no changes, or the GM agreed to drop them). */
   async mayLeave(): Promise<boolean> {
@@ -158,6 +164,7 @@ export class EntryEditor {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.model = undefined;
+    this.bench.forget();
     this.checks = [];
     this.hostProblems = [];
     this.jsonDraft = undefined;
@@ -182,6 +189,7 @@ export class EntryEditor {
   /** Edits an entry that is already loaded (tests, and after a reload). */
   useModel(model: EntryModel): void {
     this.unsubscribe?.();
+    if (this.model?.id !== model.id || this.model.category !== model.category) this.bench.forget();
     this.model = model;
     this.category = model.category;
     this.expanded.clear();
@@ -277,7 +285,8 @@ export class EntryEditor {
         setSource: pointer => { this.source = pointer; this.drawMain(); }, live: this.live, refresh: () => this.drawMain(),
         example: type => this.example(type),
       })); break;
-      case 'test': content.append(el('p', { class: 'ee-muted ee-placeholder' }, EDITOR_WORDS.testPlaceholder)); break;
+      case 'test': content.append(this.bench.element({ model, expert: this.expert, checks: () => this.currentChecks,
+        goTo: check => this.goTo(check), live: this.live })); break;
       case 'json': content.append(this.jsonTab(model)); break;
     }
     this.checksBox = el('aside', { class: 'ee-checks' });

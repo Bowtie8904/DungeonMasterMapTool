@@ -575,4 +575,24 @@ button.share-icon:disabled { opacity: .25; }
 .ee-picker-card.disabled { opacity: .55; }
 .ee-picker-card span { font-size: 12px; color: var(--muted); }
 .ee-count { color: var(--muted); font-size: 11px; }
+/* Task CE5: the Test it tab. */
+.ee-test-intro { margin: 0 0 8px; }
+.ee-test-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.ee-test-panel { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel); min-width: 0; }
+.ee-test-panel h3 { margin: 0 0 6px; font-size: 15px; }
+.ee-test-panel h4 { margin: 12px 0 4px; font-size: 11px; letter-spacing: .08em; color: var(--accent); }
+.ee-test-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+.ee-test-summary { margin: 6px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.ee-test-row { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.ee-test-passive, .ee-test-notes { margin: 0; padding-left: 18px; font-size: 13px; }
+.ee-test-options { display: flex; flex-direction: column; gap: 4px; }
+.ee-test-roll > button.primary { margin-top: 8px; }
+.ee-test-after { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ee-test-after h4 { width: 100%; }
+.ee-test-chat { display: flex; flex-direction: column; gap: 6px; }
+.ee-test-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.45; }
+.ee-trace.ok::marker { color: #81c784; }
+.ee-trace.stop { color: #ff8a8a; }
+.ee-trace.ask { color: #9fc0f7; }
+.ee-trace.info { color: var(--muted); }
 @media (max-width: 900px) { .ee-editor, .ee-body, .ee-basics, .ee-picker-body { grid-template-columns: 1fr; } }

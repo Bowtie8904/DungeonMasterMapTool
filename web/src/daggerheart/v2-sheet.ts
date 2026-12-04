@@ -235,7 +235,7 @@ export function v2RollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 }
 
 /** A run's chat report for this character, with the "ACTION USED" length limit applied as the chat shows it. */
-function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
+export function chatReport(c: CharacterSheet, report: { title: string; lines: string[] }, rollSource?: RollSource,
   run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'>; maxClaims?: number }): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   const lines = parsed?.lines ?? report.lines;
@@ -255,7 +255,7 @@ function chatReport(c: CharacterSheet, report: { title: string; lines: string[] 
  * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), or (task I5) its rule reports only its
  * own lines (`presentation.explicitReport`) and this run had none, so its chat roll is its record.
  */
-function silentRun(rule: Rule, report: { lines: string[] }): boolean {
+export function silentRun(rule: Rule, report: { lines: string[] }): boolean {
   return rule.presentation?.noReport === true || rule.presentation?.explicitReport === true && report.lines.length === 0;
 }
 
