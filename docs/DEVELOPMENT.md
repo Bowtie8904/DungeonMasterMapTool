@@ -174,6 +174,22 @@ fixture `src/test/resources/daggerheart/texts-keys.json`, with its kind and plac
 5. Cover the tool's gestures with a test that drives the canvas handlers, like `MapBuildingToolsTest`.
 
 
+### Add a sheet page
+
+1. Add the page's id to `Page` in `web/src/daggerheart/sheet/context.ts`, and the id with its title key to `PAGES` in
+   `sheet/page-tabs.ts` (the tab bar shows `sharedText(key)`). Add the title to `texts.json` and the three key lists
+   (see "Game text and UI chrome").
+2. Write `sheet/pages/<page>.ts` with `export function <page>Page(ctx: SheetCtx): HTMLElement`. Read the character
+   from `ctx.c` and the host's options from `ctx.opts`; change the character in place and call `ctx.render()` (or
+   `ctx.render(false)` for a change that needs no save); check `ctx.canEdit()` before an edit-mode change. Keep view
+   state that must survive a rebuild (a search query, an expanded row) in `SheetViewState`.
+3. Build with the shared parts: `card`, `vital` and `pips` from `sheet/widgets.ts`, `actionRow` for an automation
+   source's row, `share` for the chat and transfer tools, `ctx.rolls` for rolls and `ctx.dialogs` for the core dialogs.
+   A page module imports only modules below it (see "Browser client" in `docs/ARCHITECTURE.md`), never `view.ts`.
+4. Render it from `pages()` in `sheet/page-tabs.ts`; if the tab shows only for some characters, skip it in `tabs()`
+   and fall back to `char` in `pages()`, as the companion and beastform pages do.
+5. Test it through `renderSheetView` with a `SheetBus`, like `daggerheart/beastform-page.test.ts`.
+
 ### Add a server message type
 
 1. Add the variant to `ServerMessage` in `web/src/protocol.ts` (and the Java side that sends it).

@@ -192,5 +192,3 @@ function renderPage(ctx: SheetCtx, ready: boolean, readOnly: boolean, save: bool
   if (sidebar) sidebar.scrollTop = sidebarScroll;
   ctx.layout.schedule();
 }
-
-

@@ -113,6 +113,29 @@ chat and compendium pages, or a tool pop-out.
   so the compiler rejects a message type without a handler. The handlers live with the feature they serve in
   `app/handlers/` (`session`, `map`, `chat`, `sheet`); a message the page does not act on is listed with
   `ignoreMessage`. State messages of one frame arrive as a batch, and the App updates the page once after it.
+- The character sheet: `daggerheart/view.ts` holds `renderSheetView`, which creates one `SheetCtx` per sheet, connects it
+  to the host's `SheetViewOptions` and `SheetBus`, and rebuilds the page on every render. Its parts live in
+  `daggerheart/sheet/` and take the `SheetCtx` as their first argument:
+  - `context.ts`: `SheetCtx` (the character `c`, `opts`, `root`, the sheet's v2 options `v2`, the view `state` that
+    survives rebuilds, `layout`, `rolls`, `dialogs`, `render`, `canEdit`, `readOnly`); `options.ts`: `SheetViewOptions`
+    and `SheetCore`, the part of the context the roll and dialog helpers see;
+  - `sheet-bus.ts`: the contract with the rest of the page (`RollRequest`, `SheetBus` and the result types of its hooks);
+    chat, API and roll-button code import it instead of the view;
+  - the page: `header.ts`, `vitals.ts` (vitals, traits, the minimised strip), `page-tabs.ts` and one module per tab in
+    `pages/` (`character`, `companion`, `beastform`, `cards`, `equipment`, `loot`, `background`, `effects`), and
+    `quick-access-panel.ts`;
+  - shared building blocks: `widgets.ts` (pips, tags, cards), `edit-controls.ts`, `sharing.ts` (chat, transfer, favorite
+    and delete tools), `quick-entry.ts`, `search.ts`, `automation-rows.ts`, `dice-pools.ts`, `layout.ts` (card masonry,
+    stat tooltips);
+  - rolls and dialogs: `rolls.ts` (`SheetRolls`: sending rolls, the roll performers of v2 rules, the bus's roll hooks),
+    `roll-dialog.ts` (`openRollDialog`), `dialogs.ts` (`SheetDialogs`: death move, Help an Ally, damage);
+  - automation v2 on the sheet: `automation-context.ts` (`V2SheetOptions`, the runtime context, reports),
+    `sheet-actions.ts` (source rows and action runs), `roll-panel.ts` (the roll dialog's v2 options), `posted-roll.ts`
+    (`event.roll` of a roll in chat), `roll-triggers.ts` (after-roll triggers) and `claim-tracker.ts` (`ClaimTracker`
+    over `SheetSession.rollClaims`). `daggerheart/v2-sheet.ts` re-exports them for tests and the entry editor.
+
+  The sheet modules import each other without cycles: pages import the shared building blocks and other pages below
+  them, never the header, `page-tabs.ts` or `view.ts`; `architecture.test.ts` fails on a new cycle.
 - `web/src/test-support`: test fixtures and helpers, which production code never imports.
 
 ## Contracts to preserve
