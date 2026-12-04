@@ -199,7 +199,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
 
     @Test
     void rotationCapabilityAndCommandsAreAdditiveAndValidated() throws Exception {
-        rotationSupported = true;
         server.publish(state("m1", 5), "m1/l1");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
@@ -230,7 +229,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
 
     @Test
     void mapPingCapabilityValidatesCommandsAndBroadcastsToEveryConnection() throws Exception {
-        mapPingsSupported = true;
         server.publish(state("m1", 5), "m1/l1");
         String cookie = cookie();
         Inbox first = new Inbox(), second = new Inbox();
@@ -268,21 +266,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
     }
 
     @Test
-    void hostsWithoutMapPingsRejectOnlyTheAdditiveCommand() throws Exception {
-        Inbox inbox = new Inbox();
-        WebSocket ws = connect(cookie(), inbox);
-        try {
-            inbox.next("hello");
-            ws.sendText("{\"type\":\"command\",\"cmdId\":\"p\",\"kind\":\"mapPing\",\"mapId\":\"m1\","
-                    + "\"levelId\":\"l1\",\"x\":1,\"y\":2}", true).join();
-            assertEquals("p", inbox.next("reject").path("cmdId").asText());
-            assertTrue(mapPings.isEmpty());
-        } finally { ws.abort(); }
-    }
-
-    @Test
     void portalCapabilityCommandsAndPauseAreValidated() throws Exception {
-        portalSupported = true;
         server.publish(state("m1", 5), "m1/l1");
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
@@ -311,36 +295,6 @@ class OnlineServerMapTest extends OnlineServerTestBase {
             ws.sendText(command.toString(), true).join();
             assertEquals("portal", inbox.next("ack").path("cmdId").asText());
             assertEquals(List.of("door", "door"), portals);
-        } finally { ws.abort(); }
-    }
-
-    @Test
-    void hostsWithoutPortalControlsRejectNewCommands() throws Exception {
-        Inbox inbox = new Inbox();
-        WebSocket ws = connect(cookie(), inbox);
-        try {
-            inbox.next("hello");
-            ws.sendText("{\"type\":\"command\",\"cmdId\":\"p\",\"kind\":\"togglePortal\",\"id\":\"door\","
-                    + "\"mapId\":\"m1\",\"levelId\":\"l1\"}", true).join();
-            assertEquals("p", inbox.next("reject").path("cmdId").asText());
-            assertTrue(portals.isEmpty());
-        } finally { ws.abort(); }
-    }
-
-    @Test
-    void hostsWithoutRotationKeepLegacyMovementAndRejectUnsupportedRotation() throws Exception {
-        server.publish(state("m1", 0), "m1/l1");
-        Inbox inbox = new Inbox();
-        WebSocket ws = connect(cookie(), inbox);
-        try {
-            inbox.next("hello");
-            ws.sendText("{\"type\":\"command\",\"cmdId\":\"r\",\"kind\":\"rotateToken\",\"tokenId\":\"t1\","
-                    + "\"mapId\":\"m1\",\"levelId\":\"l1\",\"rotationDeg\":90}", true).join();
-            assertEquals("r", inbox.next("reject").path("cmdId").asText());
-            assertTrue(rotations.isEmpty());
-            ws.sendText("{\"type\":\"command\",\"cmdId\":\"m\",\"kind\":\"moveToken\",\"tokenId\":\"t1\",\"x\":1,\"y\":1}", true).join();
-            assertEquals("m", inbox.next("ack").path("cmdId").asText());
-            assertEquals(1, moves.size());
         } finally { ws.abort(); }
     }
 

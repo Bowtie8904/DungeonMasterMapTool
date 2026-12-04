@@ -115,14 +115,9 @@ public final class OnlineSessionServer {
 
     /** Callbacks into the application; may be invoked from server threads. */
     public interface Host {
-        default boolean supportsMapPings() { return false; }
-
         default CompletableFuture<MoveResult> mapPing(String playerId, String mapId, String levelId, double x, double y) {
             return CompletableFuture.completedFuture(MoveResult.rejected("Map pings are unavailable on this host"));
         }
-
-        default boolean supportsTokenRotation() { return false; }
-        default boolean supportsPortalControls() { return false; }
 
         default CompletableFuture<MoveResult> togglePortal(String playerId, String id, String mapId, String levelId) {
             return CompletableFuture.completedFuture(MoveResult.rejected("Portal controls are unavailable on this host"));
@@ -132,8 +127,6 @@ public final class OnlineSessionServer {
                                                            String levelId, double rotationDeg) {
             return CompletableFuture.completedFuture(MoveResult.rejected("Token rotation is unavailable on this host"));
         }
-
-        default boolean supportsTokenConditions() { return false; }
 
         default CompletableFuture<MoveResult> setTokenCondition(String playerId, String tokenId, String mapId,
                                                                  String levelId, String type, String name,
@@ -6282,7 +6275,7 @@ public final class OnlineSessionServer {
         if ("mapPing".equals(msg.path("kind").asText())) {
             double x = msg.path("x").asDouble(Double.NaN);
             double y = msg.path("y").asDouble(Double.NaN);
-            if (paused || !host.supportsMapPings() || !msg.path("x").isNumber() || !msg.path("y").isNumber()
+            if (paused || !msg.path("x").isNumber() || !msg.path("y").isNumber()
                     || !Double.isFinite(x) || !Double.isFinite(y)
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
@@ -6306,7 +6299,7 @@ public final class OnlineSessionServer {
             String conditionId = msg.path("condition").path("id").asText("");
             String iconId = msg.path("condition").path("iconId").asText(null);
             boolean enabled = msg.path("enabled").asBoolean(false);
-            if (paused || !host.supportsTokenConditions() || tokenId.isBlank()
+            if (paused || tokenId.isBlank()
                     || msg.path("condition").isMissingNode() || msg.path("condition").isNull()
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()
@@ -6328,7 +6321,7 @@ public final class OnlineSessionServer {
             return;
         }
         if ("togglePortal".equals(msg.path("kind").asText())) {
-            if (paused || !host.supportsPortalControls()
+            if (paused
                     || !msg.path("id").isTextual() || msg.path("id").asText().isBlank()
                     || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
                     || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
@@ -6348,7 +6341,7 @@ public final class OnlineSessionServer {
         if ("rotateToken".equals(msg.path("kind").asText())) {
             String tokenId = msg.path("tokenId").asText("");
             double rotation = msg.path("rotationDeg").asDouble(Double.NaN);
-            if (paused || !host.supportsTokenRotation() || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
+            if (paused || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
                     || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
                     || msg.path("levelId").asText("").isEmpty()) {
                 session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));

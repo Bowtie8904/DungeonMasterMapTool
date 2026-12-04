@@ -667,11 +667,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     }
 
     @Override
-    public boolean supportsMapPings() {
-        return true;
-    }
-
-    @Override
     public CompletableFuture<OnlineSessionServer.MoveResult> mapPing(String playerId, String mapId, String levelId,
                                                                     double x, double y) {
         CompletableFuture<OnlineSessionServer.MoveResult> result = new CompletableFuture<>();
@@ -727,21 +722,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
         });
         return result;
-    }
-
-    @Override
-    public boolean supportsTokenRotation() {
-        return true;
-    }
-
-    @Override
-    public boolean supportsTokenConditions() {
-        return true;
-    }
-
-    @Override
-    public boolean supportsPortalControls() {
-        return true;
     }
 
     @Override
