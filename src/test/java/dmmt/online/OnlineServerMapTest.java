@@ -309,7 +309,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         cells.set(3);
         cells.set(9);
         ws.sendText("{\"type\":\"fogExplored\",\"mapId\":\"m1\",\"levelId\":\"l1\",\"cells\":\""
-                + OnlineSessionServer.encodeBits(cells) + "\"}", true).join();
+                + MapPublisher.encodeBits(cells) + "\"}", true).join();
         long end = System.currentTimeMillis() + 3000;
         while (store.loadFog(campaign.getId(), playerId(), "m1", "l1").isEmpty() && System.currentTimeMillis() < end) {
             Thread.sleep(50);
@@ -322,7 +322,7 @@ class OnlineServerMapTest extends OnlineServerTestBase {
         Inbox second = new Inbox();
         WebSocket again = connect(cookie, second);
         JsonNode snapshot = second.next("snapshot");
-        BitSet restored = OnlineSessionServer.decodeBits(snapshot.path("state").path("fogMemory").path("cells").asText());
+        BitSet restored = MapPublisher.decodeBits(snapshot.path("state").path("fogMemory").path("cells").asText());
         assertEquals(cells, restored);
         assertFalse(store.loadFog(campaign.getId(), playerId(), "m2", "l1").intersects(cells));
         again.abort();

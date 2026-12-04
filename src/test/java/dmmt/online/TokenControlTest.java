@@ -564,14 +564,9 @@ class TokenControlTest {
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
                 }
                 controller.start(campaign);
-                var field = OnlineSessionServer.class.getDeclaredField("channels");
-                field.setAccessible(true);
-                var channels = (java.util.Map<?, ?>) field.get(controller.server());
+                var channels = controller.server().session().maps.channels;
                 assertEquals(java.util.Set.of("players/floor"), channels.keySet());
-                var channel = channels.get("players/floor");
-                var currentField = channel.getClass().getDeclaredField("current");
-                currentField.setAccessible(true);
-                var state = (com.fasterxml.jackson.databind.JsonNode) currentField.get(channel);
+                var state = channels.get("players/floor").current;
                 assertEquals("players", state.path("mapId").asText());
                 assertEquals("floor", state.path("levelId").asText());
                 assertEquals("Player map", state.path("mapName").asText());

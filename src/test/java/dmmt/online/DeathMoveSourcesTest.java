@@ -60,7 +60,7 @@ class DeathMoveSourcesTest {
     }
 
     private static List<DeathMoves.Source> sources(ObjectNode sheet) {
-        return OnlineSessionServer.deathSources(sheet, null);
+        return OnlineSessionServer.deathSources(sheet, (java.util.function.Function<String, JsonNode>) null);
     }
 
     /** The sheet without the use records, which v1 keeps in {@code usage} and v2 in its saved automation state. */

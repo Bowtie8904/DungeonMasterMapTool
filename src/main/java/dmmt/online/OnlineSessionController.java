@@ -1045,7 +1045,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     break;
                 }
             } else {
-                chatTail.addLast(OnlineSessionServer.playerView(message));
+                chatTail.addLast(ChatService.playerView(message));
             }
             while (chatTail.size() > 50) {
                 chatTail.removeFirst();

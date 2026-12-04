@@ -164,17 +164,12 @@ public final class OnlineSessionServer {
     }
 
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    private static final List<String> DIFF_CATEGORIES = List.of("images", "walls", "doors", "lights", "lighting",
-            "weather", "dmFog", "fogGrid", "actors", "grid", "overlays", "texts", "view", "pings", "indoor",
-            "effectTextures", "penWidthCells", "fear", "countdowns");
-    private static final int MAX_FOG_BYTES = 4 * 1024 * 1024;
-    private static final int MAX_CHAT_CHARS = 1000;
 
     // ---- instance state; each mutable field names the lock or threading rule that guards it ----
 
     final SessionContext session;
     private final Config config;
-    private final CampaignStore store;
+    final CampaignStore store;
     private final CampaignNotes notes;
     private final AssetRegistry assets;
     private final Host host;
@@ -185,13 +180,11 @@ public final class OnlineSessionServer {
     private volatile SheetDiagnostics lastSheetDiagnostics = new SheetDiagnostics(0, 0, 0);
     private final Object handoutsLock = new Object();
     // Guarded by handoutsLock.
-    private CampaignHandouts handouts;
+    CampaignHandouts handouts;
     // Used under this (roll handlers); java.util.Random is thread-safe anyway.
     private final Random diceRandom = new Random();
-    // Guarded by this.
-    final ChatActionReports chatActions = new ChatActionReports();
     // Concurrent set.
-    private final Set<String> sessionRolls = ConcurrentHashMap.newKeySet();
+    final Set<String> sessionRolls = ConcurrentHashMap.newKeySet();
     // Guarded by this (onRoll and completeRoll, which onRoll calls).
     private final Map<String, ObjectNode> invisibilityRolls = new LinkedHashMap<>() {
         @Override
@@ -199,34 +192,12 @@ public final class OnlineSessionServer {
             return size() > 512;
         }
     };
-    // Volatile: written under this, read anywhere.
-    volatile boolean paused;
-    // Volatile: the last audio state, written under this, read on connect.
-    private volatile String audioJson;
     // Written under this and the lifecycle lock (start, stop); isRunning() and port() read it without a lock.
     private Javalin app;
     /** Serializes {@link #start()} and {@link #stop()}; taken before the server's own monitor. */
     private final Object lifecycle = new Object();
-    // Guarded by this.
-    final Map<String, MapChannel> channels = new LinkedHashMap<>();
-    /**
-     * Explicit player map assignments; players without one (or whose map is not published) use {@link #defaultMapKey}.
-     * Guarded by this.
-     */
-    private final Map<String, String> playerMapKeys = new HashMap<>();
-    // Guarded by this.
-    private String defaultMapKey;
-    /** The DM's open map; DM measurement edits target its channel. Guarded by this. */
-    private String dmMapKey;
-    /**
-     * Highest sequence number handed out so far; new channels continue above it. Guarded by this (publish, and publishDelta,
-     * which publish and patchAllMaps call).
-     */
-    private long seqHigh;
-    // Guarded by this (nextChatId is called from synchronized handlers).
-    private long chatId;
     // Guarded by this (access-ordered LinkedHashMap, so even reads mutate it).
-    private final Map<String, JsonNode> sharedCards = new LinkedHashMap<>(64, 0.75f, true) {
+    final Map<String, JsonNode> sharedCards = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, JsonNode> eldest) {
             return size() > 512;
@@ -303,22 +274,6 @@ public final class OnlineSessionServer {
         return operation.catalogs;
     }
 
-    /** Published state of one map; players assigned to the same map share its sequence, delta log and measurements. */
-    private static final class MapChannel {
-        final String key;
-        ObjectNode current;
-        long seq;
-        final Deque<long[]> logSeqs = new ArrayDeque<>();
-        final Deque<String> logJson = new ArrayDeque<>();
-        final Map<String, OnlineMeasurement> measurements = new LinkedHashMap<>();
-
-        MapChannel(String key, ObjectNode state, long seq) {
-            this.key = key;
-            this.current = state;
-            this.seq = seq;
-        }
-    }
-
     public String dmSheetUrl(String actorId) {
         return session.players.dmSheetUrl(actorId);
     }
@@ -326,8 +281,6 @@ public final class OnlineSessionServer {
     public void revokeDmSheet(String url) {
         session.players.revokeDmSheet(url);
     }
-
-    static final int DM_CHAT_HISTORY = 200;
 
     /** A local-only capability for the DM's embedded chat page; never include this URL in invite links or snapshots. */
     public String dmChatUrl() {
@@ -345,8 +298,6 @@ public final class OnlineSessionServer {
         this.store = store;
         this.notes = session.notes;
         this.hostCatalog = session.hostCatalog;
-        this.chatId = Math.max(System.currentTimeMillis(), store.historyTail(campaign.getId(), Integer.MAX_VALUE)
-                .stream().mapToLong(m -> m.path("id").asLong()).max().orElse(0));
         this.assets = assets;
         this.host = host;
     }
@@ -550,10 +501,10 @@ public final class OnlineSessionServer {
                 session.players.sessions.clear();
                 session.players.loginClaims.clear();
                 sessionRolls.clear();
-                channels.clear();
-                playerMapKeys.clear();
-                defaultMapKey = null;
-                dmMapKey = null;
+                session.maps.channels.clear();
+                session.maps.playerMapKeys.clear();
+                session.maps.defaultMapKey = null;
+                session.maps.dmMapKey = null;
                 host.measurementsChanged();
             }
         }
@@ -675,7 +626,7 @@ public final class OnlineSessionServer {
      * that override while actions read the catalog copy. {@code snapshot} is the hydration's one catalog snapshot (outside a
      * sheet operation each catalogs() call reads every file).
      */
-    private static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
+    static void preferCatalogCopies(ObjectNode sheet, HostCatalog.Snapshot snapshot) {
         preferCatalogCopies(sheet, (key, name) -> {
             try {
                 return snapshot.automation(key, name, null);
@@ -749,7 +700,7 @@ public final class OnlineSessionServer {
             if (actor == null || actor.getOwnerId() == null || c.player(actor.getOwnerId()) == null) continue;
             String text = TextCatalog.sharedText("notice.featureRemoved", Map.of("character", actor.getName(),
                     "feature", feature.feature(), "entry", feature.entryName()));
-            deliver(chatMessage("dm", "DM", actor.getOwnerId(), clip(text)), actor.getOwnerId());
+            session.chat.deliver(session.chat.chatMessage("dm", "DM", actor.getOwnerId(), ChatService.clip(text)), actor.getOwnerId());
         }
     }
 
@@ -823,7 +774,7 @@ public final class OnlineSessionServer {
         if (switched) session.players.dmSheetGrants.clear();
         session.campaign(campaign);
         sharedCards.clear();
-        if (switched) for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values()) session.channels.sendTo(chat.ctx(), dmChatHistoryJson());
+        if (switched) for (ClientChannels.DmChatClient chat : session.channels.dmChatClients.values()) session.channels.sendTo(chat.ctx(), session.chat.dmChatHistoryJson());
         session.players.publishRoster();
         host.rosterChanged();
     }
@@ -924,58 +875,44 @@ public final class OnlineSessionServer {
     }
 
     public boolean isPaused() {
-        return paused;
+        return session.maps.isPaused();
     }
 
     /** Publishes the music and effects state to every browser; late joiners receive the latest one on connect. */
-    public synchronized void publishAudio(ObjectNode audio) {
-        ObjectNode message = audio.deepCopy();
-        message.put("type", "audio");
-        audioJson = message.toString();
-        session.channels.broadcast(audioJson);
+    public void publishAudio(ObjectNode audio) {
+        session.maps.publishAudio(audio);
     }
 
-    public synchronized void setPaused(boolean paused) {
-        this.paused = paused;
-        for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
-        session.channels.broadcast("{\"type\":\"pause\",\"paused\":" + paused + "}");
+    public void setPaused(boolean paused) {
+        session.maps.setPaused(paused);
     }
 
     /** Sequence of the DM's open map (or the default map when the DM's map has no players). */
-    public synchronized long seq() {
-        MapChannel channel = channels.get(dmMapKey);
-        if (channel == null) channel = channels.get(defaultMapKey);
-        return channel == null ? 0 : channel.seq;
-    }
-
-    private synchronized long seq(OnlineClient client) {
-        MapChannel channel = channelOf(client);
-        return channel == null ? 0 : channel.seq;
+    public long seq() {
+        return session.maps.seq();
     }
 
     /** Map keys currently published to at least one assigned player or the default map. */
-    public synchronized Set<String> publishedMapKeys() {
-        return Set.copyOf(channels.keySet());
+    public Set<String> publishedMapKeys() {
+        return session.maps.publishedMapKeys();
     }
 
     /** True when players can currently see the given map, so DM measurements on it are shared. */
-    public synchronized boolean isPublished(String mapKey) {
-        return mapKey != null && channels.containsKey(mapKey);
+    public boolean isPublished(String mapKey) {
+        return session.maps.isPublished(mapKey);
     }
 
     /** Key of the map the given player currently sees, or null before anything is published. */
-    public synchronized String mapKeyOf(String playerId) {
-        String assigned = playerId == null ? null : playerMapKeys.get(playerId);
-        if (assigned != null && channels.containsKey(assigned)) return assigned;
-        return channels.containsKey(defaultMapKey) ? defaultMapKey : null;
+    public String mapKeyOf(String playerId) {
+        return session.maps.mapKeyOf(playerId);
     }
 
     /**
      * Publishes the latest host state of a single map that all players share. A different map key sends fresh
      * snapshots; otherwise the changes against the previous state are serialised once and broadcast as one delta.
      */
-    public synchronized void publish(ObjectNode state, String mapKey) {
-        publishMaps(Map.of(mapKey, state), Map.of(), mapKey, mapKey);
+    public void publish(ObjectNode state, String mapKey) {
+        session.maps.publish(state, mapKey);
     }
 
     /**
@@ -983,160 +920,8 @@ public final class OnlineSessionServer {
      * players whose map is not in {@code states}, see {@code defaultKey}. Players whose map changes receive a fresh
      * snapshot; players that stay receive deltas of their own map only.
      */
-    public synchronized void publishMaps(Map<String, ObjectNode> states, Map<String, String> assignments,
-                                         String defaultKey, String dmKey) {
-        if (!states.containsKey(defaultKey)) throw new IllegalArgumentException("The default map must be published.");
-        Map<OnlineClient, String> before = new HashMap<>();
-        for (OnlineClient client : session.channels.clients.values()) before.put(client, channelKey(client));
-        playerMapKeys.clear();
-        playerMapKeys.putAll(assignments);
-        defaultMapKey = defaultKey;
-        String previousDmKey = dmMapKey;
-        dmMapKey = dmKey;
-        boolean measurementsChanged = !Objects.equals(previousDmKey, dmKey);
-        if (channels.keySet().retainAll(states.keySet())) measurementsChanged = true;
-        List<MapChannel> created = new ArrayList<>();
-        for (var entry : states.entrySet()) {
-            ObjectNode state = entry.getValue();
-            state.put("paused", paused);
-            if (!channels.containsKey(entry.getKey())) {
-                MapChannel channel = new MapChannel(entry.getKey(), state, ++seqHigh);
-                channels.put(entry.getKey(), channel);
-                created.add(channel);
-                measurementsChanged = true;
-            }
-        }
-        Set<OnlineClient> moved = new HashSet<>();
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (!Objects.equals(before.get(client), channelKey(client))) moved.add(client);
-        }
-        for (var entry : states.entrySet()) {
-            MapChannel channel = channels.get(entry.getKey());
-            if (!created.contains(channel)) publishDelta(channel, entry.getValue(), moved);
-        }
-        for (OnlineClient client : moved) {
-            session.channels.sendTo(client.ctx, snapshotJson(client));
-            session.channels.sendTo(client.ctx, measurementsJson(channelOf(client)));
-        }
-        if (measurementsChanged) host.measurementsChanged();
-    }
-
-    /** Applies a campaign-wide change (fear, countdowns) to every published map. */
-    private synchronized void patchAllMaps(Consumer<ObjectNode> patch) {
-        for (MapChannel channel : List.copyOf(channels.values())) {
-            ObjectNode next = channel.current.deepCopy();
-            patch.accept(next);
-            publishDelta(channel, next, Set.of());
-        }
-    }
-
-    private void publishDelta(MapChannel channel, ObjectNode state, Set<OnlineClient> excluded) {
-        ArrayNode ops = MAPPER.createArrayNode();
-        for (String category : DIFF_CATEGORIES) {
-            JsonNode before = channel.current.get(category);
-            JsonNode after = state.get(category);
-            if (before == null ? after != null : !before.equals(after)) {
-                ObjectNode op = ops.addObject();
-                op.put("op", "set").put("path", category);
-                op.set("value", after == null ? MAPPER.nullNode() : after);
-            }
-        }
-        ObjectNode tokenOp = diffTokens(channel.current.get("tokens"), state.get("tokens"));
-        if (tokenOp != null) {
-            ops.add(tokenOp);
-        }
-        channel.current = state;
-        if (ops.isEmpty()) {
-            return;
-        }
-        channel.seq++;
-        seqHigh = Math.max(seqHigh, channel.seq);
-        ObjectNode delta = MAPPER.createObjectNode();
-        delta.put("type", "delta").put("seq", channel.seq);
-        delta.set("ops", ops);
-        String json = delta.toString();
-        channel.logSeqs.addLast(new long[]{channel.seq});
-        channel.logJson.addLast(json);
-        while (channel.logJson.size() > Math.max(1, config.changeLogSize())) {
-            channel.logSeqs.removeFirst();
-            channel.logJson.removeFirst();
-        }
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (!excluded.contains(client) && channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
-        }
-    }
-
-    /** Key of the published map a connection sees, or null before anything is published. */
-    private String channelKey(OnlineClient client) {
-        return mapKeyOf(client.playerId);
-    }
-
-    private MapChannel channelOf(OnlineClient client) {
-        String key = channelKey(client);
-        return key == null ? null : channels.get(key);
-    }
-
-    private void sendToChannel(MapChannel channel, String json) {
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (channel.key.equals(channelKey(client))) session.channels.sendTo(client.ctx, json);
-        }
-    }
-
-    private static ObjectNode diffTokens(JsonNode before, JsonNode after) {
-        Map<String, JsonNode> old = new HashMap<>();
-        if (before != null) {
-            before.forEach(t -> old.put(t.path("id").asText(), t));
-        }
-        ArrayNode upsert = MAPPER.createArrayNode();
-        Set<String> seen = new LinkedHashSet<>();
-        if (after != null) {
-            for (JsonNode token : after) {
-                String id = token.path("id").asText();
-                seen.add(id);
-                if (!token.equals(old.get(id))) {
-                    upsert.add(token);
-                }
-            }
-        }
-        ArrayNode remove = MAPPER.createArrayNode();
-        old.keySet().stream().filter(id -> !seen.contains(id)).sorted().forEach(remove::add);
-        if (upsert.isEmpty() && remove.isEmpty()) {
-            return null;
-        }
-        ObjectNode op = MAPPER.createObjectNode();
-        op.put("op", "tokens");
-        op.set("upsert", upsert);
-        op.set("remove", remove);
-        return op;
-    }
-
-    private String snapshotJson(OnlineClient client) {
-        MapChannel channel = channelOf(client);
-        ObjectNode state = channel.current.deepCopy();
-        state.put("paused", paused);
-        Campaign c = campaign();
-        if (c != null) {
-            ArrayNode tail = state.putArray("chatTail");
-            for (JsonNode entry : store.historyTail(c.getId(), 50)) {
-                String to = entry.path("toId").asText("");
-                if (to.isEmpty() || client.playerId.equals(to) || client.playerId.equals(entry.path("fromId").asText())) {
-                    registerChatArtwork(entry);
-                    tail.add(playerView(entry));
-                }
-            }
-        }
-        String mapId = state.path("mapId").asText();
-        String levelId = state.path("levelId").asText();
-        if (c != null && CampaignStore.safeId(mapId) && CampaignStore.safeId(levelId)) {
-            BitSet memory = store.loadFog(c.getId(), client.playerId, mapId, levelId);
-            if (!memory.isEmpty()) {
-                state.putObject("fogMemory").put("cells", encodeBits(memory));
-            }
-        }
-        ObjectNode message = MAPPER.createObjectNode();
-        message.put("type", "snapshot").put("seq", channel.seq);
-        message.set("state", state);
-        return message.toString();
+    public void publishMaps(Map<String, ObjectNode> states, Map<String, String> assignments, String defaultKey, String dmKey) {
+        session.maps.publishMaps(states, assignments, defaultKey, dmKey);
     }
 
     // ---- roster ----
@@ -1155,74 +940,18 @@ public final class OnlineSessionServer {
     }
 
     /** Measurements on the DM's open map; empty while no players are on it. */
-    public synchronized List<OnlineMeasurement> measurements() {
-        MapChannel channel = channels.get(dmMapKey);
-        return channel == null ? List.of() : List.copyOf(channel.measurements.values());
+    public List<OnlineMeasurement> measurements() {
+        return session.maps.measurements();
     }
 
     /** DM edits bypass player ownership, but still target only the DM's open map. */
-    public synchronized void dmMeasurement(OnlineMeasurement value, boolean delete) {
-        MapChannel channel = channels.get(dmMapKey);
-        if (channel == null || !channel.measurements.containsKey(value.id())) return;
-        if (delete) channel.measurements.remove(value.id());
-        else channel.measurements.put(value.id(), value);
-        publishMeasurements(channel);
-        host.measurementsChanged();
+    public void dmMeasurement(OnlineMeasurement value, boolean delete) {
+        session.maps.dmMeasurement(value, delete);
     }
 
     /** DM-created measurement (new or updated); returns false when the map has no players or the limit is reached. */
-    public synchronized boolean dmMeasurementUpsert(OnlineMeasurement value) {
-        MapChannel channel = channels.get(dmMapKey);
-        if (channel == null) return false;
-        if (!channel.measurements.containsKey(value.id()) && channel.measurements.size() >= 500) return false;
-        channel.measurements.put(value.id(), value);
-        publishMeasurements(channel);
-        host.measurementsChanged();
-        return true;
-    }
-
-    private synchronized void publishMeasurements(MapChannel channel) {
-        sendToChannel(channel, measurementsJson(channel));
-    }
-
-    private String measurementsJson(MapChannel channel) {
-        ObjectNode out = MAPPER.createObjectNode().put("type", "measurements")
-                .put("mapKey", channel == null ? null : channel.key);
-        out.set("items", MAPPER.valueToTree(channel == null ? List.of() : channel.measurements.values()));
-        return out.toString();
-    }
-
-    private synchronized void onMeasurement(OnlineClient client, JsonNode msg) {
-        String cmdId = msg.path("cmdId").asText("");
-        MapChannel channel = channelOf(client);
-        try {
-            if (paused) throw new IllegalArgumentException("paused");
-            if (channel == null || !channel.key.equals(msg.path("mapKey").asText())) {
-                throw new IllegalArgumentException("Map changed");
-            }
-            Map<String, OnlineMeasurement> measurements = channel.measurements;
-            String id = msg.path("id").asText("");
-            OnlineMeasurement before = measurements.get(id);
-            if (before != null && !before.ownerId().equals(client.playerId)) {
-                throw new IllegalArgumentException("Only the owner or DM may edit this measurement");
-            }
-            String action = msg.path("action").asText("");
-            if ("delete".equals(action)) {
-                if (before == null) throw new IllegalArgumentException("Measurement not found");
-                measurements.remove(id);
-            } else if ("upsert".equals(action)) {
-                if (before == null && measurements.size() >= 500) {
-                    throw new IllegalArgumentException("Measurement limit reached; delete old measurements");
-                }
-                measurements.put(id, OnlineMeasurement.parse(msg, client.playerId,
-                        before == null ? campaign().player(client.playerId).getColor() : before.color()));
-            } else throw new IllegalArgumentException("Unknown measurement action");
-            publishMeasurements(channel);
-            host.measurementsChanged();
-        } catch (IllegalArgumentException ex) {
-            session.channels.sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
-            session.channels.sendTo(client.ctx, measurementsJson(channel));
-        }
+    public boolean dmMeasurementUpsert(OnlineMeasurement value) {
+        return session.maps.dmMeasurementUpsert(value);
     }
 
     /** Ends all connections and login sessions of a player (kick, password reset). */
@@ -1232,39 +961,17 @@ public final class OnlineSessionServer {
 
     /** Recent chat the DM may see: public messages and whispers to or from the DM, with secret rolls unmasked. */
     public List<JsonNode> dmHistory(int limit) {
-        Campaign c = campaign();
-        List<JsonNode> result = new ArrayList<>();
-        if (c == null) {
-            return result;
-        }
-        for (JsonNode entry : store.historyTail(c.getId(), limit)) {
-            String to = entry.path("toId").asText("");
-            if (to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText())) {
-                ObjectNode copy = ((ObjectNode) entry).deepCopy();
-                copy.set("dmActions", chatActions.summary(new ChatActionReports.Ref(entry.path("id").asLong(), entry.path("ts").asLong())));
-                result.add(copy);
-            }
-        }
-        return result;
+        return session.chat.dmHistory(limit);
     }
 
     /** DM chat message, public or whispered to one player. */
     public void dmChat(String text, String toPlayerId) {
-        if (text == null || text.isBlank()) {
-            return;
-        }
-        ObjectNode message = chatMessage("dm", "DM", toPlayerId, clip(text));
-        deliver(message, toPlayerId);
+        session.chat.dmChat(text, toPlayerId);
     }
 
     /** Sends a public, clickable reaction-roll prompt without publishing a target Difficulty. */
     public void dmReactionPrompt(String trait) {
-        if (!List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge").contains(trait)) {
-            throw new IllegalArgumentException("Unsupported reaction trait.");
-        }
-        ObjectNode message = chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.reactionPrompt", Map.of("trait", trait)));
-        message.set("reactionPrompt", MAPPER.createObjectNode().put("trait", trait));
-        deliver(message, null);
+        session.chat.dmReactionPrompt(trait);
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
@@ -1289,34 +996,8 @@ public final class OnlineSessionServer {
     }
 
     /** Host-only moderation; deliberately not exposed through any player HTTP or socket command. */
-    public synchronized String dmDeleteMessage(long id, long timestamp) {
-        Campaign c = campaign();
-        if (c == null) {
-            return "No online session is running.";
-        }
-        JsonNode entry = dmHistory(Integer.MAX_VALUE).stream()
-                .filter(m -> m.path("id").asLong(-1) == id && m.path("ts").asLong() == timestamp)
-                .findFirst().orElse(null);
-        if (entry == null) {
-            return "Chat message no longer exists or is not visible to the DM.";
-        }
-        try {
-            store.deleteHistoryEntry(c.getId(), id, timestamp);
-        } catch (IOException e) {
-            return "Could not delete chat message: " + e.getMessage();
-        }
-        sharedCards.values().removeIf(m -> m.path("id").asLong(-1) == id && m.path("ts").asLong() == timestamp);
-        ObjectNode deleted = MAPPER.createObjectNode().put("type", "chatDeleted").put("id", id).put("ts", timestamp);
-        String to = entry.path("toId").asText("");
-        String from = entry.path("fromId").asText("");
-        for (OnlineClient client : session.channels.clients.values()) {
-            if (to.isEmpty() || to.equals(client.playerId) || from.equals(client.playerId)) {
-                session.channels.sendTo(client.ctx, deleted.toString());
-            }
-        }
-        toDm(deleted);
-        chatActions.delete(new ChatActionReports.Ref(id, timestamp));
-        return null;
+    public String dmDeleteMessage(long id, long timestamp) {
+        return session.chat.dmDeleteMessage(id, timestamp);
     }
 
     /**
@@ -1339,11 +1020,11 @@ public final class OnlineSessionServer {
         }
         ObjectNode out = MAPPER.createObjectNode();
         synchronized (this) {
-            out.put("id", ++chatId);
+            out.put("id", ++session.chat.chatId);
         }
         out.put("type", "roll").put("ts", System.currentTimeMillis());
         out.put("fromId", "dm").put("from", "DM");
-        putRecipient(out, to);
+        session.chat.putRecipient(out, to);
         ArrayNode rolls = MAPPER.createArrayNode();
         result.rolls().forEach(rolls::add);
         if (secret) {
@@ -1361,7 +1042,7 @@ public final class OnlineSessionServer {
             out.set("rolls", rolls);
             out.put("total", result.total());
         }
-        deliver(out, to);
+        session.chat.deliver(out, to);
         return null;
     }
 
@@ -1382,19 +1063,9 @@ public final class OnlineSessionServer {
         return out.isEmpty() ? "?" : out.toString();
     }
 
-    /** The message as players may see it: without the DM-only real values of a secret roll. */
-    static JsonNode playerView(JsonNode message) {
-        if (message.has("secretReal") && message instanceof ObjectNode node) {
-            ObjectNode copy = node.deepCopy();
-            copy.remove("secretReal");
-            return copy;
-        }
-        return message;
-    }
-
     // ---- HTTP ----
 
-    private void json(Context ctx, int status, JsonNode body) {
+    void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
 
@@ -1773,7 +1444,7 @@ public final class OnlineSessionServer {
                         actor.getName(), deathReports);
                 persistFeatureSheets(changes, report, report != null, null, renamed ? actor : null, name);
                 for (var entry : changes.entrySet()) sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-                if (report != null) deliver(report, null, false);
+                if (report != null) session.chat.deliver(report, null, false);
             } else {
                 if (renamed) store.renameActor(c, actor, name, saved);
                 else store.saveSheet(c.getId(), actor.getId(), saved.toString());
@@ -2046,12 +1717,12 @@ public final class OnlineSessionServer {
         }
     }
 
-    private List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
+    List<DeathMoves.Source> deathSources(ObjectNode sheet) throws IOException {
         return deathSources(sheet, new ArrayList<>());
     }
 
     /** The death-move sources; a source the host cannot use is left out and its problem logged and added to {@code problems}. */
-    private List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
+    List<DeathMoves.Source> deathSources(ObjectNode sheet, List<String> problems) throws IOException {
         Path directory = host.compendiumDirectory();
         HostCatalog.Snapshot catalogs = directory == null ? null : catalogs();
         if (catalogs != null) catalogs.requireReadable();
@@ -2182,7 +1853,7 @@ public final class OnlineSessionServer {
                 ObjectNode report = deathStateMessage(playerId, campaign().player(playerId).getName(), actor.getName(), pendingReports);
                 persistFeatureSheets(normalized, report, true);
                 for (var entry : normalized.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-                deliver(report, null, false);
+                session.chat.deliver(report, null, false);
                 if (sheet.path("hp").path("on").asInt() < sheet.path("hp").path("slots").asInt()) {
                     actionResponse(ctx, playerId, actor);
                     return;
@@ -2191,7 +1862,7 @@ public final class OnlineSessionServer {
             DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), diceRandom);
             ObjectNode message;
             if (result.dice() == null) {
-                message = chatMessage(playerId, campaign().player(playerId).getName(), null,
+                message = session.chat.chatMessage(playerId, campaign().player(playerId).getName(), null,
                         ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
                                 List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
                 message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
@@ -2199,7 +1870,7 @@ public final class OnlineSessionServer {
                 ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
                         .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
                 message = featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
-                message.put("from", chatName(playerId, campaign().player(playerId).getName()));
+                message.put("from", session.chat.chatName(playerId, campaign().player(playerId).getName()));
                 if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                 message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
                         .put("consequence", result.consequence());
@@ -2213,7 +1884,7 @@ public final class OnlineSessionServer {
             }
             commitFeatureSheets(Map.of(actor.getId(), sheet), message, true);
             sendFeatureState(actor, sheet);
-            deliver(message, null, false);
+            session.chat.deliver(message, null, false);
             actionResponse(ctx, playerId, actor);
         } catch (JsonProcessingException e) {
             json(ctx, 400, errorBody("Invalid death move request."));
@@ -2361,16 +2032,6 @@ public final class OnlineSessionServer {
 
     /** Most request IDs of applied automation batches the server remembers (per campaign and character), oldest dropped first. */
     static final int APPLIED_BATCH_MEMORY = 1000;
-
-    /** An "ACTION USED" chat message of an automation batch, in the sheet's report format. */
-    private ObjectNode actionMessage(String playerId, String sender, String actorId, String title, String actorName,
-                                     List<String> lines, ObjectNode rollSource) {
-        String text = clip(ChatReportMarkers.actionReport(title, actorName, lines));
-        ObjectNode message = chatMessage(playerId, sender, null, text);
-        message.put("actorId", actorId);
-        message.set("rollSource", rollSource.deepCopy());
-        return message;
-    }
 
     private synchronized void handleAutomationBatch(Context ctx) {
         String playerId = session.players.requirePlayer(ctx);
@@ -2557,7 +2218,7 @@ public final class OnlineSessionServer {
                 reportLines.addAll(rerollLines);
                 reportLines.addAll(deathReports);
                 if (reportLines.isEmpty()) reportLines.add("Workflow completed.");
-                messages.add(actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
+                messages.add(session.chat.actionMessage(playerId, sender, actorId, label, sourceActor.getName(), reportLines, defaultSource));
             } else {
                 // The client's reports are the record; an empty list posts nothing unless a death move needs reporting.
                 // The host's lines about the posted roll it changed (new faces and totals the client cannot know) follow the
@@ -2586,7 +2247,7 @@ public final class OnlineSessionServer {
                     if (i < postedLines.size()) lines.addAll(postedLines.get(i));
                     if (i == reports.size() - 1) for (int j = reports.size(); j < postedLines.size(); j++) lines.addAll(postedLines.get(j));
                     if (i == reports.size() - 1) lines.addAll(rerollLines);
-                    ObjectNode message = actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
+                    ObjectNode message = session.chat.actionMessage(playerId, sender, actorId, report.title(), sourceActor.getName(), lines,
                             report.rollSource() == null ? defaultSource : report.rollSource());
                     // A v2 chat follow-up, resolved by the batch through the source's
                     // v2 automation, is attached as the message's actionFollowUp with the v2 source key and rule its button runs.
@@ -2601,7 +2262,7 @@ public final class OnlineSessionServer {
                 if (reports.isEmpty()) postedLines.forEach(unreported::addAll);
                 if (reports.isEmpty()) unreported.addAll(rerollLines);
                 unreported.addAll(deathReports);
-                if (!unreported.isEmpty()) messages.add(actionMessage(playerId, sender, actorId, label,
+                if (!unreported.isEmpty()) messages.add(session.chat.actionMessage(playerId, sender, actorId, label,
                         sourceActor.getName(), unreported, defaultSource));
             }
             if (!messages.isEmpty()) {
@@ -2619,7 +2280,7 @@ public final class OnlineSessionServer {
             // store transaction; the batch is the request that makes them visible, so no host round trip precedes them.
             List<ObjectNode> reposted = new ArrayList<>();
             for (ObjectNode copy : batch.reposted()) {
-                copy.put("id", nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
+                copy.put("id", session.chat.nextChatId()).put("type", "roll").put("ts", System.currentTimeMillis());
                 reposted.add(copy);
             }
             // Chat rolls the host rolls itself (requestChatRoll {host: true}) are posted with the batch, in its transaction, so a
@@ -2639,7 +2300,7 @@ public final class OnlineSessionServer {
                 store.saveSheetsResultsAndCountdowns(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear(), countdowns);
                 c.setFear(batch.fear());
                 c.setCountdowns(countdowns);
-                patchAllMaps(next -> {
+                session.maps.patchAllMaps(next -> {
                     next.put("fear", batch.fear());
                     next.set("countdowns", MAPPER.valueToTree(countdowns));
                 });
@@ -2647,17 +2308,17 @@ public final class OnlineSessionServer {
             } else if (batch.fearChanged()) {
                 store.saveFearReward(c.getId(), changedSheets, replacement, List.copyOf(persisted), batch.fear());
                 c.setFear(batch.fear());
-                patchAllMaps(next -> next.put("fear", batch.fear()));
+                session.maps.patchAllMaps(next -> next.put("fear", batch.fear()));
                 host.campaignChanged(c);
             } else {
                 store.saveSheetsAndResults(c.getId(), changedSheets, replacement, List.copyOf(persisted));
             }
             for (ObjectNode roll : reposted) sessionRolls.add(rollKey(roll.path("id").asLong(), roll.path("ts").asLong()));
             if (batch.postedRoll() != null) broadcastRollUpdate(batch.postedRoll());
-            if (rerolledReport != null) broadcastChatUpdate(rerolledReport);
+            if (rerolledReport != null) session.chat.broadcastChatUpdate(rerolledReport);
             if (claim != null) {
                 if ("roll".equals(claim.message().path("type").asText())) broadcastRollUpdate(claim.message());
-                else broadcastChatUpdate(claim.message());
+                else session.chat.broadcastChatUpdate(claim.message());
             }
             batch.stockChanged().forEach(this::stockChanged);
             for (var entry : changedSheets.entrySet()) {
@@ -2665,9 +2326,9 @@ public final class OnlineSessionServer {
                 if (actor != null) sendFeatureState(actor, entry.getValue());
             }
             if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
-            for (ObjectNode message : messages) deliver(message, null, false);
+            for (ObjectNode message : messages) session.chat.deliver(message, null, false);
             // A whispered roll's copy goes to the same recipients.
-            for (ObjectNode roll : reposted) deliver(roll, roll.path("toId").asText(""), false);
+            for (ObjectNode roll : reposted) session.chat.deliver(roll, roll.path("toId").asText(""), false);
             actionResponse(ctx, playerId, sourceActor);
         } catch (AutomationBatch.Rejection e) {
             ObjectNode body = errorBody(e.getMessage());
@@ -2820,7 +2481,7 @@ public final class OnlineSessionServer {
         return ids;
     }
 
-    private synchronized void handleFeature(Context ctx) {
+    synchronized void handleFeature(Context ctx) {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         int requestBytes = ctx.bodyAsBytes().length;
@@ -3142,7 +2803,7 @@ public final class OnlineSessionServer {
         }
         changed.put(actor.getId(), next);
         if (fearGrant > 0) report += "\n" + TextCatalog.sharedText("damage.gaveFear", Map.of("source", fearSource, "amount", fearGrant));
-        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, report);
+        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, report);
         message.put("actorId", actor.getId());
         message.put("incomingDamage", result.path("damage").asInt(input.path("damage").asInt()) > 0
                 && !result.path("negated").asBoolean());
@@ -3151,10 +2812,10 @@ public final class OnlineSessionServer {
         for (ObjectNode sheet : changed.values()) sheet.put("featureRevision", sheet.path("featureRevision").asLong() + 1);
         store.saveFearReward(campaign().getId(), changed, null, List.of(message), fear);
         campaign().setFear(fear);
-        if (fearGrant > 0) patchAllMaps(snapshot -> snapshot.put("fear", fear));
+        if (fearGrant > 0) session.maps.patchAllMaps(snapshot -> snapshot.put("fear", fear));
         host.campaignChanged(campaign());
         for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        deliver(message, null, false);
+        session.chat.deliver(message, null, false);
     }
 
     private synchronized void resolveHelpAlly(Campaign.Actor actor, JsonNode request) throws IOException {
@@ -3179,7 +2840,7 @@ public final class OnlineSessionServer {
         changed.put(ally.getId(), target);
         commitFeatureSheets(changed, message, true);
         for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        deliver(message, null, false);
+        session.chat.deliver(message, null, false);
     }
 
     /**
@@ -3200,7 +2861,7 @@ public final class OnlineSessionServer {
                 Map.of("actor", actor.getName(), "ally", ally.getName(), "die", die, "amount", hopeCost)));
         int grantedEvasion = helperEvasion(sheet, target, hopeCost);
         if (grantedEvasion > 0) report.add(TextCatalog.sharedText("help.helperArmor", Map.of("amount", grantedEvasion)));
-        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
                 .put("die", die).put("hopeSpent", hopeCost);
@@ -3332,7 +2993,7 @@ public final class OnlineSessionServer {
         if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
         // Rest modifiers and passives of loadout cards outside v2 automation are not
         // run: their v2 rest rules stage their changes on other characters (applyRestAllies above).
-        ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
+        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         for (JsonNode card : before.path("loadout")) {
             String key = "card:" + card.path("name").asText();
@@ -3371,7 +3032,7 @@ public final class OnlineSessionServer {
         commitFeatureSheets(changed, message, true);
         sessionRolls.add(rollKey(message.path("id").asLong(), message.path("ts").asLong()));
         for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        deliver(message, null, false);
+        session.chat.deliver(message, null, false);
     }
 
     private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
@@ -3920,8 +3581,8 @@ public final class OnlineSessionServer {
         persistFeatureSheets(changed, message, false, report);
         for (var entry : changed.entrySet()) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         if ("roll".equals(message.path("type").asText())) broadcastRollUpdate(message);
-        else broadcastChatUpdate(message);
-        deliver(report, null, false);
+        else session.chat.broadcastChatUpdate(message);
+        session.chat.deliver(report, null, false);
     }
 
     /** A public short-rest report of this hosting session (the report a rest die reroll edits), from the stored history. */
@@ -4046,10 +3707,7 @@ public final class OnlineSessionServer {
     }
 
     void broadcastChatUpdate(ObjectNode message) {
-        ObjectNode update = MAPPER.createObjectNode().put("type", "chatUpdate");
-        update.set("message", message);
-        session.channels.broadcast(update.toString());
-        toDm(update);
+        session.chat.broadcastChatUpdate(message);
     }
 
     private JsonNode featureSource(ObjectNode sheet, String key) {
@@ -4171,7 +3829,7 @@ public final class OnlineSessionServer {
         throw new IllegalArgumentException("That roll is no longer available for a feature reaction.");
     }
 
-    private synchronized void handleRollReward(Context ctx) {
+    synchronized void handleRollReward(Context ctx) {
         String playerId = session.players.requirePlayer(ctx);
         if (playerId == null) return;
         if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
@@ -4305,7 +3963,7 @@ public final class OnlineSessionServer {
         counter.put("per", uses.path("per").asText("session"));
     }
 
-    private void applyFeatureSteps(ObjectNode sheet, JsonNode steps, String label, Campaign.Actor sourceActor,
+    void applyFeatureSteps(ObjectNode sheet, JsonNode steps, String label, Campaign.Actor sourceActor,
                                    String sourceKey, List<String> report) {
         for (JsonNode step : steps) {
             String operation = step.path("op").asText("");
@@ -4432,7 +4090,7 @@ public final class OnlineSessionServer {
      * Overflowing: a v2 armor's armor.cleared rules (the converted overflowHope) apply their literal track changes on an
      * Armor clear. An armor's {@code overflowHope} field is never read.
      */
-    private void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
+    void armorOverflowHope(ObjectNode sheet, int requested, int cleared, String prefix, List<String> report) {
         if (!SourceAutomation.of(sheet.path("activeArmor").path("automation")).isV2()) return;
         String label = ArmorFeatureRules.reportLabel(sheet);
         for (JsonNode step : ArmorFeatureRules.armorClearedSteps(sheet, requested, cleared, campaign().getFear(),
@@ -4597,7 +4255,7 @@ public final class OnlineSessionServer {
         return false;
     }
 
-    private List<String> normalizeDeathChanges(Map<String, ObjectNode> changes) throws IOException {
+    List<String> normalizeDeathChanges(Map<String, ObjectNode> changes) throws IOException {
         if (sheetOperation.get() == null) {
             sheetOperation.set(new SheetOperation());
             try {
@@ -4778,7 +4436,7 @@ public final class OnlineSessionServer {
         persistFeatureSheets(changes, message, newMessage, report);
         for (var entry : changes.entrySet())
             if (!changedSheets.containsKey(entry.getKey())) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
-        if (report != null) deliver(report, null, false);
+        if (report != null) session.chat.deliver(report, null, false);
     }
 
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
@@ -4787,7 +4445,7 @@ public final class OnlineSessionServer {
         // The death-state report's title is shared text (one title for every Life Ward and Spectral Form line).
         String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle")
                 : TextCatalog.sharedText("death.reportTitle", Map.of("label", TextCatalog.sharedText("death.stateLabel")));
-        ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
+        ObjectNode message = session.chat.chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
         if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
         return message;
     }
@@ -4886,7 +4544,7 @@ public final class OnlineSessionServer {
     private ObjectNode actionReportMessage(Campaign.Actor actor, JsonNode source, String title, List<String> lines, ObjectNode roll) {
         String text = ChatReportMarkers.actionReport(title, actor.getName(), lines);
         String toId = roll == null ? null : roll.path("toId").asText(null);
-        ObjectNode message = chatMessage(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName(), toId, clip(text));
+        ObjectNode message = session.chat.chatMessage(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName(), toId, ChatService.clip(text));
         message.set("rollSource", featureSourceDescription(source));
         return message;
     }
@@ -4905,7 +4563,7 @@ public final class OnlineSessionServer {
      * The roll card of a host-posted chat roll of an automation batch, as a special card's feature roll is posted
      * ({@code featureRollMessage}, tagged {@code damage} for a damage roll, the consequence under the source's name).
      */
-    private ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
+    ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
         ObjectNode row = AutomationBatch.findRow(sheet, roll.source().split("/", 2)[0]);
         JsonNode source = row != null ? row : fallbackSource;
         DiceRoller.Result result = DiceRoller.roll(roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : ""),
@@ -4922,11 +4580,11 @@ public final class OnlineSessionServer {
 
     private ObjectNode featureRollMessage(Campaign.Actor actor, JsonNode source, String label, DiceRoller.Result result) {
         String sourceName = source.path("name").asText();
-        ObjectNode out = MAPPER.createObjectNode().put("id", nextChatId()).put("type", "roll")
+        ObjectNode out = MAPPER.createObjectNode().put("id", session.chat.nextChatId()).put("type", "roll")
                 .put("ts", System.currentTimeMillis()).put("fromId", actor.getOwnerId())
-                .put("from", chatName(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName())).put("expression", result.expression())
+                .put("from", session.chat.chatName(actor.getOwnerId(), campaign().player(actor.getOwnerId()).getName())).put("expression", result.expression())
                 .put("total", result.total()).put("label", label).put("kind", "dice").put("actorId", actor.getId());
-        putChatArtwork(out, actor.getOwnerId());
+        session.chat.putChatArtwork(out, actor.getOwnerId());
         ArrayNode rolls = out.putArray("rolls");
         result.rolls().forEach(rolls::add);
         out.set("rollSource", featureSourceDescription(source));
@@ -4935,10 +4593,6 @@ public final class OnlineSessionServer {
         detail.set("rollSource", featureSourceDescription(source));
         detail.set("rolls", rolls.deepCopy());
         return out;
-    }
-
-    private long nextChatId() {
-        synchronized (this) { return ++chatId; }
     }
 
     void broadcastRollUpdate(ObjectNode roll) {
@@ -4963,7 +4617,7 @@ public final class OnlineSessionServer {
             for (OnlineClient client : session.channels.clients.values())
                 if (client.playerId.equals(toId) || client.playerId.equals(fromId)) session.channels.sendTo(client.ctx, json);
         }
-        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) toDm(update);
+        if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) session.chat.toDm(update);
     }
 
     private static boolean containsText(ArrayNode list, String value) {
@@ -4971,7 +4625,7 @@ public final class OnlineSessionServer {
         return false;
     }
 
-    private static String rollKey(long id, long ts) {
+    static String rollKey(long id, long ts) {
         return id + ":" + ts;
     }
 
@@ -5164,11 +4818,11 @@ public final class OnlineSessionServer {
             if (lines.isEmpty()) lines.add(TextCatalog.sharedText(session ? "period.none.session" : "period.none.scene"));
             String text = (session ? "NEW SESSION\n" + TextCatalog.sharedText("period.subtitle.session") : "SCENE ENDED\n" + TextCatalog.sharedText("period.subtitle.scene"))
                     + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
-            ObjectNode message = chatMessage("dm", "DM", null, clip(text));
+            ObjectNode message = this.session.chat.chatMessage("dm", "DM", null, ChatService.clip(text));
             message.put("system", session ? "newSession" : "sceneEnd");
             commitFeatureSheets(changed, message, true);
             for (var entry : changed.entrySet()) sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-            deliver(message, null, false);
+            this.session.chat.deliver(message, null, false);
             return null;
         } catch (IOException | RuntimeException e) {
             return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();
@@ -5254,7 +4908,7 @@ public final class OnlineSessionServer {
         return object;
     }
 
-    private Campaign.Actor ownedActor(String playerId, String actorId) {
+    Campaign.Actor ownedActor(String playerId, String actorId) {
         Campaign.Actor actor = campaign() == null ? null : campaign().actor(actorId);
         if (actor == null || !playerId.equals(actor.getOwnerId())) {
             throw new IllegalArgumentException("Choose a character you own.");
@@ -5305,7 +4959,7 @@ public final class OnlineSessionServer {
                     throw new IllegalArgumentException("Offer a whole quantity from your available unequipped inventory.");
                 offerQuantity = quantity.asInt();
             }
-            String to = chatRecipient(request);
+            String to = session.chat.chatRecipient(request);
             ObjectNode card = publishSharedCard(playerId, campaign().player(playerId).getName(), actorId, actorName,
                     category, item, offerQuantity, to, request.has("compendium"));
             json(ctx, 200, card);
@@ -5342,13 +4996,13 @@ public final class OnlineSessionServer {
         String offer = offerQuantity <= 0 ? "" : ChatCards.GOLD.equals(category)
                 ? actorName + " offers " + offerQuantity + " gold"
                 : actorName + " offers " + offerQuantity + " x ";
-        ObjectNode message = chatMessage(playerId, playerName, to,
+        ObjectNode message = session.chat.chatMessage(playerId, playerName, to,
                 (ChatCards.GOLD.equals(category) && offerQuantity > 0 ? offer
                         : offer + item.path("name").asText() + (description.isBlank() ? "" : "\n" + description)));
         message.set("sharedCard", card);
         store.appendHistoryChecked(campaign().getId(), message);
         sharedCards.put(card.path("cardId").asText(), message);
-        deliver(message, to, false);
+        session.chat.deliver(message, to, false);
         return card;
     }
 
@@ -5521,7 +5175,7 @@ public final class OnlineSessionServer {
         stockChanged(actor.getId());
     }
 
-    private void stockChanged(String actorId) {
+    void stockChanged(String actorId) {
         sheetChanged(actorId);
         String stock = MAPPER.createObjectNode().put("type", "cardStock").put("actorId", actorId).toString();
         session.channels.broadcast(stock);
@@ -5707,7 +5361,7 @@ public final class OnlineSessionServer {
 
     private synchronized void onConnect(WsConnectContext ctx) {
         if (ctx.queryParam("dm-chat") != null) {
-            onDmChatConnect(ctx);
+            session.chat.onDmChatConnect(ctx);
             return;
         }
         String token = ctx.cookie(OnlineProtocol.COOKIE);
@@ -5746,20 +5400,20 @@ public final class OnlineSessionServer {
             hello.put("serverTime", System.currentTimeMillis());
             hello.put("sessionName", config.sessionName());
             hello.put("campaignName", c.getName());
-            hello.put("paused", paused);
+            hello.put("paused", session.maps.paused);
             hello.put("sessionId", session.channels.sessionId);
             hello.put("campaignId", c.getId());
             hello.put("chatActionReports", client.dmActorId == null);
             session.channels.sendTo(ctx, hello.toString());
             session.channels.sendLatestTo(ctx, LINKED_ACTORS_KEY, linkedActorsMessage(client.playerId));
             sendHandouts(handouts(), client);
-            if (audioJson != null) {
-                session.channels.sendTo(ctx, audioJson);
+            if (session.maps.audioJson != null) {
+                session.channels.sendTo(ctx, session.maps.audioJson);
             }
-            if (channelOf(client) != null) {
-                session.channels.sendTo(ctx, snapshotJson(client));
+            if (session.maps.channelOf(client) != null) {
+                session.channels.sendTo(ctx, session.maps.snapshotJson(client));
             }
-            session.channels.sendTo(ctx, measurementsJson(channelOf(client)));
+            session.channels.sendTo(ctx, session.maps.measurementsJson(session.maps.channelOf(client)));
         }
         host.rosterChanged();
         session.players.publishRoster();
@@ -5768,7 +5422,7 @@ public final class OnlineSessionServer {
     private void onMessage(WsContext ctx, String text) throws IOException {
         ClientChannels.DmChatClient dmChat = session.channels.dmChatClients.get(ctx.sessionId());
         if (dmChat != null) {
-            onDmChatMessage(dmChat, text);
+            session.chat.onDmChatMessage(dmChat, text);
             return;
         }
         OnlineClient client = session.channels.clients.get(ctx.sessionId());
@@ -5813,361 +5467,16 @@ public final class OnlineSessionServer {
                 session.channels.sendTo(ctx, out.toString());
             }
             case "pong" -> session.players.onPong(client, msg.path("id").asLong(0));
-            case "command" -> onCommand(client, msg);
-            case "measurement" -> onMeasurement(client, msg);
-            case "chat" -> onChat(client, msg);
-            case "chatActions" -> onChatActions(client, msg);
+            case "command" -> session.maps.onCommand(client, msg);
+            case "measurement" -> session.maps.onMeasurement(client, msg);
+            case "chat" -> session.chat.onChat(client, msg);
+            case "chatActions" -> session.chat.onChatActions(client, msg);
             case "chatIdentity" -> session.channels.sendTo(ctx, session.channels.error("Chat names are chosen automatically from your first enabled actor."));
             case "roll" -> onRoll(client, msg);
-            case "fogExplored" -> onFogExplored(client, msg);
-            case "resync" -> onResync(client, msg.path("lastSeq").asLong(0));
+            case "fogExplored" -> session.maps.onFogExplored(client, msg);
+            case "resync" -> session.maps.onResync(client, msg.path("lastSeq").asLong(0));
             default -> session.channels.sendTo(ctx, session.channels.error("Unknown message"));
         }
-    }
-
-    private synchronized void onChatActions(OnlineClient client, JsonNode msg) throws IOException {
-        if (session.channels.clients.get(client.ctx.sessionId()) != client) return;
-        try {
-            if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
-                    || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
-                throw new IllegalArgumentException("Invalid chat message reference.");
-            ArrayNode actions = ChatActionReports.validate(msg.path("actions"));
-            long id = msg.path("id").asLong(), ts = msg.path("ts").asLong();
-            JsonNode entry = store.historyEntry(campaign().getId(), id, ts);
-            // Delayed reports for deleted messages are harmless; they must never resurrect the card.
-            if (entry == null) return;
-            String to = entry.path("toId").asText("");
-            String from = entry.path("fromId").asText("");
-            if (!to.isEmpty() && !to.equals(client.playerId) && !from.equals(client.playerId))
-                throw new IllegalArgumentException("This chat message is not visible to you.");
-            if (!to.isEmpty() && !"dm".equals(to) && !"dm".equals(from)) return;
-            chatActions.update(client.ctx.sessionId(), client.playerId, client.playerName,
-                    new ChatActionReports.Ref(id, ts), actions).forEach(this::toDm);
-        } catch (IllegalArgumentException e) {
-            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
-        }
-    }
-
-    private void onCommand(OnlineClient client, JsonNode msg) {
-        String cmdId = msg.path("cmdId").asText("");
-        if ("mapPing".equals(msg.path("kind").asText())) {
-            double x = msg.path("x").asDouble(Double.NaN);
-            double y = msg.path("y").asDouble(Double.NaN);
-            if (paused || !msg.path("x").isNumber() || !msg.path("y").isNumber()
-                    || !Double.isFinite(x) || !Double.isFinite(y)
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported map ping", null));
-                return;
-            }
-            host.mapPing(client.playerId, msg.path("mapId").asText(), msg.path("levelId").asText(), x, y)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Map ping failed" : result.reason(), null));
-                        } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("setTokenCondition".equals(msg.path("kind").asText())) {
-            String tokenId = msg.path("tokenId").asText("");
-            String type = msg.path("condition").path("type").asText("");
-            String name = msg.path("condition").path("name").asText("");
-            String conditionId = msg.path("condition").path("id").asText("");
-            String iconId = msg.path("condition").path("iconId").asText(null);
-            boolean enabled = msg.path("enabled").asBoolean(false);
-            if (paused || tokenId.isBlank()
-                    || msg.path("condition").isMissingNode() || msg.path("condition").isNull()
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()
-                    || !msg.path("enabled").isBoolean()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token condition", null));
-                return;
-            }
-            host.setTokenCondition(client.playerId, tokenId, msg.path("mapId").asText(),
-                    msg.path("levelId").asText(), type, name, conditionId, iconId, enabled)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId,
-                                    error != null || result == null ? "Condition update failed" : result.reason(), null));
-                        } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack")
-                                    .put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("togglePortal".equals(msg.path("kind").asText())) {
-            if (paused
-                    || !msg.path("id").isTextual() || msg.path("id").asText().isBlank()
-                    || !msg.path("mapId").isTextual() || msg.path("mapId").asText().isBlank()
-                    || !msg.path("levelId").isTextual() || msg.path("levelId").asText().isBlank()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported portal interaction", null));
-                return;
-            }
-            host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(), msg.path("levelId").asText())
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Portal interaction failed" : result.reason(), null));
-                        } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("rotateToken".equals(msg.path("kind").asText())) {
-            String tokenId = msg.path("tokenId").asText("");
-            double rotation = msg.path("rotationDeg").asDouble(Double.NaN);
-            if (paused || tokenId.isEmpty() || !msg.path("rotationDeg").isNumber()
-                    || !Double.isFinite(rotation) || msg.path("mapId").asText("").isEmpty()
-                    || msg.path("levelId").asText("").isEmpty()) {
-                session.channels.sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported token rotation", null));
-                return;
-            }
-            host.rotateToken(client.playerId, tokenId, msg.path("mapId").asText(), msg.path("levelId").asText(), rotation)
-                    .orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                        if (error != null || result == null || !result.ok()) {
-                            session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Rotation failed" : result.reason(), null));
-                        } else {
-                            session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                        }
-                    });
-            return;
-        }
-        if ("drawing".equals(msg.path("kind").asText())) {
-            if (paused) {
-                session.channels.sendTo(client.ctx, reject(cmdId, "paused", null));
-                return;
-            }
-            host.editDrawing(client.playerId, msg).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-                if (error != null || result == null || !result.ok()) {
-                    session.channels.sendTo(client.ctx, reject(cmdId, error != null || result == null ? "Drawing failed" : result.reason(), null));
-                } else {
-                    session.channels.sendTo(client.ctx, MAPPER.createObjectNode().put("type", "ack").put("cmdId", cmdId).put("seq", seq(client)).toString());
-                }
-            });
-            return;
-        }
-        if (!"moveToken".equals(msg.path("kind").asText())) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "unknown command", null));
-            return;
-        }
-        String tokenId = msg.path("tokenId").asText("");
-        double x = msg.path("x").asDouble(Double.NaN);
-        double y = msg.path("y").asDouble(Double.NaN);
-        String moveMapKey = lockedChannelKey(client);
-        if (paused) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "paused", tokenId, moveMapKey));
-            return;
-        }
-        if (tokenId.isEmpty() || !Double.isFinite(x) || !Double.isFinite(y)) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "invalid", tokenId, moveMapKey));
-            return;
-        }
-        if (moveMapKey == null || msg.has("mapKey") && (!msg.path("mapKey").isTextual()
-                || !Objects.equals(moveMapKey, msg.path("mapKey").asText()))) {
-            session.channels.sendTo(client.ctx, reject(cmdId, "Map changed", null));
-            return;
-        }
-        host.moveToken(client.playerId, tokenId, x, y, moveMapKey).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
-            if (error != null || result == null) {
-                session.channels.sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
-            } else if (result.ok()) {
-                ObjectNode ack = MAPPER.createObjectNode();
-                ack.put("type", "ack").put("cmdId", cmdId).put("seq", seq(client));
-                session.channels.sendTo(client.ctx, ack.toString());
-                relayTokenMove(client, tokenId, x, y, moveMapKey);
-            } else {
-                session.channels.sendTo(client.ctx, reject(cmdId, result.reason(), tokenId, result.x(), result.y(), moveMapKey));
-            }
-        });
-    }
-
-    private synchronized String lockedChannelKey(OnlineClient client) {
-        return channelKey(client);
-    }
-
-    /**
-     * Forwards an accepted move to the other browser connections on the same map at once instead of waiting for the
-     * next published delta. Only tokens in the published player state are relayed, so hidden tokens never leak; the
-     * authoritative position still arrives with the next delta.
-     */
-    private synchronized void relayTokenMove(OnlineClient sender, String tokenId, double x, double y, String moveMapKey) {
-        MapChannel channel = moveMapKey == null ? null : channels.get(moveMapKey);
-        if (channel == null) {
-            return;
-        }
-        boolean published = false;
-        for (JsonNode token : channel.current.path("tokens")) {
-            if (tokenId.equals(token.path("id").asText())) {
-                published = true;
-                break;
-            }
-        }
-        if (!published) {
-            return;
-        }
-        String json = MAPPER.createObjectNode().put("type", "tokenMoved").put("mapKey", channel.key)
-                .put("id", tokenId).put("x", x).put("y", y).toString();
-        for (OnlineClient other : session.channels.clients.values()) {
-            if (other != sender && channel.key.equals(channelKey(other))) {
-                session.channels.sendLatestTo(other.ctx, moveMapKey.length() + ":" + moveMapKey + tokenId, json);
-            }
-        }
-    }
-
-    private String reject(String cmdId, String reason, String tokenId) {
-        return reject(cmdId, reason, tokenId, Double.NaN, Double.NaN, null);
-    }
-
-    private String reject(String cmdId, String reason, String tokenId, String mapKey) {
-        return reject(cmdId, reason, tokenId, Double.NaN, Double.NaN, mapKey);
-    }
-
-    private String reject(String cmdId, String reason, String tokenId, double hostX, double hostY, String mapKey) {
-        ObjectNode out = MAPPER.createObjectNode();
-        out.put("type", "reject").put("cmdId", cmdId).put("reason", reason);
-        if (tokenId != null && Double.isFinite(hostX) && Double.isFinite(hostY)) {
-            ObjectNode state = MAPPER.createObjectNode();
-            state.put("id", tokenId).put("x", hostX).put("y", hostY);
-            out.set("token", state);
-        } else if (tokenId != null) {
-            ObjectNode state = null;
-            synchronized (this) {
-                MapChannel channel = mapKey == null ? null : channels.get(mapKey);
-                if (channel != null) {
-                    for (JsonNode token : channel.current.path("tokens")) {
-                        if (tokenId.equals(token.path("id").asText())) {
-                            state = MAPPER.createObjectNode();
-                            state.put("id", tokenId).put("x", token.path("x").asDouble()).put("y", token.path("y").asDouble());
-                        }
-                    }
-                }
-            }
-            if (state != null) {
-                out.set("token", state);
-            }
-        }
-        return out.toString();
-    }
-
-    Campaign.Actor chatActor(String playerId) {
-        Campaign c = campaign();
-        if (c == null || playerId == null || c.player(playerId) == null) return null;
-        return c.getActors().stream()
-                .filter(actor -> playerId.equals(actor.getOwnerId()) && !actor.isDisabled()
-                        && actor.getName() != null && !actor.getName().isBlank())
-                .findFirst().orElse(null);
-    }
-
-    private String chatIdentity(String playerId) {
-        Campaign.Actor actor = chatActor(playerId);
-        return actor == null ? "" : actor.getName();
-    }
-
-    private void putChatArtwork(ObjectNode message, String playerId) {
-        Campaign.Actor actor = chatActor(playerId);
-        if (actor == null || actor.getArtwork() == null) return;
-        String url = assets.artworkUrl(campaign().getId(), actor.getArtwork());
-        if (url != null) message.put("fromArtwork", url);
-    }
-
-    private void registerChatArtwork(JsonNode message) {
-        String url = message.path("fromArtwork").asText("");
-        if (url.startsWith("/a/") && url.endsWith(".img"))
-            assets.artworkUrl(campaign().getId(), url.substring(3, url.length() - 4));
-    }
-
-    private String chatName(String playerId, String accountName) {
-        String identity = chatIdentity(playerId);
-        return identity.isEmpty() ? accountName : identity;
-    }
-
-    private void onChat(OnlineClient client, JsonNode msg) {
-        String text = clip(msg.path("text").asText(""));
-        if (text.isBlank()) {
-            return;
-        }
-        try {
-            String to = chatRecipient(msg);
-            boolean emote = msg.has("emoteText");
-            if (emote) {
-                if (!msg.path("emoteText").isTextual())
-                    throw new IllegalArgumentException("Invalid emote text.");
-                String action = clip(msg.path("emoteText").asText());
-                if (action.isBlank()) throw new IllegalArgumentException("Use /em followed by an action.");
-                Campaign.Actor actor = chatActor(client.playerId);
-                if (actor == null) throw new IllegalArgumentException("An active character is required to use /em.");
-                text = clip(actor.getName() + " " + action);
-            }
-            ObjectNode out = chatMessage(client.playerId, client.playerName, to, text);
-            if (emote) out.put("emote", true);
-            ObjectNode rollSource = rollSource(msg);
-            if (rollSource != null) out.set("rollSource", rollSource);
-            if (msg.path("incomingDamage").asBoolean()) {
-                Campaign.Actor actor = ownedActor(client.playerId, msg.path("actorId").asText());
-                out.put("actorId", actor.getId());
-                out.put("incomingDamage", true);
-            }
-            if (msg.has("restDice")) {
-                Campaign.Actor actor = ownedActor(client.playerId, msg.path("actorId").asText());
-                if (to != null || !ChatReportMarkers.isShortRestReport(text) || !msg.path("restDice").isArray() || msg.path("restDice").size() > 100)
-                    throw new IllegalArgumentException("Invalid short-rest dice report.");
-                ArrayNode dice = out.putArray("restDice");
-                String[] lines = text.split("\n");
-                for (JsonNode raw : msg.path("restDice")) {
-                    String expression = raw.path("expression").asText();
-                    int line = raw.path("line").asInt(-1);
-                    if (!expression.replaceAll("\\s", "").matches("(?i)\\d*d\\d+(?:[+-]\\d+)*") || !raw.path("value").isInt()
-                            || raw.path("value").asInt() < 0 || line < 0)
-                        throw new IllegalArgumentException("Invalid downtime die.");
-                    // A die is kept when its structured line fills to the report line it names (the line's end, after the
-                    // report's bullet); a die without one, or whose line is not shown (clipped), cannot be rerolled.
-                    ObjectNode dieText = restDieText(raw.path("text"));
-                    if (dieText == null || line + 2 >= lines.length || !lines[line + 2].endsWith(restDieLine(dieText))) continue;
-                    ObjectNode die = dice.addObject().put("line", line).put("expression", expression).put("value", raw.path("value").asInt());
-                    die.set("text", dieText);
-                    if (raw.has("resource")) {
-                        String resource = raw.path("resource").asText();
-                        if (!List.of("hp", "stress", "armor").contains(resource) || !raw.path("recovery").isInt()
-                                || raw.path("recovery").asInt() < 0 || raw.path("recovery").asInt() > 12
-                                || !raw.path("cleared").isInt() || raw.path("cleared").asInt() < 0 || raw.path("cleared").asInt() > 12)
-                            throw new IllegalArgumentException("Invalid downtime recovery.");
-                        die.put("resource", resource).put("recovery", raw.path("recovery").asInt()).put("cleared", raw.path("cleared").asInt());
-                    }
-                }
-                out.put("actorId", actor.getId());
-                sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
-            }
-            deliver(out, to);
-        } catch (IllegalArgumentException e) {
-            session.channels.sendTo(client.ctx, session.channels.error(e.getMessage()));
-        }
-    }
-
-    private String chatRecipient(JsonNode msg) {
-        String to = msg.path("toId").asText("");
-        if (to.isEmpty()) {
-            return msg.path("whisper").asBoolean(false) ? "dm" : null;
-        }
-        Campaign c = campaign();
-        if (!"dm".equals(to) && (c == null || c.player(to) == null)) {
-            throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
-        }
-        if (!"dm".equals(to) && session.channels.clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
-            throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
-        }
-        return to;
-    }
-
-    private void putRecipient(ObjectNode out, String to) {
-        if (to == null || to.isEmpty()) return;
-        out.put("toId", to);
-        Campaign c = campaign();
-        Campaign.Player player = c == null ? null : c.player(to);
-        if ("dm".equals(to)) out.put("to", "Gamemaster");
-        else if (player != null) out.put("to", chatName(to, player.getName()));
     }
 
     private synchronized void onRoll(OnlineClient client, JsonNode msg) {
@@ -6185,7 +5494,7 @@ public final class OnlineSessionServer {
         String to;
         ObjectNode helpPool = null;
         try {
-            to = chatRecipient(msg);
+            to = session.chat.chatRecipient(msg);
             // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
             if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
             rollSource = rollSource(msg);
@@ -6231,12 +5540,12 @@ public final class OnlineSessionServer {
         }
         ObjectNode out = MAPPER.createObjectNode();
         synchronized (this) {
-            out.put("id", ++chatId);
+            out.put("id", ++session.chat.chatId);
         }
         out.put("type", "roll").put("ts", System.currentTimeMillis());
-        out.put("fromId", client.playerId).put("from", chatName(client.playerId, client.playerName));
-        putChatArtwork(out, client.playerId);
-        putRecipient(out, to);
+        out.put("fromId", client.playerId).put("from", session.chat.chatName(client.playerId, client.playerName));
+        session.chat.putChatArtwork(out, client.playerId);
+        session.chat.putRecipient(out, to);
         out.put("expression", result.expression());
         ArrayNode rolls = out.putArray("rolls");
         result.rolls().forEach(rolls::add);
@@ -6631,7 +5940,7 @@ public final class OnlineSessionServer {
         try {
             boolean persisted = applyAutomaticFeatureTriggers(client, out);
             if (persisted && invisibilityRef != null) invisibilityRolls.put(invisibilityRef, out.deepCopy());
-            deliver(out, to, !persisted);
+            session.chat.deliver(out, to, !persisted);
         } catch (IOException | IllegalArgumentException e) {
             sessionRolls.remove(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
             session.channels.sendTo(client.ctx, session.channels.error("Could not apply the automatic feature: " + e.getMessage()));
@@ -6723,7 +6032,7 @@ public final class OnlineSessionServer {
      * HP/Stress capacity from the v2 slot grants of
      * the sheet's sources ({@code grant} of {@code hp}/{@code stress}, as the browser folds them), read through the stat fold.
      */
-    private void reconcileCapacity(ObjectNode sheet) {
+    void reconcileCapacity(ObjectNode sheet) {
         PassiveStatFold fold = weaponFold(sheet);
         DmCustomEffects.reconcileCapacity(sheet, kind -> (int) fold.total(List.of(kind)));
     }
@@ -6805,7 +6114,7 @@ public final class OnlineSessionServer {
         return catalogs().card(name);
     }
 
-    private ObjectNode rollSource(JsonNode msg) {
+    ObjectNode rollSource(JsonNode msg) {
         // The host's own roll breakdown writes an absent source as null, which a repeat of that roll sends back.
         if (!msg.hasNonNull("rollSource")) return null;
         JsonNode source = msg.path("rollSource");
@@ -6823,201 +6132,7 @@ public final class OnlineSessionServer {
         return out;
     }
 
-    private ObjectNode chatMessage(String fromId, String from, String toId, String text) {
-        ObjectNode out = MAPPER.createObjectNode();
-        synchronized (this) {
-            out.put("id", ++chatId);
-        }
-        out.put("type", "chat").put("ts", System.currentTimeMillis());
-        out.put("fromId", fromId).put("from", chatName(fromId, from));
-        putChatArtwork(out, fromId);
-        putRecipient(out, toId);
-        out.put("text", text);
-        return out;
-    }
-
-    /** Sends a chat/roll message to everyone, or only to the sender and the addressee for whispers. */
-    private void deliver(ObjectNode message, String toId) {
-        deliver(message, toId, true);
-    }
-
-    private synchronized void deliver(ObjectNode message, String toId, boolean persist) {
-        Campaign c = campaign();
-        if (c != null && persist) {
-            store.appendHistory(c.getId(), message);
-        }
-        String json = playerView(message).toString();
-        String fromId = message.path("fromId").asText();
-        if (toId == null || toId.isEmpty()) {
-            session.channels.broadcast(json);
-        } else {
-            for (OnlineClient client : session.channels.clients.values()) {
-                if (client.playerId.equals(toId) || client.playerId.equals(fromId)) {
-                    session.channels.sendTo(client.ctx, json);
-                }
-            }
-        }
-        if (toId == null || toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) {
-            toDm(message);
-        }
-    }
-
     // ---- DM chat page (docs/dm-chat/protocol.md) ----
-
-    /**
-     * Everything the DM's chat receives: the native panel through {@link Host#dmMessage} and the DM chat pages, which get the
-     * same events unmasked ({@code secretReal} kept). A {@code chatUpdate} of a player-to-player whisper is not sent to the pages.
-     */
-    void toDm(JsonNode message) {
-        host.dmMessage(message);
-        if (session.channels.dmChatClients.isEmpty()) return;
-        if ("chatUpdate".equals(message.path("type").asText()) && !dmMaySee(message.path("message"))) return;
-        session.channels.sendToDmChat(message.toString());
-    }
-
-    private static boolean dmMaySee(JsonNode entry) {
-        String to = entry.path("toId").asText("");
-        return to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText());
-    }
-
-    private void onDmChatConnect(WsConnectContext ctx) {
-        String address = ctx.session.getRemoteAddress() instanceof InetSocketAddress remote
-                ? remote.getAddress().getHostAddress() : "";
-        String token = ctx.queryParam("dm-chat");
-        Campaign c = campaign();
-        if (c == null || !session.players.dmChatAuthorized(address, token)) {
-            ctx.closeSession(1008, "DM chat access denied");
-            return;
-        }
-        ctx.session.setIdleTimeout(Duration.ofMinutes(10));
-        session.channels.dmChatClients.put(ctx.sessionId(), new ClientChannels.DmChatClient(ctx, token));
-        ObjectNode hello = MAPPER.createObjectNode().put("type", "dmChatHello").put("protocol", OnlineProtocol.VERSION);
-        hello.put("serverTime", System.currentTimeMillis()).put("sessionId", session.channels.sessionId).put("sessionName", config.sessionName());
-        hello.put("campaignId", c.getId()).put("campaignName", c.getName()).put("dmColor", c.getDmColor());
-        hello.put("historyLimit", DM_CHAT_HISTORY);
-        session.channels.sendTo(ctx, hello.toString());
-        ObjectNode roster = MAPPER.createObjectNode().put("type", "roster").put("dmColor", c.getDmColor());
-        roster.set("players", MAPPER.valueToTree(session.players.roster()));
-        session.channels.sendTo(ctx, roster.toString());
-        session.channels.sendTo(ctx, dmChatHistoryJson());
-    }
-
-    /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
-    private String dmChatHistoryJson() {
-        ObjectNode out = MAPPER.createObjectNode().put("type", "dmHistory");
-        ArrayNode messages = out.putArray("messages");
-        for (JsonNode entry : dmHistory(DM_CHAT_HISTORY)) {
-            registerChatArtwork(entry);
-            messages.add(entry);
-        }
-        return out.toString();
-    }
-
-    private void onDmChatMessage(ClientChannels.DmChatClient chat, String text) throws IOException {
-        String current = session.players.dmChatToken;
-        if (current == null || !MessageDigest.isEqual(current.getBytes(StandardCharsets.UTF_8),
-                chat.token().getBytes(StandardCharsets.UTF_8))) {
-            session.channels.dmChatClients.remove(chat.ctx().sessionId());
-            session.channels.closeAfterFlush(chat.ctx(), 1008, "The DM chat session has expired.");
-            return;
-        }
-        if (text.length() > config.maxMessageBytes()) {
-            session.channels.sendTo(chat.ctx(), session.channels.error("Message too large"));
-            return;
-        }
-        JsonNode msg = MAPPER.readTree(text);
-        String type = msg.path("type").asText("");
-        switch (type) {
-            case "clockSync" -> {
-                ObjectNode out = MAPPER.createObjectNode();
-                out.put("type", "clockSync");
-                out.set("id", msg.path("id"));
-                out.set("clientSent", msg.path("clientSent"));
-                out.put("serverTime", System.currentTimeMillis());
-                session.channels.sendTo(chat.ctx(), out.toString());
-            }
-            case "pong" -> { }
-            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
-                String failure;
-                try {
-                    failure = dmChatCommand(type, msg);
-                } catch (IllegalArgumentException e) {
-                    failure = e.getMessage();
-                }
-                ObjectNode result = MAPPER.createObjectNode().put("type", "dmResult");
-                JsonNode reqId = msg.get("reqId");
-                if (reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber()))
-                    result.set("reqId", reqId);
-                result.put("command", type).put("ok", failure == null);
-                if (failure != null) result.put("error", failure);
-                session.channels.sendTo(chat.ctx(), result.toString());
-            }
-            default -> session.channels.sendTo(chat.ctx(), session.channels.error("The DM chat page cannot send this message."));
-        }
-    }
-
-    private static final List<String> REACTION_TRAITS = List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge");
-
-    /** Runs a DM chat page command through the same DM methods as the native chat; returns an error message or {@code null}. */
-    private String dmChatCommand(String type, JsonNode msg) {
-        if (campaign() == null) return "No online session is running.";
-        return switch (type) {
-            case "dmChat" -> {
-                String text = dmChatText(msg, "text");
-                if (text.isBlank()) yield "Enter a message first.";
-                dmChat(text, dmChatRecipient(msg));
-                yield null;
-            }
-            case "dmEmote" -> dmEmote(dmChatText(msg, "text"), dmChatRecipient(msg));
-            case "dmRoll" -> {
-                String expression = dmChatText(msg, "expression").strip();
-                if (expression.isEmpty()) yield "Enter dice such as 2d6+3 first.";
-                if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
-                yield dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
-            }
-            case "dmReaction" -> {
-                String trait = dmChatText(msg, "trait").strip();
-                String canonical = REACTION_TRAITS.stream().filter(t -> t.equalsIgnoreCase(trait)).findFirst().orElse(null);
-                if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
-                dmReactionPrompt(canonical);
-                yield null;
-            }
-            case "dmGold" -> {
-                JsonNode amount = msg.get("amount");
-                if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToInt() || amount.asInt() <= 0
-                        || amount.asInt() > 999_999_999)
-                    yield "Enter a whole amount of gold, such as /gold 500.";
-                yield dmOfferGold(amount.asInt(), dmChatRecipient(msg));
-            }
-            case "dmDelete" -> {
-                if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
-                        || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
-                    yield "Invalid chat message reference.";
-                yield dmDeleteMessage(msg.path("id").asLong(), msg.path("ts").asLong());
-            }
-            default -> "Unknown DM chat command.";
-        };
-    }
-
-    private static String dmChatText(JsonNode msg, String field) {
-        JsonNode value = msg.get(field);
-        if (value == null || value.isNull()) return "";
-        if (!value.isTextual()) throw new IllegalArgumentException("Invalid " + field + ".");
-        return value.asText();
-    }
-
-    /** {@code null} for Everyone; otherwise a campaign player with an open player connection (DM sheet windows do not count). */
-    private String dmChatRecipient(JsonNode msg) {
-        JsonNode raw = msg.get("toId");
-        if (raw == null || raw.isNull() || raw.isTextual() && raw.asText().isEmpty()) return null;
-        Campaign c = campaign();
-        String to = raw.isTextual() ? raw.asText() : "";
-        if (to.isEmpty() || "dm".equals(to) || c == null || c.player(to) == null)
-            throw new IllegalArgumentException("Whisper recipient not found. Choose another recipient.");
-        if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && to.equals(client.playerId)))
-            throw new IllegalArgumentException("Whisper recipient is offline. Choose another recipient.");
-        return to;
-    }
 
     /**
      * An emote in the DM's own name ({@code /em} on the DM chat page), public or whispered, styled like a player's
@@ -7026,114 +6141,9 @@ public final class OnlineSessionServer {
      * @return an error message, or {@code null} when the emote was posted
      */
     public String dmEmote(String action, String toPlayerId) {
-        if (campaign() == null) return "No online session is running.";
-        String clipped = action == null ? "" : clip(action);
-        if (clipped.isBlank()) return "Use /em followed by an action.";
-        String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
-        ObjectNode message = chatMessage("dm", "DM", to, clip("Gamemaster " + clipped));
-        message.put("emote", true);
-        deliver(message, to);
-        return null;
-    }
-
-    private static String clip(String text) {
-        String trimmed = text.strip();
-        return trimmed.length() > MAX_CHAT_CHARS ? trimmed.substring(0, MAX_CHAT_CHARS) : trimmed;
-    }
-
-    private void onFogExplored(OnlineClient client, JsonNode msg) {
-        Campaign c = campaign();
-        String mapId = msg.path("mapId").asText("");
-        String levelId = msg.path("levelId").asText("");
-        if (c == null || !CampaignStore.safeId(mapId) || !CampaignStore.safeId(levelId)) {
-            return;
-        }
-        BitSet cells = decodeBits(msg.path("cells").asText(""));
-        if (cells == null || cells.isEmpty()) {
-            return;
-        }
-        try {
-            store.mergeFog(c.getId(), client.playerId, mapId, levelId, cells);
-        } catch (IOException e) {
-            // Fog memory is best effort; the client keeps its own copy for the session.
-            LOG.log(Level.WARNING, "Could not store the fog memory of player " + client.playerId, e);
-        }
-    }
-
-    private synchronized void onResync(OnlineClient client, long lastSeq) {
-        MapChannel channel = channelOf(client);
-        if (channel == null) {
-            return;
-        }
-        long seq = channel.seq;
-        if (lastSeq == seq) {
-            return;
-        }
-        long first = lastSeq + 1;
-        boolean contiguous = lastSeq > 0 && lastSeq < seq && !channel.logSeqs.isEmpty()
-                && channel.logSeqs.peekFirst()[0] <= first;
-        if (!contiguous) {
-            session.channels.sendTo(client.ctx, snapshotJson(client));
-            return;
-        }
-        Iterator<long[]> s = channel.logSeqs.iterator();
-        Iterator<String> j = channel.logJson.iterator();
-        while (s.hasNext()) {
-            long n = s.next()[0];
-            String json = j.next();
-            if (n >= first) {
-                session.channels.sendTo(client.ctx, json);
-            }
-        }
+        return session.chat.dmEmote(action, toPlayerId);
     }
 
     // ---- helpers ----
 
-    String resyncSnapshot(String sessionId) {
-        synchronized (this) {
-            OnlineClient client = session.channels.clients.get(sessionId);
-            return client == null || channelOf(client) == null ? null : snapshotJson(client);
-        }
-    }
-
-    static String encodeBits(BitSet bits) {
-        byte[] raw = bits.toByteArray();
-        Deflater deflater = new Deflater(Deflater.BEST_SPEED);
-        deflater.setInput(raw);
-        deflater.finish();
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buffer = new byte[8192];
-        while (!deflater.finished()) {
-            out.write(buffer, 0, deflater.deflate(buffer));
-        }
-        deflater.end();
-        return Base64.getEncoder().encodeToString(out.toByteArray());
-    }
-
-    static BitSet decodeBits(String encoded) {
-        if (encoded == null || encoded.isEmpty()) {
-            return new BitSet();
-        }
-        Inflater inflater = new Inflater();
-        try {
-            inflater.setInput(Base64.getDecoder().decode(encoded));
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[8192];
-            while (!inflater.finished()) {
-                int n = inflater.inflate(buffer);
-                if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
-                    break;
-                }
-                out.write(buffer, 0, n);
-                if (out.size() > MAX_FOG_BYTES) {
-                    return null;
-                }
-            }
-            return BitSet.valueOf(out.toByteArray());
-        } catch (IllegalArgumentException | DataFormatException e) {
-            return null;
-        } finally {
-            inflater.end();
-        }
-    }
 }

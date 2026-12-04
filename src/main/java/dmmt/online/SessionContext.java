@@ -31,6 +31,8 @@ final class SessionContext {
 
     final ClientChannels channels;
     final PlayerSessions players;
+    final MapPublisher maps;
+    final ChatService chat;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -44,6 +46,8 @@ final class SessionContext {
         this.host = host;
         this.channels = new ClientChannels(this);
         this.players = new PlayerSessions(this);
+        this.maps = new MapPublisher(this);
+        this.chat = new ChatService(this);
     }
 
     Campaign campaign() {

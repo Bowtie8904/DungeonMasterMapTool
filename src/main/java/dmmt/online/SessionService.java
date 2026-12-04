@@ -58,6 +58,14 @@ abstract class SessionService {
         return session.players;
     }
 
+    final MapPublisher maps() {
+        return session.maps;
+    }
+
+    final ChatService chat() {
+        return session.chat;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }

@@ -105,6 +105,6 @@ final class ClientChannels extends SessionService {
                     LOG.log(Level.FINE, "Could not close a connection", e);
                 }
             }
-        }, executor, OUTBOX_MAX_MESSAGES, OUTBOX_MAX_BYTES, () -> server().resyncSnapshot(id)));
+        }, executor, OUTBOX_MAX_MESSAGES, OUTBOX_MAX_BYTES, () -> maps().resyncSnapshot(id)));
     }
 }

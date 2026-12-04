@@ -193,7 +193,7 @@ final class PlayerSessions extends SessionService {
         stats.forEach((id, s) -> {
             Campaign.Player player = campaign().player(id);
             if (player != null) {
-                Campaign.Actor actor = server().chatActor(id);
+                Campaign.Actor actor = chat().chatActor(id);
                 result.add(new OnlineSessionServer.RosterEntry(id, names.get(id), (int) s[0], s[1],
                         actor == null ? "" : actor.getName(), player.getColor(), rosterPronouns(actor)));
             }
@@ -307,7 +307,7 @@ final class PlayerSessions extends SessionService {
             OnlineClient removed = session.channels.clients.remove(sessionId);
             if (removed != null) {
                 if (removed.dmActorId != null) return;
-                server().chatActions.disconnect(sessionId).forEach(server()::toDm);
+                chat().chatActions.disconnect(sessionId).forEach(chat()::toDm);
                 if (session.channels.clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
                     loginClaims.remove(removed.playerId);
                 }
@@ -324,7 +324,7 @@ final class PlayerSessions extends SessionService {
             body.put("protocol", OnlineProtocol.VERSION);
             body.put("sessionName", config.sessionName());
             body.put("campaignName", c == null ? "" : c.getName());
-            body.put("paused", server().paused);
+            body.put("paused", maps().paused);
             body.put("maxPlayers", config.maxPlayers());
             ArrayNode players = body.putArray("players");
             if (c != null) {
