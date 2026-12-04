@@ -82,8 +82,8 @@ final class TokenEditing {
             app.editorHistory.bumpVersion();
             app.remoteWorkspace.requestRemoteWorkspaceCommit();
         }
-        if (app.groupSelection.copiedItems != null && app.groupSelection.copiedItems.definitions.containsKey(definition.getId())) {
-            app.groupSelection.copiedItems.definitions.put(definition.getId(), TokenLibraryService.copy(definition));
+        if (app.clipboard.copiedItems != null && app.clipboard.copiedItems.definitions.containsKey(definition.getId())) {
+            app.clipboard.copiedItems.definitions.put(definition.getId(), TokenLibraryService.copy(definition));
         }
         app.renderDm();
         app.playerWindow.renderPlayer();

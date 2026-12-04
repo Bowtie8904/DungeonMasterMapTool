@@ -312,8 +312,8 @@ class TokenSupportTest
             assertEquals(33.45, token(f, id).getRotationDeg(), 1e-9);
             f.canvas.getOnScroll().handle(wheel(f.canvas, 350, 250, 40, false, false));
             assertNotEquals(dmBefore.getZoom(), f.project.getViews().getDmCamera().getZoom(), "Wheel elsewhere still zooms");
-            f.app.groupSelection.copySelection();
-            f.app.groupSelection.pasteSelection();
+            f.app.clipboard.copySelection();
+            f.app.clipboard.pasteSelection();
             assertEquals(33.45, f.project.getTokens().getLast().getRotationDeg(), 1e-9);
         });
     }
@@ -458,8 +458,8 @@ class TokenSupportTest
             f.api.execute("tools.undo", Map.of());
             assertEquals(100, token(f, first).getX());
             assertEquals(250, token(f, second).getX());
-            assertTrue((boolean)f.app.groupSelection.copySelection());
-            f.app.groupSelection.pasteSelection();
+            assertTrue((boolean)f.app.clipboard.copySelection());
+            f.app.clipboard.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             assertEquals(4, f.project.getTokens().stream().map(DmProject.TokenInstance::getId).distinct().count());
             f.api.execute("tools.undo", Map.of());
@@ -493,8 +493,8 @@ class TokenSupportTest
             assertEquals(154, second.getX() - first.getX());
             assertEquals(54, second.getY() - first.getY());
             assertTrue(f.project.getTokens().stream().anyMatch(t -> t.getX() % 50 == 0 && t.getY() % 50 == 0));
-            assertTrue((boolean)f.app.groupSelection.copySelection());
-            f.app.groupSelection.pasteSelection();
+            assertTrue((boolean)f.app.clipboard.copySelection());
+            f.app.clipboard.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             var pastedFirst = f.project.getTokens().get(2);
             var pastedSecond = f.project.getTokens().get(3);

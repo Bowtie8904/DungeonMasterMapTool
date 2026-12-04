@@ -813,8 +813,8 @@ class MapBuildingToolsTest {
             f.api.execute("tools.undo", Map.of());
             assertEquals(50, f.project.getTextBoxes().getFirst().getX());
             f.api.execute("tools.redo", Map.of());
-            assertTrue((boolean) f.app.groupSelection.copySelection());
-            f.app.groupSelection.pasteSelection();
+            assertTrue((boolean) f.app.clipboard.copySelection());
+            f.app.clipboard.pasteSelection();
             assertEquals(2, f.project.getTextBoxes().size());
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertNotEquals("name", pasted.getId());
@@ -1511,8 +1511,8 @@ class MapBuildingToolsTest {
             ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(rotated, 1200, 18);
             assertCentered(rotated, 190, 30);
             f.app.state.setSelectedTextId(label.getId());
-            assertTrue((boolean) f.app.groupSelection.copySelection());
-            f.app.groupSelection.pasteSelection();
+            assertTrue((boolean) f.app.clipboard.copySelection());
+            f.app.clipboard.pasteSelection();
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertFalse(pasted.isRoomLabelAnchored());
             assertTrue(pasted.isRoomLabel());

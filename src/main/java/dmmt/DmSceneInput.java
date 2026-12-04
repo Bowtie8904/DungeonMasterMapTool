@@ -125,13 +125,13 @@ final class DmSceneInput {
             return true;
         }
         if (event.isControlDown() && code == KeyCode.C) {
-            if (app.groupSelection.copySelection()) {
+            if (app.clipboard.copySelection()) {
                 event.consume();
             }
             return true;
         }
         if (event.isControlDown() && code == KeyCode.V) {
-            if (app.groupSelection.pasteSelection()) {
+            if (app.clipboard.pasteSelection()) {
                 event.consume();
             }
             return true;

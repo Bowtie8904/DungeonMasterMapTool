@@ -620,6 +620,7 @@ public class DungeonMasterMapToolApplication extends Application {
     final TokenEditing tokenEditing = new TokenEditing(this);
     final LightEditing lightEditing = new LightEditing(this);
     final GroupSelection groupSelection = new GroupSelection(this);
+    final SelectionClipboard clipboard = new SelectionClipboard(this);
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
     final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
