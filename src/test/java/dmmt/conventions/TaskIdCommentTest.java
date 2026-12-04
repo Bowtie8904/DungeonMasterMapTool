@@ -61,7 +61,10 @@ class TaskIdCommentTest {
         }
         for (Path file : files) {
             String key = AllowList.key(file);
-            for (JavaSource.Comment comment : new JavaSource(Files.readString(file)).comments()) {
+            String text = Files.readString(file);
+            // Only a file with an ID-shaped token anywhere needs scanning for its comments; that is a small share of them.
+            if (ID.matcher(text).results().allMatch(match -> NAMES.contains(match.group()))) continue;
+            for (JavaSource.Comment comment : new JavaSource(text).comments()) {
                 for (String id : taskIds(comment.text())) {
                     found.computeIfAbsent(key + " " + id, k -> new ArrayList<>()).add("line " + comment.line());
                 }
