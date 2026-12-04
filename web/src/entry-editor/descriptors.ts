@@ -61,6 +61,32 @@ export const TRACK_OPTIONS = opts(['hope', 'Hope'], ['stress', 'Stress'], ['hp',
   ['scars', 'Scars', 'Crossed-out Hope slots.'], ['permanentHp', 'permanently marked HP'],
   ['companionStress', 'companion\'s Stress', 'The Stress of the character\'s companion.']);
 
+/** Task CE7: the one-of form of a track whose name is plural ("1 Armor Slot"); the others read the same for one and many. */
+export const TRACK_ONE: Readonly<Record<string, string>> = { armor: 'Armor Slot', scars: 'Scar' };
+
+/**
+ * Task CE7: nouns of the summary's amounts (`{amount*noun}`), for one and for many: "1 use", "2 uses". An unlabelled shared
+ * pool or resource of this entry counts points of it.
+ */
+export const NOUNS: Readonly<Record<string, { one: string; many: string }>> = {
+  use: { one: 'use', many: 'uses' },
+  time: { one: 'time', many: 'times' },
+  die: { one: 'die', many: 'dice' },
+  extraDie: { one: 'extra die', many: 'extra dice' },
+  character: { one: 'character', many: 'characters' },
+  creature: { one: 'creature', many: 'creatures' },
+  trainingPick: { one: 'more companion training pick', many: 'more companion training picks' },
+  extraMove: { one: 'extra move', many: 'extra moves' },
+  hpSlot: { one: 'HP slot', many: 'HP slots' },
+  stressSlot: { one: 'Stress slot', many: 'Stress slots' },
+  domainCard: { one: 'domain card', many: 'domain cards' },
+  armorSlot: { one: 'Armor Slot', many: 'Armor Slots' },
+  stress: { one: 'Stress', many: 'Stress' },
+  hp: { one: 'HP', many: 'HP' },
+  poolPoint: { one: 'point of the shared pool', many: 'points of the shared pool' },
+  resourcePoint: { one: 'point of this entry\'s resource', many: 'points of this entry\'s resource' },
+};
+
 export const STAT_OPTIONS = opts(['evasion', 'Evasion'], ['armorScore', 'Armor Score'], ['majorThreshold', 'Major threshold'],
   ['severeThreshold', 'Severe threshold'], ['thresholds', 'both damage thresholds'], ['proficiency', 'Proficiency'],
   ['loadoutMax', 'loadout size', 'How many domain cards fit in the loadout.'], ['traits', 'every trait'],
@@ -194,10 +220,10 @@ export const TRIGGERS: Readonly<Record<'passive' | 'action' | 'roll' | 'event' |
     name: 'When something becomes true', help: 'Watches the character and runs when a condition starts or stops being true.',
     example: { category: 'armor', entry: 'blacksignal-harness' },
     fields: {
-      condition: field('Condition', 'formula', 'What is watched, as a formula that is yes or no.'),
+      condition: field('Condition', 'formula', 'What is watched: something that is either true or not (changed in expert view).'),
       edge: choice('Runs when it', 'Whether it runs when the condition starts or stops being true.',
         opts(['enter', 'becomes true'], ['exit', 'stops being true'])),
-      given: advanced(field('Only while', 'formula', 'Only counts while this formula is true.')),
+      given: advanced(field('Only while', 'formula', 'It only counts while this is true (changed in expert view).')),
     },
     defaults: { condition: { expr: 'false' }, edge: 'enter' },
   },
@@ -207,11 +233,11 @@ export const TRIGGERS: Readonly<Record<'passive' | 'action' | 'roll' | 'event' |
     fields: {
       exclusive: field('Only one character can claim it', 'toggle', 'The first claim closes it for everyone else.'),
       sourceOnly: field('Only the posting character', 'toggle', 'Only the character who posted the report may claim it.'),
-      invitedBy: advanced(field('Offered by', 'id', 'The source that offers this claim ("card:<name>", "feat:<name>", …).')),
+      invitedBy: advanced(field('Offered by', 'id', 'The card or feature that offers this claim.')),
       opens: advanced(field('Opens an action', 'group', 'After the claim, the claimant can use an action of the effect it gave them.', {
         fields: {
-          effect: field('Effect', 'name', 'The key of the effect the claim applies.'),
-          feature: field('Feature number', 'whole', 'Which feature of that effect (counting from 0).'),
+          effect: field('Effect', 'name', 'Which effect the claim gives.'),
+          feature: field('Feature number', 'whole', 'Which of that effect\'s features: 0 is the first, 1 the second, and so on.'),
           rule: field('Action', 'id', 'The action of that feature.', { ref: 'rule' }),
         },
       })),
@@ -299,14 +325,14 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       effectCounters: field('Effect counters', 'list', 'Counts of an effect shown on the card.', {
         fields: {
           label: field('Label', 'name', 'Shown next to the count.'),
-          effect: field('Effect', 'name', 'The key of the counted effect.'),
+          effect: field('Effect', 'name', 'Which effect is counted.'),
           cardOnly: field('Only on the card', 'toggle', 'Shown only on the card.'),
         },
       }),
       dicePools: field('Dice pools', 'list', 'Dice held by an effect, shown on the card.', {
         fields: {
           label: field('Label', 'name', 'Shown with the dice.'),
-          effect: field('Effect', 'name', 'The key of the effect holding the dice.'),
+          effect: field('Effect', 'name', 'Which effect holds the dice.'),
           face: field('Face value', 'resultName', 'The effect value holding the die\'s face.'),
         },
       }),
@@ -325,7 +351,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
   effect: {
     name: 'Effect', help: 'A condition or bonus put on a character, with its own name, duration and automation.',
     fields: {
-      key: field('Effect key', 'name', 'Identifies the effect: removing or counting effects uses it.'),
+      key: advanced(field('Internal name', 'name', 'Identifies the effect, so other steps can end or count it.')),
       name: field('Name', 'name', 'The effect\'s name on the sheet.'),
       kind: choice('Kind', 'Helpful or harmful.', opts(['buff', 'helpful'], ['debuff', 'harmful'])),
       duration: field('Lasts', 'duration', 'How long the effect lasts.', { options: DURATION_OPTIONS }),
@@ -335,7 +361,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
           'Only from an action, a roll or a claim.'])),
       group: advanced(field('Effect group', 'id', 'Applying it first removes the character\'s other effects of this group.')),
       tags: advanced(field('Tags', 'list', 'Tags other formulas can look for ("name" or "name:value").', { item: 'name' })),
-      text: field('Text', 'text', 'The effect\'s description; may use {placeholders} of its values.'),
+      text: field('Text', 'text', 'The effect\'s description. Words in {curly braces} are filled in from its values.'),
       bindings: advanced(field('Values', 'values', 'Values worked out when the effect is applied, usable as {placeholders}.')),
       ends: field('Ends when', 'list', 'Events that end the effect early.', { shape: 'effectEnd' }),
       while: field('Only while', 'condition', 'The effect ends as soon as this is no longer true.'),
@@ -498,7 +524,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
         { placement: place(['rollBefore'], 'Only directly in a before-roll behaviour.', { topLevel: true }) })),
     },
     defaults: { resource: { track: 'hope' }, amount: 1 },
-    summary: 'Spend {amount} {resource}.',
+    summary: 'Spend {amount*resource}.',
     placement: ANYWHERE_OR_CLAIM,
   },
   change: {
@@ -512,19 +538,24 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       as: resultName('Later steps read how much actually changed under this name.'),
     },
     defaults: { resource: { track: 'hope' }, operation: 'gain', amount: 1 },
-    summary: '{operation|how} {amount} {resource}[ of {target}].',
-    phrases: { operation: { gain: 'Gain', clear: 'Clear', mark: 'Mark', set: 'Set to' } },
+    summary: '{operation|how} {amount*resource}[ for {target}].',
+    variants: [
+      { when: 'operation', is: ['set'], summary: 'Set {resource}[ for {target}] to {amount}.' },
+      { when: ['target', 'operation'], summary: '{target} {operation|does} {amount*resource}.' },
+    ],
+    phrases: { operation: { gain: 'Gain', clear: 'Clear', mark: 'Mark', set: 'Set to' }, 'operation|does': { gain: 'gains', clear: 'clears', mark: 'marks' } },
     placement: place([...ORDINARY, 'claim', ...LIFECYCLE], 'Not in an always-on behaviour.'),
   },
   use: {
     name: 'Use up a use', group: 'costs', help: 'Uses one of a limited number of uses (declared with "Uses per …"). When none are left, the behaviour cannot be used.',
     example: { category: 'ancestries', entry: 'aetheris' },
     fields: {
-      counter: field('Uses', 'id', 'Which uses (the internal name of a "Uses per …" step).', { ref: 'counter' }),
+      counter: field('Uses', 'id', 'Which limited uses (set up with a "Uses per …" step).', { ref: 'counter' }),
       deferred: advanced(field('Only check', 'toggle', 'Only checks that a use is left; a later behaviour uses it.')),
     },
     defaults: { counter: 'uses' },
-    summary: 'Use {counter}.',
+    summary: 'Use it once ({counter}).',
+    variants: [{ when: 'deferred', summary: 'Check that a use is left ({counter}).' }],
     placement: ANYWHERE,
   },
   consumeItem: {
@@ -585,7 +616,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       value: field('By', 'number', 'How much is added (negative to lower it).'),
     },
     defaults: { stat: 'evasion', value: 1 },
-    summary: '{+value} {stat}.',
+    summary: '{+value} to {stat}.',
+    variants: [{ when: 'value', formula: true, summary: 'Add {value} to {stat}.' }],
     placement: PASSIVE,
   },
   // Rolls
@@ -599,6 +631,10 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     },
     defaults: { value: 1 },
     summary: 'Add[ {value}][ {dice}] to the roll.',
+    variants: [
+      { when: ['dice', 'value'], summary: 'Add {dice} and {value} to the roll.' },
+      { when: 'value', negative: true, summary: 'Subtract {-value} from the roll.' },
+    ],
     placement: ROLLS,
   },
   dualityDice: {
@@ -627,6 +663,14 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     },
     defaults: { operation: 'advantage' },
     summary: '{operation}[ ({die})][, d{size}][, +{value}].',
+    variants: [
+      { when: ['operation', 'die', 'size'], is: ['replaceDie'], summary: 'Replace {die} with a d{size}.' },
+      { when: ['operation', 'size'], is: ['advantageDie'], summary: 'Use a d{size} as the advantage die.' },
+      { when: ['operation', 'size'], is: ['disadvantageDie'], summary: 'Use a d{size} as the disadvantage die.' },
+      { when: ['operation', 'die', 'value'], is: ['bonus'], summary: 'Add {+value} to {die}.' },
+      { when: ['operation', 'die'], is: ['reroll'], summary: 'Reroll {die}.' },
+      { when: ['operation', 'die'], is: ['repeat'], summary: 'Roll {die} again.' },
+    ],
     placement: ROLLS,
   },
   rollOutcome: {
@@ -693,6 +737,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     },
     defaults: { hope: 1 },
     summary: 'The roll\'s reward[ gives {hope} more Hope][ clears {stress} more Stress][{instead|instead}].',
+    variants: [{ when: ['hope', 'stress'], summary: 'The roll\'s reward gives {hope} more Hope and clears {stress} more Stress[{instead|instead}].' }],
     phrases: { instead: { true: ': the other steps are offered instead' } },
     placement: place(['rollAfter'], 'Only directly in an automatic after-roll behaviour for your own roll.', { topLevel: true }),
   },
@@ -724,7 +769,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       as: resultName(),
     },
     defaults: { where: true, count: 1, prompt: 'Choose a die to remove' },
-    summary: 'Remove {count} dice ("{prompt}") and post the roll again.',
+    summary: 'Remove {count*die} ("{prompt}") and post the roll again.',
     placement: AFTER_ROLL,
   },
   requestRoll: {
@@ -743,8 +788,11 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       as: resultName(),
     },
     defaults: { trait: 'Agility', as: 'roll' },
-    summary: 'Ask for a roll[{attack|attack}][{reaction|reaction}][ with {trait}][ against difficulty {difficulty}].',
-    phrases: { attack: { true: ' (an attack)' }, reaction: { true: ' (a reaction)' } },
+    summary: 'Ask for a roll[ with {trait}][ against difficulty {difficulty}].',
+    variants: [
+      { when: 'attack', summary: 'Ask for an attack roll[ with {trait}][ against difficulty {difficulty}].' },
+      { when: 'reaction', summary: 'Ask for a reaction roll[ with {trait}][ against difficulty {difficulty}].' },
+    ],
     placement: ACTION_ONLY,
   },
   requestChatRoll: {
@@ -765,7 +813,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       spent: advanced(field('Spent unit', 'name', 'Makes it a resource roll: "<count> <unit>".')),
       spentOne: advanced(field('Spent unit (one)', 'name', 'The unit for a count of 1.')),
       consequence: field('Result line', 'text', 'A line shown on the roll; {result} is its total.'),
-      values: advanced(field('Placeholder values', 'values', 'Values for the result line\'s other {placeholders}.')),
+      values: advanced(field('Values for the {curly braces}', 'values', 'What fills the result line\'s other words in {curly braces}.')),
       host: advanced(field('Rolled by the host', 'toggle', 'The host rolls and posts it with the action.', { placement: place(['action'], 'Only in an action.') })),
       action: advanced(field('Action tag', 'id', 'Tags the roll so other behaviours can react to it.')),
     },
@@ -846,7 +894,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       ...minMax, as: resultName(),
     },
     defaults: { prompt: 'Choose dice', roll: { expr: 'event.roll' }, min: 1, max: 1, as: 'dice' },
-    summary: 'Ask the player to pick {pick} dice of {roll} ("{prompt}").',
+    summary: 'Ask the player to pick {pick*die} from {roll} ("{prompt}").',
     placement: ANYWHERE,
   },
   // Effects and reports
@@ -866,7 +914,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Remove an effect', group: 'effects', help: 'Ends an effect on the character or a target.',
     example: { category: 'armor', entry: 'blacksignal-harness' },
     fields: {
-      key: field('Effect key', 'name', 'The key of the effect removed.', { ref: 'effect' }),
+      key: field('Effect', 'name', 'Which effect ends.', { ref: 'effect' }),
       target: field('From', 'formula', 'Whose effect (the character itself when empty).', { character: 'one' }),
       fromSource: field('Only this entry\'s', 'toggle', 'Only the copies this entry applied.'),
       self: field('This effect itself', 'toggle', 'In an effect: ends this effect.'),
@@ -896,11 +944,11 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     placement: ANYWHERE,
   },
   report: {
-    name: 'Tell the table', group: 'effects', help: 'Adds a line to the chat report; {placeholders} are filled with values.',
+    name: 'Tell the table', group: 'effects', help: 'Adds a line to the chat report. Words in {curly braces} are filled in by the game.',
     example: { category: 'ancestries', entry: 'firbolg' },
     fields: {
       text: field('Line', 'text', 'The line; {source} is the entry\'s name.'),
-      values: field('Placeholder values', 'values', 'The values of the line\'s other {placeholders}.'),
+      values: field('Values for the {curly braces}', 'values', 'What fills the line\'s other words in {curly braces}.'),
     },
     defaults: { text: '' },
     summary: 'Tell the table: "{text}"',
@@ -910,9 +958,9 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     name: 'Start a countdown', group: 'effects', help: 'Starts a GM countdown.',
     example: { category: 'domain-cards', entry: 'mass-disguise' },
     fields: {
-      name: field('Countdown name', 'text', 'The countdown\'s name; may use {placeholders}.'),
+      name: field('Countdown name', 'text', 'The countdown\'s name. Words in {curly braces} are filled in by the game.'),
       start: field('Starts at', 'number', 'The countdown\'s starting value.'),
-      values: field('Placeholder values', 'values', 'The values of the name\'s {placeholders}.'),
+      values: field('Values for the {curly braces}', 'values', 'What fills the name\'s words in {curly braces}.'),
     },
     defaults: { name: 'Countdown', start: 3 },
     summary: 'Start the countdown "{name}" at {start}.',
@@ -950,8 +998,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       })),
     },
     defaults: { prompt: 'Choose one', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], min: 1, max: 1, as: 'choice' },
-    summary: 'Ask the player to pick {pick} of[ {options}][{optionsFrom|list}] ("{prompt}").',
-    phrases: { optionsFrom: { '*': ' options from a list' } },
+    summary: 'Ask the player to pick {pick} of {options} ("{prompt}").',
+    variants: [{ when: 'optionsFrom', summary: 'Ask the player to pick {pick} from a list of options ("{prompt}").' }],
     placement: ANYWHERE_OR_CLAIM,
   },
   requestAmount: {
@@ -988,8 +1036,9 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       as: resultName('Later steps read the picked characters under this name.'),
     },
     defaults: { prompt: 'Choose allies', from: 'connectedParty', includeSelf: false, min: 1, max: 1, as: 'targets' },
-    summary: 'Ask the player to pick {pick} of {from}[{includeSelf|self}] ("{prompt}").',
-    phrases: { includeSelf: { true: ' (yourself included)' } },
+    summary: 'Ask the player to pick {pick*character} from {from}[{includeSelf|self}] ("{prompt}").',
+    variants: [{ when: 'all', summary: 'Pick everyone from {from}[{includeSelf|self}].' }],
+    phrases: { includeSelf: { true: ' (you included)' } },
     placement: ANYWHERE,
   },
   selectEntities: {
@@ -999,7 +1048,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       filter: advanced(field('Only if', 'condition', 'Only creatures for which this is true.')), as: resultName(),
     },
     defaults: { prompt: 'Choose', kind: 'entity', min: 1, max: 1, as: 'entities' },
-    summary: 'Ask the player to pick {pick} creatures ("{prompt}").',
+    summary: 'Ask the player to pick {pick*creature} ("{prompt}").',
     placement: ANYWHERE,
   },
   borrowCard: {
@@ -1055,7 +1104,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'armor', entry: 'cloverweave-cloak' },
     fields: { value: field('Value', 'value', 'The value.'), as: resultName() },
     defaults: { value: 0, as: 'value' },
-    summary: 'Remember {value}.',
+    summary: 'For the later steps, work out {value}.',
     placement: place(['passive', ...ORDINARY, 'claim'], 'Not in an effect ending or an Armor clear.'),
   },
   // Uses and resources (declarations)
@@ -1068,7 +1117,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       per: field('Come back', 'period', 'When the uses come back.', { options: PERIOD_OPTIONS }),
     },
     defaults: { id: 'uses', max: 1, per: 'longRest' },
-    summary: 'Uses: {max}, back {per}.',
+    summary: 'Has {max*use}, refilled {per}.',
     placement: DECLARATION,
   },
   resource: {
@@ -1109,7 +1158,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       display: advanced(field('Shown value', 'number', 'The number the sheet shows.')),
     },
     defaults: { id: 'pool', pool: 'pool', access: 'read' },
-    summary: 'Use a shared pool[ “{label}”] ({access}).',
+    summary: 'Use points shared with other entries[, called “{label}”] ({access}).',
     placement: DECLARATION,
   },
   state: {
@@ -1124,14 +1173,14 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       optional: field('May be empty', 'toggle', 'The value may be unset.'),
     },
     defaults: { id: 'value', valueType: 'number', initial: 0 },
-    summary: '{id}[ starts as {initial}].',
+    summary: 'Keep track of {id}[ (starts at {initial})].',
     placement: DECLARATION,
   },
   counterMax: {
     name: 'More uses for another entry', group: 'declarations', help: 'While the character has this, another entry\'s uses are at least this many.',
     example: { category: 'classes', entry: 'bard-troubadour-mastery' },
     fields: {
-      source: field('Entry', 'id', 'The other entry ("feat:<name>", "card:<name>", …).', { ref: 'entry' }),
+      source: field('Entry', 'id', 'The other card or feature whose uses go up.', { ref: 'entry' }),
       counter: field('Uses', 'id', 'The other entry\'s uses.', { ref: 'otherCounter' }),
       max: field('At least', 'whole', 'The number of uses.'),
     },
@@ -1163,6 +1212,13 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     },
     defaults: { operation: 'reduce', amount: 1 },
     summary: 'Incoming damage: {operation}[ {amount}][ {resource}].',
+    variants: [
+      { when: ['operation', 'amount'], is: ['armorSlots'], summary: 'Incoming damage: allow up to {amount*armorSlot}.' },
+      { when: ['operation', 'amount'], is: ['saveArmor'], summary: 'Incoming damage: save up to {amount*armorSlot}.' },
+      { when: ['operation', 'amount'], is: ['markStress'], summary: 'Incoming damage: mark {amount*stress} instead.' },
+      { when: ['operation', 'amount'], is: ['hp', 'markedHp'], summary: 'Incoming damage: {operation} {+amount}.' },
+      { when: ['operation', 'amount', 'resource'], is: ['armorCost'], summary: 'Incoming damage: each Armor Slot also costs {amount*resource}.' },
+    ],
     placement: DAMAGE_BEFORE,
   },
   damageGate: {
@@ -1172,13 +1228,17 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       gate: choice('Only when', 'Which damage.', opts(['severity', 'the damage is of a severity'], ['armorMarked', 'an Armor Slot was marked'],
         ['lastArmor', 'it is the last Armor Slot'], ['lastHp', 'it would mark the last HP'], ['markingHp', 'it marks HP'],
         ['minMarkedHp', 'it marks at least this many HP'], ['avoidsAll', 'all of it can be avoided'], ['finalSevere', 'it ends up Severe'],
-        ['noArmorSlot', 'instead of marking an Armor Slot'], ['marksHp', 'HP are marked'], ['preserveOnHp', 'HP would be marked (keeps an effect going)'],
+        ['noArmorSlot', 'it is used instead of marking an Armor Slot'], ['marksHp', 'HP are marked'], ['preserveOnHp', 'HP would be marked (keeps an effect going)'],
         ['preserveOnDamage', 'damage is taken (keeps an effect going)'])),
       severity: field('Severity', 'list', 'The severities.', { options: opts(['minor', 'Minor'], ['major', 'Major'], ['severe', 'Severe'], ['massive', 'Massive']) }),
       amount: field('At least', 'whole', 'The fewest HP.'),
     },
     defaults: { gate: 'markingHp' },
     summary: 'Only when {gate}[: {severity}][ ({amount})].',
+    variants: [
+      { when: ['gate', 'severity'], is: ['severity'], summary: 'Only when the damage is {severity}.' },
+      { when: ['gate', 'amount'], is: ['minMarkedHp'], summary: 'Only when it marks at least {amount*hp}.' },
+    ],
     placement: DAMAGE_BEFORE,
   },
   damageDice: {
@@ -1542,7 +1602,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'classes', entry: 'ranger-beastbound-mastery' },
     fields: { count: field('Picks', 'whole', 'How many picks.') },
     defaults: { count: 1 },
-    summary: '{count} more companion training picks.',
+    summary: '{count*trainingPick}.',
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
   summonEntities: {
@@ -1553,7 +1613,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       unavailable: field('Why it is unavailable', 'text', 'Shown when no more can be summoned.'),
     },
     defaults: { count: 1 },
-    summary: 'Summon {count} creatures.',
+    summary: 'Summon {count*creature}.',
     placement: ACTION_ONLY,
   },
   createEntity: {
@@ -1617,7 +1677,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'armor', entry: 'love-guard' },
     fields: { amount: field('Evasion', 'whole', 'How much Evasion.'), counter: field('Uses', 'id', 'The uses it spends.', { ref: 'counter' }) },
     defaults: { amount: 1, counter: 'uses' },
-    summary: 'Help with {+amount} Evasion, using {counter}.',
+    summary: 'Help with {+amount} Evasion ({counter}).',
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
   creation: {
@@ -1695,16 +1755,16 @@ export const SETTING_PHRASES: Readonly<Record<string, Readonly<Record<string, st
     critical: 'only on a critical', minimumProficiency: 'Proficiency may be 0', rerollBelow: 'reroll dice below {value}',
   },
   damageRules: {
-    extraDice: '{value} extra dice', dropLowest: 'drop the lowest {value}', maximumOnes: 'ones count as the maximum',
+    extraDice: '{value*extraDie}', dropLowest: 'drop the lowest {value}', maximumOnes: 'ones count as the maximum',
     proficiencyOnly: 'only Proficiency dice', onesAs: 'ones count as {value}', onesBonus: '+{value} for each one',
     explode: 'maximum results roll again', typeChoice: 'the player chooses the damage type',
   },
   creation: {
-    hp: '{value} HP slots', stress: '{value} Stress slots', evasion: '{value} Evasion', domainCards: '{value} domain cards',
+    hp: '{value*hpSlot}', stress: '{value*stressSlot}', evasion: '{value} Evasion', domainCards: '{value*domainCard}',
     experienceBonus: '{value} Experience bonus', domains: 'domains: {value}',
   },
   restConfig: {
-    extraMoves: '{value} extra moves', longMovesInShort: 'long rest moves in a short rest', rest: 'on a {value}', move: 'changes {value}',
+    extraMoves: '{value*extraMove}', longMovesInShort: 'long rest moves in a short rest', rest: 'on a {value}', move: 'changes {value}',
     bonus: 'a bonus of {value}', reroll: 'a rest die can be rerolled', additional: 'does not take a move', afterRefresh: 'after uses are refreshed',
     table: 'rolls on a table', craft: 'crafts', cast: 'uses {value}', forage: 'forages',
   },
@@ -1723,7 +1783,9 @@ export const WHEN_PHRASES = {
   scope: { sourceWeapon: ' with this weapon', primaryWeapon: ' with the primary weapon', secondaryWeapon: ' with the secondary weapon', anyWeapon: ' with a weapon' } as Readonly<Record<string, string>>,
   sourceRoll: 'the roll of “{name}”',
   eventChoice: ', you may choose to',
-  watch: { enter: 'When {condition} becomes true', exit: 'When {condition} stops being true' } as Readonly<Record<string, string>>,
+  watch: { enter: 'As soon as {condition}', exit: 'As soon as it is no longer true that {condition}' } as Readonly<Record<string, string>>,
+  /** A watched condition that is always true. */
+  watchAlways: { enter: 'Right away', exit: 'Never' } as Readonly<Record<string, string>>,
   claim: 'When another character claims it from the chat',
   onlyIf: 'only if {condition}',
   stepsNone: 'Nothing happens.',
@@ -1736,10 +1798,12 @@ export const VALUE_WORDS = {
   state: 'the saved value “{name}”', formula: 'the formula “{expr}”', longFormula: 'a custom formula', custom: 'a custom value',
   list: '{count} values', group: 'several values', steps: '{count} steps', noSteps: 'nothing', none: 'none',
   range: '{min} to {max}',
+  /** Task CE7: a worked-out amount: "Stress equal to your level". */
+  equalTo: '{noun} equal to {amount}',
   diceFormula: 'dice worked out by a formula',
   // Things the summary names by their label or describes, never by their internal name.
-  uses: 'one of its uses ({max} per {period})', usesUnknown: 'one of its uses', otherUses: 'its uses',
-  savedValue: 'a saved value', ownResource: 'a resource of this entry', sharedPool: 'shared pool points', restMove: 'a rest move',
+  uses: '{max} per {period}', usesUnknown: 'limited uses', otherUses: 'its uses',
+  savedValue: 'the saved value', ownResource: 'a resource of this entry', sharedPool: 'the shared pool', restMove: 'a rest move',
   rule: 'another behaviour of this entry', template: 'a template', handler: 'a registered handler', mode: 'a mode',
   entity: 'a creature', entry: 'another entry', effect: 'an effect', craft: 'a crafting move', labelled: '“{label}”',
   experienceRoll: 'an Experience roll', companionRoll: 'a companion roll',
@@ -1747,4 +1811,10 @@ export const VALUE_WORDS = {
   orJoin: ' or ', andJoin: ' and ', listJoin: ', ',
   otherwise: 'Otherwise:', row: 'On {range}:', rowText: '“{text}”', effectWhile: 'While the effect lasts:',
 };
+
+/** Task CE7: last touches of a summary sentence, where a placeholder's words meet the template's ("the effect an effect"). */
+export const SUMMARY_TIDY: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bthe effect an effect\b/g, 'an effect'],
+  [/\(starts at none\)/g, '(starts empty)'],
+];
 

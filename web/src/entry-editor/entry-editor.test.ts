@@ -408,7 +408,12 @@ describe('entry editor screens: review fixes', () => {
     const dialog = openDialog(dom.body as unknown as FakeElement)!;
     await dialog.querySelectorAll('button.ee-picker-card').find(node => node.dataset.step === 'rollModifier')!.click();
     await settle();
-    expect(dialog.querySelector('.ee-example')!.text()).toMatch(/^Example from the catalog: Centaur: Add .+ to the roll\.$/);
+    expect(dialog.querySelector('.ee-example')!.text()).toMatch(/^Example from the catalog: Centaur: Add .+ to the roll(, then .+)?\.$/);
+  });
+
+  it('words a step example as one sentence with the step next to it (task CE7)', () => {
+    const file = catalogFiles().find(item => item.category === 'domain-cards' && item.stem === 'dark-whispers')!;
+    expect(exampleWords(file.entry, 'spend')).toBe('Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.');
   });
 
   it('finds every step example in the catalog by its id', () => {

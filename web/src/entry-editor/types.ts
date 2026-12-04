@@ -104,12 +104,35 @@ export interface StepDescriptor {
   defaults: Readonly<Record<string, unknown>>;
   /**
    * The "In plain words" sentence: `{field}` is the field's value in words, `[ … ]` is left out when a field inside it is not
-   * set, `{field|choice}` picks a phrase by the field's value from `phrases`.
+   * set, `{field|choice}` picks a phrase by the field's value from `phrases`, `{+field}` writes a number with its sign and
+   * `{-field}` without it. Task CE7: `{amount*noun}` is an amount with its noun in the right number: "1 Armor Slot", "2 Armor
+   * Slots", "Stress equal to your level"; the noun is the step's resource field (`{amount*resource}`) or a `NOUNS` key.
    */
   summary: string;
-  /** Phrases of a `{field|choice}` placeholder by field and value. */
+  /**
+   * Task CE7: other sentences for particular settings, tried in order before `summary`: "That character gains 3 Hope" when the
+   * step names another character, "Set Hope to 3" for a set. The first variant that matches and can be filled is used.
+   */
+  variants?: readonly SummaryVariant[];
+  /**
+   * Phrases of a `{field|choice}` placeholder by field and value; `field|choice` keys a phrase set of its own (so one field can
+   * have several, such as "Gain" and "gains").
+   */
   phrases?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   placement: Placement;
+}
+
+/**
+ * Task CE7: a summary sentence for particular settings (`StepDescriptor.variants`): used when every field of `when` is set (a
+ * character field naming "you" counts as not set) and, with `is`, the first one's value is one of them; `formula` asks for a
+ * calculated value, `negative` for a number below 0.
+ */
+export interface SummaryVariant {
+  when: string | readonly string[];
+  is?: readonly (string | number | boolean)[];
+  formula?: true;
+  negative?: true;
+  summary: string;
 }
 
 export interface TriggerDescriptor {

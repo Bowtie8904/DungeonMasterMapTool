@@ -78,10 +78,10 @@ export const FORMULA_WORDS = {
   anEffect: 'an effect',
   result: 'the result of “{step}”', anEarlierResult: 'an earlier step\'s result', resultTotal: 'the total of {result}',
   param: 'a value given to this effect', paramNamed: 'the value “{name}” given to this effect',
-  domainCards: 'your {domain} cards in your loadout', domainCardsVault: 'your {domain} cards (loadout and vault)',
+  domainCards: 'the number of your {domain} cards in your loadout', domainCardsVault: 'the number of your {domain} cards (loadout and vault)',
   weaponDie: 'the die size of your {slot} weapon',
   training: 'how often your companion trained in “{option}”',
-  listCount: 'how many in {result}', listSum: 'the sum of {result}',
+  listCount: 'the number of items in {result}', listSum: 'the sum of {result}',
   rollRecord: 'the roll\'s recorded “{name}”',
 } as const;
 
@@ -229,7 +229,7 @@ export const CHARACTER_WORDS = {
   picked: 'the picked character', pickedIn: 'the character picked in step {n}',
   each: 'each picked character', eachIn: 'each character picked in step {n}',
   list: 'the characters picked in step {n}', listAny: 'the picked characters',
-  /** The summary: "Gain 3 Hope of the picked character.", "For each picked character:" / "Gain 1 Hope of that character." */
+  /** The summary: "The picked character gains 3 Hope.", "For each picked character:" / "That character gains 1 Hope." */
   summaryPicked: 'the picked character', summaryList: 'the picked characters', summaryEach: 'that character',
   forEachPicked: 'For each picked character:',
 } as const;

@@ -93,7 +93,31 @@ describe('CE1 plain-words summary', () => {
         { type: 'removeEffect', key: 'storm-ward' }] },
     ], presentation: { stateFields: [{ state: 'element', label: 'Element' }] } };
     expect(summaryLines(automation.rules[1], { names: summaryNames(automation) })).toEqual(['When you use it:',
-      '  1. Use one of its uses (1 per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove the effect an effect.']);
+      '  1. Use it once (1 use per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove an effect.']);
+  });
+
+  it('reads amounts with their nouns in the right number, and names the character who changes first (task CE7)', () => {
+    const automation = { rules: [{ id: 'decl', trigger: { type: 'passive' }, steps: [
+      { type: 'counter', id: 'uses', max: 2, per: 'rest' }, { type: 'bindPool', id: 'pool', pool: 'favor', access: 'write' }] }] };
+    const names = summaryNames(automation);
+    const say = (step: Record<string, unknown>) => summarizeSteps([step], { names })[0].text;
+    expect(say({ type: 'spend', resource: { track: 'armor' }, amount: 1 })).toBe('Spend 1 Armor Slot.');
+    expect(say({ type: 'spend', resource: { track: 'armor' }, amount: 2 })).toBe('Spend 2 Armor Slots.');
+    expect(say({ type: 'spend', resource: { resource: 'pool' }, amount: 1 })).toBe('Spend 1 point of the shared pool.');
+    expect(say({ type: 'spend', resource: { track: 'stress' }, amount: { expr: 'actor.level' } })).toBe('Spend Stress equal to your level.');
+    expect(say({ type: 'change', resource: { track: 'stress' }, operation: 'clear', amount: 'all' })).toBe('Clear all Stress.');
+    expect(say({ type: 'change', resource: { resource: 'pool' }, operation: 'set', amount: 0 })).toBe('Set the shared pool to 0.');
+    expect(say({ type: 'use', counter: 'uses' })).toBe('Use it once (2 uses per rest).');
+    expect(say({ type: 'counter', id: 'uses', max: 1, per: 'longRest' })).toBe('Has 1 use, refilled every long rest.');
+    expect(say({ type: 'modify', stat: 'thresholds', value: { expr: 'actor.tier' } })).toBe('Add your tier to both damage thresholds.');
+    expect(say({ type: 'rollModifier', value: -2 })).toBe('Subtract 2 from the roll.');
+    expect(say({ type: 'repostRoll', where: true, count: 1, prompt: 'Pick' })).toBe('Remove 1 die ("Pick") and post the roll again.');
+    const steps = [{ type: 'selectTargets', prompt: 'Allies', from: 'connectedParty', min: 1, max: 2, as: 'targets' },
+      { type: 'forEach', collection: { expr: 'results.targets' }, item: 'target', steps: [
+        { type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 3, target: { expr: 'locals.target' } }] }];
+    const picked = summarizeSteps(steps, { names: summaryNames({ rules: [{ id: 'act', trigger: { type: 'action' }, steps }] }) });
+    expect(picked.map(line => line.text)).toEqual(['Ask the player to pick 1 to 2 characters from the connected party ("Allies").', 'For each picked character:']);
+    expect(picked[1].children?.[0].text).toBe('That character gains 3 Hope.');
   });
 
   it('never throws on broken or unknown input', () => {

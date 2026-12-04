@@ -660,6 +660,8 @@ for the copy if it needs one. Consumables cannot be linked.
 
 - **WHEN** it happens: a button the player presses, a bonus that is always on, an option in a roll window or a button after a
   roll, something that happens (a rest, taking damage), something that becomes true, or something another character claims.
+  It reads as a sentence with dropdowns in it, such as "Before [you make] [an attack roll] [with this weapon], it is [a choice
+  the player may take] (ticked at first)"; rare settings wait under **More settings**.
 - **ONLY IF** a condition holds (optional). **+ Add a condition** adds rows such as "the roll is with Hope" or "your tier is at
   least 2"; **All of these** / **Any of these** says how rows combine. Anything the rows cannot say can be written as a formula
   (**Write a formula...**).

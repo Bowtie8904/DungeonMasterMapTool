@@ -2,20 +2,20 @@
 
 exports[`CE1 plain-words summary > summarizes ancestries/aetheris 1`] = `
 "Always:
-  1. Uses: 1, back every long rest.
+  1. Has 1 use, refilled every long rest.
 
 When you use it:
-  1. Use one of its uses (1 per long rest).
+  1. Use it once (1 use per long rest).
 
 After an ally makes an action roll, only if the kind of roll is not a damage roll and the roll is with Fear and the Duality roll is not a critical success, you may choose to:
-  1. Use one of its uses (1 per long rest).
+  1. Use it once (1 use per long rest).
   2. The roll counts as rolled with Hope.
 
 Always:
-  1. Uses: 1, back every scene.
+  1. Has 1 use, refilled every scene.
 
 When you are about to take damage, you may choose to:
-  1. Use one of its uses (1 per scene).
+  1. Use it once (1 use per scene).
   2. Spend 1 Hope.
   3. Incoming damage: lower the severity by 1."
 `;
@@ -53,14 +53,14 @@ exports[`CE1 plain-words summary > summarizes armor/reservoir-plate 1`] = `
 
 exports[`CE1 plain-words summary > summarizes classes/brawler-martial-artist-foundation 1`] = `
 "Always:
-  1. Use a shared pool (read and change).
+  1. Use points shared with other entries (read and change).
 
 Always:
-  1. A saved value starts as none.
+  1. Keep track of the saved value (starts empty).
 
 When you use it:
-  1. Spend 1 shared pool points.
-  2. Only continue if both a saved value includes “Favored” and your tier is at least 1 or both a saved value includes “Invigorating” and your tier is at least 1 or both a saved value includes “Quick” and your tier is at least 1 or both a saved value includes “Reliable” and your tier is at least 1 or both a saved value includes “Aggressive” and your tier is at least 2 or both a saved value includes “Anchored” and your tier is at least 2 or both a saved value includes “Defensive” and your tier is at least 2 or both a saved value includes “Otherworldly” and your tier is at least 2 or both a saved value includes “Grappling” and your tier is at least 3 or both a saved value includes “Scary” and your tier is at least 3 or both a saved value includes “Stable” and your tier is at least 3 or both a saved value includes “Vigilant” and your tier is at least 3 or both a saved value includes “Crushing” and your tier is at least 4 or both a saved value includes “Exacting” and your tier is at least 4 or both a saved value includes “Honed” and your tier is at least 4 or both a saved value includes “Isolating” and your tier is at least 4 (otherwise: "Choose a known stance from your tier or below.").
+  1. Spend 1 point of the shared pool.
+  2. Only continue if both the saved value includes “Favored” and your tier is at least 1 or both the saved value includes “Invigorating” and your tier is at least 1 or both the saved value includes “Quick” and your tier is at least 1 or both the saved value includes “Reliable” and your tier is at least 1 or both the saved value includes “Aggressive” and your tier is at least 2 or both the saved value includes “Anchored” and your tier is at least 2 or both the saved value includes “Defensive” and your tier is at least 2 or both the saved value includes “Otherworldly” and your tier is at least 2 or both the saved value includes “Grappling” and your tier is at least 3 or both the saved value includes “Scary” and your tier is at least 3 or both the saved value includes “Stable” and your tier is at least 3 or both the saved value includes “Vigilant” and your tier is at least 3 or both the saved value includes “Crushing” and your tier is at least 4 or both the saved value includes “Exacting” and your tier is at least 4 or both the saved value includes “Honed” and your tier is at least 4 or both the saved value includes “Isolating” and your tier is at least 4 (otherwise: "Choose a known stance from your tier or below.").
   3. Ask the player to pick 1 of “Favored”, “Invigorating”, “Quick”, “Reliable”, “Aggressive”, “Anchored”, “Defensive”, “Otherworldly”, “Grappling”, “Scary”, “Stable”, “Vigilant”, “Crushing”, “Exacting”, “Honed” or “Isolating” ("Shift into a known stance").
   4. If the player picked “Favored”:
     - Ask the player to pick 1 of “Agility”, “Strength”, “Finesse”, “Instinct”, “Presence” or “Knowledge” ("Damage bonus trait").
@@ -107,10 +107,10 @@ When you use it:
     - Switch to the mode “Quick”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
-          - Spend 1 shared pool points.
+          - Spend 1 point of the shared pool.
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
           - Spend 1 Stress.
@@ -125,15 +125,15 @@ When you use it:
     - Switch to the mode “Aggressive”.
       - While the effect lasts:
         - Always:
-          - Damage dice: 1 extra dice, drop the lowest 1.
+          - Damage dice: 1 extra die, drop the lowest 1.
         - Always:
-          - −1 Evasion.
+          - −1 to Evasion.
     - Tell the table: "Shifted into Aggressive"
   9. If the player picked “Anchored”:
     - Switch to the mode “Anchored”.
       - While the effect lasts:
         - Always:
-          - +2 both damage thresholds.
+          - +2 to both damage thresholds.
     - Tell the table: "Shifted into Anchored"
   10. If the player picked “Defensive”:
     - Switch to the mode “Defensive”.
@@ -154,10 +154,10 @@ When you use it:
     - Switch to the mode “Stable”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - When you are about to take damage, you may choose to:
-          - Spend 1 shared pool points.
-          - Only when instead of marking an Armor Slot.
+          - Spend 1 point of the shared pool.
+          - Only when it is used instead of marking an Armor Slot.
           - Incoming damage: lower the severity by 1.
     - Tell the table: "Shifted into Stable"
   15. If the player picked “Vigilant”:
@@ -180,11 +180,11 @@ When you use it:
     - Switch to the mode “Honed”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
           - Damage: +1 Proficiency.
-          - Spend 1 shared pool points.
+          - Spend 1 point of the shared pool.
     - Tell the table: "Shifted into Honed"
   19. If the player picked “Isolating”:
     - Switch to the mode “Isolating”.
@@ -196,7 +196,7 @@ When you use it:
 
 When you use it, only if your sheet lists the feature “Flow State”:
   1. Spend 1 Stress.
-  2. Only continue if both a saved value includes “Favored” and your tier is at least 1 or both a saved value includes “Invigorating” and your tier is at least 1 or both a saved value includes “Quick” and your tier is at least 1 or both a saved value includes “Reliable” and your tier is at least 1 or both a saved value includes “Aggressive” and your tier is at least 2 or both a saved value includes “Anchored” and your tier is at least 2 or both a saved value includes “Defensive” and your tier is at least 2 or both a saved value includes “Otherworldly” and your tier is at least 2 or both a saved value includes “Grappling” and your tier is at least 3 or both a saved value includes “Scary” and your tier is at least 3 or both a saved value includes “Stable” and your tier is at least 3 or both a saved value includes “Vigilant” and your tier is at least 3 or both a saved value includes “Crushing” and your tier is at least 4 or both a saved value includes “Exacting” and your tier is at least 4 or both a saved value includes “Honed” and your tier is at least 4 or both a saved value includes “Isolating” and your tier is at least 4 (otherwise: "Choose a known stance from your tier or below.").
+  2. Only continue if both the saved value includes “Favored” and your tier is at least 1 or both the saved value includes “Invigorating” and your tier is at least 1 or both the saved value includes “Quick” and your tier is at least 1 or both the saved value includes “Reliable” and your tier is at least 1 or both the saved value includes “Aggressive” and your tier is at least 2 or both the saved value includes “Anchored” and your tier is at least 2 or both the saved value includes “Defensive” and your tier is at least 2 or both the saved value includes “Otherworldly” and your tier is at least 2 or both the saved value includes “Grappling” and your tier is at least 3 or both the saved value includes “Scary” and your tier is at least 3 or both the saved value includes “Stable” and your tier is at least 3 or both the saved value includes “Vigilant” and your tier is at least 3 or both the saved value includes “Crushing” and your tier is at least 4 or both the saved value includes “Exacting” and your tier is at least 4 or both the saved value includes “Honed” and your tier is at least 4 or both the saved value includes “Isolating” and your tier is at least 4 (otherwise: "Choose a known stance from your tier or below.").
   3. Ask the player to pick 1 of “Favored”, “Invigorating”, “Quick”, “Reliable”, “Aggressive”, “Anchored”, “Defensive”, “Otherworldly”, “Grappling”, “Scary”, “Stable”, “Vigilant”, “Crushing”, “Exacting”, “Honed” or “Isolating” ("Shift into a known stance").
   4. If the player picked “Favored”:
     - Ask the player to pick 1 of “Agility”, “Strength”, “Finesse”, “Instinct”, “Presence” or “Knowledge” ("Damage bonus trait").
@@ -243,10 +243,10 @@ When you use it, only if your sheet lists the feature “Flow State”:
     - Switch to the mode “Quick”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
-          - Spend 1 shared pool points.
+          - Spend 1 point of the shared pool.
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
           - Spend 1 Stress.
@@ -261,15 +261,15 @@ When you use it, only if your sheet lists the feature “Flow State”:
     - Switch to the mode “Aggressive”.
       - While the effect lasts:
         - Always:
-          - Damage dice: 1 extra dice, drop the lowest 1.
+          - Damage dice: 1 extra die, drop the lowest 1.
         - Always:
-          - −1 Evasion.
+          - −1 to Evasion.
     - Tell the table: "Shifted into Aggressive"
   9. If the player picked “Anchored”:
     - Switch to the mode “Anchored”.
       - While the effect lasts:
         - Always:
-          - +2 both damage thresholds.
+          - +2 to both damage thresholds.
     - Tell the table: "Shifted into Anchored"
   10. If the player picked “Defensive”:
     - Switch to the mode “Defensive”.
@@ -290,10 +290,10 @@ When you use it, only if your sheet lists the feature “Flow State”:
     - Switch to the mode “Stable”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - When you are about to take damage, you may choose to:
-          - Spend 1 shared pool points.
-          - Only when instead of marking an Armor Slot.
+          - Spend 1 point of the shared pool.
+          - Only when it is used instead of marking an Armor Slot.
           - Incoming damage: lower the severity by 1.
     - Tell the table: "Shifted into Stable"
   15. If the player picked “Vigilant”:
@@ -316,11 +316,11 @@ When you use it, only if your sheet lists the feature “Flow State”:
     - Switch to the mode “Honed”.
       - While the effect lasts:
         - Always:
-          - Use a shared pool (read and change).
+          - Use points shared with other entries (read and change).
         - Before you make an attack roll, you may choose to:
           - Add 0 to the roll.
           - Damage: +1 Proficiency.
-          - Spend 1 shared pool points.
+          - Spend 1 point of the shared pool.
     - Tell the table: "Shifted into Honed"
   19. If the player picked “Isolating”:
     - Switch to the mode “Isolating”.
@@ -333,12 +333,12 @@ When you use it, only if your sheet lists the feature “Flow State”:
 After you make an attack roll, only if you hold “Invigorating”, you may choose to:
   1. Roll 1d4.
   2. If the total of the result of “Roll dice (keep the roll)” is 4:
-    - Gain 1 shared pool points.
+    - Gain 1 point of the shared pool.
   3. Otherwise:
     - Tell the table: "No resource gained."
 
 After you make an attack roll, only if you hold “Grappling” and both the roll uses a weapon and the range of the roll's weapon (in any case) is “melee”, you may choose to:
-  1. Spend 1 shared pool points.
+  1. Spend 1 point of the shared pool.
 
 After you make an attack roll, only if you hold “Grappling” and both the roll uses a weapon and the range of the roll's weapon (in any case) is “melee”, you may choose to:
   1. Spend 1 Stress.
@@ -350,17 +350,17 @@ After you make a damage roll, only if you hold “Crushing”, you may choose to
   1. Spend 1 Hope.
 
 Always:
-  1. Uses: 1, back every rest.
+  1. Has 1 use, refilled every rest.
 
 Always:
   1. A resource “Focus” starting at 0 (at most 6).
 
 When you use it:
-  1. Use one of its uses (1 per rest).
+  1. Use it once (1 use per rest).
   2. Roll dice worked out by a formula.
   3. For each item of the formula “results.refocusRoll.dice”:
-  4. Set to the formula “maxOf(results.refocusFaces, 0)” “Focus”.
-  5. If how many in the result of “For each…” is more than 0:
+  4. Set “Focus” to the formula “maxOf(results.refocusFaces, 0)”.
+  5. If the number of items in the result of “For each…” is more than 0:
     - Tell the table: "Refocused: [{faces}]; {amount} Focus"
   6. Otherwise:
     - Tell the table: "Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)""
@@ -403,10 +403,10 @@ When you use it:
 
 exports[`CE1 plain-words summary > summarizes communities/duneborne 1`] = `
 "Always:
-  1. Uses: 1, back every rest.
+  1. Has 1 use, refilled every rest.
 
 When a rest report is posted, you may choose to:
-  1. Use one of its uses (1 per rest).
+  1. Use it once (1 use per rest).
   2. Reroll a rest die and keep the higher result."
 `;
 
@@ -427,20 +427,20 @@ exports[`CE1 plain-words summary > summarizes domain-cards/deathrun 1`] = `
   3. Give the effect “Deathrun” (until removed).
     - While the effect lasts:
       - Always:
-        - A saved value starts as 0.
+        - Keep track of the saved value (starts at 0).
       - When you use it:
         - Remove the effect “Deathrun”.
-      - Before you make a damage roll, only if a saved value is 0 and the roll uses a weapon and the roll is not spell damage, you may choose to:
+      - Before you make a damage roll, only if the saved value is 0 and the roll uses a weapon and the roll is not spell damage, you may choose to:
         - Add 0 to the roll.
         - Damage: +1 Proficiency, Proficiency may be 0.
-        - Set a saved value to a saved value + 1.
+        - Set the saved value to the saved value + 1.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”:
         - For each item of the formula “event.roll.dice”:
         - If the sum of the result of “For each…” is at most 1:
           - Remove the effect “Deathrun”.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
-        - Remove 1 dice ("Remove one die from the first damage roll") and post the roll again.
-        - Set a saved value to a saved value + 1.
+        - Remove 1 die ("Remove one die from the first damage roll") and post the roll again.
+        - Set the saved value to the saved value + 1.
         - If the result of “Post the roll again without some dice” is at most 1:
           - Remove the effect “Deathrun”.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
@@ -452,20 +452,20 @@ Before you make an attack roll, only if you do not hold “Deathrun” and you d
   3. Give the effect “Deathrun” (until removed).
     - While the effect lasts:
       - Always:
-        - A saved value starts as 0.
+        - Keep track of the saved value (starts at 0).
       - When you use it:
         - Remove the effect “Deathrun”.
-      - Before you make a damage roll, only if a saved value is 0 and the roll uses a weapon and the roll is not spell damage, you may choose to:
+      - Before you make a damage roll, only if the saved value is 0 and the roll uses a weapon and the roll is not spell damage, you may choose to:
         - Add 0 to the roll.
         - Damage: +1 Proficiency, Proficiency may be 0.
-        - Set a saved value to a saved value + 1.
+        - Set the saved value to the saved value + 1.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”:
         - For each item of the formula “event.roll.dice”:
         - If the sum of the result of “For each…” is at most 1:
           - Remove the effect “Deathrun”.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
-        - Remove 1 dice ("Remove one die from the first damage roll") and post the roll again.
-        - Set a saved value to a saved value + 1.
+        - Remove 1 die ("Remove one die from the first damage roll") and post the roll again.
+        - Set the saved value to the saved value + 1.
         - If the result of “Post the roll again without some dice” is at most 1:
           - Remove the effect “Deathrun”.
       - After you make a damage roll, only if the roll uses the option “Deathrun damage”, you may choose to:
@@ -487,47 +487,47 @@ exports[`CE1 plain-words summary > summarizes domain-cards/vitality 1`] = `
     - Give the effect “Vitality” (permanently).
       - While the effect lasts:
         - Always:
-          - +2 both damage thresholds.
+          - +2 to both damage thresholds.
     - Grant +1 HP slots permanently.
   5. If the player did not pick “One Hit Point slot”:
     - Give the effect “Vitality” (permanently).
       - While the effect lasts:
         - Always:
-          - +2 both damage thresholds.
+          - +2 to both damage thresholds.
     - Grant +1 Stress slots permanently.
   6. Move a card to the vault.
 
 Always:
-  1. A saved value starts as none."
+  1. Keep track of the saved value (starts empty)."
 `;
 
 exports[`CE1 plain-words summary > summarizes domain-cards/wild-surge 1`] = `
 "Always:
-  1. Uses: 1, back every long rest.
+  1. Has 1 use, refilled every long rest.
 
 Always:
   1. A resource “Wild Surge die” starting at 0 (at most 7).
 
 When you use it:
   1. Spend 1 Stress.
-  2. Use one of its uses (1 per long rest).
+  2. Use it once (1 use per long rest).
   3. Clear all “Wild Surge die”.
   4. Gain 1 “Wild Surge die”.
   5. Give the effect “Wild Surge” (until the next rest).
     - While the effect lasts:
       - Always:
-        - Use a shared pool (read and change).
-      - Before you make an action roll, only if shared pool points is more than 0, you may choose to:
-        - Add shared pool points × 1 to the roll.
-        - Gain 1 shared pool points.
-      - When this effect runs out, only if what ended the effect is one of its end conditions and shared pool points is more than 6:
+        - Use points shared with other entries (read and change).
+      - Before you make an action roll, only if the shared pool is more than 0, you may choose to:
+        - Add the shared pool × 1 to the roll.
+        - Gain 1 point of the shared pool.
+      - When this effect runs out, only if what ended the effect is one of its end conditions and the shared pool is more than 6:
         - Tell the table: "Wild Surge exceeded 6: the form ends and you mark an additional Stress."
         - Mark 1 Stress.
-        - Set to 0 shared pool points.
+        - Set the shared pool to 0.
       - When this effect runs out, only if what ended the effect is its duration running out:
         - Tell the table: "Wild Surge ends at rest: mark an additional Stress."
         - Mark 1 Stress.
-        - Set to 0 shared pool points."
+        - Set the shared pool to 0."
 `;
 
 exports[`CE1 plain-words summary > summarizes items/airblade-charm 1`] = `

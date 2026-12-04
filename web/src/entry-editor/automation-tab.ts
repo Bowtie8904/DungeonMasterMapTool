@@ -21,6 +21,7 @@ import { openStepPicker } from './step-picker';
 import { summarizeSteps, summaryLines, summaryNames, type SummaryNames } from './summary';
 import type { FieldTable } from './types';
 import { button, el, focusKey, row, select } from './ui';
+import { whenSentence } from './when-sentence';
 
 /** What the tab needs from the editor shell. */
 export interface AutomationEnv {
@@ -289,7 +290,7 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
   const section = (title: string, ...content: HTMLElement[]) => el('section', { class: 'ee-rule-part' }, el('h4', {}, title), ...content);
   const trigger = rule.trigger as Record<string, unknown>;
   card.append(
-    section(EDITOR_WORDS.when, ...fieldRows(ctx, `${pointer}/trigger`, TRIGGERS[type].fields, trigger)),
+    section(EDITOR_WORDS.when, ...whenSentence(ctx, `${pointer}/trigger`, type, trigger)),
     section(EDITOR_WORDS.onlyIf, conditionEditor(ctx, `${pointer}/condition`, `${EDITOR_WORDS.onlyIf}: ${label}`)),
     section(EDITOR_WORDS.do, stepList(env, ctx, automationPointer, pointer, `${pointer}/steps`, false)),
     textsSection(env, ctx, automationPointer, pointer));

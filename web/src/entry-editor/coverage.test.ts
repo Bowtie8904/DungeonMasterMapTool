@@ -4,7 +4,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import schema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
-import { EVENTS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEP_GROUPS, STEPS, TRACK_OPTIONS, TRIGGERS } from './descriptors';
+import { EVENTS, NOUNS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEP_GROUPS, STEPS, TRACK_OPTIONS, TRIGGERS } from './descriptors';
 import { catalogFiles, rulesOf, stepsIn } from './test-catalog';
 import type { FieldDescriptor, FieldTable, ShapeName } from './types';
 
@@ -158,7 +158,13 @@ describe('CE1 descriptor coverage of automation-v2.schema.json', () => {
       if (!step.name.trim() || !step.help.trim() || !step.summary.trim()) problems.push(`step "${type}": name, help or summary is empty`);
       if (!STEP_GROUPS[step.group]) problems.push(`step "${type}": unknown group ${step.group}`);
       check(`step "${type}"`, step.fields);
-      for (const match of step.summary.matchAll(/\{\+?([\w.]+)(?:\|\w+)?\}/g)) {
+      // Task CE7: the variants' sentences too; "{amount*noun}" counts a field with a resource field or a `NOUNS` noun.
+      const templates = [step.summary, ...(step.variants ?? []).map(variant => variant.summary)];
+      for (const variant of step.variants ?? [])
+        for (const key of typeof variant.when === 'string' ? [variant.when] : variant.when)
+          if (!step.fields[key]) problems.push(`step "${type}": summary variant for unknown field "${key}"`);
+      for (const match of templates.join(' ').matchAll(/\{[+-]?([\w.]+)(?:\*(\w+))?(?:\|\w+)?\}/g)) {
+        if (match[2] !== undefined && !step.fields[match[2]] && !NOUNS[match[2]]) problems.push(`step "${type}": unknown noun "${match[2]}"`);
         const path = match[1].split('.');
         if (match[1] === 'settings') {
           for (const key of Object.keys(SETTING_PHRASES[type] ?? {})) if (!step.fields[key]) problems.push(`step "${type}": setting phrase for unknown field "${key}"`);
@@ -174,7 +180,7 @@ describe('CE1 descriptor coverage of automation-v2.schema.json', () => {
         }
         if (!found) problems.push(`step "${type}": summary names "${match[1]}", which is not a field`);
       }
-      for (const key of Object.keys(step.phrases ?? {})) if (!step.fields[key]) problems.push(`step "${type}": phrases for unknown field "${key}"`);
+      for (const key of Object.keys(step.phrases ?? {})) if (!step.fields[key.split('|')[0]]) problems.push(`step "${type}": phrases for unknown field "${key}"`);
     }
     for (const [type, trigger] of Object.entries(TRIGGERS)) check(`trigger "${type}"`, trigger.fields);
     for (const [name, shape] of Object.entries(SHAPES)) check(`shape "${name}"`, shape.fields);
