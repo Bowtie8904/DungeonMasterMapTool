@@ -35,18 +35,18 @@
       "tools.ts"
     ],
     [
-      "automation-v2/runtime/execution.ts",
-      "automation-v2/runtime/steps/character.ts",
-      "automation-v2/runtime/steps/choices.ts",
-      "automation-v2/runtime/steps/control.ts",
-      "automation-v2/runtime/steps/dice.ts",
-      "automation-v2/runtime/steps/effects.ts",
-      "automation-v2/runtime/steps/entities.ts",
-      "automation-v2/runtime/steps/index.ts",
-      "automation-v2/runtime/steps/pipeline.ts",
-      "automation-v2/runtime/steps/report.ts",
-      "automation-v2/runtime/steps/requests.ts",
-      "automation-v2/runtime/steps/resources.ts"
+      "automation/runtime/execution.ts",
+      "automation/runtime/steps/character.ts",
+      "automation/runtime/steps/choices.ts",
+      "automation/runtime/steps/control.ts",
+      "automation/runtime/steps/dice.ts",
+      "automation/runtime/steps/effects.ts",
+      "automation/runtime/steps/entities.ts",
+      "automation/runtime/steps/index.ts",
+      "automation/runtime/steps/pipeline.ts",
+      "automation/runtime/steps/report.ts",
+      "automation/runtime/steps/requests.ts",
+      "automation/runtime/steps/resources.ts"
     ],
     [
       "entry-editor/expression-words.ts",

@@ -5,7 +5,7 @@ import { liveCatalog } from '../test-support/catalog-fixtures';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { renderSheetView, SheetBus } from './view';
 

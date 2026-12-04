@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SourceState } from '../../automation-v2/state';
-import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation-v2/runtime';
+import type { SourceState } from '../../automation/state';
+import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
 import { buildBatch, buildRequestBatch, commitBatch, hostCommit, type AutomationBatch } from './batch';
 import type { V2CommitRequest, V2CommitRun } from './surfaces';
 

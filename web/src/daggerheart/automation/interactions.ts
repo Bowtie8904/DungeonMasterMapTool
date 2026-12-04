@@ -3,11 +3,11 @@
 
 import { noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
-import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation-v2/runtime';
+import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation/runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
 import { formDialog } from '../druid-view';
-import { composeForm } from '../../automation-v2/transform';
+import { composeForm } from '../../automation/transform';
 
 export const BORROW_UNAVAILABLE = 'Borrowing a card is not available on this sheet. Nothing was applied.';
 export const ROLL_REQUEST_UNAVAILABLE = 'Rolls requested by automation v2 rules are not available yet. Nothing was applied.';
@@ -69,7 +69,7 @@ export interface DialogInteractionOptions {
    * Lets the player choose the card a `borrowCard` step borrows (the sheet lists the other characters' eligible cards)
    * and resolves it, or undefined when the player cancels. Without it, such steps show an in-app notice and cancel the run.
    */
-  performBorrow?: (request: import('../../automation-v2/runtime').BorrowRequest, title: string) => Promise<import('../../automation-v2/runtime').BorrowChoice | undefined>;
+  performBorrow?: (request: import('../../automation/runtime').BorrowRequest, title: string) => Promise<import('../../automation/runtime').BorrowChoice | undefined>;
   /** Cost and blocker of the running rule, handed to `performDamage`. */
   pending?: DamagePending;
 }

@@ -429,7 +429,7 @@ normally in the catalog editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)), which s
 regenerates or overwrites them.
 
 Every shipped file must stay valid, v2 only and in the format the host writes, so an editor save never changes another file.
-`web/src/automation-v2/shipped-catalogs.test.ts` (browser validators, `npm test`) and `ShippedCatalogFilesTest` (host loading and
+`web/src/automation/shipped-catalogs.test.ts` (browser validators, `npm test`) and `ShippedCatalogFilesTest` (host loading and
 validation, and the host's own writer, `mvn test`) check that. A file edited by hand must keep that layout: one value per line,
 `"key": value`, `[]` and `{}` for empty containers, the file's indentation unit and line break, and a final line break.
 

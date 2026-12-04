@@ -12,7 +12,7 @@ import { updateCharacterAutomation } from './persist';
 import { sheetSources } from './automation/dispatch';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { openRestDialog } from './rest-view';
-import type { Automation, Rule, Step } from '../automation-v2/schema';
+import type { Automation, Rule, Step } from '../automation/schema';
 
 // Blood Hunter's Mutagens as a v2 downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and `lockedHp` as a
 // generic effect field. The live catalog entry is rested with fixed picks and dice and the sheet compared with the expected results

@@ -3,7 +3,7 @@ import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/damage-view.json';
 
 class Element {

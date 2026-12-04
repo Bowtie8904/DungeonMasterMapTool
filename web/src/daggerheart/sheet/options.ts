@@ -7,7 +7,7 @@ import type { DeathMove, DeathMoveExtras, DeathOptions } from '../death';
 import type { SharedEntry } from '../../shared-cards';
 import type { CardPreferences } from '../card-preferences';
 import type { V2Commit } from '../automation/surfaces';
-import type { PartyMember } from '../../automation-v2/runtime';
+import type { PartyMember } from '../../automation/runtime';
 import type { V2SheetOptions } from './automation-context';
 import type { RollRequest, SheetBus } from './sheet-bus';
 
@@ -55,9 +55,9 @@ export interface SheetViewOptions {
   /** The party v2 `selectTargets` steps offer beside this character. */
   v2Party?: () => readonly PartyMember[];
   /** Snapshots of the party members a v2 workflow can act on (their host-linked copies), by actor ID. */
-  v2Actors?: () => Record<string, import('../../automation-v2/evaluate').ActorSnapshot>;
+  v2Actors?: () => Record<string, import('../../automation/evaluate').ActorSnapshot>;
   /** This character's spent limited uses as its host-linked copy lists them (a v2 `restoreUse` offers them). */
-  v2SelfUses?: () => readonly import('../../automation-v2/schema').SpentUse[];
+  v2SelfUses?: () => readonly import('../../automation/schema').SpentUse[];
   /**
    * Registers the listener the sheet's synchronizer calls after each saved local change with the sheet as it was before
    * (the sheet runs its browser-run watch rules from it, `v2WatchRules`). Without it no browser watch rule runs.

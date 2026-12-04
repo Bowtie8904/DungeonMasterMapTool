@@ -1,18 +1,18 @@
 // The v2 roll options of a roll dialog: the rows of a roll's before-roll rules, their preview, costs and blockers, and
 // staging and committing the selected options once the roll was sent.
-import { walkSteps } from '../../automation-v2/step-tree';
+import { walkSteps } from '../../automation/step-tree';
 import { confirmDialog, noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
 import type { RollContribution } from '../../protocol';
 import { sheetSources } from '../automation/dispatch';
-import type { JsonValue } from '../../automation-v2/evaluate';
+import type { JsonValue } from '../../automation/evaluate';
 import { unavailableCommit } from '../automation/interactions';
-import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type Interactions, type NestedRuns, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
+import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type Interactions, type NestedRuns, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
 import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, rollModifierParts, rollModifierValues, outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollVotes, ruleCost, ruleRollTitle, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView, type RollVotes, type SurfaceLabels, type V2CommitRequest, type V2CommitRun } from '../automation/surfaces';
-import { type Rule, type Step } from '../../automation-v2/schema';
-import { NESTED_OPTION_TABLE } from '../../automation-v2/validate';
+import { type Rule, type Step } from '../../automation/schema';
+import { NESTED_OPTION_TABLE } from '../../automation/validate';
 import { inlineMessage, rollOptionRow } from '../automation/widgets';
-import { ruleText } from '../../automation-v2/required-texts';
+import { ruleText } from '../../automation/required-texts';
 import { sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';

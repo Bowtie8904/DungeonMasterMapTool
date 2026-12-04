@@ -13,15 +13,15 @@ import { applyReportLines, noUsesLeftText, notEnoughTrackText, trackCountText } 
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { hasUnassignedV2Row, syncAutomationState } from './automation-state';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { ruleText } from '../automation-v2/required-texts';
+import { ruleText } from '../automation/required-texts';
 import { counterUses, fillBoundTexts, plainRoll, poolDeclarations, poolDefinitionByKey, resolvePool, resourceCapacity, ruleBindings, ruleChoice, ruleCondition, ruleReport,
-  ruleValue, type Operation, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
-import type { ActorSnapshot, JsonValue, RuntimeValue } from '../automation-v2/evaluate';
+  ruleValue, type Operation, type RuntimeContext, type RuntimeSource } from '../automation/runtime';
+import type { ActorSnapshot, JsonValue, RuntimeValue } from '../automation/evaluate';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry } from './rules';
-import { REFRESH_PERIODS, REST_EVENTS, type Dice, type Expression, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation-v2/schema';
-import { type SourceState } from '../automation-v2/state';
-import { trackNoun } from '../automation-v2/text-source';
+import { REFRESH_PERIODS, REST_EVENTS, type Dice, type Expression, type NumberValue, type ResourceRef, type Rule, type Step } from '../automation/schema';
+import { type SourceState } from '../automation/state';
+import { trackNoun } from '../automation/text-source';
 
 /** The character as the rest started (after the previous rest's locks were released): `event.rest.start`. */
 export interface RestStart { hp: number; stress: number; armor: number; hope: number }

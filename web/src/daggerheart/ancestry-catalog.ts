@@ -1,7 +1,7 @@
 // Task I6: the served ancestry catalog as automation v2 reads it (`ancestries()`, `ancestryFeatures(name)` and the core-owned
 // `replaceAncestry` step). Contract: "I6: ancestry choice" in docs/AUTOMATION_V2_SCHEMA.md.
 
-import type { Rule } from '../automation-v2/schema';
+import type { Rule } from '../automation/schema';
 import { fetchCompendiumCategory, type CompendiumEntry } from './compendium';
 
 /** The fields of an ancestry entry the collections read. */

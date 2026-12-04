@@ -7,9 +7,9 @@
 // came from (the same text, parentheses and spacing included); anything else is a `custom` formula kept verbatim. The words live
 // in expression-words.ts.
 
-import { expressionType, isAssignable, ROLL_CONTEXT, ROLL_RESULT, type ExpressionNode } from '../automation-v2/expression';
-import { TRACKS, TRAITS, TRIGGER_EVENTS, type BooleanValue, type NumberValue, type ValueType } from '../automation-v2/schema';
-import { eventScope } from '../automation-v2/validate';
+import { expressionType, isAssignable, ROLL_CONTEXT, ROLL_RESULT, type ExpressionNode } from '../automation/expression';
+import { TRACKS, TRAITS, TRIGGER_EVENTS, type BooleanValue, type NumberValue, type ValueType } from '../automation/schema';
+import { eventScope } from '../automation/validate';
 import { parseSyntax, precedenceOf, printFormula, type Printable, type Syntax } from './expression-syntax';
 import { BASED_STEPS, EQUIPMENT_WORDS, EVENT_FIELD_WORDS, FLAG_WORDS, FORMULA_WORDS, OPERATOR_WORDS, OUTCOME_PHRASES, QUANTITY_WORDS, SLOT_WORDS,
   TAG_WORDS, TEXT_VALUE_WORDS } from './expression-words';

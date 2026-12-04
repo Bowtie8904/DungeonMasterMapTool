@@ -3,10 +3,10 @@
 // installs the performers in the sheet's v2 options and the roll hooks on its SheetBus.
 import { noticeDialog, confirmDialog } from '../../dialogs';
 import type { RollSource, SpellDamageSpec } from '../../protocol';
-import type { RollData } from '../../automation-v2/evaluate';
+import type { RollData } from '../../automation/evaluate';
 import type { RollGate } from '../automation/interactions';
-import type { NestedRuns, RollRequest as V2RollRequest } from '../../automation-v2/runtime';
-import type { Step as V2Step } from '../../automation-v2/schema';
+import type { NestedRuns, RollRequest as V2RollRequest } from '../../automation/runtime';
+import type { Step as V2Step } from '../../automation/schema';
 import { sheetSources } from '../automation/dispatch';
 import type { TraitName, Weapon } from '../data';
 import { activeWeapons, evalValue, rollBonus, traitContributions, traitTotal, weaponWithProfile } from '../engine';

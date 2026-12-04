@@ -5,9 +5,9 @@
 import type { CharacterSheet } from '../data';
 import { isObject } from '../../core/util/json';
 import { sheetContext, sheetSources, type SourceProblem } from './dispatch';
-import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from '../../automation-v2/runtime';
-import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from '../../automation-v2/schema';
-import { isLiteralTrackChange } from '../../automation-v2/validate';
+import { literalTrackLine, poolDeclarations, resolvePool, ruleCondition, type RuntimeContext, type RuntimeEvent, type RuntimeSource } from '../../automation/runtime';
+import type { BooleanValue, EffectEnd, EndEvent, Rule, Step } from '../../automation/schema';
+import { isLiteralTrackChange } from '../../automation/validate';
 
 /** One lifecycle event of the holder, with the data of its documented event scope (`eventScope` in validate.ts). */
 export interface LifecycleEvent {

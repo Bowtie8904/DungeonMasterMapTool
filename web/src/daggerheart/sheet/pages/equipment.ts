@@ -16,7 +16,7 @@ import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
 import { v2SetState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
-import type { Automation } from '../../../automation-v2/schema';
+import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
 import { armorBadges, card, weaponBadges } from '../widgets';
 import { share } from '../sharing';

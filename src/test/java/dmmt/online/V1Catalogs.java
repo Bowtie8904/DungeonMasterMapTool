@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * Test support: the maintained catalogs as they were before their converting entries were rewritten as
  * v2. The frozen v1 archive catalog-v1-sources.json keeps each converted source's v1 original; this restores them
- * ({@code restoreV1Catalog} in web/src/automation-v2/v1-archive.ts). Host tests of the v1 feature-action paths read these; the
+ * ({@code restoreV1Catalog} in web/src/automation/v1-archive.ts). Host tests of the v1 feature-action paths read these; the
  * live host reads {@code dmmap-daggerheart} as it is, the source of truth (user decision 2026-12-04).
  */
 final class V1Catalogs {

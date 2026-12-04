@@ -1,5 +1,5 @@
-import { trackNoun } from '../automation-v2/text-source';
-import { validateTexts } from '../automation-v2/validate/texts';
+import { trackNoun } from '../automation/text-source';
+import { validateTexts } from '../automation/validate/texts';
 import { sharedPlural, sharedText } from './text-catalog';
 import { formatText, type TextVars } from '../core/util/text-template';
 

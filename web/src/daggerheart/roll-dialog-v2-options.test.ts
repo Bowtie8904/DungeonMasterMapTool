@@ -3,7 +3,7 @@
 // and an option whose table runs after the send (retried when the host declines its commit).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import type { V2CommitRequest } from './automation/surfaces';
 import { withTexts } from '../test-support/automation-texts';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';

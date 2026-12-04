@@ -4,9 +4,9 @@
 // same values, formulas included. Nothing here formats or normalises JSON.
 
 import { isObject } from '../core/util/json';
-import { catalogTextNames, type TextNames } from '../automation-v2/required-texts';
-import type { Rule, Step, Trigger } from '../automation-v2/schema';
-import { fillRuleTexts } from '../automation-v2/required-texts';
+import { catalogTextNames, type TextNames } from '../automation/required-texts';
+import type { Rule, Step, Trigger } from '../automation/schema';
+import { fillRuleTexts } from '../automation/required-texts';
 import { SHAPES, STEPS } from './descriptors';
 import type { FieldDescriptor, FieldTable } from './types';
 import { newRule, newStep } from './player-texts';

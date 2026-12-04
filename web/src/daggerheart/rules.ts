@@ -16,7 +16,7 @@ import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
 import { grantedWeaponName } from './generated-weapon';
 
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 export interface RulesData {
   classes: CompendiumEntry[];

@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../daggerheart/automation/batch';
-import type { Automation as V2Automation } from '../automation-v2/schema';
+import type { Automation as V2Automation } from '../automation/schema';
 import type { V2CommitRequest } from '../daggerheart/automation/surfaces';
 import { installFakeDom } from './fake-dom';
 import type { ActionBenefitOption, ChatMessage } from '../protocol';

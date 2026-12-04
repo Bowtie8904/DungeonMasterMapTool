@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { unsupportedEffectAutomation } from '../automation-v2/catalog';
+import { unsupportedEffectAutomation } from '../automation/catalog';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { applyRest, syncDerived } from './engine';

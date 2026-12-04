@@ -3,9 +3,9 @@
 
 import { el, openDialog, type DialogOptions } from '../../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
-import { summonProblem, type SummonRequest } from '../../automation-v2/runtime';
+import { summonProblem, type SummonRequest } from '../../automation/runtime';
 import { signed } from '../../core/util/format';
-import { literalText } from '../../automation-v2/required-texts';
+import { literalText } from '../../automation/required-texts';
 import { sharedPlural, sharedText } from '../text-catalog';
 
 /** The hover text of a resource the page cannot adjust. */

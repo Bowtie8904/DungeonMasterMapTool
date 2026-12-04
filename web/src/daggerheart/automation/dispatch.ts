@@ -13,15 +13,15 @@ import { ancestryFeatureNames, type AncestryCatalogEntry } from '../ancestry-cat
 import { activeGeneratedWeapon, tierOf, type CharacterSheet, type TraitName } from '../data';
 import { activeWeapons, automationSources, derivedStat, derivedStats, hasFeature, traitTotal, withDerivedValues } from '../engine';
 import { noUsesLeftText } from '../texts';
-import { CatalogValidationError } from '../../automation-v2/diagnostics';
-import { effectTags, type ActorSnapshot, type RollContextData } from '../../automation-v2/evaluate';
+import { CatalogValidationError } from '../../automation/diagnostics';
+import { effectTags, type ActorSnapshot, type RollContextData } from '../../automation/evaluate';
 import { availableActions, collectPassiveRollModifiers, collectPassiveStats, counterUses, groupMembers, isPassiveRollModifier, periodResourceResets, poolDeclarations, runRule, sharedPoolInitials, type RegisteredHandler, type RollMeta, type RuntimeContext, type RuntimeDiagnostic,
-  type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
-import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from '../../automation-v2/schema';
-import { validateCatalog } from '../../automation-v2/validate';
+  type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
+import { CATEGORIES, TRAITS, type Automation, type Category, type Reset, type Rule, type Template } from '../../automation/schema';
+import { validateCatalog } from '../../automation/validate';
 import type { LinkedActor } from '../../protocol';
-import { isAutomation } from '../../automation-v2/schema';
-import { MAX_STATE_STRING } from '../../automation-v2/state';
+import { isAutomation } from '../../automation/schema';
+import { MAX_STATE_STRING } from '../../automation/state';
 
 export interface DispatchOptions {
   /** Acting actor ID used in the workflow state; defaults to `"self"`. */
@@ -410,7 +410,7 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   /** The served ancestry catalog, for `ancestries()`, `ancestryFeatures()` and `replaceAncestry`. */
   ancestries?: readonly AncestryCatalogEntry[];
   /** The character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
-  selfUses?: readonly import('../../automation-v2/schema').SpentUse[];
+  selfUses?: readonly import('../../automation/schema').SpentUse[];
 } = {}): RuntimeContext {
   const actor = options.actor ?? 'self';
   return contextFor(c, sheetActor(c, actor), options);

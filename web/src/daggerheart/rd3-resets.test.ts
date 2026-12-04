@@ -5,15 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources, spellcastCounterSpent } from './automation/dispatch';
-import { runRule, type Interactions } from '../automation-v2/runtime';
-import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
+import { runRule, type Interactions } from '../automation/runtime';
+import type { Automation as V2Automation, Rule } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { applyPeriodResourceResets } from './automation/dispatch';
 import { applyRest, syncDerived } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { postedRoll } from './v2-sheet';
-import { CANCELLED } from '../automation-v2/runtime';
+import { CANCELLED } from '../automation/runtime';
 
 
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: unknown; spells?: Array<{ name: string; automation?: unknown }> };

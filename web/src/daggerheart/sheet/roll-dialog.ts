@@ -6,7 +6,7 @@ import { el } from '../../core/dom';
 import { noticeDialog } from '../../dialogs';
 import { isKey } from '../../keys';
 import type { RollContribution } from '../../protocol';
-import type { NestedRuns } from '../../automation-v2/runtime';
+import type { NestedRuns } from '../../automation/runtime';
 import { type Advantage, type CharacterSheet, type TraitName, type Weapon, dualityExpression } from '../data';
 import { type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats, EXPERIENCE_ROLL_TAG,
   experienceModifier, experienceRefundResult, maximizableDamageDice, maximizeDamageDie, payExperience, rollBonus, rollCostBlocker,

@@ -7,7 +7,7 @@
 // itself).
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import type { Automation, Category } from '../automation-v2/schema';
+import type { Automation, Category } from '../automation/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, type DamageInput, type DamageResult } from './damage';

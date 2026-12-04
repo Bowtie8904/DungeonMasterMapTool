@@ -5,7 +5,7 @@
 // texts) and `dmmap-daggerheart/texts.json`, never here. `coverage.test.ts` fails when the JSON Schema gains a trigger, event,
 // step or field without a descriptor here (or loses one this table still names).
 
-import { REST_EVENTS, TRIGGER_EVENTS, type TriggerEvent } from '../automation-v2/schema';
+import { REST_EVENTS, TRIGGER_EVENTS, type TriggerEvent } from '../automation/schema';
 import type { ChoiceOption, EventDescriptor, FieldDescriptor, FieldKind, FieldTable, Placement, RuleContext, ShapeDescriptor,
   ShapeName, StepDescriptor, StepGroup, TriggerDescriptor } from './types';
 

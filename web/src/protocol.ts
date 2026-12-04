@@ -458,7 +458,7 @@ export interface LinkedActor {
   armorTrack: { on: number; slots: number }; permanentHp: number; lockedHp: number;
   effects: Array<{ id: string; key: string; source?: string; sourceActorId?: string; group?: string; protected?: boolean }>;
   /** The character's spent limited uses. */
-  spentUses?: import('./automation-v2/schema').SpentUse[];
+  spentUses?: import('./automation/schema').SpentUse[];
 }
 
 /** Copies of linked actors; `full` replaces every copy (on joining), `removed` names actors no longer linked. */

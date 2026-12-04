@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/v2-card-buttons.json';
 import { favoriteKey } from './quick-access';
 import { renderSheetView } from './view';

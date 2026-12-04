@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { runRule, type Operation } from '../automation-v2/runtime';
+import { runRule, type Operation } from '../automation/runtime';
 import type { V2CommitRequest } from './automation/surfaces';
 import { ruleBlocker } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
@@ -20,7 +20,7 @@ import { evalValue } from './engine';
 import { postedRoll, v2RollTriggers, v2RunAction } from './v2-sheet';
 import { renderSheetView, SheetBus } from './view';
 
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

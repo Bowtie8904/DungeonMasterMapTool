@@ -11,15 +11,15 @@ import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../engine';
 import { applyReportLines, notEnoughTrackText, periodText, trackCountText } from '../texts';
 import { sharedJoin, sharedPlural, sharedText } from '../text-catalog';
 import type { RollSource } from '../../protocol';
-import type { JsonValue, RollContextData, RollData } from '../../automation-v2/evaluate';
+import type { JsonValue, RollContextData, RollData } from '../../automation/evaluate';
 import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
-  type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation-v2/runtime';
-import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation-v2/schema';
-import { walkSteps } from '../../automation-v2/step-tree';
-import { isRollRewardRule, requiredRuleTexts } from '../../automation-v2/validate';
-import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from '../../automation-v2/required-texts';
-import { pluralName, trackNoun } from '../../automation-v2/text-source';
+  type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
+import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
+import { walkSteps } from '../../automation/step-tree';
+import { isRollRewardRule, requiredRuleTexts } from '../../automation/validate';
+import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from '../../automation/required-texts';
+import { pluralName, trackNoun } from '../../automation/text-source';
 
 type ResourceStep = Extract<Step, { type: 'resource' }>;
 type CounterStep = Extract<Step, { type: 'counter' }>;
@@ -1192,7 +1192,7 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const amountFirst = first?.type === 'requestAmount' && !first.inline;
   if (!amountFirst && !await confirm()) return { status: 'cancelled' };
   let confirmed = !amountFirst;
-  const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('../../automation-v2/runtime').AmountRequest) => {
+  const interactions = amountFirst ? { ...ctx.interactions, requestAmount: async (request: import('../../automation/runtime').AmountRequest) => {
     const answer = await ctx.interactions?.requestAmount?.(request) ?? CANCELLED;
     if (answer === CANCELLED || confirmed || !Number.isInteger(answer) || answer < request.min || answer > request.max) return answer;
     confirmed = await confirm();

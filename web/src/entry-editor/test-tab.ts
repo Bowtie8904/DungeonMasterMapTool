@@ -3,7 +3,7 @@
 // buttons, a chat preview) and 3 · the step-by-step list. It always shows the editor's working copy, unsaved changes included,
 // and refuses to run while the checks report an error ("Go to the problem"). The sandbox itself is test-run.ts.
 //
-// The sheet rows, roll option rows and chat buttons are the sheet's own widgets (automation-v2/widgets.ts) filled by the sheet's own
+// The sheet rows, roll option rows and chat buttons are the sheet's own widgets (daggerheart/automation/widgets.ts) filled by the sheet's own
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
 import { button, el } from '../core/dom';

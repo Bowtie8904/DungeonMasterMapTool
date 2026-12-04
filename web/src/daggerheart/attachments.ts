@@ -1,5 +1,5 @@
 import type { Armor, CharacterSheet, InventoryItem, Weapon } from './data';
-import { isAutomation, type Automation, type Step } from '../automation-v2/schema';
+import { isAutomation, type Automation, type Step } from '../automation/schema';
 
 type Gear = Weapon | Armor;
 

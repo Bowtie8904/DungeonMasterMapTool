@@ -6,7 +6,7 @@ import { DomainCard, Spell } from '../../data';
 import { asksSpellcastRoll, derivedStats } from '../../engine';
 import { canCastDomain } from '../../druid';
 import { rollSourceFor } from '../../roll-source';
-import { isAutomation } from '../../../automation-v2/schema';
+import { isAutomation } from '../../../automation/schema';
 import { rich } from '../../rich';
 import { iconButton } from '../../../icons';
 import { copiedCardAvailable } from '../../copycat';

@@ -5,8 +5,8 @@ import { applyReportLines, countText, damageRollLabel, noUsesLeftText, notEnough
   validateCatalogTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
 import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
-import { pluralName, trackNoun } from '../automation-v2/text-source';
-import { validateTexts } from '../automation-v2/validate/texts';
+import { pluralName, trackNoun } from '../automation/text-source';
+import { validateTexts } from '../automation/validate/texts';
 
 type ActionDef = Parameters<typeof blockedTitle>[0];
 

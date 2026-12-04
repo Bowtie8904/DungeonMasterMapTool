@@ -5,7 +5,7 @@
 
 import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
-import type { Rule, Trigger, ValueType } from '../automation-v2/schema';
+import type { Rule, Trigger, ValueType } from '../automation/schema';
 import { placeOf, ruleContext } from './contexts';
 import { duplicateProblem } from './checks';
 import { conditionEditor } from './condition-editor';

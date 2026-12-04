@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
 import { emptyBeforeRollFold, foldBeforeRoll, rollVotes, type V2CommitRequest } from './automation/surfaces';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';

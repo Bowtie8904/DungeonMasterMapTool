@@ -8,9 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { buildBatch } from './automation/batch';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import type { ActorSnapshot } from '../automation-v2/evaluate';
-import { runRule, type RuntimeSource } from '../automation-v2/runtime';
-import type { Automation } from '../automation-v2/schema';
+import type { ActorSnapshot } from '../automation/evaluate';
+import { runRule, type RuntimeSource } from '../automation/runtime';
+import type { Automation } from '../automation/schema';
 import { actionReport } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
@@ -326,7 +326,7 @@ describe('batches for the host (read by AutomationBatchRD4Test)', () => {
 describe('Life Ward borrowed by Copycat (the generic borrowed-card path)', () => {
   it('keeps its targeted action, the ward\'s declaration and stacking, and validates as a card', async () => {
     const { prepareBorrowedCard } = await import('./copycat');
-    const { validateCatalog } = await import('../automation-v2/validate');
+    const { validateCatalog } = await import('../automation/validate');
     const borrowed = prepareBorrowedCard(liveEntry('domain-cards', 'life-ward') as never);
     const automation = borrowed.automation as unknown as Automation;
     expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', label: 'Fixture',

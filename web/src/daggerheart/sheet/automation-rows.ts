@@ -1,11 +1,11 @@
 // The automation rows of the sheet's sources (their v2 actions, resources and state) and what the cards read from a
 // source's v2 presentation.
 import { el } from '../../core/dom';
-import { isAutomation } from '../../automation-v2/schema';
-import { UNSUPPORTED_AUTOMATION, unsupportedAutomation } from '../../automation-v2/catalog';
+import { isAutomation } from '../../automation/schema';
+import { UNSUPPORTED_AUTOMATION, unsupportedAutomation } from '../../automation/catalog';
 import { sheetSources } from '../automation/dispatch';
 import { v2SourceRow } from './sheet-actions';
-import type { Automation } from '../../automation-v2/schema';
+import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 
 /** Whether the v2 source with this automation hides the prose controls of its card (`presentation.hideProseControls`). */

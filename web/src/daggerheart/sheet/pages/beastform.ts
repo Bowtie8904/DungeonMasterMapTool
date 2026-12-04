@@ -2,7 +2,7 @@
 import { el } from '../../../core/dom';
 import { sharedText } from '../../text-catalog';
 import { effectFeatures, isTransformationEffect, transformationLabel } from '../../engine';
-import { isAutomation } from '../../../automation-v2/schema';
+import { isAutomation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
 import { card, featureCard } from '../widgets';
 import { share } from '../sharing';

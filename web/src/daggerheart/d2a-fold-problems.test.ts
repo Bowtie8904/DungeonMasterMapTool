@@ -5,7 +5,7 @@ import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { rollBonus } from './engine';
 import { withTexts } from '../test-support/automation-texts';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 
 function bonusWith(step: Record<string, unknown>) {
   const c = emptyCharacter('Hero');

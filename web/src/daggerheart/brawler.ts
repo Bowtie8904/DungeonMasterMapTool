@@ -2,7 +2,7 @@ import { CharacterSheet } from './data';
 import { automationSources } from './engine';
 import { sourceInstances } from './automation-state';
 import { stanceCatalog, type Stance } from './creation-declarations';
-import { type SourceState } from '../automation-v2/state';
+import { type SourceState } from '../automation/state';
 
 /** The martial stances of the character's sources (their v2 stance declaration, `stanceCatalog`). */
 export function martialStances(c: CharacterSheet): Stance[] {

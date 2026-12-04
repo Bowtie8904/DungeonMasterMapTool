@@ -5,11 +5,11 @@
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from './automation/batch';
-import { loadCatalog } from '../automation-v2/catalog';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
+import { loadCatalog } from '../automation/catalog';
+import { CatalogValidationError } from '../automation/diagnostics';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
-import type { Automation as V2Automation, Effect, Rule, Step } from '../automation-v2/schema';
+import { runRule, type RuntimeContext, type RuntimeSource } from '../automation/runtime';
+import type { Automation as V2Automation, Effect, Rule, Step } from '../automation/schema';
 import type { V2CommitRequest } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';

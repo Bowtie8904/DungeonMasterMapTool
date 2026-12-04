@@ -15,7 +15,7 @@ const TEST_SUPPORT = 'test-support';
 interface Baseline {
   /** Each import cycle among production modules, as its sorted member list. */
   cycles: string[][];
-  /** Production imports from automation-v2 (the generic engine) into daggerheart, as "from -> to". */
+  /** Production imports from automation (the generic engine) into daggerheart, as "from -> to". */
   engineToDaggerheart: string[];
 }
 
@@ -101,7 +101,7 @@ function cycles(graph: Map<string, Set<string>>): string[][] {
 function current(): Baseline {
   const graph = importGraph();
   const engineToDaggerheart = [...graph].flatMap(([from, targets]) =>
-    from.startsWith('automation-v2/') ? [...targets].filter((t) => t.startsWith('daggerheart/')).map((t) => `${from} -> ${t}`) : []);
+    from.startsWith('automation/') ? [...targets].filter((t) => t.startsWith('daggerheart/')).map((t) => `${from} -> ${t}`) : []);
   return { cycles: cycles(graph), engineToDaggerheart: engineToDaggerheart.sort() };
 }
 
@@ -114,7 +114,7 @@ describe('browser client import graph', () => {
     expect(now.cycles).toEqual(baseline.cycles);
   });
 
-  it('has no automation-v2 -> daggerheart imports beyond the recorded baseline', () => {
+  it('has no automation -> daggerheart imports beyond the recorded baseline', () => {
     expect(now.engineToDaggerheart).toEqual(baseline.engineToDaggerheart);
   });
 

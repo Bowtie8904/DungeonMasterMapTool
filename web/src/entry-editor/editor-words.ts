@@ -3,7 +3,7 @@
 // expression-words.ts. These are editor chrome only: what players see lives in the catalogs and texts.json, never here.
 // `{x}` placeholders are filled by the screens.
 
-import type { Trigger } from '../automation-v2/schema';
+import type { Trigger } from '../automation/schema';
 
 export const EDITOR_WORDS = {
   title: 'Entry editor',

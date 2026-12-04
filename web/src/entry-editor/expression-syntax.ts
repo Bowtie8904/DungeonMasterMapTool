@@ -3,7 +3,7 @@
 // parentheses the author put around it and the exact text it covers, and prints a tree back with the same parentheses. A pattern
 // keeps those counts, so building it reproduces the formula character for character.
 
-import { parseExpression, type ExpressionNode } from '../automation-v2/expression';
+import { parseExpression, type ExpressionNode } from '../automation/expression';
 
 /** A node of a parsed formula with its source text (`raw`, without its own parentheses) and how many pairs wrap it. */
 export interface Syntax {

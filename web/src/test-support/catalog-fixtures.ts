@@ -1,7 +1,7 @@
 // Test support: the maintained catalogs (dmmap-daggerheart) as the host serves them. The catalog files are the source of truth.
 
 import { basename } from 'node:path';
-import { CATALOG_DIRECTORY, catalogSources, readCatalog } from '../automation-v2/catalog-folders';
+import { CATALOG_DIRECTORY, catalogSources, readCatalog } from '../automation/catalog-folders';
 
 /** The logical file name (`classes.json`) of every maintained category. */
 export function catalogFiles(): string[] {

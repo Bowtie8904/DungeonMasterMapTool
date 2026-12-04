@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from './automation/dispatch';
-import type { Automation, Category, Effect, FormStep, Rule } from '../automation-v2/schema';
+import type { Automation, Category, Effect, FormStep, Rule } from '../automation/schema';
 import type { V2CommitRequest } from './automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';

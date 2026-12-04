@@ -3,9 +3,9 @@
 // stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
-import { isAutomation, type Reset, type Step } from '../automation-v2/schema';
+import { isAutomation, type Reset, type Step } from '../automation/schema';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, RESERVED_KEYS, type CounterState,
-  type SourceKind, type SourceState, type StateValue } from '../automation-v2/state';
+  type SourceKind, type SourceState, type StateValue } from '../automation/state';
 import { isObject, pointer } from '../core/util/json';
 import type { CharacterSheet } from './data';
 import { companionDeclaration } from './companion';

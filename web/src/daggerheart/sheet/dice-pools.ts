@@ -4,7 +4,7 @@ import { sharedText } from '../text-catalog';
 import { inlineMessage } from '../automation/widgets';
 import { v2RunAction } from './sheet-actions';
 import { dicePoolLayout, dicePoolViews, hasDicePools, type PoolView } from '../dice-pool-v2';
-import type { Automation } from '../../automation-v2/schema';
+import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 
 /**

@@ -1,13 +1,13 @@
 // The required player-visible texts of a behaviour and of its steps, shown filled in and prefilled for a
 // new behaviour (docs/CATALOG_EDITOR.md, principle 7). Which texts are required and what they are prefilled with are not decided
 // here: `requiredRuleTexts`/`requiredStepTexts` (validate.ts) say which, and the generators' own fill helpers
-// (`fillRuleTexts`/`fillStepTexts`, automation-v2/required-texts.ts) write the values, so the editor prefills exactly what the
+// (`fillRuleTexts`/`fillStepTexts`, automation/required-texts.ts) write the values, so the editor prefills exactly what the
 // converter and the data migration write.
 
 import { isObject, pointer } from '../core/util/json';
-import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation-v2/required-texts';
-import type { Rule, Step, Trigger } from '../automation-v2/schema';
-import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation-v2/validate';
+import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation/required-texts';
+import type { Rule, Step, Trigger } from '../automation/schema';
+import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation/validate';
 import { randomId } from '../random-id';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
 

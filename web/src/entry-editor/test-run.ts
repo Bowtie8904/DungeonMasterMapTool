@@ -24,7 +24,7 @@ import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type Rul
 import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
 import { deathActionBlocker } from '../daggerheart/death';
 import { formatActionReport } from '../daggerheart/action-summary';
-import { trackNoun } from '../automation-v2/text-source';
+import { trackNoun } from '../automation/text-source';
 import { TRAIT_ORDER } from '../daggerheart/data';
 import {
   chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
@@ -32,22 +32,22 @@ import {
 } from '../daggerheart/v2-sheet';
 import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
-import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
+import type { JsonValue, RollContextData } from '../automation/evaluate';
 import { dialogInteractions } from '../daggerheart/automation/interactions';
 import {
   CANCELLED, counterUses, cryptoDie, poolDefinitionByKey, rollMatches, ruleCondition, runRule, sourcePoolLabel, type Interactions, type Operation,
   type RollMeta, type RuntimeContext, type RuntimeDiagnostic, type RuntimeSource, type WorkflowState,
-} from '../automation-v2/runtime';
+} from '../automation/runtime';
 import {
   commitRuns, declarations, emptyBeforeRollFold, foldBeforeRoll, isPostedRollChange, passiveDamagePools, rollModifierParts,
   rollOptionViews, rollTriggerViews, ruleBlocker, ruleRollTitle, sourceView, stepAt, type Completed, type RollRuleView,
   type SourceView,
 } from '../daggerheart/automation/surfaces';
-import { ruleText } from '../automation-v2/required-texts';
+import { ruleText } from '../automation/required-texts';
 import { formatText } from '../core/util/text-template';
 import { signed } from '../core/util/format';
-import type { Rule } from '../automation-v2/schema';
-import { isRollRewardRule } from '../automation-v2/validate';
+import type { Rule } from '../automation/schema';
+import { isRollRewardRule } from '../automation/validate';
 import { buildCondition, parseCondition } from './expressions';
 import type { LogEntry } from '../chat';
 import type { ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
@@ -657,7 +657,7 @@ function dualityParts(c: CharacterSheet, trait: TraitName | undefined, hopeSides
 }
 
 /** Fills the chat and the posted roll of a requested Duality roll (`requestRoll`), and returns its roll data. */
-function requestedRoll(env: RunEnv, request: import('../automation-v2/runtime').RollRequest) {
+function requestedRoll(env: RunEnv, request: import('../automation/runtime').RollRequest) {
   const c = env.box.character;
   let trait: TraitName | undefined;
   try { trait = requestedRollTrait(c, request.trait); } catch { trait = undefined; }

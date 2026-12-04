@@ -9,8 +9,8 @@ import { autosave, loadCharacter } from './persist';
 import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
-import type { Automation } from '../automation-v2/schema';
-import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, type SourceState } from '../automation-v2/state';
+import type { Automation } from '../automation/schema';
+import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, type SourceState } from '../automation/state';
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');

@@ -6,7 +6,7 @@ import { sheetContext, sheetSources } from './automation/dispatch';
 import { rollTriggerViews, type V2CommitRequest } from './automation/surfaces';
 import { rollTriggerButton } from './automation/widgets';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';

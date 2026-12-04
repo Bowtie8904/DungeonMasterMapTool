@@ -2,23 +2,23 @@
 // rolls and damage) and committing it, resource and state edits, watch rules, chat follow-ups, claims of chat benefits,
 // Help an Ally and rest-report rerolls. Staged results go to the sheet's commit callback; without one, nothing is applied.
 import type { V2HelpChoice } from '../help-ally';
-import { walkSteps } from '../../automation-v2/step-tree';
+import { walkSteps } from '../../automation/step-tree';
 import { loadAncestryCatalog, readsAncestryCatalog } from '../ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
 import type { ActionBenefitSourceActor, RollSource } from '../../protocol';
-import { CatalogValidationError } from '../../automation-v2/diagnostics';
+import { CatalogValidationError } from '../../automation/diagnostics';
 import { sheetSources } from '../automation/dispatch';
-import type { ActorSnapshot } from '../../automation-v2/evaluate';
+import type { ActorSnapshot } from '../../automation/evaluate';
 import { unavailableCommit, type DamagePending, type RollGate } from '../automation/interactions';
 import { watchRuns } from '../automation/lifecycle';
-import { CANCELLED, collectPassive, type ChatRollRequest, type Interactions, type NestedRuns, type RuntimeSource } from '../../automation-v2/runtime';
+import { CANCELLED, collectPassive, type ChatRollRequest, type Interactions, type NestedRuns, type RuntimeSource } from '../../automation/runtime';
 import { costText, FOLDED_OPERATIONS, needsCommit, resourceAdjustment, ruleChatButtonText, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView, type V2Commit, type V2CommitRequest, type V2CommitRun } from '../automation/surfaces';
-import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../../automation-v2/schema';
-import { validateCatalog } from '../../automation-v2/validate';
+import { CATEGORIES, type Automation, type Category, type Rule, type Step } from '../../automation/schema';
+import { validateCatalog } from '../../automation/validate';
 import { inlineMessage, sourceRow } from '../automation/widgets';
 import { formatActionReport } from '../action-summary';
-import { fillRuleTexts, ruleText } from '../../automation-v2/required-texts';
+import { fillRuleTexts, ruleText } from '../../automation/required-texts';
 import { sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';

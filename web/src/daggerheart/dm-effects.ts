@@ -3,7 +3,7 @@
 // protects, expires and spends them; the sheet only displays them.
 
 import { signed } from '../core/util/format';
-import { isAutomation, type Automation, type Step } from '../automation-v2/schema';
+import { isAutomation, type Automation, type Step } from '../automation/schema';
 import { readAutomationState } from './automation-state';
 import { type CharacterSheet } from './data';
 import { signedDice, type ActiveEffect } from './engine';

@@ -2,9 +2,9 @@ import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, Rang
 import type { DiceRoll } from './engine';
 import { hpHealingFloor } from './death';
 import { featureOrigin } from './feature-origin';
-import type { Automation } from '../automation-v2/schema';
-import { companionText } from '../automation-v2/required-texts';
-import { isAutomation, type CompanionText, type CompanionTexts } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
+import { companionText } from '../automation/required-texts';
+import { isAutomation, type CompanionText, type CompanionTexts } from '../automation/schema';
 import { sharedJoin, sharedText } from './text-catalog';
 
 export interface CompanionOption {

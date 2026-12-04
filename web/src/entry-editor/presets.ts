@@ -3,7 +3,7 @@
 // texts become explicit values the GM sees), in the shape the maintained catalog uses for it. A preset is offered only where the
 // behaviour it builds would be valid: it is built on a copy of the entry and checked by the real validator (as Duplicate is).
 
-import type { TextNames } from '../automation-v2/required-texts';
+import type { TextNames } from '../automation/required-texts';
 import { validateEntry } from './checks';
 import { buildCharacter, buildCharacterList } from './expressions';
 import { addRule, addStep, childPointer, EntryModel } from './model';

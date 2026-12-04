@@ -10,12 +10,12 @@ import { syncDeathState } from './death';
 import { armoredOptionName, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
 import { endEffects } from './automation/lifecycle';
-import { ruleText } from '../automation-v2/required-texts';
+import { ruleText } from '../automation/required-texts';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
   v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
 } from './mitigation-v2';
-import { isAutomation, type Automation } from '../automation-v2/schema';
+import { isAutomation, type Automation } from '../automation/schema';
 
 export type DamageType = 'physical' | 'magic';
 /** 0 = none, 1 = Minor, 2 = Major, 3 = Severe, 4 = massive (twice the Severe threshold). */

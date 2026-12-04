@@ -5,11 +5,11 @@
 // "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
 import { runSheetRule, sheetActor, sheetSources } from './automation/dispatch';
-import type { RuntimeResult } from '../automation-v2/runtime';
+import type { RuntimeResult } from '../automation/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
 import { evalValue, syncResources } from './engine';
-import type { Automation } from '../automation-v2/schema';
+import type { Automation } from '../automation/schema';
 import { withTexts } from '../test-support/automation-texts';
 
 const auto = (value: unknown) => value as Automation;

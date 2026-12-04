@@ -2,7 +2,7 @@
 // steps inside them, for the descriptor, context and summary tests.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CATEGORIES, type Category } from '../automation-v2/schema';
+import { CATEGORIES, type Category } from '../automation/schema';
 import { isObject } from '../core/util/json';
 
 export const CATALOG_ROOT = fileURLToPath(new URL('../../../dmmap-daggerheart/', import.meta.url));

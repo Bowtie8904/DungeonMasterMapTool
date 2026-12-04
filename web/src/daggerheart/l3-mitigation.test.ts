@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { readFileSync } from 'node:fs';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import type { Automation, Category, Effect } from '../automation-v2/schema';
+import type { Automation, Category, Effect } from '../automation/schema';
 import { rollOptionViews } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';

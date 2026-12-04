@@ -82,7 +82,7 @@ describe('The Slayer mastery entry', () => {
     const automation = converted();
     const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, unknown>;
     const out = {
-      description: 'Written by web/src/automation-v2/k4-party-downtime.test.ts: the converter output of the Slayer mastery\'s Martial Preparation '
+      description: 'Written by web/src/automation/k4-party-downtime.test.ts: the converter output of the Slayer mastery\'s Martial Preparation '
         + '(a feature whose automation holds the watch rules of its party downtime grant), the grant effect the host applies from them, and the '
         + 'copy K2\'s LinkedGrants stores on a party sheet, as the browser\'s rest reads it. Asserted by K4HostTest.',
       automation, grant: grantOf(automation), copy: linkedCopy(),
