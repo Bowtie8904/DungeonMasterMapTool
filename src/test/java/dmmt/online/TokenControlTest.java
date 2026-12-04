@@ -387,7 +387,6 @@ class TokenControlTest {
                 controller.start(campaign);
                 return null;
             });
-            assertTrue(controller.supportsTokenRotation());
             assertTrue(controller.rotateToken("player", "token", "map", "level", -30).get(30, TimeUnit.SECONDS).ok());
             assertEquals(330, app.project.getTokens().getFirst().getRotationDeg());
             assertFalse(controller.rotateToken("second", "token", "map", "level", 40).get(5, TimeUnit.SECONDS).ok());
@@ -436,7 +435,6 @@ class TokenControlTest {
                 controller.start(campaign);
                 return null;
             });
-            assertTrue(controller.supportsPortalControls());
             for (var portal : app.project.getInteractables()) {
                 assertFalse(portal.isLocked());
                 assertTrue(controller.togglePortal("player", portal.getId(), "map", "level").get(30, TimeUnit.SECONDS).ok());
@@ -492,7 +490,6 @@ class TokenControlTest {
                 controller.start(campaign);
                 return null;
             });
-            assertTrue(controller.supportsMapPings());
             assertTrue(controller.mapPing("player", "map", "level", 123, 456).get(30, TimeUnit.SECONDS).ok());
             Fx.call(() -> {
                 var ping = app.project.getActivePings().getFirst();
@@ -567,14 +564,9 @@ class TokenControlTest {
                     Tuning.apply(key -> "online.port".equals(key) ? port : null);
                 }
                 controller.start(campaign);
-                var field = OnlineSessionServer.class.getDeclaredField("channels");
-                field.setAccessible(true);
-                var channels = (java.util.Map<?, ?>) field.get(controller.server());
+                var channels = controller.server().session().maps.channels;
                 assertEquals(java.util.Set.of("players/floor"), channels.keySet());
-                var channel = channels.get("players/floor");
-                var currentField = channel.getClass().getDeclaredField("current");
-                currentField.setAccessible(true);
-                var state = (com.fasterxml.jackson.databind.JsonNode) currentField.get(channel);
+                var state = channels.get("players/floor").current;
                 assertEquals("players", state.path("mapId").asText());
                 assertEquals("floor", state.path("levelId").asText());
                 assertEquals("Player map", state.path("mapName").asText());

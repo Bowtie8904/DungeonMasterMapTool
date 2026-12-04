@@ -1,5 +1,5 @@
 {
-  "description": "Task F4, written by web/src/daggerheart/f4-host-fixture.ts from the converted catalog entries: a v2 generatedWeapon step's own modifiers count only while the generated weapon is the only active weapon (browser derived values per case), and the converted Pummeljoy automation for the host reward and critical Proficiency tests. Asserted by f4-parity.test.ts, GeneratedWeaponHostTest and OnlineSessionServerTest.",
+  "description": "Frozen v2 automation of real catalog entries: generated-weapon cases (a generatedWeapon step's own modifiers count only while the generated weapon is the only active weapon, with the browser's derived values per case) and Pummeljoy's automation for the host reward and critical Proficiency tests. Read by GeneratedWeaponHostTest.",
   "cases": [
     {
       "name": "I Am The Weapon: the generated weapon is active",

@@ -47,9 +47,6 @@ abstract class OnlineServerTestBase {
     final List<String> drawings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<JsonNode> dmMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile boolean drawingSupported;
-    volatile boolean rotationSupported;
-    volatile boolean portalSupported;
-    volatile boolean mapPingsSupported;
     final List<String> mapPings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<String> portals = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile OnlineSessionServer.MoveResult portalResult = OnlineSessionServer.MoveResult.accepted();
@@ -80,15 +77,6 @@ abstract class OnlineServerTestBase {
                     public Path compendiumDirectory() {
                         return compendiumDir;
                     }
-
-                    @Override
-                    public boolean supportsTokenRotation() { return rotationSupported; }
-
-                    @Override
-                    public boolean supportsPortalControls() { return portalSupported; }
-
-                    @Override
-                    public boolean supportsMapPings() { return mapPingsSupported; }
 
                     @Override
                     public CompletableFuture<OnlineSessionServer.MoveResult> mapPing(String playerId, String mapId,
@@ -730,10 +718,8 @@ abstract class OnlineServerTestBase {
         return seed;
     }
 
-    void diceSeed(long seed) throws Exception {
-        var field = OnlineSessionServer.class.getDeclaredField("diceRandom");
-        field.setAccessible(true);
-        ((java.util.Random) field.get(server)).setSeed(seed);
+    void diceSeed(long seed) {
+        server.session().dice.diceRandom.setSeed(seed);
     }
 
     ObjectNode transformationSheet(String name) throws Exception {

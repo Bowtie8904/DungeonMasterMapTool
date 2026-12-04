@@ -2479,6 +2479,7 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -2493,7 +2494,6 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   4. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
@@ -2671,6 +2671,7 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -2685,7 +2686,6 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   5. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
@@ -3072,6 +3072,7 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -3086,7 +3087,6 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   6. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
@@ -3471,6 +3471,7 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -3485,7 +3486,6 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   5. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
@@ -3763,6 +3763,7 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -3777,7 +3778,6 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   6. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
@@ -6306,6 +6306,7 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -6320,7 +6321,6 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
@@ -6360,6 +6360,7 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -6374,7 +6375,6 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
@@ -6402,6 +6402,7 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -6416,7 +6417,6 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
@@ -6483,6 +6483,7 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -6497,7 +6498,6 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
@@ -6545,6 +6545,7 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.LinkedActors.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (LinkedActors.java:17)\
     - Static Initializer <dmmt.online.DeathMoves.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DeathMoves.java:18)\
     - Static Initializer <dmmt.online.HelpAllyRules.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HelpAllyRules.java:18)\
+    - Static Initializer <dmmt.online.SessionService.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (SessionService.java:18)\
     - Static Initializer <dmmt.online.DemiplaneImport.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DemiplaneImport.java:19)\
     - Static Initializer <dmmt.online.DmCustomEffects.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (DmCustomEffects.java:20)\
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
@@ -6559,7 +6560,6 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
     - Static Initializer <dmmt.online.HostCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HostCatalog.java:44)\
-    - Static Initializer <dmmt.online.CampaignStore.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignStore.java:48)\
     (85 further dependencies have been omitted...)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\

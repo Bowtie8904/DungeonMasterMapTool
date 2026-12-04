@@ -161,7 +161,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         String cookie = cookie();
         assertTrue(MAPPER.writeValueAsBytes(body).length > 65536);
         ObjectNode oversizedSheet = body.deepCopy();
-        ((ObjectNode) oversizedSheet.path("incomingDamage").path("sheet").path("description")).put("Notes", "s".repeat(OnlineSessionServer.MAX_SHEET_BYTES));
+        ((ObjectNode) oversizedSheet.path("incomingDamage").path("sheet").path("description")).put("Notes", "s".repeat(SheetStore.MAX_SHEET_BYTES));
         var rejectedSheet = featureHttp(cookie, oversizedSheet);
         assertEquals(413, rejectedSheet.statusCode());
         assertEquals("Sheet is too large", MAPPER.readTree(rejectedSheet.body()).path("error").asText());
@@ -761,10 +761,10 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void hpRecoveryReportsKeepOnlyMeaningfulBreakdowns() {
-        assertEquals("Cleared 1 HP.", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree(1), 1));
-        assertEquals("Cleared 0 HP.", OnlineSessionServer.hpRecoveryReport(0, MAPPER.valueToTree(" 1 "), 1));
-        assertEquals("Cleared 1 HP (1d4 = 3).", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree("1d4"), 3));
-        assertEquals("Cleared 1 HP (@level = 2).", OnlineSessionServer.hpRecoveryReport(1, MAPPER.valueToTree("@level"), 2));
+        assertEquals("Cleared 1 HP.", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree(1), 1));
+        assertEquals("Cleared 0 HP.", FeatureSteps.hpRecoveryReport(0, MAPPER.valueToTree(" 1 "), 1));
+        assertEquals("Cleared 1 HP (1d4 = 3).", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree("1d4"), 3));
+        assertEquals("Cleared 1 HP (@level = 2).", FeatureSteps.hpRecoveryReport(1, MAPPER.valueToTree("@level"), 2));
     }
 
     @Test
@@ -794,8 +794,8 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
 
     @Test
     void maskExpressionKeepsOnlyDiceTerms() {
-        assertEquals("2d6+1d8kh1", OnlineSessionServer.maskExpression("2d6+4+1d8kh1"));
-        assertEquals("?", OnlineSessionServer.maskExpression("5"));
+        assertEquals("2d6+1d8kh1", DiceService.maskExpression("2d6+4+1d8kh1"));
+        assertEquals("?", DiceService.maskExpression("5"));
     }
 
     @Test

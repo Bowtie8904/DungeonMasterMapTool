@@ -329,7 +329,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         } else {
             String stored = store.loadSheet(edited.getId(), actor.getId());
             ObjectNode sheet = stored == null ? null : (ObjectNode) MAPPER.readTree(stored);
-            if (sheet != null) OnlineSessionServer.setSheetName(sheet, name);
+            if (sheet != null) SheetService.setSheetName(sheet, name);
             store.renameActor(edited, actor, name, sheet);
             campaignChanged(edited);
         }
@@ -667,11 +667,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     }
 
     @Override
-    public boolean supportsMapPings() {
-        return true;
-    }
-
-    @Override
     public CompletableFuture<OnlineSessionServer.MoveResult> mapPing(String playerId, String mapId, String levelId,
                                                                     double x, double y) {
         CompletableFuture<OnlineSessionServer.MoveResult> result = new CompletableFuture<>();
@@ -727,21 +722,6 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
         });
         return result;
-    }
-
-    @Override
-    public boolean supportsTokenRotation() {
-        return true;
-    }
-
-    @Override
-    public boolean supportsTokenConditions() {
-        return true;
-    }
-
-    @Override
-    public boolean supportsPortalControls() {
-        return true;
     }
 
     @Override
@@ -1065,7 +1045,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                     break;
                 }
             } else {
-                chatTail.addLast(OnlineSessionServer.playerView(message));
+                chatTail.addLast(ChatService.playerView(message));
             }
             while (chatTail.size() > 50) {
                 chatTail.removeFirst();

@@ -53,14 +53,14 @@ class StoredAutomationCopiesTest {
 
     private static ObjectNode hydrate(ObjectNode sheet, HostCatalog.Snapshot snapshot) throws IOException {
         snapshot.refresh(sheet);
-        OnlineSessionServer.preferCatalogCopies(sheet, (key, name) -> {
+        SheetStore.preferCatalogCopies(sheet, (key, name) -> {
             try {
                 return snapshot.automation(key, name, null);
             } catch (IOException e) {
                 throw new AssertionError(e);
             }
         });
-        OnlineSessionServer.assignMissingInstanceIds(sheet);
+        SheetStore.assignMissingInstanceIds(sheet);
         return sheet;
     }
 

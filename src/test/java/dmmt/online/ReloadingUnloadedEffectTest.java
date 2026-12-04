@@ -27,7 +27,7 @@ class ReloadingUnloadedEffectTest {
 
     @Test
     void theHostCreatesTheSharedV2Instance() throws Exception {
-        ObjectNode effect = OnlineSessionServer.unloadedEffect("Blunderbuss");
+        ObjectNode effect = DiceService.unloadedEffect("Blunderbuss");
         assertTrue(effect.path("id").asText().startsWith("reload-"));
         effect.put("id", "reload-1");
         assertEquals(fixture().path("effect"), effect);

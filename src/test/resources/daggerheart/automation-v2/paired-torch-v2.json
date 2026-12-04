@@ -1,5 +1,5 @@
 {
-  "description": "Task G3g: the converter's v2 automation of the Torch weapon catalog entry (weapons.json id torch). Asserted equal to the converter output by web/src/daggerheart/paired-equipment.test.ts and read by PairedEquipmentTest, so the host pairing is tested on converter output.",
+  "description": "Frozen v2 automation of the Torch weapon catalog entry (weapons.json id torch). Read by web/src/daggerheart/paired-equipment.test.ts and PairedEquipmentTest, so the browser and the host pairing are tested on the same automation.",
   "automation": {
     "rules": [
       {

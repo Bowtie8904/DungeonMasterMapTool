@@ -63,7 +63,7 @@ class AncestryReplacementTest {
         assertEquals(1, result.ancestries().size());
         for (AutomationBatch.AncestryChange change : result.ancestries())
             AncestryReplacement.apply(sheet, ancestries(), change.ancestry(), change.feature());
-        OnlineSessionServer.assignMissingInstanceIds(sheet);
+        SheetStore.assignMissingInstanceIds(sheet);
     }
 
     /** The rows without the instance IDs the host assigns to new rows (rows carried by name keep theirs; compared separately). */
