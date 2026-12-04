@@ -94,7 +94,7 @@ final class ChatService extends SessionService {
             } catch (IOException e) {
                 return "Could not delete chat message: " + e.getMessage();
             }
-            server().sharedCards.values().removeIf(m -> m.path("id").asLong(-1) == id && m.path("ts").asLong() == timestamp);
+            cards().sharedCards.values().removeIf(m -> m.path("id").asLong(-1) == id && m.path("ts").asLong() == timestamp);
             ObjectNode deleted = MAPPER.createObjectNode().put("type", "chatDeleted").put("id", id).put("ts", timestamp);
             String to = entry.path("toId").asText("");
             String from = entry.path("fromId").asText("");
@@ -445,7 +445,7 @@ final class ChatService extends SessionService {
                 if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToInt() || amount.asInt() <= 0
                         || amount.asInt() > 999_999_999)
                     yield "Enter a whole amount of gold, such as /gold 500.";
-                yield server().dmOfferGold(amount.asInt(), dmChatRecipient(msg));
+                yield cards().dmOfferGold(amount.asInt(), dmChatRecipient(msg));
             }
             case "dmDelete" -> {
                 if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()

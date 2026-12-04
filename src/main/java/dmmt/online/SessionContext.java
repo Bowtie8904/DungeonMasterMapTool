@@ -39,6 +39,7 @@ final class SessionContext {
     final LinkedActorCopies linked;
     final SheetService sheetApi;
     final DeathMoveService deaths;
+    final CardSharingService cards;
 
     SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
@@ -60,6 +61,7 @@ final class SessionContext {
         this.linked = new LinkedActorCopies(this);
         this.sheetApi = new SheetService(this);
         this.deaths = new DeathMoveService(this);
+        this.cards = new CardSharingService(this);
     }
 
     Campaign campaign() {
