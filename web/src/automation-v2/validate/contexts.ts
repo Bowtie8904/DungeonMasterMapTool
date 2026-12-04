@@ -53,9 +53,9 @@ export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that r
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
 /** The core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
 export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
-/** A use refresh (v1 `refreshUses`) runs from an action rule or a rest choice (run by the rest dialog). */
+/** A use refresh runs from an action rule or a rest choice (run by the rest dialog). */
 export const REFRESH_USES_CONTEXT = 'refreshUses requires an action rule or a rest choice';
-/** A use restore (v1 Invigoration) runs from an action rule or an after-roll rule. */
+/** A use restore runs from an action rule or an after-roll rule. */
 export const RESTORE_USE_CONTEXT = 'restoreUse requires an action rule or an after-roll rule';
 /** Where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
@@ -136,7 +136,7 @@ export const REST_CONFIG_CONTEXT = 'restConfig must be directly in a passive rul
  * section or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
  * on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition match the posted roll; it
  * never runs as a trigger. Derived from the trigger, steps and presentation only; `label`, `description` and `texts`
- * are display data and never change the classification (it used to require their absence).
+ * are display data and never change the classification.
  */
 export function isRollRewardRule(rule: Rule): boolean {
   const trigger = rule.trigger;
@@ -149,10 +149,10 @@ export function isRollRewardRule(rule: Rule): boolean {
 
 /**
  * Whether a rule is a passive roll modifier: an automatic before-roll rule without `presentation` whose steps are all
- * `rollModifier`. Such a rule is the v2 form of a v1 roll-scoped `modifier`: the sheet folds it into the roll's bonus
+ * `rollModifier`. Such a rule is a roll-scoped modifier: the sheet folds it into the roll's bonus
  * (`collectPassiveRollModifiers`) instead of listing it as an option row. Rules with a `presentation` stay option rows.
  * Derived from the trigger, steps and presentation only; `label`, `description` and `texts` are display data and
- * never change the classification (it used to require their absence).
+ * never change the classification.
  */
 export function isPassiveRollModifier(rule: Rule): boolean {
   const trigger = rule.trigger;

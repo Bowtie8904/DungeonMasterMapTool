@@ -124,7 +124,7 @@ export class Execution {
         // The snapshot carries `effectTags` of each held instance (the committed sheet's derivation, dispatch.ts); an effect
         // applied in the run carries its definition's tags, which `effectTags` keeps as they are.
         hasEffectTag: tag => actor(this.ctx.actor).effects.some(effect => effectTags({ tags: effect.tags, key: effect.key }).includes(tag)),
-        // A held v2 effect's state as the run has staged it; otherwise (a v1 effect) the sheet's query.
+        // A held v2 effect's state as the run has staged it; otherwise (an effect without a runtime source) the sheet's query.
         // An effect applied earlier in the run is read from its applyEffect operation. As the host (SheetQueries.effectStateOf):
         // the staged value, else the literal initial of an unconditional passive number state declaration.
         effectState: (key, state) => {
@@ -293,7 +293,7 @@ export class Execution {
   /**
    * The highest value a resource may hold: its own maximum and, when it declares `group` and
    * `groupMax`, the group maximum minus what the other members hold. A shared pool's group members are the other pools
-   * that active sources define with the same group (character-level, as v1's one resources map); a local resource's are
+   * that active sources define with the same group (character-level, in the one resources map); a local resource's are
    * the same source's other local resources of that group. Undefined means uncapped.
    */
   capacity(source: RuntimeSource, id: string, key?: string, from?: RuntimeSource): number | undefined {
@@ -304,8 +304,8 @@ export class Execution {
     const cap = this.groupMax(source, id);
     let others = 0;
     if (key !== undefined) {
-      // v1 resourceGroupRoom: every other member of the group in the character's one resources map, each key once (a pool
-      // shared by several sources, or also defined by a v1 source, is one member), by its stored value (absent is 0).
+      // Every other member of the group in the character's one resources map, each key once (a pool shared by several
+      // sources is one member), by its stored value (absent is 0).
       const pools = (this.evaluationState ?? this.staged).pools ?? {};
       for (const [other, member] of groupMembers(this.poolSources(from)))
         if (other !== key && member.group === group) others += pools[other] ?? 0;

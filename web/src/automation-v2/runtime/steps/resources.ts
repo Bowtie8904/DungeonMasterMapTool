@@ -11,7 +11,7 @@ import type { Execution } from '../execution';
 
 /**
  * The report line of a literal track change of an `armor.cleared` rule (`isLiteralTrackChange`), naming the source's
- * label: v1's Overflowing line "<feature>: gained <n> Hope.". Texts.json `report.literal.*`, shared with the host
+ * label ("<feature>: gained <n> Hope."). Texts.json `report.literal.*`, shared with the host
  * (ArmorFeatureRules.literalTrackLine).
  */
 export function literalTrackLine(label: string, step: Extract<Step, { type: 'change' }>, amount: number): string {
@@ -146,8 +146,7 @@ export async function changeStep(ex: Execution, frame: Frame, step: Extract<Step
       ex.fail(frame, `${path}/amount`, 'range', `Cannot set ${handle.id} to ${amount}; the maximum is ${pool.max}`);
     next = amount;
   } else if (operation === 'gain' && !track && pool.max !== undefined) {
-    // v1 gains a custom resource to min(room, before + n) (engine.ts runAction), which lowers a value that is above its
-    // current capacity (a lowered maximum, or a fuller group).
+    // A custom resource gains to min(room, before + n), which lowers a value that is above its current capacity (a lowered maximum, or a fuller group).
     next = Math.min(pool.max, pool.current + amount);
   } else {
     // Clearing HP stops at the healing floor: permanently marked HP plus locked HP, never above the HP slots.
@@ -167,8 +166,7 @@ export async function changeStep(ex: Execution, frame: Frame, step: Extract<Step
 }
 
 /**
- * An Armor clear of the acting character runs its equipped armor's `armor.cleared` rules (v1 `overflowHope`, which v1's
- * action steps applied on every Armor clear), as `armorCleared` in lifecycle.ts does for the code-owned clears: each rule whose
+ * An Armor clear of the acting character runs its equipped armor's `armor.cleared` rules, as `armorCleared` in lifecycle.ts does for the code-owned clears: each rule whose
  * condition holds (`event.armor {requested, cleared}`, read as the armor) stages its literal track changes for the actor, and its
  * report line names the armor's feature, else the armor.
  */
@@ -236,7 +234,7 @@ export async function consumeItemStep(ex: Execution, frame: Frame, step: Extract
 
 /**
  * Clears every spent use of the periods `through` names on every other source of the acting character
- * (v2 counters and the legacy mirrors of v1's `usage`); the host applies the same reset to the saved sheet
+ * (counters and their mirrors in the sheet's `usage` map); the host applies the same reset to the saved sheet
  * (`AutomationBatch`, `SavedAutomationState.resetCounters` and the `usage` map). The operation carries how many spent uses the run
  * refreshed, for its report line.
  */

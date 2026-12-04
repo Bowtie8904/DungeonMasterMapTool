@@ -40,11 +40,10 @@ export function poolDeclarations(automation: Automation): { shared: { id: string
 export interface PoolDefinition { source: RuntimeSource; resource: string }
 
 /**
- * Where `pool`, as seen from `from`, is stored: the key of the sheet's character-level pool map (the legacy `resources`
- * map v1 also reads), and the active source that defines it, if any. The key is the borrowed-card prefix plus the pool
+ * Where `pool`, as seen from `from`, is stored: the key of the sheet's character-level pool map (the `resources`
+ * map), and the active source that defines it, if any. The key is the borrowed-card prefix plus the pool
  * when `from` belongs to a borrowed card whose card or spells share that pool, else the pool ID itself. Several
- * active sources may share one pool; they share one value, and the last of them in sheet order defines it, as v1's
- * `resourceDefinitions` keeps the last definition of an ID.
+ * active sources may share one pool; they share one value, and the last of them in sheet order defines it.
  */
 export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSource, pool: string): { key: string; definition?: PoolDefinition } {
   // An effect's binding of its applier's pool reads the host-kept mirror, which no source of the holder defines.
@@ -59,7 +58,7 @@ export function resolvePool(sources: Iterable<RuntimeSource>, from: RuntimeSourc
   return { key, ...definition && { definition } };
 }
 
-/** The active source that defines the pool stored under `key` (the last in v1's resource order), if any. */
+/** The active source that defines the pool stored under `key` (the last in the sheet's resource order), if any. */
 export function poolDefinitionByKey(sources: Iterable<RuntimeSource>, key: string): PoolDefinition | undefined {
   const pool = key.slice(key.lastIndexOf('/') + 1);
   let definition: PoolDefinition | undefined;

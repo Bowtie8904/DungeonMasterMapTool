@@ -57,10 +57,10 @@ export function eventScope(event: string): ValueType | undefined {
     case 'rest.move': return { object: { rest: { object: { kind: 'string', move: 'string', ally: 'boolean', start: REST_START } } } };
     // A die of a posted rest report (its position on the report, dice text and value).
     case 'rest.reported': return { object: { rest: { object: { kind: 'string', die: REST_DIE } } } };
-    // A mitigation's consequences also read the HP the damage would have marked without the option (v1
-    // `endEffectIfNoHp`); 0 before the damage is resolved and for a negated damage.
+    // A mitigation's consequences also read the HP the damage would have marked without the option;
+    // 0 before the damage is resolved and for a negated damage.
     case 'damage.before': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, markedHpWithout: 'number' } } } };
-    // After the damage, also the Armor Slots the damage and its costs marked (v1 `noArmorMarked`).
+    // After the damage, also the Armor Slots the damage and its costs marked.
     case 'damage.after': return { object: { damage: { object: { ...(DAMAGE_SCOPE as { object: Record<string, ValueType> }).object, armorMarked: 'number' } } } };
     case 'damage.dealt': return { object: { damage: { object: { amount: 'number', type: 'string' } } } };
     // `damage` tells HP marked by damage application from HP marked by any other saved sheet change, which also

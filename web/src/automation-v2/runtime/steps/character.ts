@@ -26,8 +26,7 @@ export function deathMoveStep(ex: Execution, frame: Frame, step: Extract<Step, {
 }
 
 /**
- * The forms of `group` the character's active sources declare, in source order (v1 `beastformCatalog` reads every
- * feature's `beastforms`); the running source counts even when the caller did not list it.
+ * The forms of `group` the character's active sources declare, in source order; the running source counts even when the caller did not list it.
  */
 export function declaredForms(ex: Execution, from: RuntimeSource, group: string): FormStep[] {
   return ex.poolSources(from).filter(source => !source.inactive || source.key === from.key)
@@ -41,9 +40,9 @@ export function formWaiver(ex: Execution, from: RuntimeSource, group: string, fo
 }
 
 /**
- * V1's Beastform, Evolution and assume-Beastform actions (druid.ts `transformBeastform`, `assumeBeastform`). The player
+ * A Beastform, Evolution or assume-Beastform action. The player
  * picks a form (unless the step fixes one), the run pays the step's Stress (none while a waiver covers the form) plus a hybrid's
- * own, applies the composed form effect (its group replaces the previous form) and reports v1's lines.
+ * own, applies the composed form effect (its group replaces the previous form) and reports the transformation lines.
  */
 export async function transformStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'transform' }>, path: string): Promise<undefined> {
   const actor = ex.actorSnapshot(frame, ex.ctx.actor, path);
@@ -75,7 +74,7 @@ export async function transformStep(ex: Execution, frame: Frame, step: Extract<S
   } catch (error) {
     return ex.fail(frame, path, 'interaction', error instanceof Error ? error.message : String(error));
   }
-  // v1 waives the Beastform action's own Stress for a covered form; Evolution and a fixed form pay their costs as declared.
+  // A waiver covers the Beastform action's own Stress for its forms; Evolution and a fixed form pay their costs as declared.
   const waiver = step.evolution || step.form !== undefined ? undefined : formWaiver(ex, frame.source, group, choice.form);
   const stress = (waiver ? 0 : step.stress ?? 0) + composed.stress;
   if (stress > 0) await spendStep(ex, frame, { type: 'spend', resource: { track: 'stress' }, amount: stress }, path);
@@ -144,7 +143,7 @@ export async function moveCardStep(ex: Execution, frame: Frame, step: Extract<St
 
 /**
  * The core-owned ancestry replacement. The served catalog must offer the feature for the ancestry
- * (`ancestryFeatures`, v1's "Choose a valid ancestry and feature."); the operation also names the ancestry and the kept feature the
+ * (`ancestryFeatures`); the operation also names the ancestry and the kept feature the
  * character had (`from`), which the host checks against the saved sheet before it replaces the heritage rows. Once per run.
  */
 export async function replaceAncestryStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'replaceAncestry' }>, path: string): Promise<undefined> {

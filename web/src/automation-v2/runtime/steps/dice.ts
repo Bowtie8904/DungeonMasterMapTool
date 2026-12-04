@@ -95,8 +95,8 @@ export function postedEdit(ex: Execution, frame: Frame, step: Extract<Step, { ty
     if (!ex.boolean(scoped, step.where, `${path}/where`)) return;
     if (die.pool === 'hope' || die.pool === 'fear')
       ex.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
-    // The host edits only the dice v1 lets a player pick: no Combo Strike dice and no subtracted (disadvantage) dice, unless
-    // the edit may change any die (`anyPool`: v1's luck charm).
+    // The host edits only the dice a player may pick: no Combo Strike dice and no subtracted (disadvantage) dice, unless
+    // the edit may change any die (`anyPool`, a luck charm).
     if (die.pool === 'combo' && !step.anyPool) ex.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be modified.');
     if (die.pool === 'subtracted' && !step.anyPool)
       ex.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be edited`);
@@ -110,7 +110,7 @@ export function postedEdit(ex: Execution, frame: Frame, step: Extract<Step, { ty
   });
   // Code `nodice`: an after-roll rule with nothing to edit is left off the chat card.
   if (!dice.length) ex.fail(frame, `${path}/where`, 'nodice', 'No die of the posted roll matches this edit');
-  // v1 doubles exactly one damage die; the host does the same.
+  // A doubling doubles exactly one damage die, on the host too.
   if (step.operation === 'double' && dice.length !== 1)
     ex.fail(frame, `${path}/where`, 'dice', `Doubling edits exactly one die of the posted roll; this edit selects ${dice.length}`);
   ex.emit({ type: 'editDice', source: frame.source.key, from: roll.id, operation: step.operation, dice,
@@ -166,7 +166,7 @@ export async function repostRollStep(ex: Execution, frame: Frame, step: Extract<
     const scoped = child(frame, { die: dieRecord(die, i) });
     scoped.depth = frame.depth;
     if (!ex.boolean(scoped, step.where, `${path}/where`)) return;
-    // Only dice that count toward the total and that v1 lets a player pick: no Combo Strike or subtracted dice.
+    // Only dice that count toward the total and that a player may pick: no Combo Strike or subtracted dice.
     if (die.pool === 'combo') ex.fail(frame, `${path}/where`, 'dice', 'Combo Dice cannot be removed.');
     if (die.pool === 'subtracted') ex.fail(frame, `${path}/where`, 'dice', `Die ${i} is subtracted from the roll and cannot be removed`);
     if (!die.kept) ex.fail(frame, `${path}/where`, 'dice', `Die ${i} does not count toward the roll and cannot be removed`);

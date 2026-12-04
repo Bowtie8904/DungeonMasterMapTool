@@ -24,7 +24,7 @@ export function checkBorrowCard(_v: Checker, _step: Extract<Step, { type: 'borro
 }
 
 export function checkTransform(_v: Checker, step: Extract<Step, { type: 'transform' }>, at: string, _context: Context, _place: StepPlace): void {
-  // A catalog form is always named (v1 assumeBeastform); evolution raises a trait of a form the player picks.
+  // A catalog form is always named; evolution raises a trait of a form the player picks.
   if (step.catalog && step.form === undefined) reject(`${at}/catalog`, 'value', 'A catalog transformation names its form');
   if (step.evolution && step.form !== undefined) reject(`${at}/evolution`, 'value', 'Evolution raises a trait of a form the player picks; remove form or evolution');
 }

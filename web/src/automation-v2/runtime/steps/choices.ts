@@ -51,7 +51,7 @@ export function choiceOptions(ex: Execution, frame: Frame, step: Extract<Step, {
 export async function selectTargetsStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'selectTargets' }>, path: string): Promise<RuntimeValue> {
   const candidates: ActorSnapshot[] = [];
   // Only actors with a snapshot are offered: a party member known by identity alone could be chosen but never acted on
-  // (host-linked actor data, task K). The party tells whether a snapshot actor's player is connected.
+  // without its sheet. The party tells whether a snapshot actor's player is connected.
   const connected = new Map((ex.ctx.party ?? []).map(member => [member.id, member.connected]));
   for (const actor of Object.values(ex.staged.actors)) {
     // An actor known by identity only is offered to `anyActor` alone.

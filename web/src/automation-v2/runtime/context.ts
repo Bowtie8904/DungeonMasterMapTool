@@ -25,19 +25,19 @@ export interface RuntimeSource {
   /** Items and consumables; required by `consumeItem`. */
   inventory?: boolean;
   /**
-   * The Copycat borrowed-card namespace of a borrowed card and its spells (its legacy `Copycat/<card>/` prefix);
-   * absent for every other source. Pools the borrowed card or its spells share are kept under that prefix, as v1
-   * prefixed only the resources the borrowed card itself declares; every other pool is the character's.
+   * The Copycat borrowed-card namespace of a borrowed card and its spells (its `Copycat/<card>/` prefix);
+   * absent for every other source. Pools the borrowed card or its spells share are kept under that prefix; every other
+   * pool is the character's.
    */
   poolScope?: string;
   /**
    * The source is on the sheet but not active (a vault card, carried gear, an item without quantity): its shared
-   * resources define no pool, as v1's `resourceDefinitions` reads only active sources.
+   * resources define no pool; only active sources define pools.
    */
   inactive?: boolean;
-  /** An active source's position in v1's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
+  /** An active source's position in the sheet's resource order (see `activeAutomations` in dispatch.ts); absent, list order. */
   poolOrder?: number;
-  /** The source's legacy usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names. */
+  /** The source's usage key (`feat:<name>`, `card:<name>`...), which a `counterMax` step names. */
   legacyKey?: string;
   /** The name of the feature the source's row shows (armor and weapons), which code-owned report lines use. */
   label?: string;
@@ -57,8 +57,7 @@ export interface WorkflowState {
   /** Inventory quantities by source key. */
   quantities: Record<string, number>;
   /**
-   * Shared pool values by pool key (see `resolvePool`): the sheet's character-level `resources` map, which v1 also
-   * reads and writes. Absent keys hold the defining source's initial value. A completed run's staged `pools` must be
+   * Shared pool values by pool key (see `resolvePool`): the sheet's character-level `resources` map. Absent keys hold the defining source's initial value. A completed run's staged `pools` must be
    * written back to that map.
    */
   pools?: Record<string, number>;
@@ -104,7 +103,7 @@ export interface ChatRollRequest { label: string; count: number; sides?: number;
   spentOne?: string;
   /** Shown on the posted roll's card; `{result}` becomes its total. */
   consequence?: string;
-  /** The v1 action ID the roll is also tagged with (`featureAction:<source key>:<action>`). */
+  /** The source action ID the roll is also tagged with (`featureAction:<source key>:<action>`). */
   action?: string }
 /**
  * A damage roll the roll owner makes in its damage dialog: `dice` as written, scaled and typed like the source's own damage action,
@@ -212,7 +211,7 @@ export interface RuntimeContext {
   interactions?: Interactions;
   /**
    * The party: whether each member's player is connected, for `selectTargets from: "connectedParty"`. Only members with a
-   * snapshot in `state.actors` are offered; members known by identity alone are hidden until host-linked actor data exists (K).
+   * snapshot in `state.actors` are offered; members known by identity alone are hidden.
    */
   party?: readonly PartyMember[];
   /**
@@ -232,7 +231,7 @@ export interface RuntimeContext {
    */
   optionTag?(source: RuntimeSource, optionId: string): string | undefined;
   /**
-   * The forms of a family that the served class catalog declares (a `transform` with `catalog`, v1 `assumeBeastform`, which
+   * The forms of a family that the served class catalog declares (a `transform` with `catalog`, which
    * reads the Druid class catalog). Without it such a step fails.
    */
   catalogForms?(group: string): readonly FormStep[] | Promise<readonly FormStep[]>;

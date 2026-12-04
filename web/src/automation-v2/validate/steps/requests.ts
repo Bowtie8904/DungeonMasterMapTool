@@ -25,7 +25,7 @@ export function checkRequestChatRoll(v: Checker, step: Extract<Step, { type: 're
   if (step.spentOne !== undefined && step.spent === undefined)
     reject(`${at}/spentOne`, 'value', 'spentOne requires spent');
   // A resource (`spent`) or damage roll is a plain pool of dice plus an optional flat bonus (damage alone is a
-  // damage roll the host's feature roll posted in v1).
+  // damage roll of a feature).
   if ((step.spent !== undefined || step.damage !== undefined) && step.sides === undefined)
     reject(`${at}/sides`, 'value', 'A spent or damage roll requires sides');
   if ((step.spent !== undefined || step.damage !== undefined) && (step.keep !== undefined || step.base !== undefined))
@@ -74,7 +74,7 @@ export function checkRequestDamage(v: Checker, step: Extract<Step, { type: 'requ
   if (step.halfProficiency !== undefined) reject(`${at}/halfProficiency`, 'value', 'halfProficiency requires weapon');
   if (step.dice === undefined) reject(`${at}/dice`, 'value', 'requestDamage requires dice or weapon');
   const { count, sides, bonus } = step.dice;
-  // The dice count may be an expression (a source resource v1 substituted); the sides and bonus are literal.
+  // The dice count may be an expression (a source resource); the sides and bonus are literal.
   if (typeof count === 'number' ? !Number.isInteger(count) || count < 0 || count > 1000 : false)
     reject(`${at}/dice`, 'bounds', 'requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000');
   if (typeof count !== 'number') v.value(count, `${at}/dice/count`, context, 'number');
@@ -85,7 +85,7 @@ export function checkRequestDamage(v: Checker, step: Extract<Step, { type: 'requ
 
 export function checkRequestRoll(v: Checker, step: Extract<Step, { type: 'requestRoll' }>, at: string, context: Context, _place: StepPlace): ValueType | undefined {
   // A requested roll is paid before it is posted (the commit prefix of a sheet action); roll options and after-roll
-  // triggers commit with or after another roll, and v1 never requested a roll from them.
+  // triggers commit with or after another roll, so they request none.
   if (context.trigger && context.trigger.type !== 'action')
     reject(at, 'context', 'requestRoll can only run in an action rule');
   if (typeof step.trait === 'object') v.value(step.trait, `${at}/trait`, context, 'string');

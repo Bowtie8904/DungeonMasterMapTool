@@ -64,7 +64,7 @@ export function applyDefinition(ex: Execution, frame: Frame, effect: Effect, hol
     removeHeld(ex, holder, list, other => (other as { group?: string }).group === effect.group && !(other as { protected?: boolean }).protected, 'replaced');
   if (effect.stacking === 'replaceKey') removeHeld(ex, holder, list, other => other.key === effect.key && !(other as { protected?: boolean }).protected, 'replaced');
   // ReplaceSourceEverywhere replaces on the holder as replaceSource; the host's batch removes the caster's effect of that
-  // key and source from every other character (AutomationBatch.removeCasterEffects, v1 exclusiveSource), which only the host knows.
+  // key and source from every other character (AutomationBatch.removeCasterEffects), which only the host knows.
   else if (effect.stacking === 'replaceSource' || effect.stacking === 'replaceSourceEverywhere')
     removeHeld(ex, holder, list, other => other.key === effect.key && other.source === frame.source.key
       && !(other as { protected?: boolean }).protected
@@ -112,7 +112,7 @@ export async function removeEffectStep(ex: Execution, frame: Frame, step: Extrac
     return undefined;
   }
   const target = step.target ? ex.value(frame, step.target, `${path}/target`, 'actor') as ActorRef : new ActorRef(ex.ctx.actor);
-  // A protected (DM-managed) effect is kept, as v1's removeEffects skips it and the host refuses to remove it.
+  // A protected (DM-managed) effect is kept; the host refuses to remove it.
   removeHeld(ex, target.id, heldEffects(ex, frame, target.id, `${path}/target`), effect => effect.key === step.key
     && !(effect as { protected?: boolean }).protected && (!step.fromSource || effect.source === frame.source.key), 'removed');
   return undefined;

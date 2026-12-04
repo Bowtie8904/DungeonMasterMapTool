@@ -161,9 +161,8 @@ export function collectPassiveStats(ctx: RuntimeContext, sources: readonly Runti
 }
 
 /**
- * Whether a passive roll modifier applies to a roll. Like a v1 modifier's `roll` target, `action`, `reaction` and
- * `damage` match any tag of the roll, not only its kind: a roll opened with both the reaction and action tags (a
- * reaction button's first bonus) takes `action` modifiers in v1, so it does here. Other targets match as for options.
+ * Whether a passive roll modifier applies to a roll. `action`, `reaction` and `damage` match any tag of the roll, not only
+ * its kind: a roll opened with both the reaction and action tags (a reaction button's first bonus) takes `action` modifiers. Other targets match as for options.
  */
 export function passiveRollMatches(trigger: Trigger, roll: RollContextData, meta: RollMeta, holder: string, sourceKey: string): boolean {
   if (trigger.type !== 'roll') return false;

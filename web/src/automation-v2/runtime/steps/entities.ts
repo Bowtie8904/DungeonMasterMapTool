@@ -17,7 +17,7 @@ export const STAT_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 export const MAX_ENTITY_NAME = 240;
 
 /**
- * Why `additions` (entities per pool ID) cannot be summoned, in v1 `summonProblem`'s words, or null when they can.
+ * Why `additions` (entities per pool ID) cannot be summoned, or null when they can.
  * Empty selections are not a problem (the summon itself requires at least one entity).
  */
 export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction' | 'total' | 'room'>,
@@ -53,8 +53,8 @@ export function entityStats(ex: Execution, frame: Frame, stats: Record<string, N
 }
 
 /**
- * The entity pools of the active sources, as v1 `summonCircles` finds them: the first source that counts entities in a
- * pool names them, a pool no active source defines is skipped, and pools follow v1's resource order. `room` is the group limit
+ * The entity pools of the active sources: the first source that counts entities in a
+ * pool names them, a pool no active source defines is skipped, and pools follow the sheet's resource order. `room` is the group limit
  * of the first pool whose resource declares a `groupMax`.
  */
 export function entityPools(ex: Execution, from: RuntimeSource): { pools: (SummonPool & { source: RuntimeSource; resource: string })[];
@@ -98,7 +98,7 @@ export function entityPools(ex: Execution, from: RuntimeSource): { pools: (Summo
   const { source, resource, name, key } = first.group!;
   const total = Math.max(0, Math.floor(ex.groupMax(source, resource)));
   let held = 0;
-  // v1 counts every resource of the group by its stored value (absent is 0).
+  // Every resource of the group counts by its stored value (absent is 0).
   if (key !== undefined) { for (const [other, member] of members) if (member.group === name) held += stored[other] ?? 0; }
   else for (const [other, entry] of declarationsOf(source.automation).resources)
     if (entry.step.pool === undefined && entry.step.group === name) held += ex.resourceValue(source, other);
@@ -167,7 +167,7 @@ export async function summonEntitiesStep(ex: Execution, frame: Frame, step: Extr
   if (ex.requestedRoll) ex.fail(frame, path, 'context', SUMMON_REQUESTED_ROLL);
   const perAction = Math.max(0, Math.floor(ex.number(frame, step.count, `${path}/count`)));
   const { pools, total, held, room } = ex.at(frame, path, () => entityPools(ex, frame.source));
-  // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
+  // The step's `unavailable` text when the group is full or no pool has room.
   if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
     ex.fail(frame, path, 'unavailable', formatText(stepText(step, 'unavailable'), { source: frame.source.name }));
   const request: SummonRequest = { prompt: promptLabel(frame),

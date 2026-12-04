@@ -46,7 +46,7 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
     frame.rule = rule.id;
     if (rule.condition !== undefined && !exec.boolean(frame, rule.condition, `${path}/condition`))
       return { status: 'skipped', reason: 'The rule condition is false' };
-    // v1 blocks every action of an inventory row with none left ("None left"); the host keeps no quantity-0 consumable either.
+    // An inventory row with none left offers no action ("None left"); the host keeps no quantity-0 consumable either.
     if (rule.trigger.type === 'action' && source.inventory === true && exec.staged.quantities[source.key] === 0)
       return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: sharedText('blocked.noneLeft') }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
@@ -263,11 +263,11 @@ export function sharedPoolInitials(ctx: RuntimeContext): Map<string, number | st
 export interface PeriodResourceResets { pools: Map<string, number>; resources: Map<string, Map<string, number>> }
 
 /**
- * The values v2 `resource` declarations take at a reset event, by v1's rest rules (`applyRest`). With `longRestLoss`, every
- * active source's resource with a `loss` loses it; v1 applies it before the rest ends any
+ * The values `resource` declarations take at a reset event (`applyRest`). With `longRest`, every
+ * active source's resource with a `loss` loses it; the loss applies before the rest ends any
  * effect, so `applyRest` calls this once for the losses (no periods) and again after the effects ended for the resets. Every
- * resource whose `reset.per` is in `periods` is set to its `reset.to`, else its initial value, at least 0 (v1
- * `max(minimumReset ?? 0, resetValue ?? initial)`): a pool unclamped, as v1, a local resource clamped to its maximum. Local
+ * resource whose `reset.per` is in `periods` is set to its `reset.to`, else its initial value, at least 0: a
+ * pool unclamped (the sheet re-clamps it), a local resource clamped to its maximum. Local
  * resources of every source are reset; a shared pool is reset once per key by
  * its defining active source, else by the last inactive source sharing it. A value that cannot be evaluated is left
  * unchanged. Only the context's sources are considered.
@@ -313,9 +313,8 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
       });
     }
   }
-  // v1 writes max(minimumReset ?? 0, resetValue ?? initial) unclamped; its syncResources (and v2's materializeSharedPools for a
-  // pool) clamp it to the maximum and group room afterwards. The converter writes minimumReset and resetValue into `reset.to`,
-  // so the value is `reset.to` or the initial value, at least 0.
+  // A pool is written unclamped; materializeSharedPools clamps it to its maximum and group room afterwards. The value is
+  // `reset.to` or the initial value, at least 0.
   const resetValue = (source: RuntimeSource, id: string, step: Extract<Step, { type: 'resource' }>) => step.reset!.to === undefined
     ? exec.unclampedInitial(source, id) : Math.max(0, exec.resourceNumber(source, id, 'reset/to', step.reset!.to));
   for (const source of sources)
