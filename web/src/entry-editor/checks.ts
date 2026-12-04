@@ -7,8 +7,9 @@ import { CatalogValidationError, isObject, type Diagnostic } from '../automation
 import type { Rule } from '../automation-v2/schema';
 import { validateCatalog } from '../automation-v2/validate';
 import { SHAPES, STEPS } from './descriptors';
-import { CHECK_PLACES, CHECK_WORDS, EDITOR_WORDS, words } from './editor-words';
+import { CHECK_PLACES, CHECK_WORDS, EDITOR_WORDS, PART_WORDS, words } from './editor-words';
 import { automationSources, childPointer, duplicateRule, EntryModel, getAt, pointerKeys, sourceOf, splitPointer, type Json } from './model';
+import { partProblems } from './parts';
 import { requiredTextFields } from './player-texts';
 import type { TextNames } from '../automation-v2/required-texts';
 import type { FieldDescriptor } from './types';
@@ -155,11 +156,25 @@ function warnings(entry: Record<string, unknown>): Check[] {
   return found;
 }
 
-/** Every check of an entry: the validator's errors (one per place), then the editor's warnings. */
+/** Task CE7: a feature or spell needs the name and the text players see (a new one starts without them). */
+function partChecks(category: string, entry: Record<string, unknown>): Check[] {
+  return partProblems(category, entry).map(problem => {
+    const part = getAt(entry, problem.part);
+    const number = words(problem.list === 'spells' ? PART_WORDS.spellNumber : PART_WORDS.featureNumber, { n: problem.index + 1 });
+    const name = isObject(part) && typeof part.name === 'string' && part.name.trim() ? words(CHECK_PLACES.behaviour, { label: part.name })
+      : problem.list === 'feature' ? EDITOR_WORDS.feature : number;
+    return { severity: 'error' as const, pointer: problem.pointer, place: name,
+      message: problem.field === 'name' ? PART_WORDS.nameMissing : PART_WORDS.textMissing };
+  });
+}
+
+/** Every check of an entry: the editor's part checks and the validator's errors (one per place), then the editor's warnings. */
 export function entryChecks(category: string, entry: Record<string, unknown>, names?: (source: string) => TextNames): Check[] {
   const seen = new Set<string>();
-  const errors: Check[] = [];
+  const errors: Check[] = partChecks(category, entry);
+  const parts = new Set(errors.map(check => check.pointer));
   for (const diagnostic of validateEntry(category, entry)) {
+    if (parts.has(diagnostic.path)) continue;
     const check = describeDiagnostic(entry, diagnostic, names);
     const key = `${check.pointer}|${check.message}`;
     if (seen.has(key)) continue;
