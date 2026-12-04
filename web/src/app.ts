@@ -39,6 +39,7 @@ import { HandoutsPanel } from './handouts';
 import { openPopout } from './popout';
 import './conditions.css';
 import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from './conditions';
+import { isAnyKey, isKey, keyOf } from './keys';
 
 const EXPLORED_MIN_INTERVAL_MS = 2000;
 
@@ -107,15 +108,15 @@ export class App {
     if (e.defaultPrevented || target instanceof HTMLElement &&
       (target.isContentEditable || target.closest('textarea, select')
         || target instanceof HTMLInputElement && !['range', 'color', 'checkbox', 'button'].includes(target.type))) return;
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'p'
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && isKey(e, 'p')
       && !document.querySelector('dialog[open]') && !this.view.paused && this.view.canPing) {
       e.preventDefault(); this.toolButtons.get('ping')!.click();
-    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && isKey(e, 'z')) {
       e.preventDefault(); this.undoDrawing();
     }
   };
   private playerShortcut(e: KeyboardEvent): boolean {
-    const key = e.key.toLowerCase();
+    const key = keyOf(e).toLowerCase();
     const target = e.target;
     if (!['c', 'f', 'd', 'r', ' '].includes(key) || e.defaultPrevented || e.repeat || e.isComposing
       || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey
@@ -1033,7 +1034,7 @@ export class App {
   }
 
   private conditionMenuKeydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') this.closeTokenConditionMenu();
+    if (isKey(event, 'Escape')) this.closeTokenConditionMenu();
   };
 
   private conditionMenuItem(name: string, selected: boolean, action: () => void): HTMLButtonElement {
@@ -1882,7 +1883,7 @@ export class App {
         });
         row.addEventListener('dblclick', () => this.openSheet(a));
         row.addEventListener('keydown', event => {
-          if (event.key === 'Enter' || event.key === ' ') {
+          if (isAnyKey(event, 'Enter', ' ')) {
             event.preventDefault();
             if (!event.repeat) this.openSheet(a);
           }

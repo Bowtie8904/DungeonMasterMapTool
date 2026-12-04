@@ -61,6 +61,7 @@ import { addRollParts, postedRoll, v2AdjustResource, v2AutomaticRollTriggers, v2
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers, generatedWeaponTraitChoice } from './generated-weapon';
 import { dicePoolEffectKeys, dicePoolLayout, dicePoolViews, hasDicePools, isPoolDie, type PoolView } from './dice-pool-v2';
 import type { ActionDef, Automation } from '../automation-v2/v1-types';
+import { isAnyKey, isKey } from '../keys';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 export interface RollRequest {
@@ -495,7 +496,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   };
   root.addEventListener('scroll', hideSourceTooltip, true);
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') hideSourceTooltip();
+    if (isKey(e, 'Escape')) hideSourceTooltip();
   });
 
   function share(node: HTMLElement, entry: SharedEntry, offer = false, canOffer = offer): HTMLElement {
@@ -1209,7 +1210,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       };
       portrait.addEventListener('click', () => { void edit(); });
       portrait.addEventListener('keydown', event => {
-        if ((event.key === 'Enter' || event.key === ' ') && canEdit()) { event.preventDefault(); void edit(); }
+        if ((isAnyKey(event, 'Enter', ' ')) && canEdit()) { event.preventDefault(); void edit(); }
       });
     }
     const sub = (label: string, ...bold: string[]) => el('div', { class: 'sub' }, label, ...bold.map((b) => el('b', {}, b)));
@@ -2583,7 +2584,7 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
   /** Selected options that start a Combo Strike: only one Combo cost can be chosen. */
   const combos = () => v2Outgoing().filter(s => s.combo).length;
   const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
   const go = el('button', { class: 'primary', type: 'button' }, 'Roll to chat');
   const cancel = el('button', { type: 'button' }, 'Cancel');
   const error = el('div', { class: 'error', role: 'alert' });

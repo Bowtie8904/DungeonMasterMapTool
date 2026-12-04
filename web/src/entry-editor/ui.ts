@@ -1,7 +1,7 @@
 // Task CE4: small DOM helpers of the entry editor screens (buttons, labelled rows, in-app dialogs). No framework: plain elements
 // built with `el`, every control a real button, input or select so it is reachable by keyboard.
 
-import { isKey } from '../chat';
+import { isKey } from '../keys';
 import { el } from '../login';
 
 export { el };
@@ -19,7 +19,7 @@ export function button(text: string, onClick: () => unknown, props: { class?: st
  * Enter and Escape).
  */
 export function isArrow(event: KeyboardEvent, key: 'ArrowLeft' | 'ArrowRight'): boolean {
-  return event.key === key || !event.key && event.keyCode === (key === 'ArrowLeft' ? 37 : 39);
+  return isKey(event, key);
 }
 
 /** A labelled field row: the label, the control and a help line. */

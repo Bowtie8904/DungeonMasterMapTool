@@ -109,6 +109,17 @@ describe('map interaction cursors', () => {
     expect(move).toHaveBeenCalledOnce();
   });
 
+  it('nudges a focused token with WebView-style arrow events (empty key, only keyCode)', () => {
+    current.tokens[0].actorId = 'hero';
+    const move = vi.fn();
+    view.onMove = move;
+    expect(view.focusActor('hero')).toBe(true);
+    const event = canvas.key('', { keyCode: 39 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(current.tokens[0].x).toBe(125);
+    expect(move).toHaveBeenCalledOnce();
+  });
+
   it('does not change camera, selection or tool for missing or uncontrolled actor tokens', () => {
     current.tokens[1].actorId = 'other-actor';
     view.setTool('measure');
