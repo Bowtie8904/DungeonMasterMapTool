@@ -621,11 +621,15 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final AutoSave autoSave = new AutoSave(this, mapSession);
     final ImageLayerImport imageImport = new ImageLayerImport(this);
     final MultiLevelController multiLevel = new MultiLevelController(this);
-    final WallPortalEditing wallEditing = new WallPortalEditing(this);
+    final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
     final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
-    final TextEditing textEditing = new TextEditing(this);
-    final TokenEditing tokenEditing = new TokenEditing(this);
-    final LightEditing lightEditing = new LightEditing(this);
+    final TextEditing textEditing = new TextEditing(editing, preferences, textControls, controlsSync,
+            EditingHosts.text(this));
+    final LightEditing lightEditing = new LightEditing(editing, lightingEngine, EditingHosts.lights(this));
+    final CharacterLights characterLights = new CharacterLights(editing, lightEditing,
+            EditingHosts.characterLights(this));
+    final TokenEditing tokenEditing = new TokenEditing(editing, lightEditing, textEditing,
+            EditingHosts.tokens(this));
     final GroupSelection groupSelection = new GroupSelection(this);
     final SelectionClipboard clipboard = new SelectionClipboard(editing, groupSelection, tokenEditing, lightEditing,
             textEditing, overlayEditing);

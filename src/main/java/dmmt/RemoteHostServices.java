@@ -114,7 +114,7 @@ final class RemoteHostServices {
                     if (token == null || !expected.equals(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
                             app.state.getProject().getMap().getGrid().getPixelsPerCell())))
                         throw new IOException("The character light changed; reopen the token menu.");
-                    app.lightEditing.setCharacterLight(lightId, settings, "Change character light");
+                    app.characterLights.setCharacterLight(lightId, settings, "Change character light");
                 }));
         saveHost.operations().register("workspace", new RemoteOperations.Endpoint() {
             @Override public CompletableFuture<JsonNode> query(

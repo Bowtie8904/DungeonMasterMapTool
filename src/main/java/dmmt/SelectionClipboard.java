@@ -59,6 +59,13 @@ final class SelectionClipboard {
         }
     }
 
+    /** Keeps the copied copy of an edited token definition in line, so pasting uses the edited look. */
+    void definitionChanged(DmProject.TokenDefinition definition) {
+        if (copiedItems != null && copiedItems.definitions.containsKey(definition.getId())) {
+            copiedItems.definitions.put(definition.getId(), TokenLibraryService.copy(definition));
+        }
+    }
+
     /** Keys of the copyable items (lights, text boxes, effect shapes) in the current selection. */
     List<String> copyableKeys() {
         groupSelection.pruneGroup();

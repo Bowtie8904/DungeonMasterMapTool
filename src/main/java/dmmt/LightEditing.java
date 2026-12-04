@@ -1,5 +1,7 @@
 package dmmt;
 
+import dmmt.app.editor.EditorHistory;
+import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
@@ -7,7 +9,6 @@ import dmmt.model.FogMask;
 import dmmt.service.Tuning;
 import dmmt.ui.Dialogs;
 import dmmt.ui.Icons;
-import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
@@ -18,6 +19,8 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleGroup;
 import org.kordamp.ikonli.Ikon;
 import javafx.scene.paint.Color;
+import javafx.stage.Window;
+import dmmt.lighting.LightingEngine;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +28,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import dmmt.online.Campaign;
-import dmmt.service.JsonMappers;
-import java.io.UncheckedIOException;
 import javafx.scene.shape.Rectangle;
 
 /**
@@ -35,7 +36,12 @@ import javafx.scene.shape.Rectangle;
  * <p>Runs on the JavaFX application thread; edits are recorded through the editor history.
  */
 final class LightEditing {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final MapContextMenu contextMenu;
+    private final StatusReporter reporter;
+    private final LightingEngine lightingEngine;
+    private final Host host;
     boolean draggingLight;
     private double dragOffsetX;
     private double dragOffsetY;
@@ -44,14 +50,34 @@ final class LightEditing {
     /** Fog before a light drag, so undo also restores what the light revealed on its way. */
     private FogMask.Snapshot lightDragFogBefore;
 
-    LightEditing(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    /** What light editing needs from the rest of the editor. */
+    interface Host {
+        /** The DM window, owner of error dialogs. */
+        Window owner();
+
+        /** See {@link CharacterLights#setCharacterLight}. */
+        void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label) throws IOException;
+
+        /** Drops group selection entries whose elements no longer exist. */
+        void pruneGroup();
+
+        /** Registers a DM controls button that acts on the selected lights, so it is enabled only while some are. */
+        void addLightSelectionButton(Button button);
+    }
+
+    LightEditing(EditingContext context, LightingEngine lightingEngine, Host host) {
+        this.state = context.state();
+        this.history = context.history();
+        this.contextMenu = context.contextMenu();
+        this.reporter = context.reporter();
+        this.lightingEngine = lightingEngine;
+        this.host = host;
     }
 
     void showLightContextMenu(DmProject.LightSource light, double screenX, double screenY) {
         ContextMenu menu = new ContextMenu();
         menu.getItems().addAll(lightMenuItems(light, true));
-        app.editing.contextMenu().show(menu, screenX, screenY);
+        contextMenu.show(menu, screenX, screenY);
     }
 
     /** The shared light options; token lights omit removal because they are switched off instead. */
@@ -105,7 +131,7 @@ final class LightEditing {
 
     /** Range presets in tiles. */
     private Menu rangeMenu(DmProject.LightSource light, String id) {
-        double cell = app.state.getProject().getMap().getGrid().getPixelsPerCell();
+        double cell = state.getProject().getMap().getGrid().getPixelsPerCell();
         Menu rangeMenu = new Menu("Range (" + lightValue(light.getRange() / cell) + " tiles)");
         ToggleGroup rangeGroup = new ToggleGroup();
         for (double tiles : Tuning.lightMenuRanges()) {
@@ -196,95 +222,33 @@ final class LightEditing {
         mutator.accept(after);
         if (equipmentLightToken(id) != null) {
             try {
-                setCharacterLight(id, Campaign.ActorLightSettings.from(after,
-                        app.state.getProject().getMap().getGrid().getPixelsPerCell()), label);
+                host.setCharacterLight(id, Campaign.ActorLightSettings.from(after,
+                        state.getProject().getMap().getGrid().getPixelsPerCell()), label);
             } catch (IOException | IllegalArgumentException ex) {
-                Dialogs.error(app.primaryStage, "Could not change character light", ex.getMessage());
+                Dialogs.error(host.owner(), "Could not change character light", ex.getMessage());
             }
             return;
         }
-        app.editorHistory.executeWithFog(label, () -> applyLightState(after), () -> applyLightState(before));
-        app.status(label + ".");
+        history.executeWithFog(label, () -> applyLightState(after), () -> applyLightState(before));
+        reporter.status(label + ".");
     }
 
     DmProject.TokenInstance equipmentLightToken(String lightId) {
-        return app.state.getProject() == null ? null : app.state.getProject().getTokens().stream()
+        return state.getProject() == null ? null : state.getProject().getTokens().stream()
                 .filter(token -> token.getActorId() != null && token.getCampaignId() != null
                         && token.getEquipmentLight() != null && lightId.equals(token.getEquipmentLight().getId()))
                 .findFirst().orElse(null);
     }
 
-    void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label) throws IOException {
-        var token = equipmentLightToken(lightId);
-        if (token == null) throw new IllegalArgumentException("This token no longer has an equipped character light.");
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            if (!app.remoteWorkspace.remoteEditsReady() || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteOperationLink == null)
-                throw new IOException("Wait for host confirmation and finish the current edit before changing character lights.");
-            var mapper = JsonMappers.create();
-            var payload = mapper.createObjectNode().put("context", app.remoteWorkspace.remoteWorkspaceReplica.accepted().contextId().toString())
-                    .put("lightId", lightId);
-            payload.set("before", mapper.valueToTree(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
-                    app.state.getProject().getMap().getGrid().getPixelsPerCell())));
-            payload.set("after", mapper.valueToTree(settings));
-            app.remoteOperationLink.command("actorLights", "update", payload).whenComplete((reply, failure) -> Platform.runLater(() -> {
-                if (failure != null) app.remoteSession.reportRemoteError(new IOException("Could not change character light.", failure));
-                else app.status(label + ".");
-            }));
-            return;
-        }
-        if (app.onlineController == null) throw new IllegalArgumentException("Open Online Play before editing character lights.");
-        String campaignId = token.getCampaignId(), actorId = token.getActorId();
-        var previous = app.onlineController.actorLightSettings(campaignId, actorId);
-        List<DmProject> players = new ArrayList<>();
-        List<FogMask.Snapshot> playerBefore = new ArrayList<>();
-        for (OnlineMapCoordinator.ParkedOnlineMap entry : app.onlineMaps.onlinePlayerMaps.values()) {
-            DmProject parked = entry.map.project();
-            if (parked == app.state.getProject() || parked.getFog().getMask() == null) continue;
-            players.add(parked);
-            playerBefore.add(parked.getFog().getMask().snapshot());
-        }
-        List<FogMask.Snapshot> playerAfter = new ArrayList<>();
-        try {
-            app.editorHistory.executeWithFog(label, () -> {
-                applyCharacterLight(campaignId, actorId, settings);
-                if (playerAfter.isEmpty()) {
-                    for (DmProject parked : players) playerAfter.add(parked.getFog().getMask().snapshot());
-                } else {
-                    for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerAfter.get(i));
-                }
-            }, () -> {
-                applyCharacterLight(campaignId, actorId, previous);
-                for (int i = 0; i < players.size(); i++) restoreCharacterLightPlayerFog(players.get(i), playerBefore.get(i));
-            });
-        } catch (UncheckedIOException ex) {
-            throw ex.getCause();
-        }
-        app.status(label + ". Applies to every token for this character.");
-    }
-
-    void restoreCharacterLightPlayerFog(DmProject players, FogMask.Snapshot snapshot) {
-        players.getFog().getMask().restore(snapshot);
-        OnlineMapCoordinator.ParkedOnlineMap parked = app.onlineMaps.parkedOnlineMap(players);
-        if (parked != null) parked.lighting.markPersistentRevealsApplied(players);
-    }
-
-    void applyCharacterLight(String campaignId, String actorId, Campaign.ActorLightSettings settings) {
-        try {
-            app.onlineController.setActorLightSettings(campaignId, actorId, settings);
-        } catch (IOException | IllegalArgumentException ex) {
-            throw new UncheckedIOException(ex instanceof IOException io ? io : new IOException(ex.getMessage(), ex));
-        }
-    }
-
-    void applyLightState(DmProject.LightSource state) {
-        DmProject.LightSource light = findAnyLightById(state.getId());
+    void applyLightState(DmProject.LightSource snapshot) {
+        DmProject.LightSource light = findAnyLightById(snapshot.getId());
         if (light == null) {
             return;
         }
-        if (light.getRevealMode() != state.getRevealMode()) {
-            app.lightingEngine.invalidatePersistentReveal(light.getId());
+        if (light.getRevealMode() != snapshot.getRevealMode()) {
+            lightingEngine.invalidatePersistentReveal(light.getId());
         }
-        DmProject.LightSource copy = cloneLight(state);
+        DmProject.LightSource copy = cloneLight(snapshot);
         light.setX(copy.getX());
         light.setY(copy.getY());
         light.setRange(copy.getRange());
@@ -297,15 +261,15 @@ final class LightEditing {
     }
 
     List<String> selectedLightIds() {
-        app.groupSelection.pruneGroup();
+        host.pruneGroup();
         List<String> ids = new ArrayList<>();
-        for (String key : app.state.getGroupKeys()) {
+        for (String key : state.getGroupKeys()) {
             if (key.startsWith("light:")) {
                 ids.add(GroupSelection.keyId(key));
             }
         }
-        if (ids.isEmpty() && app.state.getSelectedLight() != null && findLightById(app.state.getSelectedLight().getId()) != null) {
-            ids.add(app.state.getSelectedLight().getId());
+        if (ids.isEmpty() && state.getSelectedLight() != null && findLightById(state.getSelectedLight().getId()) != null) {
+            ids.add(state.getSelectedLight().getId());
         }
         return ids;
     }
@@ -314,7 +278,7 @@ final class LightEditing {
         Button button = Icons.button(icon, "Set the selected lights to \"" + name + "\": " + effect
                 + " (select lights first by clicking one or dragging a box around them)", () -> setSelectedLightsReveal(mode));
         button.setDisable(true);
-        app.controls.lightRevealButtons.add(button);
+        host.addLightSelectionButton(button);
         return button;
     }
 
@@ -322,7 +286,7 @@ final class LightEditing {
         Button button = Icons.button(icon, text + " (select lights first by clicking one or dragging a box around them)",
                 () -> setSelectedLightsEnabled(on));
         button.setDisable(true);
-        app.controls.lightRevealButtons.add(button);
+        host.addLightSelectionButton(button);
         return button;
     }
 
@@ -341,10 +305,10 @@ final class LightEditing {
         if (after.isEmpty()) {
             return;
         }
-        app.editorHistory.executeWithFog(on ? "Turn lights on" : "Turn lights off",
+        history.executeWithFog(on ? "Turn lights on" : "Turn lights off",
                 () -> after.forEach(this::applyLightState),
                 () -> before.forEach(this::applyLightState));
-        app.status("Turned " + after.size() + (after.size() == 1 ? " light " : " lights ") + (on ? "on." : "off."));
+        reporter.status("Turned " + after.size() + (after.size() == 1 ? " light " : " lights ") + (on ? "on." : "off."));
     }
 
     void setSelectedLightsReveal(DmProject.RevealMode mode) {
@@ -364,10 +328,10 @@ final class LightEditing {
         if (after.isEmpty()) {
             return;
         }
-        app.editorHistory.executeWithFog("Change light reveal mode",
+        history.executeWithFog("Change light reveal mode",
                 () -> after.forEach(this::applyLightState),
                 () -> before.forEach(this::applyLightState));
-        app.status("Changed the fog reveal of " + after.size() + (after.size() == 1 ? " light." : " lights."));
+        reporter.status("Changed the fog reveal of " + after.size() + (after.size() == 1 ? " light." : " lights."));
     }
 
     void removeSelectedLights() {
@@ -383,22 +347,22 @@ final class LightEditing {
         for (String id : ids) {
             backups.add(cloneLight(findLightById(id)));
         }
-        app.editorHistory.execute(
+        history.execute(
                 "Remove lights",
                 () -> {
-                    app.state.getProject().getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
-                    app.state.getGroupKeys().removeIf(key -> key.startsWith("light:"));
-                    app.state.setSelectedLight(null);
+                    state.getProject().getLighting().getLights().removeIf(l -> ids.contains(l.getId()));
+                    state.getGroupKeys().removeIf(key -> key.startsWith("light:"));
+                    state.setSelectedLight(null);
                 },
                 () -> {
                     for (DmProject.LightSource backup : backups) {
                         if (findLightById(backup.getId()) == null) {
-                            app.state.getProject().getLighting().getLights().add(cloneLight(backup));
+                            state.getProject().getLighting().getLights().add(cloneLight(backup));
                         }
                     }
                 }
         );
-        app.status("Removed " + ids.size() + " lights.");
+        reporter.status("Removed " + ids.size() + " lights.");
     }
 
     void removeLight(String id) {
@@ -407,21 +371,21 @@ final class LightEditing {
             return;
         }
         DmProject.LightSource backup = cloneLight(light);
-        app.editorHistory.execute(
+        history.execute(
                 "Remove light",
                 () -> {
-                    app.state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(id));
-                    if (app.state.getSelectedLight() != null && id.equals(app.state.getSelectedLight().getId())) {
-                        app.state.setSelectedLight(null);
+                    state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(id));
+                    if (state.getSelectedLight() != null && id.equals(state.getSelectedLight().getId())) {
+                        state.setSelectedLight(null);
                     }
                 },
                 () -> {
                     if (findLightById(id) == null) {
-                        app.state.getProject().getLighting().getLights().add(cloneLight(backup));
+                        state.getProject().getLighting().getLights().add(cloneLight(backup));
                     }
                 }
         );
-        app.status("Removed light.");
+        reporter.status("Removed light.");
     }
 
     /** Light placed by a light tool; the values come from the {@code lightPreset.<id>.*} settings. */
@@ -471,7 +435,7 @@ final class LightEditing {
                 .id(id)
                 .x(x)
                 .y(y)
-                .range(app.state.getProject().getMap().getGrid().getPixelsPerCell() * preset.rangeTiles())
+                .range(state.getProject().getMap().getGrid().getPixelsPerCell() * preset.rangeTiles())
                 .color(preset.color())
                 .flicker(DmProject.Flicker.builder().enabled(preset.flicker())
                         .strength(preset.flickerStrength()).speed(preset.flickerSpeed()).build())
@@ -480,16 +444,16 @@ final class LightEditing {
 
     void addLightAt(double x, double y, LightPreset preset) {
         DmProject.LightSource light = presetLight("light-" + UUID.randomUUID(), x, y, preset);
-        app.editorHistory.executeWithFog(
+        history.executeWithFog(
                 "Add light",
                 () -> {
                     if (findLightById(light.getId()) == null) {
-                        app.state.getProject().getLighting().getLights().add(cloneLight(light));
+                        state.getProject().getLighting().getLights().add(cloneLight(light));
                     }
-                    app.state.setSelectedLight(findLightById(light.getId()));
-                    app.state.setSelectedLayer(null);
+                    state.setSelectedLight(findLightById(light.getId()));
+                    state.setSelectedLayer(null);
                 },
-                () -> app.state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(light.getId()))
+                () -> state.getProject().getLighting().getLights().removeIf(l -> l.getId().equals(light.getId()))
         );
     }
 
@@ -497,7 +461,7 @@ final class LightEditing {
         if (id == null) {
             return null;
         }
-        return app.state.getProject().getLighting().getLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+        return state.getProject().getLighting().getLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
     DmProject.LightSource findAnyLightById(String id) {
@@ -505,13 +469,13 @@ final class LightEditing {
         if (free != null || id == null) {
             return free;
         }
-        return app.state.getProject().effectiveLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+        return state.getProject().effectiveLights().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
     }
 
     DmProject.LightSource pickNearestLight(double x, double y, double maxDistance) {
         DmProject.LightSource nearest = null;
         double best = maxDistance;
-        for (DmProject.LightSource light : app.state.getProject().getLighting().getLights()) {
+        for (DmProject.LightSource light : state.getProject().getLighting().getLights()) {
             double d = EditorMath.distance(x, y, light.getX(), light.getY());
             if (d < best) {
                 best = d;
@@ -542,8 +506,8 @@ final class LightEditing {
 
     /** Select tool press: selects the light under the cursor and starts dragging it; false when there is none. */
     boolean pressLight(double worldX, double worldY, double zoom) {
-        app.state.setSelectedLight(pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom)));
-        DmProject.LightSource light = app.state.getSelectedLight();
+        state.setSelectedLight(pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom)));
+        DmProject.LightSource light = state.getSelectedLight();
         if (light == null) {
             return false;
         }
@@ -552,26 +516,26 @@ final class LightEditing {
         dragOffsetY = worldY - light.getY();
         startLightX = light.getX();
         startLightY = light.getY();
-        lightDragFogBefore = app.editorHistory.snapshotFog();
-        app.state.setSelectedLayer(null);
-        app.state.setSelectedOverlayId(null);
-        app.state.setSelectedTextId(null);
+        lightDragFogBefore = history.snapshotFog();
+        state.setSelectedLayer(null);
+        state.setSelectedOverlayId(null);
+        state.setSelectedTextId(null);
         return true;
     }
 
     /** Moves the selected light while it is dragged; false when no light drag runs. */
     boolean dragLight(double worldX, double worldY) {
-        if (app.state.getSelectedLight() == null || !draggingLight) {
+        if (state.getSelectedLight() == null || !draggingLight) {
             return false;
         }
-        app.state.getSelectedLight().setX(worldX - dragOffsetX);
-        app.state.getSelectedLight().setY(worldY - dragOffsetY);
+        state.getSelectedLight().setX(worldX - dragOffsetX);
+        state.getSelectedLight().setY(worldY - dragOffsetY);
         return true;
     }
 
     /** Records a finished light drag, with the fog it revealed, as one history step. */
     void recordLightDrag() {
-        DmProject.LightSource selected = app.state.getSelectedLight();
+        DmProject.LightSource selected = state.getSelectedLight();
         if (!draggingLight || selected == null) {
             return;
         }
@@ -581,7 +545,7 @@ final class LightEditing {
             double beforeY = startLightY;
             double afterX = selected.getX();
             double afterY = selected.getY();
-            app.editorHistory.recordWithFog("Move light", lightDragFogBefore,
+            history.recordWithFog("Move light", lightDragFogBefore,
                     () -> moveLight(lightId, afterX, afterY), () -> moveLight(lightId, beforeX, beforeY));
         }
         lightDragFogBefore = null;

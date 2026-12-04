@@ -158,7 +158,7 @@ final class LocalApiHosting {
         @Override
         public void setCharacterLight(String lightId, Campaign.ActorLightSettings settings, String label)
                 throws IOException {
-            app.lightEditing.setCharacterLight(lightId, settings, label);
+            app.characterLights.setCharacterLight(lightId, settings, label);
         }
     }
 }

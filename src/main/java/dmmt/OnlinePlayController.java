@@ -384,7 +384,7 @@ final class OnlinePlayController {
             if (app.mapView.dmBaseCanvas != null) app.renderDm();
         }
         @Override public void status(String text) { app.status(text); }
-        @Override public void actorResourcesChanged() { app.tokenEditing.refreshActorTokenResources(); }
+        @Override public void actorResourcesChanged() { refreshActorTokenResources(); }
         @Override public AudioEngine audioEngine() {
             return app.audioControls == null || app.audioControls.engine().isRemote() ? null : app.audioControls.engine();
         }
@@ -480,7 +480,7 @@ final class OnlinePlayController {
             app.tokenEditing.removeForeignActorTokensOf(campaign);
         }
         @Override public void campaignSelected(Campaign campaign) {
-            app.tokenEditing.refreshActorTokenResources(campaign);
+            refreshActorTokenResources(campaign);
             app.controls.updateOnlineSidebarVisibility();
             String id = campaign == null ? null : campaign.getId();
             if (Objects.equals(colorCampaignId, id)) return;
@@ -493,6 +493,30 @@ final class OnlinePlayController {
                 app.controls.measureColorPicker.setValue(Color.web(campaign == null
                         ? Campaign.DEFAULT_DM_COLOR : campaign.getDmColor()));
             }
+        }
+    }
+
+    /** Reloads the HP and Stress shown on actor tokens from the selected campaign and tells the online panel. */
+    void refreshActorTokenResources() {
+        refreshActorTokenResources(app.onlinePanel == null ? null : app.onlinePanel.selectedCampaign());
+        if (app.onlinePanel != null) app.onlinePanel.actorResourcesChanged();
+    }
+
+    /** Reloads the HP and Stress shown on actor tokens of {@code campaign} and redraws the token foreground. */
+    void refreshActorTokenResources(Campaign campaign) {
+        try {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = actorResourceReader.load(campaign, app.onlineController.store());
+            app.renderer.setActorResources(actorResourceCampaignId, actorResourceCache);
+        } catch (IOException ex) {
+            actorResourceCampaignId = campaign == null ? null : campaign.getId();
+            actorResourceCache = Map.of();
+            app.renderer.setActorResources(null, Map.of());
+            app.status("Could not load actor token HP and Stress: " + ex.getMessage());
+        }
+        if (app.state.getProject() != null && app.mapView.dmForegroundCanvas != null) {
+            app.renderer.renderForegroundLayer(app.mapView.dmForegroundCanvas.getGraphicsContext2D(), app.state.getProject(),
+                    app.mapView.dmCanvas.getWidth(), app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera(), false);
         }
     }
 }
