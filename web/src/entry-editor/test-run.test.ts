@@ -120,6 +120,7 @@ describe('the sandbox on maintained entries', () => {
       for (const note of view.notes) expect(note.text, where).not.toMatch(/[{}"]|undefined/);
       counts[file.category] = (counts[file.category] ?? 0) + 1;
     }
+    console.log(`CE5 player view: ${Object.values(counts).reduce((a, b) => a + b, 0)} maintained entries placed and drawn`, counts);
     // Every category is covered.
     expect(Object.keys(counts).sort()).toEqual(['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items',
       'transformations', 'weapons']);
@@ -154,6 +155,7 @@ describe('the sandbox on maintained entries', () => {
           if (view.activation !== 'automatic') check(await runAfterRoll(box, result.posted, view), 'after');
       }
     }
+    console.log(`CE5 sandbox runs over ${files.length} entries:`, statuses);
     expect(statuses['action:completed']).toBeGreaterThan(100);
     expect(statuses['roll:completed']).toBeGreaterThan(50);
     expect(statuses['after:completed']).toBeGreaterThan(5);
