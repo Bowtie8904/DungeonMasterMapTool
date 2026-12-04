@@ -1,10 +1,7 @@
-import { base64ToBytes, bitsToFlags } from '../bitset';
-import { flickerAmount } from '../flicker';
 import { FogState, FogVisibilityArea } from '../fogstate';
 import { TokenMotion } from '../motion';
 import { stopAtObstacle } from '../movement';
-import { LIGHT_FALLOFF_STOPS, lightActive, lightFalloff, lightMapScaleFor, rasterLightTint, rasterShapeGlow, TintEnvironment, TintScratch } from '../lighting';
-import { Door, GameState, IndoorData, Measurement, Overlay, Token } from '../protocol';
+import { Door, GameState, Measurement, Overlay, Token } from '../protocol';
 import { DrawMode, DrawingStyle, MapTool, drawingBounds, drawingHit, drawingId, measurementBounds, measurementHit, measurementLabel, measurementPath, ownsDrawing, resizeDrawing, translateDrawing } from '../tools';
 import {
   blockingSegments,
@@ -15,25 +12,24 @@ import {
   Grid,
   Polygon,
 } from '../vision';
-import { applyWeatherConfig, drawWeather, flashStyle, lightningFlash, weatherIndoors, weatherKind } from '../weather';
+import { applyWeatherConfig, flashStyle, lightningFlash, weatherKind } from '../weather';
 import type { TokenResources } from '../token-resources';
 import { isAnyKey, isKey, keyOf } from '../keys';
 import { Camera, Viewport } from './camera';
-import { parseCssColor, withAlpha } from './colors';
 import { ImageCache } from './image-cache';
 import { drawDoorBadge } from './layers/doors';
 import { drawFog } from './layers/fog';
 import { drawGrid } from './layers/grid';
 import { MapImageLayer } from './layers/map-images';
-import { OverlayLayer, paintShape } from './layers/overlays';
+import { LightingLayer } from './layers/lighting';
+import { OverlayLayer } from './layers/overlays';
 import { drawPings } from './layers/pings';
 import { drawTexts } from './layers/texts';
 import { drawOwnTokenResources, drawTokens, drawTokenSelection } from './layers/tokens';
+import { WeatherLayer } from './layers/weather';
+import { HEAVY_MOVE_INTERVAL_MS, MIN_FRAME_MS } from './timing';
 
 const AMBIENT_SIGHT_TILES = 40;
-const MIN_FRAME_MS = 33;
-/** While a token moves, shadows, fog visibility and light tint are refreshed at most this often. */
-const HEAVY_MOVE_INTERVAL_MS = 66;
 const MOVE_TICK_MS = 50;
 
 function attachedLightTokenId(lightId: string): string | null {
@@ -115,22 +111,14 @@ export class MapView {
   onExplored: () => void = () => {};
 
   private ctx: CanvasRenderingContext2D;
-  /** Low-resolution ambient light map, upscaled with smoothing like the desktop light map. */
-  private light: HTMLCanvasElement = document.createElement('canvas');
-  /** Additive accumulation of light punches at light-map resolution. */
-  private lightAccum: HTMLCanvasElement = document.createElement('canvas');
-  private lightTint: HTMLCanvasElement = document.createElement('canvas');
   private sceneCache: HTMLCanvasElement | null = null;
   private sceneCacheValid = false;
-  private glowCache = new Map<string, { key: string; canvas: HTMLCanvasElement; grid: Grid }>();
-  private zoneCache: { src: IndoorData; outside: Path2D; exposure: Map<string, HTMLCanvasElement> } | null = null;
-  private indoorCache: { key: string; src: IndoorData; ambient: HTMLCanvasElement; inside: HTMLCanvasElement; flags: Uint8Array } | null = null;
   private textureActive = false;
   private pingActive = false;
   private readonly viewport: Viewport;
   private get cam(): Camera { return this.viewport.cam; }
   private set cam(cam: Camera) { this.viewport.cam = cam; }
-  private get dpr(): number { return this.viewport.dpr; }
+  protected get dpr(): number { return this.viewport.dpr; }
   private dirty = true;
   private visionDirty = true;
   private lastTick = 0;
@@ -138,15 +126,15 @@ export class MapView {
   private lastFrame = 0;
   private lastVision = 0;
   private movingPolys = new Map<string, { time: number; range: number; castsShadows?: boolean; poly: Polygon }>();
-  private tintScratch: TintScratch = { size: 0, total: new Float32Array(0), red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0) };
-  private tintKey = '';
-  private tintTime = 0;
   private readonly images = new ImageCache(() => {
     this.mapImages.invalidate();
     this.dirty = true;
   });
   private readonly mapImages: MapImageLayer;
   private readonly overlays: OverlayLayer;
+  private readonly weather: WeatherLayer;
+  private readonly lighting: LightingLayer;
+  private get glowCache(): LightingLayer['glowCache'] { return this.lighting.glowCache; }
   private lightPolys = new Map<string, Polygon>();
   private sights: Array<{ token: Token; sight: Polygon }> = [];
   private fogVisibilityAreas: FogVisibilityArea[] = [];
@@ -160,6 +148,8 @@ export class MapView {
     this.mapImages = new MapImageLayer(this.viewport, this.images);
     this.overlays = new OverlayLayer(this.viewport, this.images,
       { animatedTextures: () => this.animatedTextures, serverNow: () => this.serverNow() });
+    this.weather = new WeatherLayer(this.viewport);
+    this.lighting = new LightingLayer(this.viewport, this.weather, this);
     this.ctx = canvas.getContext('2d')!;
     canvas.style.touchAction = 'none';
     canvas.tabIndex = 0;
@@ -285,7 +275,7 @@ export class MapView {
     }
     this.lightPolys.clear();
     this.movingPolys.clear();
-    this.tintKey = '';
+    this.lighting.resetTint();
     this.invalidateVision();
   }
 
@@ -1008,15 +998,6 @@ export class MapView {
     this.draw(s, useSceneCache, cacheScene);
   }
 
-  private polyPath(ctx: CanvasRenderingContext2D, p: Polygon): void {
-    ctx.beginPath();
-    for (let i = 0; i < p.xs.length; i++) {
-      if (i === 0) ctx.moveTo(p.xs[i], p.ys[i]);
-      else ctx.lineTo(p.xs[i], p.ys[i]);
-    }
-    ctx.closePath();
-  }
-
   private draw(s: GameState, useSceneCache = false, cacheScene = false): void {
     applyWeatherConfig(s.weather);
     this.updateShown(s);
@@ -1045,7 +1026,7 @@ export class MapView {
     if (this.weatherEnabled && this.lightningEnabled && weatherKind(s.weather.type) === 'thunderstorm') {
       const flash = lightningFlash(this.serverNow() / 1000 + (s.weather.seed || 0), s.weather.lightningIntervalSeconds);
       if (flash > 0 && flashStyle.opacity > 0) {
-        this.fillExposure(ctx, s, flash * flashStyle.opacity, flashStyle.color);
+        this.weather.fillExposure(ctx, s, flash * flashStyle.opacity, flashStyle.color);
       }
     }
     this.drawTexts(ctx, s);
@@ -1082,20 +1063,7 @@ export class MapView {
   }
 
   private drawWeather(ctx: CanvasRenderingContext2D, s: GameState, seconds = this.serverNow() / 1000 + (s.weather.seed || 0)): void {
-    this.viewport.screen(ctx);
-    const kind = weatherKind(s.weather.type);
-    ctx.save();
-    if (this.weatherEnabled && kind !== 'none' && !weatherIndoors(s.weather)) {
-      const zones = s.indoor ? this.indoorZones(s.indoor) : null;
-      if (zones) {
-        this.viewport.world(ctx);
-        ctx.clip(zones.outside, 'evenodd');
-        this.viewport.screen(ctx);
-      }
-
-    }
-    if (this.weatherEnabled) drawWeather(ctx, s.weather.type, s.weather.intensity, this.viewport.width, this.viewport.height, seconds, this.maxParticles);
-    ctx.restore();
+    this.weather.draw(ctx, s, seconds, this.weatherEnabled, this.maxParticles);
   }
 
   private drawToolAnnotations(ctx: CanvasRenderingContext2D, s: GameState): void {
@@ -1190,81 +1158,6 @@ export class MapView {
     ctx.restore();
   }
 
-  /** Cached outdoor clip path (everything except enclosed rooms) and per-colour lightning exposure images. */
-  private indoorZones(ind: IndoorData): { outside: Path2D; exposure: Map<string, HTMLCanvasElement> } {
-    if (this.zoneCache && this.zoneCache.src === ind) return this.zoneCache;
-    const inside = bitsToFlags(base64ToBytes(ind.inside), ind.cols * ind.rows);
-    const outside = new Path2D();
-    outside.rect(-1e7, -1e7, 2e7, 2e7);
-    for (let r = 0; r < ind.rows; r++) {
-      for (let c = 0; c < ind.cols; ) {
-        if (!inside[r * ind.cols + c]) {
-          c++;
-          continue;
-        }
-        let end = c;
-        while (end < ind.cols && inside[r * ind.cols + end]) end++;
-        outside.rect(ind.originX + c * ind.cellSize, ind.originY + r * ind.cellSize, (end - c) * ind.cellSize, ind.cellSize);
-        c = end;
-      }
-    }
-    this.zoneCache = { src: ind, outside, exposure: new Map() };
-    return this.zoneCache;
-  }
-
-  /** Per-cell lightning exposure image: daylight through openings inside rooms, nothing elsewhere. */
-  private exposureImage(ind: IndoorData, color: string): HTMLCanvasElement {
-    const zones = this.indoorZones(ind);
-    const cached = zones.exposure.get(color);
-    if (cached) return cached;
-    const n = ind.cols * ind.rows;
-    const inside = bitsToFlags(base64ToBytes(ind.inside), n);
-    const day = ind.daylight ? base64ToBytes(ind.daylight) : null;
-    const canvas = document.createElement('canvas');
-    canvas.width = ind.cols;
-    canvas.height = ind.rows;
-    const g = canvas.getContext('2d')!;
-    const data = g.createImageData(ind.cols, ind.rows);
-    const rgb = parseCssColor(color);
-    for (let i = 0; i < n; i++) {
-      data.data[i * 4] = rgb[0];
-      data.data[i * 4 + 1] = rgb[1];
-      data.data[i * 4 + 2] = rgb[2];
-      data.data[i * 4 + 3] = inside[i] !== 0 && day ? day[i] ?? 0 : 0;
-    }
-    g.putImageData(data, 0, 0);
-    zones.exposure.set(color, canvas);
-    return canvas;
-  }
-
-  /**
-   * Paints a lightning layer with the given alpha: fully outside and in every room when the storm also renders
-   * indoors, otherwise only outdoors and through open exterior doors/windows (the cached daylight footprint).
-   */
-  private fillExposure(c: CanvasRenderingContext2D, s: GameState, alpha: number, color: string, pixelSize = 1): void {
-    const ind = s.indoor;
-    c.save();
-    c.globalAlpha = Math.max(0, Math.min(1, alpha));
-    c.fillStyle = color;
-    if (!ind || weatherIndoors(s.weather)) {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-      c.restore();
-      return;
-    }
-    const zones = this.indoorZones(ind);
-    c.save();
-    this.viewport.world(c, pixelSize);
-    c.clip(zones.outside, 'evenodd');
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillRect(0, 0, c.canvas.width, c.canvas.height);
-    c.restore();
-    this.viewport.world(c, pixelSize);
-    c.imageSmoothingEnabled = true;
-    c.drawImage(this.exposureImage(ind, color), ind.originX, ind.originY, ind.cols * ind.cellSize, ind.rows * ind.cellSize);
-    c.restore();
-  }
-
   private drawDoors(ctx: CanvasRenderingContext2D, s: GameState): void {
     for (const d of s.doors) {
       if (!this.portalVisible(d, s)) continue;
@@ -1287,13 +1180,6 @@ export class MapView {
       fogOn: this.fog.grid !== null && this.state?.view?.fogEnabled !== false, scale: this.cam.scale,
       isMine: (t) => this.isMine(t) });
   }
-  private flickerOf(s: GameState, l: { id: string; flicker?: { strength: number; speed: number } }): number {
-    if (!l.flicker || s.lighting.flicker === false || !this.flickerEnabled) return 0;
-    const step = 1000 / 30;
-    const now = Math.floor(this.serverNow() / step) * step;
-    return flickerAmount(l.id, l.flicker.strength, l.flicker.speed, now);
-  }
-
   private drawFloorOverlays(ctx: CanvasRenderingContext2D, s: GameState): void {
     this.overlays.drawFloor(ctx, s);
   }
@@ -1310,268 +1196,13 @@ export class MapView {
     drawTexts(ctx, s);
   }
 
-  private indoorMaps(ind: IndoorData, darkness: number, tint: number[]): { ambient: HTMLCanvasElement; inside: HTMLCanvasElement; flags: Uint8Array } {
-    const key = `${darkness.toFixed(4)}|${tint.join(',')}`;
-    const cached = this.indoorCache;
-    if (cached && cached.key === key && cached.src === ind) return cached;
-    const n = ind.cols * ind.rows;
-    const inside = bitsToFlags(base64ToBytes(ind.inside), n);
-    const day = ind.daylight ? base64ToBytes(ind.daylight) : null;
-    const ambient = document.createElement('canvas');
-    ambient.width = ind.cols;
-    ambient.height = ind.rows;
-    const mask = document.createElement('canvas');
-    mask.width = ind.cols;
-    mask.height = ind.rows;
-    const ac = ambient.getContext('2d')!;
-    const mc = mask.getContext('2d')!;
-    const ai = ac.createImageData(ind.cols, ind.rows);
-    const mi = mc.createImageData(ind.cols, ind.rows);
-    for (let i = 0; i < n; i++) {
-      const isIn = inside[i] !== 0;
-      const sun = isIn && day ? (day[i] ?? 0) / 255 : 0;
-      const base = isIn ? ind.nightDarkness : darkness;
-      const dark = isIn ? base * (1 - sun) + darkness * sun : darkness;
-      for (let c = 0; c < 3; c++) {
-        const amb = tint[c];
-        const t = isIn ? ind.night[c] * (1 - sun) + amb * sun : amb;
-        ai.data[i * 4 + c] = Math.round(255 * Math.max(0, Math.min(1, 1 - dark + dark * t)));
-      }
-      ai.data[i * 4 + 3] = 255;
-      mi.data[i * 4 + 3] = isIn ? 255 : 0;
-    }
-    ac.putImageData(ai, 0, 0);
-    mc.putImageData(mi, 0, 0);
-    this.indoorCache = { key, src: ind, ambient, inside: mask, flags: inside };
-    return this.indoorCache;
-  }
-
   private drawLighting(ctx: CanvasRenderingContext2D, s: GameState, afterAmbient: () => void): void {
-    const darkness = 1 - Math.max(0, Math.min(1, s.lighting.ambient));
-    const ind = s.indoor && s.indoor.lighting !== false ? s.indoor : null;
-    const tint = s.lighting.tint ?? [0.1, 0.12, 0.2];
-    const indoorMaps = ind ? this.indoorMaps(ind, darkness, tint) : null;
-    const environment: TintEnvironment = {
-      night: String(s.lighting.timeOfDay ?? 'NIGHT').toUpperCase() === 'NIGHT',
-      darkness,
-      indoor: ind && indoorMaps ? { grid: ind, inside: indoorMaps.flags, darkness: ind.nightDarkness } : undefined,
-    };
-    const lights = this.liveLights(s, true).filter((l) => l.on && l.range > 0 && lightActive(environment, l.x, l.y));
-    const emitters = (s.overlays ?? []).filter((o) => o.emits && (o.lightStrength ?? 0) > 0);
-    const indoorDark = ind ? ind.nightDarkness : 0;
-    if (darkness <= 0.01 && indoorDark <= 0.01 && lights.length === 0 && emitters.length === 0) {
-      afterAmbient();
-      return;
-    }
-    // Like the desktop light map: a coarse buffer that is upscaled with smoothing, which softens shadow and
-    // window edges into gradients and keeps the per-frame fill cost independent of the screen resolution.
-    const mapScale = lightMapScaleFor(this.viewport.width, this.viewport.height, this.lowResourceMode,
-      s.lighting.lightMapScale, s.lighting.lightMapMaxPixels);
-    const px = mapScale * this.dpr;
-    const bw = Math.max(1, Math.ceil(this.canvas.width / px));
-    const bh = Math.max(1, Math.ceil(this.canvas.height / px));
-    for (const c of [this.light, this.lightAccum]) {
-      if (c.width !== bw || c.height !== bh) {
-        c.width = bw;
-        c.height = bh;
-      }
-    }
-    const g = this.light.getContext('2d')!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-    g.clearRect(0, 0, bw, bh);
-    // Multiply tint like the desktop ambient layer: 1 - dark + dark * presetTint per channel.
-    const ch = (t: number): number => Math.round(255 * Math.max(0, Math.min(1, 1 - darkness + darkness * t)));
-    g.fillStyle = `rgb(${ch(tint[0])},${ch(tint[1])},${ch(tint[2])})`;
-    g.fillRect(0, 0, bw, bh);
-    let insideMask: HTMLCanvasElement | null = null;
-    if (ind && indoorMaps) {
-      insideMask = indoorMaps.inside;
-      this.viewport.world(g, px);
-      g.imageSmoothingEnabled = true;
-      g.drawImage(indoorMaps.ambient, ind.originX, ind.originY, ind.cols * ind.cellSize, ind.rows * ind.cellSize);
-    }
-    const t2 = this.lightAccum.getContext('2d')!;
-    const drawPunches = (c: CanvasRenderingContext2D): void => {
-      for (const l of lights) {
-        const f = this.flickerOf(s, l);
-        const strength = (0.35 + 0.65 * Math.min(1, Math.max(0, l.brightness))) * (1 - 0.6 * f);
-        this.punchLight(c, l.x, l.y, l.range * (1 - 0.25 * f), strength, this.lightPolygon(l));
-      }
-      const ppc = s.grid.pixelsPerCell;
-      const seconds = Math.floor(this.serverNow() / MIN_FRAME_MS) * MIN_FRAME_MS;
-      for (const o of emitters) {
-        const f = this.flickerEnabled && s.lighting.flicker !== false && (o.flicker ?? 0) > 0
-          ? flickerAmount(o.id, o.flicker ?? 0, o.flickerSpeed ?? 1, seconds)
-          : 0;
-        const strength = Math.min(1, (o.lightStrength ?? 0) * (1 - 0.6 * f));
-        const range = (o.lightRange ?? 0) * ppc * (1 - 0.25 * f);
-        this.punchShapeLight(c, o, range, strength);
-      }
-    };
-    // Accumulate light additively (alpha sums and clamps at 1) like the desktop lit buffer, so overlapping
-    // lights blend smoothly instead of compounding multiplicatively.
-    t2.setTransform(1, 0, 0, 1, 0, 0);
-    t2.globalCompositeOperation = 'source-over';
-    t2.clearRect(0, 0, bw, bh);
-    t2.globalCompositeOperation = 'lighter';
-    this.viewport.world(t2, px);
-    drawPunches(t2);
-    if (insideMask && ind) {
-      // Lights only work inside rooms while the preset itself is not night.
-      t2.globalCompositeOperation = 'destination-in';
-      t2.imageSmoothingEnabled = false;
-      t2.drawImage(insideMask, ind.originX, ind.originY, ind.cols * ind.cellSize, ind.rows * ind.cellSize);
-    }
-    t2.globalCompositeOperation = 'source-over';
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'destination-out';
-    g.drawImage(this.lightAccum, 0, 0);
-    g.globalCompositeOperation = 'source-over';
-
-    // Lightning lifts the ambient darkness where it is exposed (outdoors, and indoors through open apertures).
-    if (this.weatherEnabled && this.lightningEnabled && weatherKind(s.weather.type) === 'thunderstorm' && flashStyle.brightness > 0) {
-      const lift = lightningFlash(this.serverNow() / 1000 + (s.weather.seed || 0), s.weather.lightningIntervalSeconds)
-        * flashStyle.brightness;
-      if (lift > 0) {
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'destination-out';
-        this.fillExposure(g, s, lift, '#000000', px);
-        g.globalCompositeOperation = 'source-over';
-      }
-    }
-    const core = Math.max(0, Math.min(1, s.lighting.brightCore ?? 0.15));
-    const showLights = !((darkness < 0.01 && !ind) || lights.length === 0);
-    const fraction = s.lighting.brightCoreRadius ?? 0.3;
-    const tintStrength = Math.max(0, s.lighting.lightTint ?? 0.05);
-
-    // The desktop bright core is additive and sits under the ambient multiply and under every effect.
-    if (showLights && core > 0.002) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (const l of lights) {
-        if (!l.color) continue;
-        const f = this.flickerOf(s, l);
-        const strength = (0.35 + 0.65 * Math.min(1, Math.max(0, l.brightness))) * (1 - 0.6 * f);
-        const peak = Math.min(1, core * strength);
-        const radius = l.range * fraction * (1 - 0.25 * f);
-        if (peak <= 0) continue;
-        ctx.save();
-        this.polyPath(ctx, this.lightPolygon(l));
-        ctx.clip();
-        const grad = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, radius);
-        grad.addColorStop(0, withAlpha(l.color, peak));
-        grad.addColorStop(1, withAlpha(l.color, 0));
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(l.x, l.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      ctx.restore();
-    }
-
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.light, 0, 0, bw * px, bh * px);
-    ctx.restore();
-
-    // Like the desktop effects layer, non-emitting effects sit above the ambient darkness but below the glow.
-    afterAmbient();
-
-    if (!showLights || tintStrength <= 0) return;
-    // The desktop glow shares the light-map grid.
-    const scale = px;
-    const cols = bw;
-    const rows = bh;
-    const now = performance.now();
-    const tintKey = `${this.cam.x},${this.cam.y},${this.cam.scale},${this.dpr},${scale},${cols},${rows}`;
-    const reuse = this.motionActive() && this.tintKey === tintKey && now - this.tintTime < HEAVY_MOVE_INTERVAL_MS;
-    if (!reuse) {
-      const grid: Grid = {
-        originX: -this.cam.x / this.cam.scale,
-        originY: -this.cam.y / this.cam.scale,
-        cellSize: scale / (this.cam.scale * this.dpr),
-        cols,
-        rows,
-      };
-      this.lightTint.width = cols;
-      this.lightTint.height = rows;
-      const tg = this.lightTint.getContext('2d')!;
-      const image = tg.createImageData(cols, rows);
-      image.data.set(rasterLightTint(grid, lights.map((l) => {
-        const f = this.flickerOf(s, l);
-        return {
-          x: l.x, y: l.y, range: l.range * (1 - 0.25 * f),
-          strength: (0.35 + 0.65 * Math.min(1, Math.max(0, l.brightness))) * (1 - 0.6 * f),
-          color: parseCssColor(l.color ?? '#FFD9A0'),
-          polygon: this.lightPolygon(l),
-        };
-      }), environment, tintStrength, s.lighting.tintDarknessFactor ?? 1, this.tintScratch));
-      tg.putImageData(image, 0, 0);
-      this.tintKey = tintKey;
-      this.tintTime = now;
-    }
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.lightTint, 0, 0, cols * scale, rows * scale);
-    ctx.restore();
+    this.lighting.draw(ctx, s, { lights: this.liveLights(s, true), lightPolygon: (l) => this.lightPolygon(l),
+      motionActive: () => this.motionActive(), afterAmbient });
   }
 
-  private punchShapeLight(c: CanvasRenderingContext2D, o: Overlay, range: number, strength: number): void {
-    if (o.type !== 'circle' && o.type !== 'rect' && o.type !== 'brush') return;
-    c.save();
-    if (this.simpleLighting || this.lowResourceMode) {
-      c.fillStyle = c.strokeStyle = `rgba(0,0,0,${strength * 0.4})`;
-      paintShape(c, o, this.cam.scale);
-    } else {
-      const key = JSON.stringify([o.type, o.x, o.y, o.width, o.height, o.radius, o.strokeWidth, o.points, range]);
-      let mask = this.glowCache.get(o.id);
-      if (!mask || mask.key !== key) {
-        const raster = rasterShapeGlow(o, range);
-        if (raster) {
-          const { grid, pixels } = raster;
-          const canvas = mask?.canvas ?? document.createElement('canvas');
-          canvas.width = grid.cols; canvas.height = grid.rows;
-          const g = canvas.getContext('2d')!;
-          const image = g.createImageData(grid.cols, grid.rows);
-          image.data.set(pixels);
-          g.putImageData(image, 0, 0);
-          mask = { key, canvas, grid };
-          this.glowCache.delete(o.id);
-          if (this.glowCache.size >= 64) this.glowCache.delete(this.glowCache.keys().next().value!);
-          this.glowCache.set(o.id, mask);
-        }
-      }
-      if (mask && mask.key === key) {
-        const grid = mask.grid;
-        c.globalAlpha = strength;
-        c.imageSmoothingEnabled = true;
-        c.drawImage(mask.canvas, grid.originX, grid.originY, grid.cols * grid.cellSize, grid.rows * grid.cellSize);
-      }
-    }
-    c.restore();
-  }
-
-  private punchLight(g: CanvasRenderingContext2D, x: number, y: number, range: number, strength: number, poly: Polygon | null): void {
-    g.save();
-    if (poly) {
-      this.polyPath(g, poly);
-      g.clip();
-    }
-    const grad = g.createRadialGradient(x, y, 0, x, y, range);
-    for (const stop of LIGHT_FALLOFF_STOPS) {
-      grad.addColorStop(stop, `rgba(0,0,0,${strength * lightFalloff(stop)})`);
-    }
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(x, y, range, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
+  protected punchShapeLight(c: CanvasRenderingContext2D, o: Overlay, range: number, strength: number): void {
+    this.lighting.punchShapeLight(c, o, range, strength);
   }
 
   private drawPings(ctx: CanvasRenderingContext2D, s: GameState): void {
