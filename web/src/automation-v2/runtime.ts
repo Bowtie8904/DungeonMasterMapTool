@@ -518,6 +518,8 @@ function declarationsOf(automation: Automation): Declared {
 interface Frame {
   source: RuntimeSource;
   rule?: string;
+  /** Inside a template: the rule that called it, which names a transform or summon prompt (operation origins keep `rule` unset). */
+  caller?: string;
   /** Undefined inside templates, which see no source declarations. */
   declared?: Declared;
   template?: string;
@@ -1982,6 +1984,12 @@ class Execution {
     return this.templateResult(template, inner, base);
   }
 
+  /** The label of the rule a frame runs for (inside a template, the rule that called it): a transform or summon prompt. */
+  private promptLabel(frame: Frame): string {
+    const id = frame.rule ?? frame.caller ?? '';
+    return ruleText(frame.source.automation.rules.find(item => item.id === id) ?? { id }, 'label');
+  }
+
   /** Resolves a template call and evaluates its arguments, shared by the workflow and passive-stat paths. */
   private templateFrame(frame: Frame, step: Extract<Step, { type: 'call' }>, path: string): { template: Template; inner: Frame; base: string } {
     const template = this.templates.get(step.template);
@@ -1990,7 +1998,7 @@ class Execution {
       this.fail(frame, `${path}/template`, 'cycle', `Template cycle: ${[...frame.calls, template.id].join(' -> ')}`);
     const params = this.arguments(frame, step.args, template.parameters, `${path}/args`, `template "${template.id}"`);
     const inner: Frame = { source: frame.source, template: template.id, params, results: new Map(), locals: new Map(),
-      trigger: frame.trigger, depth: frame.depth + 1, calls: [...frame.calls, template.id] };
+      trigger: frame.trigger, depth: frame.depth + 1, calls: [...frame.calls, template.id], caller: frame.rule ?? frame.caller };
     return { template, inner, base: `/templates/${template.id}` };
   }
 
@@ -2318,8 +2326,7 @@ class Execution {
         this.fail(frame, `${path}/form`, 'unavailable', step.catalog ? `The class catalog has no ${step.form} ${label}.` : `No ${step.form} ${label} is available.`);
       choice = { form: step.form };
     } else {
-      const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
-      const request: TransformRequest = { prompt: ruleText(rule ?? { id: frame.rule ?? '' }, 'label'), label, evolution: !!step.evolution, tier: actor.tier,
+      const request: TransformRequest = { prompt: this.promptLabel(frame), label, evolution: !!step.evolution, tier: actor.tier,
         forms: structuredClone(catalog) };
       const answer = await this.answer(path, this.provider(frame, 'transform', path)(request));
       if (typeof answer !== 'object' || answer === null || Array.isArray(answer) || typeof (answer as { form?: unknown }).form !== 'string')
@@ -2355,8 +2362,7 @@ class Execution {
     // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
       this.fail(frame, path, 'unavailable', formatText(step.unavailable ?? 'Your Entity limit is reached', { source: frame.source.name }));
-    const rule = frame.rule === undefined ? undefined : frame.source.automation.rules.find(item => item.id === frame.rule);
-    const request: SummonRequest = { prompt: ruleText(rule ?? { id: frame.rule ?? '' }, 'label'),
+    const request: SummonRequest = { prompt: this.promptLabel(frame),
       pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
     const answer = await this.answer(path, this.provider(frame, 'summonEntities', path)(request));
     if (typeof answer !== 'object' || answer === null || Array.isArray(answer))

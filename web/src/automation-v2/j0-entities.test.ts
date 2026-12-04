@@ -273,6 +273,21 @@ describe('J0 reuse: a differently named feature with local resources', () => {
       .toEqual(['spent 1 Hope', 'summoned 1 Wolf (Pack)', '1 wolves howl', 'summoned 1 Raven (Flock)']);
   });
 
+  it('names a summon inside a template by the rule that called it', async () => {
+    const { c, source } = beastCaller(1, 1);
+    const call = source.automation.rules.find(item => item.id === 'call')!;
+    const summon = call.steps.pop()!;
+    call.steps.push({ type: 'call', template: 'summon-beasts', args: {} } as Rule['steps'][number]);
+    const requests: SummonRequest[] = [];
+    const ctx = { ...sheetContext(c, { sources: [source] }), templates: [{ id: 'summon-beasts', parameters: {}, steps: [summon] }], interactions: { summonEntities: (request: SummonRequest) => {
+      requests.push(request);
+      return { [`local:${source.key}/pack`]: 1, [`local:${source.key}/flock`]: 1 };
+    } } };
+    const result = await runRule(ctx, source, 'call');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(requests[0].prompt).toBe('Call the Wild');
+  });
+
   it('blocks with its own message once its group is full', async () => {
     const { c, source, rule } = beastCaller(3, 1);
     expect(await ruleBlocker(sheetContext(c, { sources: [source] }), source, rule)).toBe('Beast Caller: the beasts are all here');
