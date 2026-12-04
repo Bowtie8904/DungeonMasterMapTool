@@ -87,7 +87,7 @@ class TokenSupportTest
             var sidebar = (javafx.scene.layout.VBox)f.app.library.createLibrarySidebar();
             assertSame(f.app.tokenBrowser, sidebar.getChildren().get(1));
 
-            ((javafx.scene.control.ToggleButton)f.app.controls.sessionToggle).fire();
+            ((javafx.scene.control.ToggleButton)f.app.sidebarTabs.sessionToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
             ((javafx.scene.control.ToggleButton)f.app.library.mapBrowserToggle).fire();
             assertEquals("maps", settings.get("ui.library.lastTab", null));

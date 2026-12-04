@@ -192,41 +192,33 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void fullSheetClientsSkipRedundantPartialPayloadsWhileLegacyAndDmScopesRemainCorrect() throws Exception {
+    void sheetChangesReachTheOwnersSheetSyncAndOnlyTheMatchingDmScope() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         campaign.getActors().add(Campaign.Actor.builder().id("other-performance").name("Other").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), actor.getId(), performanceSheet().toString());
         store.saveSheet(campaign.getId(), "other-performance", performanceSheet().toString());
         String cookie = cookie();
-        Inbox full = new Inbox(), legacy = new Inbox(), scopedDm = new Inbox();
+        Inbox full = new Inbox(), scopedDm = new Inbox();
         WebSocket fullWs = http.newWebSocketBuilder().header("Cookie", cookie)
-                .buildAsync(URI.create("ws://localhost:" + port + "/ws?sheet-sync=1"), full).join();
-        WebSocket legacyWs = connect(cookie, legacy);
+                .buildAsync(URI.create("ws://localhost:" + port + "/ws"), full).join();
         String grant = URI.create(server.dmSheetUrl("other-performance")).getFragment();
         WebSocket dmWs = http.newWebSocketBuilder()
                 .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws?dm-sheet=" + grant), scopedDm).join();
         try {
-            full.next("hello"); legacy.next("hello"); scopedDm.next("hello");
-            // The feature state of a committed sheet action (v1's feature request is gone; a batch sends the same).
+            full.next("hello"); scopedDm.next("hello");
+            // The notifications a committed sheet action sends.
             SheetCommits commits = server.session().commits;
             commits.sendFeatureState(actor, (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
             commits.inventoryChanged(actor, (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())));
             server.dmChat("sheet-performance-barrier", null);
             List<String> fullTypes = sheetMessagesBeforeBarrier(full);
-            List<String> legacyTypes = sheetMessagesBeforeBarrier(legacy);
             List<String> scopedTypes = sheetMessagesBeforeBarrier(scopedDm);
             assertTrue(fullTypes.contains("sheetChanged"));
             assertTrue(fullTypes.contains("cardStock"));
-            assertFalse(fullTypes.contains("sheetFeature"));
-            assertFalse(fullTypes.contains("sheetInventory"));
-            assertTrue(legacyTypes.contains("sheetFeature"));
-            assertTrue(legacyTypes.contains("sheetInventory"));
-            assertFalse(scopedTypes.contains("sheetFeature"));
-            assertFalse(scopedTypes.contains("sheetInventory"));
             assertFalse(scopedTypes.contains("sheetChanged"));
         } finally {
-            fullWs.abort(); legacyWs.abort(); dmWs.abort();
+            fullWs.abort(); dmWs.abort();
         }
     }
 
@@ -579,7 +571,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         assertThrows(IllegalArgumentException.class, () -> server.dmSheetUrl("unowned"));
         Inbox dm = new Inbox();
         WebSocket socket = http.newWebSocketBuilder().buildAsync(
-                URI.create("ws://127.0.0.1:" + port + "/ws?sheet-sync=1&dm-sheet=" + token), dm).join();
+                URI.create("ws://127.0.0.1:" + port + "/ws?dm-sheet=" + token), dm).join();
         try {
             dm.next("hello");
             assertTrue(server.roster().isEmpty(), "Opening an offline owner's sheet must not connect that player");

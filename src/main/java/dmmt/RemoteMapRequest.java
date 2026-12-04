@@ -87,9 +87,9 @@ final class RemoteMapRequest {
 
     /** Fails while the host is busy or on another revision; returns whether the request leaves the open map. */
     private boolean checkRequest() throws IOException {
-        var remote = app.remoteWorkspace;
+        var remote = app.remoteHosting;
         if (app.stopping || remote.remoteWorkspaceHost == null || !remote.remoteWorkspaceHost.ready()
-                || remote.remoteWorkspaceGestureInProgress() || app.state.isIoBusy() || !app.imageImport.pendingImageAdds.isEmpty() || app.imageImport.imageAddTask != null) {
+                || app.remoteGuard.gestureInProgress() || app.state.isIoBusy() || !app.imageImport.pendingImageAdds.isEmpty() || app.imageImport.imageAddTask != null) {
             throw new IOException("A is finishing a local operation. Repeat the action after synchronization.");
         }
         var state = remote.remoteWorkspaceHost.state();

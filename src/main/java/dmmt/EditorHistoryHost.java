@@ -53,7 +53,7 @@ final class EditorHistoryHost implements EditorHistory.Host {
 
     @Override
     public boolean applyingRemoteWorkspace() {
-        return app.remoteWorkspace.applyingRemoteWorkspace;
+        return app.remoteHosting.applyingRemoteWorkspace;
     }
 
     @Override

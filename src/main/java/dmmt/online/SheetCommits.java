@@ -55,7 +55,7 @@ final class SheetCommits extends SessionService {
             }
             String message = notification.toString();
             for (OnlineClient client : channels().clients.values())
-                if (client.fullSheets && actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
+                if (actor.getOwnerId() != null && actor.getOwnerId().equals(client.playerId)
                         && (client.dmActorId == null || client.dmActorId.equals(actorId)))
                     channels().sendTo(client.ctx, message);
             linked().broadcastLinkedActor(actor, saved);
@@ -378,38 +378,9 @@ final class SheetCommits extends SessionService {
 
     void sendFeatureState(Campaign.Actor actor, ObjectNode sheet) {
         sheetChanged(actor.getId(), sheet);
-        List<OnlineClient> recipients = partialSheetClients(actor);
-        if (recipients.isEmpty()) return;
-        ObjectNode message = MAPPER.createObjectNode().put("type", "sheetFeature").put("actorId", actor.getId())
-                .put("featureRevision", sheet.path("featureRevision").asLong(0));
-        for (String field : List.of("hp", "stress", "hope", "scars", "armorTrack", "effects", "usage", "resources", "automationState",
-                "permanentHp", "spectralBlocked", "deathNarrative", "longRestRevision", "vitalityBenefits", "vitalityEffectRemoved", "resurrectionVaulted",
-                "inventoryRevision", "compendiumRevision", "inventory", "loadout", "vault")) {
-            if (sheet.has(field)) message.set(field, sheet.get(field));
-        }
-        message.set("pendingDeathRoll", sheet.has("pendingDeathRoll") ? sheet.get("pendingDeathRoll") : MAPPER.nullNode());
-        String json = message.toString();
-        for (OnlineClient client : recipients) channels().sendTo(client.ctx, json);
-    }
-
-    private List<OnlineClient> partialSheetClients(Campaign.Actor actor) {
-        return channels().clients.values().stream().filter(client -> !client.fullSheets && actor.getOwnerId() != null
-                && actor.getOwnerId().equals(client.playerId)
-                && (client.dmActorId == null || client.dmActorId.equals(actor.getId()))).toList();
     }
 
     void inventoryChanged(Campaign.Actor actor, ObjectNode sheet) {
-        List<OnlineClient> recipients = partialSheetClients(actor);
-        if (!recipients.isEmpty()) {
-            ObjectNode message = MAPPER.createObjectNode().put("type", "sheetInventory").put("actorId", actor.getId());
-            ObjectNode inventory = message.putObject("inventory");
-            for (String field : List.of("inventoryRevision", "inventory", "activeWeapons", "carriedWeapons", "activeArmor", "carriedArmor",
-                    "compendiumRevision", "loadout", "vault", "gold")) {
-                if (sheet.has(field)) inventory.set(field, sheet.get(field));
-            }
-            String json = message.toString();
-            for (OnlineClient client : recipients) channels().sendTo(client.ctx, json);
-        }
         stockChanged(actor.getId());
     }
 

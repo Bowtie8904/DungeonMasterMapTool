@@ -109,10 +109,10 @@ class PlayerLayerRetentionTest {
                 app.playerWindow.pruneLaserTrail();
                 render(app);
                 assertFalse(pointers.isVisible());
-                app.showScaleTestSquare = true;
+                app.playerWindow.showScaleTestSquare = true;
                 render(app);
                 assertTrue(pointers.isVisible());
-                app.showScaleTestSquare = false;
+                app.playerWindow.showScaleTestSquare = false;
 
                 app.handoutWindow = handout;
                 ((ToggleButton) get(handout, "showToggle")).fire();

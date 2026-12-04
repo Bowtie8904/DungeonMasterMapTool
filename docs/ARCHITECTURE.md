@@ -33,13 +33,17 @@ collaborator per area of the editor in fields declared at the end of the class.
   - map session: `MapSessionController` (new, open, save, switch), `MapActivation` (making a map the open one),
     `MapLoadingOverlay`, `AutoSave`, `MultiLevelController`, `LibraryActions`;
   - controls: `ControlsPanel` with the section builders `MapToolSections`, `EffectTextSections` and
-    `PlayerViewSections`, the section view objects `OverlayControls` and `TextControls`, `ControlsSync`,
-    `AtmosphereControls`, `ApplicationStatusBar`;
+    `PlayerViewSections`, `ControlsSync`, `AtmosphereControls`, `ApplicationStatusBar`, and the view objects that
+    hold the controls other classes keep in line: `OverlayControls`, `TextControls`, `PlayerViewControls`,
+    `HistoryControls` (undo, redo), `MapToolToggles` (ping, laser, wall layer, image lock) and `SidebarTabs`;
   - player output: `PlayerWindowController`;
   - local API: `LocalApiHosting` (the server and the routes' host);
-  - DM Link: `RemoteSessionCoordinator`, `RemoteWorkspaceCoordinator`, `RemoteHostServices`,
-    `RemoteProtectedTargets`, `RemoteMapOperations`, `RemoteMapRequest`, `RemoteHostSaving` (a client saving the
-    host's map);
+  - DM Link: `RemoteSessionCoordinator` (the session lifecycle), `RemoteWorkspaceCoordinator` (the client side of
+    the shared workspace, and the entry point for commits and frame boundaries), `RemoteWorkspaceHosting` (hosting
+    the workspace for a client), `ReplicaLinks` (a client's settings, operations, player and handout links),
+    `LocalWorkspaceRetention` (the local workspace kept aside while a client), `RemoteEditGuard` (whether an edit is
+    in progress), `RemoteViewStamp`, `RemoteHostServices`, `RemoteProtectedTargets`, `RemoteMapOperations`,
+    `RemoteMapRequest`, `RemoteHostSaving` (a client saving the host's map);
   - Online Play: `OnlinePlayController`, `OnlineMapCoordinator`.
 
 The collaborators live in the root package because `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on
@@ -56,24 +60,27 @@ A collaborator states what it depends on in its constructor; it does not hold th
   - `SessionContext` for the map session classes: `EditorState`, `EditorHistory`, `BackgroundRunner`,
     `ProjectService`, the `StatusReporter` and a `Workspace` for the parts that exist only once the window is built
     (the window, the map library and its browser) or change with DM Link and Online Play;
+  - `RemoteContext` for the DM Link workspace classes: `EditorState`, `EditorHistory`, `ProjectService`, the DM
+    `LightingEngine` and renderer, the `StatusReporter`, the `AppSettings` (a client takes them from the host) and
+    the `RemoteEditGuard`;
 - the peers it calls, when they are created before it (for example `GroupSelection` gets the token, light, text,
   effect and image layer editing classes);
-- the few shared objects outside its group that it needs (`brushSize`, `AppPreferences`, `OverlayControls`,
-  `TextControls`, `ControlsSync`, `LightingEngine`);
+- the few shared objects outside its group that it needs (`brushSize`, `AppPreferences`, `MapPointer`,
+  `ControlsSync`, `LightingEngine`, the control view objects);
 - a nested `Host` interface for everything else: callbacks into the application, collaborators created later, and
   parts that exist only after `start` or only during a DM Link or Online Play session. Each `Host` method says what it
   provides rather than which class provides it (`dragInProgress()`, `remoteReplica()`).
 
-`EditingHosts` and `ControllerHosts` hold the application's side of these interfaces. Their adapters look the
+`EditingHosts`, `ControllerHosts` and `RemoteHosts` hold the application's side of these interfaces. Their adapters look the
 collaborator up when called, so the order in which the application creates its collaborators is constrained only by
 constructor parameters, which the compiler checks. The application declares its collaborators in that order at the
 end of the class.
 
-Narrowed so far: the editing classes, `CharacterLights`, `MapSessionController`, `MultiLevelController`,
-`OnlineMapCoordinator` and `RemoteHostSaving`. The other collaborators (among them `PlayerWindowController`,
-`RemoteWorkspaceCoordinator`, `DmCanvasController`, `ControlsPanel` and its section builders, `LibraryActions` and
-`OnlinePlayController`) still reach the application's package-private fields; new code should follow the constructor
-style above.
+The editing classes, the map session classes, `PlayerWindowController`, `OnlineMapCoordinator` and the DM Link
+workspace classes follow this style. The input, view and controls classes (`DmCanvasController` with its tool
+handlers, `DmMapView`, `DmSceneInput`, `FrameLoop`, `ControlsPanel` with its section builders, `LibraryActions`,
+`OnlinePlayController` and the other DM Link session classes) still take the application in their constructor; when
+one of them changes, give it a context, its peers and a `Host` instead.
 
 ### Remembered values
 
@@ -124,6 +131,13 @@ chat and compendium pages, or a tool pop-out.
 - The local control API is opt-in and unauthenticated. Document its trusted-network scope; never describe it as safe to expose to the public internet.
 - Catalog automation is data-driven. Do not infer executable rules from names or prose; use the documented metadata shapes and host validation. Keep current schema guidance in `docs/DAGGERHEART_DATA.md`; the automation design contract is in `docs/AUTOMATION_V2.md`, not in the user-facing README.
 - Automation v2 is the only automation model. `src\main\resources\daggerheart\automation-v2.schema.json` is the shared structural contract, `web\src\automation-v2` provides strict expression/reference validation and the runtime, and `src\main\java\dmmt\online\automation` is the host side; see `docs\AUTOMATION_V2_SCHEMA.md` for the detailed contract. A structural JSON Schema check alone is not semantic validation. Automation without `rules` (the retired version-1 format) is neither converted nor run: the browser reports it with a visible diagnostic (`v1-source` in the compendium, a notice on the sheet row or effect). Automation v2 changes neither `OnlineProtocol.VERSION` nor `RemoteCompatibility.VERSION`.
+  - The browser engine is split by concern. `web\src\automation-v2\runtime\` holds the runtime: `context.ts` (data model, frames,
+    declarations), `pools.ts`, `events.ts`, `execution.ts` (one staged run), `passive.ts`, `api.ts` (entry points) and
+    `steps\<family>.ts`, with every step type's handler registered in `STEP_HANDLERS` (`steps\index.ts`); `daggerheart.ts` is its
+    only import seam into `web\src\daggerheart`. `web\src\automation-v2\validate\` mirrors it: `shapes.ts` (JSON Schema),
+    `scope.ts`, `contexts.ts` (placement rules), `texts.ts` (required texts), `size.ts`, `declarations.ts`, `validator.ts` and
+    `steps\<family>.ts` with the same families, registered in `STEP_VALIDATORS`. Both tables are mapped types over `Step['type']`,
+    so a step type without a handler or validator does not compile; `runtime\index.ts` and `validate\index.ts` are the public APIs.
 - Reciprocal item/weapon catalog pairs represent the same inventory stock, one weapon per item unit. Reconcile edits against the previous hydrated sheet before legacy repair so deletion and transfers cannot recreate stock. Equipped weapon lights use the catalog `tokenLight` step and the token's separate `equipmentLight`, never replacing its manual `light`. DM character-light overrides belong to the campaign actor, not the player sheet or map token; store their radius in tiles and apply them to every representation only while light-granting equipment is equipped. DM Link edits use host-owned operations, never replica-owned campaign state. Online light snapshots default missing `castsShadows` to true for older hosts.
 - The launcher sets a default JavaFX texture-pool limit before JavaFX starts, while preserving an explicit user override.
 - The launcher sets the general and display locales to English before JavaFX starts, while preserving the system's format locale. JavaFX resource bundles use the general locale for built-in control text; JavaFX test startup uses the same policy.

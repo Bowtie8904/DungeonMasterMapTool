@@ -730,7 +730,7 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
             assertNotNull(roll);
             assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
             assertEquals(200, rewardHttp(cookie, "reward-actor", roll).statusCode());
-            assertEquals(1, inbox.next("sheetFeature").path("hope").path("on").asInt());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor")).path("hope").path("on").asInt());
             JsonNode update = inbox.next("rollUpdate");
             assertTrue(update.path("rewardClaimed").asBoolean());
             assertEquals(roll.path("id"), update.path("id"));

@@ -422,7 +422,7 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
             inbox.next("snapshot");
             ObjectNode request = MAPPER.createObjectNode().put("category", "domain-cards").put("entryId", "spell").put("actorId", "target");
             assertEquals(200, dmCompendiumHttp("add", request, token).statusCode());
-            JsonNode update = inbox.next("sheetInventory").path("inventory");
+            JsonNode update = MAPPER.readTree(store.loadSheet(campaign.getId(), "target"));
             assertEquals(1, update.path("compendiumRevision").asInt());
             assertEquals("Host spell", update.path("vault").get(0).path("name").asText());
             assertEquals("Presence", update.path("vault").get(0).path("spellcast").asText());

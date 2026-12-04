@@ -53,12 +53,13 @@ public final class FxTestSupport {
             case "remoteSessionWorker" -> app.remoteSession.remoteSessionWorker;
             case "remoteHostingController" -> app.remoteSession.remoteHostingController;
             case "remoteConnectionController" -> app.remoteSession.remoteConnectionController;
-            case "remoteWorkspaceHost" -> app.remoteWorkspace.remoteWorkspaceHost;
+            case "remoteWorkspaceHost" -> app.remoteHosting.remoteWorkspaceHost;
             case "remoteWorkspaceReplica" -> app.remoteWorkspace.remoteWorkspaceReplica;
-            case "remoteViewStamp" -> app.remoteWorkspace.remoteViewStamp;
+            case "remoteViewStamp" -> app.remoteHosting.remoteViewStamp;
+            case "replicaViewStamp" -> app.remoteWorkspace.remoteViewStamp;
             case "remoteHandoutHost" -> app.remoteHandoutHost;
             case "remoteHandoutLibrary" -> app.remoteHandoutLibrary;
-            case "remoteSettingsLink" -> app.remoteSettingsLink;
+            case "remoteSettingsLink" -> app.replicaLinks.settings;
             case "remoteSaveLink" -> app.remoteSave.link;
             case "remotePlayerHost" -> app.remotePlayerHost;
             default -> throw new IllegalArgumentException("Unknown remote part: " + name);

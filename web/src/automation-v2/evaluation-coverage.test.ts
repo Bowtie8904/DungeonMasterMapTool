@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { actorRecord, type ActorSnapshot } from './evaluate';
 import { caseNodes, operatorOf, readFixture } from '../test-support/evaluation-conformance';
@@ -9,8 +9,12 @@ import { caseNodes, operatorOf, readFixture } from '../test-support/evaluation-c
 // evaluate.ts construct fails here until it is classified and covered.
 const read = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
 const source = read('./evaluate.ts');
-const runtime = read('./runtime.ts');
-const validator = read('./validate.ts');
+/** Every non-test source file of a package folder, concatenated. */
+const readPackage = (folder: string) => readdirSync(new URL(folder, import.meta.url), { recursive: true, encoding: 'utf8' })
+  .filter(name => name.endsWith('.ts') && !name.endsWith('.test.ts')).sort()
+  .map(name => read(`${folder}${name.replaceAll('\\', '/')}`)).join('\n');
+const runtime = readPackage('./runtime/');
+const validator = readPackage('./validate/');
 const fixture = readFixture();
 const inSubset = fixture.cases.filter(item => !item.host);
 

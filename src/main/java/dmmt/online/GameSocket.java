@@ -77,7 +77,6 @@ final class GameSocket extends SessionService {
             OnlineClient client = new OnlineClient(ctx, playerId, player.getName());
             client.dmActorId = grant == null ? null : grant.actorId();
             client.dmToken = grant == null ? null : ctx.queryParam("dm-sheet");
-            client.fullSheets = "1".equals(ctx.queryParam("sheet-sync"));
             if (grant == null) players().loginClaims.put(playerId, new PlayerSessions.LoginClaim(token, Long.MAX_VALUE));
             synchronized (lock) {
                 channels().clients.put(ctx.sessionId(), client);

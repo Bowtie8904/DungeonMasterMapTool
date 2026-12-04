@@ -38,7 +38,7 @@ final class EditingHosts {
 
             @Override
             public ToggleButton imageLockToggle() {
-                return app.controls.imageLockToggle;
+                return app.toolToggles.imageLockToggle;
             }
         };
     }
@@ -74,7 +74,7 @@ final class EditingHosts {
 
             @Override
             public ToggleButton wallLayerToggle() {
-                return app.controls.wallLayerToggle;
+                return app.toolToggles.wallLayerToggle;
             }
 
             @Override
@@ -118,8 +118,8 @@ final class EditingHosts {
 
             @Override
             public boolean remoteEditsAllowed() {
-                return app.remoteWorkspace.remoteEditsReady() && !app.remoteWorkspace.remoteWorkspaceGestureInProgress()
-                        && app.remoteOperationLink != null;
+                return app.remoteWorkspace.remoteEditsReady() && !app.remoteGuard.gestureInProgress()
+                        && app.replicaLinks.operations != null;
             }
 
             @Override
@@ -129,7 +129,7 @@ final class EditingHosts {
 
             @Override
             public CompletableFuture<JsonNode> remoteCommand(String domain, String action, JsonNode payload) {
-                return app.remoteOperationLink.command(domain, action, payload);
+                return app.replicaLinks.operations.command(domain, action, payload);
             }
 
             @Override

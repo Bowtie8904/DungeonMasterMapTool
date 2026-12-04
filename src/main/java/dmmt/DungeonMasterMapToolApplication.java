@@ -8,11 +8,8 @@ import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
-import dmmt.remote.RemoteSettingsLink;
 import dmmt.remote.RemotePlayerSession;
-import dmmt.remote.RemotePlayerLink;
 import dmmt.remote.RemoteHandoutSession;
-import dmmt.remote.RemoteHandoutLink;
 import dmmt.remote.RemoteHandouts;
 import dmmt.ui.RemoteSessionPanel;
 import dmmt.render.CanvasMapRenderer;
@@ -28,6 +25,7 @@ import dmmt.ui.ControlSection;
 import dmmt.ui.ControlVisibility;
 import dmmt.ui.HandoutWindow;
 import dmmt.ui.RecentHandouts;
+import dmmt.ui.SettingsWindow;
 import dmmt.ui.Icons;
 import dmmt.ui.MapBrowser;
 import javafx.application.Application;
@@ -92,9 +90,10 @@ import javafx.scene.input.InputEvent;
  * <p>The open map, its files, the active tool and the selection live in {@link EditorState}; undo and redo in
  * {@link EditorHistory}. Each area of the editor is a collaborator declared at the end of this class (player window,
  * map session, editing of walls, overlays, text, tokens and lights, group selection, canvas input, controls, library,
- * remote workspace and online play). The editing and map session classes get their dependencies through their
- * constructors ({@link EditingContext}, {@link SessionContext}, peers and a {@code Host} from {@link EditingHosts} or
- * {@link ControllerHosts}); the others still reach shared parts through this class's package-private members.
+ * remote workspace and online play). The editing, map session, player window and DM Link workspace classes get their
+ * dependencies through their constructors ({@link EditingContext}, {@link SessionContext}, {@link RemoteContext},
+ * peers and a {@code Host} from {@link EditingHosts}, {@link ControllerHosts} or {@link RemoteHosts}); the others
+ * still reach shared parts through this class's package-private members.
  * Everything here runs on the JavaFX application thread unless a method says otherwise.
  */
 public class DungeonMasterMapToolApplication extends Application implements StatusReporter {
@@ -114,14 +113,15 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final OverlayControls overlayControls = new OverlayControls();
     final TextControls textControls = new TextControls();
     final ControlsSync controlsSync = new ControlsSync();
+    final PlayerViewControls playerControls = new PlayerViewControls();
+    final HistoryControls historyControls = new HistoryControls();
+    final MapToolToggles toolToggles = new MapToolToggles();
+    final SidebarTabs sidebarTabs = new SidebarTabs();
     DmControlApi controlApi;
-    RemoteOperationLink remoteOperationLink;
     RemoteMaps remoteMapsHost;
     HBox applicationStatusBar;
     HBox audioStatusSection;
     boolean remoteOnlyAudioControls;
-    RemoteSettingsLink remoteSettingsLink;
-    RemotePlayerLink remotePlayerLink;
     RemotePlayerSession remotePlayerHost;
     OnlinePlayPanel onlinePanel;
     VBox leftColumn;
@@ -141,8 +141,6 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
 
     boolean stopping;
 
-    Label playerOutputLabel;
-    ComboBox<String> playerScreenSelector;
     Stage primaryStage;
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
@@ -162,12 +160,9 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
-    boolean showPlayerGrid = prefs.get(AppPreferences.PLAYER_SHOW_GRID);
-    boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
     HandoutWindow retainedLocalHandoutWindow;
     RemoteHandoutSession remoteHandoutHost;
-    RemoteHandoutLink remoteHandoutLink;
     RemoteHandoutLibrary remoteHandoutLibrary;
     StackPane mapCenter;
     Region dmControls;
@@ -451,7 +446,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             onlineController.stop();
         }
         remoteWorkspace.endRemoteReplica();
-        remoteWorkspace.endRemoteWorkspace();
+        remoteHosting.endRemoteWorkspace();
         if (remoteSession.remoteSessionWorker != null) {
             remoteSession.remoteSessionWorker.shutdown();
         }
@@ -470,7 +465,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         }
         ensureHandoutWindow(owner);
         LOG.info("Opening the handout window");
-        if (remoteHandoutLink != null) remoteHandoutLink.retryDownload();
+        if (replicaLinks.handouts != null) replicaLinks.handouts.retryDownload();
         handoutWindow.show();
     }
 
@@ -482,10 +477,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
                             ? remoteHandoutLibrary.store() : RecentHandouts.open(preferences.getFile()));
             if (remoteWorkspace.remoteWorkspaceReplica != null) {
                 handoutWindow.remoteStatus(true, "Loading host handouts...");
-                handoutWindow.remoteFilePaste(files -> remoteHandoutLink.pasteFiles(
+                handoutWindow.remoteFilePaste(files -> replicaLinks.handouts.pasteFiles(
                         files.stream().map(File::toPath).toList()));
-                handoutWindow.remoteRecents(id -> remoteHandoutLink.recent(RemoteHandouts.Operation.ADD_RECENT, id),
-                        id -> remoteHandoutLink.recent(RemoteHandouts.Operation.REMOVE_RECENT, id));
+                handoutWindow.remoteRecents(id -> replicaLinks.handouts.recent(RemoteHandouts.Operation.ADD_RECENT, id),
+                        id -> replicaLinks.handouts.recent(RemoteHandouts.Operation.REMOVE_RECENT, id));
             }
         }
     }
@@ -494,7 +489,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     void handoutsChanged() {
         lastInputNanos = System.nanoTime();
         if (remoteHandoutHost != null) remoteHandoutHost.changed();
-        if (remoteHandoutLink != null && !handoutWindow.isRemoteReadOnly()) remoteHandoutLink.changed(handoutWindow.snapshot());
+        if (replicaLinks.handouts != null && !handoutWindow.isRemoteReadOnly()) replicaLinks.handouts.changed(handoutWindow.snapshot());
     }
 
     void renderDm() {
@@ -571,6 +566,76 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         }
     }
 
+    /** A DM Link client plays the host's audio: remote-only controls when audio is off locally. */
+    void beginRemoteAudio(RemoteOperationLink operations) {
+        if (audioControls == null) {
+            audioControls = AudioControls.remoteReplica(preferences, () -> primaryStage, operations);
+            remoteOnlyAudioControls = true;
+        } else audioControls.beginRemote(operations);
+        audioControls.setRemoteStatusHandler(this::status);
+        attachAudioControls();
+    }
+
+    /** Ends the host's audio: remote-only controls are shut down, local ones return to local playback. */
+    void endRemoteAudio() {
+        if (audioControls == null) return;
+        audioControls.endRemote();
+        if (remoteOnlyAudioControls) {
+            audioControls.shutdown();
+            if (mapCenter != null) mapCenter.getChildren().remove(audioControls.overlayLayer());
+            if (applicationStatusBar != null && audioStatusSection != null) applicationStatusBar.getChildren().remove(audioStatusSection);
+            audioControls = null;
+            audioStatusSection = null;
+            controls.registerAudioApiControls();
+            remoteOnlyAudioControls = false;
+        } else attachAudioControls();
+    }
+
+    /** Stops local music and effects and closes the audio overlay. */
+    void stopLocalAudio() {
+        if (audioControls != null) {
+            audioControls.engine().stopMusic();
+            audioControls.engine().stopAllEffects();
+            audioControls.closeOverlay();
+        }
+    }
+
+    /** Closes the local handout window and keeps it while the host's handouts are shown. */
+    void retainLocalHandoutWindow() {
+        if (handoutWindow != null) {
+            handoutWindow.close();
+        }
+        retainedLocalHandoutWindow = handoutWindow;
+        handoutWindow = null;
+    }
+
+    /** Closes the host's handout window and makes the retained local one the handout window again. */
+    void restoreLocalHandoutWindow() {
+        if (handoutWindow != null) handoutWindow.close();
+        handoutWindow = retainedLocalHandoutWindow;
+        retainedLocalHandoutWindow = null;
+    }
+
+    /** Applies settings changed by the DM Link host, or by this host for its client, to the controls and audio. */
+    void refreshRemoteSettings() {
+        SettingsWindow.refresh(preferences);
+        controls.applySectionVisibility();
+        playerWindow.applyPlayerGridSetting();
+        atmosphere.syncWeatherIndoorsToggle();
+        controls.applyApiUrlOptionVisibility();
+        playerWindow.refreshPlayerScreenSelector();
+        boolean wasSyncing = controlsSync.active;
+        controlsSync.active = true;
+        try {
+            if (controls.screenInchesSpinner != null) controls.screenInchesSpinner.getValueFactory().setValue(playerWindow.loadScreenDiagonal());
+            if (controls.tileInchesSpinner != null) controls.tileInchesSpinner.getValueFactory().setValue(
+                    prefs.get(AppPreferences.TILE_INCHES));
+        } finally {
+            controlsSync.active = wasSyncing;
+        }
+        synchronizeAudioControls();
+    }
+
     void updateWorkspaceLighting() {
         if (remoteWorkspace.remoteWorkspaceReplica == null) {
             lightingEngine.update(state.getProject());
@@ -595,7 +660,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             new MapContextMenu(mapView), this);
     final SessionContext session = new SessionContext(state, editorHistory, background, projectService, this,
             ControllerHosts.workspace(this));
-    final PlayerWindowController playerWindow = new PlayerWindowController(this);
+    final PlayerWindowController playerWindow = new PlayerWindowController(session, renderer, pointer, prefs,
+            playerControls, controlsSync, ControllerHosts.playerWindow(this));
     final ImageLayerImport imageImport = new ImageLayerImport(this);
     final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
@@ -620,7 +686,21 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             mapView, extraApiControls, ControllerHosts.multiLevel(this));
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
     final RemoteMapOperations remoteMaps = new RemoteMapOperations(this);
-    final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(this);
+    final RemoteEditGuard remoteGuard = new RemoteEditGuard(groupSelection, textEditing, overlayEditing,
+            overlayControls, RemoteHosts.guard(this));
+    final RemoteContext remote = new RemoteContext(state, editorHistory, projectService, lightingEngine, renderer,
+            this, preferences, remoteGuard);
+    final RemoteWorkspaceHosting remoteHosting = new RemoteWorkspaceHosting(remote, playerWindow, groupSelection,
+            textEditing, RemoteHosts.hosting(this));
+    final ReplicaLinks replicaLinks = new ReplicaLinks(preferences, this, remoteSession, remoteMaps, remoteSave,
+            playerWindow, RemoteHosts.links(this));
+    final RemoteWorkspaceCoordinator remoteWorkspace = new RemoteWorkspaceCoordinator(remote, pointer,
+            new RemoteWorkspaceCoordinator.Editors(imageLayers, wallEditing, overlayEditing, textEditing, tokenEditing,
+                    lightEditing, groupSelection),
+            playerWindow, imageImport, multiLevel, remoteSession, remoteMaps, remoteSave, remoteHosting, replicaLinks,
+            new LocalWorkspaceRetention(remote, pointer, playerWindow, mapSession, multiLevel, historyControls,
+                    toolToggles, playerControls, RemoteHosts.localWorkspace(this)),
+            historyControls, RemoteHosts.workspace(this));
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(state, this, projectService, mapSession,
             dmControlVisibility, ControllerHosts.onlineMaps(this));
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);

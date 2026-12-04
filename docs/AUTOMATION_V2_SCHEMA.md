@@ -517,7 +517,7 @@ remove one.
 
 | Field | Meaning |
 |---|---|
-| `ends: [{event, when?, count?, actor?, unlessOption?}]` | The effect ends on the `count`-th (default 1) `event` of its holder for which `when` holds (no `when`: every such event). Counts below `count` are kept on the instance as `endProgress {<end index>: n}`. `when` reads the event's scope (`eventScope` in `validate.ts`), the effect's `params` and the holder (`actor`), not the automation's declarations. `unlessOption` names a before-roll rule of the effect's own automation (by `presentation.optionId`, checked by the validator, code `reference`): the end does not count an event whose roll selected that option of this instance (its roll tag `option:effect:<instance id>:<option>`, or `option:effect:<instance id>:roll:<option>:<option>`). `actor: "source"` ends (an event of the actor that applied the effect, the instance's `sourceActorId`) are run by task K2's producer: only on `damage.after`, whose data is then `{damage: {severity}}` (see [Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
+| `ends: [{event, when?, count?, actor?, unlessOption?}]` | The effect ends on the `count`-th (default 1) `event` of its holder for which `when` holds (no `when`: every such event). Counts below `count` are kept on the instance as `endProgress {<end index>: n}`. `when` reads the event's scope (`eventScope` in `validate/`), the effect's `params` and the holder (`actor`), not the automation's declarations. `unlessOption` names a before-roll rule of the effect's own automation (by `presentation.optionId`, checked by the validator, code `reference`): the end does not count an event whose roll selected that option of this instance (its roll tag `option:effect:<instance id>:<option>`, or `option:effect:<instance id>:roll:<option>:<option>`). `actor: "source"` ends (an event of the actor that applied the effect, the instance's `sourceActorId`) are run by task K2's producer: only on `damage.after`, whose data is then `{damage: {severity}}` (see [Linked grants and source ends (K2)](#linked-grants-and-source-ends-k2)). |
 | `while` (boolean) | The effect lasts only while this holds. It reads the effect's own scope: the resources its automation declares or binds (`resources.<id>`), its state, `params`, `gm`, `character` and the holder; there is no `event`. |
 | `onlineCondition {id, iconId?}` | A map token condition shown while the effect lasts, as v1's `onlineCondition` (the host's `OnlineTokenConditions.actorConditions` reads the stored instance). `hidden`, `restrained` and `vulnerable` are built in: the effect must carry their name (`Hidden`...) and, if given, their icon (validator code `effect`; the batch rejects it too). |
 | resource step `while` (boolean) | The shared pool of the resource holds 0 while this is false (v1 `whileEffect`). Only a resource with `pool` may have it (code `resource`). |
@@ -883,7 +883,7 @@ converts to `while: resources[<pool>] <= 6` (joined with the `tokenResource` par
 Stress and setting the pool to 0, as v1's `finishForms` and `applyRest` did.
 
 **`hasPool(id)` and `Step.fallbackEffect`.** `hasPool` is true when an active source defines the character pool `id`: a v1 resource
-definition (v1 `resourceDefinitions`) or an active v2 shared pool (`groupMembers` in runtime.ts, `PassiveStatFold.poolKeys` on the
+definition (v1 `resourceDefinitions`) or an active v2 shared pool (`groupMembers` in runtime/, `PassiveStatFold.poolKeys` on the
 host). v1 `fallbackEffect` on a step (v1 applies the effect instead of the step when no active source defines the step's resource)
 converts to `branch hasPool("<resource>")` with the step in `then` and an `applyEffect` of the fallback in `else`; on a core track
 it is rejected (`v1-resource`), on an effect step `v1-ambiguous`.
@@ -1140,7 +1140,7 @@ state). A continued roll keeps a maximized die as the constant `+<sides>` (with 
 the same total and run length as v1.
 
 **Pilot pattern for later handler tasks (J, K, L).** A behavior that needs host-built results after a roll is a step,
-not a handler: declare the step in `schema.ts` and the JSON Schema, validate its context in `validate.ts` and
+not a handler: declare the step in `schema.ts` and the JSON Schema, validate its context in `validate/` and
 `AutomationValidator` (with shared cases in `validation-conformance.json`), emit a closed operation from the runtime
 with client-chosen indexes only, map indexes in `buildBatch`, authorize it in `AutomationBatch.authorizingStep` by a
 step of the run's own rule with equal literals, build the result on the host from its own stored data, and post it in the
@@ -1647,7 +1647,7 @@ on the same Hope. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/S
 - `otherPlayerOnly` (Reassurance; converted by K8 as proposed here): the card converts otherwise (an after-roll `audience: "ally"` rule with a Duality reroll), but v1 also
   refuses a roll posted by any character of the same player, not only the acting one. Proposed reusable extension: `audience: "otherPlayer"`
   (a roll whose poster is another player), decided by the sheet from the message's `fromId` and its own player and by the host from the
-  roll's `fromId` and the actor's owner, in `validate.ts`, the JSON Schema, the Java validator, the conformance fixtures, `rollbuttons.ts` and
+  roll's `fromId` and the actor's owner, in `validate/`, the JSON Schema, the Java validator, the conformance fixtures, `rollbuttons.ts` and
   `AutomationBatch` (the audience check).
 
 ### Help an Ally (K1)
@@ -1993,7 +1993,7 @@ so. Neither is silently dropped.
   `v2Blocker`, `spendV2Use`, `v2PoolLabel`) feeds `AvailableMitigation.v2`; `computeDamage` re-reads a v2 option against the
   damage (`v2Option`) and its costs against `markedHp` (`v2Costs`), `damageBlocker` counts v2 uses per counter, `applyDamage` spends
   them in the source's saved state (`automationState`), and `mitigationCostText` names v2-only pools by their declared label. The
-  runtime's synchronous `ruleValue` and `counterUses` (runtime.ts) evaluate a rule value and read a counter for such
+  runtime's synchronous `ruleValue` and `counterUses` (runtime/) evaluate a rule value and read a counter for such
   declaration readers. The applied damage is saved like any other local sheet change (v1's path): no batch, no host round trip.
 - Host: the incoming-damage request the dialog sends for options v1's host settles itself (`resolveBoneValorDamage`: Fear, Rise Up,
   Unyielding Armor, Zone of Protection) names every applied option `{key, id}`; for a v2 source the `id` is the rule ID, and the host
@@ -2053,7 +2053,7 @@ damage: `amount` the damage entered, `severity` the final severity (0 when negat
 
 Before the Apply button is enabled, the dialog applies the consequences of the selected options to a copy of the sheet; a value
 that cannot be evaluated is the dialog's error, so a failing consequence never applies half of a damage. The runtime helpers are
-`ruleValue` (now with `results`), `ruleBindings`, `ruleReport` and `plainRoll` (runtime.ts).
+`ruleValue` (now with `results`), `ruleBindings`, `ruleReport` and `plainRoll` (runtime/).
 
 | v1 field | v2 |
 |---|---|
@@ -2386,7 +2386,7 @@ reusable primitives only; nothing names a feature.
   the highest faces *sorted* (the die names, the vital box order and the "Available" line follow that order), which a keep flag on
   the roll's dice (in roll order) would not give.
 - `forEach.index` (both validators, runtime, the host's `PassiveStatFold`): the item's zero-based position, for the die's position.
-- Effect texts from bindings (runtime.ts `fillBoundTexts`, also in the damage resolution and the rest executors): an effect with
+- Effect texts from bindings (runtime/ `fillBoundTexts`, also in the damage resolution and the rest executors): an effect with
   `bindings` fills its name and its own rules' labels and descriptions as it fills its text (I7). The key stays literal (L3's
   proposed `keyTemplate` is not needed: a die ends itself, so no rule names one die by key); validation checks each placeholder.
 - `removeEffect {self: true}` (JSON Schema: `self` excludes `key`, `target`, `fromSource`; a step without `self` needs `key`):
@@ -2807,7 +2807,7 @@ in both validators, `evaluate.ts` and `SheetQueries.characterOf`. Conformance fi
 and the `character.ancestry`, `character.ancestryFeature`, `ancestries` and `ancestryFeatures` cases of evaluation-conformance.json.
 
 **Rest choices.** The rest dialog asks a v2 downtime move's choices with J5's questions (`v2RestQuestions`, `RestPick.choices` by each
-step's `as`), which now read a `choose` as the runtime reads it (`ruleChoice` in runtime.ts): explicit options or `optionsFrom`, each
+step's `as`), which now read a `choose` as the runtime reads it (`ruleChoice` in runtime/): explicit options or `optionsFrom`, each
 question read with the answers before it, so Change Shape asks the features of the ancestry its first answer chose. The questions of a
 later move are read on the sheet as the earlier moves of the rest leave it (Only Skin Deep after Change Shape). A move that reads the
 ancestry catalog asks once the dialog loaded it (`RestOptions.ancestries`), which the rest passes to `runV2Move` for `replaceAncestry`
@@ -3140,9 +3140,8 @@ effect weapons, and effect resources whose IDs are not local IDs. Summons remain
 legacy shape fills `entities`. Remove a legacy field only after its owner reads generic state and
 migration/compatibility tests cover the removal.
 
-The browser treats `automationState` as host-authoritative when merging save conflicts. Host partial
-feature-state messages (`sheetFeature`) carry it beside `usage` and `resources`, and the browser applies it
-like them (`applyFeatureState`). The host otherwise stores it as part of the opaque sheet JSON.
+The browser treats `automationState` as host-authoritative when merging save conflicts. The host
+otherwise stores it as part of the opaque sheet JSON.
 
 **Period resets.** Saved counters reset at exactly the moments v1 `usage` resets, driven only by the `per`
 each counter records (written from its declaration when a `use` spends it), never by a source's name:
@@ -3159,10 +3158,10 @@ A refreshed counter is removed from its record (`resetAutomationCounters` in aut
 `SavedAutomationState.resetCounters`), as v1 removes the `usage` entry, so a counter spent before this rule
 existed recovers at its next reset. Legacy mirror records are rebuilt from `usage` (the host refreshes them
 too); invalid or newer saved state is left unchanged. The host counts refreshed v2 counters in the scene/session
-chat report and sends the refreshed state in the `sheetFeature` message.
+chat report and notifies the owner's sheets with `sheetChanged`, after which they reload.
 
 On a rest, v2 `resource` declarations follow v1's rest rules for `resetOn` and `longRestLoss`
-(`periodResourceResets` in runtime.ts, applied by `applyPeriodResourceResets` in dispatch.ts): on a long rest
+(`periodResourceResets` in runtime/, applied by `applyPeriodResourceResets` in dispatch.ts): on a long rest
 each active source's resource with a `loss` loses it (floored at 0) where v1 applies `longRestLoss`, before
 the rest ends any effect, so Wild Surge's zeroing and `effect.expired` consequences see the reduced value. After
 the effects ended, every resource whose `reset.per` is among the rest's periods is set to `reset.to`, else its
@@ -3472,7 +3471,7 @@ and return handles; the latter requires a declaration in the current source.
 
 Structural and execution bounds are enforced by the shared JSON Schema and the v2 parser/validator
 in `web/src/automation-v2/`. The exported workflow ceilings are `MAX_EXPANDED_STEPS` and
-`MAX_WORKFLOW_DEPTH` in `validate.ts`; other parser, JSON-size, collection and field bounds are
+`MAX_WORKFLOW_DEPTH` in `validate/`; other parser, JSON-size, collection and field bounds are
 implemented alongside their validation logic. Boundary tests are the executable source for exact
 numeric ceilings. When changing a bound, update its enforcing code/schema and tests together, then
 update this reference if the supported input contract changes. Runtime handlers must enforce the same
@@ -3653,7 +3652,7 @@ host or DM Link path does.
   compare by identity only. Type mismatches, missing references, division by zero, nonfinite results,
   invalid `clamp` ranges and collections over the shared item cap fail with an `EvaluationError`; no
   value is coerced or defaulted.
-- `runtime.ts` runs one rule as a staged transaction: `runRule(ctx, source, ruleId, event?)` copies
+- `runtime/` runs one rule as a staged transaction: `runRule(ctx, source, ruleId, event?)` copies
   `ctx.state` (`actors`, `fear`, the acting character's `automationState.sources` and inventory
   `quantities`), checks the event data and condition, executes steps in order, and returns
   `completed {state, operations, reports, results}`, `skipped {reason}` (false condition),
@@ -3779,7 +3778,7 @@ Every text a player sees of a rule is explicit data in the entry, so a search fo
 has a default for a missing one (no `rule.label ?? source.name`, generated `<origin> - <source> - <label>` title or applied
 label), and both validators reject a rule without one (code `texts`, path `/label` or `/texts/<field>`, message
 `This rule requires texts.<field>: every player-visible text is set explicitly` or `This rule requires a label: ...`; checked
-after the rule's other checks; `requiredRuleTexts` in validate.ts, `AutomationValidator.requiredRuleTexts`; blank counts as
+after the rule's other checks; `requiredRuleTexts` in validate/, `AutomationValidator.requiredRuleTexts`; blank counts as
 missing). By what the app shows of the rule:
 
 | Rule | Required |
@@ -3845,7 +3844,7 @@ and its fallback entry "Sacred Resonance" are gone. The posted Combo Dice entry 
 `markedEntries: true`, so posted-roll edits, `repostRoll` and the browser's dice pools read only the marker; only a roll without
 `markedEntries` (posted before TX3b, stored chat history) is read by the label prefix "Combo Strike" (`LEGACY_COMBO_LABEL_PREFIX`).
 
-**Step texts.** A step's player-visible texts are required too (`requiredStepTexts` in validate.ts,
+**Step texts.** A step's player-visible texts are required too (`requiredStepTexts` in validate/,
 `AutomationValidator.requiredStepTexts`; code `texts`, path `<step>/<field>`, message
 `This step requires <field>: every player-visible text is set explicitly`; checked after the step's other checks; blank counts as
 missing):
@@ -4107,7 +4106,7 @@ Two functions evaluate a v2 value (a literal, an `{expr}` or a record of them) w
 
 - `evaluateToJson(value, env)` in `evaluate.ts` evaluates it in an `EvalEnv` and returns JSON (handles as tagged identities). It
   throws `EvaluationError`.
-- `evaluateExpression(ctx, source, value, {trigger?, event?, lets?})` in `runtime.ts` builds the environment of `source` on the
+- `evaluateExpression(ctx, source, value, {trigger?, event?, lets?})` in `runtime/` builds the environment of `source` on the
   sheet `ctx` describes (the scope a step of that source sees, including `results` bound by earlier `let` steps passed as `lets`
   and `event` of the given `trigger`; default an `action` trigger without event) and returns `{ok: true, value}` or
   `{ok: false, diagnostic}`. It is synchronous and read-only: nothing is staged, committed or asked.

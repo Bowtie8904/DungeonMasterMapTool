@@ -46,9 +46,9 @@ final class RemoteMapOperations {
                                       UUID context, CompletableFuture<JsonNode> result) { }
 
     RemoteOperations.Connection remoteLibraryConnection() {
-        var link = app.remoteOperationLink;
+        var link = app.replicaLinks.operations;
         return new RemoteOperations.Connection() {
-            @Override public boolean connected() { return app.remoteOperationLink == link && link.connected(); }
+            @Override public boolean connected() { return app.replicaLinks.operations == link && link.connected(); }
             @Override public CompletableFuture<JsonNode> query(
                     String domain, String action, JsonNode payload) {
                 return connected() ? link.query(domain, action, payload)
@@ -98,9 +98,9 @@ final class RemoteMapOperations {
 
     void flushRemoteMapOperation() {
         if (queuedMapOperation == null || preparingRemoteMapOperation || !app.remoteWorkspace.remoteEditsReady()
-                || app.remoteWorkspace.remoteWorkspaceGestureInProgress() || app.remoteWorkspace.remoteEditLabel != null) return;
+                || app.remoteGuard.gestureInProgress() || app.remoteWorkspace.remoteEditLabel != null) return;
         var operation = queuedMapOperation;
-        var link = app.remoteOperationLink;
+        var link = app.replicaLinks.operations;
         var accepted = app.remoteWorkspace.remoteWorkspaceReplica.accepted();
         if (!operation.context().equals(accepted.contextId())) {
             queuedMapOperation = null;
@@ -110,7 +110,7 @@ final class RemoteMapOperations {
         preparingRemoteMapOperation = true;
         link.query("workspace", "state", NullNode.getInstance())
                 .whenComplete((state, failure) -> {
-                    if (queuedMapOperation != operation || app.remoteOperationLink != link) return;
+                    if (queuedMapOperation != operation || app.replicaLinks.operations != link) return;
                     if (failure != null) {
                         finishRemoteMapOperation(operation, null, failure);
                         return;
@@ -154,15 +154,15 @@ final class RemoteMapOperations {
     }
 
     void sendRemoteMapOperation(QueuedMapOperation operation, JsonNode payload) {
-        if (queuedMapOperation != operation || app.remoteOperationLink == null) return;
+        if (queuedMapOperation != operation || app.replicaLinks.operations == null) return;
         beginRemoteMapBusy(operation.action());
-        app.remoteOperationLink.command("maps", operation.action(), payload)
+        app.replicaLinks.operations.command("maps", operation.action(), payload)
                 .whenComplete((value, failure) -> finishRemoteMapOperation(operation, value, failure));
     }
 
     void continueSavedMapOperation(QueuedMapOperation operation, ObjectNode payload,
                                           long expectedHistory) {
-        var link = app.remoteOperationLink;
+        var link = app.replicaLinks.operations;
         if (link == null || queuedMapOperation != operation) return;
         link.query("workspace", "state", NullNode.getInstance())
                 .thenCompose(state -> {
@@ -175,7 +175,7 @@ final class RemoteMapOperations {
                             .put("workspaceRevision", state.path("revision").asLong());
                     return link.query("maps", "list", NullNode.getInstance());
                 }).whenComplete((listing, failure) -> {
-                    if (queuedMapOperation != operation || app.remoteOperationLink != link) return;
+                    if (queuedMapOperation != operation || app.replicaLinks.operations != link) return;
                     if (failure != null) {
                         finishRemoteMapOperation(operation, null, failure);
                         return;
@@ -200,7 +200,7 @@ final class RemoteMapOperations {
 
     void refreshSavedImportPreflight(QueuedMapOperation operation,
                                             ObjectNode payload) {
-        var link = app.remoteOperationLink;
+        var link = app.replicaLinks.operations;
         var mapper = JsonMappers.create();
         var options = (ObjectNode) payload.path("options");
         var checkOptions = mapper.createObjectNode();
@@ -209,7 +209,7 @@ final class RemoteMapOperations {
         var check = new RemoteMaps.Command(operation.context(), payload.path("revision").asLong(),
                 List.of(), null, null, checkOptions);
         link.query("maps", "importPreflight", mapper.valueToTree(check)).whenComplete((reply, failure) -> {
-            if (queuedMapOperation != operation || app.remoteOperationLink != link) return;
+            if (queuedMapOperation != operation || app.replicaLinks.operations != link) return;
             if (failure != null) {
                 finishRemoteMapOperation(operation, null, failure);
                 return;
@@ -273,6 +273,18 @@ final class RemoteMapOperations {
         }
     }
 
+    /** The client's workspace closed: fails the queued map operation and closes the busy dialog and transfer overlay. */
+    void endRemote() {
+        if (queuedMapOperation != null) queuedMapOperation.result().completeExceptionally(
+                new IOException("Remote workspace closed before the map operation was confirmed."));
+        queuedMapOperation = null;
+        preparingRemoteMapOperation = false;
+        remoteLevelStamp = null;
+        endRemoteMapBusy();
+        if (remoteBusyDialog != null) remoteBusyDialog.close();
+        if (remoteTransferOverlay != null) remoteTransferOverlay.update(null);
+    }
+
     /** Shows import progress for asset uploads from this client to the host. */
     Runnable beginRemoteUploadBusy(Path file) {
         var name = file == null || file.getFileName() == null ? "file" : file.getFileName().toString();
@@ -283,7 +295,7 @@ final class RemoteMapOperations {
         if (remoteTransferOverlay != null) {
             remoteTransferOverlay.update(app.remoteSession.remoteConnectionController != null && app.remoteSession.remoteConnectionController.active()
                     ? app.remoteSession.remoteConnectionController.transferProgress() : List.of(),
-                    sha -> app.remoteOperationLink == null ? null : app.remoteOperationLink.transferLabel(sha));
+                    sha -> app.replicaLinks.operations == null ? null : app.replicaLinks.operations.transferLabel(sha));
         }
         if (remoteBusyDialog == null || !remoteBusyDialog.busy()) return;
         if (remoteMapBusyDeadline != 0 && System.nanoTime() > remoteMapBusyDeadline) endRemoteMapBusy();

@@ -164,4 +164,31 @@ These rules apply to all new and changed code. Existing code is brought in line 
 
 Removing a message type is the reverse: delete the variant and its one handler line.
 
+### Add a step type
+
+An automation step type lives in the shared JSON Schema, the browser engine (`web/src/automation-v2`), the entry editor and
+the Java host. Steps 2 to 5 are enforced: `STEP_HANDLERS` and `STEP_VALIDATORS` are mapped types over `Step['type']`, so a step
+without a handler or validator does not compile, and `web/src/automation-v2/step-types.test.ts` fails for a schema step type
+without a handler, a validator, a descriptor with a name, help and summary sentence, or a plain-words summary.
+
+1. Declare the step in `src/main/resources/daggerheart/automation-v2.schema.json` (`$defs/step`: the `type` enum and its
+   fields) and in the `Step` union of `web/src/automation-v2/schema.ts`. If its placement belongs to a group (passive-only,
+   allowed in claim rules, before- or after-roll dice), add it to `automation-v2/step-sets.ts`.
+2. Write the runtime handler in the family file of `web/src/automation-v2/runtime/steps/` (resources, dice, requests, choices,
+   control, effects, entities, character, report or pipeline) and register it in `STEP_HANDLERS` (`runtime/steps/index.ts`). A
+   declaration that only a pipeline reads uses `emitDeclaration` (and an entry in its `DECLARATIONS` table); one that no run
+   supports uses `unsupportedStep`. Mirror a placement rule in `contextProblem` (`runtime/execution.ts`).
+3. Write the validator in the same family file of `web/src/automation-v2/validate/steps/` and register it in `STEP_VALIDATORS`
+   (`validate/steps/index.ts`); a step whose schema shape and placement are all there is to check uses `NO_CHECKS`. Placement
+   rules go in `Validator.allowed` (with their messages in `validate/contexts.ts`), required player texts in
+   `requiredStepTexts` (`validate/texts.ts`), and a source-level declaration's checks in `validate/declarations.ts`.
+4. Port the checks to the host's `AutomationValidator` (`dmmt.online.automation`) with identical codes and messages, and add
+   shared cases to `src/test/resources/daggerheart/automation-v2/validation-conformance.json`;
+   `validation-coverage.test.ts` fails for a validator message no shared case reaches. A step that emits an operation the host
+   applies also needs its operation in `AutomationBatch`.
+5. Describe the step for the entry editor in `STEPS` (`web/src/entry-editor/descriptors.ts`): name, group, help, example,
+   fields, defaults, summary sentence and placement. Steps with nested step lists also need their children in `stepLines`
+   (`entry-editor/summary.ts`). `entry-editor/coverage.test.ts` checks every schema field against the descriptors.
+6. Document the step in `docs/AUTOMATION_V2_SCHEMA.md`.
+
 ---

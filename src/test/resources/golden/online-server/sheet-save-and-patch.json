@@ -33,6 +33,10 @@
 }, {
   "step" : "full save",
   "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "hero",
+    "version" : "<id-1>"
+  }, {
     "type" : "linkedActors",
     "full" : true,
     "actors" : [ {
@@ -62,24 +66,9 @@
     } ],
     "removed" : [ ]
   }, {
-    "type" : "sheetFeature",
+    "type" : "sheetChanged",
     "actorId" : "hero",
-    "featureRevision" : 1,
-    "hp" : {
-      "on" : 1,
-      "slots" : 6
-    },
-    "stress" : {
-      "on" : 2,
-      "slots" : 6
-    },
-    "hope" : {
-      "on" : 3,
-      "slots" : 6
-    },
-    "effects" : [ ],
-    "spectralBlocked" : false,
-    "pendingDeathRoll" : null
+    "version" : "<id-1>"
   }, {
     "type" : "linkedActors",
     "full" : true,
@@ -180,6 +169,10 @@
 }, {
   "step" : "patch",
   "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "hero",
+    "version" : "<id-2>"
+  }, {
     "type" : "linkedActors",
     "full" : true,
     "actors" : [ {

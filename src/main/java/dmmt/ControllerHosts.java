@@ -5,11 +5,14 @@ import dmmt.online.OnlineSessionController;
 import dmmt.service.MapLibraryService;
 import dmmt.ui.MapBrowser;
 import dmmt.remote.RemoteDirectories;
+import dmmt.remote.RemotePlayerLink;
 import dmmt.remote.RemoteWorkspaceAuthority;
+import dmmt.ui.HandoutWindow;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 import java.util.List;
+import java.util.UUID;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -53,6 +56,82 @@ final class ControllerHosts {
             @Override
             public void switchProject(DmProject next, Path file, MapSessionController.LevelContext level) {
                 app.switchProject(next, file, level);
+            }
+        };
+    }
+
+    static PlayerWindowController.Host playerWindow(DungeonMasterMapToolApplication app) {
+        return new PlayerWindowController.Host() {
+            @Override
+            public RemotePlayerLink remotePlayerLink() {
+                return app.replicaLinks.player;
+            }
+
+            @Override
+            public UUID remoteDisplayedContext() {
+                return app.remoteWorkspace.remoteDisplayedContext;
+            }
+
+            @Override
+            public void playerOutputChanged() {
+                if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
+            }
+
+            @Override
+            public HandoutWindow handoutWindow() {
+                return app.handoutWindow;
+            }
+
+            @Override
+            public boolean remoteHandouts() {
+                return app.replicaLinks.handouts != null;
+            }
+
+            @Override
+            public boolean stopping() {
+                return app.stopping;
+            }
+
+            @Override
+            public Double screenDiagonalSetting() {
+                return app.controls.screenInchesSpinner == null ? null : app.controls.screenInchesSpinner.getValue();
+            }
+
+            @Override
+            public void showScreenDiagonal(double inches) {
+                if (app.controls.screenInchesSpinner != null) {
+                    app.controls.screenInchesSpinner.getValueFactory().setValue(inches);
+                }
+            }
+
+            @Override
+            public Double tileInchesSetting() {
+                return app.controls.tileInchesSpinner == null ? null : app.controls.tileInchesSpinner.getValue();
+            }
+
+            @Override
+            public void finishPlayerViewportDrag() {
+                app.playerViewport.finishPlayerViewportDrag();
+            }
+
+            @Override
+            public void inputReceived() {
+                app.lastInputNanos = System.nanoTime();
+            }
+
+            @Override
+            public void requestRemoteCommit() {
+                app.remoteWorkspace.requestRemoteWorkspaceCommit();
+            }
+
+            @Override
+            public void requestReplicaCommit(String label) {
+                app.remoteWorkspace.requestReplicaCommit(label);
+            }
+
+            @Override
+            public void syncControlsFromProject() {
+                app.controls.syncControlsFromProject();
             }
         };
     }
@@ -137,7 +216,7 @@ final class ControllerHosts {
 
             @Override
             public boolean editsSettled() {
-                return app.remoteWorkspace.remoteEditsReady() && !app.remoteWorkspace.remoteWorkspaceGestureInProgress()
+                return app.remoteWorkspace.remoteEditsReady() && !app.remoteGuard.gestureInProgress()
                         && app.remoteWorkspace.remoteEditLabel == null;
             }
 
@@ -193,7 +272,7 @@ final class ControllerHosts {
 
             @Override
             public boolean showPlayerGrid() {
-                return app.showPlayerGrid;
+                return app.playerWindow.showPlayerGrid;
             }
 
             @Override

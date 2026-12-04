@@ -35,11 +35,11 @@ import javafx.application.Platform;
  */
 final class RemoteHostServices {
     private final DungeonMasterMapToolApplication app;
-    private final RemoteWorkspaceCoordinator remote;
+    private final RemoteWorkspaceHosting remote;
 
     RemoteHostServices(DungeonMasterMapToolApplication app) {
         this.app = app;
-        this.remote = app.remoteWorkspace;
+        this.remote = app.remoteHosting;
     }
 
     /** Registers every service with the host; {@code cache} holds the downloaded assets of each one. */
@@ -57,8 +57,8 @@ final class RemoteHostServices {
                     switch (request.action()) {
                         case WINDOW -> { if (request.enabled()) app.playerWindow.openPlayerWindow(); else app.playerWindow.closePlayerWindow(); }
                         case SCALE_TEST -> {
-                            app.showScaleTestSquare = request.enabled();
-                            if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
+                            app.playerWindow.showScaleTestSquare = request.enabled();
+                            if (app.playerControls.scaleTestToggle != null) app.playerControls.scaleTestToggle.setSelected(app.playerWindow.showScaleTestSquare);
                         }
                         case SCREEN -> {
                             app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, request.screenIndex());
@@ -66,7 +66,7 @@ final class RemoteHostServices {
                         }
                     }
                     app.lastInputNanos = System.nanoTime();
-                }, () -> !app.stopping && !app.state.isIoBusy() && !remote.remoteModalShowing() && !app.playerViewport.draggingPlayerViewport);
+                }, () -> !app.stopping && !app.state.isIoBusy() && !RemoteEditGuard.modalShowing() && !app.playerViewport.draggingPlayerViewport);
         host.configurePlayer(app.remotePlayerHost);
     }
 
@@ -109,7 +109,7 @@ final class RemoteHostServices {
                 () -> saveHost.state().contextId(), (lightId, expected, settings) -> {
                     app.groupSelection.finishNudge();
                     remote.flushRemoteWorkspaceCommit();
-                    if (app.stopping || app.state.isIoBusy() || remote.remoteCommitPending || remote.remoteWorkspaceGestureInProgress() || remote.remoteModalShowing())
+                    if (app.stopping || app.state.isIoBusy() || remote.remoteCommitPending || app.remoteGuard.gestureInProgress() || RemoteEditGuard.modalShowing())
                         throw new IOException("The host is finishing an edit; wait and reopen the token menu.");
                     var token = app.lightEditing.equipmentLightToken(lightId);
                     if (token == null || !expected.equals(Campaign.ActorLightSettings.from(token.getEquipmentLight(),
@@ -149,7 +149,7 @@ final class RemoteHostServices {
                 () -> new RemoteSaves.Target(app.state.getProjectFile() != null,
                         app.state.getProjectFile() == null ? "New map" : app.mapSession.currentSaveTarget().displayName(),
                         app.mapLibrary.getRoot().toString()),
-                () -> saveHost.ready() && !remote.remoteWorkspaceGestureInProgress(),
+                () -> saveHost.ready() && !app.remoteGuard.gestureInProgress(),
                 app.mapSession::saveRemoteSnapshot, Platform::runLater));
         saveHost.configureMaps(new RemoteMapCatalog(
                 () -> new RemoteMapCatalog.Source(app.mapLibrary, app.mapSession.openMapFile(),

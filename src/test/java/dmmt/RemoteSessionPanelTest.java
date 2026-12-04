@@ -4,6 +4,7 @@ import dmmt.remote.RemoteConnectionController;
 import dmmt.remote.RemoteHostingController;
 import dmmt.remote.RemoteSessionStorage;
 import dmmt.remote.RemoteSetupStore;
+import dmmt.testkit.Await;
 import dmmt.ui.RemoteSessionPanel;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
@@ -487,6 +489,10 @@ class RemoteSessionPanelTest {
                 assertTrue(code.getText().isEmpty(), "The pairing code must not linger after submission.");
                 assertTrue(connect.isDisabled());
             });
+            // The panel queues the setup write behind its interface enumeration on the worker; stopping the worker
+            // before the write is queued would reject it.
+            Await.until(Duration.ofSeconds(15), "The connection setup must be remembered before the worker stops.",
+                    () -> savedSetupStatus().contains("Setup remembered"));
         } finally {
             onFx(() -> { if (window.get() != null) window.get().close(); });
             worker.shutdown();
@@ -498,6 +504,13 @@ class RemoteSessionPanelTest {
         String persisted = java.nio.file.Files.readString(directory.resolve("setup.properties"));
         assertFalse(persisted.contains("b".repeat(64)), "Fingerprint trust must not be remembered.");
         assertFalse(persisted.contains("12345678"), "Pairing codes must not be remembered.");
+    }
+
+    private static String savedSetupStatus() throws Exception {
+        var text = new AtomicReference<String>();
+        onFx(() -> text.set(((javafx.scene.control.Label) remoteStage().getScene()
+                .lookup("#remote-saved-setup-status")).getText()));
+        return text.get();
     }
 
     private static void onFx(CheckedAction action) throws Exception {

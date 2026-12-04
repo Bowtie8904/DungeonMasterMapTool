@@ -26,17 +26,19 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignW;
 import dmmt.log.Log;
 
 /**
- * The DM controls sections for the player view and the weather. Controls that other parts of the editor read stay
- * fields of {@link ControlsPanel}.
+ * The DM controls sections for the player view and the weather. The player output controls go into
+ * {@link PlayerViewControls}; the calibration spinners and the player zoom stay fields of {@link ControlsPanel}.
  */
 final class PlayerViewSections {
     private static final Log LOG = Log.of(ControlsPanel.class);
     private final DungeonMasterMapToolApplication app;
     private final ControlsPanel panel;
+    private final PlayerViewControls player;
 
     PlayerViewSections(DungeonMasterMapToolApplication app, ControlsPanel panel) {
         this.app = app;
         this.panel = panel;
+        this.player = app.playerControls;
     }
 
     /** Player window, freeze, scale test, handouts, grid, screen and its calibration, and the player zoom. */
@@ -55,79 +57,79 @@ final class PlayerViewSections {
     }
 
     private HBox playerRow(Stage stage) {
-        panel.playerWindowToggle = Icons.toggle(MaterialDesignP.PROJECTOR,
+        player.windowToggle = Icons.toggle(MaterialDesignP.PROJECTOR,
                 "Player window on / off (borderless fullscreen on the selected screen)");
-        panel.playerWindowToggle.setOnAction(e -> {
-            if (panel.playerWindowToggle.isSelected()) {
+        player.windowToggle.setOnAction(e -> {
+            if (player.windowToggle.isSelected()) {
                 app.playerWindow.openPlayerWindow();
             } else {
                 app.playerWindow.closePlayerWindow();
             }
         });
-        panel.freezePlayerButton = Icons.toggle(MaterialDesignS.SNOWFLAKE,
+        player.freezeToggle = Icons.toggle(MaterialDesignS.SNOWFLAKE,
                 "Freeze — players keep seeing the current view while you prepare or switch maps");
-        panel.freezePlayerButton.setOnAction(e -> {
-            app.playerWindow.setPlayerFrozen(panel.freezePlayerButton.isSelected());
-            app.status(panel.freezePlayerButton.isSelected()
+        player.freezeToggle.setOnAction(e -> {
+            app.playerWindow.setPlayerFrozen(player.freezeToggle.isSelected());
+            app.status(player.freezeToggle.isSelected()
                     ? "Player view frozen. DM viewport can still be moved."
                     : "Player view unfrozen.");
         });
         ToggleButton scaleTest = Icons.toggle(MaterialDesignR.RULER_SQUARE,
                 "Show a 1-inch test square on the player screen to check the scale");
-        panel.scaleTestToggle = scaleTest;
+        player.scaleTestToggle = scaleTest;
         scaleTest.setOnAction(e -> {
             if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
                 app.playerWindow.controlRemotePlayer(RemotePlayerSession.Action.SCALE_TEST, scaleTest.isSelected(), 0);
                 return;
             }
-            app.showScaleTestSquare = scaleTest.isSelected();
+            app.playerWindow.showScaleTestSquare = scaleTest.isSelected();
             if (app.remotePlayerHost != null) app.remotePlayerHost.outputChanged();
-            app.status(app.showScaleTestSquare
+            app.status(app.playerWindow.showScaleTestSquare
                     ? "A 1-inch square is shown on the player screen. If it does not measure 1 inch, correct the screen size."
                     : "Test square hidden.");
         });
         Button handoutButton = Icons.button(MaterialDesignI.IMAGE_FRAME,
                 "Handout — paste images from the clipboard and show them to the players", () -> app.openHandoutWindow(stage));
-        panel.playerGridToggle = Icons.toggle(MaterialDesignG.GRID,
+        player.gridToggle = Icons.toggle(MaterialDesignG.GRID,
                 "Show grid over the player map (does not remove grid lines baked into the image)");
-        panel.playerGridToggle.setSelected(app.showPlayerGrid);
-        panel.playerGridToggle.setOnAction(e -> {
-            app.showPlayerGrid = panel.playerGridToggle.isSelected();
-            app.prefs.set(AppPreferences.PLAYER_SHOW_GRID, app.showPlayerGrid);
-            app.status(app.showPlayerGrid ? "Player grid shown." : "Player grid hidden.");
+        player.gridToggle.setSelected(app.playerWindow.showPlayerGrid);
+        player.gridToggle.setOnAction(e -> {
+            app.playerWindow.showPlayerGrid = player.gridToggle.isSelected();
+            app.prefs.set(AppPreferences.PLAYER_SHOW_GRID, app.playerWindow.showPlayerGrid);
+            app.status(app.playerWindow.showPlayerGrid ? "Player grid shown." : "Player grid hidden.");
         });
-        HBox playerRow = panel.row(panel.playerWindowToggle, panel.freezePlayerButton, scaleTest, handoutButton);
+        HBox playerRow = panel.row(player.windowToggle, player.freezeToggle, scaleTest, handoutButton);
         return playerRow;
     }
 
     private HBox playerGridRow() {
-        panel.gridOpacitySlider = new Slider(Tuning.GRID_OPACITY.min(), Tuning.GRID_OPACITY.max(), Tuning.GRID_OPACITY.get());
-        panel.gridOpacitySlider.setMajorTickUnit(0.01);
-        panel.gridOpacitySlider.setMinorTickCount(0);
-        panel.gridOpacitySlider.setSnapToTicks(true);
-        panel.gridOpacitySlider.setBlockIncrement(0.01);
-        panel.gridOpacitySlider.setPrefWidth(90);
-        HBox.setHgrow(panel.gridOpacitySlider, Priority.ALWAYS);
-        Icons.tooltip(panel.gridOpacitySlider, "Grid opacity (0-100%, shared with the DM background grid)");
-        Label gridOpacityValue = new Label(Math.round(panel.gridOpacitySlider.getValue() * 100) + "%");
+        player.gridOpacitySlider = new Slider(Tuning.GRID_OPACITY.min(), Tuning.GRID_OPACITY.max(), Tuning.GRID_OPACITY.get());
+        player.gridOpacitySlider.setMajorTickUnit(0.01);
+        player.gridOpacitySlider.setMinorTickCount(0);
+        player.gridOpacitySlider.setSnapToTicks(true);
+        player.gridOpacitySlider.setBlockIncrement(0.01);
+        player.gridOpacitySlider.setPrefWidth(90);
+        HBox.setHgrow(player.gridOpacitySlider, Priority.ALWAYS);
+        Icons.tooltip(player.gridOpacitySlider, "Grid opacity (0-100%, shared with the DM background grid)");
+        Label gridOpacityValue = new Label(Math.round(player.gridOpacitySlider.getValue() * 100) + "%");
         gridOpacityValue.getStyleClass().add("value-label");
-        panel.gridOpacitySlider.valueProperty().addListener((obs, oldValue, newValue) -> {
+        player.gridOpacitySlider.valueProperty().addListener((obs, oldValue, newValue) -> {
             gridOpacityValue.setText(Math.round(newValue.doubleValue() * 100) + "%");
             if (!panel.controlsSync.active) {
                 app.preferences.applyEdit(Tuning.GRID_OPACITY.key(), String.valueOf(newValue.doubleValue()));
             }
         });
-        HBox playerGridRow = panel.row(panel.playerGridToggle, panel.gridOpacitySlider, gridOpacityValue);
+        HBox playerGridRow = panel.row(player.gridToggle, player.gridOpacitySlider, gridOpacityValue);
         return playerGridRow;
     }
 
     private HBox screenRow() {
-        app.playerScreenSelector = new ComboBox<>();
-        app.playerScreenSelector.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(app.playerScreenSelector, Priority.ALWAYS);
-        Icons.tooltip(app.playerScreenSelector, "Screen used for the player window");
+        player.screenSelector = new ComboBox<>();
+        player.screenSelector.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(player.screenSelector, Priority.ALWAYS);
+        Icons.tooltip(player.screenSelector, "Screen used for the player window");
         app.playerWindow.refreshPlayerScreenSelector();
-        app.playerScreenSelector.setOnAction(e -> {
+        player.screenSelector.setOnAction(e -> {
             if (panel.controlsSync.active) return;
             app.playerWindow.rememberSelectedPlayerScreenIndex();
             if (panel.screenInchesSpinner != null) {
@@ -139,7 +141,7 @@ final class PlayerViewSections {
                 }
             }
         });
-        HBox screenRow = panel.row(Icons.icon(MaterialDesignM.MONITOR_SHARE), app.playerScreenSelector);
+        HBox screenRow = panel.row(Icons.icon(MaterialDesignM.MONITOR_SHARE), player.screenSelector);
         return screenRow;
     }
 
