@@ -50,7 +50,7 @@ final class DiceService extends SessionService {
     private static final Pattern DICE_TERM =
             Pattern.compile("([+-]?)(\\d*d\\d+(?:kh\\d+)?)");
 
-    DiceService(SessionContext session) {
+    DiceService(ServerContext session) {
         super(session);
     }
 

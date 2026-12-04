@@ -26,7 +26,7 @@ final class CardSharingService extends SessionService {
         }
     };
 
-    CardSharingService(SessionContext session) {
+    CardSharingService(ServerContext session) {
         super(session);
     }
 

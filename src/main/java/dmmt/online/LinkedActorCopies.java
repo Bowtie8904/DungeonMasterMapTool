@@ -40,7 +40,7 @@ final class LinkedActorCopies extends SessionService {
     static final int MAX_LINKED_SPENT_USES = 200;
     static final String LINKED_ACTORS_KEY = "linkedActors";
 
-    LinkedActorCopies(SessionContext session) {
+    LinkedActorCopies(ServerContext session) {
         super(session);
     }
 

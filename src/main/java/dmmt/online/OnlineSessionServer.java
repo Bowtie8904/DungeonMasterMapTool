@@ -37,9 +37,9 @@ import java.util.logging.Logger;
  * It never touches JavaFX; the application feeds it states with {@link #publish} and answers moves through
  * {@link Host}.
  *
- * <p>The server assembles the services of a {@link SessionContext}, starts and stops the listener, and is the public face
+ * <p>The server assembles the services of a {@link ServerContext}, starts and stops the listener, and is the public face
  * the desktop uses; each service registers its own routes. <b>Locking:</b> the server instance is the shared lock of every
- * service ({@link SessionContext#lock}), so desktop calls that synchronize on the server exclude the request handlers.
+ * service ({@link ServerContext#lock}), so desktop calls that synchronize on the server exclude the request handlers.
  * {@link #lifecycle} serializes {@link #start()} and {@link #stop()} and is taken before the server's monitor.
  */
 public final class OnlineSessionServer {
@@ -113,7 +113,7 @@ public final class OnlineSessionServer {
         default void actorSheetChanged(String actorId) { }
     }
 
-    private final SessionContext session;
+    private final ServerContext session;
     private final Config config;
     private final Host host;
     // Written under this and the lifecycle lock (start, stop); isRunning() and port() read it without a lock.
@@ -150,7 +150,7 @@ public final class OnlineSessionServer {
     }
 
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
-        this.session = new SessionContext(this, config, campaign, store, assets, host);
+        this.session = new ServerContext(this, config, campaign, store, assets, host);
         this.config = config;
         this.host = host;
     }
@@ -226,24 +226,25 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Stops the listener. The server's monitor is released while the send threads drain and while Jetty stops: Jetty's
-     * worker threads run {@link PlayerSessions#onDisconnect} (under the shared lock) as the sockets close, and the thread pool's stop joins those
-     * workers, so holding the monitor across {@code app.stop()} made every stop with open sockets wait out the pool's
-     * stop timeout. {@link #lifecycle} keeps {@link #start()} and {@code stop()} from interleaving.
+     * Stops the listener. The server's monitor is released while the send and ping threads finish and while Jetty stops:
+     * Jetty's worker threads run {@link PlayerSessions#onDisconnect} (under the shared lock) as the sockets close, and the
+     * thread pool's stop joins those workers, so holding the monitor across {@code app.stop()} would make every stop with open
+     * sockets wait out the pool's stop timeout. Store writes happen inside the request handlers, which Jetty's stop joins.
+     * {@link #lifecycle} keeps {@link #start()} and {@code stop()} from interleaving.
      */
     public void stop() {
         synchronized (lifecycle) {
             Javalin stopping;
             ExecutorService sender;
+            ScheduledExecutorService pings;
             synchronized (this) {
                 if (app == null) {
                     return;
                 }
                 stopping = app;
-                if (pinger != null) {
-                    pinger.shutdownNow();
-                    pinger = null;
-                }
+                pings = pinger;
+                pinger = null;
+                if (pings != null) pings.shutdownNow();
                 session.channels.broadcast("{\"type\":\"kicked\",\"reason\":\"Session ended\"}");
                 for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
                     try {
@@ -270,13 +271,13 @@ public final class OnlineSessionServer {
                 session.channels.sendExecutor = null;
                 if (sender != null) sender.shutdown();
             }
-            if (sender != null) {
-                try {
-                    // Lets the session-ended notice and close frames reach the browsers before the listener stops.
-                    sender.awaitTermination(1, TimeUnit.SECONDS);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                }
+            try {
+                // Lets the session-ended notice and close frames reach the browsers before the listener stops, and a ping
+                // that was already running (it waits for the monitor) finish before stop() returns.
+                if (sender != null) sender.awaitTermination(1, TimeUnit.SECONDS);
+                if (pings != null) pings.awaitTermination(1, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
             }
             synchronized (this) {
                 session.channels.outboxes.clear();
@@ -332,7 +333,7 @@ public final class OnlineSessionServer {
     }
 
     /** The shared context of this server's services; tests reach service state through it. */
-    SessionContext session() {
+    ServerContext session() {
         return session;
     }
 

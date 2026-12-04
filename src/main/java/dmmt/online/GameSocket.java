@@ -23,7 +23,7 @@ import java.util.logging.Level;
  */
 final class GameSocket extends SessionService {
 
-    GameSocket(SessionContext session) {
+    GameSocket(ServerContext session) {
         super(session);
     }
 

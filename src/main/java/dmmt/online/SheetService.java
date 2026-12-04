@@ -27,7 +27,7 @@ final class SheetService extends SessionService {
     // Thread-safe; limits concurrent Demiplane imports.
     private final Semaphore demiplaneDownloads = new Semaphore(2);
 
-    SheetService(SessionContext session) {
+    SheetService(ServerContext session) {
         super(session);
     }
 

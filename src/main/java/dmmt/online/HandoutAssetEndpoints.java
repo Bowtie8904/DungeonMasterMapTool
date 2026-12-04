@@ -30,7 +30,7 @@ final class HandoutAssetEndpoints extends SessionService {
     // Guarded by handoutsLock.
     CampaignHandouts handouts;
 
-    HandoutAssetEndpoints(SessionContext session) {
+    HandoutAssetEndpoints(ServerContext session) {
         super(session);
     }
 

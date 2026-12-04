@@ -12,7 +12,7 @@ import java.util.List;
  * synchronizes on the server ({@link OnlineSessionController}) excludes the services as before. Each service's javadoc names
  * the state it guards with this lock and any state that is thread-safe on its own.
  */
-final class SessionContext {
+final class ServerContext {
     /** The shared monitor (the server instance); see the class comment. */
     final Object lock;
     final OnlineSessionServer server;
@@ -52,7 +52,7 @@ final class SessionContext {
     final HandoutAssetEndpoints files;
     final GameSocket socket;
 
-    SessionContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
+    ServerContext(OnlineSessionServer server, OnlineSessionServer.Config config, Campaign campaign, CampaignStore store,
                    AssetRegistry assets, OnlineSessionServer.Host host) {
         this.lock = server;
         this.server = server;

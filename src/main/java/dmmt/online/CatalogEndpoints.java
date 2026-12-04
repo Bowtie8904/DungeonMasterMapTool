@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 final class CatalogEndpoints extends SessionService {
     private static final Pattern COMPENDIUM_NAME = Pattern.compile("[a-z0-9-]{1,64}");
 
-    CatalogEndpoints(SessionContext session) {
+    CatalogEndpoints(ServerContext session) {
         super(session);
     }
 

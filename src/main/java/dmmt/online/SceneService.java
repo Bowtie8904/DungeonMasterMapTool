@@ -22,7 +22,7 @@ import java.util.Set;
  */
 final class SceneService extends SessionService {
 
-    SceneService(SessionContext session) {
+    SceneService(ServerContext session) {
         super(session);
     }
 

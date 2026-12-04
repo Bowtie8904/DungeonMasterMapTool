@@ -39,7 +39,7 @@ final class SheetStore extends SessionService {
     private final Set<String> reportedRemovals = ConcurrentHashMap.newKeySet();
     static final int MAX_SHEET_BYTES = 1024 * 1024;
 
-    SheetStore(SessionContext session) {
+    SheetStore(ServerContext session) {
         super(session);
     }
 

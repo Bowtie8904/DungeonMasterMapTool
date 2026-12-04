@@ -10,7 +10,7 @@ import io.javalin.http.Context;
 import java.util.logging.Logger;
 
 /**
- * Base of the services an {@link OnlineSessionServer} is made of: the shared collaborators of the {@link SessionContext},
+ * Base of the services an {@link OnlineSessionServer} is made of: the shared collaborators of the {@link ServerContext},
  * the other services, and the JSON reply helpers of the HTTP handlers. State a service guards with {@link #lock} is named
  * in that service's javadoc.
  */
@@ -18,8 +18,8 @@ abstract class SessionService {
     static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     static final Logger LOG = Logger.getLogger(OnlineSessionServer.class.getName());
 
-    final SessionContext session;
-    /** The server's shared monitor ({@link SessionContext#lock}). */
+    final ServerContext session;
+    /** The server's shared monitor ({@link ServerContext#lock}). */
     final Object lock;
     final OnlineSessionServer.Config config;
     final CampaignStore store;
@@ -28,7 +28,7 @@ abstract class SessionService {
     final OnlineSessionServer.Host host;
     final HostCatalog hostCatalog;
 
-    SessionService(SessionContext session) {
+    SessionService(ServerContext session) {
         this.session = session;
         this.lock = session.lock;
         this.config = session.config;

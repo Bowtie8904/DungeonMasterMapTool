@@ -25,7 +25,7 @@ final class RestService extends SessionService {
     private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
     private static final List<String> FORAGED_ITEMS = List.of("foraged-food", "foraged-relic", "foraged-rune", "foraged-vial", "foraged-charm");
 
-    RestService(SessionContext session) {
+    RestService(ServerContext session) {
         super(session);
     }
 

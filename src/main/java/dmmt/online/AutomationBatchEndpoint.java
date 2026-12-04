@@ -40,7 +40,7 @@ final class AutomationBatchEndpoint extends SessionService {
     /** Most request IDs of applied automation batches the server remembers (per campaign and character), oldest dropped first. */
     static final int APPLIED_BATCH_MEMORY = 1000;
 
-    AutomationBatchEndpoint(SessionContext session) {
+    AutomationBatchEndpoint(ServerContext session) {
         super(session);
     }
 

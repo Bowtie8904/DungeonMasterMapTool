@@ -33,7 +33,7 @@ final class ChatService extends SessionService {
     static final int DM_CHAT_HISTORY = 200;
     private static final List<String> REACTION_TRAITS = List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge");
 
-    ChatService(SessionContext session) {
+    ChatService(ServerContext session) {
         super(session);
         chatId = Math.max(System.currentTimeMillis(), store.historyTail(campaign().getId(), Integer.MAX_VALUE)
                 .stream().mapToLong(m -> m.path("id").asLong()).max().orElse(0));

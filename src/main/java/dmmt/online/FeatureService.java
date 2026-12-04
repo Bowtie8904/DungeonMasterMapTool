@@ -27,7 +27,7 @@ import java.util.UUID;
  */
 final class FeatureService extends SessionService {
 
-    FeatureService(SessionContext session) {
+    FeatureService(ServerContext session) {
         super(session);
     }
 

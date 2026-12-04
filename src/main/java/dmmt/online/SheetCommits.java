@@ -30,7 +30,7 @@ final class SheetCommits extends SessionService {
      */
     private final Set<String> effectReportLines = new HashSet<>();
 
-    SheetCommits(SessionContext session) {
+    SheetCommits(ServerContext session) {
         super(session);
     }
 

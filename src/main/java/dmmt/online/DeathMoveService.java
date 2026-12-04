@@ -23,7 +23,7 @@ import java.util.function.Function;
  */
 final class DeathMoveService extends SessionService {
 
-    DeathMoveService(SessionContext session) {
+    DeathMoveService(ServerContext session) {
         super(session);
     }
 

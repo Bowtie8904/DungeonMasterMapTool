@@ -70,7 +70,7 @@ final class MapPublisher extends SessionService {
      */
     private long seqHigh;
 
-    MapPublisher(SessionContext session) {
+    MapPublisher(ServerContext session) {
         super(session);
     }
 

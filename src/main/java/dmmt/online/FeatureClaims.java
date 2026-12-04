@@ -21,7 +21,7 @@ import java.util.stream.StreamSupport;
  */
 final class FeatureClaims extends SessionService {
 
-    FeatureClaims(SessionContext session) {
+    FeatureClaims(ServerContext session) {
         super(session);
     }
 

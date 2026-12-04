@@ -32,7 +32,7 @@ final class ClientChannels extends SessionService {
     volatile ExecutorService sendExecutor;
     final Map<String, DmChatClient> dmChatClients = new ConcurrentHashMap<>();
 
-    ClientChannels(SessionContext session) {
+    ClientChannels(ServerContext session) {
         super(session);
     }
 

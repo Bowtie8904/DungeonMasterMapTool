@@ -67,7 +67,7 @@ final class PlayerSessions extends SessionService {
     static final long LOGIN_RESERVATION_MILLIS = 30_000;
     static final long PING_INTERVAL_SECONDS = 3;
 
-    PlayerSessions(SessionContext session) {
+    PlayerSessions(ServerContext session) {
         super(session);
         limiter = new LoginRateLimiter(config.loginMaxFailures(), config.loginLockoutSeconds() * 1000L);
     }
