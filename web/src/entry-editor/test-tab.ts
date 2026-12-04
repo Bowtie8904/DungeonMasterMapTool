@@ -18,8 +18,8 @@ import { CATEGORY_KIND, SITUATIONS, TEST_WORDS, words, type SituationId } from '
 import type { EditorHttp } from './host-api';
 import type { EntryModel } from './model';
 import {
-  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollSituation, runAction, runAfterRoll,
-  sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
+  afterRollViews, allyRolled, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction,
+  runAfterRoll, sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
 } from './test-run';
 import { SAMPLE_CHARACTERS } from './test-samples';
 import { button, el, focusKey, row, select } from './ui';
@@ -162,7 +162,7 @@ export class TestBench {
     pick.addEventListener('change', () => {
       const chosen = sampleOf(pick.value);
       this.settings = { ...defaultSettings(chosen), dice: settings.dice, answers: settings.answers, difficulty: settings.difficulty,
-        situation: settings.situation };
+        situation: settings.situation, roller: settings.roller };
       this.draw();
     });
     const classes = focusKey(select([{ value: '', label: TEST_WORDS.classAuto },
@@ -206,6 +206,8 @@ export class TestBench {
       const equipped = c.activeWeapons[0];
       if (equipped) lines.push(words(TEST_WORDS.weaponLine, { name: equipped.name, damage: equipped.damage }));
       lines.push(words(TEST_WORDS.placement, { where: `${CATEGORY_KIND[box.category] ?? box.category} “${box.entry.name}”, ${box.placement}` }));
+      if (box.audiences.others)
+        lines.push(words(TEST_WORDS.allyLine, { name: box.ally.name, className: box.ally.className, level: box.ally.level }));
       if (box.missing.length) lines.push(words(TEST_WORDS.missing, { names: box.missing.map(name => `“${name}”`).join(', ') }));
       panel.append(el('div', { class: 'ee-test-summary' }, ...lines.map(line => el('div', {}, line))));
     }
@@ -234,7 +236,10 @@ export class TestBench {
     }
     this.outdated = false;
     this.trace = result.trace;
-    this.chat = [...this.chat, ...result.chat].slice(-CHAT_KEEP);
+    const update = result.rollUpdate;
+    // An after-roll change of the roll in chat (its new Hope or Fear) shows on that roll's own card.
+    const chat = update ? this.chat.map(entry => entry.kind === 'roll' && entry.m.id === update.id ? { ...entry, m: update } : entry) : this.chat;
+    this.chat = [...chat, ...result.chat].slice(-CHAT_KEEP);
     if (result.posted) this.posted = result.posted;
     this.draw();
     await this.ready;
@@ -282,6 +287,14 @@ export class TestBench {
       TEST_WORDS.situation), 'test#situation');
     situationSelect.addEventListener('change', () => { this.settings.situation = situationSelect.value as SituationId; this.draw(); });
     const part = el('div', { class: 'ee-test-roll' }, el('h4', {}, TEST_WORDS.rollHeading), row(TEST_WORDS.situation, situationSelect));
+    const names = { name: box.character.name, ally: box.ally.name };
+    if (box.audiences.others && box.audiences.own) {
+      // The entry reacts to both: the GM picks who rolls.
+      const roller = focusKey(select([{ value: 'self', label: words(TEST_WORDS.rollerSelf, names) },
+        { value: 'ally', label: words(TEST_WORDS.rollerAlly, { name: box.ally.name }) }], rollerOf(box), TEST_WORDS.roller), 'test#roller');
+      roller.addEventListener('change', () => { this.settings.roller = roller.value === 'ally' ? 'ally' : 'self'; this.draw(); });
+      part.append(row(TEST_WORDS.roller, roller, TEST_WORDS.rollerHelp));
+    } else if (box.audiences.others) part.append(el('p', { class: 'ee-help' }, words(TEST_WORDS.rollerAllyOnly, names)));
     const situation = await rollSituation(box, id);
     const controls: Array<{ view: RollRuleView; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, HTMLSelectElement> }> = [];
     const options = el('div', { class: 'ee-test-options' });
@@ -292,7 +305,7 @@ export class TestBench {
       controls.push({ view, input: made.input, ...made.amount && { amount: made.amount }, choices: made.choices });
       options.append(made.row);
     }
-    if (!options.childElementCount) options.append(el('p', { class: 'ee-muted' }, TEST_WORDS.optionsNone));
+    if (!options.childElementCount) options.append(el('p', { class: 'ee-muted' }, situation.roller === 'ally' ? TEST_WORDS.allyOptions : TEST_WORDS.optionsNone));
     part.append(options);
     if (situation.passive.length) part.append(el('p', { class: 'ee-help' }, TEST_WORDS.passiveOnRoll, ' ',
       situation.passive.map(item => `${item.label} ${item.expression}`).join(', ')));
@@ -307,8 +320,10 @@ export class TestBench {
       const after = el('div', { class: 'ee-test-after' }, el('h4', {}, TEST_WORDS.afterHeading));
       const posted = this.posted;
       const views = (await afterRollViews(box, posted)).filter(view => view.activation !== 'automatic');
-      if (views.length) after.append(...views.map(view => rollTriggerButton(view, async () => this.show(runAfterRoll(box, posted, view)))));
-      else after.append(el('p', { class: 'ee-muted' }, TEST_WORDS.afterNone));
+      if (views.length) {
+        after.append(...views.map(view => rollTriggerButton(view, async () => this.show(runAfterRoll(box, posted, view)))));
+        if (allyRolled(posted)) after.append(el('p', { class: 'ee-help' }, words(TEST_WORDS.afterOnAlly, names)));
+      } else after.append(el('p', { class: 'ee-muted' }, TEST_WORDS.afterNone));
       part.append(after);
     }
     return part;

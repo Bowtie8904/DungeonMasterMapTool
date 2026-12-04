@@ -12,9 +12,11 @@ import { SITUATIONS, TEST_WORDS, type SituationId } from './editor-words';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp, HttpResult } from './host-api';
 import { EntryModel } from './model';
-import { catalogFiles, type CatalogFile } from './test-catalog';
+import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
+import { isObject } from '../automation-v2/diagnostics';
+import { sharedText } from '../daggerheart/text-catalog';
 import {
-  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollSituation, runAction, runAfterRoll,
+  afterRollViews, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction, runAfterRoll,
   type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
 } from './test-run';
 import { SAMPLE_CHARACTERS } from './test-samples';
@@ -141,7 +143,9 @@ describe('the sandbox on maintained entries', () => {
         expectExplained(result, `${where} ${kind}`);
         expectPlain(result.trace, ids, `${where} ${kind}`);
         // The chat preview is the chat's own card.
-        for (const entry of result.chat) expect((renderLogEntry(entry, 'sample') as unknown as FakeElement).text(), where).toContain(box.character.name);
+        // (A roll of the ally, for an entry that reacts to other characters' rolls, is the ally's card.)
+        for (const entry of result.chat) expect((renderLogEntry(entry, 'sample') as unknown as FakeElement).text(), where)
+          .toContain(entry.kind === 'roll' && entry.m.actorId === 'ally' ? box.ally.name : box.character.name);
       };
       for (const own of box.own) for (const rule of own.source.automation.rules.filter(isSheetAction)) check(await runAction(box, own, rule), 'action');
       for (const id of Object.keys(SITUATIONS) as SituationId[]) {
@@ -237,12 +241,138 @@ describe('runs in plain words', () => {
   });
 });
 
+// --------------------------------------------------------------------------------------------------------- rolls of an ally
+
+// The ally's roll in chat, as the sample's sheet sees it: the entry's buttons for other characters' rolls show on it, its
+// condition is checked part by part in the trace, and pressing a button runs on the sample with its effect on the ally's roll card.
+const rollEntry = (result: RunResult) => result.chat.find(entry => entry.kind === 'roll') as Extract<LogEntry, { kind: 'roll' }>;
+const optional = async (box: Sandbox, posted: NonNullable<RunResult['posted']>) =>
+  (await afterRollViews(box, posted)).filter(view => view.activation !== 'automatic');
+
+describe('behaviours for other characters\' rolls', () => {
+  const aetheris = () => buildSandbox(catalogs, 'ancestries', byName('Aetheris').entry, fixed({ dice: '3 8' }));
+
+  it('Hallowed Aura: the ally rolls with Fear, the button shows, and pressing it turns the roll into Hope and spends the use', async () => {
+    installFakeDom();
+    const box = aetheris();
+    // The entry only reacts to an ally's roll: the ally makes the roll by itself, without the entry's options.
+    expect(box.audiences).toEqual({ own: false, others: true });
+    expect(rollerOf(box)).toBe('ally');
+    const situation = await rollSituation(box, 'action');
+    expect(situation.roller).toBe('ally');
+    expect(situation.views).toEqual([]);
+    const result = await makeRoll(box, situation, [], 'action');
+    expect(result.status).toBe('completed');
+    const roll = rollEntry(result);
+    expect(roll.m.from).toBe(box.ally.name);
+    expect(roll.m.rolls).toEqual(expect.arrayContaining([3, 8]));
+    expect(text(result.trace)).toContain(`${box.ally.name}, an ally of ${box.character.name}, made`);
+    expect(text(result.trace)).toContain(`“Hallowed Aura: change Fear into Hope” is offered on the roll in chat. In play, ${box.character.name} sees this button on ${box.ally.name}’s roll.`);
+    const views = await optional(box, result.posted!);
+    expect(views.map(view => view.rule.id)).toEqual(['trigger-hope']);
+    expect(views[0].blocker).toBeUndefined();
+    // Pressing it: the sample (the holder) spends the use, and the roll in chat now counts as rolled with Hope.
+    const after = await runAfterRoll(box, result.posted!, views[0]);
+    expect(after.status, text(after.trace)).toBe('completed');
+    expect(text(after.trace)).toContain('Used it: 1 of 1 uses taken.');
+    expect(text(after.trace)).toContain(TEST_WORDS.op.withHope);
+    expect(text(after.trace)).toContain('The roll in the chat preview now counts as rolled with Hope.');
+    expect(after.rollUpdate?.id).toBe(roll.m.id);
+    expect(after.rollUpdate?.outcome).toBe('hope');
+    const before = (renderLogEntry(roll, 'sample') as unknown as FakeElement).text();
+    const shown = (renderLogEntry({ kind: 'roll', m: after.rollUpdate! }, 'sample') as unknown as FakeElement).text();
+    expect(before).toContain(sharedText('roll.outcome.fear'));
+    expect(shown).toContain(sharedText('roll.outcome.hope'));
+    expect(after.posted?.roll.outcome).toBe('hope');
+    // The use is spent: on the next roll with Fear the button is gone, and the trace says why.
+    const again = await makeRoll(box, await rollSituation(box, 'action'), [], 'action');
+    expect(await optional(box, again.posted!)).toEqual([]);
+    expect(text(again.trace)).toContain('“Hallowed Aura: change Fear into Hope” is not offered: no uses are left.');
+  });
+
+  it('Hallowed Aura: with a Hope result the button is hidden and the trace says which condition stopped it', async () => {
+    const box = buildSandbox(catalogs, 'ancestries', byName('Aetheris').entry, fixed({ dice: '8 3' }));
+    const result = await makeRoll(box, await rollSituation(box, 'action'), [], 'action');
+    expect(await optional(box, result.posted!)).toEqual([]);
+    const reasons = result.trace.filter(entry => entry.text.startsWith('“Hallowed Aura: change Fear into Hope” is not offered'));
+    expect(reasons.map(entry => entry.text)).toEqual([
+      '“Hallowed Aura: change Fear into Hope” is not offered: checked “only if the roll is with Fear”: no.']);
+    expect(reasons[0].tone).toBe('stop');
+    expect(reasons[0].place).toEqual({ source: '/features/0/automation', rule: '/features/0/automation/rules/2' });
+    expectPlain(result.trace, idsOf(box), 'Hallowed Aura');
+    // A critical success (doubles) stops it at its "not critical" part.
+    const crit = buildSandbox(catalogs, 'ancestries', byName('Aetheris').entry, fixed({ dice: '5 5' }));
+    const doubles = await makeRoll(crit, await rollSituation(crit, 'action'), [], 'action');
+    expect(text(doubles.trace)).toMatch(/is not offered: checked “only if .*critical.*”: no\./);
+    // A damage roll is another kind of roll.
+    const damage = await makeRoll(box, await rollSituation(box, 'weaponDamage'), [], 'weaponDamage');
+    expect(text(damage.trace)).toContain('“Hallowed Aura: change Fear into Hope” is not offered: it is for “After an ally makes an action roll”, and this is another kind of roll.');
+  });
+
+  it('offers "Who rolls" when the entry reacts to both, and says on the own roll why an ally-only button is missing', async () => {
+    const both = {
+      id: 'both-card', name: 'Both Card', cardType: 'Ability', domain: 'Blade', level: 1, recall: 0, text: 'Mine and theirs.',
+      automation: { rules: [
+        { id: 'mine', label: 'Mine', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', audience: 'self' },
+          texts: { chatButton: 'Mine', reportTitle: 'Mine' }, steps: [{ type: 'report', text: 'Mine.' }] },
+        { id: 'theirs', label: 'Theirs', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', audience: 'otherPlayer' },
+          texts: { chatButton: 'Theirs', reportTitle: 'Theirs' }, steps: [{ type: 'report', text: 'Theirs.' }] },
+      ] },
+    };
+    const self = buildSandbox(catalogs, 'domain-cards', both, fixed());
+    expect(self.audiences).toEqual({ own: true, others: true });
+    expect(rollerOf(self)).toBe('self');
+    const own = await makeRoll(self, await rollSituation(self, 'action'), [], 'action');
+    expect((await optional(self, own.posted!)).map(view => view.rule.id)).toEqual(['mine']);
+    expect(text(own.trace)).toContain(`“Theirs” is not offered: it is for “After another player makes an action roll”, and ${self.character.name} made this roll. Choose “${self.ally.name}, an ally” under “Who rolls” to try it.`);
+    const ally = buildSandbox(catalogs, 'domain-cards', both, fixed({ roller: 'ally' }));
+    expect(rollerOf(ally)).toBe('ally');
+    const theirs = await makeRoll(ally, await rollSituation(ally, 'action'), [], 'action');
+    const views = await optional(ally, theirs.posted!);
+    expect(views.map(view => view.rule.id)).toEqual(['theirs']);
+    expect((await runAfterRoll(ally, theirs.posted!, views[0])).status).toBe('completed');
+  });
+
+  it('shows the button of every maintained behaviour for other characters\' rolls on a fixed-dice roll that meets its condition', async () => {
+    const DICE = ['3 8', '8 3', '5 5', '2 11', '11 2', '12 12', '1 1'];
+    const found: Array<{ where: string; rule: string; on: string; shown?: string }> = [];
+    for (const file of catalogFiles()) {
+      const rules = rulesOf(file).filter(item => !item.nested && isObject(item.rule.trigger) && item.rule.trigger.type === 'roll'
+        && item.rule.trigger.phase === 'after' && item.rule.trigger.activation !== 'automatic'
+        && ['ally', 'otherPlayer', 'any'].includes(String(item.rule.trigger.audience)));
+      if (!rules.length) continue;
+      for (const { rule } of rules) {
+        const row: (typeof found)[number] = { where: `${file.category}/${file.stem}`, rule: String(rule.id), on: String((rule.trigger as Record<string, unknown>).on) };
+        found.push(row);
+        search: for (const dice of DICE) for (const id of Object.keys(SITUATIONS) as SituationId[]) {
+          const box = buildSandbox(catalogs, file.category, file.entry, fixed({ dice, roller: 'ally' }));
+          const result = await makeRoll(box, await rollSituation(box, id), [], id);
+          if (!result.posted) continue;
+          const views = await optional(box, result.posted);
+          const view = views.find(item => item.rule.id === rule.id);
+          if (!view) continue;
+          // Pressing it runs on the sample (the holder): completed, or stopped with a reason in words.
+          const pressed = await runAfterRoll(box, result.posted, view);
+          expectExplained(pressed, `${row.where} ${row.rule}`);
+          expectPlain(pressed.trace, idsOf(box), `${row.where} ${row.rule}`);
+          row.shown = `${SITUATIONS[id]} with ${dice}, pressed: ${pressed.status}`;
+          break search;
+        }
+      }
+    }
+    console.log('Behaviours for other characters\' rolls, shown on an ally\'s roll:', found.map(row => `${row.where} ${row.rule} (${row.on}): ${row.shown ?? 'NOT SHOWN'}`));
+    // (Seraph's Prayer Dice button lives in the effect its action gives, not on the entry, so it is not listed here.)
+    expect(found.length).toBeGreaterThanOrEqual(7);
+    expect(found.filter(row => !row.shown)).toEqual([]);
+  }, 300_000);
+});
+
 // --------------------------------------------------------------------------------------------------------- the tab in the editor
 
-function host(stored: () => Record<string, unknown>): EditorHttp {
+function host(stored: () => Record<string, unknown>, category = 'domain-cards', id = 'test-card'): EditorHttp {
   return async (method, url): Promise<HttpResult> => {
-    if (url === '/api/compendium') return { status: 200, body: { categories: [{ category: 'domain-cards', label: 'Domain cards', count: 1 }] } };
-    if (method === 'GET' && url === '/api/dm/catalog/domain-cards/entries/test-card') return { status: 200, body: { id: 'test-card', revision: 'rev-1', entry: stored() } };
+    if (url === '/api/compendium') return { status: 200, body: { categories: [{ category, label: category, count: 1 }] } };
+    if (method === 'GET' && url === `/api/dm/catalog/${category}/entries/${id}`) return { status: 200, body: { id, revision: 'rev-1', entry: stored() } };
     return compendium(method, url);
   };
 }
@@ -293,6 +423,39 @@ describe('the Test it tab', () => {
     expect(tab().buttons().some(button => button.text().startsWith('Strike'))).toBe(false);
     await tab().buttons(TEST_WORDS.goToProblem)[0].click();
     expect(root.querySelectorAll('button').find(button => button.dataset.tab === 'automation')!.className).toContain('active');
+  });
+
+  it('lets an ally roll for an entry that reacts to an ally\'s roll, shows its chat button and its effect on the card', async () => {
+    const aetheris = () => structuredClone(byName('Aetheris').entry);
+    const editor = new EntryEditor(host(aetheris, 'ancestries', 'aetheris'));
+    await editor.start();
+    const root = editor.element as unknown as FakeElement;
+    dom.body.append(root);
+    editor.useModel(new EntryModel('ancestries', 'aetheris', 'rev-1', aetheris()));
+    await root.querySelectorAll('button').find(button => button.dataset.tab === 'test')!.click();
+    await editor.testReady;
+    const tab = () => root.querySelector('div.ee-test')!;
+    expect(tab().text()).toContain('This entry reacts to other characters’ rolls, so Kestrel, an ally of Brenna, makes the roll here.');
+    const dice = tab().all().find(node => node.dataset.focus === 'test#dice')!;
+    dice.value = '3 8';
+    await dice.dispatch('input');
+    await tab().all().find(node => node.dataset.focus === 'test#roll')!.click();
+    await editor.testReady;
+    await settle();
+    const chat = () => tab().querySelector('div.ee-test-chat')!.text();
+    expect(chat()).toContain('Kestrel');
+    expect(chat()).toContain(sharedText('roll.outcome.fear'));
+    expect(tab().text()).toContain('In play, Brenna sees these buttons on Kestrel’s roll in chat.');
+    const button = () => tab().querySelectorAll('button').find(item => item.text().startsWith('Hallowed Aura: change Fear into Hope'));
+    expect(button()).toBeDefined();
+    await button()!.click();
+    await editor.testReady;
+    await settle();
+    expect(tab().querySelector('ol.ee-test-steps')!.text()).toContain('Used it: 1 of 1 uses taken.');
+    expect(chat()).toContain(sharedText('roll.outcome.hope'));
+    expect(chat()).not.toContain(sharedText('roll.outcome.fear'));
+    // Now with Hope and its use spent, the button is gone.
+    expect(button()).toBeUndefined();
   });
 
   it('changes the sample and rebuilds it', async () => {

@@ -122,6 +122,17 @@ Builds a sample character (`daggerheart/testing.ts`) of the chosen class and lev
 real runtime (`runRule`, roll and damage dialog previews) in a sandbox, and renders the player's view, a chat preview
 and a trace of which conditions passed and what each step did.
 
+Behaviours for other characters' rolls (after-roll rules with audience `ally`, `otherPlayer` or `any`) are tried on a
+roll of a sample ally: the next sample character, built the same way without the entry. When the entry only reacts to
+other characters' rolls, the ally makes the roll in chat; when it reacts to both, "Who rolls" picks the character or
+the ally. The ally's roll reaches the sample's sheet as another player's roll (`postedRoll` with the host's
+`rollIdentity`), so its buttons show exactly when they would in play, with a note that in play they show on the ally's
+roll. Pressing one runs it on the sample (the holder pays and spends uses); a new Hope or Fear shows on the roll card,
+as the host sets it in play, and other changes of the roll in chat keep the host note. After every roll the trace says
+for each optional after-roll behaviour whether it is offered, or why not: the kind of roll, who rolled, the part of its
+condition that does not hold (in CE2 words), or no uses left. An ally's roll dialog lists only the ally's options, so
+before-roll options for another character's roll are never offered; the tab says so in its notes.
+
 ## Subtasks
 
 | ID | Scope | Depends | Model |
