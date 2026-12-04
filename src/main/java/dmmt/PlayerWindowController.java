@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
@@ -473,8 +474,8 @@ final class PlayerWindowController {
 
     void applyScaleTo(DmProject.CameraState camera, DmProject target, double ppi) {
         double cell = Math.max(1, target.getMap().getGrid().getPixelsPerCell());
-        double step = app.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
-        double zoom = app.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
+        double step = EditorMath.clamp(target.getViews().getPlayerZoomStep(), Tuning.PLAYER_ZOOM_MIN_STEP.get(), Tuning.PLAYER_ZOOM_MAX_STEP.get());
+        double zoom = EditorMath.clamp(ppi * app.controls.tileInchesSpinner.getValue() * Math.pow(2, step) / cell,
                 Math.min(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()), Math.max(Tuning.PLAYER_ZOOM_MIN.get(), Tuning.PLAYER_ZOOM_MAX.get()));
         if (Math.abs(camera.getZoom() - zoom) > 1e-4) {
             camera.setZoom(zoom);

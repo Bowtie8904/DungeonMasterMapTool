@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.TimeOfDayPreset;
@@ -135,7 +136,7 @@ final class ControlsPanel {
     }
 
     Region createControlsPanel(Stage stage) {
-        app.brushSize.set(app.clamp(app.brushSize.get(), Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
+        app.brushSize.set(EditorMath.clamp(app.brushSize.get(), Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
                 Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get())));
         ToggleGroup toolGroup = new ToggleGroup();
         for (EditorTool tool : EditorTool.values()) {
@@ -290,7 +291,7 @@ final class ControlsPanel {
         overlayAlphaSlider.setOnMouseReleased(e -> {
             DmProject.OverlayShape selected = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
             if (selected != null && app.overlayEditing.overlayStyleBefore != null && app.overlayEditing.overlayStyleBefore.getId().equals(selected.getId())
-                    && !app.same(app.overlayEditing.overlayStyleBefore.getAlpha(), selected.getAlpha())) {
+                    && !EditorMath.same(app.overlayEditing.overlayStyleBefore.getAlpha(), selected.getAlpha())) {
                 app.overlayEditing.recordOverlayChange("Change effect opacity", selected.getId(), app.overlayEditing.overlayStyleBefore, app.overlayEditing.cloneOverlay(selected));
             }
             app.overlayEditing.overlayStyleBefore = null;
@@ -467,8 +468,8 @@ final class ControlsPanel {
         HBox textToolsRow = row(toolButtons.get(EditorTool.TEXT), textLayerToggle, textAutoSizeToggle, textPlayerToggle, textSpacer, deleteTextButton);
 
         textSizeSpinner = new Spinner<>();
-        textSizeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(DungeonMasterMapToolApplication.textMinFont(), DungeonMasterMapToolApplication.textMaxFont(),
-                Math.max(DungeonMasterMapToolApplication.textMinFont(), Math.min(DungeonMasterMapToolApplication.textMaxFont(), DmProject.DEFAULT_TEXT_SIZE)), 2));
+        textSizeSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(TextEditing.textMinFont(), TextEditing.textMaxFont(),
+                Math.max(TextEditing.textMinFont(), Math.min(TextEditing.textMaxFont(), DmProject.DEFAULT_TEXT_SIZE)), 2));
         textSizeSpinner.setEditable(true);
         textSizeSpinner.setPrefWidth(84);
         Icons.tooltip(textSizeSpinner, "Font size — applies to the selected text while typing, or to new text; "
@@ -477,7 +478,7 @@ final class ControlsPanel {
             if (!focused) {
                 try {
                     int typed = (int) Math.round(Double.parseDouble(textSizeSpinner.getEditor().getText().replace(',', '.')));
-                    textSizeSpinner.getValueFactory().setValue(DungeonMasterMapToolApplication.clampFontSize(typed));
+                    textSizeSpinner.getValueFactory().setValue(TextEditing.clampFontSize(typed));
                 } catch (NumberFormatException ex) {
                     textSizeSpinner.getEditor().setText(String.valueOf(textSizeSpinner.getValue()));
                 }
@@ -526,18 +527,18 @@ final class ControlsPanel {
         ToggleButton snapLayers = Icons.toggle(MaterialDesignM.MAGNET,
                 "Snap image layers to half-tile steps while moving / resizing");
         snapLayers.setOnAction(e -> {
-            app.snapLayersToGrid = snapLayers.isSelected();
-            app.status(app.snapLayersToGrid ? "Image layers snap to half-tile steps while moving/resizing." : "Layer snapping off.");
+            app.imageLayers.snapLayersToGrid = snapLayers.isSelected();
+            app.status(app.imageLayers.snapLayersToGrid ? "Image layers snap to half-tile steps while moving/resizing." : "Layer snapping off.");
         });
         imageLockToggle = Icons.toggle(MaterialDesignL.LOCK_OUTLINE,
                 "Lock / unlock the image layer — while locked, map images can't be selected, moved, resized or deleted "
                         + "(lights, doors and all other tools still work)");
         imageLockToggle.setOnAction(e -> {
             if (!syncingControls) {
-                app.setImageLayerLocked(imageLockToggle.isSelected());
+                app.imageLayers.setImageLayerLocked(imageLockToggle.isSelected());
             }
         });
-        app.updateImageLockToggle();
+        app.imageLayers.updateImageLockToggle();
         HBox portalRow = row(toolButtons.get(EditorTool.DOOR_DRAW), toolButtons.get(EditorTool.WINDOW_DRAW),
                 toolButtons.get(EditorTool.ROOM_LABEL));
         HBox buildRow = row(toolButtons.get(EditorTool.WALL_DRAW), toolButtons.get(EditorTool.WALL_ERASE), wallLayerToggle,
@@ -1136,7 +1137,7 @@ final class ControlsPanel {
                 freezePlayerButton.setSelected(app.remoteWorkspace.remoteWorkspaceReplica == null
                         ? app.playerWindow.frozenPlayerProject != null : app.state.getProject().getViews().isPlayerFrozen());
             }
-            app.updateImageLockToggle();
+            app.imageLayers.updateImageLockToggle();
             if (app.atmosphere.weatherBox != null) {
                 DmProject.WeatherState weather = app.atmosphere.currentWeather();
                 app.atmosphere.weatherBox.setValue(WeatherType.from(weather.getType()));

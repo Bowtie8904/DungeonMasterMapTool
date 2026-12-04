@@ -418,7 +418,7 @@ final class RemoteWorkspaceCoordinator {
         app.playerWindow.remoteLaserActive = false;
         app.playerWindow.remoteLaserTrail.clear();
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
-        app.canvas.draggingLayer = app.canvas.resizingLayer = app.canvas.draggingLight = false;
+        app.imageLayers.draggingLayer = app.imageLayers.resizingLayer = app.canvas.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
         app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.canvas.panningDmCamera = app.fogEditing.fogDragging = false;
         app.canvas.canvasMouseDown = false;
@@ -491,7 +491,7 @@ final class RemoteWorkspaceCoordinator {
                 changed.addAll(after.keySet());
                 changed.removeIf(key -> Objects.equals(before.get(key), after.get(key)));
                 RemoteProjectChanges.apply(app.state.getProject(), shown.project(), changed);
-                app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.findLayerById(app.state.getSelectedLayer().getId()));
+                app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.imageLayers.findLayerById(app.state.getSelectedLayer().getId()));
                 app.state.setSelectedLight(app.state.getSelectedLight() == null ? null : app.lightEditing.findLightById(app.state.getSelectedLight().getId()));
                 if (app.tokenEditing.findToken(app.state.getSelectedTokenId()) == null) app.state.setSelectedTokenId(null);
                 if (app.textEditing.findTextBox(app.state.getSelectedTextId()) == null) app.state.setSelectedTextId(null);
@@ -809,7 +809,7 @@ final class RemoteWorkspaceCoordinator {
         if ((app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken) && app.state.getSelectedTokenId() != null) {
             targets.add("tokens:" + app.state.getSelectedTokenId());
         }
-        if ((app.canvas.draggingLayer || app.canvas.resizingLayer) && app.state.getSelectedLayer() != null) {
+        if ((app.imageLayers.draggingLayer || app.imageLayers.resizingLayer) && app.state.getSelectedLayer() != null) {
             targets.add("imageLayers:" + app.state.getSelectedLayer().getId());
         }
         if (app.canvas.draggingLight && app.state.getSelectedLight() != null) {
@@ -914,7 +914,7 @@ final class RemoteWorkspaceCoordinator {
         }
         app.fogEditing.roomBarrier = null;
         app.fogEditing.roomPreview = null;
-        app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.findLayerById(app.state.getSelectedLayer().getId()));
+        app.state.setSelectedLayer(app.state.getSelectedLayer() == null ? null : app.imageLayers.findLayerById(app.state.getSelectedLayer().getId()));
         app.state.setSelectedLight(app.state.getSelectedLight() == null ? null : app.lightEditing.findLightById(app.state.getSelectedLight().getId()));
         if (app.tokenEditing.findToken(app.state.getSelectedTokenId()) == null) {
             app.state.setSelectedTokenId(null);

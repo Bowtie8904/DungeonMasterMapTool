@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -102,7 +103,7 @@ final class LightEditing {
             DmProject.Flicker current = light.getFlicker();
             boolean selected = off
                     ? current == null || !current.isEnabled()
-                    : current != null && current.isEnabled() && app.same(current.getStrength(), strength) && app.same(current.getSpeed(), speed);
+                    : current != null && current.isEnabled() && EditorMath.same(current.getStrength(), strength) && EditorMath.same(current.getSpeed(), speed);
             RadioMenuItem item = new RadioMenuItem(name);
             item.setToggleGroup(flickerGroup);
             item.setSelected(selected);
@@ -493,7 +494,7 @@ final class LightEditing {
         DmProject.LightSource nearest = null;
         double best = maxDistance;
         for (DmProject.LightSource light : app.state.getProject().getLighting().getLights()) {
-            double d = app.distance(x, y, light.getX(), light.getY());
+            double d = EditorMath.distance(x, y, light.getX(), light.getY());
             if (d < best) {
                 best = d;
                 nearest = light;

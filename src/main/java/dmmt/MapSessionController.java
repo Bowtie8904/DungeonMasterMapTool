@@ -288,7 +288,7 @@ final class MapSessionController {
                 if (app.state.getProject() == savedProject) {
                     if (existing == null) app.state.setProjectFile(saved.file());
                     for (var layer : snapshot.getImageLayers()) {
-                        var live = app.findLayerById(layer.getId());
+                        var live = app.imageLayers.findLayerById(layer.getId());
                         if (live != null && Objects.equals(live.getPath(), originalLayerPaths.get(layer.getId()))) {
                             live.setPath(layer.getPath());
                         }
@@ -661,7 +661,7 @@ final class MapSessionController {
             return;
         }
         for (DmProject.ImageLayer savedLayer : saved.getImageLayers()) {
-            DmProject.ImageLayer live = app.findLayerById(savedLayer.getId());
+            DmProject.ImageLayer live = app.imageLayers.findLayerById(savedLayer.getId());
             if (live != null) {
                 live.setPath(savedLayer.getPath());
             }
@@ -758,8 +758,8 @@ final class MapSessionController {
             app.state.setProject(DmProject.builder().build());
         }
         app.state.getProject().getMap().setSourceType("custom");
-        if (app.isImageLayerLocked()) {
-            app.setImageLayerLocked(false);
+        if (app.imageLayers.isImageLayerLocked()) {
+            app.imageLayers.setImageLayerLocked(false);
         }
         DmProject.ImageLayer layer = DmProject.ImageLayer.builder()
                 .id("layer-" + UUID.randomUUID())
@@ -777,8 +777,8 @@ final class MapSessionController {
         app.editorHistory.execute(
                 "Add image layer",
                 () -> {
-                    if (app.findLayerById(layer.getId()) == null) {
-                        app.state.getProject().getImageLayers().add(app.cloneLayer(layer));
+                    if (app.imageLayers.findLayerById(layer.getId()) == null) {
+                        app.state.getProject().getImageLayers().add(ImageLayerEditing.cloneLayer(layer));
                     }
                 },
                 () -> app.state.getProject().getImageLayers().removeIf(l -> l.getId().equals(layer.getId()))

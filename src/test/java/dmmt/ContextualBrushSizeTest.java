@@ -548,7 +548,7 @@ class ContextualBrushSizeTest {
         onFx(() -> {
             Fixture f = fixture();
             f.canvas.requestFocus();
-            set(f.app, "snapLayersToGrid", true);
+            f.app.imageLayers.snapLayersToGrid = true;
             f.project.getMap().getGrid().setPixelsPerCell(75);
             var layer = DmProject.ImageLayer.builder().id("layer").x(13).y(17).width(100).height(100).build();
             var light = DmProject.LightSource.builder().id("light").x(13).y(17).build();
@@ -780,7 +780,7 @@ class ContextualBrushSizeTest {
             f.app.state.setSelectedLight(light);
             f.app.groupSelection.seedGroupFromSingleSelection();
             f.app.groupSelection.clearSingleSelection();
-            invoke(f.app, "setImageLayerLocked", new Class<?>[]{boolean.class}, true);
+            f.app.imageLayers.setImageLayerLocked(true);
             var rotations = new dmmt.service.MapRotationService();
             for (int turn = 0; turn < 4; turn++) {
                 rotations.rotateClockwise(f.project);

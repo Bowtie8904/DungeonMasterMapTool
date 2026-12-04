@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.render.HistoryFeedback;
@@ -105,7 +106,7 @@ final class GroupSelection {
         if (app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()) != null) {
             app.state.getGroupKeys().add(groupKey("overlay", app.state.getSelectedOverlayId()));
         }
-        if (app.state.getSelectedLayer() != null && !app.isImageLayerLocked() && app.findLayerById(app.state.getSelectedLayer().getId()) != null) {
+        if (app.state.getSelectedLayer() != null && !app.imageLayers.isImageLayerLocked() && app.imageLayers.findLayerById(app.state.getSelectedLayer().getId()) != null) {
             app.state.getGroupKeys().add(groupKey("layer", app.state.getSelectedLayer().getId()));
         }
     }
@@ -126,7 +127,7 @@ final class GroupSelection {
         if (overlay != null) {
             return groupKey("overlay", overlay.getId());
         }
-        DmProject.ImageLayer layer = app.isImageLayerLocked() ? null : app.canvas.pickTopmostLayer(worldX, worldY);
+        DmProject.ImageLayer layer = app.imageLayers.isImageLayerLocked() ? null : app.imageLayers.pickTopmostLayer(worldX, worldY);
         return layer == null ? null : groupKey("layer", layer.getId());
     }
 
@@ -140,8 +141,8 @@ final class GroupSelection {
         if (app.overlayEditing.isOnOverlayHandle(app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return true;
         }
-        return app.state.getSelectedLayer() != null && !app.isImageLayerLocked()
-                && app.distance(worldX, worldY, app.state.getSelectedLayer().getX() + app.state.getSelectedLayer().getWidth(),
+        return app.state.getSelectedLayer() != null && !app.imageLayers.isImageLayerLocked()
+                && EditorMath.distance(worldX, worldY, app.state.getSelectedLayer().getX() + app.state.getSelectedLayer().getWidth(),
                 app.state.getSelectedLayer().getY() + app.state.getSelectedLayer().getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
     }
 
@@ -213,7 +214,7 @@ final class GroupSelection {
             DmProject.OverlayShape shape = app.overlayEditing.findOverlay(id);
             return shape == null ? null : new double[]{shape.getX(), shape.getY()};
         }
-        DmProject.ImageLayer layer = app.findLayerById(id);
+        DmProject.ImageLayer layer = app.imageLayers.findLayerById(id);
         return layer == null ? null : new double[]{layer.getX(), layer.getY()};
     }
 
@@ -255,7 +256,7 @@ final class GroupSelection {
         } else if (key.startsWith("text:")) {
             DmProject.TextBox box = app.textEditing.findTextBox(id);
             if (box != null) {
-                if (!app.same(box.getX(), x) || !app.same(box.getY(), y)) {
+                if (!EditorMath.same(box.getX(), x) || !EditorMath.same(box.getY(), y)) {
                     box.setRoomLabelAnchored(false);
                 }
                 box.setX(x);
@@ -267,7 +268,7 @@ final class GroupSelection {
                 app.overlayEditing.translateOverlay(shape, x - shape.getX(), y - shape.getY());
             }
         } else {
-            DmProject.ImageLayer layer = app.findLayerById(id);
+            DmProject.ImageLayer layer = app.imageLayers.findLayerById(id);
             if (layer != null) {
                 layer.setX(x);
                 layer.setY(y);
@@ -411,7 +412,7 @@ final class GroupSelection {
             } else if (key.startsWith("overlay:")) {
                 backups.put(key, app.overlayEditing.cloneOverlay(app.overlayEditing.findOverlay(id)));
             } else {
-                backups.put(key, app.cloneLayer(app.findLayerById(id)));
+                backups.put(key, ImageLayerEditing.cloneLayer(app.imageLayers.findLayerById(id)));
             }
         }
         Runnable redo = () -> {
@@ -446,8 +447,8 @@ final class GroupSelection {
                     app.textEditing.applyTextState(id, (DmProject.TextBox) entry.getValue());
                 } else if (key.startsWith("overlay:")) {
                     app.overlayEditing.applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
-                } else if (app.findLayerById(id) == null) {
-                    app.state.getProject().getImageLayers().add(app.cloneLayer((DmProject.ImageLayer) entry.getValue()));
+                } else if (app.imageLayers.findLayerById(id) == null) {
+                    app.state.getProject().getImageLayers().add(ImageLayerEditing.cloneLayer((DmProject.ImageLayer) entry.getValue()));
                 }
             }
             app.state.getGroupKeys().clear();
@@ -484,7 +485,7 @@ final class GroupSelection {
             HistoryFeedback.Target bounds = HistoryFeedback.overlayBounds(shape);
             return bounds == null ? null : new double[]{bounds.x1(), bounds.y1(), bounds.x2(), bounds.y2()};
         }
-        DmProject.ImageLayer layer = app.isImageLayerLocked() ? null : app.findLayerById(id);
+        DmProject.ImageLayer layer = app.imageLayers.isImageLayerLocked() ? null : app.imageLayers.findLayerById(id);
         return layer == null ? null
                 : new double[]{layer.getX(), layer.getY(), layer.getX() + layer.getWidth(), layer.getY() + layer.getHeight()};
     }

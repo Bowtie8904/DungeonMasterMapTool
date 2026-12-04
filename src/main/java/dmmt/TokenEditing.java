@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
@@ -277,14 +278,14 @@ final class TokenEditing {
         if (token == null) return false;
         double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, r, r);
-        return app.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
+        return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     boolean onTokenRotationHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
         double r = token.getSizeTiles() * app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, 0, -r - 24 / Math.max(.01, zoom));
-        return app.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
+        return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     /** True when moving these group keys can change persistent light reveals (free lights or tokens with a light). */

@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
@@ -46,7 +47,7 @@ final class WallPortalEditing {
     void placeWallPoint(double worldX, double worldY, boolean free) {
         double[] point = snapWallPoint(worldX, worldY, free);
         if (draftWall != null) {
-            if (app.distance(draftWall.getX1(), draftWall.getY1(), point[0], point[1]) < 2) {
+            if (EditorMath.distance(draftWall.getX1(), draftWall.getY1(), point[0], point[1]) < 2) {
                 return;
             }
             DmProject.WallSegment wall = DmProject.WallSegment.builder()
@@ -64,7 +65,7 @@ final class WallPortalEditing {
         draftWall = null;
         pressedPortalSuggestion = null;
         boolean portalTool = app.state.getActiveTool() == EditorTool.DOOR_DRAW || app.state.getActiveTool() == EditorTool.WINDOW_DRAW;
-        if (app.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
+        if (EditorMath.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
             if (portalTool && suggestion != null) {
                 placeSuggestedPortal(suggestion, app.state.getActiveTool() == EditorTool.DOOR_DRAW ? "door" : "window");
             }
@@ -98,7 +99,7 @@ final class WallPortalEditing {
         DmProject.WallSegment nearest = null;
         double best = tolerance;
         for (DmProject.WallSegment wall : app.state.getProject().getWalls()) {
-            if (app.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
+            if (EditorMath.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
                 continue;
             }
             double d = distanceToSegment(worldX, worldY, wall);
@@ -134,7 +135,7 @@ final class WallPortalEditing {
         } else {
             start = Math.round(start / half) * half;
         }
-        start = app.clamp(start, run[0], run[1] - tile);
+        start = EditorMath.clamp(start, run[0], run[1] - tile);
         return new PortalSuggestion(nearest,
                 nearest.getX1() + ux * start, nearest.getY1() + uy * start,
                 nearest.getX1() + ux * (start + tile), nearest.getY1() + uy * (start + tile));
@@ -244,7 +245,7 @@ final class WallPortalEditing {
             return null;
         }
         if (draftWall != null) {
-            return app.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
+            return EditorMath.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
                     ? pressedPortalSuggestion : null;
         }
         if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
@@ -295,7 +296,7 @@ final class WallPortalEditing {
             }
         }
         DmProject.Interactable portal = pickInteractableLine(worldX, worldY);
-        if (portal != null && app.pointToSegmentDistance(worldX, worldY,
+        if (portal != null && EditorMath.pointToSegmentDistance(worldX, worldY,
                 portal.getX1(), portal.getY1(), portal.getX2(), portal.getY2()) <= best) {
             return new EraseTarget(null, portal);
         }
@@ -370,8 +371,8 @@ final class WallPortalEditing {
         double dx = wall.getX2() - wall.getX1();
         double dy = wall.getY2() - wall.getY1();
         double lengthSq = dx * dx + dy * dy;
-        double t = lengthSq == 0 ? 0 : app.clamp(((px - wall.getX1()) * dx + (py - wall.getY1()) * dy) / lengthSq, 0, 1);
-        return app.distance(px, py, wall.getX1() + t * dx, wall.getY1() + t * dy);
+        double t = lengthSq == 0 ? 0 : EditorMath.clamp(((px - wall.getX1()) * dx + (py - wall.getY1()) * dy) / lengthSq, 0, 1);
+        return EditorMath.distance(px, py, wall.getX1() + t * dx, wall.getY1() + t * dy);
     }
 
     boolean toggleInteractable(DmProject.Interactable target) {
@@ -436,7 +437,7 @@ final class WallPortalEditing {
         DmProject.Interactable nearest = null;
         double best = tolerance;
         for (DmProject.Interactable interactable : app.state.getProject().getInteractables()) {
-            double d = app.distance(worldX, worldY,
+            double d = EditorMath.distance(worldX, worldY,
                     (interactable.getX1() + interactable.getX2()) / 2.0,
                     (interactable.getY1() + interactable.getY2()) / 2.0);
             if (d <= best) {
@@ -453,7 +454,7 @@ final class WallPortalEditing {
         DmProject.Interactable nearest = null;
         double best = Tuning.WALL_PICK_RADIUS.get() / zoom;
         for (DmProject.Interactable interactable : app.state.getProject().getInteractables()) {
-            double d = app.pointToSegmentDistance(worldX, worldY, interactable.getX1(), interactable.getY1(), interactable.getX2(), interactable.getY2());
+            double d = EditorMath.pointToSegmentDistance(worldX, worldY, interactable.getX1(), interactable.getY1(), interactable.getX2(), interactable.getY2());
             if (d <= best) {
                 best = d;
                 nearest = interactable;
@@ -480,7 +481,7 @@ final class WallPortalEditing {
 
     String hoveredInteractableId() {
         if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.canvas.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
-                || app.canvas.panningDmCamera || app.canvas.draggingLight || app.canvas.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.canvas.resizingLayer) {
+                || app.canvas.panningDmCamera || app.canvas.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
             return null;
         }
         DmProject.Interactable hovered = pickInteractableForClick(app.canvas.hoverWorldX, app.canvas.hoverWorldY);

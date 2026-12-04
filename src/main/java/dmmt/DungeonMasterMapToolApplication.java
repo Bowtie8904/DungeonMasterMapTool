@@ -218,7 +218,6 @@ public class DungeonMasterMapToolApplication extends Application {
     TokenBrowser tokenBrowser;
     ToggleButton sidebarToggle;
     final TokenLibraryService tokenLibrary = TokenLibraryService.configured();
-    HBox imageUnlockBanner;
     HBox onlinePausedBanner;
     FearOverlay fearOverlay;
     ConnectedPlayersOverlay connectedPlayersOverlay;
@@ -247,7 +246,6 @@ public class DungeonMasterMapToolApplication extends Application {
     boolean remoteSaveQueued;
     UUID remoteSaveContext;
     RemoteHandoutLibrary remoteHandoutLibrary;
-    boolean snapLayersToGrid;
     StackPane mapCenter;
     Region dmControls;
     AudioControls audioControls;
@@ -495,7 +493,7 @@ public class DungeonMasterMapToolApplication extends Application {
         HBox chip = canvas.createToolChip();
         StackPane.setAlignment(chip, Pos.TOP_CENTER);
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
-        imageUnlockBanner = createImageUnlockBanner();
+        HBox imageUnlockBanner = imageLayers.createImageUnlockBanner();
         onlinePausedBanner = onlinePlay.createOnlinePausedBanner();
         for (Region banner : List.of(onlinePausedBanner, imageUnlockBanner)) {
             banner.managedProperty().bind(banner.visibleProperty());
@@ -799,8 +797,8 @@ public class DungeonMasterMapToolApplication extends Application {
                     overlayEditing.deleteSelectedOverlay();
                 } else if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
                     lightEditing.removeLight(state.getSelectedLight().getId());
-                } else if (state.getSelectedLayer() != null && !isImageLayerLocked()) {
-                    deleteSelectedLayer();
+                } else if (state.getSelectedLayer() != null && !imageLayers.isImageLayerLocked()) {
+                    imageLayers.deleteSelectedLayer();
                 }
                 event.consume();
             }
@@ -1171,7 +1169,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 state.getProject().getLighting().getLights().hashCode(), state.getProject().getInteractables().hashCode(),
                 renderer.isWallLayerVisible(), hoveredPortal, viewport, state.getProject().getViews().getPlayerZoomStep(),
                 state.getSelectedLight() == null ? null : state.getSelectedLight().getId(),
-                Objects.hashCode(state.getSelectedLayer()), isImageLayerLocked(),
+                Objects.hashCode(state.getSelectedLayer()), imageLayers.isImageLayerLocked(),
                 Objects.hashCode(overlayEditing.findOverlay(state.getSelectedOverlayId())),
                 Objects.hashCode(textEditing.findTextBox(state.getSelectedTextId())), textEditing.editingTextId, state.getProject().isTextLayerVisible(),
                 Objects.hashCode(tokenEditing.findToken(state.getSelectedTokenId())), List.copyOf(state.getGroupKeys()),
@@ -1209,7 +1207,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 hoveredPortal
         );
         playerWindow.drawLaser(fogGc, dmFogCanvas, state.getProject().getViews().getDmCamera(), Tuning.LASER_DM_DOT.get());
-        drawSelectionHandle(fogGc);
+        imageLayers.drawSelectionHandle(fogGc);
         overlayEditing.drawOverlaySelection(fogGc);
         textEditing.drawTextSelection(fogGc);
         tokenEditing.drawTokenSelection(fogGc);
@@ -1219,22 +1217,6 @@ public class DungeonMasterMapToolApplication extends Application {
                 dmCanvas.getWidth(), dmCanvas.getHeight(), state.getProject().getMap().getGrid().getPixelsPerCell(), state.getSelectedMeasurementId());
         editorHistory.feedback().draw(fogGc, dmCanvas.getWidth(), dmCanvas.getHeight(),
                 state.getProject().getViews().getDmCamera(), System.nanoTime());
-    }
-
-    private void drawSelectionHandle(GraphicsContext gc) {
-        if (state.getSelectedLayer() == null || isImageLayerLocked()) {
-            return;
-        }
-        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
-        double x = renderer.worldToScreenX(state.getSelectedLayer().getX(), dmCanvas.getWidth(), camera);
-        double y = renderer.worldToScreenY(state.getSelectedLayer().getY(), dmCanvas.getHeight(), camera);
-        double w = state.getSelectedLayer().getWidth() * camera.getZoom();
-        double h = state.getSelectedLayer().getHeight() * camera.getZoom();
-        gc.setStroke(Color.YELLOW);
-        gc.setLineWidth(2);
-        gc.strokeRect(x, y, w, h);
-        gc.setFill(Color.YELLOW);
-        gc.fillRect(x + w - 6, y + h - 6, 12, 12);
     }
 
     // ---- New / import / open / save ----
@@ -1252,79 +1234,7 @@ public class DungeonMasterMapToolApplication extends Application {
                 && l.getFlicker() != null && l.getFlicker().isEnabled() && l.getFlicker().getStrength() > 0);
     }
 
-    private void deleteSelectedLayer() {
-        DmProject.ImageLayer layer = findLayerById(state.getSelectedLayer() == null ? null : state.getSelectedLayer().getId());
-        if (layer == null) {
-            state.setSelectedLayer(null);
-            return;
-        }
-        DmProject.ImageLayer backup = cloneLayer(layer);
-        editorHistory.execute(
-                "Delete image layer",
-                () -> {
-                    state.getProject().getImageLayers().removeIf(l -> l.getId().equals(backup.getId()));
-                    if (state.getSelectedLayer() != null && backup.getId().equals(state.getSelectedLayer().getId())) {
-                        state.setSelectedLayer(null);
-                    }
-                },
-                () -> {
-                    if (findLayerById(backup.getId()) == null) {
-                        state.getProject().getImageLayers().add(cloneLayer(backup));
-                    }
-                    state.setSelectedLayer(findLayerById(backup.getId()));
-                }
-        );
-        status("Deleted image layer.");
-    }
-
     // ---- Tools & fog editing ----
-
-    boolean isImageLayerLocked() {
-        return state.getProject() != null && state.getProject().getMap().imageLayersLockedOrDefault();
-    }
-
-    void setImageLayerLocked(boolean locked) {
-        groupSelection.finishNudge();
-        state.getProject().getMap().setImageLayersLocked(locked);
-        if (locked) {
-            state.setSelectedLayer(null);
-            canvas.draggingLayer = false;
-            canvas.resizingLayer = false;
-        }
-        updateImageLockToggle();
-        canvas.updateCanvasCursor();
-        status(locked ? "Image layer locked — map images can't be moved." : "Image layer unlocked — map images can be moved and resized with Select.");
-    }
-
-    private HBox createImageUnlockBanner() {
-        Label label = new Label("Image layer is unlocked — map images can be moved and resized.");
-        label.getStyleClass().add("image-unlock-banner-label");
-        Button lockButton = new Button("Lock", Icons.icon(MaterialDesignL.LOCK_OUTLINE));
-        lockButton.setOnAction(e -> {
-            if (state.getProject() != null) {
-                setImageLayerLocked(true);
-            }
-        });
-        HBox banner = new HBox(new FontIcon(MaterialDesignL.LOCK_OPEN_VARIANT_OUTLINE), label, lockButton);
-        banner.getStyleClass().add("image-unlock-banner");
-        banner.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        banner.setVisible(false);
-        return banner;
-    }
-
-    void updateImageLockToggle() {
-        if (imageUnlockBanner != null) {
-            imageUnlockBanner.setVisible(state.getProject() != null && !isImageLayerLocked());
-        }
-        if (controls.imageLockToggle == null) {
-            return;
-        }
-        boolean locked = isImageLayerLocked();
-        if (controls.imageLockToggle.isSelected() != locked) {
-            controls.imageLockToggle.setSelected(locked);
-        }
-        controls.imageLockToggle.setGraphic(Icons.icon(locked ? MaterialDesignL.LOCK_OUTLINE : MaterialDesignL.LOCK_OPEN_VARIANT_OUTLINE));
-    }
 
     // ---- Project switching & control sync ----
 
@@ -1428,30 +1338,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Wall editing ----
 
-    double snapLayer(double value) {
-        if (!snapLayersToGrid) {
-            return value;
-        }
-        double step = state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
-        return Math.round(value / step) * step;
-    }
-
     // ---- Player scale (1 inch per tile) ----
 
     private static int clampFps(int fps) {
         return Math.max(1, Math.min(Tuning.MAX_FPS.get(), fps));
-    }
-
-    static int textMinFont() {
-        return Math.min(Tuning.TEXT_MIN_FONT.get(), Tuning.TEXT_MAX_FONT.get());
-    }
-
-    static int textMaxFont() {
-        return Math.max(Tuning.TEXT_MIN_FONT.get(), Tuning.TEXT_MAX_FONT.get());
-    }
-
-    static int clampFontSize(int size) {
-        return Math.max(textMinFont(), Math.min(textMaxFont(), size));
     }
 
     // ---- Map switching ----
@@ -1468,38 +1358,10 @@ public class DungeonMasterMapToolApplication extends Application {
 
     // ---- Light context menu ----
 
-    boolean contains(DmProject.ImageLayer layer, double x, double y) {
-        return x >= layer.getX() && x <= layer.getX() + layer.getWidth()
-                && y >= layer.getY() && y <= layer.getY() + layer.getHeight();
-    }
-
-    double pointToSegmentDistance(double px, double py, double x1, double y1, double x2, double y2) {
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-        if (dx == 0 && dy == 0) {
-            return distance(px, py, x1, y1);
-        }
-        double t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
-        t = clamp(t, 0, 1);
-        double sx = x1 + t * dx;
-        double sy = y1 + t * dy;
-        return distance(px, py, sx, sy);
-    }
-
-    double distance(double x1, double y1, double x2, double y2) {
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-        return Math.sqrt(dx * dx + dy * dy);
-    }
-
     /** Map library folder: setting library.folder, default 'dmmap-projects' beside the audio library. */
     private Path resolveProjectsRoot() {
         return AppSettings.resolveConfiguredFolder(AppSettings.resolveFile(), Tuning.LIBRARY_FOLDER.get(),
                 "dmmap-projects");
-    }
-
-    double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
     }
 
     void status(String text) {
@@ -1579,43 +1441,6 @@ public class DungeonMasterMapToolApplication extends Application {
         textEditing.commitTextEdit();
     }
 
-    DmProject.ImageLayer findLayerById(String id) {
-        if (id == null) {
-            return null;
-        }
-        return state.getProject().getImageLayers().stream().filter(l -> id.equals(l.getId())).findFirst().orElse(null);
-    }
-
-    void applyLayerBounds(String layerId, double x, double y, double width, double height) {
-        DmProject.ImageLayer layer = findLayerById(layerId);
-        if (layer == null) {
-            return;
-        }
-        layer.setX(x);
-        layer.setY(y);
-        layer.setWidth(width);
-        layer.setHeight(height);
-        state.setSelectedLayer(layer);
-    }
-
-    DmProject.ImageLayer cloneLayer(DmProject.ImageLayer source) {
-        return DmProject.ImageLayer.builder()
-                .id(source.getId())
-                .path(source.getPath())
-                .x(source.getX())
-                .y(source.getY())
-                .width(source.getWidth())
-                .height(source.getHeight())
-                .rotationDeg(source.getRotationDeg())
-                .zIndex(source.getZIndex())
-                .visible(source.isVisible())
-                .build();
-    }
-
-    boolean same(double a, double b) {
-        return Math.abs(a - b) < 0.00001;
-    }
-
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final PlayerWindowController playerWindow = new PlayerWindowController(this);
@@ -1638,4 +1463,5 @@ public class DungeonMasterMapToolApplication extends Application {
     final AtmosphereControls atmosphere = new AtmosphereControls(this);
     final ControlsPanel controls = new ControlsPanel(this);
     final LibraryActions library = new LibraryActions(this);
+    final ImageLayerEditing imageLayers = new ImageLayerEditing(this);
 }

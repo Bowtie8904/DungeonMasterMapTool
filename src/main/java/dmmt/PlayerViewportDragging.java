@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
@@ -50,9 +51,9 @@ final class PlayerViewportDragging {
         double top = 0;
         if (app.dmControls != null && app.dmControls.isVisible()) {
             var bounds = app.dmCanvas.sceneToLocal(app.dmControls.localToScene(app.dmControls.getBoundsInLocal()));
-            right = app.clamp(bounds.getMinX(), 0, right);
+            right = EditorMath.clamp(bounds.getMinX(), 0, right);
         }
-        for (Node overlay : new Node[]{app.canvas.toolChip, app.imageUnlockBanner, app.onlinePausedBanner,
+        for (Node overlay : new Node[]{app.canvas.toolChip, app.imageLayers.imageUnlockBanner, app.onlinePausedBanner,
                 app.multiLevel.levelSwitcher}) {
             if (overlay != null && overlay.isVisible()) {
                 var bounds = app.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
@@ -61,7 +62,7 @@ final class PlayerViewportDragging {
                 }
             }
         }
-        top = app.clamp(top, 0, app.dmCanvas.getHeight());
+        top = EditorMath.clamp(top, 0, app.dmCanvas.getHeight());
         return new Rectangle2D(0, top, right, app.dmCanvas.getHeight() - top);
     }
 
@@ -131,7 +132,7 @@ final class PlayerViewportDragging {
         }
         draggingPlayerViewport = false;
         var playerCamera = app.state.getProject().getViews().getPlayerCamera();
-        if (!app.same(startPlayerCameraX, playerCamera.getX()) || !app.same(startPlayerCameraY, playerCamera.getY())) {
+        if (!EditorMath.same(startPlayerCameraX, playerCamera.getX()) || !EditorMath.same(startPlayerCameraY, playerCamera.getY())) {
             double beforeX = startPlayerCameraX;
             double beforeY = startPlayerCameraY;
             double afterX = playerCamera.getX();

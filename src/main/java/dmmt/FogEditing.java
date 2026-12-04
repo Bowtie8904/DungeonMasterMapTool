@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -42,7 +43,7 @@ final class FogEditing {
 
     void paintBrushSegment(FogMask mask, double fromX, double fromY, double toX, double toY) {
         double radius = brushRadiusWorld();
-        double length = app.distance(fromX, fromY, toX, toY);
+        double length = EditorMath.distance(fromX, fromY, toX, toY);
         double step = Math.max(mask.getCellSize(), radius / 2.0);
         int steps = Math.max(1, (int) Math.ceil(length / step));
         for (int i = 1; i <= steps; i++) {

@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -57,8 +58,6 @@ import javafx.scene.text.TextAlignment;
 final class DmCanvasController {
     private final DungeonMasterMapToolApplication app;
     boolean canvasMouseDown;
-    boolean draggingLayer;
-    boolean resizingLayer;
     boolean draggingLight;
     boolean panningDmCamera;
     boolean pingArmed;
@@ -71,10 +70,6 @@ final class DmCanvasController {
     double startCameraY;
     double startLightX;
     double startLightY;
-    double startLayerX;
-    double startLayerY;
-    double startLayerWidth;
-    double startLayerHeight;
     boolean rightClickCancelCandidate;
     double rightPressScreenX;
     double rightPressScreenY;
@@ -393,7 +388,7 @@ final class DmCanvasController {
                     double radius = Math.max(cell, light.getRange() + Math.copySign(cell, event.getDeltaY()));
                     minRadius = Math.min(minRadius, radius);
                     maxRadius = Math.max(maxRadius, radius);
-                    if (!app.same(radius, light.getRange())) {
+                    if (!EditorMath.same(radius, light.getRange())) {
                         before.add(LightEditing.cloneLight(light));
                         DmProject.LightSource changed = LightEditing.cloneLight(light);
                         changed.setRange(radius);
@@ -419,7 +414,7 @@ final class DmCanvasController {
                 return;
             }
             double size = Math.round((app.brushSize.get() + Math.copySign(0.1, event.getDeltaY())) * 1e10) / 1e10;
-            app.brushSize.set(app.clamp(size, Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
+            app.brushSize.set(EditorMath.clamp(size, Math.min(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get()),
                     Math.max(Tuning.BRUSH_MIN.get(), Tuning.BRUSH_MAX.get())));
             updateHover(event.getX(), event.getY());
             showSizeLabel(String.format(Locale.ROOT, "Brush: %.1f tiles", app.brushSize.get()),
@@ -445,7 +440,7 @@ final class DmCanvasController {
         }
         double wheel = Tuning.DM_ZOOM_WHEEL_FACTOR.get();
         double factor = event.getDeltaY() > 0 ? wheel : 1 / wheel;
-        double newZoom = app.clamp(camera.getZoom() * factor, Math.min(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()),
+        double newZoom = EditorMath.clamp(camera.getZoom() * factor, Math.min(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()),
                 Math.max(Tuning.DM_ZOOM_MIN.get(), Tuning.DM_ZOOM_MAX.get()));
         CanvasMapRenderer.WorldPoint before = app.renderer.screenToWorld(
                 event.getX(), event.getY(), app.dmCanvas.getWidth(), app.dmCanvas.getHeight(), camera);
@@ -734,26 +729,7 @@ final class DmCanvasController {
         }
         app.state.setSelectedOverlayId(null);
 
-        app.state.setSelectedLayer(app.isImageLayerLocked() ? null : pickTopmostLayer(world.x(), world.y()));
-        if (app.state.getSelectedLayer() == null) {
-            return;
-        }
-        app.state.setSelectedLight(null);
-        startLayerX = app.state.getSelectedLayer().getX();
-        startLayerY = app.state.getSelectedLayer().getY();
-        startLayerWidth = app.state.getSelectedLayer().getWidth();
-        startLayerHeight = app.state.getSelectedLayer().getHeight();
-
-        double handleX = app.state.getSelectedLayer().getX() + app.state.getSelectedLayer().getWidth();
-        double handleY = app.state.getSelectedLayer().getY() + app.state.getSelectedLayer().getHeight();
-        double handleDistance = app.distance(world.x(), world.y(), handleX, handleY);
-        if (handleDistance < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, camera.getZoom())) {
-            resizingLayer = true;
-        } else {
-            draggingLayer = true;
-            dragOffsetX = world.x() - app.state.getSelectedLayer().getX();
-            dragOffsetY = world.y() - app.state.getSelectedLayer().getY();
-        }
+        app.imageLayers.pressLayer(world.x(), world.y(), camera.getZoom());
     }
 
     /** Continues the gesture started by {@link #onMousePressed}. */
@@ -828,7 +804,7 @@ final class DmCanvasController {
                 } else if (app.tokenEditing.rotatingToken) {
                     double angle = Math.atan2(world.y() - moving.getY(), world.x() - moving.getX());
                     double start = Math.atan2(app.tokenEditing.tokenPressY - moving.getY(), app.tokenEditing.tokenPressX - moving.getX());
-                    if (app.distance(world.x(), world.y(), moving.getX(), moving.getY()) > 0.001) {
+                    if (EditorMath.distance(world.x(), world.y(), moving.getX(), moving.getY()) > 0.001) {
                         moving.setRotationDeg(TokenGeometry.normalizeDegrees(
                                 app.tokenEditing.tokenDragBefore.getRotationDeg() + Math.toDegrees(angle - start)));
                     }
@@ -876,7 +852,7 @@ final class DmCanvasController {
         if (app.textEditing.draggingText) {
             DmProject.TextBox moving = app.textEditing.findTextBox(app.state.getSelectedTextId());
             if (moving != null) {
-                if (!app.same(world.x(), app.textEditing.textLastX) || !app.same(world.y(), app.textEditing.textLastY)) {
+                if (!EditorMath.same(world.x(), app.textEditing.textLastX) || !EditorMath.same(world.y(), app.textEditing.textLastY)) {
                     moving.setRoomLabelAnchored(false);
                 }
                 moving.setX(moving.getX() + world.x() - app.textEditing.textLastX);
@@ -919,16 +895,7 @@ final class DmCanvasController {
             return;
         }
 
-        if (app.state.getSelectedLayer() == null) {
-            return;
-        }
-        if (draggingLayer) {
-            app.state.getSelectedLayer().setX(app.snapLayer(world.x() - dragOffsetX));
-            app.state.getSelectedLayer().setY(app.snapLayer(world.y() - dragOffsetY));
-        } else if (resizingLayer) {
-            app.state.getSelectedLayer().setWidth(Math.max(16, app.snapLayer(world.x()) - app.state.getSelectedLayer().getX()));
-            app.state.getSelectedLayer().setHeight(Math.max(16, app.snapLayer(world.y()) - app.state.getSelectedLayer().getY()));
-        }
+        app.imageLayers.dragLayer(world.x(), world.y());
     }
 
     /** Finishes the gesture started by {@link #onMousePressed} and records it in the editor history. */
@@ -967,7 +934,7 @@ final class DmCanvasController {
 
         if (panningDmCamera) {
             DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-            if (!app.same(startCameraX, camera.getX()) || !app.same(startCameraY, camera.getY())) {
+            if (!EditorMath.same(startCameraX, camera.getX()) || !EditorMath.same(startCameraY, camera.getY())) {
                 double beforeX = startCameraX;
                 double beforeY = startCameraY;
                 double afterX = camera.getX();
@@ -1043,7 +1010,7 @@ final class DmCanvasController {
         if (app.overlayEditing.draggingOverlay) {
             DmProject.OverlayShape moved = app.overlayEditing.findOverlay(app.state.getSelectedOverlayId());
             if (moved != null && app.overlayEditing.overlayDragBefore != null
-                    && (!app.same(moved.getX(), app.overlayEditing.overlayDragBefore.getX()) || !app.same(moved.getY(), app.overlayEditing.overlayDragBefore.getY())
+                    && (!EditorMath.same(moved.getX(), app.overlayEditing.overlayDragBefore.getX()) || !EditorMath.same(moved.getY(), app.overlayEditing.overlayDragBefore.getY())
                     || !moved.getPoints().equals(app.overlayEditing.overlayDragBefore.getPoints()))) {
                 app.overlayEditing.recordOverlayChange("Move effect", moved.getId(), app.overlayEditing.overlayDragBefore, app.overlayEditing.cloneOverlay(moved));
             }
@@ -1063,7 +1030,7 @@ final class DmCanvasController {
         }
 
         if (draggingLight && app.state.getSelectedLight() != null) {
-            if (!app.same(startLightX, app.state.getSelectedLight().getX()) || !app.same(startLightY, app.state.getSelectedLight().getY())) {
+            if (!EditorMath.same(startLightX, app.state.getSelectedLight().getX()) || !EditorMath.same(startLightY, app.state.getSelectedLight().getY())) {
                 String lightId = app.state.getSelectedLight().getId();
                 double beforeX = startLightX;
                 double beforeY = startLightY;
@@ -1091,30 +1058,10 @@ final class DmCanvasController {
             lightDragFogBefore = null;
         }
 
-        if (app.state.getSelectedLayer() != null && (draggingLayer || resizingLayer)) {
-            if (!app.same(startLayerX, app.state.getSelectedLayer().getX())
-                    || !app.same(startLayerY, app.state.getSelectedLayer().getY())
-                    || !app.same(startLayerWidth, app.state.getSelectedLayer().getWidth())
-                    || !app.same(startLayerHeight, app.state.getSelectedLayer().getHeight())) {
-                String layerId = app.state.getSelectedLayer().getId();
-                double beforeX = startLayerX;
-                double beforeY = startLayerY;
-                double beforeW = startLayerWidth;
-                double beforeH = startLayerHeight;
-                double afterX = app.state.getSelectedLayer().getX();
-                double afterY = app.state.getSelectedLayer().getY();
-                double afterW = app.state.getSelectedLayer().getWidth();
-                double afterH = app.state.getSelectedLayer().getHeight();
-                app.editorHistory.execute(
-                        "Edit image layer",
-                        () -> app.applyLayerBounds(layerId, afterX, afterY, afterW, afterH),
-                        () -> app.applyLayerBounds(layerId, beforeX, beforeY, beforeW, beforeH)
-                );
-            }
-        }
+        app.imageLayers.recordLayerDrag();
 
-        draggingLayer = false;
-        resizingLayer = false;
+        app.imageLayers.draggingLayer = false;
+        app.imageLayers.resizingLayer = false;
         draggingLight = false;
         panningDmCamera = false;
         app.playerViewport.draggingPlayerViewport = false;
@@ -1274,14 +1221,14 @@ final class DmCanvasController {
             return;
         }
         Cursor cursor;
-        if (panningDmCamera || draggingLight || draggingLayer || app.overlayEditing.draggingOverlay || app.textEditing.draggingText || app.tokenEditing.draggingToken || app.playerViewport.draggingPlayerViewport
+        if (panningDmCamera || draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.textEditing.draggingText || app.tokenEditing.draggingToken || app.playerViewport.draggingPlayerViewport
                 || app.groupSelection.draggingGroup) {
             cursor = Cursor.CLOSED_HAND;
         } else if (app.tokenEditing.rotatingToken) {
             cursor = Cursor.CLOSED_HAND;
         } else if (app.textEditing.resizingTextHandle >= 0) {
             cursor = app.textEditing.textResizeCursor(app.textEditing.resizingTextHandle);
-        } else if (resizingLayer || app.overlayEditing.resizingOverlay || app.tokenEditing.resizingToken) {
+        } else if (app.imageLayers.resizingLayer || app.overlayEditing.resizingOverlay || app.tokenEditing.resizingToken) {
             cursor = Cursor.SE_RESIZE;
         } else if (pingArmed || laserToolActive || measureMode != null || app.state.getActiveTool() != EditorTool.SELECT) {
             cursor = toolCursor();
@@ -1329,9 +1276,9 @@ final class DmCanvasController {
         if (app.overlayEditing.pickOverlay(worldX, worldY, zoom) != null) {
             return Cursor.OPEN_HAND;
         }
-        DmProject.ImageLayer layer = app.isImageLayerLocked() ? null : pickTopmostLayer(worldX, worldY);
+        DmProject.ImageLayer layer = app.imageLayers.isImageLayerLocked() ? null : app.imageLayers.pickTopmostLayer(worldX, worldY);
         if (layer != null
-                && app.distance(worldX, worldY, layer.getX() + layer.getWidth(), layer.getY() + layer.getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / zoom) {
+                && EditorMath.distance(worldX, worldY, layer.getX() + layer.getWidth(), layer.getY() + layer.getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / zoom) {
             return Cursor.SE_RESIZE;
         }
         return layer != null ? Cursor.OPEN_HAND : Cursor.DEFAULT;
@@ -1381,8 +1328,8 @@ final class DmCanvasController {
         double width = Math.min(brushSizeLabel.prefWidth(-1), app.dmCanvas.getWidth());
         double height = Math.min(brushSizeLabel.prefHeight(width), app.dmCanvas.getHeight());
         brushSizeLabel.resize(width, height);
-        brushSizeLabel.relocate(app.clamp(brushLabelCursorX + 16, 0, app.dmCanvas.getWidth() - width),
-                app.clamp(brushLabelCursorY + 20, 0, app.dmCanvas.getHeight() - height));
+        brushSizeLabel.relocate(EditorMath.clamp(brushLabelCursorX + 16, 0, app.dmCanvas.getWidth() - width),
+                EditorMath.clamp(brushLabelCursorY + 20, 0, app.dmCanvas.getHeight() - height));
     }
 
     void drawSizeLabel(GraphicsContext gc, String text, double cx, double cy) {
@@ -1596,18 +1543,11 @@ final class DmCanvasController {
     }
 
     boolean interactionInProgress() {
-        return app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken || draggingLayer || resizingLayer || draggingLight || app.fogEditing.fogDragging || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay
+        return app.tokenEditing.draggingToken || app.tokenEditing.resizingToken || app.tokenEditing.rotatingToken || app.imageLayers.draggingLayer || app.imageLayers.resizingLayer || draggingLight || app.fogEditing.fogDragging || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay
                 || app.textEditing.draggingText || app.textEditing.resizingTextHandle >= 0 || app.textEditing.draftText != null
                 || app.playerViewport.draggingPlayerViewport || panningDmCamera
                 || (app.wallEditing.draftWall != null && (app.state.getActiveTool() != EditorTool.WALL_DRAW || canvasMouseDown))
                 || app.overlayEditing.draftOverlay != null;
-    }
-
-    DmProject.ImageLayer pickTopmostLayer(double worldX, double worldY) {
-        return app.state.getProject().getImageLayers().stream()
-                .filter(layer -> app.contains(layer, worldX, worldY))
-                .max(Comparator.comparingInt(DmProject.ImageLayer::getZIndex))
-                .orElse(null);
     }
 
     void mapHoverChanged(String previousPortal) {
