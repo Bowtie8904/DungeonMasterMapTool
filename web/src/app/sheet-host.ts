@@ -1,10 +1,12 @@
 import { damageTaken, getDeathOptions, takeDeathMove } from '../api';
+import { sharedText } from '../daggerheart/text-catalog';
 import { cardPreferences } from '../daggerheart/card-preferences';
 import { needsInventoryRarityCatalogs, refreshInventoryRarities } from '../daggerheart/compendium';
 import type { CharacterSheet } from '../daggerheart/data';
 import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
 import { v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
-import { SheetBus, type RollUpdate, type SheetViewOptions } from '../daggerheart/view';
+import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
+import type { SheetViewOptions } from '../daggerheart/sheet/options';
 import { SheetWindow } from '../daggerheart/window';
 import { iconButton } from '../icons';
 import type { Actor, RollMessage } from '../protocol';
@@ -62,7 +64,7 @@ export class SheetHost {
 
   openSheet(a: Actor): void {
     this.ensureSheet(a).then(() => this.windows.get(a.id)!.setOpen(true))
-      .catch((e: Error) => this.app.toast(`Cannot load the character sheet: ${e.message}`));
+      .catch((e: Error) => this.app.toast(sharedText('sheet.error.load', { problem: e.message })));
   }
 
   toggleQuickAccess(): void {
@@ -70,7 +72,7 @@ export class SheetHost {
     if (!actor) return;
     for (const [id, win] of this.windows) if (id !== actor.id) win.closeQuickAccess();
     this.ensureSheet(actor).then(() => this.windows.get(actor.id)?.toggleQuickAccess(this.quickAccessButton))
-      .catch((e: Error) => this.app.toast(`Cannot load the character sheet: ${e.message}`));
+      .catch((e: Error) => this.app.toast(sharedText('sheet.error.load', { problem: e.message })));
   }
 
   /** Points the rail's Quick Access star at the active actor and closes the trays of the others. */
@@ -106,7 +108,7 @@ export class SheetHost {
     if (!this.handles.size) return;
     void refreshInventoryRarities().finally(() => {
       for (const handle of this.handles.values()) handle.bus.notify(false);
-    }).catch((error: Error) => this.app.toast(`Could not refresh inventory rarity: ${error.message}`));
+    }).catch((error: Error) => this.app.toast(sharedText('sheet.error.rarity', { problem: error.message })));
   }
 
   ensureInventoryRarities(character: CharacterSheet): void {
@@ -166,7 +168,7 @@ export class SheetHost {
         return result.warning;
       },
       onHelpAlly: async (targetActorId, helpAlly) => {
-        if (!app.conn.isOpen) throw new Error('Not connected. The ally was not helped.');
+        if (!app.conn.isOpen) throw new Error(sharedText('sheet.notConnected.helpAlly'));
         await changed.flush();
         await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'help', targetActorId, helpAlly });
       },
@@ -188,11 +190,11 @@ export class SheetHost {
       },
       onDeathOptions: async () => {
         await changed.flush();
-        if (!app.conn.isOpen) throw new Error('Not connected. Cannot load death-move options.');
+        if (!app.conn.isOpen) throw new Error(sharedText('sheet.notConnected.deathOptions'));
         return getDeathOptions(a.id);
       },
       onDeathMove: async (move, extras) => {
-        if (!app.conn.isOpen) throw new Error('Not connected. The death move was not made.');
+        if (!app.conn.isOpen) throw new Error(sharedText('sheet.notConnected.deathMove'));
         await changed.flush();
         await takeDeathMove(a.id, move, extras);
       },
@@ -200,7 +202,7 @@ export class SheetHost {
       onShare: (entry, quantity) => { void app.shareEntry(a.id, entry, quantity).catch((e: Error) => app.toast(e.message)); },
       onPrepareShare: () => changed.flush(),
       onLog: (text, rollSource, restDice, incomingDamage) => {
-        const send = () => { if (!app.conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId: a.id, whisper: false })) app.toast('Not connected. The report was not posted.'); };
+        const send = () => { if (!app.conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId: a.id, whisper: false })) app.toast(sharedText('sheet.notConnected.report')); };
         if (restDice) { changed(); void changed.flush().then(send).catch((e: Error) => app.toast(e.message)); }
         else send();
       },
@@ -214,7 +216,7 @@ export class SheetHost {
           })();
         }
         const sent = app.conn.send({ type: 'roll', ...r });
-        if (!sent) app.toast('Not connected. Your roll was not sent.');
+        if (!sent) app.toast(sharedText('sheet.notConnected.roll'));
         return sent;
       },
     };

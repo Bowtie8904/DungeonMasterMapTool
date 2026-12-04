@@ -141,7 +141,7 @@ describe('death-move dialogs', () => {
     expect(take).not.toHaveBeenCalled();
     const old = root();
     openDeathDialog(old, c, take, undefined, 'egg');
-    expect((old as unknown as Element).text).toContain('does not support expanded');
+    expect((old as unknown as Element).text).toContain('only the basic death moves are available');
   });
 
   it('bounds recovery by budget and nonpermanent marks and sends critical amounts', async () => {

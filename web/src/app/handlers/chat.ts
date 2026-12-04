@@ -1,5 +1,5 @@
 import type { LogEntry } from '../../chat';
-import type { RollUpdate } from '../../daggerheart/view';
+import type { RollUpdate } from '../../daggerheart/sheet/sheet-bus';
 import type { RollMessage } from '../../protocol';
 import type { Store } from '../../store';
 import type { MessageHandlerGroup } from '../message-router';
