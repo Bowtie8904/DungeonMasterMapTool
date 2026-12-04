@@ -638,12 +638,12 @@ final class DmCanvasController {
     }
 
     void addPing(double worldX, double worldY) {
-        if (app.remoteWorkspace.remoteWorkspaceReplica != null && (app.remotePlayerLink == null || !app.remotePlayerLink.ping(
+        if (app.remoteWorkspace.remoteWorkspaceReplica != null && (app.replicaLinks.player == null || !app.replicaLinks.player.ping(
                 app.remoteWorkspace.remoteDisplayedContext, worldX, worldY, Tuning.PING_DURATION_MS.get()))) {
             app.status("The player ping was not sent; wait for the host connection.");
             return;
         }
-        if (app.remotePlayerHost != null && app.remoteWorkspace.remoteWorkspaceHost.ready()) {
+        if (app.remotePlayerHost != null && app.remoteHosting.remoteWorkspaceHost.ready()) {
             app.remotePlayerHost.ping(new RemotePlayerSession.Point(worldX, worldY), Tuning.PING_DURATION_MS.get());
         }
         if (app.state.getProject().getActivePings().size() >= 256) app.state.getProject().getActivePings().removeFirst();

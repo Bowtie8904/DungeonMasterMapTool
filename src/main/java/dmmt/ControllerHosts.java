@@ -64,7 +64,7 @@ final class ControllerHosts {
         return new PlayerWindowController.Host() {
             @Override
             public RemotePlayerLink remotePlayerLink() {
-                return app.remotePlayerLink;
+                return app.replicaLinks.player;
             }
 
             @Override
@@ -84,7 +84,7 @@ final class ControllerHosts {
 
             @Override
             public boolean remoteHandouts() {
-                return app.remoteHandoutLink != null;
+                return app.replicaLinks.handouts != null;
             }
 
             @Override
@@ -216,7 +216,7 @@ final class ControllerHosts {
 
             @Override
             public boolean editsSettled() {
-                return app.remoteWorkspace.remoteEditsReady() && !app.remoteWorkspace.remoteWorkspaceGestureInProgress()
+                return app.remoteWorkspace.remoteEditsReady() && !app.remoteGuard.gestureInProgress()
                         && app.remoteWorkspace.remoteEditLabel == null;
             }
 

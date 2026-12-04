@@ -51,7 +51,7 @@ final class LocalApiHosting {
      * previous one running.
      */
     void applySettings() {
-        if (app.remoteWorkspace.retainedLocalWorkspace != null || !Tuning.API_ENABLED.get()) {
+        if (app.remoteWorkspace.localWorkspaceRetained() || !Tuning.API_ENABLED.get()) {
             if (server != null) {
                 LocalApiServer previous = server;
                 server = null;

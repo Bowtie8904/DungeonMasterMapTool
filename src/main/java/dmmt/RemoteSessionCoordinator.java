@@ -48,7 +48,7 @@ final class RemoteSessionCoordinator {
 
     CompletableFuture<RemoteHostingController.Details> startRemoteHosting(
             RemoteHostingController.Configuration configuration) {
-        if (app.stopping || app.remoteWorkspace.retainedLocalWorkspace != null
+        if (app.stopping || app.remoteWorkspace.localWorkspaceRetained()
                 || remoteConnectionController != null && remoteConnectionController.active()) {
             throw new IllegalStateException("Return to the standalone workspace before hosting.");
         }
@@ -58,9 +58,9 @@ final class RemoteSessionCoordinator {
                 @Override
                 public RemoteWorkspaceEndpoint open(RemoteAssetStore store, Path cache,
                                                                 Executor worker) {
-                    return app.remoteWorkspace.beginRemoteWorkspace(store, cache, worker);
+                    return app.remoteHosting.beginRemoteWorkspace(store, cache, worker);
                 }
-                @Override public void close() { app.remoteWorkspace.endRemoteWorkspace(); }
+                @Override public void close() { app.remoteHosting.endRemoteWorkspace(); }
             }, Platform::runLater, remoteSessionWorker());
         }
         LOG.info("Remote host: starting hosting session");
@@ -74,7 +74,7 @@ final class RemoteSessionCoordinator {
         remoteSessionStorage = configuration.storage();
         LOG.info("Remote connect requested as '{}' ({})", configuration.clientName(),
                 pairingCode == null ? "control request" : "pairing code");
-        if (app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null || app.remoteWorkspace.remoteWorkspaceHost != null
+        if (app.stopping || app.remoteWorkspace.remoteWorkspaceReplica != null || app.remoteHosting.remoteWorkspaceHost != null
                 || remoteHostingController != null && remoteHostingController.active()
                 || remoteConnectionController != null && remoteConnectionController.active()
                 || app.state.isIoBusy() || app.imageImport.imageAddTask != null || !app.imageImport.pendingImageAdds.isEmpty()) {
@@ -83,15 +83,15 @@ final class RemoteSessionCoordinator {
         app.groupSelection.finishNudge();
         app.playerViewport.finishPlayerViewportDrag();
         app.textEditing.commitTextEdit();
-        if (app.remoteWorkspace.remoteWorkspaceGestureInProgress()) {
+        if (app.remoteGuard.gestureInProgress()) {
             throw new IllegalStateException("Finish the local gesture before connecting.");
         }
         Runnable connect = () -> {
-            if (app.stopping || app.remoteWorkspace.retainedLocalWorkspace != null || app.remoteWorkspace.remoteWorkspaceHost != null
+            if (app.stopping || app.remoteWorkspace.localWorkspaceRetained() || app.remoteHosting.remoteWorkspaceHost != null
                     || remoteHostingController != null && remoteHostingController.active()
                     || remoteConnectionController != null && remoteConnectionController.active()
                     || app.state.isIoBusy() || app.imageImport.imageAddTask != null || !app.imageImport.pendingImageAdds.isEmpty()
-                    || app.remoteWorkspace.remoteWorkspaceGestureInProgress()) {
+                    || app.remoteGuard.gestureInProgress()) {
                 app.status("The local workspace is busy or its session role changed; remote connection was not started.");
                 return;
             }
@@ -180,7 +180,7 @@ final class RemoteSessionCoordinator {
     }
 
     void remoteSessionLifecycleBoundary() {
-        if (app.remoteWorkspace.remoteWorkspaceHost != null && app.preferences.consumeAppliedChange()) app.remoteWorkspace.refreshRemoteSettings();
+        if (app.remoteHosting.remoteWorkspaceHost != null && app.preferences.consumeAppliedChange()) app.refreshRemoteSettings();
         if (app.remoteHandoutHost != null && app.handoutWindow != null && app.handoutWindow.isShowing()) app.handoutWindow.refreshRecents();
         if (remoteConnectionController != null && remoteConnectionController.active()) {
             remoteConnectionController.tick();
@@ -206,7 +206,7 @@ final class RemoteSessionCoordinator {
     }
 
     boolean remoteSessionActive() {
-        return app.remoteWorkspace.remoteWorkspaceReplica != null || app.remoteWorkspace.remoteWorkspaceHost != null
+        return app.remoteWorkspace.remoteWorkspaceReplica != null || app.remoteHosting.remoteWorkspaceHost != null
                 || remoteHostingController != null && remoteHostingController.active()
                 || remoteConnectionController != null && remoteConnectionController.active();
     }
