@@ -786,4 +786,22 @@ final class GroupSelection {
             }
         });
     }
+
+    /**
+     * Moves the dragged group. With tokens in it, the first token snaps (unless {@code free}) and the rest keep their
+     * offsets; otherwise everything follows the pointer.
+     */
+    void dragGroup(double worldX, double worldY, boolean free) {
+        if (app.state.getGroupKeys().stream().anyMatch(k -> k.startsWith("token:"))) {
+            double[] anchor = groupStartPositions.entrySet().stream()
+                    .filter(entry -> entry.getKey().startsWith("token:")).findFirst().orElseThrow().getValue();
+            double dx = app.tokenEditing.snapToken(anchor[0] + worldX - groupPressX, free) - anchor[0];
+            double dy = app.tokenEditing.snapToken(anchor[1] + worldY - groupPressY, free) - anchor[1];
+            groupStartPositions.forEach((key, position) -> moveGroupItemTo(key, position[0] + dx, position[1] + dy));
+        } else {
+            moveGroupBy(worldX - groupLastX, worldY - groupLastY);
+            groupLastX = worldX;
+            groupLastY = worldY;
+        }
+    }
 }

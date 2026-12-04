@@ -418,7 +418,7 @@ final class RemoteWorkspaceCoordinator {
         app.playerWindow.remoteLaserActive = false;
         app.playerWindow.remoteLaserTrail.clear();
         app.tokenEditing.draggingToken = app.tokenEditing.resizingToken = app.tokenEditing.rotatingToken = false;
-        app.imageLayers.draggingLayer = app.imageLayers.resizingLayer = app.canvas.draggingLight = false;
+        app.imageLayers.draggingLayer = app.imageLayers.resizingLayer = app.lightEditing.draggingLight = false;
         app.overlayEditing.draggingOverlay = app.overlayEditing.resizingOverlay = app.textEditing.draggingText = false;
         app.groupSelection.draggingGroup = app.playerViewport.draggingPlayerViewport = app.canvas.panningDmCamera = app.fogEditing.fogDragging = false;
         app.canvas.canvasMouseDown = false;
@@ -812,7 +812,7 @@ final class RemoteWorkspaceCoordinator {
         if ((app.imageLayers.draggingLayer || app.imageLayers.resizingLayer) && app.state.getSelectedLayer() != null) {
             targets.add("imageLayers:" + app.state.getSelectedLayer().getId());
         }
-        if (app.canvas.draggingLight && app.state.getSelectedLight() != null) {
+        if (app.lightEditing.draggingLight && app.state.getSelectedLight() != null) {
             targets.add("lights:" + app.state.getSelectedLight().getId());
             targets.add("fog:geometry");
         }

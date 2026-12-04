@@ -203,4 +203,32 @@ final class PlayerViewportDragging {
                 app.renderer.worldToScreenX(worldX, w, dmCamera), app.renderer.worldToScreenY(worldY, h, dmCamera),
                 w, h, dmCamera);
     }
+
+    /** Starts dragging the player viewport by its title bar from the given scene and world position. */
+    void beginViewportDrag(double sceneX, double sceneY, double worldX, double worldY) {
+        CanvasMapRenderer.WorldRect playerRect = getPlayerViewportRect();
+        draggingPlayerViewport = true;
+        viewportDragSceneX = sceneX;
+        viewportDragSceneY = sceneY;
+        viewportScrollNanos = 0;
+        showViewportTitleTooltip(false);
+        viewportDragOffsetX = worldX - playerRect.x();
+        viewportDragOffsetY = worldY - playerRect.y();
+        startPlayerCameraX = app.state.getProject().getViews().getPlayerCamera().getX();
+        startPlayerCameraY = app.state.getProject().getViews().getPlayerCamera().getY();
+    }
+
+    /** Follows the pointer while the viewport is dragged; a drag without the primary button ends it. */
+    void dragViewport(double sceneX, double sceneY, double x, double y, boolean primaryDown) {
+        if (!primaryDown) {
+            finishPlayerViewportDrag();
+            return;
+        }
+        viewportDragSceneX = sceneX;
+        viewportDragSceneY = sceneY;
+        if (playerViewportScrollVelocity().magnitude() == 0) {
+            viewportScrollNanos = 0;
+        }
+        movePlayerViewportToCursor(x, y);
+    }
 }

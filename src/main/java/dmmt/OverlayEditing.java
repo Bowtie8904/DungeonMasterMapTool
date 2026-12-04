@@ -518,4 +518,78 @@ final class OverlayEditing {
         }
         app.canvas.drawSizeLabel(gc, text, cx, cy);
     }
+
+    /**
+     * Select tool press on effects: starts resizing the selected effect at its handle, or selects and starts moving the
+     * effect under the cursor. False when the press hit no effect.
+     */
+    boolean pressOverlayWithSelectTool(double worldX, double worldY, double zoom) {
+        DmProject.OverlayShape handleOverlay = findOverlay(app.state.getSelectedOverlayId());
+        if (isOnOverlayHandle(handleOverlay, worldX, worldY, zoom)) {
+            app.state.setSelectedLayer(null);
+            app.state.setSelectedLight(null);
+            resizingOverlay = true;
+            overlayDragBefore = cloneOverlay(handleOverlay);
+            return true;
+        }
+        DmProject.OverlayShape hitOverlay = pickOverlay(worldX, worldY, zoom);
+        if (hitOverlay == null) {
+            return false;
+        }
+        app.state.setSelectedOverlayId(hitOverlay.getId());
+        app.state.setSelectedLayer(null);
+        app.state.setSelectedLight(null);
+        draggingOverlay = true;
+        overlayDragBefore = cloneOverlay(hitOverlay);
+        overlayLastX = worldX;
+        overlayLastY = worldY;
+        syncOverlayControls(hitOverlay);
+        return true;
+    }
+
+    /** Moves or resizes the selected effect while it is dragged; false when no effect drag runs. */
+    boolean dragOverlay(double worldX, double worldY) {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moving = findOverlay(app.state.getSelectedOverlayId());
+            if (moving != null) {
+                translateOverlay(moving, worldX - overlayLastX, worldY - overlayLastY);
+            }
+            overlayLastX = worldX;
+            overlayLastY = worldY;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resizing = findOverlay(app.state.getSelectedOverlayId());
+            if (resizing != null && overlayDragBefore != null) {
+                resizeOverlay(resizing, overlayDragBefore, worldX, worldY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Records a finished move or resize of the selected effect; false when no effect drag ran. */
+    boolean finishOverlayDrag() {
+        if (draggingOverlay) {
+            DmProject.OverlayShape moved = findOverlay(app.state.getSelectedOverlayId());
+            if (moved != null && overlayDragBefore != null
+                    && (!EditorMath.same(moved.getX(), overlayDragBefore.getX()) || !EditorMath.same(moved.getY(), overlayDragBefore.getY())
+                    || !moved.getPoints().equals(overlayDragBefore.getPoints()))) {
+                recordOverlayChange("Move effect", moved.getId(), overlayDragBefore, cloneOverlay(moved));
+            }
+            draggingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        if (resizingOverlay) {
+            DmProject.OverlayShape resized = findOverlay(app.state.getSelectedOverlayId());
+            if (resized != null && overlayDragBefore != null && !overlayDragBefore.equals(resized)) {
+                recordOverlayChange("Resize effect", resized.getId(), overlayDragBefore, cloneOverlay(resized));
+            }
+            resizingOverlay = false;
+            overlayDragBefore = null;
+            return true;
+        }
+        return false;
+    }
 }

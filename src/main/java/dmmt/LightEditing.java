@@ -37,6 +37,13 @@ import javafx.scene.shape.Rectangle;
 final class LightEditing {
     private final DungeonMasterMapToolApplication app;
     ContextMenu activeLightMenu;
+    boolean draggingLight;
+    private double dragOffsetX;
+    private double dragOffsetY;
+    private double startLightX;
+    private double startLightY;
+    /** Fog before a light drag, so undo also restores what the light revealed on its way. */
+    private FogMask.Snapshot lightDragFogBefore;
 
     LightEditing(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -520,5 +527,60 @@ final class LightEditing {
                         .speed(source.getFlicker() != null ? source.getFlicker().getSpeed() : Tuning.LIGHT_DEFAULT_FLICKER_SPEED.get())
                         .build())
                 .build();
+    }
+
+    /** Select tool press: selects the light under the cursor and starts dragging it; false when there is none. */
+    boolean pressLight(double worldX, double worldY, double zoom) {
+        app.state.setSelectedLight(pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom)));
+        DmProject.LightSource light = app.state.getSelectedLight();
+        if (light == null) {
+            return false;
+        }
+        draggingLight = true;
+        dragOffsetX = worldX - light.getX();
+        dragOffsetY = worldY - light.getY();
+        startLightX = light.getX();
+        startLightY = light.getY();
+        lightDragFogBefore = app.editorHistory.snapshotFog();
+        app.state.setSelectedLayer(null);
+        app.state.setSelectedOverlayId(null);
+        app.state.setSelectedTextId(null);
+        return true;
+    }
+
+    /** Moves the selected light while it is dragged; false when no light drag runs. */
+    boolean dragLight(double worldX, double worldY) {
+        if (app.state.getSelectedLight() == null || !draggingLight) {
+            return false;
+        }
+        app.state.getSelectedLight().setX(worldX - dragOffsetX);
+        app.state.getSelectedLight().setY(worldY - dragOffsetY);
+        return true;
+    }
+
+    /** Records a finished light drag, with the fog it revealed, as one history step. */
+    void recordLightDrag() {
+        DmProject.LightSource selected = app.state.getSelectedLight();
+        if (!draggingLight || selected == null) {
+            return;
+        }
+        if (!EditorMath.same(startLightX, selected.getX()) || !EditorMath.same(startLightY, selected.getY())) {
+            String lightId = selected.getId();
+            double beforeX = startLightX;
+            double beforeY = startLightY;
+            double afterX = selected.getX();
+            double afterY = selected.getY();
+            app.editorHistory.recordWithFog("Move light", lightDragFogBefore,
+                    () -> moveLight(lightId, afterX, afterY), () -> moveLight(lightId, beforeX, beforeY));
+        }
+        lightDragFogBefore = null;
+    }
+
+    private void moveLight(String lightId, double x, double y) {
+        DmProject.LightSource light = findLightById(lightId);
+        if (light != null) {
+            light.setX(x);
+            light.setY(y);
+        }
     }
 }

@@ -953,7 +953,7 @@ class RemoteEditorIntegrationTest {
                 var host = f.app.remoteWorkspace.beginRemoteWorkspace(f.store, directory.resolve("cache"), Runnable::run);
                 var before = f.project.getFog().getMask().copyBits();
                 f.app.state.setSelectedLight(light);
-                f.app.canvas.draggingLight = true;
+                f.app.lightEditing.draggingLight = true;
                 light.setX(700);
                 var baseline = host.state();
                 var client = baseline.document().materialize(new DmProject.CameraState());
@@ -964,7 +964,7 @@ class RemoteEditorIntegrationTest {
                 assertNotEquals(before, f.project.getFog().getMask().copyBits());
                 assertEquals(before, host.state().document().materialize(
                         new DmProject.CameraState()).getFog().getMask().copyBits());
-                f.app.canvas.draggingLight = false;
+                f.app.lightEditing.draggingLight = false;
             } finally {
                 f.app.remoteWorkspace.endRemoteWorkspace();
             }

@@ -481,7 +481,7 @@ final class WallPortalEditing {
 
     String hoveredInteractableId() {
         if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.canvas.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
-                || app.canvas.panningDmCamera || app.canvas.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
+                || app.canvas.panningDmCamera || app.lightEditing.draggingLight || app.imageLayers.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.imageLayers.resizingLayer) {
             return null;
         }
         DmProject.Interactable hovered = pickInteractableForClick(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
@@ -504,5 +504,61 @@ final class WallPortalEditing {
         }
         app.canvas.updateCanvasCursor();
         app.status(visible ? "Wall layer shown (walls, doors and windows)." : "Wall layer hidden — doors and windows can't be clicked until it is shown again.");
+    }
+
+    /**
+     * Select tool click on a door or window: toggles it open or closed; false when there is none. Repeats within the
+     * debounce time are mouse switch chatter and ignored; real double clicks toggle twice.
+     */
+    boolean toggleInteractableAt(double worldX, double worldY) {
+        DmProject.Interactable door = pickInteractableForClick(worldX, worldY);
+        if (door == null) {
+            return false;
+        }
+        long nowNanos = System.nanoTime();
+        boolean chatter = door.getId() != null && door.getId().equals(lastDoorToggleId)
+                && nowNanos - lastDoorToggleNanos < (Tuning.DOOR_DEBOUNCE_MS.get() * 1_000_000L);
+        if (!chatter) {
+            toggleInteractable(door);
+            lastDoorToggleId = door.getId();
+            lastDoorToggleNanos = nowNanos;
+        }
+        return true;
+    }
+
+    /**
+     * Preview of the wall tools: the door or window suggested on the wall under the cursor, or the draft segment. In a
+     * wall chain the draft runs from the last point to the hover point while the pointer is over the map.
+     */
+    void drawDraftPreview(GraphicsContext gc) {
+        PortalSuggestion portalSuggestion = previewPortalSuggestion();
+        DmCanvasController canvas = app.canvas;
+        boolean chain = app.state.getActiveTool() == EditorTool.WALL_DRAW;
+        if (portalSuggestion != null) {
+            drawPortalSuggestion(gc, portalSuggestion);
+            return;
+        }
+        if (draftWall == null || chain && !(canvas.hoverInsideCanvas && canvas.geometryPreviewHover && !canvas.panningDmCamera
+                && !canvas.pingArmed && !canvas.laserToolActive)) {
+            return;
+        }
+        DmProject.CameraState wallCamera = app.state.getProject().getViews().getDmCamera();
+        double ww = app.dmFogCanvas.getWidth();
+        double wh = app.dmFogCanvas.getHeight();
+        double[] endpoint = chain
+                ? snapWallPoint(canvas.hoverWorldX, canvas.hoverWorldY, app.fogEditing.roomHidePreview)
+                : new double[]{draftWall.getX2(), draftWall.getY2()};
+        double x1 = app.renderer.worldToScreenX(draftWall.getX1(), ww, wallCamera);
+        double y1 = app.renderer.worldToScreenY(draftWall.getY1(), wh, wallCamera);
+        double x2 = app.renderer.worldToScreenX(endpoint[0], ww, wallCamera);
+        double y2 = app.renderer.worldToScreenY(endpoint[1], wh, wallCamera);
+        gc.setStroke(Color.web("#FFD24A"));
+        gc.setLineWidth(3);
+        gc.strokeLine(x1, y1, x2, y2);
+        if (chain) {
+            gc.setFill(Color.web("#FFD24A"));
+            gc.fillOval(x1 - 4, y1 - 4, 8, 8);
+            gc.fillOval(x2 - 4, y2 - 4, 8, 8);
+        }
     }
 }

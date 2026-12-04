@@ -694,4 +694,44 @@ final class TextEditing {
                 (int) Math.round(color.getBlue() * 255),
                 (int) Math.round(color.getOpacity() * 255));
     }
+
+    /** Moves or resizes the selected text box while it is dragged; false when no text drag runs. */
+    boolean dragText(double worldX, double worldY) {
+        if (draggingText) {
+            DmProject.TextBox moving = findTextBox(app.state.getSelectedTextId());
+            if (moving != null) {
+                if (!EditorMath.same(worldX, textLastX) || !EditorMath.same(worldY, textLastY)) {
+                    moving.setRoomLabelAnchored(false);
+                }
+                moving.setX(moving.getX() + worldX - textLastX);
+                moving.setY(moving.getY() + worldY - textLastY);
+            }
+            textLastX = worldX;
+            textLastY = worldY;
+            return true;
+        }
+        if (resizingTextHandle >= 0) {
+            DmProject.TextBox resizing = findTextBox(app.state.getSelectedTextId());
+            if (resizing != null && textDragBefore != null) {
+                resizeText(resizing, textDragBefore, resizingTextHandle, worldX, worldY);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Records a finished move or resize of the selected text box; false when no text drag ran. */
+    boolean finishTextDrag() {
+        if (!draggingText && resizingTextHandle < 0) {
+            return false;
+        }
+        DmProject.TextBox changed = findTextBox(app.state.getSelectedTextId());
+        if (changed != null && textDragBefore != null && !textDragBefore.equals(changed)) {
+            recordTextChange(draggingText ? "Move text" : "Resize text", changed.getId(), textDragBefore, cloneText(changed));
+        }
+        draggingText = false;
+        resizingTextHandle = -1;
+        textDragBefore = null;
+        return true;
+    }
 }

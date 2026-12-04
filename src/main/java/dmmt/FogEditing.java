@@ -173,4 +173,97 @@ final class FogEditing {
             }
         });
     }
+
+    /** Starts a reveal or hide stroke at the pressed point; a brush paints its first dab right away. */
+    void beginStroke(double worldX, double worldY) {
+        if (!app.state.getProject().getFog().isEnabled()) {
+            app.status("Fog is off. Turn fog on to edit it.");
+            return;
+        }
+        FogMask mask = app.state.getProject().getFog().getMask();
+        if (mask == null) {
+            return;
+        }
+        fogDragging = true;
+        fogDragStartWorldX = worldX;
+        fogDragStartWorldY = worldY;
+        fogLastWorldX = worldX;
+        fogLastWorldY = worldY;
+        fogCurrentWorldX = worldX;
+        fogCurrentWorldY = worldY;
+        fogBeforeSnapshot = mask.snapshot();
+        if (!app.state.getActiveTool().rect()) {
+            mask.applyCircle(worldX, worldY, brushRadiusWorld(), app.state.getActiveTool().reveal());
+        }
+    }
+
+    /** Extends the running stroke: brushes paint along the path, rectangles only follow the corner. */
+    void continueStroke(double worldX, double worldY) {
+        if (!fogDragging) {
+            return;
+        }
+        FogMask mask = app.state.getProject().getFog().getMask();
+        fogCurrentWorldX = worldX;
+        fogCurrentWorldY = worldY;
+        if (mask != null && !app.state.getActiveTool().rect()) {
+            paintBrushSegment(mask, fogLastWorldX, fogLastWorldY, worldX, worldY);
+        }
+        fogLastWorldX = worldX;
+        fogLastWorldY = worldY;
+    }
+
+    /** Applies a rectangle and records the stroke as one history step; false when no stroke ran. */
+    boolean finishStroke() {
+        if (!fogDragging) {
+            return false;
+        }
+        fogDragging = false;
+        FogMask mask = app.state.getProject().getFog().getMask();
+        if (mask != null && fogBeforeSnapshot != null) {
+            if (app.state.getActiveTool().rect()) {
+                mask.applyRect(
+                        Math.min(fogDragStartWorldX, fogCurrentWorldX),
+                        Math.min(fogDragStartWorldY, fogCurrentWorldY),
+                        Math.abs(fogCurrentWorldX - fogDragStartWorldX),
+                        Math.abs(fogCurrentWorldY - fogDragStartWorldY),
+                        app.state.getActiveTool().reveal());
+            }
+            FogMask.Snapshot before = fogBeforeSnapshot;
+            FogMask.Snapshot after = mask.snapshot();
+            if (!before.sameBits(after)) {
+                String label = app.state.getActiveTool().reveal() ? "Reveal fog" : "Hide fog";
+                app.editorHistory.record(label, () -> app.editorHistory.restoreFog(after), () -> app.editorHistory.restoreFog(before));
+            }
+        }
+        fogBeforeSnapshot = null;
+        return true;
+    }
+
+    /** The dashed brush ring under the cursor, or the rectangle being dragged, in the color of reveal or hide. */
+    void drawStrokePreview(GraphicsContext gc) {
+        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
+        double w = app.dmFogCanvas.getWidth();
+        double h = app.dmFogCanvas.getHeight();
+        Color stroke = app.state.getActiveTool().reveal() ? Color.web("#7CFFB2") : Color.web("#FF8A7A");
+        gc.setStroke(stroke);
+        gc.setLineWidth(1.5);
+        gc.setLineDashes(6, 4);
+        if (app.state.getActiveTool().rect()) {
+            if (fogDragging) {
+                double x1 = app.renderer.worldToScreenX(fogDragStartWorldX, w, camera);
+                double y1 = app.renderer.worldToScreenY(fogDragStartWorldY, h, camera);
+                double x2 = app.renderer.worldToScreenX(fogCurrentWorldX, w, camera);
+                double y2 = app.renderer.worldToScreenY(fogCurrentWorldY, h, camera);
+                gc.setFill(stroke.deriveColor(0, 1, 1, 0.15));
+                gc.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+                gc.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+            }
+        } else if (app.canvas.hoverInsideCanvas) {
+            double cx = app.renderer.worldToScreenX(app.canvas.hoverWorldX, w, camera);
+            double cy = app.renderer.worldToScreenY(app.canvas.hoverWorldY, h, camera);
+            double r = brushRadiusWorld() * camera.getZoom();
+            gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
+        }
+        gc.setLineDashes((double[]) null);
+    }
 }

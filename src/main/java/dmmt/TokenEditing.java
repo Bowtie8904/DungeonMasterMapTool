@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.model.FogMask;
 import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorHistory;
@@ -67,6 +68,9 @@ final class TokenEditing {
     EditorHistory.Action lastPlayerMove;
     String lastPlayerMoveToken;
     long lastPlayerMoveAt;
+
+    /** Fog before a drag of a token that carries light, so undo also restores what its light revealed. */
+    FogMask.Snapshot tokenDragFogBefore;
 
     TokenEditing(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -306,15 +310,15 @@ final class TokenEditing {
                 String label = rotatingToken ? "Rotate token" : resizingToken ? "Resize token" : "Move token";
                 Runnable redo = () -> applyTokenState(after.getId(), after);
                 Runnable undo = () -> applyTokenState(before.getId(), before);
-                if (app.canvas.tokenDragFogBefore != null) {
-                    app.editorHistory.recordWithFog(label, app.canvas.tokenDragFogBefore, redo, undo);
+                if (tokenDragFogBefore != null) {
+                    app.editorHistory.recordWithFog(label, tokenDragFogBefore, redo, undo);
                 } else {
                     app.editorHistory.record(label, redo, undo);
                 }
             }
         }
         tokenDragBefore = null;
-        app.canvas.tokenDragFogBefore = null;
+        tokenDragFogBefore = null;
         draggingToken = false;
         resizingToken = false;
         rotatingToken = false;
@@ -723,5 +727,39 @@ final class TokenEditing {
         app.status("Removed " + doomed.size() + " actor token(s) of other campaigns.");
         app.renderDm();
         app.playerWindow.renderPlayer();
+    }
+
+    /** Starts moving the token, or resizing or rotating it when the press hit one of its handles. */
+    void beginTokenDrag(DmProject.TokenInstance token, double worldX, double worldY, boolean handle, boolean rotationHandle) {
+        tokenDragBefore = cloneToken(token);
+        tokenDragFogBefore = token.getLight() == null && token.getEquipmentLight() == null ? null : app.editorHistory.snapshotFog();
+        tokenPressX = worldX;
+        tokenPressY = worldY;
+        draggingToken = !handle && !rotationHandle;
+        resizingToken = handle;
+        rotatingToken = rotationHandle;
+    }
+
+    /** Moves (snapped unless {@code free}), rotates or resizes the selected token while it is dragged. */
+    void dragToken(double worldX, double worldY, boolean free) {
+        DmProject.TokenInstance moving = findToken(app.state.getSelectedTokenId());
+        if (moving == null || tokenDragBefore == null) {
+            return;
+        }
+        if (draggingToken) {
+            moving.setX(snapToken(tokenDragBefore.getX() + worldX - tokenPressX, free));
+            moving.setY(snapToken(tokenDragBefore.getY() + worldY - tokenPressY, free));
+        } else if (rotatingToken) {
+            double angle = Math.atan2(worldY - moving.getY(), worldX - moving.getX());
+            double start = Math.atan2(tokenPressY - moving.getY(), tokenPressX - moving.getX());
+            if (EditorMath.distance(worldX, worldY, moving.getX(), moving.getY()) > 0.001) {
+                moving.setRotationDeg(TokenGeometry.normalizeDegrees(
+                        tokenDragBefore.getRotationDeg() + Math.toDegrees(angle - start)));
+            }
+        } else {
+            var local = TokenGeometry.toLocal(moving, worldX, worldY);
+            double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
+            moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / app.state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
+        }
     }
 }
