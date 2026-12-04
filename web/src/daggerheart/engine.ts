@@ -633,7 +633,7 @@ export function blockedTitle(action: ActionDef, blocker: string, vars: TextVars)
 /**
  * Doubles the damage roll for the selected v2 doubling options (`outgoingDamage multiplier: 2`): `label` is each option's applied
  * label, `doubled` its doubling entry's label (`texts.doubled`, task TX3b). Every contribution carries the doubling marker
- * (`RollContribution.doubling`) the host resolves the doubled roll by.
+ * (`RollContribution.doublingOption`) the host resolves the doubled roll by.
  */
 export function damageRollFormula(expression: string, contributions: RollContribution[],
   doubling: readonly { label: string; doubled: string }[] = []): { expression: string; contributions: RollContribution[] } {
@@ -643,7 +643,7 @@ export function damageRollFormula(expression: string, contributions: RollContrib
   return {
     expression: `(${expression})*2`,
     contributions: contributions.map((part) => ({ ...part, expression: `(${part.expression})*2`, notes: [...(part.notes ?? []), ...notes],
-      doubling: marker })),
+      doublingOption: marker })),
   };
 }
 

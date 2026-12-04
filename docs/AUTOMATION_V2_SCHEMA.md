@@ -4456,22 +4456,23 @@ required on a before-roll rule by what it does (`requiredRuleTexts`, same code `
 **Doubling is decided by the data.** `outgoingDamage {multiplier: 2}` is a rule's explicit doubling flag; in the maintained
 catalogs only Smite (both rules), Invoke Torment and First Strike set it, as their card texts double the damage. Sigil of
 Retribution adds d8s and has no multiplier, so it never doubles. The browser doubles the roll for the selected flagged options
-(`damageRollFormula`) and marks every contribution of the request `doubling: {label, options}` (the first option's
-`texts.doubled` and the applied labels of the doubling options, `RollContribution.doubling`); the host resolves the doubled roll
+(`damageRollFormula`) and marks every contribution of the request `doublingOption: {label, options}` (the first option's
+`texts.doubled` and the applied labels of the doubling options, `RollContribution.doublingOption`; named apart from the posted entry's own `doubling: true`); the host resolves the doubled roll
 from that marker and labels its doubling entry with `label` (`OnlineSessionServer.resolveDice`; an invalid marker is refused
 "Invalid roll contribution"). The host no longer matches the labels Smite / Invoke Torment / First Strike on requests. The
 posted doubling entry keeps `doubling: true`; rolls posted before TX2a are still recognized by those labels
 (`PostedRollEdits.LEGACY_DOUBLING_LABELS`, stored chat history only).
 
-**Combo and matching dice are found by markers.** A combo option's own (zero) contribution carries `combo: <texts.combo>` and a
-matching-dice option's `matchingDice: true` (`RollContribution`); the host rolls the Combo Dice in place of the first marked
-contribution, labelled with its `combo` text, and shows the matching-dice bonus on the marked contribution under its own label
-(`OnlineSessionServer.anchorIndex`). A damage roll with `damageRules.comboDie` or `matchingDice` but no marked contribution is
+**Combo and matching dice are found by markers.** A combo or matching-dice option always sends exactly one marked contribution of
+its own: its first roll modifier whatever its value, or a zero one when it adds none. A combo's carries `combo: <texts.combo>`,
+a matching-dice option's `matchingDice: true` (`RollContribution`). The host rolls the Combo Dice under the `combo` label (in place
+of a plain zero contribution, beside one with its own value) and adds the matching-dice bonus to the marked contribution under its
+own label (`OnlineSessionServer.anchorIndex`). A damage roll with `damageRules.comboDie` or `matchingDice` but no marked contribution is
 refused ("Invalid Combo Die." / "Invalid roll contribution"); the host's old label searches ("Combo Strike", "Sacred Resonance")
 and its fallback entry "Sacred Resonance" are gone. The posted Combo Dice entry is marked `comboDice: true`
-(`PostedRollEdits.COMBO_ENTRY`, `RollDetail.comboDice`), which posted-roll edits, `repostRoll` and the browser's dice pools read
-instead of the label; rolls posted before TX3b are recognized by the label prefix "Combo Strike"
-(`LEGACY_COMBO_LABEL_PREFIX`, stored chat history only).
+(`PostedRollEdits.COMBO_ENTRY`, `RollDetail.comboDice`) and every roll the host posts with a breakdown carries`r
+`markedEntries: true`, so posted-roll edits, `repostRoll` and the browser's dice pools read only the marker; only a roll without
+`markedEntries` (posted before TX3b, stored chat history) is read by the label prefix "Combo Strike" (`LEGACY_COMBO_LABEL_PREFIX`).
 
 **Step texts.** A step's player-visible texts are required too (`requiredStepTexts` in validate.ts,
 `AutomationValidator.requiredStepTexts`; code `texts`, path `<step>/<field>`, message
@@ -4484,7 +4485,7 @@ missing):
 | `repostRoll` | `unavailable` | the blocker when no die is left to remove (`{source}` filled) |
 | `requestChatRoll` with `minimumCount` | `unavailable` | the blocker when too few dice can be rolled (shown as is) |
 | `summonEntities` | `unavailable` | the blocker when the Entity limit is reached (`{source}` filled) |
-| `damageRules` with a dice rule (any field but `typeChoice` and `label`) | `label` | its damage pool's breakdown and weapon-rule label |
+| `damageRules` with a dice rule (any field but `typeChoice` and `label`) | `label` | its damage pool's breakdown and weapon-rule label (`{source}` filled) |
 | `bindPool` with `display` or `actor: "source"` | `label` | the bound pool's sheet field and its name in costs |
 
 The readers have no fallback any more (`stepText` in required-texts.ts throws for a missing one): the shared phrases

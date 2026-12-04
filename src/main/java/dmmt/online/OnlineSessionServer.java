@@ -6571,6 +6571,8 @@ public final class OnlineSessionServer {
                 doubling.put(PostedRollEdits.DOUBLING_ENTRY, true);
             if (comboEntry >= 0 && details.get(comboEntry) instanceof ObjectNode combo)
                 combo.put(PostedRollEdits.COMBO_ENTRY, true);
+            // Task TX3b: this roll's entries are marked, so an unmarked entry is never read as Combo Dice by its label.
+            out.put(PostedRollEdits.MARKED_ENTRIES, true);
             out.set("breakdown", details);
         }
         if (helpPool != null) {
@@ -6626,13 +6628,13 @@ public final class OnlineSessionServer {
     }
 
     /**
-     * Task TX3b: the doubling marker of a client roll contribution ({@code doubling: {label, options}}): the browser sets it on every
+     * Task TX3b: the doubling marker of a client roll contribution ({@code doublingOption: {label, options}}): the browser sets it on every
      * contribution of a damage roll an option with the explicit doubling flag ({@code outgoingDamage multiplier: 2}) doubled, with
      * the doubling entry's label (the rule's {@code texts.doubled}) and the applied labels of the doubling options. Null when the
      * contribution has none; an invalid one is refused. (Before TX3b the host recognized three doubling features by their labels.)
      */
     private static JsonNode doublingMarker(JsonNode part) {
-        JsonNode marker = part.path("doubling");
+        JsonNode marker = part.path("doublingOption");
         if (marker.isMissingNode() || marker.isNull()) return null;
         String label = marker.path("label").asText("").strip();
         if (!marker.isObject() || !marker.path("label").isTextual() || label.isEmpty() || label.length() > 120
@@ -6644,16 +6646,14 @@ public final class OnlineSessionServer {
 
     /**
      * Task TX3b: the breakdown index of the contribution a damage rule's extra dice go to: the first contribution carrying the
-     * marker {@code field} (a combo option's {@code combo} label, a matching-dice option's {@code matchingDice: true}), which must
-     * be a plain zero. Before TX3b the host found it by its label (Combo Strike, Sacred Resonance).
+     * marker {@code field} (a combo option's {@code combo} label, a matching-dice option's {@code matchingDice: true}), whatever its
+     * value (the option may add a modifier too). Before TX3b the host found it by its label (Combo Strike, Sacred Resonance).
      */
     private static int anchorIndex(JsonNode msg, List<DiceRoller.Detail> breakdown, String field) {
         JsonNode parts = msg.path("contributions");
         for (int i = 0; i < parts.size() && i < breakdown.size(); i++) {
             JsonNode marker = parts.get(i).path(field);
             if (marker.isMissingNode() || marker.isNull() || marker.isBoolean() && !marker.asBoolean()) continue;
-            DiceRoller.Detail detail = breakdown.get(i);
-            if (detail.total() != 0 || !detail.rolls().isEmpty()) break;
             return i;
         }
         throw new IllegalArgumentException("combo".equals(field) ? "Invalid Combo Die." : "Invalid roll contribution");
@@ -6670,7 +6670,7 @@ public final class OnlineSessionServer {
             String label = marker.path("label").asText().strip();
             java.util.Set<String> options = new java.util.HashSet<>();
             for (JsonNode part : msg.path("contributions"))
-                if (part.path("doubling").path("options") instanceof ArrayNode list) list.forEach(option -> options.add(option.asText()));
+                if (part.path("doublingOption").path("options") instanceof ArrayNode list) list.forEach(option -> options.add(option.asText()));
             java.util.function.Predicate<JsonNode> isDoublingLabel = node -> options.contains(node.path("label").asText());
             JsonNode doublingSource = null;
             for (JsonNode part : msg.path("contributions"))
@@ -6690,7 +6690,7 @@ public final class OnlineSessionServer {
                     continue;
                 }
                 ((ObjectNode) part).put("expression", single);
-                ((ObjectNode) part).remove("doubling");
+                ((ObjectNode) part).remove("doublingOption");
                 if (part.path("notes") instanceof ArrayNode notes)
                     for (int j = notes.size() - 1; j >= 0; j--)
                         if (isDoublingLabel.test(notes.get(j))) notes.remove(j);
@@ -6840,7 +6840,9 @@ public final class OnlineSessionServer {
                         combo.size() + "d" + die.asInt(), combo, extra, breakdown.get(comboIndex).rollSource());
                 comboMarker = comboDetail;
                 ArrayNode comboNotes = MAPPER.createArrayNode();
-                if (comboIndex >= 0) {
+                // A plain zero contribution becomes the Combo Dice entry; one with its own value stays beside it.
+                DiceRoller.Detail anchor = breakdown.get(comboIndex);
+                if (anchor.total() == 0 && anchor.rolls().isEmpty() && "0".equals(anchor.expression().strip())) {
                     breakdown.remove(comboIndex);
                     if (comboIndex < breakdownNotes.size()) comboNotes = breakdownNotes.remove(comboIndex);
                 }
@@ -6863,7 +6865,11 @@ public final class OnlineSessionServer {
                 for (int i = 0; i < breakdown.size(); i++) if (breakdown.get(i) == matchingAnchor) resonanceIndex = i;
                 if (resonanceIndex < 0) throw new IllegalArgumentException("Invalid roll contribution");
                 DiceRoller.Detail detail = breakdown.get(resonanceIndex);
-                breakdown.set(resonanceIndex, new DiceRoller.Detail(detail.label(), String.valueOf(extra), List.of(), extra, detail.rollSource()));
+                // A plain zero contribution shows the bonus; one with its own value adds it.
+                boolean plain = detail.total() == 0 && detail.rolls().isEmpty() && "0".equals(detail.expression().strip());
+                breakdown.set(resonanceIndex, plain ? new DiceRoller.Detail(detail.label(), String.valueOf(extra), List.of(), extra, detail.rollSource())
+                        : new DiceRoller.Detail(detail.label(), detail.expression() + "+" + extra, detail.rolls(),
+                                Math.addExact(detail.total(), extra), detail.rollSource()));
                 while (breakdownNotes.size() <= resonanceIndex) breakdownNotes.add(MAPPER.createArrayNode());
                 breakdownNotes.get(resonanceIndex).addObject().put("label", "Matched")
                         .put("impact", "Matching damage dice add " + extra + " additional damage.");

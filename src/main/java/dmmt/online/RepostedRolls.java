@@ -66,7 +66,7 @@ final class RepostedRolls {
                 offset += entryFaces.size();
                 continue;
             }
-            if (PostedRollEdits.isComboEntry(entry)) throw new IllegalArgumentException("Combo Dice cannot be removed.");
+            if (PostedRollEdits.isComboEntry(roll, entry)) throw new IllegalArgumentException("Combo Dice cannot be removed.");
             if (entry.has("dropped")) throw new IllegalArgumentException("Help Ally dice cannot be removed.");
             String before = entry.path("expression").asText();
             List<Integer> lostSides = new ArrayList<>();

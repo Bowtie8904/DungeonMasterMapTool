@@ -1544,7 +1544,7 @@ final class AutomationBatch {
                 if (edit.equals("double") && dice.size() != 1) reject(400, "Double exactly one die of the roll in chat.", actorId);
                 int previous = roll.path("total").asInt();
                 int delta = PostedRollEdits.editDice(roll, dice, edit, values, label, anyPool, posted.maxDice(), posted.random(),
-                        reports, detail -> anyPool || !PostedRollEdits.isComboEntry(detail));
+                        reports, detail -> anyPool || !PostedRollEdits.isComboEntry(roll, detail));
                 // A damage roll doubled by a feature records the doubling as its own entry; the edit is doubled into it, as in v1.
                 delta = PostedRollEdits.doubleIntoDoublingEntry(roll, delta);
                 roll.put("total", Math.addExact(previous, delta));

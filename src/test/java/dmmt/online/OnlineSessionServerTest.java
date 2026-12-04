@@ -1011,7 +1011,7 @@ class OnlineSessionServerTest {
                 ((ObjectNode) part).putArray("notes").addObject()
                         .put("label", "Invoke Torment: target has full Stress").put("impact", "Double the rolled damage total");
                 // Task TX3b: the doubling marker (the rule's texts.doubled and the doubling option's applied label).
-                ((ObjectNode) part).putObject("doubling").put("label", "Invoke Torment").putArray("options").add("Invoke Torment: target has full Stress");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Invoke Torment").putArray("options").add("Invoke Torment: target has full Stress");
             }
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
@@ -1313,7 +1313,7 @@ class OnlineSessionServerTest {
             parts.addObject().put("label", "Brawler - Combo Strike").put("expression", "(0)*2").put("combo", "Combo Strike rolls");
             parts.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "(0)*2").put("matchingDice", true);
             for (JsonNode part : parts)
-                ((ObjectNode) part).putObject("doubling").put("label", "Smite").putArray("options").add("Smite");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Smite").putArray("options").add("Smite");
             input.putObject("damageRules").put("comboDie", 4).put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
             JsonNode roll = inbox.next("roll");
@@ -1356,7 +1356,7 @@ class OnlineSessionServerTest {
             for (JsonNode part : parts) {
                 ((ObjectNode) part).putArray("notes").addObject().put("label", "Smite: double weapon damage (magic)")
                         .put("impact", "Double the rolled damage total");
-                ((ObjectNode) part).putObject("doubling").put("label", "Smite").putArray("options").add("Smite: double weapon damage (magic)");
+                ((ObjectNode) part).putObject("doublingOption").put("label", "Smite").putArray("options").add("Smite: double weapon damage (magic)");
             }
             input.putObject("damageRules").put("matchingDice", true);
             ws.sendText(input.toString(), true).join();
@@ -6475,7 +6475,7 @@ class OnlineSessionServerTest {
                     for (JsonNode part : parts) {
                         ((ObjectNode) part).putArray("notes").addObject()
                                 .put("label", name).put("impact", "Double the rolled damage total");
-                        ((ObjectNode) part).putObject("doubling").put("label", "First Strike").putArray("options").add(name);
+                        ((ObjectNode) part).putObject("doublingOption").put("label", "First Strike").putArray("options").add(name);
                     }
                 } else {
                     msg.putObject("damageRules").put("comboDie", 4);
@@ -6515,6 +6515,57 @@ class OnlineSessionServerTest {
             assertTrue(extra.path("total").asInt() > 0);
             assertEquals(1 + extra.path("total").asInt(), result.path("total").asInt());
         } finally { ws.abort(); }
+    }
+
+    @Test
+    void markedComboAndMatchingContributionsMayCarryTheirOwnValue() throws Exception {
+        // Task TX3b: the browser marks a combo or matching-dice option's own contribution, which may add a modifier too.
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("source", "damage").put("expression", "1d8+2");
+            msg.putObject("damageRules").put("comboDie", 4);
+            ArrayNode parts = msg.putArray("contributions");
+            parts.addObject().put("label", "Sword").put("expression", "1d8");
+            parts.addObject().put("label", "Ward - Option").put("expression", "2").put("combo", "Combo Strike rolls");
+            ws.sendText(msg.toString(), true).join();
+            JsonNode result = inbox.next("roll");
+            JsonNode breakdown = result.path("breakdown");
+            assertEquals(3, breakdown.size(), result.toString());
+            assertEquals("Ward - Option", breakdown.path(1).path("label").asText());
+            assertEquals(2, breakdown.path(1).path("total").asInt());
+            assertFalse(breakdown.path(1).has("comboDice"));
+            assertEquals("Combo Strike rolls", breakdown.path(2).path("label").asText());
+            assertTrue(breakdown.path(2).path("comboDice").asBoolean());
+            assertTrue(result.path("markedEntries").asBoolean());
+            int sum = 0;
+            for (JsonNode detail : breakdown) sum += detail.path("total").asInt();
+            assertEquals(result.path("total").asInt(), sum);
+
+            msg = MAPPER.createObjectNode().put("type", "roll").put("source", "damage").put("expression", "2d1+2");
+            msg.putObject("damageRules").put("matchingDice", true);
+            parts = msg.putArray("contributions");
+            parts.addObject().put("label", "Weapon").put("expression", "2d1");
+            parts.addObject().put("label", "Divine Wielder - Sacred Resonance").put("expression", "2").put("matchingDice", true);
+            ws.sendText(msg.toString(), true).join();
+            result = inbox.next("roll");
+            breakdown = result.path("breakdown");
+            assertEquals(2, breakdown.size(), result.toString());
+            assertEquals("Divine Wielder - Sacred Resonance", breakdown.path(1).path("label").asText());
+            assertTrue(breakdown.path(1).path("total").asInt() > 2);
+            assertEquals(result.path("total").asInt(), breakdown.path(0).path("total").asInt() + breakdown.path(1).path("total").asInt());
+
+            // A request without a marked contribution is refused (the current browser always sends one).
+            ((ObjectNode) parts.get(1)).remove("matchingDice");
+            ws.sendText(msg.toString(), true).join();
+            assertTrue(inbox.next("error").toString().contains("Invalid roll contribution"));
+        } finally { ws.abort(); }
+        // In a roll with marked entries an unmarked entry is never Combo Dice, whatever its label; older rolls keep the label read.
+        JsonNode entry = MAPPER.readTree("{\"label\":\"Combo Strike - Flow State\",\"rolls\":[]}");
+        assertFalse(PostedRollEdits.isComboEntry(MAPPER.readTree("{\"markedEntries\":true}"), entry));
+        assertTrue(PostedRollEdits.isComboEntry(MAPPER.createObjectNode(), entry));
+        assertTrue(PostedRollEdits.isComboEntry(MAPPER.readTree("{\"markedEntries\":true}"),
+                MAPPER.readTree("{\"label\":\"Anything\",\"comboDice\":true}")));
     }
 
     @Test

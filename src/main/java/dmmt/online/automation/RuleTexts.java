@@ -35,6 +35,14 @@ public final class RuleTexts {
         return text.replace("{", "{{").replace("}", "}}");
     }
 
+    /**
+     * Task TX3b: the source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
+     * for an unnamed source (the host builds no effects with bindings).
+     */
+    private static String sourceText(String source) {
+        return source == null || Js.trim(source).isEmpty() ? "{source}" : literal(source);
+    }
+
     /** The pre-TX2b default of a rule's required {@code field} for a source named {@code source} (no origin). */
     static String defaultText(JsonNode rule, String field, String source) {
         if ("label".equals(field)) return source;
@@ -51,7 +59,7 @@ public final class RuleTexts {
             case "reportTitle" -> literal("claim".equals(rule.path("trigger").path("type").asText()) ? label : sourceActionLabel(null, source, label));
             case "applied" -> literal(SourceAutomation.isPassiveRollModifier(rule) ? source : sourceActionLabel(null, source, label));
             // Task TX3b: the host's former doubling label (the feature's name) and Combo Dice label.
-            case "doubled" -> literal(source);
+            case "doubled" -> sourceText(source);
             case "combo" -> "Combo Strike rolls";
             default -> throw new IllegalArgumentException("Unknown required text " + field);
         };
@@ -93,10 +101,12 @@ public final class RuleTexts {
         return switch (step.path("type").asText()) {
             case "requestAmount" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughAvailable",
                     java.util.Map.of("prompt", step.path("prompt").asText()));
-            case "repostRoll" -> literal(dmmt.online.TextCatalog.sharedText("blocked.noDiceToRemove", java.util.Map.of("source", source)));
+            // The shared phrase as a template, naming the source by sourceText (filled when shown).
+            case "repostRoll" -> literal(dmmt.online.TextCatalog.sharedText("blocked.noDiceToRemove", java.util.Map.of("source", "\u0000")))
+                    .replace("\u0000", sourceText(source));
             case "requestChatRoll" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughDice");
             case "summonEntities" -> literal(dmmt.online.TextCatalog.sharedText("blocked.entityLimit"));
-            case "damageRules" -> source;
+            case "damageRules" -> sourceText(source);
             case "bindPool" -> step.path("pool").asText();
             default -> null;
         };

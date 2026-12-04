@@ -184,8 +184,9 @@ export function fillEffectTexts(effect: object): number {
 /**
  * Task TX3b: what the app showed for a step's required text (`requiredStepTexts`) while it was unset: the shared phrase (filled
  * with the source's name as a literal, or its `{source}` placeholder when the name is a template or unknown), the source's name
- * for a damage rules label, the pool ID for a bound pool. Fields the app formats (`repostRoll`/`summonEntities` reasons) are
- * written as templates; the others are shown as is.
+ * (the same way) for a damage rules label, the pool ID for a bound pool. Fields the app formats (`repostRoll`/`summonEntities`
+ * reasons, `damageRules` labels) are written as templates; the others are shown as is. The host's `RuleTexts.defaultStepText`
+ * writes the same (shared fixture `required-text-defaults.json`).
  */
 export function defaultStepText(step: Step, names: TextNames): string | undefined {
   const anonymous = !names.source.trim();
@@ -195,7 +196,8 @@ export function defaultStepText(step: Step, names: TextNames): string | undefine
     case 'repostRoll': return sharedText('blocked.noDiceToRemove', { source: '\u0000' }).replace(/[{}]/g, m => m + m).replace('\u0000', source);
     case 'requestChatRoll': return sharedText('blocked.notEnoughDice');
     case 'summonEntities': return literal(sharedText('blocked.entityLimit'));
-    case 'damageRules': return anonymous || names.bound ? undefined : names.source;
+    // A damage rules label is a template (`{source}` filled when shown), so a bound or unnamed source is named by its placeholder.
+    case 'damageRules': return source;
     case 'bindPool': return step.pool;
     default: return undefined;
   }

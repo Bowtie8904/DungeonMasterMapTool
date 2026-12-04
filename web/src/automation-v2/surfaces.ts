@@ -1451,8 +1451,8 @@ export async function passiveDamagePools(ctx: RuntimeContext, sources: readonly 
       ...op.maximumOnes === true && { maximumOnes: true }, ...op.proficiencyOnly === true && { proficiencyOnly: true },
       ...onesAs && { onesAs }, ...onesBonus && { onesBonus },
       ...(op.explode === 'once' || op.explode === 'repeat') && { explode: op.explode },
-      // Task TX3b: the step's required breakdown label (no fallback to the source's name).
-      label: String(op.label),
+      // Task TX3b: the step's required breakdown label (no fallback to the source's name), a template with `{source}`.
+      label: formatText(String(op.label), { source: source.name }),
     } }];
   });
 }
