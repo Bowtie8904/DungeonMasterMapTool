@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.MitigationRules;
 import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 

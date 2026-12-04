@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
 import dmmt.online.protocol.ServerMessage;
+import dmmt.online.text.TextCatalog;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.Js;
 import dmmt.online.automation.SavedAutomationState;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
 import io.javalin.http.Context;
 import io.javalin.http.Handler;
 

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.protocol.ServerMessage;
+import dmmt.online.text.TextCatalog;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 

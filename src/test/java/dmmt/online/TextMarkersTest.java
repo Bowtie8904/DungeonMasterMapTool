@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextTemplates;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

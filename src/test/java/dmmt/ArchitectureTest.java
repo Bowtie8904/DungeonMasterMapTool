@@ -76,11 +76,19 @@ class ArchitectureTest {
     }
 
     @Test
+    void automationHostAndTextsDoNotDependOnTheOnlineServer() {
+        noClasses().that().resideInAnyPackage("dmmt.online.automation..", "dmmt.online.text..")
+                .should().dependOnClassesThat().resideInAPackage("dmmt.online")
+                .as("dmmt.online.automation and dmmt.online.text do not depend on the classes of dmmt.online itself")
+                .check(classes);
+    }
+
+    @Test
     void coreLayersDoNotUseJavaFx() {
         noClasses().that().resideInAnyPackage("dmmt.model..", "dmmt.service..", "dmmt.lighting..", "dmmt.log..",
-                        "dmmt.online.automation..")
+                        "dmmt.online.automation..", "dmmt.online.text..")
                 .should().dependOnClassesThat().resideInAPackage("javafx..")
-                .as("model, service, lighting, log and the automation host do not use JavaFX")
+                .as("model, service, lighting, log, the automation host and the text catalog do not use JavaFX")
                 .check(classes);
     }
 

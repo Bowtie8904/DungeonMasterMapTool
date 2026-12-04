@@ -1,6 +1,6 @@
 package dmmt.online.automation;
 
-import dmmt.online.TextTemplates;
+import dmmt.online.text.TextTemplates;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
