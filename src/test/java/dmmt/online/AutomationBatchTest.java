@@ -241,11 +241,11 @@ class AutomationBatchTest {
     }
 
     /**
-     * A v2 stance shift from a stance a v1 shift applied. The v1 effect has no key; the browser runtime reads it by
-     * its name, and the conversion seeded the source's stance mode with its ID, so the host removes it by that name too.
+     * A stance shift from a stance effect without a key (a leftover version-1 effect): the browser runtime reads it by its
+     * name, and the source's stance mode holds that name, so the host removes it by that name too.
      */
     @Test
-    void aModeChangeEndsTheActiveV1StanceEffectByItsName() {
+    void aModeChangeEndsAKeylessStanceEffectByItsName() {
         Map<String, ObjectNode> sheets = sheets();
         ObjectNode hero = sheets.get("hero");
         ((ArrayNode) hero.path("effects")).addObject().put("id", "old").put("name", "Reliable").put("kind", "buff")
@@ -273,7 +273,7 @@ class AutomationBatchTest {
         assertEquals("e-1", hero.path("effects").get(0).path("id").asText());
         assertEquals("Aggressive", hero.path("automationState").path("sources").path("f-1").path("modes").path("stance").path("mode").asText());
 
-        // A v1 effect of the same name still conflicts with a replaceKey effect the runtime did not remove.
+        // A keyless effect of the same name still conflicts with a replaceKey effect the runtime did not remove.
         Map<String, ObjectNode> stale = sheets();
         ((ArrayNode) stale.get("hero").path("effects")).addObject().put("id", "v1").put("name", "Aggressive").put("kind", "buff");
         ObjectNode applyOnly = request.deepCopy();

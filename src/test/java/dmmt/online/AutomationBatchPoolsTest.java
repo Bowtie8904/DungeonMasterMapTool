@@ -128,7 +128,7 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void fillingTheHpTrackWithPermanentHpEndsASpectralEffectAsV1Does() throws Exception {
+    void fillingTheHpTrackWithPermanentHpEndsASpectralEffect() throws Exception {
         ObjectNode sheet = sheet();
         sheet.putArray("effects").add(MAPPER.readTree("{\"id\": \"ghost\", \"name\": \"Spectral\", \"spectralHp\": 1}"))
                 .add(MAPPER.readTree("{\"id\": \"kept\", \"name\": \"Blessed\"}"));
@@ -152,7 +152,7 @@ class AutomationBatchPoolsTest {
             + "{\"type\": \"state\", \"id\": \"banishDifficulty\", \"valueType\": \"number\", \"optional\": true},"
             + "{\"type\": \"state\", \"id\": \"count\", \"valueType\": \"number\", \"initial\": 0}]}]}";
 
-    /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus is v1. */
+    /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus holds leftover version-1 automation. */
     private static ObjectNode pooled() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"name": "Hero", "level": 3, "hp": {"slots": 6, "total": 12, "on": 1}, "stress": {"slots": 6, "total": 12, "on": 0},
@@ -211,7 +211,7 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void undeclaredReadOnlyV1OwnedAndForeignNamespaceKeysAreRejected() throws Exception {
+    void undeclaredReadOnlyLegacyOwnedAndForeignNamespaceKeysAreRejected() throws Exception {
         for (String key : List.of("ember", "ward", "focus", "Copycat/Dark Army/favor")) {
             ObjectNode sheet = pooled();
             AutomationBatch.Rejection rejection = rejected(pool(key, "change", "clear", 1, 2, 1), sheet);
@@ -271,8 +271,8 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void aGainOnAPoolAboveItsRoomLowersItAsV1Does() throws Exception {
-        // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1, as v1's runAction does.
+    void aGainOnAPoolAboveItsRoomLowersIt() throws Exception {
+        // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1.
         ObjectNode sheet = pooled();
         sheet.with("resources").put("red", 3).put("blue", 3);
         AutomationBatch.apply(TestBatches.labeled(fromFavor(pool("blue", "change", "gain", 1, 3, 1))), "pc-1", sheets(sheet), 0);
@@ -281,7 +281,7 @@ class AutomationBatchPoolsTest {
 
     @Test
     void fractionalSavedGoldIsADocumentedHostRejection() throws Exception {
-        // v1 accepts fractional coins; the host batch keeps tracks whole and rejects (schema reference, gold track).
+        // The host batch keeps tracks whole and rejects fractional saved gold (schema reference, gold track).
         ObjectNode sheet = pooled();
         sheet.put("gold", 25.5);
         String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 10, \"before\": 25.5, \"after\": 15.5}";

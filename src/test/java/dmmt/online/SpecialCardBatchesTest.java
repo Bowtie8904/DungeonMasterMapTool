@@ -13,17 +13,16 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The host side of the converted v1 special card actions, compared with v1's {@code SpecialCardActions.apply} (the frozen {@code V1SpecialCardActions}). Mass
- * Disguise and Night Terror run as v2 batches (a Stress spend and a new {@code startCountdown} operation; a {@code changeFear}),
- * read through the source accessor from the maintained catalog. Vitality's permanent slot grants are the new recorded {@code grant}
- * operation on a {@code permanent} effect, whose record is what v1 wrote on its Vitality effect.
+ * The host side of the special card actions. Mass Disguise and Night Terror run as batches (a Stress spend and a
+ * {@code startCountdown} operation; a {@code changeFear} and a {@code hostRoll}), read through the source accessor from the
+ * maintained catalog. Vitality's permanent slot grants are the recorded {@code grant} operation on a {@code permanent} effect,
+ * whose record says which slots and totals edit-mode removal takes back.
  */
 class SpecialCardBatchesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -51,54 +50,43 @@ class SpecialCardBatchesTest {
         return request.withArray("operations").addObject().put("type", type);
     }
 
-    private static Campaign campaign(int fear) {
-        Campaign campaign = Campaign.builder().id("campaign").name("Campaign").build();
-        campaign.setFear(fear);
-        return campaign;
-    }
-
     private static int status(Runnable run) {
         return assertThrows(AutomationBatch.Rejection.class, run::run).status();
     }
 
     @Test
-    void massDisguiseMarksAStressAndStartsTheCountdownV1Started() throws Exception {
+    void massDisguiseMarksAStressAndStartsAnEightCountdownNamedForTheActor() throws Exception {
         var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        ObjectNode v1 = sheet("Mass Disguise");
-        var legacy = V1SpecialCardActions.apply(v1, actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
-        Campaign.Countdown started = legacy.countdowns().getLast();
-
         JsonNode steps = steps("mass-disguise");
         JsonNode countdown = step(steps, "startCountdown");
         assertEquals("actor.name", countdown.path("values").path("actor").path("expr").asText());
-        // v1's one line holds the converted report line (after its Stress and countdown part, which v2 reports generically).
-        assertTrue(legacy.lines().getFirst().endsWith(" " + step(steps, "report").path("text").asText()), legacy.lines().getFirst());
+        assertEquals(8, countdown.path("start").asInt());
+        // The Stress and the countdown are reported generically; the card's report adds what the countdown means.
+        assertEquals("The GM ticks it down as a consequence; the disguises drop when it triggers.", step(steps, "report").path("text").asText());
         assertEquals(1, step(steps, "spend").path("amount").asInt());
 
-        ObjectNode v2 = sheet("Mass Disguise");
+        ObjectNode hero = sheet("Mass Disguise");
         ObjectNode request = request("Mass Disguise");
         op(request, "spend").put("amount", 1).put("before", 0).put("after", 1)
                 .putObject("resource").putObject("resource").put("actor", "hero").put("track", "stress");
         // The browser formats the catalog's name with actor.name before it sends the batch.
         op(request, "startCountdown").put("source", "c1").put("name", countdown.path("name").asText().replace("{actor}", actor.getName()))
                 .put("start", countdown.path("start").asInt());
-        AutomationBatch.Result result = AutomationBatch.apply(request, "hero", sheets(v2), 0);
+        AutomationBatch.Result result = AutomationBatch.apply(request, "hero", sheets(hero), 0);
 
-        assertEquals(v1.path("stress"), v2.path("stress"));
-        assertEquals(List.of(new AutomationBatch.NewCountdown(started.name(), started.initialValue())), result.countdowns());
-        assertEquals(started.initialValue(), started.value());
+        assertEquals(MAPPER.readTree("{\"on\":1,\"slots\":6,\"total\":12}"), hero.path("stress"));
+        assertEquals(List.of(new AutomationBatch.NewCountdown("Mass Disguise — Ana", 8)), result.countdowns());
         assertEquals(0, result.fear());
     }
 
+    /** A countdown name has its line breaks replaced by spaces and is clipped to 100 characters. */
     @Test
-    void aCountdownNameIsClippedAndCleanedAsV1DidAndItsStartIsBounded() {
-        var actor = Campaign.Actor.builder().id("hero").name("A\nvery " + "long ".repeat(30) + "name").build();
-        var legacy = V1SpecialCardActions.apply(sheet("Mass Disguise"), actor, campaign(0), "massDisguise", MAPPER.createObjectNode(), 50, new Random(1));
+    void aCountdownNameIsClippedAndCleanedAndItsStartIsBounded() {
+        String name = "A\nvery " + "long ".repeat(30) + "name";
         ObjectNode request = request("Mass Disguise");
-        op(request, "startCountdown").put("source", "c1").put("name", "Mass Disguise — " + actor.getName()).put("start", 8);
+        op(request, "startCountdown").put("source", "c1").put("name", "Mass Disguise — " + name).put("start", 8);
         var result = AutomationBatch.apply(request, "hero", sheets(sheet("Mass Disguise")), 0);
-        assertEquals(legacy.countdowns().getLast().name(), result.countdowns().getFirst().name());
-        assertEquals(100, result.countdowns().getFirst().name().length());
+        assertEquals(("Mass Disguise — A very " + "long ".repeat(30)).substring(0, 100), result.countdowns().getFirst().name());
 
         ObjectNode tooLong = request("Mass Disguise");
         op(tooLong, "startCountdown").put("source", "c1").put("name", "Watch").put("start", 101);
@@ -138,34 +126,27 @@ class SpecialCardBatchesTest {
     }
 
     @Test
-    void nightTerrorDiscardsTheStolenFearAndItsHostRollCarriesV1sLines() throws Exception {
-        var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        var legacy = V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
-                MAPPER.createObjectNode().put("amount", 2), 50, new Random(1));
+    void nightTerrorDiscardsTheStolenFearAndItsHostRollReportsTheTheftAndTheDamage() throws Exception {
         JsonNode steps = steps("night-terror");
         var result = AutomationBatch.apply(nightTerror(steps, 2, 3), "hero", sheets(sheet("Night Terror")), 3);
-        assertEquals(legacy.fear(), result.fear());
+        assertEquals(1, result.fear());
         AutomationBatch.HostRoll roll = result.hostRolls().getFirst();
-        assertEquals(legacy.roll().expression(), roll.count() + "d" + roll.sides());
-        assertEquals("physical", roll.damage()); // posted tagged "damage" only, as v1's report source
+        assertEquals("2d6", roll.count() + "d" + roll.sides());
+        assertEquals("physical", roll.damage()); // posted tagged "damage" only
         // The host fills {fear} with the Fear it left and {result} with the total (OnlineSessionServer.hostRollMessage).
-        String total = String.valueOf(legacy.roll().total());
-        assertEquals(String.join(" ", legacy.lines()),
-                roll.consequence().replace("{fear}", String.valueOf(result.fear())).replace("{result}", total));
+        assertEquals("Stole and discarded 2 GM Fear (remaining: 1). Damage to each Horrified target: 7.",
+                roll.consequence().replace("{fear}", String.valueOf(result.fear())).replace("{result}", "7"));
     }
 
     @Test
-    void nightTerrorWithoutStolenFearReportsV1sLines() throws Exception {
-        var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        var legacy = V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(3), "nightTerror",
-                MAPPER.createObjectNode().put("amount", 0), 50, new Random(1));
+    void nightTerrorWithoutStolenFearReportsNoDamage() throws Exception {
         List<String> lines = new java.util.ArrayList<>();
         for (JsonNode step : step(steps("night-terror"), "branch").path("else"))
             lines.add(step.path("text").asText().replace("{remaining}", "3"));
-        assertEquals(legacy.lines(), lines);
+        assertEquals(List.of("Stole and discarded 0 GM Fear (remaining: 3).", "Damage to each Horrified target: 0 (no Fear stolen)."), lines);
     }
 
-    /** The Fear changed between the dialog and the commit: the theft applies to the live pool, as v1's host checked it. */
+    /** The Fear changed between the dialog and the commit: the theft applies to the live pool and must fit in it. */
     @Test
     void nightTerrorAppliesToTheLivePoolAndRefusesMoreFearThanItHolds() throws Exception {
         JsonNode steps = steps("night-terror");
@@ -173,10 +154,7 @@ class SpecialCardBatchesTest {
         assertEquals(3, raised.fear());
         assertEquals(1, raised.hostRolls().size());
         assertEquals(2, raised.hostRolls().getFirst().count());
-        var actor = Campaign.Actor.builder().id("hero").name("Ana").build();
-        assertThrows(IllegalArgumentException.class, () -> V1SpecialCardActions.apply(sheet("Night Terror"), actor, campaign(1),
-                "nightTerror", MAPPER.createObjectNode().put("amount", 2), 50, new Random(1)));
-        // v1 refused the same: no roll is posted, no Fear or use is spent (the whole batch is refused).
+        // More than the pool holds: no roll is posted, no Fear or use is spent (the whole batch is refused).
         assertEquals(409, status(() -> AutomationBatch.apply(nightTerror(steps, 2, 3), "hero", sheets(sheet("Night Terror")), 1)));
     }
 
@@ -197,31 +175,24 @@ class SpecialCardBatchesTest {
     }
 
     @Test
-    void aRecordedPermanentGrantChangesTheTracksAsV1VitalityAndRecordsWhatItsEffectRecorded() throws Exception {
-        var actor = Campaign.Actor.builder().id("hero").name("Ana").testingCharacter(true).build();
-        ObjectNode v1 = sheet("Vitality");
-        V1SpecialCardActions.apply(v1, actor, campaign(0), "vitality", MAPPER.readTree("{\"choices\":[\"hp\",\"stress\"]}"), 50, new Random(1));
-        JsonNode legacyEffect = v1.path("effects").get(0);
-
-        ObjectNode v2 = sheet("Vitality");
+    void aRecordedPermanentGrantAddsASlotAndRecordsTheTotalItRaised() throws Exception {
+        ObjectNode hero = sheet("Vitality");
         ObjectNode request = request("Vitality");
         applyPermanent(request, "e1", "Vitality");
         grant(request, "hp", "e1");
         grant(request, "stress", "e1");
-        AutomationBatch.apply(request, "hero", sheets(v2), 0);
+        AutomationBatch.apply(request, "hero", sheets(hero), 0);
 
-        assertEquals(v1.path("hp"), v2.path("hp"));
-        assertEquals(v1.path("stress"), v2.path("stress"));
-        JsonNode effect = v2.path("effects").get(0);
+        assertEquals(MAPPER.readTree("{\"on\":0,\"slots\":7,\"total\":7}"), hero.path("hp"));
+        assertEquals(MAPPER.readTree("{\"on\":0,\"slots\":7,\"total\":12}"), hero.path("stress"));
+        JsonNode effect = hero.path("effects").get(0);
         assertEquals("permanent", effect.path("until").asText());
         assertEquals("c1", effect.path("sourceKey").asText());
-        // v1: manualChanges {hp: 1, stress: 1}, vitalityTotalChanges {hp: 1} (the stress total of 12 already held the slot).
-        for (JsonNode record : effect.path("permanentGrants")) {
-            String stat = record.path("stat").asText();
-            assertEquals(legacyEffect.path("manualChanges").path(stat).asInt(), record.path("slots").asInt(), stat);
-            assertEquals(legacyEffect.path("vitalityTotalChanges").path(stat).asInt(0), record.path("total").asInt(), stat);
-        }
-        assertEquals(2, effect.path("permanentGrants").size());
+        // One slot each; the HP total grew with it, the Stress total of 12 already held the slot.
+        Map<String, List<Integer>> recorded = new LinkedHashMap<>();
+        for (JsonNode record : effect.path("permanentGrants"))
+            recorded.put(record.path("stat").asText(), List.of(record.path("slots").asInt(), record.path("total").asInt()));
+        assertEquals(Map.of("hp", List.of(1, 1), "stress", List.of(1, 0)), recorded);
     }
 
     @Test
@@ -273,11 +244,11 @@ class SpecialCardBatchesTest {
     }
 
     /**
-     * A converted Vitality effect (convertV1VitalityEffect, i5-special-actions.test.ts) keeps v1's marker, so the host's
-     * migrateVitality never re-creates it on a save, and its edit-mode removal passes v1's own save check and stays removed.
+     * A Vitality effect as the browser's migrateVitality writes it (vitality.ts, i5-special-actions.test.ts) keeps the {@code vitality} marker, so the host's
+     * migrateVitality never re-creates it on a save, and its edit-mode removal passes the Vitality save check and stays removed.
      */
     @Test
-    void aConvertedVitalityEffectStaysSingleOnTheHostAndItsRemovalStaysGone() throws Exception {
+    void aMigratedVitalityEffectStaysSingleOnTheHostAndItsRemovalStaysGone() throws Exception {
         ObjectNode previous = (ObjectNode) MAPPER.readTree("""
                 {"vitalityBenefits":["hp","thresholds"],"loadout":[],"vault":[{"name":"Vitality"}],
                  "hp":{"slots":7,"total":7,"on":7},"stress":{"slots":6,"total":12,"on":1},
@@ -292,7 +263,7 @@ class SpecialCardBatchesTest {
         SpecialCardActions.preserveSave(unchanged, previous, true, true);
         assertEquals(previous.path("effects"), unchanged.path("effects"));
 
-        // The browser's removePermanentEffect: slots and total back, effect gone, v1's removal markers.
+        // The browser's removePermanentEffect: slots and total back, effect gone, the Vitality removal markers.
         ObjectNode removed = previous.deepCopy();
         removed.putArray("effects");
         ((ObjectNode) removed.get("hp")).put("slots", 6).put("total", 6).put("on", 6);
@@ -303,16 +274,16 @@ class SpecialCardBatchesTest {
         SpecialCardActions.migrateVitality(removed);
         assertTrue(removed.path("effects").isEmpty());
 
-        // A removal that does not take the recorded slots back is refused, as for a v1 Vitality effect.
+        // A removal that does not take the recorded slots back is refused.
         ObjectNode unreversed = previous.deepCopy();
         unreversed.putArray("effects");
         unreversed.putObject("vitalityRemoval").put("effectId", "vitality-permanent").put("editMode", true);
         assertThrows(IllegalArgumentException.class, () -> SpecialCardActions.preserveSave(unreversed, previous, true, true));
     }
 
-    /** The host reads the converted cards through the source accessor, as valid v2 sources. */
+    /** The host reads the maintained cards through the source accessor, as valid automation sources. */
     @Test
-    void theMaintainedMassDisguiseAndNightTerrorAreValidV2SourcesOnTheHost() throws Exception {
+    void theMaintainedSpecialCardsAreValidSourcesOnTheHost() throws Exception {
         LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         // Vitality converted with card vaulting.

@@ -110,7 +110,7 @@ class AutomationBatchInvitationClaimsTest {
         claim(claim(CLEAR, EFFECT), sheets);
         assertEquals(2, sheets.get("ally").path("stress").path("on").asInt());
         JsonNode effect = sheets.get("ally").path("effects").get(0);
-        // The effect comes from the inviting character's source, as v1 names the claim's caster.
+        // The effect comes from the inviting character's source: the claim's caster.
         assertEquals("caster", effect.path("sourceActorId").asText());
         assertEquals("c1", effect.path("sourceKey").asText());
         assertEquals("Battle Cry", effect.path("source").asText());

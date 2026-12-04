@@ -64,7 +64,7 @@ class SourceAutomationTest {
     }
 
     @Test
-    void catalogCopyWinsAndAMigratedSourceNeverRevivesTheStoredV1Copy() {
+    void catalogCopyWinsAndAMigratedSourceNeverRevivesTheStoredLegacyCopy() {
         SourceAutomation migrated = SourceAutomation.resolve(V2, V1);
         assertTrue(migrated.isV2());
         assertEquals(SourceAutomation.Origin.CATALOG, migrated.origin());
@@ -81,7 +81,7 @@ class SourceAutomationTest {
     }
 
     @Test
-    void validatesV2BeforeExposingIt() {
+    void validatesTheAutomationBeforeExposingIt() {
         SourceAutomation.Validation valid = SourceAutomation.of(V2).validate("classes", "Stance");
         assertTrue(valid.valid(), valid.problem());
         assertSame(V2, valid.automation().raw());

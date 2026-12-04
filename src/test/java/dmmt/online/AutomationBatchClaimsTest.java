@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * Per-roll claims of v2 after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
- * identity. Claims follow v1's `featureUses` semantics (once per roll, exclusive groups, repeatable triggers, the
+ * Per-roll claims of after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
+ * identity. Claims are kept in the roll's `featureUses` (once per roll, exclusive groups, repeatable triggers, the
  * once-per-effect claim of an actor-wide group); a repeated, duplicate or stale batch is rejected and changes nothing.
  */
 class AutomationBatchClaimsTest {
@@ -98,7 +98,7 @@ class AutomationBatchClaimsTest {
                 apply(request("hero", "f1", "s", claimed), "hero", claimed, two, identity(null, null)).path("featureUses").toString());
         assertEquals("[\"hero:v2:f1:r\",\"hero:v2:f2:r\"]",
                 apply(request("hero", "f2", "r", claimed), "hero", claimed, once, identity(null, null)).path("featureUses").toString());
-        // v1 claims (`actor:key:id`) on the same roll are kept and never collide with v2 claims.
+        // Leftover version-1 claims (`actor:key:id`) on the same roll are kept and never collide with these claims.
         ObjectNode mixed = roll("hero");
         mixed.putArray("featureUses").add("hero:feat:Trick:r");
         assertEquals("[\"hero:feat:Trick:r\",\"hero:v2:f1:r\"]",
@@ -205,12 +205,12 @@ class AutomationBatchClaimsTest {
     }
 
     /**
-     * A v1 effect has no key; the runtime reads its name as the key (dispatch.ts), so a v2 removal or a `replaceKey` replacement
-     * of a same-named v1 effect (as v1's addEffect replaces it by name) names the effect by its name, and the host applies it
-     * rather than rejecting it as changed. Intended: it is the v1 replace-by-name behaviour the converter keeps with replaceKey.
+     * An effect without a key (a leftover version-1 effect); the runtime reads its name as the key (dispatch.ts), so a removal
+     * or a `replaceKey` replacement of a same-named keyless effect names the effect by its name, and the host applies it rather
+     * than rejecting it as changed. Intended: replaceKey replaces a keyless effect by name.
      */
     @Test
-    void removesAKeylessV1EffectByItsNameAsTheRuntimeKeysIt() {
+    void removesAKeylessEffectByItsNameAsTheRuntimeKeysIt() {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "act").put("label", "Trick");
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");

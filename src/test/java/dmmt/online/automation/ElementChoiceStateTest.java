@@ -60,7 +60,7 @@ class ElementChoiceStateTest {
     }
 
     @Test
-    void theRewrittenCatalogEntryIsAV2SourceWithTheOptionalEnumState() throws Exception {
+    void theRewrittenCatalogEntryIsAValidSourceWithTheOptionalEnumState() throws Exception {
         JsonNode automation = elementalist();
         assertTrue(automation.has("rules"));
         JsonNode state = automation.path("rules").get(0).path("steps").get(0);

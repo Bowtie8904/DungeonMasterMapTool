@@ -8,13 +8,10 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,16 +20,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * A roll in chat posted again without some of its dice ({@link RepostedRolls}, the v2 {@code repostRoll} step), compared
- * with v1's Deathrun continuation. {@link V1} is the v1 host's {@code BoneValorRules.continueDeathrun} and {@code keptWeaponDice}
- * kept here verbatim as the parity reference.
+ * A roll in chat posted again without some of its dice ({@link RepostedRolls}, the {@code repostRoll} step), as Deathrun
+ * continues its damage on the next target.
  */
 class RepostedRollsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    /** The cases of v1's BoneValorRulesTest, with v1's results, on the first roll a v2 run reposts. */
+    /** Deathrun continuations of a Smite-doubled, a plain, a kept-highest and a mixed weapon roll. */
     @Test
-    void matchesTheV1DeathrunContinuationCases() {
+    void continuesDeathrunDamageWithoutTheRemovedDie() {
         ObjectNode smite = obj("""
                 {"expression":"(3d8+2+1d6)*2","total":44,"rolls":[3,4,8,5],"source":"damage","label":"Sword damage",
                  "breakdown":[{"label":"Weapon","expression":"3d8","total":15,"rolls":[3,4,8]},
@@ -59,7 +55,7 @@ class RepostedRollsTest {
         assertEquals("Removed 14", second.path("featureRoll").path("consequence").asText());
         assertEquals("Deathrun", second.path("featureRoll").path("name").asText());
         for (String field : List.of("id", "ts", "featureUses")) assertFalse(second.has(field), field);
-        // v1 then removed the original die 1 (the 4), which is now the second face.
+        // The original die 1 (the 4) is now the second face.
         assertEquals(10, RepostedRolls.repost(second, List.of(1), null, null, "Deathrun", 100).path("total").asInt());
         assertEquals(22, plain.path("total").asInt());
 
@@ -72,7 +68,7 @@ class RepostedRollsTest {
         assertEquals("2d8 + 5", kept.path("expression").asText());
         assertEquals("[4,7]", kept.path("rolls").toString());
         assertEquals(11, kept.path("breakdown").path(0).path("total").asInt());
-        // v1 never removes an originally dropped die.
+        // An originally dropped die cannot be removed.
         assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(dropped, List.of(0), null, null, "Deathrun", 100));
 
         ObjectNode mixed = obj("""
@@ -89,11 +85,11 @@ class RepostedRollsTest {
     }
 
     /**
-     * v1 inserted a die a feature maximized (Versatile Fighter) into the run as a removable die; the option-tagged entry lists it in
-     * {@code maximized}, addressed after the faces. v1's BoneValorRulesTest cases, with v1's results.
+     * A die a feature maximized (Versatile Fighter) is a removable die of the run; the option-tagged entry lists it in
+     * {@code maximized}, addressed after the faces.
      */
     @Test
-    void removesAMaximizedDieAsV1Did() {
+    void removesAMaximizedDie() {
         ObjectNode mixed = obj("""
                 {"expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],
                  "breakdown":[{"label":"Weapon","expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],"option":"option:effect:r:damage","maximized":[6]}]}""");
@@ -148,76 +144,31 @@ class RepostedRollsTest {
     }
 
     /**
-     * Randomized v1 parity: every Deathrun run (plain, kept-highest and mixed weapon pools, a doubled roll and a Smite-doubled
-     * one) gives the same total after every removed die, removing the same die in v1 (by its index in the first roll) and in
-     * v2 (by its position in the latest roll).
+     * Generated Deathrun runs (reposted-roll-runs.json: plain, doubled and Smite-doubled rolls of kept-highest and mixed weapon
+     * pools): every removal of a die, by its position in the latest roll, leaves the listed total, expression and faces of the
+     * roll and of its weapon entry.
      */
     @Test
-    void randomRunsMatchV1Totals() {
-        Random random = new Random(20261202);
+    void generatedRunsLeaveTheListedRolls() throws Exception {
+        JsonNode runs = JSON.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/reposted-roll-runs.json").toFile())
+                .path("runs");
         int compared = 0;
-        for (int run = 0; run < 400; run++) {
-            String mode = List.of("plain", "doubled", "smite").get(random.nextInt(3));
-            Set<Integer> used = new HashSet<>();
-            List<String> terms = new ArrayList<>();
-            List<Integer> faces = new ArrayList<>();
-            int termCount = 1 + random.nextInt(2);
-            for (int t = 0; t < termCount; t++) {
-                int sides = List.of(10, 12, 20).get(random.nextInt(3));
-                int count = 1 + random.nextInt(4);
-                int keep = count > 1 && random.nextBoolean() ? 1 + random.nextInt(count - 1) : count;
-                terms.add(count + "d" + sides + (keep < count ? "kh" + keep : ""));
-                for (int i = 0; i < count; i++) {
-                    int face;
-                    do face = 1 + random.nextInt(sides); while (!used.add(face));
-                    faces.add(face);
-                }
-            }
-            String weapon = String.join("+", terms);
-            int weaponTotal = DiceRoller.totalFor(weapon, faces, 100);
-            int bonus = random.nextInt(4), extra = 1 + random.nextInt(6);
-            ObjectNode roll = JSON.createObjectNode().put("source", "damage").put("label", "Damage");
-            ArrayNode rolls = roll.putArray("rolls");
-            faces.forEach(rolls::add);
-            rolls.add(extra);
-            ArrayNode breakdown = roll.putArray("breakdown");
-            boolean doubled = mode.equals("doubled");
-            String wrap = doubled ? "(%s)*2" : "%s";
-            int factor = doubled ? 2 : 1;
-            ObjectNode base = breakdown.addObject().put("label", "Weapon").put("expression", wrap.formatted(weapon)).put("total", weaponTotal * factor);
-            faces.forEach(base.putArray("rolls")::add);
-            if (bonus > 0) breakdown.addObject().put("label", "Bonus").put("expression", wrap.formatted(String.valueOf(bonus)))
-                    .put("total", bonus * factor).putArray("rolls");
-            breakdown.addObject().put("label", "Extra").put("expression", wrap.formatted("1d6")).put("total", extra * factor).putArray("rolls").add(extra);
-            int sum = weaponTotal + bonus + extra;
-            String body = weapon + (bonus > 0 ? "+" + bonus : "") + "+1d6";
-            if (mode.equals("smite")) breakdown.addObject().put("label", "Smite").put("expression", String.valueOf(sum)).put("total", sum).putArray("rolls");
-            roll.put("expression", mode.equals("plain") ? body : "(" + body + ")*2").put("total", mode.equals("plain") ? sum : sum * 2);
-
-            ObjectNode v1Run = JSON.createObjectNode();
-            v1Run.set("deathrunRoll", roll.deepCopy());
-            ArrayNode remaining = v1Run.putArray("deathrunRemaining");
-            V1.keptWeaponDice(base).forEach(remaining::add);
-            ObjectNode v2 = roll;
-            while (remaining.size() > 1) {
-                int index = remaining.get(random.nextInt(remaining.size())).asInt();
-                int face = faces.get(index);
-                ObjectNode v1Next = V1.continueDeathrun(v1Run, JSON.getNodeFactory().numberNode(index));
-                int position = -1;
-                JsonNode current = v2.path("breakdown").path(0).path("rolls");
-                for (int i = 0; i < current.size(); i++) if (current.get(i).asInt() == face) position = i;
-                assertTrue(position >= 0, "the removed die is still in the reposted roll");
-                v2 = RepostedRolls.repost(v2, List.of(position), null, null, "Deathrun", 100);
-                assertEquals(v1Next.path("total").asInt(), v2.path("total").asInt(), mode + " " + roll);
-                assertEquals(v1Next.path("breakdown").path(0).path("total").asInt(), v2.path("breakdown").path(0).path("total").asInt());
-                assertEquals(v1Next.path("expression").asText(), v2.path("expression").asText(), mode + " " + roll);
-                assertEquals(v1Next.path("breakdown").path(0).path("expression").asText(), v2.path("breakdown").path(0).path("expression").asText());
-                assertEquals(v1Next.path("rolls"), v2.path("rolls"));
-                assertEquals(v1Next.path("breakdown").path(0).path("rolls"), v2.path("breakdown").path(0).path("rolls"));
+        for (JsonNode run : runs) {
+            ObjectNode roll = (ObjectNode) run.path("roll").deepCopy();
+            String name = run.path("mode").asText() + " " + run.path("roll").path("expression").asText();
+            for (JsonNode removal : run.path("removals")) {
+                roll = RepostedRolls.repost(roll, List.of(removal.path("position").asInt()), null, null, "Deathrun", 100);
+                assertEquals(removal.path("total").asInt(), roll.path("total").asInt(), name);
+                assertEquals(removal.path("expression").asText(), roll.path("expression").asText(), name);
+                assertEquals(removal.path("rolls"), roll.path("rolls"), name);
+                JsonNode weapon = roll.path("breakdown").path(0);
+                assertEquals(removal.path("weapon").path("total").asInt(), weapon.path("total").asInt(), name);
+                assertEquals(removal.path("weapon").path("expression").asText(), weapon.path("expression").asText(), name);
+                assertEquals(removal.path("weapon").path("rolls"), weapon.path("rolls"), name);
                 compared++;
             }
         }
-        assertTrue(compared > 400, "compared " + compared + " removals");
+        assertEquals(81, compared);
     }
 
     @Test
@@ -275,88 +226,5 @@ class RepostedRollsTest {
         ObjectNode outOfRange = request.deepCopy();
         ((ArrayNode) outOfRange.path("operations").get(0).path("dice")).set(0, JSON.getNodeFactory().numberNode(9));
         assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> apply.apply(outOfRange)).status());
-    }
-
-    /** v1's host continuation, verbatim from {@code BoneValorRules} (the parity reference). */
-    private static final class V1 {
-        static ObjectNode continueDeathrun(ObjectNode run, JsonNode removedIndex) {
-            if (!removedIndex.isInt() || !(run.path("deathrunRoll") instanceof ObjectNode original)
-                    || !(run.path("deathrunRemaining") instanceof ArrayNode remaining))
-                throw new IllegalArgumentException("Choose a remaining Deathrun weapon die to remove.");
-            int remove = removedIndex.asInt(), position = -1;
-            for (int i = 0; i < remaining.size(); i++) if (remaining.get(i).asInt() == remove) position = i;
-            if (position < 0 || remaining.size() <= 1)
-                throw new IllegalArgumentException("That die was already removed or Deathrun has no more targets.");
-            remaining.remove(position);
-            Set<Integer> kept = new HashSet<>();
-            remaining.forEach(index -> kept.add(index.asInt()));
-            ObjectNode result = original.deepCopy();
-            JsonNode base = original.path("breakdown").path(0);
-            int multiplier = base.path("expression").asText().matches("^\\(.*\\)\\*2$") ? 2 : 1;
-            Set<Integer> initial = new HashSet<>(keptWeaponDice(base));
-            ArrayNode faces = result.putArray("rolls"), baseFaces = ((ObjectNode) result.path("breakdown").path(0)).putArray("rolls");
-            int lost = 0;
-            for (int i = 0; i < original.path("rolls").size(); i++) {
-                JsonNode face = original.path("rolls").path(i);
-                if (i >= base.path("rolls").size() || kept.contains(i)) {
-                    faces.add(face);
-                    if (i < base.path("rolls").size()) baseFaces.add(face);
-                } else if (initial.contains(i)) lost += face.asInt() * multiplier;
-            }
-            result.put("total", original.path("total").asInt() - lost);
-            ObjectNode detail = (ObjectNode) result.path("breakdown").path(0);
-            detail.put("total", base.path("total").asInt() - lost);
-            String originalBase = base.path("expression").asText();
-            String updatedBase = remainingExpression(originalBase, kept);
-            detail.put("expression", updatedBase);
-            String originalExpression = original.path("expression").asText();
-            String search = originalBase.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-            String replacement = updatedBase.replaceFirst("^\\((.*)\\)\\*2$", "$1");
-            int baseStart = originalExpression.indexOf(search);
-            if (baseStart < 0) throw new IllegalArgumentException("Deathrun damage no longer matches its weapon dice.");
-            result.put("expression", originalExpression.substring(0, baseStart) + replacement
-                    + originalExpression.substring(baseStart + search.length()));
-            for (JsonNode part : result.path("breakdown")) {
-                if (!List.of("Smite", "Invoke Torment", "First Strike").contains(part.path("label").asText()) || !part.path("rolls").isEmpty()) continue;
-                ObjectNode smite = (ObjectNode) part;
-                int bonus = smite.path("total").asInt() - lost;
-                smite.put("total", bonus).put("expression", String.valueOf(bonus));
-                result.put("total", result.path("total").asInt() - lost);
-            }
-            return result;
-        }
-
-        private static String remainingExpression(String expression, Set<Integer> kept) {
-            var pools = Pattern.compile("(\\d+)d(\\d+)(?:kh(\\d+))?", Pattern.CASE_INSENSITIVE).matcher(expression);
-            List<String> parts = new ArrayList<>();
-            int offset = 0;
-            while (pools.find()) {
-                int rolled = Integer.parseInt(pools.group(1)), count = 0;
-                for (int i = offset; i < offset + rolled; i++) if (kept.contains(i)) count++;
-                if (count > 0) parts.add(count + "d" + pools.group(2));
-                offset += rolled;
-            }
-            if (parts.isEmpty()) throw new IllegalArgumentException("Deathrun has no remaining weapon dice.");
-            String result = String.join("+", parts);
-            return expression.matches("^\\(.*\\)\\*2$") ? "(" + result + ")*2" : result;
-        }
-
-        static List<Integer> keptWeaponDice(JsonNode base) {
-            List<Integer> indices = new ArrayList<>();
-            var pools = Pattern.compile("(\\d+)d(\\d+)(?:kh(\\d+))?", Pattern.CASE_INSENSITIVE).matcher(base.path("expression").asText());
-            int offset = 0;
-            while (pools.find()) {
-                int rolled = Integer.parseInt(pools.group(1));
-                int count = pools.group(3) == null ? rolled : Integer.parseInt(pools.group(3));
-                List<Integer> current = new ArrayList<>();
-                for (int i = offset; i < offset + rolled; i++) current.add(i);
-                current.sort(java.util.Comparator.<Integer>comparingInt(i -> base.path("rolls").path(i).asInt()).reversed()
-                        .thenComparing(java.util.Comparator.reverseOrder()));
-                indices.addAll(current.subList(0, Math.min(count, current.size())));
-                offset += rolled;
-            }
-            indices.sort(Integer::compareTo);
-            return indices;
-        }
     }
 }

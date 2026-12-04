@@ -17,11 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the v2 runtime builds for Resurrection, v1's {@code party} and {@code allActors} targets (Luckbringer, Rally),
+ * The batches the browser runtime builds for Resurrection, the {@code party} and {@code allActors} targets (Luckbringer, Rally),
  * {@code anyActor} (Wall Walk on an NPC token, Tava's Armor) and an {@code exclusiveSource} / host-run {@code endOnSourceSevere} effect
  * (Eye of the Storm, stacking {@code replaceSourceEverywhere}), pinned by the browser test {@code k8-host-linked-workflows.test.ts} in
- * {@code k8-host-linked-batches.json}, apply on the host and leave the sheets as v1's host did ({@code OnlineSessionServer.handleFeature},
- * {@code resolveFeatureTargets}, {@code applyFeatureSteps}, {@code removeSevereEffectsFromSource}, {@code resolveSplendorAction}).
+ * {@code k8-host-linked-batches.json}, apply on the host and leave the sheets as each scenario's {@code expected} says.
  */
 class AutomationBatchPartyTargetsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -54,15 +53,8 @@ class AutomationBatchPartyTargetsTest {
         return keys;
     }
 
-    /** v1's {@code removeSevereEffectsFromSource} predicate, restated: an exclusive effect of that caster and source. */
-    private static boolean v1Swept(JsonNode effect, String caster, String source) {
-        return (effect.path("endOnSourceSevere").asBoolean() || effect.path("exclusiveSource").asBoolean()
-                || "replaceSourceEverywhere".equals(effect.path("stacking").asText()))
-                && caster.equals(effect.path("sourceActorId").asText()) && source.equals(effect.path("sourceKey").asText());
-    }
-
     @Test
-    void batchesLeaveTheSheetsAsV1sHostDid() throws Exception {
+    void batchesLeaveTheSheetsAsExpected() throws Exception {
         JsonNode scenarios = scenarios();
         assertEquals(6, scenarios.size());
         for (JsonNode scenario : scenarios) {
@@ -83,7 +75,7 @@ class AutomationBatchPartyTargetsTest {
                     assertEquals(expected.path("vault").size(), sheet.path("vault").size(), name + ": vault");
                     for (int i = 0; i < expected.path("vault").size(); i++) {
                         assertEquals(expected.path("vault").path(i).asText(), sheet.path("vault").path(i).path("name").asText(), name);
-                        // v1 vaults Resurrection permanently (resurrectionVaulted); v2 marks the card.
+                        // Resurrection is vaulted permanently: the card is marked.
                         assertTrue(sheet.path("vault").path(i).path("permanentlyVaulted").asBoolean(), name + ": permanent");
                     }
                     assertEquals(0, sheet.path("loadout").size(), name + ": loadout");
@@ -113,7 +105,7 @@ class AutomationBatchPartyTargetsTest {
         ObjectNode unchanged = saved.deepCopy();
         SplendorActions.preserveSave(unchanged, saved);
         assertEquals(saved.path("vault"), unchanged.path("vault"));
-        // A permanently vaulted card without the lock (a v2 Vitality's) is not forced back, as v1 guarded only Resurrection here.
+        // A permanently vaulted card without the lock (a Vitality's) is not forced back: only the lock keeps a card vaulted here.
         ObjectNode vitality = saved.deepCopy();
         ((ObjectNode) vitality.withArray("vault").get(0)).remove("vaultLocked");
         ObjectNode edited = vitality.deepCopy();
@@ -122,7 +114,7 @@ class AutomationBatchPartyTargetsTest {
         assertEquals(0, edited.path("vault").size());
     }
 
-    /** v1 swept once before applying to every target: one batch can give the caster's effect to two characters. */
+    /** The caster's earlier effects are swept once before the batch applies to every target: one batch can give the caster's effect to two characters. */
     @Test
     void oneBatchAppliesAnExclusiveEffectToTwoCharacters() throws Exception {
         JsonNode scenario = scenario("Eye of the Storm on an ally leaves the other ally");
@@ -147,8 +139,7 @@ class AutomationBatchPartyTargetsTest {
 
     /**
      * Eye of the Storm (endOnSourceSevere on a host-run target action, replaceSourceEverywhere): the caster's earlier effect leaves
-     * a character the run did not stage, as v1's removeSevereEffectsFromSource swept every actor; another caster's and another
-     * source's stay.
+     * every character, staged by the run or not; another caster's and another source's stay.
      */
     @Test
     void theHostRemovesTheCastersEffectFromEveryOtherCharacter() throws Exception {
@@ -163,13 +154,9 @@ class AutomationBatchPartyTargetsTest {
         ObjectNode actor = sheets.get("pc-1");
         actor.withArray("effects").addObject().put("id", "own-old").put("key", "Eye of the Storm").put("name", "Eye of the Storm")
                 .put("until", "manual").put("sourceKey", source).put("sourceActorId", "pc-1");
-        List<String> v1Kept = new ArrayList<>();
-        for (JsonNode effect : other.path("effects")) if (!v1Swept(effect.has("stacking") ? effect : ((ObjectNode) effect.deepCopy())
-                .put("endOnSourceSevere", true), "pc-1", source)) v1Kept.add(effect.path("id").asText());
         AutomationBatch.Result result = AutomationBatch.apply(scenario.path("request"), "pc-1", sheets, 0);
         List<String> kept = new ArrayList<>();
         for (JsonNode effect : sheets.get("pc-3").path("effects")) kept.add(effect.path("id").asText());
-        assertEquals(v1Kept, kept);
         assertEquals(List.of("another-caster", "another-source"), kept);
         assertEquals(0, sheets.get("pc-1").path("effects").size());
         assertTrue(result.changedActors().contains("pc-3"));
@@ -196,7 +183,7 @@ class AutomationBatchPartyTargetsTest {
         assertEquals(403, rejection.status());
     }
 
-    /** Wall Walk on an NPC token: the token's sheet starts with the effect, as v1's host stored it on an empty sheet. */
+    /** Wall Walk on an NPC token: the token's sheet starts with the effect on an empty sheet. */
     @Test
     void anEffectStartsTheSheetOfAnActorWithoutOne() throws Exception {
         JsonNode scenario = scenario("Wall Walk on an NPC token");
@@ -208,7 +195,7 @@ class AutomationBatchPartyTargetsTest {
         // Such a sheet holds no character data: it gets no host-linked copy (not a party, allActors or help candidate).
         assertFalse(LinkedActors.hasCharacter(sheets.get("npc-1")));
         assertTrue(LinkedActors.hasCharacter(sheets.get("pc-1")));
-        // Cast again on the token, whose effects the sheet cannot see: the caster's earlier Wall Walk is replaced, as v1's sweep did.
+        // Cast again on the token, whose effects the sheet cannot see: the caster's earlier Wall Walk is replaced.
         ObjectNode again = scenario.path("request").deepCopy();
         for (JsonNode op : again.withArray("operations")) {
             if ("applyEffect".equals(op.path("type").asText())) ((ObjectNode) op).put("id", "k8-effect-again");

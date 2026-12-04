@@ -181,7 +181,7 @@ class HostCatalogTest {
     }
 
     @Test
-    void invalidV2SourcesAreLoggedWithEntryAndFieldPaths() throws Exception {
+    void invalidAutomationSourcesAreLoggedWithEntryAndFieldPaths() throws Exception {
         ObjectNode catalog = items();
         ((ObjectNode) catalog.path("entries").get(0)).remove("automation");
         ((com.fasterxml.jackson.databind.node.ArrayNode) catalog.path("entries")).addObject().put("id", "lantern").put("name", "Lantern")
@@ -200,7 +200,7 @@ class HostCatalogTest {
         try {
             HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
             assertEquals(2, snapshot.document("items").path("entries").size());
-            // The catalog's v2 source replaces a sheet's stored copy instead of falling back to it.
+            // The catalog's source replaces a sheet's stored (leftover version-1) copy instead of falling back to it.
             assertTrue(snapshot.automation("item:Lantern", "Lantern", MAPPER.readTree("{\"actions\":[]}")).has("rules"));
         } finally {
             logger.removeHandler(handler);
@@ -260,8 +260,8 @@ class HostCatalogTest {
     }
 
     @Test
-    void theLiveV2TempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
-        // The maintained Tempest is v2: the card holds the three casts and their damage rules, and each spell its own.
+    void theTempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
+        // The maintained Tempest: the card holds the three casts and their damage rules, and each spell its own.
         LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
         var card = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
@@ -280,25 +280,6 @@ class HostCatalogTest {
         }
         String spell = Character.toUpperCase(names[0].charAt(0)) + names[0].substring(1);
         assertTrue(snapshot.automation("card:Tempest/" + spell, spell, MAPPER.nullNode()).has("rules"));
-    }
-
-    @Test
-    void tempestSpellsResolveCanonicalDamageAndPreserveLegacyActionSources() throws Exception {
-        // The v1 Tempest (the maintained card is v2).
-        LiveCatalogs.copy(V1Catalogs.directory(), "domain-cards", directory);
-        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
-        String[] names = {"Blizzard", "Hurricane", "Sandstorm"};
-        String[] dice = {"2d20+8", "3d10+10", "5d6+9"};
-        var legacy = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
-        assertEquals(3, legacy.path("actions").size());
-        for (int i = 0; i < names.length; i++) {
-            var automation = snapshot.automation("card:Tempest/" + names[i], names[i], MAPPER.nullNode());
-            var trigger = automation.path("conditionalRollTriggers").get(0);
-            assertEquals("card:" + names[i], trigger.path("on").asText());
-            assertEquals(dice[i], trigger.path("damage").path("dice").asText());
-            assertTrue(trigger.path("successIfKnown").asBoolean());
-            assertEquals(dice[i], legacy.path("conditionalRollTriggers").get(i).path("damage").path("dice").asText());
-        }
         assertTrue(snapshot.card("Tempest").path("text").asText().startsWith("Choose one of the following tempests"));
     }
 

@@ -18,12 +18,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the v2 runtime builds for converted Beastform and Evolution actions ({@code transform}: the composed form
+ * The batches the browser runtime builds for Beastform and Evolution actions ({@code transform}: the composed form
  * effect with its replacement weapon, granted features and transformation marker, and the Stress it pays), pinned by the browser
  * test {@code j1-transform.test.ts} in {@code j1-transform-batches.json}, apply on the host and leave a sheet the host reads as it
- * reads v1's sheet after v1's {@code transformBeastform} (druid.ts, which the browser test runs): the same marked Stress and Hope,
- * the same host stat totals (traits, Evasion, thresholds, Proficiency), and the same last-HP drop ({@code DruidEffects.normalize}).
- * v1 transformed only in the browser, so the host has no v1 transformation path to compare; the fixture's {@code v1} is that sheet.
+ * reads the scenario's expected sheet (the fixture's {@code v1} field): the same marked Stress and Hope, the same host stat totals
+ * (traits, Evasion, thresholds, Proficiency), and the same last-HP drop ({@code DruidEffects.normalize}).
  */
 class AutomationBatchTransformTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -59,7 +58,7 @@ class AutomationBatchTransformTest {
     }
 
     @Test
-    void theHostDropsAV2FormAtTheLastHitPointAsItDroppedAV1Beastform() throws Exception {
+    void theHostDropsAFormAtTheLastHitPoint() throws Exception {
         JsonNode scenario = scenarios().get(0);
         ObjectNode sheet = (ObjectNode) scenario.path("start").deepCopy();
         AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);

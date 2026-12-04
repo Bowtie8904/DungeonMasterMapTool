@@ -14,11 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * The batches the v2 runtime builds for the converted Warlock actions (Patron Dice: heal, Ire, Vengeance; Diminish My
+ * The batches the browser runtime builds for the Warlock actions (Patron Dice: heal, Ire, Vengeance; Diminish My
  * Foes), pinned by the browser test {@code i2-warlock.test.ts} in {@code i2-warlock-batches.json}, apply on the host and leave the
- * sheet as v1's host did: {@code OnlineSessionServer.resolveWarlockAction} pays the Favor (Vengeance: only its declared cost) and
- * clears one marked HP per Patron Die that rolled 4 or more. The fixture's {@code expected} is v1's result
- * for the same dice, computed by the browser test from a restatement of that host code.
+ * sheet as each scenario's {@code expected} says for the same dice: the Favor is paid (Vengeance: only its declared cost) and
+ * one marked HP is cleared per Patron Die that rolled 4 or more.
  */
 class AutomationBatchWarlockActionsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -35,7 +34,7 @@ class AutomationBatchWarlockActionsTest {
     }
 
     @Test
-    void batchesOfTheV2RuntimeLeaveTheSheetAsV1sHostDid() throws Exception {
+    void batchesLeaveTheSheetAsExpected() throws Exception {
         JsonNode scenarios = TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile()));
         assertEquals(7, scenarios.size());
         for (JsonNode raw : scenarios) {

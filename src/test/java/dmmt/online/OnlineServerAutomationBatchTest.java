@@ -23,7 +23,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         ObjectNode sheet = communitySheet("Seaborne");
-        // The v2 "Rally" below is a synthetic copy; the maintained catalog's v1 Rally would win over it (catalog wins).
+        // The "Rally" below is a synthetic copy; the maintained catalog's Rally would win over it (catalog wins).
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         // The workflow source declares the state it writes (setState is checked against the v2 declarations).
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally").set("automation", MAPPER.readTree(
@@ -246,7 +246,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
 
     /**
      * The consequences of an after-roll rule (payment, item, Fear) commit with the change of the roll in chat in one
-     * transaction, like the v1 host applies them with the trigger; a stale item or Fear changes nothing, roll included.
+     * transaction; a stale item or Fear changes nothing, roll included.
      */
     @Test
     void postRollConsequencesCommitWithTheRollChangeOrNotAtAll() throws Exception {
@@ -325,13 +325,13 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     }
 
     /**
-     * End to end: the converted Endless Charisma and Support Tank (shared fixture, asserted against convert-v1.ts by
-     * g2b-parity.test.ts) claim the roll in chat through the automation batch like v1's featureUses. The claims persist with the
+     * End to end: Endless Charisma and Support Tank (shared fixture roll-claims-parity.json, also read by g2b-parity.test.ts)
+     * claim the roll in chat through the automation batch, in the roll's featureUses. The claims persist with the
      * roll and reach every client, a second rule of the claim group, a repeated or duplicate batch and a batch after a reconnect
      * are rejected unchanged, and an ally rule applies to another character's roll only. The roll carries its host-derived identity.
      */
     @Test
-    void v2RollClaimsPersistAcrossReconnectsAndRejectRepeatsLikeV1() throws Exception {
+    void rollClaimsPersistAcrossReconnectsAndRejectRepeats() throws Exception {
         JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/roll-claims-parity.json").toFile());
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("friend").name("Friend").ownerId(playerId()).build());
@@ -364,7 +364,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             assertEquals(update.path("featureUses"), savedRoll(roll).path("featureUses"));
             assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt());
 
-            // Another rule of the claim group (v1: "Another choice from this feature was already used on that roll.") changes nothing.
+            // Another rule of the claim group changes nothing.
             ObjectNode current = (ObjectNode) roll.deepCopy();
             current.set("rolls", update.path("rolls").deepCopy());
             current.set("total", update.path("total").deepCopy());
@@ -442,7 +442,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
 
     /** v2: the roll and the layer change commit together; the aura (an effect that lasts while the pool is above 0) ends with the last layer. */
     @Test
-    void layerRollOfV2CommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
+    void layerRollCommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("aura-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("confusing-aura");
@@ -502,7 +502,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
      * lifecycle settles.
      */
     @Test
-    void batchesOfTheV2RuntimeApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
+    void batchesApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
         JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/g3d-batches.json").toFile());
         String cookie = cookie();
         int n = 0;
@@ -540,9 +540,9 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         }
     }
 
-    /** v2: the unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
+    /** The unit is used up, and the portion pool refilled, in the same batch that pays the last portion. */
     @Test
-    void portionsOfV2RefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
+    void portionsRefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
@@ -589,7 +589,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         assertEquals(200, automationBatchHttp(cookie, thrown).statusCode());
         JsonNode afterThrow = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
         assertEquals(5, afterThrow.path("resources").path("jam_portions").asInt());
-        // An emptied stack leaves the sheet, as in v1; an action of the used-up jar cannot be committed any more.
+        // An emptied stack leaves the sheet; an action of the used-up jar cannot be committed any more.
         assertEquals(0, afterThrow.path("inventory").size());
         ObjectNode again = eat.apply(afterThrow);
         g3dPool(again, actor.getId(), "jam_portions", "mark", 1, 5, 4);

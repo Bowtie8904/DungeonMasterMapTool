@@ -31,7 +31,7 @@ class HelpAllyTest {
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/k1-help-ally.json");
 
     @Test
-    void theHostBuildsTheSharedV2HelpEffects() throws Exception {
+    void theHostBuildsTheSharedHelpEffects() throws Exception {
         JsonNode cases = MAPPER.readTree(Files.readString(FIXTURE)).path("cases");
         assertEquals(3, cases.size());
         for (JsonNode item : cases) {

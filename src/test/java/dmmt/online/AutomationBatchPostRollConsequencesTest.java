@@ -21,7 +21,7 @@ import static dmmt.testkit.Json.obj;
 
 /**
  * The consequences of an after-roll rule (a resource payment, an item, Fear) commit with the change of the posted
- * roll in one batch, as v1's host applies them while it applies the roll trigger. A batch that cannot apply one of
+ * roll in one batch, in the same transaction as the roll change. A batch that cannot apply one of
  * them changes neither the roll nor a sheet nor Fear.
  */
 class AutomationBatchPostRollConsequencesTest {
@@ -86,7 +86,7 @@ class AutomationBatchPostRollConsequencesTest {
 
     @Test
     void aStaleItemOrPaymentRejectsTheWholeBatch() {
-        // A Fear gain applies to the campaign's live pool (v1's host gave Fear to the pool as it was), so changed Fear no
+        // A Fear gain applies to the campaign's live pool as it is, so changed Fear no
         // longer rejects the batch (AutomationBatchEffectToggleAndFearTest covers it).
         for (String[] operations : new String[][] {
                 {MODIFIER, SPEND, item(5), FEAR}, // the item quantity changed

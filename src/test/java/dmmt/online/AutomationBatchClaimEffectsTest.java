@@ -18,10 +18,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static dmmt.testkit.Json.json;
 
 /**
- * A claim rule that opens the action of a feature its effect grants (v1 featureAction; the host only validates and stores it,
+ * A claim rule that opens the action of a feature its effect grants (the host only validates and stores it,
  * the claimant's sheet opens the action), and the host-path stacking of an effect both a claim and the source's own action apply
  * here: the claim's effect is keyed per inviting character, so it stays beside the claimant's own cast and only the
- * same caster's earlier claim is replaced, as v1's claim stacking (name, source actor and an empty source key).
+ * same caster's earlier claim is replaced (by name, source actor and an empty source key).
  */
 class AutomationBatchClaimEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();

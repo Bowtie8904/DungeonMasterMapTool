@@ -1,0 +1,711 @@
+{
+ "description": "The options the host reads (MitigationRules.legacyOption) from the damage.before rules of maintained catalog entries and of the effects they apply; read by MitigationRulesTest. 'source' is the path of the automation inside the entry (/features/name=X/automation), 'effect' the key of an effect the entry applies.",
+ "gatesAndCosts": [
+  {
+   "file": "ancestries.json",
+   "id": "galapa",
+   "source": "/features/name=Retract/automation",
+   "options": [
+    {
+     "id": "mitigation-retracted",
+     "label": "Retracted"
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "harrowbone-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-resilient",
+     "label": "Resilient",
+     "passive": true,
+     "when": {
+      "lastArmor": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "circle-forged-dreadplate",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-accursed",
+     "label": "Accursed",
+     "passive": true,
+     "when": {
+      "markingHp": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "sorcerer-primal-origin-mastery",
+   "source": "/features/name=Arcane Charge/automation",
+   "options": [
+    {
+     "id": "mitigation-charge",
+     "label": "Arcane Charge: become Charged",
+     "when": {
+      "severity": [
+       "minor",
+       "major",
+       "severe",
+       "massive"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "rogue-syndicate-mastery",
+   "source": "/features/name=Reliable Backup/automation",
+   "options": [
+    {
+     "id": "mitigation-shield",
+     "label": "Reliable Backup: reduce HP marked by 1",
+     "when": {
+      "markingHp": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "shrug-it-off",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-shrug",
+     "label": "Shrug It Off",
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "items.json",
+   "id": "lightning-scarab",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-divert",
+     "label": "Divert into Lightning Scarab"
+    }
+   ]
+  },
+  {
+   "file": "transformations.json",
+   "id": "werewolf",
+   "source": "/features/name=Wolf Form/automation",
+   "options": [
+    {
+     "id": "mitigation-wolf-form",
+     "label": "Enter Wolf Form",
+     "when": {
+      "markingHp": true
+     },
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  }
+ ],
+ "hostSettled": [
+  {
+   "file": "armor.json",
+   "id": "resonant-aegis",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-echoing",
+     "label": "Echoing Plate",
+     "passive": true,
+     "when": {
+      "armor": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "prismhide-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-glasslight",
+     "label": "Glasslight",
+     "passive": true,
+     "when": {
+      "armor": true,
+      "avoidsAll": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "briarforged-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-thornmail",
+     "label": "Thornmail",
+     "insteadOfArmor": true,
+     "cost": {
+      "armor": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "ruinwake-aegis",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-cataclysm",
+     "label": "Cataclysm Plate",
+     "when": {
+      "armor": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "brightnerv-vest",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-flicker",
+     "label": "Flicker of Courage",
+     "when": {
+      "armor": true,
+      "avoidsAll": true
+     },
+     "giveFear": 1,
+     "gainHope": 1
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "gravefaith-harness",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-grim",
+     "label": "Grim Confidence",
+     "when": {
+      "armor": true
+     },
+     "gainHope": 1
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "banded-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-bulky",
+     "label": "Bulky",
+     "passive": true,
+     "finalSevere": true,
+     "markStress": 1
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "legendary-banded-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-bulky",
+     "label": "Bulky",
+     "passive": true,
+     "finalSevere": true,
+     "markStress": 1
+    }
+   ]
+  },
+  {
+   "file": "armor.json",
+   "id": "godbound-laminar",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-divine",
+     "label": "Divine",
+     "passive": true,
+     "when": {
+      "armor": true
+     },
+     "gainHope": 1
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "brawler-juggernaut-mastery",
+   "source": "/features/name=Not Done Yet/automation",
+   "options": [
+    {
+     "id": "mitigation-recover",
+     "label": "Not Done Yet",
+     "passive": true,
+     "when": {
+      "severity": [
+       "severe",
+       "massive"
+      ]
+     },
+     "finalSevere": true,
+     "recoveryChoice": true
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "brawler-juggernaut-specialization",
+   "source": "/features/name=Eye for an Eye/automation",
+   "options": [
+    {
+     "id": "mitigation-retaliate",
+     "label": "Eye for an Eye",
+     "when": {
+      "markingHp": true
+     },
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "warlock-pact-of-the-wrathful-foundation",
+   "source": "/features/name=Deadly Vengeance/automation",
+   "options": [
+    {
+     "id": "mitigation-vengeance",
+     "label": "Deadly Vengeance",
+     "when": {
+      "markingHp": true
+     },
+     "cost": {
+      "favor": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "consumables.json",
+   "id": "mirror-of-marigold",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-mirror",
+     "label": "Mirror of Marigold",
+     "cost": {
+      "hope": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "dark-army",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-fiends",
+     "label": "Dark Army fiends",
+     "cost": {
+      "fiends": 1
+     },
+     "quantity": true
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "never-upstaged",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-tokens",
+     "label": "When marking HP from an attack: gain tokens",
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "octarine-brace",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-octarine",
+     "label": "Octarine Brace",
+     "when": {
+      "armor": true
+     },
+     "giveFear": 1
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "rise-up",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-rise",
+     "label": "Rise Up",
+     "passive": true,
+     "when": {
+      "markingHp": true
+     },
+     "clearStress": 1
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "spellcharge",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-charge",
+     "label": "Spellcharge",
+     "passive": true,
+     "when": {
+      "markingHp": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "splendor-touched",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-stress",
+     "label": "Splendor-Touched: mark Stress instead",
+     "cost": {
+      "stress": "@hp"
+     }
+    },
+    {
+     "id": "mitigation-hope",
+     "label": "Splendor-Touched: spend Hope instead",
+     "cost": {
+      "hope": "@hp"
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "thorn-skin",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-thorns",
+     "label": "Thorn Skin",
+     "cost": {
+      "thorns": 1
+     },
+     "quantity": true
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "unyielding-armor",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-unyielding",
+     "label": "Unyielding Armor",
+     "when": {
+      "armor": true
+     },
+     "hiddenRoll": true
+    }
+   ]
+  }
+ ],
+ "effects": [
+  {
+   "file": "armor.json",
+   "id": "endure-all-bulwark",
+   "effect": "Last Bastion",
+   "options": [
+    {
+     "id": "mitigation-bastion",
+     "label": "Last Bastion",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "witch-moon-foundation",
+   "effect": "Night's Glamour",
+   "options": [
+    {
+     "id": "mitigation-maintain",
+     "label": "Maintain Glamour",
+     "when": {
+      "markingHp": true
+     },
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "druid-warden-of-the-elements-mastery",
+   "effect": "Elemental Dominion: Earth",
+   "options": [
+    {
+     "id": "mitigation-earth",
+     "label": "Elemental Dominion: Earth",
+     "when": {
+      "markingHp": true
+     }
+    }
+   ]
+  },
+  {
+   "file": "classes.json",
+   "id": "guardian",
+   "effect": "Unstoppable",
+   "options": [
+    {
+     "id": "mitigation-physical",
+     "label": "Unstoppable"
+    }
+   ]
+  },
+  {
+   "file": "consumables.json",
+   "id": "circle-of-the-void",
+   "effect": "Circle of the Void",
+   "options": [
+    {
+     "id": "mitigation-void",
+     "label": "Inside the Circle of the Void"
+    }
+   ]
+  },
+  {
+   "file": "consumables.json",
+   "id": "pastries-of-warmth",
+   "effect": "Pastry Warmth",
+   "options": [
+    {
+     "id": "mitigation-cold",
+     "label": "Pastry Warmth: cold exposure"
+    }
+   ]
+  },
+  {
+   "file": "consumables.json",
+   "id": "vial-of-featherfall",
+   "effect": "Featherfall",
+   "options": [
+    {
+     "id": "mitigation-fall",
+     "label": "Featherfall: falling damage"
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "book-of-yarrow",
+   "effect": "Magic Immunity",
+   "options": [
+    {
+     "id": "mitigation-immune",
+     "label": "Magic Immunity",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "conjure-swarm",
+   "effect": "Tekaira Armored Beetles",
+   "options": [
+    {
+     "id": "mitigation-reduce",
+     "label": "Tekaira Armored Beetles",
+     "passive": true
+    },
+    {
+     "id": "mitigation-keep",
+     "label": "Keep the beetles",
+     "cost": {
+      "hope": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "frenzy",
+   "effect": "Frenzied",
+   "options": [
+    {
+     "id": "mitigation-frenzied",
+     "label": "Frenzied: can't use Armor Slots",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "specter-of-the-dark",
+   "effect": "Specter of the Dark",
+   "options": [
+    {
+     "id": "mitigation-immune",
+     "label": "Specter of the Dark",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "items.json",
+   "id": "soulweave-cloak",
+   "effect": "Incorporeal (Soulweave Cloak)",
+   "options": [
+    {
+     "id": "mitigation-incorporeal",
+     "label": "Incorporeal: physical resistance",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "items.json",
+   "id": "two-faced-aegis-brooch",
+   "effect": "Aegis: Physical Immunity",
+   "options": [
+    {
+     "id": "mitigation-aegis",
+     "label": "Two-Faced Aegis Brooch",
+     "passive": true
+    }
+   ]
+  },
+  {
+   "file": "items.json",
+   "id": "two-faced-aegis-brooch",
+   "effect": "Aegis: Magic Immunity",
+   "options": [
+    {
+     "id": "mitigation-aegis",
+     "label": "Two-Faced Aegis Brooch",
+     "passive": true
+    }
+   ]
+  }
+ ],
+ "stored": [
+  {
+   "file": "armor.json",
+   "id": "sparkleweave",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-capacitor",
+     "label": "Capacitor"
+    }
+   ]
+  },
+  {
+   "file": "weapons.json",
+   "id": "claws-of-yifang",
+   "source": "/automation",
+   "options": [
+    {
+     "id": "mitigation-channeling",
+     "label": "Channeling",
+     "cost": {
+      "stress": 1
+     }
+    }
+   ]
+  },
+  {
+   "file": "domain-cards.json",
+   "id": "shield-aura",
+   "effect": "Shield Aura",
+   "options": [
+    {
+     "id": "mitigation-aura",
+     "label": "Shield Aura",
+     "passive": true,
+     "when": {
+      "armor": true
+     }
+    }
+   ]
+  }
+ ],
+ "damageRewards": [
+  {
+   "id": "blood-touched",
+   "rewards": [
+    {
+     "gainHope": 1,
+     "clearArmor": 0
+    }
+   ]
+  },
+  {
+   "id": "valor-touched",
+   "rewards": [
+    {
+     "gainHope": 0,
+     "clearArmor": 1
+    }
+   ]
+  }
+ ],
+ "attached": [
+  {
+   "file": "items.json",
+   "id": "valorstone",
+   "options": [
+    {
+     "id": "mitigation-resilient",
+     "label": "Resilient",
+     "passive": true,
+     "when": {
+      "lastArmor": true
+     }
+    }
+   ]
+  }
+ ]
+}
