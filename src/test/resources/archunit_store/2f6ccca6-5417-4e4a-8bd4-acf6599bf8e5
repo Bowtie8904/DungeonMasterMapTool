@@ -6826,8 +6826,8 @@ Cycle detected: Slice remote -> \
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.applySource(dmmt.model.DmProject$TokenDefinition, javafx.scene.image.Image, java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser$TokenCell.updateItem(dmmt.ui.TokenBrowser$Item, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (TokenBrowser.java:808)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:1036)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:1039)\
+    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:869)\
+    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:872)\
   3. Dependencies of Slice render\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteImages.read(java.nio.file.Path, boolean, int)> in (TokenArt.java:78)\
     - Method <dmmt.render.TokenArt.croppedImage(java.lang.String)> calls method <dmmt.remote.RemoteTokens.localArtwork(java.lang.String)> in (TokenArt.java:78)
@@ -6942,8 +6942,8 @@ Cycle detected: Slice render -> \
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.applySource(dmmt.model.DmProject$TokenDefinition, javafx.scene.image.Image, java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser.importAdversary()> calls method <dmmt.render.TokenArt.decode(java.lang.String)> in (TokenBrowser.java:520)\
     - Method <dmmt.ui.TokenBrowser$TokenCell.updateItem(dmmt.ui.TokenBrowser$Item, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (TokenBrowser.java:808)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:1036)\
-    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:1039)
+    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:869)\
+    - Method <dmmt.ui.PartyDock.drawAvatar(javafx.scene.canvas.Canvas, dmmt.online.Campaign$Actor, boolean)> calls method <dmmt.render.TokenArt.draw(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject$TokenDefinition, double, double, double)> in (PartyDock.java:872)
 Cycle detected: Slice render -> \
                 Slice ui -> \
                 Slice service -> \
