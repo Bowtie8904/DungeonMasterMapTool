@@ -22,6 +22,10 @@ import org.junit.jupiter.api.Test;
  */
 class ArchitectureTest {
 
+    /** The packages below the features: data, settings, lighting, rendering and the shared JavaFX building blocks. */
+    private static final String[] CORE = {"dmmt.model..", "dmmt.log..", "dmmt.fx..", "dmmt.handout..",
+            "dmmt.service..", "dmmt.lighting..", "dmmt.render.."};
+
     private static JavaClasses classes;
 
     @BeforeAll
@@ -63,6 +67,30 @@ class ArchitectureTest {
     @Test
     void localApiDependsOnlyOnTheFxBuildingBlocks() {
         dependsOnlyOn("dmmt.api..", "dmmt.fx..", "dmmt.model..", "dmmt.log..");
+    }
+
+    @Test
+    void onlyTheUiAndTheApplicationUseOnlinePlayAndDmLink() {
+        noClasses().that().resideInAnyPackage(CORE).or().resideInAPackage("dmmt.audio..")
+                .should().dependOnClassesThat().resideInAnyPackage("dmmt.online..", "dmmt.remote..")
+                .as("the core packages and dmmt.audio depend on neither dmmt.online nor dmmt.remote")
+                .check(classes);
+    }
+
+    @Test
+    void onlinePlayDoesNotDependOnDmLink() {
+        noClasses().that().resideInAPackage("dmmt.online..")
+                .should().dependOnClassesThat().resideInAPackage("dmmt.remote..")
+                .as("dmmt.online does not depend on dmmt.remote")
+                .check(classes);
+    }
+
+    @Test
+    void theCoreDoesNotDependOnAudio() {
+        noClasses().that().resideInAnyPackage(CORE)
+                .should().dependOnClassesThat().resideInAPackage("dmmt.audio..")
+                .as("the core packages do not depend on dmmt.audio")
+                .check(classes);
     }
 
     @Test
