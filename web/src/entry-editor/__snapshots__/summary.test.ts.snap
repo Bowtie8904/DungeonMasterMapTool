@@ -1,0 +1,541 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`CE1 plain-words summary > summarizes ancestries/aetheris 1`] = `
+"Always:
+  1. Uses “source”: 1, back every long rest.
+
+When you use it:
+  1. Use one use of “source”.
+
+After an ally makes an action roll, only if a custom formula, you may choose to:
+  1. Use one use of “source”.
+  2. The roll counts as rolled with Hope.
+
+Always:
+  1. Uses “mitigation-wings”: 1, back every scene.
+
+When you are about to take damage, you may choose to:
+  1. Use one use of “mitigation-wings”.
+  2. Spend 1 Hope.
+  3. Incoming damage: lower the severity by 1."
+`;
+
+exports[`CE1 plain-words summary > summarizes ancestries/clank 1`] = `
+"Always:
+  1. At creation: 1 Experience bonus.
+
+Always:
+  1. Rest: long rest moves in a short rest."
+`;
+
+exports[`CE1 plain-words summary > summarizes ancestries/firbolg 1`] = `
+"When you use it:
+  1. Ask for a damage roll of 1d12 (physical).
+  2. Spend 1 Stress.
+
+After you make an Agility roll, you may choose to:
+  1. Roll 1d12 in the chat ("Charge: roll damage"): physical damage.
+  2. Spend 1 Stress.
+
+When you use it:
+  1. Roll 1d6 as “check_use”.
+  2. If the formula “results.check_use.total != 6”:
+    - Mark 1 Stress.
+    - Tell the table: "Marked 1 Stress."
+  3. Otherwise:
+    - Tell the table: "No Stress marked.""
+`;
+
+exports[`CE1 plain-words summary > summarizes armor/reservoir-plate 1`] = `
+"When Armor Slots of this armor are cleared, only if the formula “event.armor.requested > event.armor.cleared”:
+  1. Gain 1 Hope."
+`;
+
+exports[`CE1 plain-words summary > summarizes classes/brawler-martial-artist-foundation 1`] = `
+"Always:
+  1. Use the shared pool “focus” as “focus” (read and change).
+
+Always:
+  1. A saved value “knownStances” starting as none.
+
+When you use it:
+  1. Spend 1 “focus”.
+  2. Only continue if a custom formula (otherwise: "Choose a known stance from your tier or below.").
+  3. Ask the player to pick 1 of “Favored”, “Invigorating”, “Quick”, “Reliable”, “Aggressive”, “Anchored”, “Defensive”, “Otherworldly”, “Grappling”, “Scary”, “Stable”, “Vigilant”, “Crushing”, “Exacting”, “Honed” or “Isolating” ("Shift into a known stance").
+  4. If the formula “contains(results.stance, "Favored")”:
+    - Ask the player to pick 1 of “Agility”, “Strength”, “Finesse”, “Instinct”, “Presence” or “Knowledge” ("Damage bonus trait").
+    - If the formula “contains(results.trait, "Agility")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Agility” to the roll.
+      - Tell the table: "Shifted into Favored (Agility)"
+    - If the formula “contains(results.trait, "Strength")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Strength” to the roll.
+      - Tell the table: "Shifted into Favored (Strength)"
+    - If the formula “contains(results.trait, "Finesse")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Finesse” to the roll.
+      - Tell the table: "Shifted into Favored (Finesse)"
+    - If the formula “contains(results.trait, "Instinct")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Instinct” to the roll.
+      - Tell the table: "Shifted into Favored (Instinct)"
+    - If the formula “contains(results.trait, "Presence")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Presence” to the roll.
+      - Tell the table: "Shifted into Favored (Presence)"
+    - If the formula “contains(results.trait, "Knowledge")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Knowledge” to the roll.
+      - Tell the table: "Shifted into Favored (Knowledge)"
+  5. If the formula “contains(results.stance, "Invigorating")”:
+    - Switch stance to “Invigorating” (Invigorating).
+    - Tell the table: "Shifted into Invigorating"
+  6. If the formula “contains(results.stance, "Quick")”:
+    - Switch stance to “Quick” (Quick).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Spend 1 “focus”.
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Spend 1 Stress.
+    - Tell the table: "Shifted into Quick"
+  7. If the formula “contains(results.stance, "Reliable")”:
+    - Switch stance to “Reliable” (Reliable).
+      - While the effect lasts:
+        - Before you make an attack roll:
+          - Add 1 to the roll.
+    - Tell the table: "Shifted into Reliable"
+  8. If the formula “contains(results.stance, "Aggressive")”:
+    - Switch stance to “Aggressive” (Aggressive).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: 1 extra dice, drop the lowest 1.
+        - Always:
+          - −1 Evasion.
+    - Tell the table: "Shifted into Aggressive"
+  9. If the formula “contains(results.stance, "Anchored")”:
+    - Switch stance to “Anchored” (Anchored).
+      - While the effect lasts:
+        - Always:
+          - +2 both damage thresholds.
+    - Tell the table: "Shifted into Anchored"
+  10. If the formula “contains(results.stance, "Defensive")”:
+    - Switch stance to “Defensive” (Defensive).
+    - Tell the table: "Shifted into Defensive"
+  11. If the formula “contains(results.stance, "Otherworldly")”:
+    - Switch stance to “Otherworldly” (Otherworldly).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: the player chooses the damage type.
+    - Tell the table: "Shifted into Otherworldly"
+  12. If the formula “contains(results.stance, "Grappling")”:
+    - Switch stance to “Grappling” (Grappling).
+    - Tell the table: "Shifted into Grappling"
+  13. If the formula “contains(results.stance, "Scary")”:
+    - Switch stance to “Scary” (Scary).
+    - Tell the table: "Shifted into Scary"
+  14. If the formula “contains(results.stance, "Stable")”:
+    - Switch stance to “Stable” (Stable).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - When you are about to take damage, you may choose to:
+          - Spend 1 “focus”.
+          - Only when instead of marking an Armor Slot.
+          - Incoming damage: lower the severity by 1.
+    - Tell the table: "Shifted into Stable"
+  15. If the formula “contains(results.stance, "Vigilant")”:
+    - Switch stance to “Vigilant” (Vigilant).
+      - While the effect lasts:
+        - When you use it:
+          - Roll 1d6 in the chat ("Vigilant: Evasion against this attack").
+          - Spend 1 Stress.
+    - Tell the table: "Shifted into Vigilant"
+  16. If the formula “contains(results.stance, "Crushing")”:
+    - Switch stance to “Crushing” (Crushing).
+    - Tell the table: "Shifted into Crushing"
+  17. If the formula “contains(results.stance, "Exacting")”:
+    - Switch stance to “Exacting” (Exacting).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: 0 extra dice, drop the lowest 0, ones count as the maximum.
+    - Tell the table: "Shifted into Exacting"
+  18. If the formula “contains(results.stance, "Honed")”:
+    - Switch stance to “Honed” (Honed).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Damage: +1 Proficiency.
+          - Spend 1 “focus”.
+    - Tell the table: "Shifted into Honed"
+  19. If the formula “contains(results.stance, "Isolating")”:
+    - Switch stance to “Isolating” (Isolating).
+      - While the effect lasts:
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Roll with advantage.
+    - Tell the table: "Shifted into Isolating"
+
+When you use it, only if the formula “(hasSheetFeature("Flow State"))”:
+  1. Spend 1 Stress.
+  2. Only continue if a custom formula (otherwise: "Choose a known stance from your tier or below.").
+  3. Ask the player to pick 1 of “Favored”, “Invigorating”, “Quick”, “Reliable”, “Aggressive”, “Anchored”, “Defensive”, “Otherworldly”, “Grappling”, “Scary”, “Stable”, “Vigilant”, “Crushing”, “Exacting”, “Honed” or “Isolating” ("Shift into a known stance").
+  4. If the formula “contains(results.stance, "Favored")”:
+    - Ask the player to pick 1 of “Agility”, “Strength”, “Finesse”, “Instinct”, “Presence” or “Knowledge” ("Damage bonus trait").
+    - If the formula “contains(results.trait, "Agility")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Agility” to the roll.
+      - Tell the table: "Shifted into Favored (Agility)"
+    - If the formula “contains(results.trait, "Strength")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Strength” to the roll.
+      - Tell the table: "Shifted into Favored (Strength)"
+    - If the formula “contains(results.trait, "Finesse")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Finesse” to the roll.
+      - Tell the table: "Shifted into Favored (Finesse)"
+    - If the formula “contains(results.trait, "Instinct")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Instinct” to the roll.
+      - Tell the table: "Shifted into Favored (Instinct)"
+    - If the formula “contains(results.trait, "Presence")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Presence” to the roll.
+      - Tell the table: "Shifted into Favored (Presence)"
+    - If the formula “contains(results.trait, "Knowledge")”:
+      - Switch stance to “Favored” (Favored).
+        - While the effect lasts:
+          - Before you make a damage roll:
+            - Add the formula “actor.stats.traits.Knowledge” to the roll.
+      - Tell the table: "Shifted into Favored (Knowledge)"
+  5. If the formula “contains(results.stance, "Invigorating")”:
+    - Switch stance to “Invigorating” (Invigorating).
+    - Tell the table: "Shifted into Invigorating"
+  6. If the formula “contains(results.stance, "Quick")”:
+    - Switch stance to “Quick” (Quick).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Spend 1 “focus”.
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Spend 1 Stress.
+    - Tell the table: "Shifted into Quick"
+  7. If the formula “contains(results.stance, "Reliable")”:
+    - Switch stance to “Reliable” (Reliable).
+      - While the effect lasts:
+        - Before you make an attack roll:
+          - Add 1 to the roll.
+    - Tell the table: "Shifted into Reliable"
+  8. If the formula “contains(results.stance, "Aggressive")”:
+    - Switch stance to “Aggressive” (Aggressive).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: 1 extra dice, drop the lowest 1.
+        - Always:
+          - −1 Evasion.
+    - Tell the table: "Shifted into Aggressive"
+  9. If the formula “contains(results.stance, "Anchored")”:
+    - Switch stance to “Anchored” (Anchored).
+      - While the effect lasts:
+        - Always:
+          - +2 both damage thresholds.
+    - Tell the table: "Shifted into Anchored"
+  10. If the formula “contains(results.stance, "Defensive")”:
+    - Switch stance to “Defensive” (Defensive).
+    - Tell the table: "Shifted into Defensive"
+  11. If the formula “contains(results.stance, "Otherworldly")”:
+    - Switch stance to “Otherworldly” (Otherworldly).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: the player chooses the damage type.
+    - Tell the table: "Shifted into Otherworldly"
+  12. If the formula “contains(results.stance, "Grappling")”:
+    - Switch stance to “Grappling” (Grappling).
+    - Tell the table: "Shifted into Grappling"
+  13. If the formula “contains(results.stance, "Scary")”:
+    - Switch stance to “Scary” (Scary).
+    - Tell the table: "Shifted into Scary"
+  14. If the formula “contains(results.stance, "Stable")”:
+    - Switch stance to “Stable” (Stable).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - When you are about to take damage, you may choose to:
+          - Spend 1 “focus”.
+          - Only when instead of marking an Armor Slot.
+          - Incoming damage: lower the severity by 1.
+    - Tell the table: "Shifted into Stable"
+  15. If the formula “contains(results.stance, "Vigilant")”:
+    - Switch stance to “Vigilant” (Vigilant).
+      - While the effect lasts:
+        - When you use it:
+          - Roll 1d6 in the chat ("Vigilant: Evasion against this attack").
+          - Spend 1 Stress.
+    - Tell the table: "Shifted into Vigilant"
+  16. If the formula “contains(results.stance, "Crushing")”:
+    - Switch stance to “Crushing” (Crushing).
+    - Tell the table: "Shifted into Crushing"
+  17. If the formula “contains(results.stance, "Exacting")”:
+    - Switch stance to “Exacting” (Exacting).
+      - While the effect lasts:
+        - Always:
+          - Damage dice: 0 extra dice, drop the lowest 0, ones count as the maximum.
+    - Tell the table: "Shifted into Exacting"
+  18. If the formula “contains(results.stance, "Honed")”:
+    - Switch stance to “Honed” (Honed).
+      - While the effect lasts:
+        - Always:
+          - Use the shared pool “focus” as “focus” (read and change).
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Damage: +1 Proficiency.
+          - Spend 1 “focus”.
+    - Tell the table: "Shifted into Honed"
+  19. If the formula “contains(results.stance, "Isolating")”:
+    - Switch stance to “Isolating” (Isolating).
+      - While the effect lasts:
+        - Before you make an attack roll, you may choose to:
+          - Add 0 to the roll.
+          - Roll with advantage.
+    - Tell the table: "Shifted into Isolating"
+
+After you make an attack roll, only if the formula “(hasEffect("Invigorating"))”, you may choose to:
+  1. Roll 1d4 as “check_invigorating”.
+  2. If the formula “results.check_invigorating.total == 4”:
+    - Gain 1 “focus”.
+  3. Otherwise:
+    - Tell the table: "No resource gained."
+
+After you make an attack roll, only if a custom formula, you may choose to:
+  1. Spend 1 “focus”.
+
+After you make an attack roll, only if a custom formula, you may choose to:
+  1. Spend 1 Stress.
+
+After you make an attack roll, only if the formula “(hasEffect("Scary"))”, you may choose to:
+  Nothing happens.
+
+After you make a damage roll, only if the formula “(hasEffect("Crushing"))”, you may choose to:
+  1. Spend 1 Hope.
+
+Always:
+  1. Uses “action-refocus”: 1, back every rest.
+
+Always:
+  1. A resource “Focus” starting at 0 (at most 6).
+
+When you use it:
+  1. Use one use of “action-refocus”.
+  2. Roll dice worked out by a formula as “refocusRoll”.
+  3. For each “refocusDie” in the formula “results.refocusRoll.dice”:
+  4. Set to the formula “maxOf(results.refocusFaces, 0)” Focus.
+  5. If the formula “count(results.refocusFaces) > 0”:
+    - Tell the table: "Refocused: [{faces}]; {amount} Focus"
+  6. Otherwise:
+    - Tell the table: "Focus cleared to 0 (Instinct is 0 or lower; no dice rolled)""
+`;
+
+exports[`CE1 plain-words summary > summarizes classes/druid 1`] = `
+"When you use it:
+  1. Spend 3 Hope.
+  2. Transform (Beastform).
+
+Always:
+  1. The form “Agile Scout” (tier 1).
+  2. The form “Household Friend” (tier 1).
+  3. The form “Nimble Grazer” (tier 1).
+  4. The form “Pack Predator” (tier 1).
+  5. The form “Aquatic Scout” (tier 1).
+  6. The form “Stalking Arachnid” (tier 1).
+  7. The form “Armored Sentry” (tier 2).
+  8. The form “Powerful Beast” (tier 2).
+  9. The form “Mighty Strider” (tier 2).
+  10. The form “Striking Serpent” (tier 2).
+  11. The form “Pouncing Predator” (tier 2).
+  12. The form “Winged Beast” (tier 2).
+  13. The form “Great Predator” (tier 3).
+  14. The form “Mighty Lizard” (tier 3).
+  15. The form “Great Winged Beast” (tier 3).
+  16. The form “Aquatic Predator” (tier 3).
+  17. The form “Legendary Beast” (tier 3).
+  18. The form “Legendary Hybrid” (tier 3).
+  19. The form “Massive Behemoth” (tier 4).
+  20. The form “Terrible Lizard” (tier 4).
+  21. The form “Mythic Aerial Hunter” (tier 4).
+  22. The form “Epic Aquatic Beast” (tier 4).
+  23. The form “Mythic Beast” (tier 4).
+  24. The form “Mythic Hybrid” (tier 4).
+
+When you use it:
+  1. Transform (Beastform)."
+`;
+
+exports[`CE1 plain-words summary > summarizes communities/duneborne 1`] = `
+"Always:
+  1. Uses “source”: 1, back every rest.
+
+When a rest report is posted, you may choose to:
+  1. Use one use of “source”.
+  2. Reroll a rest die and keep the higher result."
+`;
+
+exports[`CE1 plain-words summary > summarizes consumables/boomberry 1`] = `
+"When you use it:
+  1. Roll 1d12 on a table:
+    - On 1: “The berries explode: mark 2 HP and 2 Stress.”
+      - Mark 2 HP.
+      - Mark 2 Stress.
+    - On 2–12: “A safe, filling meal.”
+  2. Use up 1 of this item."
+`;
+
+exports[`CE1 plain-words summary > summarizes domain-cards/deathrun 1`] = `
+"When you use it:
+  1. Only continue if the formula “!hasEffect("Deathrun")” (otherwise: "Effect is already active").
+  2. Spend 3 Hope.
+  3. Give the effect “Deathrun” (until removed).
+    - While the effect lasts:
+      - Always:
+        - A saved value “counter” starting as 0.
+      - When you use it:
+        - Remove the effect “Deathrun”.
+      - Before you make a damage roll, only if a custom formula, you may choose to:
+        - Add 0 to the roll.
+        - Damage: +1 Proficiency, Proficiency may be 0.
+        - Set “counter” to the formula “state.counter + 1”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”:
+        - For each “die” in the formula “event.roll.dice”:
+        - If the formula “sum(results.weaponDice) <= 1”:
+          - Remove the effect “Deathrun”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”, you may choose to:
+        - Remove 1 dice ("Remove one die from the first damage roll") and post the roll again.
+        - Set “counter” to the formula “state.counter + 1”.
+        - If the formula “results.left <= 1”:
+          - Remove the effect “Deathrun”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”, you may choose to:
+        - Remove the effect “Deathrun”.
+
+Before you make an attack roll, only if a custom formula, you may choose to:
+  1. Add 0 to the roll.
+  2. Spend 3 Hope.
+  3. Give the effect “Deathrun” (until removed).
+    - While the effect lasts:
+      - Always:
+        - A saved value “counter” starting as 0.
+      - When you use it:
+        - Remove the effect “Deathrun”.
+      - Before you make a damage roll, only if a custom formula, you may choose to:
+        - Add 0 to the roll.
+        - Damage: +1 Proficiency, Proficiency may be 0.
+        - Set “counter” to the formula “state.counter + 1”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”:
+        - For each “die” in the formula “event.roll.dice”:
+        - If the formula “sum(results.weaponDice) <= 1”:
+          - Remove the effect “Deathrun”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”, you may choose to:
+        - Remove 1 dice ("Remove one die from the first damage roll") and post the roll again.
+        - Set “counter” to the formula “state.counter + 1”.
+        - If the formula “results.left <= 1”:
+          - Remove the effect “Deathrun”.
+      - After you make a damage roll, only if the formula “contains(event.roll.tags, optionTag("damage"))”, you may choose to:
+        - Remove the effect “Deathrun”.
+
+Before you make an attack roll, only if a custom formula, you may choose to:
+  1. Add 0 to the roll."
+`;
+
+exports[`CE1 plain-words summary > summarizes domain-cards/vitality 1`] = `
+"When you use it:
+  1. Only continue if the formula “count(state.vitalityBenefits) == 0 && !hasEffect("Vitality")” (otherwise: "Vitality has already been used permanently.").
+  2. Ask the player to pick 2 of “One Hit Point slot”, “One Stress slot” or “+2 bonus to your damage thresholds” ("Choose exactly two distinct benefits.").
+  3. If the formula “!contains(results.benefits, "thresholds")”:
+    - Give the effect “Vitality” (permanently).
+    - Grant +1 HP slots permanently.
+    - Grant +1 Stress slots permanently.
+  4. If the formula “!contains(results.benefits, "stress")”:
+    - Give the effect “Vitality” (permanently).
+      - While the effect lasts:
+        - Always:
+          - +2 both damage thresholds.
+    - Grant +1 HP slots permanently.
+  5. If the formula “!contains(results.benefits, "hp")”:
+    - Give the effect “Vitality” (permanently).
+      - While the effect lasts:
+        - Always:
+          - +2 both damage thresholds.
+    - Grant +1 Stress slots permanently.
+  6. Move a card to the vault.
+
+Always:
+  1. A saved value “vitalityBenefits” starting as none."
+`;
+
+exports[`CE1 plain-words summary > summarizes domain-cards/wild-surge 1`] = `
+"Always:
+  1. Uses “source”: 1, back every long rest.
+
+Always:
+  1. A resource “Wild Surge die” starting at 0 (at most 7).
+
+When you use it:
+  1. Spend 1 Stress.
+  2. Use one use of “source”.
+  3. Clear all Wild Surge die.
+  4. Gain 1 Wild Surge die.
+  5. Give the effect “Wild Surge” (until the next rest).
+    - While the effect lasts:
+      - Always:
+        - Use the shared pool “wild-surge” as “wild-surge” (read and change).
+      - Before you make an action roll, only if the formula “(resources["wild-surge"] > 0)”, you may choose to:
+        - Add the formula “resources["wild-surge"] * 1” to the roll.
+        - Gain 1 Wild Surge die.
+      - When this effect runs out, only if a custom formula:
+        - Tell the table: "Wild Surge exceeded 6: the form ends and you mark an additional Stress."
+        - Mark 1 Stress.
+        - Set to 0 Wild Surge die.
+      - When this effect runs out, only if the formula “event.effect.cause == "duration"”:
+        - Tell the table: "Wild Surge ends at rest: mark an additional Stress."
+        - Mark 1 Stress.
+        - Set to 0 Wild Surge die."
+`;
+
+exports[`CE1 plain-words summary > summarizes items/airblade-charm 1`] = `
+"Always:
+  1. Attaches to a weapon."
+`;
+
+exports[`CE1 plain-words summary > summarizes weapons/torch 1`] = `
+"Always:
+  1. The token sheds light (a torch)."
+`;
