@@ -68,7 +68,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
     if (actions) acts.append(actions);
   }
   if (quick) {
-    const copied = d.name === 'Copycat' && d.borrowedCard ? [
+    const copied = d.borrowedCard ? [
       el('p', { class: 'muted' }, sharedText(copiedCardAvailable(d) ? 'sheet.cards.copied' : 'sheet.cards.copiedUnavailable', { actor: d.borrowedCard.sourceActorName })),
       ...(copiedCardAvailable(d) ? [dcard(ctx, d.borrowedCard.card, loadout, true, true)] : []),
     ] : [];
@@ -100,7 +100,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   }
   if (!loadout && d.permanentlyVaulted) acts.append(control);
   const hd = el('div', { class: 'hd' }, el('span', { class: 'lv' }, String(d.level)), el('span', { class: 'dm' }, d.domain), el('span', { class: 'rc' }, `\u26A1 ${d.recall}`), ...(loadout ? [control] : []));
-  const copied = d.name === 'Copycat' && d.borrowedCard ? [
+  const copied = d.borrowedCard ? [
     el('p', { class: 'muted' }, sharedText(copiedCardAvailable(d) ? 'sheet.cards.copied' : 'sheet.cards.copiedUnavailable', { actor: d.borrowedCard.sourceActorName })),
     ...(copiedCardAvailable(d) ? [dcard(ctx, d.borrowedCard.card, loadout, true)] : []),
   ] : [];
