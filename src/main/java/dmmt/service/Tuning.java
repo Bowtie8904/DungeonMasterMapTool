@@ -1,5 +1,7 @@
 package dmmt.service;
 
+import dmmt.model.MapTags;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -712,7 +714,7 @@ public final class Tuning {
             false, "Comma-separated automatic tags applied when their full name occurs in an imported filename, "
             + "in addition to existing library tags. Case-insensitive; leave empty to use only library tags. "
             + "Changes affect future imports only.",
-            text -> List.copyOf(MapTagService.normalize(List.of(text.split(",")))))
+            text -> List.copyOf(MapTags.normalize(List.of(text.split(",")))))
             .meta(Kind.LIST, Double.NaN, Double.NaN).allowEmpty();
     public static final Setting<Boolean> IMPORT_AUTO_LABEL_ROOMS = bool(IMPORT, "import.autoLabelRooms", true, false,
             "Create numbered DM-only labels for enclosed rooms when importing dd2vtt/uvtt maps.");

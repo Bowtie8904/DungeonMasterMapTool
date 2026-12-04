@@ -2,7 +2,6 @@ package dmmt.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import dmmt.service.MapTagService;
 import dmmt.service.Tuning;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -234,12 +233,12 @@ public class DmProject {
         private List<String> tags = new ArrayList<>();
 
         public List<String> getTags() {
-            tags = MapTagService.normalize(tags);
+            tags = MapTags.normalize(tags);
             return tags;
         }
 
         public void setTags(List<String> tags) {
-            this.tags = MapTagService.normalize(tags);
+            this.tags = MapTags.normalize(tags);
         }
 
         public boolean imageLayersLockedOrDefault() {

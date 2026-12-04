@@ -750,20 +750,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -822,20 +820,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -915,20 +911,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -996,20 +990,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -1116,20 +1108,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -1217,20 +1207,18 @@ Cycle detected: Slice lighting -> \
     - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (LightingEngine.java:0)\
     (187 further dependencies have been omitted...)\
   2. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2091,20 +2079,18 @@ Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Constructor <dmmt.service.DaggerheartAdversaryClipboard$Import.<init>(dmmt.model.DaggerheartAdversary, java.lang.String, java.lang.String, java.lang.String)> has parameter of type <dmmt.model.DaggerheartAdversary> in (DaggerheartAdversaryClipboard.java:0)\
     - Constructor <dmmt.service.MultiLevelService$LoadedLevel.<init>(dmmt.model.MultiLevelManifest, dmmt.model.MultiLevelManifest$Level, java.nio.file.Path, dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (MultiLevelService.java:0)\
@@ -2126,26 +2112,24 @@ Cycle detected: Slice model -> \
     - Method <dmmt.service.Dd2vttImportService.parseWalls(com.fasterxml.jackson.databind.JsonNode, dmmt.model.DmProject, double)> has parameter of type <dmmt.model.DmProject> in (Dd2vttImportService.java:0)\
     - Method <dmmt.service.Dd2vttImportService.prepareProject(java.nio.file.Path, java.nio.file.Path)> has return type <dmmt.model.DmProject> in (Dd2vttImportService.java:0)\
     - Method <dmmt.service.FogService.cellSizeFor(dmmt.model.DmProject)> has parameter of type <dmmt.model.DmProject> in (FogService.java:0)\
-    (782 further dependencies have been omitted...)
+    (795 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2181,20 +2165,18 @@ Cycle detected: Slice model -> \
                 Slice online -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2250,20 +2232,18 @@ Cycle detected: Slice model -> \
                 Slice remote -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2303,20 +2283,18 @@ Cycle detected: Slice model -> \
                 Slice online -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2360,20 +2338,18 @@ Cycle detected: Slice model -> \
                 Slice ui -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2427,7 +2403,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.ui.AdversaryStatblockWindow.rollButton(java.lang.String, java.lang.String, dmmt.model.DaggerheartAdversary, boolean)> has parameter of type <dmmt.model.DaggerheartAdversary> in (AdversaryStatblockWindow.java:0)\
     - Method <dmmt.ui.AdversaryStatblockWindow.threshold(dmmt.model.DaggerheartAdversary, int)> has parameter of type <dmmt.model.DaggerheartAdversary> in (AdversaryStatblockWindow.java:0)\
     - Method <dmmt.ui.AdversaryStatblockWindow.tokensRow(dmmt.model.DaggerheartAdversary$CombatState)> has parameter of type <dmmt.model.DaggerheartAdversary$CombatState> in (AdversaryStatblockWindow.java:0)\
-    (229 further dependencies have been omitted...)
+    (231 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -2436,20 +2412,18 @@ Cycle detected: Slice model -> \
                 Slice online -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2532,20 +2506,18 @@ Cycle detected: Slice model -> \
                 Slice ui -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2579,7 +2551,7 @@ Cycle detected: Slice model -> \
     - Method <dmmt.ui.AdversaryStatblockWindow.rollButton(java.lang.String, java.lang.String, dmmt.model.DaggerheartAdversary, boolean)> has parameter of type <dmmt.model.DaggerheartAdversary> in (AdversaryStatblockWindow.java:0)\
     - Method <dmmt.ui.AdversaryStatblockWindow.threshold(dmmt.model.DaggerheartAdversary, int)> has parameter of type <dmmt.model.DaggerheartAdversary> in (AdversaryStatblockWindow.java:0)\
     - Method <dmmt.ui.AdversaryStatblockWindow.tokensRow(dmmt.model.DaggerheartAdversary$CombatState)> has parameter of type <dmmt.model.DaggerheartAdversary$CombatState> in (AdversaryStatblockWindow.java:0)\
-    (229 further dependencies have been omitted...)
+    (231 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
@@ -2587,20 +2559,18 @@ Cycle detected: Slice model -> \
                 Slice online -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2664,20 +2634,18 @@ Cycle detected: Slice model -> \
                 Slice remote -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -2742,20 +2710,18 @@ Cycle detected: Slice model -> \
                 Slice online -> \
                 Slice model\
   1. Dependencies of Slice model\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:192)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:200)\
-    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:202)\
-    - Method <dmmt.model.DmProject$MapInfo.getTags()> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:237)\
-    - Method <dmmt.model.DmProject$MapInfo.setTags(java.util.List)> calls method <dmmt.service.MapTagService.normalize(java.util.Collection)> in (DmProject.java:242)\
-    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:391)\
-    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:398)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:453)\
-    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:461)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:477)\
-    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:484)\
-    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:486)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> gets field <dmmt.service.Tuning.WEATHER_DEFAULT_INTENSITY> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> gets field <dmmt.service.Tuning.WEATHER_LIGHTNING_INTERVAL> in (DmProject.java:191)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$intensity()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:199)\
+    - Method <dmmt.model.DmProject$WeatherState.$default$lightningIntervalSeconds()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:201)\
+    - Method <dmmt.model.DmProject$LightingState.$default$lightTint()> calls method <dmmt.service.Tuning.defaultLightTint()> in (DmProject.java:390)\
+    - Method <dmmt.model.DmProject$LightingState.$default$brightCore()> calls method <dmmt.service.Tuning.defaultBrightCore()> in (DmProject.java:397)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_RANGE> in (DmProject.java:452)\
+    - Method <dmmt.model.DmProject$LightSource.$default$range()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:460)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER_SPEED> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> gets field <dmmt.service.Tuning.LIGHT_DEFAULT_FLICKER> in (DmProject.java:476)\
+    - Method <dmmt.model.DmProject$Flicker.$default$strength()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:483)\
+    - Method <dmmt.model.DmProject$Flicker.$default$speed()> calls method <dmmt.service.Tuning$Setting.get()> in (DmProject.java:485)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -3662,7 +3628,7 @@ Cycle detected: Slice remote -> \
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
-    (678 further dependencies have been omitted...)\
+    (676 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\
@@ -3757,7 +3723,7 @@ Cycle detected: Slice render -> \
     - Constructor <dmmt.ui.MapBrowser.<init>(dmmt.service.MapLibraryService, dmmt.ui.MapBrowserHost, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (MapBrowser.java:0)\
     - Constructor <dmmt.ui.RecentMapsList.<init>(dmmt.ui.MapBrowser, dmmt.service.RecentMaps)> has parameter of type <dmmt.service.RecentMaps> in (RecentMapsList.java:0)\
     - Constructor <dmmt.ui.RemoteLevelTransfers$1.<init>(java.nio.file.Path, dmmt.service.ProjectService, dmmt.service.MapLibraryService$Entry)> has parameter of type <dmmt.service.MapLibraryService$Entry> in (RemoteLevelTransfers.java:0)\
-    (678 further dependencies have been omitted...)\
+    (676 further dependencies have been omitted...)\
   3. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
     - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:55)\

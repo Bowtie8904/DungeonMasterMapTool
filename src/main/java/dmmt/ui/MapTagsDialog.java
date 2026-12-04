@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.service.MapTagService;
+import dmmt.model.MapTags;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Pos;
@@ -40,9 +40,9 @@ public final class MapTagsDialog {
     static Dialog<Result> create(Window owner, String mapName, int mapCount, boolean multiLevel,
                                   List<String> existing, List<String> known) {
         boolean bulk = mapCount > 1;
-        List<String> original = bulk ? List.of() : MapTagService.normalize(existing);
+        List<String> original = bulk ? List.of() : MapTags.normalize(existing);
         List<String> tags = new ArrayList<>(original);
-        List<String> suggestions = MapTagService.normalize(known);
+        List<String> suggestions = MapTags.normalize(known);
         Dialog<Result> dialog = new Dialog<>();
         Dialogs.style(dialog, owner, bulk ? "Add tags" : "Manage tags",
                 bulk ? "Add tags to " + mapCount + " maps" : "Tags for \"" + mapName + "\"",
